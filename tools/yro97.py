@@ -162,7 +162,7 @@ def church_porch_piers(ch, out_=1.25, w=14.7, c0=-0.45, th=0.5, arch=3.3, pitch=
     return [[P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)] for u0, u1, v0, v1 in out]
 
 
-# East of the church in July 1997 (reference/고증/4.8.5 「교회 동쪽」; the scans' roofs in thirteen pairs of 1996 - 1999):
+# East of the church in July 1997 (reference/고증/4.8.5.1; the scans' roofs in thirteen pairs of 1996 - 1999):
 # a paved yard from the church's east wall to x 17.5, in it a small flat-roofed house two storeys high (its roof
 # 28.0 m over the sea, 5.9 m over the yard); east of the yard a tiled house of one storey where the town had two
 # (eaves 24.5, ridge 26.7 m), south-east of it houses of three and four storeys where the town had one and two (roofs
@@ -190,6 +190,17 @@ CHURCH_EAST97 = [
     (51.3, -519.65, 2.8, 3.1, -0.004, 7, 0, None, 2, 3, 42.5),
     (66.09, -525.47, 10.63, 8.42, -1.5787, 1, 1, (66.09, -525.47), None, None),
     (48.84, -528.35, 7.07, 5.98, 3.096, 1, 1, (48.84, -528.35), None, None),
+    # (#264) the tall house east of them (1996 - 1999 scans, the same in every year; the town's one-storey box at
+    # (79.15, -525.5) stands for it): a west block of six storeys under a light flat roof (coping 40.3 - 40.9 m, its
+    # north-west corner set back 1.2 m and 0.3 m higher), its south half five storeys to a roof terrace (parapet
+    # 38.9 m), a dark strip 1.65 m wide between (39.8 m), and the east block six storeys under a darker roof (coping
+    # 41.15 - 41.65 m) with a light part at its south-east, 2.25 m further east.  Square with the axes
+    (77.53, -522.5, 5.55, 4.69, 0.0, 6, 0, (79.15, -525.5), 2, 3, 40.6),
+    (73.61, -523.1, 2.28, 3.49, 0.0, 6, 0, None, 2, 3, 40.9),
+    (76.39, -527.0, 7.83, 4.31, 0.0, 5, 0, None, 2, 3, 38.9),
+    (81.13, -524.75, 1.65, 8.9, 0.0, 6, 0, None, 2, 1, 39.8),
+    (84.43, -527.64, 4.96, 9.55, 0.0, 6, 0, None, 2, 1, 41.4),
+    (88.04, -529.96, 2.25, 4.91, 0.0, 6, 0, None, 2, 3, 41.4),
 ]
 
 def church_porch_floor(ch, tow=5.7, front_in=1.15):

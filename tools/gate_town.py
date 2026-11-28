@@ -107,12 +107,16 @@ CHURCH_RNG = (-50.0, -523.0, 27.0, 13.0)
 # roadview of 2008-11-12 (2104106 · 2104108): not there in 1997, when the scans have a paved yard east of the church's
 # wall; it goes as what stands in the church does, its draws kept)
 CHURCH_EAST = Point(7.2, -531.4).buffer(3.0)
-# The ground round the church on the scans (reference/고증/4.8.5 「땅」; the surveyor's pairs of 1996 - 1999, 0.3 m apart
-# between the years): the survey's surface (tools/town97.py) stands over it along the lane north of the church
-# (0.4 - 1.3 m by the wall) and on the yard east of it (0.5 - 1.0 m); the front yard (-0.11 m in twelve points) and the
-# lane south of it (0) agree and stay.  (x, y, scans - surface, m): the measured points, then those that hold the
-# field to nothing where it agrees or was not measured (the front yard's edge, the south lane, the houses east and
-# south-east, the bank's foot)
+# The ground round the church on the scans (reference/고증/4.8.5 「땅」, east of it 4.8.5.1; the surveyor's pairs of 1996 -
+# 1999, 0.3 m apart between the years): the survey's surface (tools/town97.py) stands over it along the lane north of
+# the church (0.4 - 1.3 m by the wall) and on the yard east of it (0.5 - 1.0 m); the front yard (-0.11 m in twelve
+# points) and the lane south of it (0) agree and stay.  (x, y, scans - surface, m): the measured points, then those that
+# hold the field to nothing where it agrees or was not measured (the front yard's edge, the south lane, the houses east
+# and south-east, the bank's foot).  (#264) East along the north lane past the four- and six-storey houses the scans have
+# it 1.0 - 1.8 m under the surface from x 15 to 75 (1997 · 1998 · 1999, the lowest cluster of 5 x 1 m windows along the
+# lane: parked cars and the north verge read higher), back to nothing by x 95-100; the lane's raised north verge 0.3 m;
+# the lane south of the houses (0.3 - 0.65 m under it, one pair of 1999 for the most part) stays.  The lane's values are
+# the scans' less what the field's softening left over on a first build (0.1 - 0.4 m)
 CHURCH_GROUND = [
     (-30.0, -520.0, -0.77), (-30.0, -518.0, -0.37), (-15.0, -518.0, -1.27), (-10.0, -519.0, -0.93), (-10.0, -517.5, -1.07),
     (-10.0, -516.0, -1.0), (-10.0, -515.0, -0.76), (-30.0, -512.5, -0.35), (-20.0, -512.5, -0.35), (-10.0, -512.5, -0.35),
@@ -121,9 +125,18 @@ CHURCH_GROUND = [
     (0.0, -530.0, -0.85), (24.5, -525.0, -0.75),
     (-52.0, -546.0, 0.0), (-52.0, -536.0, -0.1), (-52.0, -526.0, -0.1), (-50.0, -519.0, -0.15),
     (-45.0, -551.0, 0.0), (-25.0, -551.0, 0.0), (-5.0, -552.0, 0.0), (5.0, -552.0, 0.0), (15.0, -548.0, 0.0), (30.0, -545.0, 0.0),
-    (38.0, -535.0, 0.0), (38.0, -525.0, 0.0), (38.0, -515.0, 0.0),
-    (-45.0, -506.0, 0.0), (-25.0, -506.0, 0.0), (-5.0, -506.0, 0.0), (15.0, -506.0, 0.0), (35.0, -506.0, 0.0)]
-CHURCH_GROUND_BOX = (-53.0, 40.0, -556.0, -504.0)      # (x0, x1, y0, y1: the field eases to nothing over 5 m inside it)
+    (38.0, -535.0, 0.0),
+    (-45.0, -506.0, 0.0), (-25.0, -506.0, 0.0), (-5.0, -506.0, 0.0), (15.0, -506.0, 0.0), (35.0, -506.0, 0.0),
+    # (#264) the north lane (the middle of the lane to x 65, its south half east of it), its north verge, the hold
+    (15.0, -515.5, -1.55), (20.0, -515.5, -2.07), (25.0, -515.5, -1.92), (30.0, -515.5, -2.13), (35.0, -515.5, -1.88),
+    (40.0, -515.5, -2.17), (45.0, -515.5, -1.55), (50.0, -515.5, -1.39), (55.0, -515.5, -1.15), (60.0, -515.5, -1.62),
+    (65.0, -515.5, -1.37), (70.0, -517.5, -1.59), (75.0, -517.5, -1.14), (80.0, -517.5, -0.82), (85.0, -517.5, -0.64),
+    (90.0, -517.5, -0.32), (95.0, -517.5, -0.22), (100.0, -517.5, 0.0),
+    (20.0, -511.5, -0.94), (30.0, -511.5, -0.59), (37.5, -511.5, -0.3), (45.0, -511.5, -0.3), (52.5, -511.5, -0.3),
+    (60.0, -511.5, -0.3), (67.5, -511.5, -0.3), (75.0, -511.5, -0.3), (90.0, -511.5, 0.0), (95.0, -530.0, 0.0),
+    (55.0, -506.0, 0.0), (75.0, -506.0, 0.0), (95.0, -506.0, 0.0), (50.0, -552.0, 0.0), (70.0, -552.0, 0.0),
+    (90.0, -552.0, 0.0)]
+CHURCH_GROUND_BOX = (-53.0, 105.0, -556.0, -504.0)      # (x0, x1, y0, y1: the field eases to nothing over 5 m inside it)
 # The paved terrace between the church's south wall and 연세로12길 (reference/고증/4.8.5 「땅과 측량 면의 차」, #258): 0.5 -
 # 1.0 m over the game's ground in three flights (1996 · 1997 · 1999), its step down to the lane at y -551.5 .. -553 not
 # read.  Only the grid's two rows between the wall and the lane go up (scan - game by x, eased to nothing at its ends),
