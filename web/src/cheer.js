@@ -729,7 +729,7 @@ export class Cheer {
       if (!n.el) {
         const e = n.el = document.createElement('div');
         e.className = 'note';
-        e.textContent = n.lane === 2 ? (n.dir > 0 ? '어깨 ▶' : '◀ 어깨') : LANES[n.lane].name;
+        e.textContent = LANES[n.lane].name;
         h.lanes[n.lane].appendChild(e);
       }
       const y = (1 - (n.t - s) / lead) * H;
