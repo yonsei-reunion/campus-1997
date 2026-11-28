@@ -35,7 +35,7 @@ README 와 문집 사이트(`../yonsei-anthology/src/content/memories.md`)의 �
    node tools/snapshots.mjs --port 5197                         # 전부 (약 5분)
    node tools/snapshots.mjs --port 5197 --only compare/library,game/   # 이름 또는 앞부분만
    ```
-   찍은 PNG 는 `--raw` 폴더(기본 임시 폴더 `y97-snapshots`)에 남고, 끝에 compose 가 `out` 경로로 쓴다. `failed shader programs` 나 `console errors` 가 찍히면 먼저 고친다. 폰 경로 확인은 `--query '?touch' --no-compose`.
+   찍은 PNG 는 `--raw` 폴더(기본 임시 폴더 `y97-snapshots`)에 남고, 끝에 compose 가 `out` 경로로 쓴다. `failed shader programs` · `texture units`(셰이더 하나가 16장 이상: Windows 에서 안 그려짐) · `console errors` 가 찍히면 먼저 고친다. 폰 경로 확인은 `--query '?touch' --no-compose`.
 4. **본다.** 반드시 이미지를 열어 확인한다.
    ```bash
    python3 tools/snapshots_compose.py --sheet /tmp/y97-sheet.jpg            # 사진 | 게임 짝 전부

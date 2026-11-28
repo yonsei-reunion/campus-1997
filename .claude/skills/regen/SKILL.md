@@ -79,7 +79,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    - `web/public/assets/textures/sun_shadow.png` · `sun_ground.png` 를 쓴다.
    - 끌 때는 `ss -ltnp | grep :<포트>` 에서 pid 를 읽어 `kill <pid>`. `pkill -f` · `pgrep -f … | xargs kill` 은 자기 셸까지 죽인다.
 7. **뒤 확인.**
-   - 화면: `node tools/snapshots.mjs --port <포트> --spec <고친 곳의 카메라 json> --raw $S/shots --no-compose` 로 찍어 **열어 본다**. 폰 경로도 한 번: `--query '?touch'`. `failed shader programs` · `console errors` 가 찍히면 고친다.
+   - 화면: `node tools/snapshots.mjs --port <포트> --spec <고친 곳의 카메라 json> --raw $S/shots --no-compose` 로 찍어 **열어 본다**. 폰 경로도 한 번: `--query '?touch'`. `failed shader programs` · `texture units` · `console errors` 가 찍히면 고친다.
    - 해 그림자: `git diff --stat -- web/public/assets/textures/sun_shadow.png` 만으로는 모른다. 고친 곳 밖의 덩어리가 있는지 그림 차이로 본다(`scipy.ndimage.label`). 1 ~ 40 px 짜리 먼 점들은 연석 줄이 1 ~ 2 cm 옮겨 생기는 것이라 괜찮고, 캠퍼스 전체가 바뀌었으면 나무 순서가 밀린 것이다(4번으로).
    - 걷기: 땅 · 계단 · 데크를 고쳤으면 `walk-probe` 스킬.
    - `tools/photofit/.cache/lm_verts.npz` 는 랜드마크 GLB 의 꼭짓점 사본인데 GLB 의 날짜를 보지 않는다. `-- landmarks` 를 돌렸으면 지운다(다음에 읽을 때 다시 만들어짐). 다른 에이전트가 사진 맞춤을 돌리는 중이면 지우지 말고 임시 파일에 새로 써서 `os.replace` 로 바꾼다.

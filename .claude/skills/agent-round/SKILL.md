@@ -79,7 +79,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
 
 1. **모두 들어온 뒤 한 번 다시 만든다.** `$S/integ` 에서 `regen` 스킬 그대로(Blender 는 `flock` 으로. 에이전트가 아직 도는 동안 시험 삼아 돌려도 되지만, 남은 것을 얹는 것은 그 빌드가 끝난 뒤에: Blender 가 부분마다 `blender/*.py` 를 읽는다). `origin/main` 의 `campus.json` 과 `diff_campus.py` 로 견준다.
 2. **합쳐서 확인한다.** 따로는 되던 것이 함께는 깨질 수 있다.
-   - 빌드 로그의 `Traceback`, 게임의 `failed shader programs` · 콘솔 에러(`?touch` 도)
+   - 빌드 로그의 `Traceback`, 게임의 `failed shader programs` · `texture units` · 콘솔 에러(`?touch` 도)
    - 고친 곳 걷기(`walk-probe` 스킬), 많이 더했으면 폰 경로의 삼각형 수
    - 에이전트가 자기 브랜치의 배치에 맞춘 카메라가 다른 에이전트의 변경 뒤에도 대상을 보는지
 3. **화면.** `docs/` 는 대상이 실제로 바뀐 카메라만 다시 찍는다(`update-snapshots` 스킬: 전부 찍어 화소 차이로 줄 세우고, 열어 보고, 대상이 안 바뀐 것은 `git checkout` 으로 되돌림). 가까운 면을 자르는 카메라는 `--only` 로 한 장씩.

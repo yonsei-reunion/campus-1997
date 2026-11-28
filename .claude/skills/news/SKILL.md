@@ -98,7 +98,7 @@ description: 게임의 「새 소식」(web/public/data/releases.json)에 바뀐
       node tools/snapshots.mjs --port <전 포트> --spec $S/news_spec.json --raw $S/before --no-compose
       node tools/snapshots.mjs --port <후 포트> --spec $S/news_spec.json --raw $S/after --no-compose
       ```
-      PNG 는 `<raw>/<이름>.png`(이름의 `/` 는 `__` 로). `failed shader programs` · `console errors` 가 찍히면 그것부터 고친다.
+      PNG 는 `<raw>/<이름>.png`(이름의 `/` 는 `__` 로). `failed shader programs` · `texture units` · `console errors` 가 찍히면 그것부터 고친다.
    4. 붙이고 **열어 본다.**
       ```bash
       python3 .claude/skills/news/pair.py $S/before/jk_east.png $S/after/jk_east.png web/public/assets/news/527_jk_east.jpg

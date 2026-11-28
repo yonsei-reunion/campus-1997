@@ -110,6 +110,39 @@ for (const s of shots) {
 for (const page of Object.values(pages)) {
   const bad = await page.evaluate(() => window.__y97.renderer.info.programs.filter((p) => p.diagnostics).length);
   if (bad) console.log('failed shader programs:', bad);
+  // Texture units per program: WebGL 2 promises 16, and 16 is all ANGLE D3D11 (Chrome · Edge on Windows), Metal and
+  // most Android GPUs give. A program over that does not link there and its meshes are not drawn (the ground went
+  // missing on Windows this way until 2026-11-11, TECH_NOTE), while this machine gives 32 and draws it. The count is
+  // of the linked program's active samplers (the compiler has dropped the unused ones), vertex and fragment together.
+  const heavy = await page.evaluate(() => {
+    const Y = window.__y97, R = Y.renderer, gl = R.getContext();
+    const ST = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY,
+      gl.SAMPLER_2D_ARRAY_SHADOW, gl.SAMPLER_CUBE_SHADOW, gl.INT_SAMPLER_2D, gl.INT_SAMPLER_3D, gl.INT_SAMPLER_CUBE,
+      gl.INT_SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_3D, gl.UNSIGNED_INT_SAMPLER_CUBE,
+      gl.UNSIGNED_INT_SAMPLER_2D_ARRAY]);
+    const names = new Map();                     // (a program's materials by name, from the scene)
+    Y.scene.traverse((o) => {
+      for (const m of [o.material].flat()) {
+        const p = m && R.properties.get(m).currentProgram;
+        if (p) names.set(p, (names.get(p) ?? new Set()).add(m.name || o.name || m.type));
+      }
+    });
+    const out = [];
+    for (const p of R.info.programs) {
+      let n = 0;
+      for (let i = 0, k = gl.getProgramParameter(p.program, gl.ACTIVE_UNIFORMS); i < k; i++) {
+        const u = gl.getActiveUniform(p.program, i);
+        if (ST.has(u.type)) n += u.size;
+      }
+      // (the campus cells' meshes are named by their cell, '#23|0|-2': a named mesh of the same program first)
+      const nm = [...(names.get(p) ?? [p.name])].sort((a, b) => a.startsWith('#') - b.startsWith('#'));
+      if (n >= 16) out.push({ n, name: nm.slice(0, 4).join(', ') });
+    }
+    return out.sort((a, b) => b.n - a.n);
+  });
+  for (const h of heavy) {
+    console.log(`texture units ${h.n} (${h.name}): ` + (h.n > 16 ? 'over 16, not drawn on Windows (ANGLE D3D11) · Metal · most Android' : 'at the limit of 16, no room for another'));
+  }
 }
 const shown = errs.filter((e) => !/403|font/i.test(e));
 if (shown.length) console.log('console errors:\n' + shown.slice(0, 10).join('\n'));
