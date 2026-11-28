@@ -14,10 +14,80 @@
   1024,
   "b0f4a647749bde9a14d5158229a553dd3b90fb9f"
  ],
+ "assets/textures/pbr/asphalt_02/nor.jpg@512": [
+  "assets/textures/pbr/asphalt_02/nor_512.jpg",
+  512,
+  "b0f4a647749bde9a14d5158229a553dd3b90fb9f"
+ ],
  "assets/textures/pbr/asphalt_02/rough.jpg": [
   "assets/textures/pbr/asphalt_02/rough_1k.jpg",
   1024,
   "5096a809184288285ef925d6dac84b6b3005b1f8"
+ ],
+ "assets/textures/pbr/asphalt_02/rough.jpg@512": [
+  "assets/textures/pbr/asphalt_02/rough_512.jpg",
+  512,
+  "5096a809184288285ef925d6dac84b6b3005b1f8"
+ ],
+ "assets/textures/pbr/bark_brown_02/nor.jpg@512": [
+  "assets/textures/pbr/bark_brown_02/nor_512.jpg",
+  512,
+  "a34a239d11e78179d9785f781331370fd3f59aab"
+ ],
+ "assets/textures/pbr/bark_brown_02/rough.jpg@512": [
+  "assets/textures/pbr/bark_brown_02/rough_512.jpg",
+  512,
+  "e2ec89e434e17a8ddc568ba703c3ea62ff817e0b"
+ ],
+ "assets/textures/pbr/bark_poplar/nor.jpg@512": [
+  "assets/textures/pbr/bark_poplar/nor_512.jpg",
+  512,
+  "28c217a87a213b15972a4230eb57166ad7f2240d"
+ ],
+ "assets/textures/pbr/bark_poplar/rough.jpg@512": [
+  "assets/textures/pbr/bark_poplar/rough_512.jpg",
+  512,
+  "dc868bf75fa311e3483295c3508d66397f6fa0fa"
+ ],
+ "assets/textures/pbr/bark_smooth/nor.jpg@512": [
+  "assets/textures/pbr/bark_smooth/nor_512.jpg",
+  512,
+  "c7a421cbf50fb14f8420999f92c6992077f28f80"
+ ],
+ "assets/textures/pbr/bark_smooth/rough.jpg@512": [
+  "assets/textures/pbr/bark_smooth/rough_512.jpg",
+  512,
+  "fab51f22e2ff2ac3cb427ad4e3511b43d3bb8412"
+ ],
+ "assets/textures/pbr/brushed_concrete/nor.jpg@512": [
+  "assets/textures/pbr/brushed_concrete/nor_512.jpg",
+  512,
+  "60e6a55835ddfc3d0c7d829f1e5c10b695b6677b"
+ ],
+ "assets/textures/pbr/brushed_concrete/rough.jpg@512": [
+  "assets/textures/pbr/brushed_concrete/rough_512.jpg",
+  512,
+  "99c5535e55808ba7111a223d0a1a0e8c75963184"
+ ],
+ "assets/textures/pbr/concrete_floor_worn_001/nor.jpg@512": [
+  "assets/textures/pbr/concrete_floor_worn_001/nor_512.jpg",
+  512,
+  "d1cd5fafe7c3f4ff28980aa7f1a9b0aa14a62a6d"
+ ],
+ "assets/textures/pbr/concrete_floor_worn_001/rough.jpg@512": [
+  "assets/textures/pbr/concrete_floor_worn_001/rough_512.jpg",
+  512,
+  "697951f02bb37a71a0e83f6db26e703eed22f61f"
+ ],
+ "assets/textures/pbr/concrete_slab_wall/nor.jpg@512": [
+  "assets/textures/pbr/concrete_slab_wall/nor_512.jpg",
+  512,
+  "62e0044763358611389f0859d2d3c101bced66a2"
+ ],
+ "assets/textures/pbr/concrete_slab_wall/rough.jpg@512": [
+  "assets/textures/pbr/concrete_slab_wall/rough_512.jpg",
+  512,
+  "46cac4fc838381f0d6e0fe1afd3915ca042e5a4b"
  ],
  "assets/textures/pbr/concrete_wall_008/diff.jpg": [
   "assets/textures/pbr/concrete_wall_008/diff_1k.jpg",
@@ -29,10 +99,60 @@
   1024,
   "c3f42d8486ee2deede8ce24a0aa151d536800a9f"
  ],
+ "assets/textures/pbr/concrete_wall_008/nor.jpg@512": [
+  "assets/textures/pbr/concrete_wall_008/nor_512.jpg",
+  512,
+  "c3f42d8486ee2deede8ce24a0aa151d536800a9f"
+ ],
  "assets/textures/pbr/concrete_wall_008/rough.jpg": [
   "assets/textures/pbr/concrete_wall_008/rough_1k.jpg",
   1024,
   "ca713cd1a1e0aec71852638d0b72be93172b2e73"
+ ],
+ "assets/textures/pbr/concrete_wall_008/rough.jpg@512": [
+  "assets/textures/pbr/concrete_wall_008/rough_512.jpg",
+  512,
+  "ca713cd1a1e0aec71852638d0b72be93172b2e73"
+ ],
+ "assets/textures/pbr/forest_ground_04/nor.jpg@512": [
+  "assets/textures/pbr/forest_ground_04/nor_512.jpg",
+  512,
+  "b677b619f39489e1823081acd02192b947b5df62"
+ ],
+ "assets/textures/pbr/forest_ground_04/rough.jpg@512": [
+  "assets/textures/pbr/forest_ground_04/rough_512.jpg",
+  512,
+  "9a541ea4d50eb3866bfa78f5b7aced745f668ca0"
+ ],
+ "assets/textures/pbr/granite_tile/nor.jpg@512": [
+  "assets/textures/pbr/granite_tile/nor_512.jpg",
+  512,
+  "9494c784c104419d28287dfa83e48dc1857f729e"
+ ],
+ "assets/textures/pbr/granite_tile/rough.jpg@512": [
+  "assets/textures/pbr/granite_tile/rough_512.jpg",
+  512,
+  "981318c808efa5d65c178ce0b9fe99d077f89ac0"
+ ],
+ "assets/textures/pbr/grey_plaster/nor.jpg@512": [
+  "assets/textures/pbr/grey_plaster/nor_512.jpg",
+  512,
+  "05d0caa3bb0db6b260168629c4ef1ca6e1bf0cdc"
+ ],
+ "assets/textures/pbr/grey_plaster/rough.jpg@512": [
+  "assets/textures/pbr/grey_plaster/rough_512.jpg",
+  512,
+  "3f0dd21bf310e65dca712367653979a6bdbf3a9e"
+ ],
+ "assets/textures/pbr/grey_roof_tiles_02/nor.jpg@512": [
+  "assets/textures/pbr/grey_roof_tiles_02/nor_512.jpg",
+  512,
+  "cbbb7ce1df8d0c9ac840ba72e6f1305c485f32c5"
+ ],
+ "assets/textures/pbr/grey_roof_tiles_02/rough.jpg@512": [
+  "assets/textures/pbr/grey_roof_tiles_02/rough_512.jpg",
+  512,
+  "68882dce3b72d2c6967da3c254f3c3d510955052"
  ],
  "assets/textures/pbr/leafy_grass/diff.jpg": [
   "assets/textures/pbr/leafy_grass/diff_1k.jpg",
@@ -44,9 +164,19 @@
   1024,
   "c517e76e265e62165dd56726f8a5a635766122d5"
  ],
+ "assets/textures/pbr/leafy_grass/nor.jpg@512": [
+  "assets/textures/pbr/leafy_grass/nor_512.jpg",
+  512,
+  "c517e76e265e62165dd56726f8a5a635766122d5"
+ ],
  "assets/textures/pbr/leafy_grass/rough.jpg": [
   "assets/textures/pbr/leafy_grass/rough_1k.jpg",
   1024,
+  "ea842aaec20918a816c24b47b8f6be07431622ef"
+ ],
+ "assets/textures/pbr/leafy_grass/rough.jpg@512": [
+  "assets/textures/pbr/leafy_grass/rough_512.jpg",
+  512,
   "ea842aaec20918a816c24b47b8f6be07431622ef"
  ],
  "assets/textures/pbr/old_stone_wall/diff.jpg": [
@@ -59,10 +189,30 @@
   1024,
   "39aa0cce0ea0a54f6f6c2fabd85a7e3ca1437a9b"
  ],
+ "assets/textures/pbr/old_stone_wall/nor.jpg@512": [
+  "assets/textures/pbr/old_stone_wall/nor_512.jpg",
+  512,
+  "39aa0cce0ea0a54f6f6c2fabd85a7e3ca1437a9b"
+ ],
  "assets/textures/pbr/old_stone_wall/rough.jpg": [
   "assets/textures/pbr/old_stone_wall/rough_1k.jpg",
   1024,
   "501deca02f5eb4b782a7a42998ad5b5d64c6852a"
+ ],
+ "assets/textures/pbr/old_stone_wall/rough.jpg@512": [
+  "assets/textures/pbr/old_stone_wall/rough_512.jpg",
+  512,
+  "501deca02f5eb4b782a7a42998ad5b5d64c6852a"
+ ],
+ "assets/textures/pbr/painted_concrete/nor.jpg@512": [
+  "assets/textures/pbr/painted_concrete/nor_512.jpg",
+  512,
+  "df837dfa55f49846629078fbfdcc314b9d87ca0c"
+ ],
+ "assets/textures/pbr/painted_concrete/rough.jpg@512": [
+  "assets/textures/pbr/painted_concrete/rough_512.jpg",
+  512,
+  "923b69065f353dadd9500209d5460553e015af47"
  ],
  "assets/textures/pbr/patterned_concrete_pavers/diff.jpg": [
   "assets/textures/pbr/patterned_concrete_pavers/diff_1k.jpg",
@@ -74,10 +224,60 @@
   1024,
   "13042fb65549522ea243b3d7e865d4bd294785ce"
  ],
+ "assets/textures/pbr/patterned_concrete_pavers/nor.jpg@512": [
+  "assets/textures/pbr/patterned_concrete_pavers/nor_512.jpg",
+  512,
+  "13042fb65549522ea243b3d7e865d4bd294785ce"
+ ],
  "assets/textures/pbr/patterned_concrete_pavers/rough.jpg": [
   "assets/textures/pbr/patterned_concrete_pavers/rough_1k.jpg",
   1024,
   "e99caeab5c991536d15eca4b1ccdeed6eaaeeeb6"
+ ],
+ "assets/textures/pbr/patterned_concrete_pavers/rough.jpg@512": [
+  "assets/textures/pbr/patterned_concrete_pavers/rough_512.jpg",
+  512,
+  "e99caeab5c991536d15eca4b1ccdeed6eaaeeeb6"
+ ],
+ "assets/textures/pbr/pine_bark/nor.jpg@512": [
+  "assets/textures/pbr/pine_bark/nor_512.jpg",
+  512,
+  "a2b62f4bc20a4406259c99526eb24d09e53a2582"
+ ],
+ "assets/textures/pbr/pine_bark/rough.jpg@512": [
+  "assets/textures/pbr/pine_bark/rough_512.jpg",
+  512,
+  "17fb2c45babe84f7bbdb9ddd8286e2396353872d"
+ ],
+ "assets/textures/pbr/raked_dirt/nor.jpg@512": [
+  "assets/textures/pbr/raked_dirt/nor_512.jpg",
+  512,
+  "e4b76597b911ebd91eafc3e9705775a0cdac7f6a"
+ ],
+ "assets/textures/pbr/raked_dirt/rough.jpg@512": [
+  "assets/textures/pbr/raked_dirt/rough_512.jpg",
+  512,
+  "eef33eed7efdb8d007ac3a148575f2813b4adb49"
+ ],
+ "assets/textures/pbr/rectangular_facade_tiles/nor.jpg@512": [
+  "assets/textures/pbr/rectangular_facade_tiles/nor_512.jpg",
+  512,
+  "3d7789a6862ebe899bdae34a2917892dd3245a7f"
+ ],
+ "assets/textures/pbr/rectangular_facade_tiles/rough.jpg@512": [
+  "assets/textures/pbr/rectangular_facade_tiles/rough_512.jpg",
+  512,
+  "5efbdd93bf20a4869341133a3218b6026fb0ef0a"
+ ],
+ "assets/textures/pbr/red_bricks_02/nor.jpg@512": [
+  "assets/textures/pbr/red_bricks_02/nor_512.jpg",
+  512,
+  "9b2382c650a5250f8a76f35e5dc74153845398c1"
+ ],
+ "assets/textures/pbr/red_bricks_02/rough.jpg@512": [
+  "assets/textures/pbr/red_bricks_02/rough_512.jpg",
+  512,
+  "3015d05c59ac7160fea1c37433219866471a0623"
  ],
  "assets/textures/pbr/white_plaster_02/diff.jpg": [
   "assets/textures/pbr/white_plaster_02/diff_1k.jpg",
@@ -89,9 +289,49 @@
   1024,
   "c7bed35faf711b9bbcb2c2d0cee817c2a6495a31"
  ],
+ "assets/textures/pbr/white_plaster_02/nor.jpg@512": [
+  "assets/textures/pbr/white_plaster_02/nor_512.jpg",
+  512,
+  "c7bed35faf711b9bbcb2c2d0cee817c2a6495a31"
+ ],
  "assets/textures/pbr/white_plaster_02/rough.jpg": [
   "assets/textures/pbr/white_plaster_02/rough_1k.jpg",
   1024,
   "df8664924cb78d67c75190a682a3dc99d9519f75"
+ ],
+ "assets/textures/pbr/white_plaster_02/rough.jpg@512": [
+  "assets/textures/pbr/white_plaster_02/rough_512.jpg",
+  512,
+  "df8664924cb78d67c75190a682a3dc99d9519f75"
+ ],
+ "assets/textures/pbr/white_square_tiles/nor.jpg@512": [
+  "assets/textures/pbr/white_square_tiles/nor_512.jpg",
+  512,
+  "b9e2ec18537bd72489bafc72d5695de66e1d463b"
+ ],
+ "assets/textures/pbr/white_square_tiles/rough.jpg@512": [
+  "assets/textures/pbr/white_square_tiles/rough_512.jpg",
+  512,
+  "4b94570ee5dd4243d027fd07dc56d908c96194eb"
+ ],
+ "assets/textures/pbr/white_stone_panels/nor.jpg@512": [
+  "assets/textures/pbr/white_stone_panels/nor_512.jpg",
+  512,
+  "6de8df2fec3f47897cc036a56a13d3fc032f2c38"
+ ],
+ "assets/textures/pbr/white_stone_panels/rough.jpg@512": [
+  "assets/textures/pbr/white_stone_panels/rough_512.jpg",
+  512,
+  "67c1fb0de1946ae8f7b84d4676429f5906b3d27b"
+ ],
+ "assets/textures/pbr/wood_planks_dirt/nor.jpg@512": [
+  "assets/textures/pbr/wood_planks_dirt/nor_512.jpg",
+  512,
+  "9ed289fb2fc90c9e7b01506025bad68e7b7c2dad"
+ ],
+ "assets/textures/pbr/wood_planks_dirt/rough.jpg@512": [
+  "assets/textures/pbr/wood_planks_dirt/rough_512.jpg",
+  512,
+  "7ae06e23796458b880ef9f8b7105123e977c5a9c"
  ]
 }

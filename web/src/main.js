@@ -208,6 +208,8 @@ async function main() {
   const hdr = await envHdr;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
+  hdr.dispose();               // (the HDR and the generator's blur target: 10 MB on the GPU, read only for this)
+  pmrem.dispose();
   scene.environmentIntensity = 0.75;
   progress('하늘을 칠하는 중…', 5);
 
@@ -1626,14 +1628,15 @@ async function main() {
   const crowdView = new THREE.Frustum(), crowdViewM = new THREE.Matrix4();
   crowd.view = crowdView;
   if (townCrowd) townCrowd.view = crowdView;
-  // the render scale, down a step where the walk's frames are slow and a smaller picture is faster (autoscale.js)
-  // (computers only for now: a phone's steps and threshold are not settled, TECH_NOTE.md; floor = start leaves it off)
-  const autoScale = new AutoScale(scale0, MOBILE ? scale0 : 0.8, 40, (r) => {
+  // the render scale, down a step where the walk's frames are slow and a smaller picture is faster (autoscale.js):
+  // computers by 1.25, 1.0, 0.8 under 25 frames a second; phones once, to 1.0, under about 36 (TECH_NOTE.md)
+  const autoScale = new AutoScale(scale0, MOBILE ? 1 : 0.8, MOBILE ? 28 : 40, (r) => {
     renderer.setPixelRatio(r);
     post.composer.setPixelRatio(r);
     renderer.setSize(innerWidth, innerHeight);
     post.setSize(innerWidth, innerHeight);
-  }, () => { if (!autoScale.said) ui.toast('화면이 느려서 해상도를 낮췄어요', 3500); autoScale.said = true; });      // (once)
+  }, () => { if (!autoScale.said) ui.toast('화면이 느려서 해상도를 낮췄어요', 3500); autoScale.said = true; },      // (once)
+  MOBILE ? { steps: [1], beat: true } : {});
   const frame = () => {
     if (!recording) autoScale.frame((started || bird.active) && !paused && !document.hidden);
     if (lateBags.length) wearBags(4);

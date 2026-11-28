@@ -60,13 +60,16 @@ export function sharedBlob(url) {
   return p;
 }
 
+// a phone takes the smallest copy there is (the normal and roughness maps have one at 512 besides the 1024 one)
 export function phoneCopy(url, max) {
-  const c = MOBILE && PHONE[url.replace(/^\.\//, '')];
+  const c = MOBILE && PHONE[url.replace(/^\.\//, '')]?.at(-1);
   return c && c[1] <= max ? c[0] : url;
 }
-// the same copy on any device (null when there is none): what a desktop shows first while the full image still comes
+// the largest copy on any device (null when there is none): what a desktop shows first while the full image still
+// comes (a source with only a 512 copy: none, the full image straight away)
 export function smallCopy(url) {
-  return PHONE[url.replace(/^\.\//, '')]?.[0] ?? null;
+  const c = PHONE[url.replace(/^\.\//, '')]?.[0];
+  return c && c[1] >= 1024 ? c[0] : null;
 }
 document.documentElement.classList.toggle('touch', MOBILE);
 

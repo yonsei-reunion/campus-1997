@@ -50,16 +50,19 @@ function assetHashes() {
   return out;
 }
 
-// Phones' copies of the big textures (tools/mobile_textures.py): source -> [copy, its longest side], for the sources
-// the copy was made from as they are now (src/util.js phoneCopy)
+// Phones' copies of the big textures (tools/mobile_textures.py): source -> [[copy, its longest side], ...] (largest
+// first), for the sources the copies were made from as they are now (src/util.js phoneCopy)
 function phoneCopies() {
   const pub = new URL('./public/', import.meta.url).pathname;
   let rec = {};
   try { rec = JSON.parse(readFileSync(new URL('../tools/mobile_sources.json', import.meta.url), 'utf8')); } catch { /* none yet */ }
   const out = {};
-  for (const [key, [copy, size, sha]] of Object.entries(rec)) {
+  for (const [rk, [copy, size, sha]] of Object.entries(rec)) {
+    const key = rk.replace(/@\d+$/, '');            // ("<source>@512": a second copy)
     if (!existsSync(join(pub, key)) || !existsSync(join(pub, copy))) continue;
-    if (createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') === sha) out[key] = [copy, size];
+    if (createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') !== sha) continue;
+    (out[key] ??= []).push([copy, size]);
+    out[key].sort((a, b) => b[1] - a[1]);
   }
   return out;
 }

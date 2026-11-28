@@ -6,6 +6,10 @@ used to download the 2K / 8K files and shrink them in the page. This writes besi
 offers the copy (src/util.js phoneCopy) only while that sha1 still matches: a source rewritten without its copy goes to
 phones whole, as before.
 
+The normal and roughness maps get a second, smaller copy (<stem>_512.jpg, recorded as "<source>@512"): a phone takes
+the smallest copy there is, a desktop the 1024 one first (TECH_NOTE.md 「성능: 폰의 텍스처 메모리 · 자동 배율」). From
+the walk's height a phone's screen draws them at 512 or less but within a few metres, where nobody told them apart.
+
   python tools/mobile_textures.py           every copy that is missing or stale
   python tools/mobile_textures.py --all     all of them again
 
@@ -19,7 +23,8 @@ from webp_textures import pbr_webp
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'web/public')
 RECORD = os.path.join(ROOT, 'tools/mobile_sources.json')
-SETS = [('assets/textures/pbr/*/*.jpg', 1024), ('assets/hdri/sky_8k.jpg', 4096)]
+SETS = [('assets/textures/pbr/*/*.jpg', 1024), ('assets/hdri/sky_8k.jpg', 4096),
+        ('assets/textures/pbr/*/nor.jpg', 512), ('assets/textures/pbr/*/rough.jpg', 512)]
 
 
 def _sha1(path):
@@ -28,7 +33,11 @@ def _sha1(path):
 
 
 def copy_name(key, size):
-    return f'{key[:-4]}_{size // 1024}k.jpg'
+    return f'{key[:-4]}_{size // 1024}k.jpg' if size >= 1024 else f'{key[:-4]}_{size}.jpg'
+
+
+def rec_key(key, size):
+    return key if size >= 1024 else f'{key}@{size}'
 
 
 def main(args):
@@ -42,11 +51,12 @@ def main(args):
         for p in sorted(glob.glob(os.path.join(PUB, pat))):
             key = os.path.relpath(p, PUB).replace(os.sep, '/')
             stem, _, tail = key[:-4].rpartition('_')
-            if tail[:-1].isdigit() and tail.endswith('k') and os.path.exists(os.path.join(PUB, stem + '.jpg')):
+            if (tail.isdigit() or tail[:-1].isdigit() and tail.endswith('k')) and os.path.exists(os.path.join(PUB, stem + '.jpg')):
                 continue                                    # (a copy)
             out = copy_name(key, size)
             sha = _sha1(p)
-            if '--all' not in args and os.path.exists(os.path.join(PUB, out)) and rec.get(key) == [out, size, sha]:
+            rk = rec_key(key, size)
+            if '--all' not in args and os.path.exists(os.path.join(PUB, out)) and rec.get(rk) == [out, size, sha]:
                 continue
             im = Image.open(p)
             im.load()
@@ -55,7 +65,7 @@ def main(args):
             s = size / max(im.size)
             im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS).save(os.path.join(PUB, out),
                                                                                        quality=90, optimize=True)
-            rec[key] = [out, size, sha]
+            rec[rk] = [out, size, sha]
             if '/pbr/' in key:
                 pbr_webp(os.path.join(PUB, out))            # (its WebP, made from the source: webp_textures.py)
             made += 1
