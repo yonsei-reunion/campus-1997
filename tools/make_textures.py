@@ -1901,26 +1901,52 @@ def church97_tex():
 
     lancet(CHURCH97_CELLS['nave'], 3, 15, 0.16)
     lancet(CHURCH97_CELLS['west'], 5, 15, 0.05)
-    # the rose (the 1996 photo from the railway, 52191): pale blue and white glass in a grid of bars, a darker figure
-    # in its middle
+    # the rose (the 1996 photo from the railway, 52191, its 1600 px copy): a picture in coloured glass behind heavy bars
+    # in thirds, deep blue over the top, a dark standing figure on pale glass in the middle, green low on each side
     x0, y0, w, h = (v * S for v in CHURCH97_CELLS['rose'])
     cx, cy, r = x0 + w / 2, y0 + h / 2, w / 2
-    d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(226, 224, 216))
-    d.ellipse([cx - r * 0.98, cy - r * 0.98, cx + r * 0.98, cy + r * 0.98], fill=BAR)
     n = 9
-    for i in range(n):
-        for j in range(n):
+    for i in range(n):                                         # (the draws of the mosaic it was before, so that the
+        for j in range(n):                                     # cells after it keep theirs)
             a, t = x0 + w * i / n, y0 + h * j / n
             if math.hypot(a + w / n / 2 - cx, t + h / n / 2 - cy) > r * 1.05:
                 continue
-            g = rnd.uniform(0.82, 1.1)
-            col = rnd.choice([(150, 186, 208), (176, 204, 216), (206, 218, 220), (128, 170, 200), (150, 190, 178)])
+            rnd.uniform(0.82, 1.1)
+            rnd.choice(range(5))
             if math.hypot(a + w / n / 2 - cx, t + h / n / 2 - cy) < r * 0.3:
-                col = rnd.choice([(92, 120, 150), (120, 128, 110), (150, 140, 96)])
-            d.rectangle([a + S, t + S, a + w / n - S, t + h / n - S], fill=tuple(int(v * g) for v in col))
-    for k in (1, 2):                                           # (the heavier bars of the grid)
-        d.line([x0 + w * k / 3, y0, x0 + w * k / 3, y0 + h], fill=BAR, width=3 * S)
-        d.line([x0, y0 + h * k / 3, x0 + w, y0 + h * k / 3], fill=BAR, width=3 * S)
+                rnd.choice(range(3))
+    rr = random.Random(52191)
+    m = int(w)
+    yy, xx = (np.mgrid[0:m, 0:m].astype(np.float32) + 0.5) / m * 2 - 1     # (-1 .. 1 across the cell, y down)
+    col = np.zeros((m, m, 3), np.float32)
+    blue, pale, green, low = (np.array(c, np.float32) for c in ((48, 80, 148), (208, 218, 214), (92, 142, 106), (88, 116, 152)))
+    t = np.clip((yy + 0.55) / 0.5, 0, 1)[..., None]                       # (blue over the top, pale below it)
+    col[:] = blue * (1 - t) + pale * t
+    side = (np.clip((np.abs(xx) - 0.2) / 0.3, 0, 1) * np.clip((yy - 0.05) / 0.3, 0, 1))[..., None]
+    col = col * (1 - side) + green * side
+    b = np.clip((yy - 0.6) / 0.3, 0, 1)[..., None]
+    col = col * (1 - b) + low * b
+    fig = (((xx / 0.075) ** 2 + ((yy + 0.27) / 0.085) ** 2) < 1) | \
+          ((yy > -0.18) & (yy < 0.38) & (np.abs(xx) < 0.09 + 0.07 * (yy + 0.18) / 0.56))
+    col[fig] = (74, 62, 56)
+    seeds = np.array([(rr.uniform(-1, 1), rr.uniform(-1, 1)) for _ in range(90)], np.float32)
+    shade = np.array([rr.uniform(0.84, 1.12) for _ in range(90)], np.float32)
+    d1 = np.full((m, m), 9.0, np.float32)
+    d2 = np.full((m, m), 9.0, np.float32)
+    near = np.zeros((m, m), np.int32)
+    for k, (sx, sy) in enumerate(seeds):                       # (the pieces of glass: cells round scattered points)
+        dk = np.hypot(xx - sx, yy - sy)
+        closer = dk < d1
+        d2 = np.where(closer, d1, np.minimum(d2, dk))
+        near = np.where(closer, k, near)
+        d1 = np.where(closer, dk, d1)
+    col *= shade[near][..., None]
+    col[(d2 - d1) < 0.012] = BAR                               # (the leads between them)
+    img.paste(Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)), (int(x0), int(y0)))
+    d = ImageDraw.Draw(img)
+    for k in (1, 2):                                           # (the heavier bars in thirds)
+        d.line([x0 + w * k / 3, y0, x0 + w * k / 3, y0 + h], fill=BAR, width=4 * S)
+        d.line([x0, y0 + h * k / 3, x0 + w, y0 + h * k / 3], fill=BAR, width=4 * S)
     # (what lies outside the round glass in the cell: the bars' colour, never seen)
     mask = Image.new('L', img.size, 0)
     ImageDraw.Draw(mask).ellipse([cx - r * 0.97, cy - r * 0.97, cx + r * 0.97, cy + r * 0.97], fill=255)

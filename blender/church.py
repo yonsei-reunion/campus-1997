@@ -11,7 +11,7 @@ edges; the heights between the scans' are the roadview's west view scaled by the
   white-framed lancets in pairs and three under the top; over the shaft four corner turrets with white caps round a
   narrower, taller lantern with an open arch each way and four small pinnacles, a slender slate spire and a white
   cross, its arm across the front.  Between the towers the gable wall, in it a great white stone arch with a rose of
-  blue glass over two tall dark lancets, a slit in the gable; before it a shallow white stone porch of three pointed
+  pictured glass (a dark figure on pale glass under deep blue) over two tall dark lancets, a slit in the gable; before it a shallow white stone porch of three pointed
   arches, wider than the gap between the towers, its parapet cut in crossing diagonals, four white pinnacles on it
 - the long walls: seven bays, a brick pier between each two and on the east corner (5.57 m apart, the first 4.5 m
   from the tower) that rises over the parapet as a small capped pinnacle (the air photo's white dots along the
@@ -31,10 +31,11 @@ CELLS = dict(nave=(0, 0, 192, 768), west=(192, 0, 256, 768), rose=(448, 0, 256, 
 
 # heights over the front yard (m; the yard 21.2 m over the sea in the scans).  From the scans: the long walls' coping
 # 22.65, the gables' coping 28.4, the crosses' arms 47.25, the ridge 27.1 (26.3 - 27.8), a white rim on the towers 28.2.
-# The rest between them from three views that agree within 0.5 m (reference/고증/4.8.5 「1996년 사진으로 읽은 것」): the
-# 1996 photo taken on the railway west of the bridge (52191: the gable's point the scans' 28.4, 11.2 px a metre by the
-# string courses' spacing) and the roadview's two levelled west views (2009-03 and 2008-08: the front 24.15 m across)
-Z_STR1, Z_STR2, Z_SHAFT = 11.5, 22.0, 28.6          # the towers' two string courses and the cornice on the shaft
+# The rest between them from the two 1996 photos' 1600 px copies (reference/고증/4.8.5.2 「1996년 사진으로 읽은 것」): the one
+# taken on the railway west of the bridge (52191: its camera solved from the north wall's piers, the towers' corner
+# and the gable, the horizon at the rails' vanishing point) and the telephoto from 그레이스백화점's roof (52172: scaled
+# by the scans' cross arm and coping); the two agree within 0.35 m on the towers.  The cornice is the scans' rim
+Z_STR1, Z_STR2, Z_SHAFT = 10.4, 20.8, 28.2          # the towers' two string courses and the cornice on the shaft
 # (the lantern 4.9 m tall and its corner turrets 3.3 m: 52191, and 52172 from 그레이스백화점's roof; the roadview's first
 # reading of 7 m took the lantern for as far back as the spire's point)
 Z_TURRET, Z_LANT, Z_TIP, Z_ARM, Z_CROSS = 31.9, 33.5, 45.6, 47.25, 48.0
@@ -44,15 +45,16 @@ TOW_V, TOW_U = 5.7, 5.8                             # a tower across the front a
 FRONT_IN = 1.15                                     # the gable wall behind the towers' west faces
 NAVE_IN = 0.575                                     # the long walls behind the towers' outer faces (0.7 north, 0.45 south)
 BAYS, BAY0, PITCH = 7, 4.5, 5.57                    # the piers: the first from the tower's east face, then apart
-WIN = (7.2, 15.7, 1.75, 1.1)                        # the nave's lancets: sill, point, width over the frame, off the bay's middle
-ROWS = ((8.0, 10.9), (12.9, 15.9), (17.9, 20.9))    # the towers' pairs of small lancets; three more under the cornice
-ROW3 = (23.3, 25.9, 26.5)
+WIN = (6.25, 15.7, 1.75, 1.1)                       # the nave's lancets: sill, point, width over the frame, off the bay's middle
+ROWS = ((6.1, 9.3), (11.2, 14.5), (16.7, 19.8))     # the towers' pairs of small lancets; three more under the cornice
+ROW3 = (21.9, 25.1, 25.8)
 # the porch (the scans' west frames of 1996 - 1999: its foot 1.25 m before the towers' faces, 14.7 m long, its middle
 # 0.45 m south of the hall's; four pinnacles 4.63 m apart, the end ones 0.41 m in from its ends; the line the scans
-# read at 6.8 m is the cornice the pinnacles' posts stand on, the parapet's top and the pinnacles' tips are the 1996
-# photo's; a darker strip 0.85 m wide lies before it on the yard: the stone steps of the photo of about 2005, two or
-# three over the porch's width.  #259: the floor 0.45 m over the yard, three risers of 0.15 m in that strip)
-PORCH = dict(out=1.25, w=14.7, c=-0.45, pitch=4.627, end=0.41, arch=(3.3, 3.3, 5.8), roof=6.8, par=8.8, pin=9.8, apron=0.85,
+# read at 6.8 m is the parapet's top, as the 1996 photo from the railway has it once its horizon is the rails'
+# vanishing point; the cornice under the carved panel, the arches' points and the pinnacles' tips are that photo's;
+# a darker strip 0.85 m wide lies before it on the yard: the stone steps of the photo of about 2005, two or three over
+# the porch's width.  #259: the floor 0.45 m over the yard, three risers of 0.15 m in that strip)
+PORCH = dict(out=1.25, w=14.7, c=-0.45, pitch=4.627, end=0.41, arch=(3.3, 2.9, 4.4), roof=5.3, par=7.0, pin=8.9, apron=0.85,
              floor=0.45, risers=3)
 # what stands on the ground beside the hall in the scans (campus x, y): two round machines 1.6 m across and 2.0 m high
 # off the north-east corner (the first's top 24.6 m over the sea in six pairs, the second taken for its like), a white
@@ -60,8 +62,8 @@ PORCH = dict(out=1.25, w=14.7, c=-0.45, pitch=4.627, end=0.41, arch=(3.3, 3.3, 5
 ROUND = [(-2.4, -520.2), (-0.2, -520.2)]
 SHED = (-3.9, -544.6, 2.4, 2.2, 2.0)
 ARCH = dict(w=9.8, z0=6.7, spring=18.0, top=24.0)   # the great white arch
-BIG = (8.9, 18.9, 3.4, 0.75)                        # its two lancets: sill, point, width, the stone between them
-ROSE = (19.8, 1.3)                                  # the rose: middle, radius of the glass
+BIG = (8.9, 18.0, 3.4, 0.75)                        # its two lancets: sill, point, width, the stone between them
+ROSE = (19.3, 1.4)                                  # the rose: middle, radius of the glass
 
 
 def _cell(name, u0=0.0, u1=1.0, v0=0.0, v1=1.0, pad=2.0):
@@ -231,15 +233,19 @@ class Church:
         # (the cornice: brick corbelled out under a thin stone line, as the 1996 photo from the railway has it)
         self.box(uc, vc, Z_SHAFT - 0.75, Z_SHAFT - 0.4, TOW_U + 0.5, TOW_V + 0.5, BR, skip=('top',))
         self.box(uc, vc, Z_SHAFT - 0.4, Z_SHAFT - 0.06, TOW_U + 0.68, TOW_V + 0.68, BR, skip=('top',))
-        # the lantern: an open arch each way, a small pinnacle on each corner, the spire and the cross
+        # the lantern: an open arch each way in two orders (the 1996 photo from the railway, 1600 px), a small pinnacle
+        # on each corner, the spire and the cross
         hl = 1.75
         lc = [(uc - hl, vc - hl), (uc + hl, vc - hl), (uc + hl, vc + hl), (uc - hl, vc + hl)]
         for i in range(4):
             pl, Lw = self.plane(lc[i], lc[(i + 1) % 4])
-            op = _arch(Lw / 2 - 0.7, Lw / 2 + 0.7, Z_SHAFT + 0.7, Z_LANT - 0.9)
-            self.poly(pl, [[(0, Z_SHAFT), (Lw, Z_SHAFT), (Lw, Z_LANT), (0, Z_LANT)], op[::-1]], BR)
-            self.rim(pl, op, 0.0, -0.3, BR)
-            self.mb.face([pl(p[0], p[1], -0.3) for p in op], DK)
+            outer = _arch(Lw / 2 - 0.65, Lw / 2 + 0.65, Z_SHAFT + 0.7, Z_LANT - 0.9)
+            op = _arch(Lw / 2 - 0.45, Lw / 2 + 0.45, Z_SHAFT + 0.7, Z_LANT - 1.15)
+            self.poly(pl, [[(0, Z_SHAFT), (Lw, Z_SHAFT), (Lw, Z_LANT), (0, Z_LANT)], outer[::-1]], BR)
+            self.rim(pl, outer, 0.0, -0.15, BR)
+            self.poly(pl, [outer, op[::-1]], BR, out=-0.15)
+            self.rim(pl, op, -0.15, -0.45, BR)
+            self.mb.face([pl(p[0], p[1], -0.45) for p in op], DK)
             self.pinnacle(*lc[i], Z_LANT - 1.6, Z_LANT + 0.1, 0.28, 1.2)
         self.box(uc, vc, Z_LANT, Z_LANT + 0.18, 2 * hl + 0.3, 2 * hl + 0.3, ST, skip=('bottom',))
         r, n = 1.45, 8
@@ -247,6 +253,24 @@ class Church:
         for k in range(n):
             a, b = ring[k], ring[(k + 1) % n]
             self.mb.face([self.P(a[0], a[1], Z_LANT + 0.18), self.P(b[0], b[1], Z_LANT + 0.18), self.P(uc, vc, Z_TIP)], SL)
+        # a small gabled lucarne low on each main face of the spire (the 1996 photo from the railway, its west face)
+        z0l, z1l, zrl, hw = Z_LANT + 3.7, Z_LANT + 4.4, Z_LANT + 4.75, 0.22
+        rin = r * math.cos(math.pi / n) * (1 - (z0l - Z_LANT - 0.18) / (Z_TIP - Z_LANT - 0.18)) - 0.25
+        rout = rin + 0.55
+        for du, dv in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            tu, tv = -dv, du                                           # (across the lucarne's face)
+            P_ = lambda rr_, s_, z_: self.P(uc + du * rr_ + tu * s_, vc + dv * rr_ + tv * s_, z_)
+            front = [P_(rout, -hw, z0l), P_(rout, hw, z0l), P_(rout, hw, z1l), P_(rout, 0, zrl), P_(rout, -hw, z1l)]
+            c_ = P_(rin, 0, z1l)
+            self.mb.face(self.facing(front, c_, False), SL)
+            win = [P_(rout + 0.02, -0.12, z0l + 0.12), P_(rout + 0.02, 0.12, z0l + 0.12), P_(rout + 0.02, 0.12, z1l - 0.05),
+                   P_(rout + 0.02, -0.12, z1l - 0.05)]
+            self.mb.face(self.facing(win, c_, False), DK)
+            for s_ in (-hw, hw):
+                side = [P_(rin, s_, z0l), P_(rout, s_, z0l), P_(rout, s_, z1l), P_(rin, s_, z1l)]
+                self.mb.face(self.facing(side, c_, False), SL)
+                roof = [P_(rin, s_ * 1.15, z1l - 0.04), P_(rout + 0.06, s_ * 1.15, z1l - 0.04), P_(rout + 0.06, 0, zrl), P_(rin, 0, zrl)]
+                self.mb.face(self.facing(roof, P_(rin, 0, z0l), False), SL)
         self.box(uc, vc, Z_TIP - 0.6, Z_CROSS, 0.16, 0.16, 'paint_white', skip=('bottom',))
         self.box(uc, vc, Z_ARM - 0.08, Z_ARM + 0.08, 0.16, 1.1, 'paint_white')
 
