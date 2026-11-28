@@ -7,7 +7,8 @@
 // and shoots as they do on the court (the men one-handed, the women the two-handed set shot), or picks a ball up off
 // the ground and chest-passes it as the friend in the 1-minute game does.
 import * as THREE from 'three';
-import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, crowdLook, play } from './characters.js';
+import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, crowdLook, play, speaks, faceClock } from './characters.js';
+import { lineTime } from './talk.js';
 import { HERO_BAGS, crowdBag } from './bags.js';
 import { windTime } from './materials.js';
 import { isWoman, kindOf, tallOf } from './who.js';
@@ -70,8 +71,19 @@ function dress(slot) {
   slot.pivot.add(slot.a.holder);
   pose(slot);
 }
+// 이야기 and 인사: the person says a line as people of the campus do (no bubble here: the mouth moves and they smile,
+// seen from near: 「얼굴 가까이」), one after another, each in their own time
+const LINES = ['어, 안녕! 어디 가?', '밥 먹었어? 학관 갈래?', '이따 독다방에서 볼래?', '수업 끝났어? 같이 가자!', '오랜만이다! 잘 지냈어?'];
+function chat(slot) {
+  const hi = move[1] === 'emote-yes', t = faceClock.t;
+  if (!(hi || move[1] === 'talk') || t < slot.sayAfter) return;
+  const n = slots.indexOf(slot), text = hi ? '안녕!' : LINES[(n + slot.said++) % LINES.length], dur = lineTime(text);
+  speaks(slot.a.holder, text, t + 0.2, t + 0.2 + dur);
+  slot.sayAfter = hi ? Infinity : t + dur + 0.8 + (n % 5) * 0.3;
+}
 function pose(slot) {
   const a = slot.a, [, clip, once, ball] = move;
+  slot.sayAfter = 0; slot.said = 0;
   a.holder.position.y = 0;
   slot.bench.visible = clip === 'sit';
   slot.form?.rest();
@@ -300,6 +312,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
   windTime.value += dt;                       // (the blink's clock)
+  faceClock.t += dt;                          // (and the clock of what people say)
   if (yawTo !== null) {
     const d = Math.atan2(Math.sin(yawTo - yaw), Math.cos(yawTo - yaw));       // (the short way round)
     yaw += d * (1 - Math.exp(-dt * 9));
@@ -313,6 +326,7 @@ function frame() {
   for (const s of slots) {
     if ((s === zoom) !== open) continue;
     s.a.mixer.update(dt);
+    chat(s);
     if (move[3]) ballStep(s, dt);
     if (s === zoom && four) {
       for (const q of quarters) { s.pivot.rotation.y = +q.dataset.yaw * Math.PI; draw(s, q); }

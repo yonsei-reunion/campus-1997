@@ -65,6 +65,43 @@ MOUTH = (.26, .11, .10)            # the line between the lips
 LIP = {'umc': ((.88, .70, .68), .55), 'women': ((.86, .50, .50), .75)}     # the lower lip: tint, strength
 
 
+# A face at rest is not a blank one (reference/고증 4.9.9): `cheer` (0 .. 1, a person's own: PEOPLE's face) is how much
+# of a smile the face keeps while nothing is going on.  The corners of the mouth turn up at their very ends (`lift`, m:
+# on top of `smile`, which bends the whole line) and the mouth is a little wider (`wide`, of its width); the cheeks
+# come up and the lower lids with them (`lid`: of the eye's opening under its middle), with the roll under them fuller
+# (`roll`, m); the corners are tucked in deeper (`tuck`, of the form's) under a soft shade, and a soft fold runs from
+# the nose towards them (`fold`, as the face's own `fold`).  The game moves the same things as people speak and
+# greet (web/src/characters.js FACE_ACT): mouth_frame below is what its shader needs of a person's mouth.
+CHEER = dict(rest=.35, lift=.0045, wide=.07, lid=.28, roll=.0006, tuck=.9, fold=.9, shade=.30)
+
+
+def cheer_of(face):
+    return float(face.get('cheer', CHEER['rest']))
+
+
+def mouth_line(rig, face):
+    """The line between the lips: (the mouth's half width, curve(t): its height over the eye line at t = -1 .. 1 across
+    the mouth, (the middle's height, the rise to the corners by t squared, and by |t| cubed, the dip in the middle))."""
+    f = FACE[rig]
+    c = cheer_of(face)
+    mw = f['mouth'][0] * face.get('mouth', 1.0) * (1 + CHEER['wide'] * c)
+    mz, s2, s3, dip = f['mouth_dz'], face.get('smile', 0.0024), CHEER['lift'] * c, 0.0004
+    curve = lambda t: mz + s2 * np.abs(t) ** 2.0 + s3 * np.abs(t) ** 3.0 - dip * np.exp(-(np.asarray(t, float) / 0.2) ** 2)   # noqa: E731
+    return mw, curve, (mz, s2, s3, dip)
+
+
+def mouth_frame(rig, face, scale=1.0):
+    """What the game's shader needs to move a person's mouth (web/src/characters.js: the uniforms uMouth, uLip), as
+    shares of the atlas' cell (2 HALF; down from the cell's top): [the line's height at the middle, the half width,
+    its rise to the corners by t squared and by |t| cubed, the lower lip's height, the upper lip's, a cell's width in
+    the game (m), the person's `cheer`]."""
+    mw, _, (mz, s2, s3, _) = mouth_line(rig, face)
+    lip = FACE[rig]['lip'] * face.get('lip', 1.0)
+    hu = lip * face.get('lip_up', LIP_UP[rig])
+    c = 2 * HALF
+    return [round(v, 5) for v in ((TOP - mz) / c, mw / c, s2 / c, s3 / c, lip / c, hu / c, c * scale, cheer_of(face))]
+
+
 def cell_origin(index):
     """The top left corner of a cell, as fractions of the atlas (x right, y down)."""
     return (index % GRID) / GRID, (index // GRID) / GRID
@@ -154,6 +191,7 @@ def eye_curves(f, face, sx):
     k = face.get('eye', 1.0)
     wide = face.get('eye_open', 1.0)                        # (how far the lids part, of the kind's: narrow eyes less)
     hw, lo, up = f['eye'][0] * k, f['eye'][1] * k * wide, f['lid'][face.get('lid', 'inner')] * k * wide
+    lo *= 1 - CHEER['lid'] * cheer_of(face)                 # (the cheeks raised: the lower lid with them)
     slant = face.get('slant', f['slant'])
     ex = sx * (f['gap'] / 2 + face.get('eyes_apart', 0.0) + hw)
 
@@ -266,12 +304,10 @@ def draw_face(rig, face, skin, brow):
                tint, BROW['far'] * face.get('brow_ink', 1.0))
     # the mouth: one line, its corners a little up, a dot's weight at each corner; under it the lower lip (a man's: a
     # light tint and a short shadow under it, a woman's: tinted)
-    mw, mt = f['mouth']
-    mw *= face.get('mouth', 1.0)
+    mt = f['mouth'][1]
     mz = f['mouth_dz']
-    smile = face.get('smile', 0.0024)
     ts = np.linspace(-1.0, 1.0, 41)
-    curve = lambda t: mz + smile * np.abs(t) ** 2.0 - 0.0004 * np.exp(-(t / 0.2) ** 2)         # noqa: E731
+    mw, curve, _ = mouth_line(rig, face)
     tint, strength = LIP[rig]
     tint = face.get('lip_tint', tint)                       # (a person's own colour of the lips)
     strength = min(1.0, strength * face.get('lip_ink', 1.0))
@@ -595,10 +631,7 @@ def lip_edges(rig, face, X):
     upper lip's upper edge, the lower lip's lower edge) as heights over the eye line, and (half width, the lower
     lip's height, the upper lip's, the line's height at the corners)."""
     f = FACE[rig]
-    mw = f['mouth'][0] * face.get('mouth', 1.0)
-    mz = f['mouth_dz']
-    smile = face.get('smile', 0.0024)
-    curve = lambda t: mz + smile * np.abs(t) ** 2.0 - 0.0004 * np.exp(-(t / 0.2) ** 2)         # noqa: E731
+    mw, curve, _ = mouth_line(rig, face)
     lip = f['lip'] * face.get('lip', 1.0)
     hu = lip * face.get('lip_up', LIP_UP[rig])
     tx = np.asarray(X, float) / mw
@@ -643,7 +676,8 @@ def forms(rig, face, X, Z):
         h += inside * (-F['ball'] * (0.35 + 0.65 * v) + 0.0004 * np.maximum(0.0, 1 - di * di))
         # the lower lid's roll (애교살: more of it)
         q = zb - Z
-        h += (F['roll'] + 0.0004 * face.get('aegyo', 0.0)) * np.exp(-((q - 0.0013 * k) / 0.0011) ** 2) * (q > 0) \
+        h += (F['roll'] + 0.0004 * face.get('aegyo', 0.0) + CHEER['roll'] * cheer_of(face)) \
+            * np.exp(-((q - 0.0013 * k) / 0.0011) ** 2) * (q > 0) \
             * _smooth(1.0, 0.7, np.abs(T))
     # the mouth
     tx, cz, ue, le, (mw, lip, hu, zcorner) = lip_edges(rig, face, X)
@@ -664,7 +698,7 @@ def forms(rig, face, X, Z):
     h -= F['sulcus'] * np.exp(-((le - Z - 0.40 * F['chin']) / (0.28 * F['chin'])) ** 2) * np.exp(-(X / (0.75 * mw)) ** 2)
     h -= F['line'] * np.exp(-((Z - cz) / 0.0008) ** 2) * _smooth(1.08, 0.90, ax)
     for sx in (1, -1):
-        h -= F['corner'] * _gauss(X, Z, sx * 1.03 * mw, zcorner, 0.0026, 0.0026)
+        h -= F['corner'] * (1 + CHEER['tuck'] * cheer_of(face)) * _gauss(X, Z, sx * 1.03 * mw, zcorner, 0.0026, 0.0026)
     under = _smooth(ztop, ztop - 0.003, Z) * (Z > ue)
     h += (-F['groove'] * np.exp(-(X / 0.0034) ** 2) + 0.00018 * np.exp(-((np.abs(X) - 0.0052) / 0.0022) ** 2)) * under
     return h
@@ -696,7 +730,7 @@ def sheets(rig, face, floor=None):
     rows += [[(x, FORMS_BOT) for x, _, _ in cols]]
     eyes = rows
     # the mouth: by column, the line and the lips' edges (kept apart likewise)
-    mw = f['mouth'][0] * face.get('mouth', 1.0)
+    mw = mouth_line(rig, face)[0]
     xs = [mw * t for t in MOUTH_COLS] + [mw + d for d in MOUTH_OUT]
     xs = [-x for x in reversed(xs[1:])] + xs
     _, cz, ue, le, (_, lip, _, _) = lip_edges(rig, face, np.array(xs))
@@ -851,7 +885,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
         tint(ink, cv.stroke([(at(t), bot(t) - 0.0003) for t in ts], 0.00030 * (0.5 + 0.5 * _smooth(-0.15, 0.3, ts)), soft=2.5),
              LINE, 0.55 if age != 'old' else 0.8)
         # 애교살: the roll under the eye is there by the soft line under it (and a little relief, further down)
-        aegyo = face.get('aegyo', 0.0)
+        aegyo = face.get('aegyo', 0.0) + 0.7 * cheer_of(face)
         if aegyo:
             ts = np.linspace(-0.72, 0.85, 28)
             under = [(at(t), bot(t) - 0.0033 * k * (0.7 + 0.3 * (1 - t * t))) for t in ts]
@@ -933,7 +967,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     tint(ink, cv.stroke(mouth, half * 0.5, soft=2.0), MOUTH, 0.9)
     for sx in (1, -1):
         tint(ink, cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.40, soft=4.0), MOUTH, 0.45)
-        tint(mul, _gauss(X, Z, sx * mw * 1.06, curve(1.0), 0.0022, 0.0024), SHADE, 0.30)
+        tint(mul, _gauss(X, Z, sx * mw * 1.06, curve(1.0), 0.0022, 0.0024), SHADE, 0.30 + CHEER['shade'] * cheer_of(face))
     # the shade under the lower lip and under the nose, the groove between the nose and the upper lip
     low0 = mz - lip
     tint(mul, _gauss(X, Z, 0.0, low0 - 0.0040, 0.60 * mw, 0.0030), SHADE, 0.32)
@@ -954,7 +988,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
         over = np.exp(-((Z - (lip_top + 0.0050)) / 0.0048) ** 2) * (Z > up_edge) * _smooth(1.45 * mw, 0.95 * mw, np.abs(X))
         chin = _smooth(low0 - 0.0015, low0 - 0.0085, Z) * np.exp(-(X / (1.55 * mw)) ** 2)
         tint(mul, np.maximum(over, chin) * grain, (.78, .79, .84), min(0.5, 0.20 * stubble))
-    fold = face.get('fold', 0.0)
+    fold = face.get('fold', 0.0) + CHEER['fold'] * cheer_of(face)
     if fold and not age:                                    # a young face's line from the nose towards the mouth: faint and soft
         for sx in (1, -1):
             ts = np.linspace(0.0, 0.75, 20)

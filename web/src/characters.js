@@ -113,6 +113,12 @@ export const HERO = {
 // where a uniform (uFaceIn, 0 on PERSON_MAT) lets everybody else skip the near face altogether. In the shader the two
 // faces are blended by how many pixels the atlas' cell takes on the screen (NEAR.px0 .. px1), so nothing pops.
 // The eyes of a near face turn to the view (GAZE, gazeOf): the eye's picture is read a little to the side.
+// And a near face moves (FACE_ACT, actOf; reference/고증 4.9.9): while a line of theirs is up over their head (talk.js
+// Bubbles: speaks()) the lips part and close syllable by syllable, and they smile as they greet: the corners of the
+// mouth go up and out and the lower lids come up. The lips are points of the face's finer sheet (blender/characters.py
+// head_face), moved in the vertex shader by where they lie on the face's cell (the model says where its mouth is:
+// faces.py mouth_frame, the uniforms uMouth and uLip); the mouth's inside and the lids are drawn. Everybody else is
+// drawn with all of it at 0 (PERSON_MAT): one test of a uniform a vertex.
 const KIND = { cloth: 0, skin: 1, hair: 2, hard: 3 };
 const kindOfPart = (name) => (name === 'Skin' ? KIND.skin : /^(Hair|Bridge)/.test(name) ? KIND.hair : /Glasses|feet/.test(name) ? KIND.hard : KIND.cloth);
 const SKIN_ROUGH = 0.5;
@@ -166,7 +172,20 @@ const SKIN_SUN = { scatter: 0.24, through: 0.32, pore: 0.000035 };
 // on the face; turn: the angle at which it is half way there, rad; out: past this angle to the side the eyes give up
 // and look ahead (nobody looks out of the corner of their eye for long); quick: how fast they move, 1/s
 const GAZE = { reach: [0.0028, 0.0008], turn: 0.42, out: [1.0, 1.35], eye: [0.07, 0.075], quick: 14 };
-const nearFaces = new Map();           // model id -> { state: 0 loading, 1 there, -1 none; mat, col, nor, fade, seen, since }
+// a near face moves (reference/고증 4.9.9). All lengths are shares of the atlas' cell (15 cm of the face).
+//  open: how far the lips part for the widest vowel; up: the upper lip's share of that; chin: the skin under the
+//  lower lip goes down with it over so far; teeth: the upper teeth show so far under the upper lip (and so much more
+//  in a full smile)
+//  corner: a full smile takes the corners of the mouth so far out and up, over about `round`
+//  lid: a full smile brings the lower lids up so far
+//  syll: seconds a syllable; quick: how fast the mouth follows (1/s), and the smile coming and going
+//  beat: now and then a near face smiles a little by itself: every so many seconds (and up to so many more, by the
+//  person), for so long, so much
+const FACE_ACT = { open: 0.046, up: 0.16, chin: 0.06, teeth: [0.012, 0.014], corner: [0.016, 0.017], round: 0.066, lid: 0.019,
+  syll: 0.17, quick: 26, smile: [5, 2.2], beat: [10, 8, 2.6, 0.4] };
+const NO_ACT = { value: new THREE.Vector4(0, 0, 0, 0.14) }, NO_MOUTH = { value: new THREE.Vector4(0.78, 0.15, 0, 0) }, NO_LIP = { value: new THREE.Vector2(0.05, 0.03) };
+const FRAMES = {};                     // model id -> { mouth: {value}, lip: {value}, cell, warm, eyes } (Cast.load: the model's `face`)
+const nearFaces = new Map();           // model id -> { state: 0 loading, 1 there, -1 none; col, nor, fade, seen, since }
 function loadNear(id, name, srgb) {
   return new Promise((res, rej) => imageTexture(versioned(`${PEOPLE_DIR}faces/${id}${name}.png`), { srgb, max: NEAR.max }, (t) => {
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -189,28 +208,40 @@ function nearFace(id, now) {
   if (kept >= NEAR.keep) {
     if (!old) return null;
     const o = nearFaces.get(old);
-    o.col.dispose(); o.nor.dispose(); o.mat.dispose();
+    o.col.dispose(); o.nor.dispose();
     nearFaces.delete(old);
   }
-  nearFaces.set(id, f = { state: 0, seen: now, since: 0, fade: { value: 0 }, gaze: { value: new THREE.Vector2() }, mat: null, col: null, nor: null });
+  nearFaces.set(id, f = { state: 0, seen: now, since: 0, fade: { value: 0 }, col: null, nor: null });
   Promise.all([loadNear(id, '', true), loadNear(id, '_n', false)]).then(([col, nor]) => {
     if (nearFaces.get(id) !== f) { col.dispose(); nor.dispose(); return; }
-    // PERSON_MAT as it is (whatever was patched onto it: the shadows, the atmosphere) with this model's pictures
-    const m = personMaterial();
-    m.name = PERSON_MAT.name;
-    m.map = PERSON_MAT.map;
-    m.userData.base = PERSON_MAT.version;
-    m.onBeforeCompile = (sh, renderer) => {
-      PERSON_MAT.onBeforeCompile(sh, renderer);
-      sh.uniforms.uFaceHi = { value: col };
-      sh.uniforms.uFaceN = { value: nor };
-      sh.uniforms.uFaceIn = f.fade;
-      sh.uniforms.uGaze = f.gaze;
-    };
-    m.customProgramCacheKey = () => PERSON_MAT.customProgramCacheKey();
-    Object.assign(f, { state: 1, mat: m, col, nor, since: performance.now() });
+    Object.assign(f, { state: 1, col, nor, since: performance.now() });
   }, () => { f.state = -1; });
   return null;
+}
+// the material of one person who is near (kept on their mesh): PERSON_MAT as it is (whatever was patched onto it: the
+// shadows, the atmosphere) with the model's two pictures `f` and the person's own gaze and face. The same shader
+// program for everybody; a material each, so that two people of one model look and speak each their own way
+const nearMats = new WeakMap();        // a person's mesh -> { f, mat, gaze, act }
+function nearMat(mesh, f) {
+  let n = nearMats.get(mesh);
+  if (n && n.f === f) return n;
+  n?.mat.dispose();
+  const m = personMaterial(), fr = FRAMES[mesh.userData.person];
+  m.name = PERSON_MAT.name;
+  m.map = PERSON_MAT.map;
+  m.userData.base = PERSON_MAT.version;
+  n = { f, mat: m, gaze: { value: new THREE.Vector2() }, act: { value: new THREE.Vector4(0, 0, 0, fr ? fr.cell : NO_ACT.value.w) } };
+  nearMats.set(mesh, n);
+  m.onBeforeCompile = (sh, renderer) => {
+    PERSON_MAT.onBeforeCompile(sh, renderer);
+    sh.uniforms.uFaceHi = { value: f.col };
+    sh.uniforms.uFaceN = { value: f.nor };
+    sh.uniforms.uFaceIn = f.fade;
+    sh.uniforms.uGaze = n.gaze;
+    if (fr) { sh.uniforms.uFaceAct = n.act; sh.uniforms.uMouth = fr.mouth; sh.uniforms.uLip = fr.lip; }
+  };
+  m.customProgramCacheKey = () => PERSON_MAT.customProgramCacheKey();
+  return n;
 }
 // a checked shirt (the material `Check`): the checks' size up the trunk (m), how many go round the trunk and round a
 // sleeve, how deep the trunk's oval is for its width (the reciprocal), a band's and a thin line's share of a check
@@ -223,6 +254,18 @@ const FINE = !MOBILE;               // the folds of cloth and the strands of hai
 // strands and their ends come in between so many metres to a pixel; gloss: the bands of light between these
 // (sun, sky: how bright the narrow band and the broad one are, of the light that falls on the hair)
 const HAIR = { tip: 0.06, wisp: 0.04, near: [0.006, 0.02], gloss: [0.02, 0.05], sun: [0.035, 0.04], sky: [0.009, 0.012], deep: 0.22 };
+// the mouth on a face's cell, for both shaders. uFaceAct: how far the lips are parted (of a cell), the smile (0 .. 1), the
+// lower lids up (0 .. 1), a cell's width on the face (m); uMouth: the line between the lips: its height at the middle
+// (down from the cell's top), the mouth's half width, the line's rise to the corners by t squared and by |t| cubed;
+// uLip: the lower lip's height, the upper's. As blender/faces.py draws them (mouth_line, lip_edges; sheets: the
+// lower lip's first row lies 0.4 of the lip's height under the line, never less than 0.8 mm for the whole lip)
+const MOUTH_GLSL = `
+uniform vec4 uFaceAct, uMouth;
+uniform vec2 uLip;
+float pLipLine( float t ) { float a = min( abs( t ), 1.0 ); return uMouth.x - a * a * ( uMouth.z + uMouth.w * a ) + 0.002667 * exp( - 25.0 * t * t ); }
+float pLipLow( float t ) { return max( uLip.x * pow( max( 1e-6, 1.0 - t * t / 0.6724 ), 0.7 ), 0.005333 ); }
+float pMouthGap( float t ) { return uFaceAct.x * pow( max( 1e-6, 1.0 - t * t / 0.64 ), 0.8 ) * step( abs( t ), 0.8 ); }
+`;
 PERSON_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uRims = RIMS_TEX;
   sh.uniforms.uBlinkT = windTime;
@@ -230,9 +273,29 @@ PERSON_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uFaceN = NO_FACE;
   sh.uniforms.uFaceIn = NO_NEAR;
   sh.uniforms.uGaze = NO_GAZE;
+  sh.uniforms.uFaceAct = NO_ACT;
+  sh.uniforms.uMouth = NO_MOUTH;
+  sh.uniforms.uLip = NO_LIP;
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec3 part;\nattribute float glass;\nattribute vec4 leg;\nvarying vec3 vPart, vRest, vRestN;\nvarying float vGlass;\nvarying vec4 vLeg;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part;\nvGlass = glass;\nvLeg = leg;\nvRest = position;\nvRestN = normal;');
+    .replace('#include <common>', '#include <common>\nattribute vec3 part;\nattribute float glass;\nattribute vec4 leg;\nvarying vec3 vPart, vRest, vRestN;\nvarying float vGlass;\nvarying vec4 vLeg;' + MOUTH_GLSL)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPart = part; vGlass = glass; vLeg = leg; vRest = position; vRestN = normal;
+      if ( uFaceAct.x + uFaceAct.y > 0.0 && part.y > 0.5 && part.y < 1.5 && ( uv.x < 0.6 || uv.y < 0.8 ) ) {
+        // a face that moves (FACE_ACT), by where a point of the skin lies on the face's cell
+        vec2 fC = fract( uv * ${GRID_F} );
+        float fT = ( fC.x - 0.5 ) / uMouth.y;
+        float fB = fC.y - pLipLine( fT ), fLow = pLipLow( fT ), fUnder = step( 0.2 * fLow, fB );
+        // the lips part: the lower lip goes down from its upper edge on (the sheet's first row under the line: the
+        // strip up to the line is the mouth's inside now) and the skin under it with it, less and less down to the
+        // chin; the upper lip goes up a little
+        float fDown = fUnder * ( 1.0 - smoothstep( fLow, fLow + ${FACE_ACT.chin.toFixed(3)}, fB ) );
+        float fUp = ( 1.0 - fUnder ) * ( 1.0 - smoothstep( 0.5 * uLip.y, uLip.y + 0.03, - fB ) );
+        float fY = pMouthGap( fT ) * ( ${FACE_ACT.up.toFixed(3)} * fUp - ${(1 - FACE_ACT.up).toFixed(3)} * fDown );
+        // a smile: the corners of the mouth, and what lies round them, up and out
+        vec2 fD = vec2( ( abs( fT ) - 1.0 ) * uMouth.y, fC.y - pLipLine( 1.0 ) );
+        float fS = uFaceAct.y * exp( - dot( fD, fD ) / ${(FACE_ACT.round ** 2).toFixed(6)} );
+        transformed.xy += vec2( sign( fT ) * ${FACE_ACT.corner[0].toFixed(4)} * fS, fY + ${FACE_ACT.corner[1].toFixed(4)} * fS ) * uFaceAct.w;
+      }`);
   // which way a hair runs at a vertex (in the view's frame, moved with the head as the normal is): down the head from
   // the crown, in the plane through the head's axis; on a tied tail, which is no round of the head, simply down
   if (FINE) sh.vertexShader = sh.vertexShader
@@ -257,7 +320,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       varying vec4 vLeg;
       uniform sampler2D uRims, uFaceHi, uFaceN;
       uniform float uFaceIn;
-      uniform vec2 uGaze;
+      uniform vec2 uGaze;${MOUTH_GLSL}
       // a line of half width w about x = 0, as much of the pixel as it covers (d: x over a pixel)
       float pLine( float x, float w, float d ) { return clamp( ( w - abs( x ) ) / max( d, 1e-5 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * w / max( d, 1e-5 ) ); }
       uniform float uBlinkT;
@@ -353,7 +416,28 @@ PERSON_MAT.onBeforeCompile = (sh) => {
     // mip level sharper than the screen asks for: thin strokes hold a little further away
     .replace('#include <map_fragment>', '')
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 drawn = texture2D( map, vMapUv, ${FACE_BIAS} );
+      // the mouth open (FACE_ACT): between the line of the lips and the lower lip's first row the mesh is stretched by
+      // the gap; of that strip the upper part is the mouth's inside, and under it the lip is read from where it was
+      vec2 pFaceUv = vMapUv;
+      float pMouthIn = 0.0, pTeeth = 0.0, pMouthLip = 0.0;
+      vec4 drawn;
+      if ( uFaceAct.x > 0.0 ) {
+        vec2 fC = fract( vMapUv * ${GRID_F} );
+        float fT = ( fC.x - 0.5 ) / uMouth.y;
+        float fB = fC.y - pLipLine( fT ), fH = 0.4 * pLipLow( fT ), fGap = pMouthGap( fT );
+        float fA = fB * ( fH + fGap ) / fH;                           // how far under the upper lip's edge a place lies now
+        float fOn = step( 0.0, fB ) * step( fB, fH ) * step( 1e-5, fGap ) * step( 0.5, vPart.y ) * step( vPart.y, 1.5 )
+          * ( 1.0 - step( 0.6, vMapUv.x ) * step( 0.8, vMapUv.y ) );
+        pMouthIn = fOn * clamp( ( fGap - fA ) / max( fwidth( fA ), 1e-6 ) + 0.5, 0.0, 1.0 );
+        pFaceUv.y += fOn * ( max( fA - fGap, 0.0 ) - fB ) / ${GRID_F};
+        pMouthLip = fOn * ( 1.0 - pMouthIn );                       // (the lower lip's upper edge, turned up to the light now)
+        // the upper teeth: under the upper lip, never the whole of the gap; more of them in a smile, hardly any while
+        // the lips are only just apart; darker up under the lip and towards the corners
+        float fTh = min( ${FACE_ACT.teeth[0].toFixed(4)} + ${FACE_ACT.teeth[1].toFixed(4)} * uFaceAct.y, 0.62 * fGap );
+        pTeeth = ( 1.0 - smoothstep( 0.75 * fTh, fTh, fA ) ) * ( 1.0 - smoothstep( 0.38, 0.72, abs( fT ) ) )
+          * min( 1.0, 0.75 * smoothstep( 0.012, 0.034, uFaceAct.x ) + 0.8 * uFaceAct.y ) * ( 0.55 + 0.45 * smoothstep( 0.0, fTh, fA ) );
+        drawn = textureGrad( map, pFaceUv, dFdx( vMapUv ) * 0.5946, dFdy( vMapUv ) * 0.5946 );
+      } else drawn = texture2D( map, vMapUv, ${FACE_BIAS} );
       float pWash = floor( vGlass / 64.0 + 0.01 ), pBlink = floor( ( vGlass - 64.0 * pWash ) / 4.0 + 0.01 );
       float pGlass = vGlass - 64.0 * pWash - 4.0 * pBlink;
       float pLid = 0.0, pLash = 0.0;
@@ -379,10 +463,20 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         float cellPx = ${(1 / 5).toFixed(2)} / max( max( rimD.x, rimD.y ), 1e-7 );
         pNearF = uFaceIn * smoothstep( ${NEAR.px0.toFixed(1)}, ${NEAR.px1.toFixed(1)}, cellPx ) * step( 0.5, vPart.y ) * step( vPart.y, 1.5 )
           * ( 1.0 - step( 0.6, vMapUv.x ) * step( 0.8, vMapUv.y ) );
-        vec2 nUv = fract( vMapUv * ${GRID_F} ), nDx = dFdx( vMapUv ) * ${GRID_F}, nDy = dFdy( vMapUv ) * ${GRID_F};
+        vec2 nUv = fract( pFaceUv * ${GRID_F} ), nDx = dFdx( vMapUv ) * ${GRID_F}, nDy = dFdy( vMapUv ) * ${GRID_F};
         if ( pNearF > 0.0 ) {
           // (the eye is where the gloss is the eye's: faces.py EYE_GLOSS; its colour is its own, the rest is skin's)
           vec3 nearC = textureGrad( uFaceHi, nUv, nDx, nDy ).rgb, nearN = textureGrad( uFaceN, nUv, nDx, nDy ).rgb;
+          if ( uFaceAct.z > 0.0 ) {
+            // a smile brings the lower lids up (FACE_ACT.lid): the skin under each eye is read from a little further
+            // down, from the eye's middle to the cheek; where that place is the eye's opening too, the eye stays
+            vec2 qE = vec2( ( abs( nUv.x - 0.5 ) - ${EYE_U.toFixed(4)} ) / ${EYE_A.toFixed(4)}, ( nUv.y - ${EYE_V.toFixed(4)} ) / ${EYE_B.toFixed(4)} );
+            float qW = ( 1.0 - smoothstep( 0.80, 1.20, abs( qE.x ) ) ) * smoothstep( - 0.25, 0.10, qE.y ) * ( 1.0 - smoothstep( 0.45, 1.15, qE.y ) );
+            vec2 qUv = nUv + vec2( 0.0, uFaceAct.z * ${FACE_ACT.lid.toFixed(4)} * qW );
+            vec3 qC = textureGrad( uFaceHi, qUv, nDx, nDy ).rgb, qN = textureGrad( uFaceN, qUv, nDx, nDy ).rgb;
+            float qEye = smoothstep( ${EYE_GLOSS[0].toFixed(2)}, ${EYE_GLOSS[1].toFixed(2)}, qN.z );
+            nearC = mix( qC, nearC, qEye ); nearN = mix( qN, nearN, qEye );
+          }
           float nearEye = smoothstep( ${EYE_GLOSS[0].toFixed(2)}, ${EYE_GLOSS[1].toFixed(2)}, nearN.z ) * ( 1.0 - pLid );
           if ( nearEye > 0.0 ) {
             // the eyes turned (uGaze, of the picture): the ball's picture is read from where it was, all of the way
@@ -401,6 +495,13 @@ PERSON_MAT.onBeforeCompile = (sh) => {
           pGloss = nearN.z * ( 1.0 - pLid ) * pNearF;
         }
       }
+      if ( pMouthIn > 0.0 ) {
+        // the mouth's inside: dark, and the upper teeth under the upper lip, in its shade
+        diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.045, 0.014, 0.014 ), vec3( 0.38, 0.34, 0.28 ), pTeeth ), pMouthIn );
+        pFaceN.xy *= 1.0 - pMouthIn; pFaceN.z = sqrt( max( 0.0, 1.0 - dot( pFaceN.xy, pFaceN.xy ) ) );
+        pGloss *= 1.0 - pMouthIn;
+      }
+      diffuseColor.rgb *= 1.0 - 0.22 * pMouthLip; pGloss *= 1.0 - 0.7 * pMouthLip;
       // the drawn glasses: in as the rims' geometry goes (how many pixels a rim is across, from the atlas' scale here)
       float rimPx = ${RIM_UV} / max( max( rimD.x, rimD.y ), 1e-7 );
       float rim = texture2D( uRims, vMapUv ).r * step( 0.5, pGlass ) * smoothstep( ${(2 * RIM_PX).toFixed(2)}, ${RIM_PX.toFixed(2)}, rimPx );
@@ -588,6 +689,81 @@ function gazeOf(mesh, camera, now, out) {
   u.gaze.x += (gx - u.gaze.x) * a; u.gaze.y += (gy - u.gaze.y) * a;
   return out.copy(u.gaze);
 }
+// ---------------------------------------------------------------- a face that moves
+// Who speaks when: talk.js Bubbles tells of every line that goes up over somebody's head (speaks), and its clock is the
+// one the lines are timed by (faceClock.t, s). A person's holder (Cast.make) -> their lines to come (a dialogue's are
+// all told at once) and the one being said.
+const SPEECH = new WeakMap(), HOLDER = new WeakMap();
+export const faceClock = { t: 0 };
+export function speaks(holder, text, from, to) {
+  const list = (SPEECH.get(holder) || []).filter((q) => q.to + 1 > faceClock.t);
+  list.push({ text, from, to, syl: null, glad: 0 });
+  SPEECH.set(holder, list);
+}
+// how far the mouth opens for a syllable's vowel (ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ), of the widest; and the
+// consonants the lips shut for (ㅁ ㅂ ㅃ ㅍ)
+const VOWEL = [1, 0.85, 1, 0.85, 0.8, 0.7, 0.8, 0.7, 0.55, 0.9, 0.8, 0.6, 0.55, 0.4, 0.7, 0.65, 0.4, 0.4, 0.3, 0.35, 0.35];
+const SHUT = [6, 7, 8, 17];
+// a line as the mouth says it: [[from, to (s after the line goes up), how far open, lips shut first]] syllable by
+// syllable, a short rest at a space and a longer one at a comma or a full stop; done a little before the line goes
+// (a long line is spoken faster). And how glad the line is (the smile that goes with it, 0 .. 1)
+function sayIt(sp) {
+  const out = [];
+  let t = 0;
+  for (const ch of sp.text) {
+    const c = ch.codePointAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3) {
+      const k = c - 0xAC00;
+      out.push([t, t + 1, VOWEL[Math.floor((k % 588) / 28)], SHUT.includes(Math.floor(k / 588))]);
+      t += 1;
+    } else if (/[A-Za-z0-9]/.test(ch)) { out.push([t, t + 0.6, 0.6, false]); t += 0.6; }
+    else if (/[,.!?…~]/.test(ch)) t += 1.1;
+    else if (ch === ' ') t += 0.3;
+  }
+  const unit = Math.min(FACE_ACT.syll, (sp.to - sp.from - 0.3) / Math.max(t, 1));
+  for (const q of out) { q[0] = 0.12 + q[0] * unit; q[1] = 0.12 + q[1] * unit; }
+  sp.syl = out;
+  sp.glad = /죄송|…|큰일|죽겠|안 된다/.test(sp.text) ? 0.2 : /[!~]/.test(sp.text) ? 0.7 : 0.45;
+}
+// a person's face just now (FACE_ACT), into out (the uniform uFaceAct: the lips parted, the smile, the lower lids up);
+// kept on the mesh and eased
+function actOf(mesh, now, out) {
+  const u = mesh.userData, fr = FRAMES[u.person];
+  if (!fr) return;
+  if (u.act === undefined) u.act = { open: 0, smile: 0, at: now, seed: Math.random() };
+  const a = u.act, dt = Math.min(0.1, (now - a.at) / 1000);
+  a.at = now;
+  let open = 0, smile = 0;
+  const t = faceClock.t, sp = SPEECH.get(HOLDER.get(mesh))?.find((q) => t >= q.from && t < q.to + 0.9);
+  if (sp) {
+    if (!sp.syl) sayIt(sp);
+    const x = t - sp.from;
+    for (const q of sp.syl) {
+      if (x < q[0]) break;
+      if (x >= q[1]) continue;
+      const w = (x - q[0]) / (q[1] - q[0]);
+      // (between two syllables the lips stay a little apart, unless the next one begins with them shut)
+      open = q[2] * (0.3 + 0.7 * Math.sin(Math.PI * w) ** 0.7) * (q[3] ? Math.min(1, w / 0.3) : 1);
+    }
+    smile = sp.glad * fr.warm;
+  } else {
+    // (now and then a little smile of their own: each in their own time)
+    const B = FACE_ACT.beat, per = B[0] + B[1] * a.seed;
+    if ((now * 0.001 + a.seed * 97) % per < B[2]) smile = B[3] * fr.warm;
+  }
+  if (TEST.act) { open = TEST.act.open ?? open; smile = TEST.act.smile ?? smile; }
+  a.open += (open - a.open) * (1 - Math.exp(-dt * FACE_ACT.quick));
+  a.smile += (smile - a.smile) * (1 - Math.exp(-dt * FACE_ACT.smile[smile > a.smile ? 0 : 1]));
+  if (TEST.act) { a.open = open; a.smile = smile; }
+  // (in a smile the lips part a little, and the mouth opens wider as it speaks)
+  out.x = FACE_ACT.open * Math.min(1, a.open * (1 + 0.25 * a.smile) + 0.10 * a.smile * a.smile);
+  out.y = Math.min(1, a.smile);
+  out.z = Math.min(1, a.smile * fr.eyes);
+  if (TEST.act && TEST.act.squint !== undefined) out.z = TEST.act.squint;
+}
+// (for looking at a face held still: FACE_TEST.act = { open, smile, squint } of 0 .. 1, or null)
+const TEST = { act: null };
+
 function faceLod(renderer, scene, camera, geometry) {
   if (!camera.isPerspectiveCamera) return;           // (the shadow pass: as the view left it)
   renderer.getCurrentViewport(_vp);
@@ -601,11 +777,13 @@ function faceLod(renderer, scene, camera, geometry) {
   if (FACE_M * k >= NEAR.ask && e[8] * _eye.x + e[9] * _eye.y + e[10] * _eye.z > -0.3 * d) {
     const now = performance.now(), f = nearFace(u.person, now);
     if (f) {
+      const n = nearMat(this, f);
       f.fade.value = Math.min(1, (now - f.since) / NEAR.fade);
-      if (f.mat.userData.base !== PERSON_MAT.version) { f.mat.userData.base = PERSON_MAT.version; f.mat.needsUpdate = true; }
-      want = f.mat;
+      if (n.mat.userData.base !== PERSON_MAT.version) { n.mat.userData.base = PERSON_MAT.version; n.mat.needsUpdate = true; }
+      want = n.mat;
       u.nearAt = now;
-      gazeOf(this, camera, now, f.gaze.value);
+      gazeOf(this, camera, now, n.gaze.value);
+      actOf(this, now, n.act.value);
     }
   } else if (this.material !== PERSON_MAT && performance.now() - u.nearAt < NEAR.hold) return;
   if (this.material !== want) this.material = want;
@@ -935,7 +1113,7 @@ export const castFiles = (ids) => [...RIGS, ...ids].map((n) => PEOPLE_DIR + n + 
 
 export class Cast {
   // lateBags: make() leaves a bag's fitting for wearBag (main.js: the crowd far from the gate, after the loading screen)
-  constructor() { this.models = {}; this.rigs = {}; this.near = NEAR; this.nearFaces = nearFaces; this.lateBags = false; }      // (near, nearFaces: for looking from a console)
+  constructor() { this.models = {}; this.rigs = {}; this.near = NEAR; this.nearFaces = nearFaces; this.frames = FRAMES; this.faceTest = TEST; this.lateBags = false; }      // (near, nearFaces, frames, faceTest: for looking from a console)
 
   async load(ids, onEach) {
     const base = PEOPLE_DIR;
@@ -951,10 +1129,16 @@ export class Cast {
     }));
     await Promise.all(ids.map(async (id) => {
       const g = await loadGLB(base + id + '.glb');
-      let rig = 'rig-umc', glasses = false;
+      let rig = 'rig-umc', glasses = false, face = null;
       g.scene.traverse((o) => {
-        if (o.userData && typeof o.userData.rig === 'string') { rig = o.userData.rig; glasses = !!o.userData.glasses; }
+        if (o.userData && typeof o.userData.rig === 'string') { rig = o.userData.rig; glasses = !!o.userData.glasses; face = o.userData.face; }
       });
+      // where the model's mouth is on its face's cell, and how readily it smiles (blender/faces.py mouth_frame; a
+      // model without it keeps a still face)
+      try {
+        const [y, w, s2, s3, lip, up, cell, cheer, eyes] = JSON.parse(face);
+        FRAMES[id] = { mouth: { value: new THREE.Vector4(y, w, s2, s3) }, lip: { value: new THREE.Vector2(lip, up) }, cell, warm: 0.6 + 0.8 * cheer, eyes };
+      } catch { /* an older file */ }
       const ranges = mergeParts(g.scene);
       let far = null;
       if (await simplifier) g.scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index && !far) far = farIndexOf(o.geometry, ranges); });
@@ -980,6 +1164,7 @@ export class Cast {
       bare?.set(o, full);          // (the model's own geometry: wearBag fits the bag to it)
       o.geometry = dressed(full, src.ranges, look?.colors, look ? look.glasses : src.glasses, look?.blink, look ? look.print !== false : true);
       o.userData.person = id;
+      HOLDER.set(o, holder);
       o.onBeforeRender = faceLod;
       if (src.far && full.index) withFar(o, full, src.far);
     }

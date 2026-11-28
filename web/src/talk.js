@@ -3,6 +3,7 @@
 // picked (materials.js SEASONS: spring = 4월 벚꽃, summer = 5월 신록, autumn = 10월 단풍). The lines float over the
 // speakers' heads as speech bubbles, in the DOM like the building tags (labels.js).
 import * as THREE from 'three';
+import { speaks, faceClock } from './characters.js';
 
 export { kindOf } from './who.js';
 
@@ -188,7 +189,8 @@ export class Bubbles {
   }
 
   // text over a person's head (holder: the person's group in the scene; top: their height) from `from` to `to` s
-  add(holder, top, text, from, to) { this.lines.push({ holder, top, text, from, to, el: null }); }
+  // (and the speaker's mouth moves meanwhile, where their face is near: characters.js speaks)
+  add(holder, top, text, from, to) { this.lines.push({ holder, top, text, from, to, el: null }); speaks(holder, text, from, to); }
 
   release(l) {
     if (!l.el) return;
@@ -200,6 +202,7 @@ export class Bubbles {
   // visible: walking (not the title card or the bird's-eye view); far, off-screen and pending lines hold no bubble
   update(t, visible) {
     const W = innerWidth, H = innerHeight, v = this.v, cam = this.camera.position;
+    faceClock.t = t;
     if (this.lines.length) this.camera.updateMatrixWorld();      // the walker's camera has moved since the last render
     for (let i = this.lines.length - 1; i >= 0; i--) {
       const l = this.lines[i];
