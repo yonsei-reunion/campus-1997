@@ -167,6 +167,9 @@
     async init(arg) {
       hud(NO_RACE_HUD);
       const R = this.R = await begin('cheongsong', 'p09');
+      // 함께 뛰는 사람은 모두 카메라의 반대쪽 줄로(앞에서 뒷걸음질하는 카메라가 앞서 뛰는 사람을 뚫고 지나가지 않게.
+      // race.js 의 side + 가 카메라 rig 의 s − 쪽)
+      for (const r of R.runners) r.side = -1.3;
       settle(10);
       await untilDo(() => R.state === 'play', 400);
       key('KeyW', true);
