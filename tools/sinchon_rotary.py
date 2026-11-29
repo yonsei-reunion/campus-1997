@@ -1154,6 +1154,9 @@ def layout(geo, town, extras, ground, taken_z):
     n_ce = church_east97(blocks, ground)                              # (the houses east of 창천교회 as the scans have them)
     ln_site, ln_vsigns = lane97(blocks, ground)                       # (연세로11길's houses as the scans have them, last)
     town['lane97'] = ln_site
+    more_boards, more_vsigns, more_site = more97(blocks, ground)      # (그레이스 별관's block, 명물길's two houses: after all)
+    yro_shops += more_boards
+    ln_vsigns = ln_vsigns + more_vsigns
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -1199,7 +1202,7 @@ def layout(geo, town, extras, ground, taken_z):
     dk_base = ground(*dk['main'][0])
     town['sites'] = [dict(kind='dok97', name='독수리다방', base=round(dk_base, 2), top=round(dk_base + dk['h'], 2),
                           foot=round(min(dk_z) - 0.3, 2), outline=R2(dk_o), tower=R2(dk['tower']),
-                          tower_h=dk['tower_h'], bay=list(dk['bay']), cells=dict(yro97.DOK_CELLS)), ch_site]
+                          tower_h=dk['tower_h'], bay=list(dk['bay']), cells=dict(yro97.DOK_CELLS)), ch_site, more_site]
     print('연세로 어귀: 금강제화 · 홍익문고 · 공사장 as landmarks, %d boxes inside them gone' % n_mouth_gone)
     # ---- kerbs: the carriageways' edge (gate_town's 연세로 north of y -560 has its own), lane paint, crossings
     kerbs, paint, zebra = [], [], []
@@ -2586,6 +2589,81 @@ def lane97(blocks, ground):
                 awnings=[list(q) for q in ln.get('awnings', [])], canopies=[list(q) for q in ln.get('canopies', [])])
     print('연세로11길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (len(out), n_gone, len(boards), len(site['poles'])))
     return site, vs
+
+
+def more97(blocks, ground):
+    """그레이스백화점 별관 and the seven storeys' back part behind 연세로's west row (tools/yro97.py ANNEX97), 형제갈비회관
+    and 미네르바's house on 명물길 (MORE97; 고증 4.10.11): boxes appended at the very end of the blocks, drawing after
+    every stream before them; the town's own boxes they stand for or stand in go (b[6] < 0, their draws kept; 연세로's
+    rows are not touched).  Returns the shops' boards (as yro_rows'), the upright signs (as yro_wall_signs', their
+    cells set) and the site blender/town.py _annex97 draws the 별관's roof and letters and the corner's lattice from"""
+    an = yro97.ANNEX97
+    R2 = lambda a: [[round(float(x), 2), round(float(y), 2)] for x, y in a]
+    # (the seven storeys' back part: up to the roof of the row house it stands behind, whatever storey the rows have)
+    row = next(b for b in blocks if b[6] > 0 and b[10] == 2 and _box(b).contains(Point(an['back_of'])))
+    row_top = row[5] + 0.3 + (row[12] if len(row) > 12 else 3.0) * row[6] - datum.tilt(row[0], row[1])
+    spec = [an['annex'], an['back'][:6] + (row_top,) + an['back'][7:]] + list(yro97.MORE97)
+    out, boards, points = [], [], []
+    for cx, cy, L, W, deg, lv, sh, wall, style, roof, shops, gone in spec:
+        ang = math.radians(deg)
+        b = [round(cx, 2), round(cy, 2), round(L, 2), round(W, 2), round(ang, 4), 0.0, int(lv), YRO_WALL + int(wall), 3, 0,
+             int(bool(style)), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1]
+        if style:                                             # (the 16th field: its ground floor _lane_front's)
+            b.append(int(style))
+        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        if sh >= 10.0:                                        # (the roof's top over the sea: metres a storey to reach it)
+            sh = b[12] = round((datum.up(cx, cy, sh) - b[5] - 0.3) / lv, 3)
+        out.append(b)
+        points += list(gone)
+        u = np.array([math.cos(ang), math.sin(ang)])          # (L: away from the front)
+        t = np.array([-u[1], u[0]])
+        nd = t if (t[0] > 0 if abs(t[0]) > abs(t[1]) else t[1] > 0) else -t      # (along the front: eastwards, or northwards)
+        fa = math.atan2(-u[1], -u[0])
+        top = b[5] + 0.3 + sh * lv
+        down = [n_ for n_, f_ in shops if f_ == 1]
+        for i, name in enumerate(down):
+            w = min(W / len(down) - 0.6, 5.0)
+            h = round(min(1.25, w / 4), 2)
+            q = np.array(b[:2]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (i + 0.5) / len(down))
+            z = min(b[5] + 0.3 + max(sh, 2.6 + h / 2 + 0.1) + 0.05, top - h / 2 - 0.05)      # (over the shop's bays)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+        for name, f_ in shops:
+            if f_ < 2 or f_ > lv:
+                continue
+            w = min(W - 1.0, 8.0)                             # (the top storey's letters: as wide as the wall lets)
+            h = round(min(2.0, w / 4), 2)
+            q = np.array(b[:2]) - u * (L / 2 + 0.14)
+            z = min(b[5] + 0.3 + sh * (f_ - 1) + sh * 0.62, top - h / 2 - 0.05)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+    all_ = unary_union([_box(b) for b in out])
+    shapely.prepare(all_)
+    n_gone = 0
+    for b in blocks:
+        if b[6] <= 0 or b[10] == 2 or len(b) > 12:            # (the rows and the houses of the other tables stay)
+            continue
+        pg = _box(b)
+        if any(pg.contains(Point(q)) for q in points) or shapely.intersects(all_, pg.buffer(-1.2)):
+            b[6] = -b[6]
+            n_gone += 1
+    blocks += out
+    vs = []
+    for x, y, deg, w, z0, z1, name in yro97.MORE97_VSIGNS:
+        a = math.radians(deg)
+        vs.append([round(x + math.cos(a) * (0.12 + w / 2), 2), round(y + math.sin(a) * (0.12 + w / 2), 2),
+                   round(ground(x, y) + (z0 + z1) / 2, 2), round(a, 4), w, round(z1 - z0, 2), yro97.VS_MORE[name]])
+    ab = out[0]
+    cx, cy, L, W, ang = ab[:5]
+    u = np.array([math.cos(ang), math.sin(ang)])
+    t = np.array([-u[1], u[0]])
+    o = [np.array([cx, cy]) + u * a_ * L / 2 + t * b_ * W / 2 for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    floor = ab[5] + 0.3
+    site = dict(kind='annex97', name='그레이스백화점 별관', base=round(floor, 2), top=round(floor + ab[6] * ab[12], 2), foot=ab[5],
+                outline=R2([(float(p[0]), float(p[1])) for p in o]), blue=list(an['blue']), head=list(an['head']),
+                letters=[yro97.VS_MORE[an['letters'][0]]] + list(an['letters'][1:]),
+                lattice=dict(o=R2(an['lattice']['o']), h=an['lattice']['h'], bays=list(an['lattice']['bays'])))
+    print('그레이스 별관 · 명물길: %d box(es) of 1997, %d box(es) gone, %d board(s), %d upright sign(s)' % (
+        len(out), n_gone, len(boards), len(vs)))
+    return boards, vs, site
 
 
 def champ97(blocks, ground):

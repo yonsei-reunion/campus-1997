@@ -86,11 +86,16 @@ ROWS = {
         # 연세로7길 to 연세로5길
         (-705.0, -716.5, 7, 4, 13.0, [('약국', 1), ('연세만화랑', 3)]),
         (-721.5, -736.0, 4, 4, 12.0, [('오락실', 1)]),
-        # 연세로5길 to the street at y -888: a small open corner with trees first (the scans: no roof before y -783),
-        # then the seven storeys of white tile and dark window bands (52006 · 52106: 현대예식장's sign up its corner,
-        # 신영증권 on its roof; the scans: 32 m along the street, its roof 22 - 25 m over the walk), a paved court
-        # with parked cars south of it
-        (-787.5, -816.5, 7, 4, 16.0, [('하이클라스', 1), ('국민은행', 1)]),
+        # 연세로5길 to the street at y -888: at the corner a low lattice cover and trees (ANNEX97), behind it
+        # 그레이스백화점 별관 along 연세로5길 (ANNEX97), then the seven storeys of white tile and dark window bands
+        # (52006 · 52106: 현대예식장's sign up its corner, 신영증권 on its roof).  Its roof in the scans of 1997-07-28
+        # laid at 41.5 m over the sea (26/16 · 27/18 · 27/19, the same outline in all three; 2026-11-29): x -138 ..
+        # -109, y -816.5 .. -777, 23.5 m over the walk, the north-west corner cut off along the 별관's back from
+        # (-118, -777) to (-138, -797).  Here its front part, 12.5 m deep behind the row's front line (the roof's
+        # east edge reads 3.5 m behind that line); the part behind it is ANNEX97's `back`.  (-787.5 .. -816.5 and
+        # 16 m deep before: the north end had been kept clear of a side street the game has at y -779 .. -787, which
+        # is OSM's walk of today, not a street of 1997.)  A paved court with parked cars south of it
+        (-777.0, -816.5, 7, 4, 12.5, [('하이클라스', 1), ('국민은행', 1)]),
         (-823.0, -833.8, 3, 1, 12.0, []),
         (-834.0, -842.5, 4, 3, 12.0, []),
         (-846.0, -861.0, 3, 4, 13.0, [('쌍쌍호프', 1)]),
@@ -322,6 +327,62 @@ LANE97 = dict(
     # part in the photos of 1995 - 96: blue-green, x -140 .. -133 on the lane's side, 30 - 31 m over the sea
     canopies=[(-140.0, -133.5, -566.4, -562.6, 10.9, 'canvas_green')],
 )
+# 그레이스백화점 별관 and the block behind 연세로's west row south of 연세로5길 (reference/고증/4.10.11; 2026-11-29, a
+# player's note at the corner: 「이곳은 빈터가 어색한데 뭐가 있었을까?」).  The game had nothing between 연세로5길 and the
+# seven storeys.  The scans of 1997-07-28 (26/16 · 27/18 · 27/19, each roof laid at its own height: the three frames
+# agree within 0.7 m) and of 1996-11 · 12 have there:
+# - a narrow slab along 연세로5길's south side, 33.6 x 10.2 m, its roof 29.2 m over the walk (three pairs at two
+#   points, 29.2 - 29.3; 25.9 - 30.5 where the roof's own things stand), the long side 35° off the east - west line;
+#   a dark rectangle on the roof's north-east half.  서울연구원 51976 (1996.5, from
+#   그레이스백화점's roof): white tile with pale bands a storey apart, the letters 「그레이스별관」 down its rounded
+#   south-west end in blue, a blue hipped metal roof over the far half; 51970 · 52009 (1995.10) the same roof
+# - the seven storeys' roof reaching back to x -138 (ROWS: its front part), the corner towards the 별관 cut off
+# - at the street corner a lattice of bright bars 7.7 m square, 4 x 4 bays, its top some 2 m over the walk (1.0 -
+#   2.4 m: its four corners agree in the three frames on a plane 20.0 m over the sea; surface_z does not settle on
+#   an open lattice), round pale dots at its corners; what it was is not known (a pergola is drawn)
+#   boxes: (x, y of the middle, depth, width, the way from the front in (deg), storeys, m a storey (10 or more: the
+#           roof's top over the sea, the storeys as high as reach it from the box's foot), wall (WALLS97),
+#           ground floor (0 the wall and its windows, 1 a shop front on the front, 3 on every face), roof (0 bare,
+#           1 a stair head), shops [(name, floor)], a point in each of the town's own boxes that goes for it)
+ANNEX97 = dict(
+    # the 별관: its front the north-east end towards 연세로 (the roof's corners N (-119.5, -769.5), E (-112.5, -777.5),
+    # S (-140.5, -796.5), W (-146.5, -789.0)); eight storeys (the window rows 2.6 m apart on its north-west wall
+    # where 26/16 lays it over 20.7 m: 3.6 m a storey), the roof 47.3 m over the sea (29.2 m over the walk at its
+    # north-east end; the ground is 1 m lower at the south-west end)
+    annex=(-129.75, -783.1, 33.6, 10.2, -145.0, 8, 47.3, 4, 1, 0, [], []),
+    # the seven storeys' back part: x -138 .. -118, y -816.5 .. -797, up to the row house's roof (back_of: a point
+    # in that house; 0.3 m into it, so that the two walls do not lie in one plane)
+    back=(-127.85, -806.75, 20.3, 19.5, 180.0, 7, 0.0, 4, 0, 0, [], []), back_of=(-111.5, -797.0),
+    # the blue hipped roof over the 별관's north-east half: from - to along the roof from the front end (m), its
+    # rise; the white block on the south-west half (51970: a ladder up it, a tank): from - to, its height
+    blue=(0.6, 15.0, 1.3), head=(24.0, 30.0, 2.6),
+    # the letters down the south-west end: bottom and top as shares of the wall's height, the board's width
+    letters=('그레이스별관', 0.30, 0.86, 1.7),
+    # the lattice at the corner: its corners (N, E, S, W), the top over the ground, the bays each way
+    lattice=dict(o=[(-113.7, -762.0), (-107.2, -766.2), (-113.0, -771.8), (-119.6, -767.0)], h=2.2, bays=(4, 4)),
+)
+# Houses off 연세로's rows that a photo or the scans give a shape and a source gives a name (reference/고증/4.10.11;
+# 2026-11-29, a player's note at 명물길's mouth: 「미네르바, 고바우 좋아했어요 …」).  boxes as ANNEX97's
+# - 형제갈비회관, north-west side of 명물길 at the lane of y -700 (명물1길 2; 한국관광공사: there since 1972).  서울연구원
+#   52009 (1995.10, from 그레이스백화점's roof along 명물길): six storeys of pale grey, 「형제갈비회관」 along the top of
+#   its south wall, a yellow upright sign 「형제갈비」 on the corner towards 명물길.  The scans of 1997-07-28 (26/16 ·
+#   27/17 · 27/18 laid at 41 m over the sea): the roof is OSM's outline of today, 22.6 m over the lane (22.0 - 22.9
+#   in three pairs; the town had a three-storey box of 27 x 20 m there).  Two boxes: the bar along the lane to the north (x -62.5 ..
+#   -50, y -693.5 .. -664) and the wing along 명물길's side, its short end on the street
+# - 미네르바 (명물길 18, upstairs; 서울시's list of old shops, 2019: a coffee house opened in 1975; the 2021 · 2022
+#   maps have it in the middle of 명물길's south-east row, the 2021 one 「2F」) over 철대문집 (the 2021 map): the town's box of
+#   that lot (OSM's outline, one storey) with two storeys; the lot's roof is not read in the scans (a strip 4 m wide
+#   between a roof 13 m high and one 7 m high)
+MORE97 = [
+    (-56.25, -678.75, 29.5, 12.5, 90.0, 6, 41.3, 3, 1, 1, [('형제갈비회관', 6)], [(-51.87, -679.16)]),     # (its roof
+    (-48.7, -686.9, 14.3, 6.6, 143.5, 6, 41.3, 3, 1, 0, [], []),            # 41.3 m over the sea: 3.8 m a storey)
+    (-14.76, -700.85, 7.62, 4.3, -47.0, 2, 3.3, 2, 1, 0, [('철대문집', 1), ('미네르바', 2)], [(-14.76, -700.85)]),
+]
+# upright signs on MORE97's houses: (x, y at the wall, the wall's outward way (deg), out, bottom and top over the
+# ground, name).  형제갈비: 52009, yellow with dark letters, from the second floor to the fifth at the east end of
+# the south wall (the corner towards 명물길)
+MORE97_VSIGNS = [(-50.6, -693.5, -90.0, 0.9, 5.0, 15.5, '형제갈비')]
+
 # sign_yro97's cells of the house itself (not shop boards): the roof's letters, the coloured glass of the wide windows;
 # 챔프2 오락실's board for notes: three cells one over the other (54, 58, 62: 512 x 384)
 DOK_CELLS = dict(roof=52, glass=53)
@@ -369,6 +430,11 @@ COLS, CELLS = 4, 64          # the atlas: 4 x 16 cells of 512 x 128 (2048 x 2048
 # south of 연세로11길's mouth, its board upstairs on 연세로 (the 2019 · 2022 maps)
 SIGNS_AT = {61: ('독수리당구장', (30, 90, 50), (255, 255, 236)), 50: ('연우당구장', (250, 250, 246), (200, 36, 36))}
 CELL.update({'독수리당구장': 61, '연우당구장': 50})
+# 명물길 (MORE97): 형제갈비회관's letters along the top of its south wall (서울연구원 52009: red and green on the pale
+# wall), 미네르바 upstairs and 철대문집 under it (the 2021 map: 「철대문집 / 미네르바(2F)」; the boards' colours made up)
+SIGNS_AT.update({51: ('형제갈비회관', (226, 224, 216), (196, 40, 36)), 55: ('미네르바', (60, 36, 24), (240, 214, 160)),
+                 56: ('철대문집', (40, 44, 48), (240, 236, 220))})
+CELL.update({'형제갈비회관': 51, '미네르바': 55, '철대문집': 56})
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -441,8 +507,9 @@ VS_PIN = []                                                   # (side, y north, 
 # it at the top, 661 - 690 px from the walk to the roof): 디스코 하이크라스 from the roof down and the night club 개런티
 # under it at the north corner, 현대해상화재 · 동양생명 · 신영증권 one over the other some 8 m south of it (± 3 m); 52006
 # has the same three edge-on at that corner
-VS_OWN = [(-1, -787.5, -816.5, [(-788.4, 0.64, 0.99, 10), (-788.4, 0.31, 0.58, 33),
-                                (-795.5, 0.68, 0.86, 11), (-795.5, 0.49, 0.66, 32), (-795.5, 0.31, 0.46, 12)])]
+# (2026-11-29: the house's north end is y -777, the scans' roof; the boards moved with the corner)
+VS_OWN = [(-1, -777.0, -816.5, [(-777.9, 0.64, 0.99, 10), (-777.9, 0.31, 0.58, 33),
+                                (-785.0, 0.68, 0.86, 11), (-785.0, 0.49, 0.66, 32), (-785.0, 0.31, 0.46, 12)])]
 # (west: 노래연습장 last, the sign nearest the seven storeys' 하이크라스 in 51979; east: 도연 under 이발관, 52106)
 VS_RUN = {-1: (-700.0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 28]), 1: (-740.0, [13, 14, 15, 34, 35, 16, 17, 18, 29, 19])}
 
@@ -470,6 +537,12 @@ def _vs_shops():
 
 
 VS_SHOP = _vs_shops()
+# upright cells of houses off the rows, after the rows' own (ANNEX97's letters, MORE97_VSIGNS): name -> cell
+VS_MORE = {}
+for _n, _bg, _fg in (('그레이스별관', (226, 228, 226), (40, 70, 150)), ('형제갈비', (246, 206, 40), (60, 30, 20))):
+    VS_MORE[_n] = len(VSIGNS)
+    VSIGNS.append((_n, _bg, _fg, None))
+assert len(VSIGNS) <= VS_COLS * VS_ROWS, len(VSIGNS)
 
 
 def vsign_cells(signs, blocks=None):

@@ -903,6 +903,74 @@ def _champ97(mb, d):
     north(b0, b1, fl + z0, fl + z1, 'sign_yro97', out=0.04, uvs=[(u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)])
 
 
+def _annex97(mb, d):
+    """그레이스백화점 별관 behind 연세로's west row (tools/yro97.py ANNEX97, tools/sinchon_rotary.py more97; 고증 4.10.11):
+    the slab itself is a block (houses()); here what the photos of 1995 - 96 from 그레이스백화점's roof have on it (the
+    blue hipped metal roof over its north-east half, the white block on the other half, the letters 그레이스별관 down
+    its south-west end) and the lattice the 1997 scans have at the street corner before it (drawn as a pergola of
+    steel bars: what it was is not known).  d['outline']: a corner of the front end, the two of the back end, the
+    front end's other one"""
+    o = [Vector((p[0], p[1], 0)) for p in d['outline']]
+    F, B = (o[0] + o[3]) / 2, (o[1] + o[2]) / 2
+    a = (B - F).normalized()                                 # (along the roof, from the front end back)
+    t = (o[3] - o[0]).normalized()
+    hw = (o[3] - o[0]).length / 2
+    zt = d['top']
+    Z = lambda p, z: (p.x, p.y, z)
+    # the blue roof: a low hip, its ridge along the slab, on a kerb
+    a0, a1, rise = d['blue']
+    w = hw - 0.5
+    E = [F + a * a0 - t * w, F + a * a1 - t * w, F + a * a1 + t * w, F + a * a0 + t * w]
+    if (E[1] - E[0]).cross(E[3] - E[0]).z < 0:              # (counter-clockwise from above)
+        E = [E[3], E[2], E[1], E[0]]
+    r0, r1 = F + a * (a0 + w), F + a * (a1 - w)
+    ze, zr = zt + 0.25, zt + 0.25 + rise
+    for i in range(4):
+        _quad(mb, (E[i].x, E[i].y), (E[(i + 1) % 4].x, E[(i + 1) % 4].y), zt, ze, 'tile_white')
+    for i in range(4):                                       # (each eave up to the ridge's nearer end, or to both)
+        p_, q_ = E[i], E[(i + 1) % 4]
+        along = abs((q_ - p_).normalized().dot(a)) > 0.7
+        if along:
+            ra, rb = (r0, r1) if (p_ - r0).length < (p_ - r1).length else (r1, r0)
+            mb.face([Z(p_, ze), Z(q_, ze), Z(rb, zr), Z(ra, zr)], 'frame_blue')
+        else:
+            rr = r0 if (p_ - r0).length < (p_ - r1).length else r1
+            mb.face([Z(p_, ze), Z(q_, ze), Z(rr, zr)], 'frame_blue')
+    # the white block on the south-west half (the stair's head)
+    h0, h1, hh = d['head']
+    c = F + a * ((h0 + h1) / 2)
+    mb.box((c.x, c.y, zt + hh / 2), (h1 - h0, 2 * hw - 3.0, hh), 'tile_white', rotz=math.atan2(a.y, a.x), mats={'top': 'roof_flat'})
+    # the letters down the back end: a cell of sign_yonseiro (tools/yro97.py VS_MORE), flat on the wall
+    cell, s0, s1, lw = d['letters']
+    V0 = 88 / 1024
+    VS_COLS, VS_ROWS = 24, 4
+    u0, u1 = (cell % VS_COLS) / VS_COLS + 0.002, (cell % VS_COLS + 1) / VS_COLS - 0.002
+    v1 = 1 - (cell // VS_COLS) * (1 - V0) / VS_ROWS - 0.002
+    v0 = v1 - (1 - V0) / VS_ROWS + 0.004
+    H = d['top'] - d['base']
+    z0, z1 = d['base'] + H * s0, d['base'] + H * s1
+    rt = Vector((-a.y, a.x, 0))                              # (to the right of one looking at the wall)
+    q = B + a * 0.05
+    pa, pb = q - rt * (lw / 2), q + rt * (lw / 2)
+    mb.face([Z(pa, z0), Z(pb, z0), Z(pb, z1), Z(pa, z1)], 'sign_yonseiro', uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    # the lattice at the corner: posts, a frame and bars both ways, round lamps on the corner posts
+    la = d.get('lattice')
+    if la:
+        P = [Vector((p[0], p[1], 0)) for p in la['o']]
+        top = max(ground(p.x, p.y) for p in P) + la['h']
+        m, n = la['bays']
+        at = lambda i, j: P[0] + (P[1] - P[0]) * (i / m) + (P[3] - P[0]) * (j / n)
+        for i in range(m + 1):
+            _bar(mb, Z(at(i, 0), top), Z(at(i, n), top), 0.14 if i in (0, m) else 0.08, 'metal_dark')
+        for j in range(n + 1):
+            _bar(mb, Z(at(0, j), top), Z(at(m, j), top), 0.14 if j in (0, n) else 0.08, 'metal_dark')
+        for i, j in ((0, 0), (m, 0), (m, n), (0, n), (m // 2, 0), (m, n // 2), (m // 2, n), (0, n // 2)):
+            q = at(i, j)
+            _bar(mb, Z(q, ground(q.x, q.y) - 0.2), Z(q, top), 0.14, 'metal_dark')
+            if i in (0, m) and j in (0, n):
+                mb.cylinder((q.x, q.y), 0.17, top + 0.07, top + 0.37, 'paint_white', seg=8)
+
+
 # (x, y, the roof over the lane, radius): the pale blue dish some 2 m across on N3's roof, at its east end, in the
 # 서울연구원 roof-top photos from October 1995 to August 1996 (52188 · 51977 · 51983)
 LANE97_DISH = [(-144.3, -549.4, 12.6, 1.0)]
@@ -988,7 +1056,7 @@ def landmarks():
             for i in range(len(o)):
                 _quad(mb, o[i], o[(i + 1) % len(o)], d['foot'], d['base'], 'trim_black' if d['kind'] == 'kexim' else 'tile_white')
     for d in T.get('sites', []):               # (연세로's houses with a shape of their own: tools/yro97.py DOK97)
-        dict(dok97=_dok97, champ97=_champ97)[d['kind']](mb, d)
+        dict(dok97=_dok97, champ97=_champ97, annex97=_annex97)[d['kind']](mb, d)
     global _CHURCH_BANK
     _CHURCH_BANK = MeshBuilder('town_bank_church')
     for b in T['blocks']:                      # (창천교회: the block's own place and size, the looks of blender/church.py;
