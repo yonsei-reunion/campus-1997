@@ -13695,6 +13695,12 @@ LIB_BED97_SHRUBS += [['topiary_egg', round(float(_lbe[0]), 2), round(float(_lbe[
      for a_ in np.radians([90.0, 210.0, 330.0])]
 LIB_BED97_TREES = [('pine', -66.5, -98.8, round(8.0 / SPECIES_H['pine'], 2), 2.2),
                    ('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 0.6)]
+# - the two leafless-in-winter small trees inside the bed's north-east: trunks where the 1996 winter frames' trunk
+#   shadows (turning with the sun between the two days) end, crowns' edges by frame pairs of 1997 and 1999.  a: leaves
+#   down to 0.3 - 1 m, top 3.5 - 4.5 m, crown radius 1.8 - 2.0 m (a maple's proportions); b: a bare trunk over 1.5 m,
+#   widest about 3 m up, top over 3.3 m (4 - 5 m), radius 2.6 - 2.8 m (a cherry's).  Their kinds are not known
+LIB_BED97_TREES += [('maple', -59.8, -100.57, round(4.0 / SPECIES_H['maple'], 2), 3.9),
+                    ('cherry', -54.84, -101.77, round(4.5 / SPECIES_H['cherry'], 2), 5.1)]
 out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
 out['shrubs'] += [s_ + [round((0.7 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_BED97_SHRUBS)]
 assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS), \
