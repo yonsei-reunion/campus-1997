@@ -17,6 +17,7 @@ const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
 const NAME_KEY = 'y97-memo-name';
 const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 300;
+const PAGE = 30;                   // the list shows this many at first, 「더보기」 this many more each time
 const SIZE = 0.4;                  // m: the paper's side (a real one is 7.6 cm: unseen past a few steps)
 const STAKE = 1.3;                 // m: the paper's top edge over the ground on a stake
 const REACH = 3;                   // m: how far ahead a wall takes the note
@@ -556,8 +557,10 @@ export class Memos {
       <p class="memo-share"><button type="button" class="memo-copy" title="이 목록이 바로 열리는 주소를 복사해요">목록 주소 복사</button></p>
       <p class="memo-notice" hidden></p>
       <ul class="memo-items"></ul>
+      <button type="button" class="memo-more" hidden></button>
       <button type="button" class="close">닫기</button>`;
     c.querySelector('.close').addEventListener('click', () => this._close(root));
+    c.querySelector('.memo-more').addEventListener('click', () => { this._shown += PAGE; this._fillList(); });
     copyButton(c.querySelector('.memo-copy'), listUrl, COPY_FAIL);
     this.listeners.add(() => { if (!this.listEl.hidden) this._fillList(); });
   }
@@ -729,6 +732,7 @@ export class Memos {
 
   openList() {
     this._say('');
+    this._shown = PAGE;
     this._fillList();
     this.listEl.hidden = false;
     nav.open(LIST, nav.urlWith('memos'), () => this._drop(this.listEl));
@@ -739,13 +743,16 @@ export class Memos {
     const c = this.listEl, ul = c.querySelector('.memo-items'), list = this.list;
     c.querySelector('.count').textContent = this.loaded || list.length ? `${list.length}장 붙어 있어요` : this.error ? '' : '불러오는 중…';
     ul.innerHTML = '';
+    const more = c.querySelector('.memo-more');
+    more.hidden = true;
     if (!list.length) {
       const li = el('li', 'empty', this.error && !this.loaded ? '쪽지를 불러오지 못했어요. 잠시 뒤에 다시 열어 보세요.'
         : this.loaded ? '아직 붙은 쪽지가 없어요. 캠퍼스를 걷다가 「쪽지」 버튼으로 남겨 보세요.' : '쪽지를 불러오는 중이에요…');
       ul.appendChild(li);
       return;
     }
-    for (const n of list) {
+    const shown = this._shown || PAGE;
+    for (const n of list.slice(0, shown)) {
       const li = el('li');
       const b = el('button', 'item');
       b.type = 'button';
@@ -764,6 +771,9 @@ export class Memos {
       li.append(b, go);
       ul.appendChild(li);
     }
+    const left = list.length - shown;
+    more.hidden = left <= 0;
+    more.textContent = `더보기 · ${left}장 남음`;
   }
 
   // the big map's dots (ui.js)

@@ -72,6 +72,10 @@
 .memo-items .go { flex: none; align-self: center; border: 1.5px solid var(--mint-ink); background: #fff; color: var(--mint-ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
 .memo-items .go:hover:not(:disabled) { background: var(--mint-ink); color: #fff; }
 .memo-items .go:disabled { opacity: .45; cursor: progress; }
+.memo-more { display: block; width: 100%; margin: 4px 0 0; border: 1.5px dashed var(--mint-ink); background: #fff; color: var(--mint-ink);
+  border-radius: 10px; padding: 9px 12px; font: 700 14px var(--font); }
+.memo-more:hover { background: #eef8f6; }
+.memo-more[hidden] { display: none; }
 
 @media (max-width: 640px) {
   .memo-paper textarea { font-size: 18px; min-height: 120px; }
