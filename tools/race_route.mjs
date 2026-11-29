@@ -234,7 +234,9 @@ await page.waitForFunction(() => window.__y97 && !document.querySelector('#start
 await page.evaluate(() => { document.querySelector('#news .close')?.click(); window.__y97.startWalk(); });
 console.error('every hall in…');
 await page.waitForFunction(() => window.__y97.campusLoaded, null, { timeout: 600000, polling: 2000 });
-await page.evaluate(() => window.__y97.renderer.setAnimationLoop(null));       // (the walker is stepped by hand)
+// (the walker is stepped by hand; the loop no longer fills player.movers, so the crowd and the cars round the start
+// at this moment would stay behind as unseen circles: by the gate a passing car's stopped the walker for good)
+await page.evaluate(() => { window.__y97.renderer.setAnimationLoop(null); window.__y97.player.movers.length = 0; });
 await page.evaluate(`(${pageLib})()`);
 
 const ids = Object.keys(VIA).filter((id) => !only || only.split(',').includes(id));
