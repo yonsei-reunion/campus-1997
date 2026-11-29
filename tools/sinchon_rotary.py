@@ -1152,8 +1152,7 @@ def layout(geo, town, extras, ground, taken_z):
     ch_boards, ch_site = champ97(blocks, ground)                      # (챔프2 오락실 on 연세로11길, after them)
     yro_shops += ch_boards
     n_ce = church_east97(blocks, ground)                              # (the houses east of 창천교회 as the scans have them)
-    ln_boards, ln_site, ln_vsigns = lane97(blocks, ground)                       # (연세로11길's houses as the scans have them, last)
-    yro_shops += ln_boards
+    ln_site, ln_vsigns = lane97(blocks, ground)                       # (연세로11길's houses as the scans have them, last)
     town['lane97'] = ln_site
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
@@ -2506,8 +2505,8 @@ def lane97(blocks, ground):
     """연세로11길, the lane in to 챔프2 오락실, house by house as the July 1997 scans have it (tools/yro97.py LANE97; 고증
     4.10.10): the town's boxes standing in the lane's houses go (b[6] < 0, their draws kept; of 연세로's own rows only
     LANE97's rows_gone, of one storey: no wall sign was drawn for them) and the scans' come at the very end of the
-    blocks, drawing after every stream before them.  Returns the shops' boards (as yro_rows') and what blender/town.py
-    lane97 draws: the utility poles and their wires, the awnings"""
+    blocks, drawing after every stream before them.  Returns what blender/town.py lane97 draws (the shops' boards of lane97.png,
+    the utility poles and their wires, the awnings) and the signs standing out from walls"""
     ln = yro97.LANE97
     FACE = dict(N=-90.0, S=90.0, E=180.0, W=0.0)             # (the way from the front in: L runs away from the front)
     spec = []
@@ -2520,7 +2519,8 @@ def lane97(blocks, ground):
         ang = math.radians(deg)
         # (roof: 0 a bare flat roof, 1 a stair head on it, 2 tiles; the last field: no board on the roof)
         b = [round(cx, 2), round(cy, 2), round(L, 2), round(W, 2), round(ang, 4), 0.0, int(lv), YRO_WALL + int(wall), 3,
-             int(roof == 2), int(shop), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1]
+             int(roof == 2), int(bool(shop)), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1, 3 if shop == 3 else 1]
+        # (the 16th field: its ground floor blender/town.py _lane_front's; shop 3: shop fronts on every face, a corner)
         b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
         out.append(b)
         u = np.array([math.cos(ang), math.sin(ang)])
@@ -2530,11 +2530,11 @@ def lane97(blocks, ground):
         top = b[5] + 0.3 + sh * lv
         down = [n_ for n_, f_ in shops if f_ == 1]
         for i, name in enumerate(down):                       # (listed from the east, or from the north)
-            w = min(W / len(down) - 0.5, 4.6)
-            h = round(min(1.1, w / 4), 2)
+            w = min(W / len(down) - 0.6, 5.0)
+            h = round(min(1.25, w / 4), 2)
             q = np.array(b[:2]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (i + 0.5) / len(down))
-            z = min(b[5] + 0.3 + sh + 0.15, top - h / 2 - 0.05)
-            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+            z = min(b[5] + 0.3 + max(sh, 2.6 + h / 2 + 0.1) + 0.05, top - h / 2 - 0.05)      # (over the shop's bays)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.LANE_CELL[name]])
         for name, f_ in shops:
             if f_ < 2 or f_ > lv:
                 continue
@@ -2542,13 +2542,13 @@ def lane97(blocks, ground):
             h = round(min(1.0, w / 4), 2)
             q = np.array(b[:2]) - u * (L / 2 + 0.14)
             z = min(b[5] + 0.3 + sh * f_ + 0.3, top - h / 2 - 0.05)
-            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.LANE_CELL[name]])
     vs = [[x, y, round(ground(x, y) + (z0 + z1) / 2, 2), round(math.radians(deg), 4), w, round(z1 - z0, 2), cell]
           for x, y, deg, w, z0, z1, cell in ln.get('vsigns', [])]
     for q in vs:                                              # (the board's middle: half its width out from the wall)
         q[0], q[1] = round(q[0] + math.cos(q[3]) * (0.12 + q[4] / 2), 2), round(q[1] + math.sin(q[3]) * (0.12 + q[4] / 2), 2)
     for x, y, deg, w, name, z in ln.get('boards', []):
-        boards.append([x, y, round(ground(x, y) + z, 2), round(math.radians(deg), 4), w, round(min(1.1, w / 4), 2), yro97.CELL[name]])
+        boards.append([x, y, round(ground(x, y) + z, 2), round(math.radians(deg), 4), w, round(min(1.25, w / 4), 2), yro97.LANE_CELL[name]])
     all_ = unary_union([_box(b) for b in out])
     shapely.prepare(all_)
     n_gone = 0
@@ -2560,12 +2560,25 @@ def lane97(blocks, ground):
         if row1 or (b[10] != 2 and len(b) < 13 and shapely.intersects(all_, _box(b).buffer(-1.2))):
             b[6] = -b[6]
             n_gone += 1
+    # the houses here that are not LANE97's own take its ground floor too (the 16th field): 챔프2 오락실 (2: its own front
+    # under its door and board) and its neighbour, the row's corner house south of the lane's mouth (3: shop fronts
+    # all round); the fields before it filled with what they stand for when missing (3 m a storey, a stair head drawn)
+    for b in blocks:
+        if b[6] <= 0 or len(b) > 15:
+            continue
+        pg = _box(b)
+        for (x, y), style in ln.get('fronts', []):
+            if pg.contains(Point(x, y)):
+                b += [3.0, 0, 0][len(b) - 12:]
+                b.append(style)
+        if b[10] == 1 and any(pg.contains(Point(q)) for q in ln.get('no_band', [])):
+            b[10] = 0                                         # (no draw hangs on it: blender/town.py house())
     blocks += out
-    site = dict(poles=[list(q) for q in ln['poles']], spans=[list(q) for q in ln['spans']],
+    site = dict(boards=boards, poles=[list(q) for q in ln['poles']], spans=[list(q) for q in ln['spans']],
                 tails=[list(q) for q in ln.get('tails', [])], drops=[list(q) for q in ln.get('drops', [])],
                 awnings=[list(q) for q in ln.get('awnings', [])], canopies=[list(q) for q in ln.get('canopies', [])])
     print('연세로11길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (len(out), n_gone, len(boards), len(site['poles'])))
-    return boards, site, vs
+    return site, vs
 
 
 def champ97(blocks, ground):

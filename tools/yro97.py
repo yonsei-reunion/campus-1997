@@ -226,15 +226,15 @@ def church_porch_floor(ch, tow=5.7, front_in=1.15):
 # of four.  Boxes: (x west, x east, y south, y north, storeys, metres a storey, wall (WALLS97), shop on the ground floor)
 CHAMP97 = dict(
     # (2026-11-29, the four frames in six pairs, edges on the roofs' own planes: the corner house x -155.4 .. -149.7,
-    # y -571.2 .. -564.6, 9.1 m over the lane: 0.3 - 0.7 m from the box below, which stays where it is, since players'
-    # notes are pinned on the board of its north face (web/src/memos.js siteBoards; they are kept by their own place);
-    # only its storeys come down to 9.15 m.  Its neighbour ends at x -160.35, not -162.0; the ledge runs the whole east face)
-    house=(-155.0, -149.2, -571.9, -564.2, 3, 3.05, 0, 1),
-    west=(-160.35, -155.1, -571.0, -564.8, 4, 3.0, 1, 0),     # (its ground floor in 1997 not known: no shop front)
+    # y -571.2 .. -564.6, 9.1 m over the lane; its neighbour ends at x -160.35, not -162.0; the ledge runs the whole east
+    # face.  The box of 2026-11-28 stood 0.3 - 0.7 m off (x -155.0 .. -149.2, y -571.9 .. -564.2): the notes players
+    # pinned on its board before the move stay at their own places, 0.4 m off the wall (the user's choice, 2026-11-29))
+    house=(-155.4, -149.7, -571.2, -564.6, 3, 3.05, 0, 1),
+    west=(-160.35, -155.5, -571.0, -564.8, 4, 3.0, 1, 0),     # (its ground floor in 1997 not known: no shop front)
     shops=[('챔프2 오락실', 1)],
     # the ledge over the shop fronts: its top over the lane, how far out from the north and the east face (to y -562.5
-    # and x -148.0; read to x -148.2), how far it runs down the east face from the corner (read to y -571.5)
-    ledge=(2.3, 1.7, 1.2, 7.3),
+    # and x -148.2), how far it runs down the east face from the corner (the whole face: read to y -571.5)
+    ledge=(2.3, 2.1, 1.5, 6.6),
     # the board for notes by the door on the north face (along it from the north-east corner, m): door, board
     door=(2.2, 3.8), board=(0.5, 1.7, 0.95, 1.85),         # board: from - to along the face, bottom - top over the lane
 )
@@ -252,14 +252,15 @@ CHAMP_LANE = [
 # frame.  Walls (WALLS97): the 서울연구원 roof-top photos of 1995 - 96 where they show the house, else the Kakao
 # roadview of 2008-11-12 where the house of 1997 still stood, else none known (a grey or cream wall).  Shops: the
 # anthologies' maps (2019 · 2022 그림 지도, 2021 약도) in their order along each row; which house is not known.
-#   houses: (x west, x east, y south, y north, storeys, m a storey, wall, front (N S E W), shop front, roof
+#   houses: (x west, x east, y south, y north, storeys, m a storey, wall, front (N S E W), shop front (1; 3: on every
+#            face, a corner house; the ground floor is lane97.png's bays, blender/town.py _lane_front), roof
 #            (0 bare, 1 a stair head, 2 tiles), shops [(name, floor)]: from the east, or the north)
 #   skew:   (x, y of the middle, depth, width, the way from the front in (deg), storeys, m a storey, wall, shop, shops)
 #   rows_gone: 연세로's own row houses (ROWS) of one storey that go for a house here: a point in each
 LANE97 = dict(
     houses=[
         # the north row, east to west (N7 .. N1)
-        (-115.3, -106.0, -553.1, -541.2, 2, 2.7, 2, 'E', 1, 0, []),          # N7: 연세문화사's corner, 5.7 m (the row's
+        (-115.3, -106.0, -553.1, -541.2, 2, 2.7, 2, 'E', 3, 0, []),          # N7: 연세문화사's corner, 5.7 m (the row's
         # front kept at x -106: the scans' roof runs to x -103.3; so N6 ends 2.7 m east of its roof's end)
         (-122.8, -115.4, -552.5, -543.6, 3, 3.2, 3, 'S', 1, 1, [('맬깁슨', 1)]),          # N6: 9.65 m, a stair head; the
         # photos: a smooth pale grey wall, a tall dark strip of glass up its west end's stair
@@ -270,15 +271,15 @@ LANE97 = dict(
         (-158.45, -153.4, -553.3, -545.6, 4, 3.5, 1, 'S', 1, 0, [('십이야', 1)]),          # N2's east half: 14.0 m
         (-166.3, -158.55, -553.3, -545.6, 4, 3.05, 1, 'S', 1, 1, []),         # N2's west half: 11.5 - 12.8 m, half a
         # storey under the east half in the photos too; a white hut on its roof's east end.  Dark brown brick
-        (-178.5, -167.6, -552.4, -539.5, 4, 3.12, 1, 'S', 1, 0, []),          # N1: 12.5 m (its west end not read)
+        (-178.5, -167.6, -552.4, -539.5, 4, 3.12, 1, 'S', 1, 0, [('세한문화사', 1)]),      # N1: 12.5 m (its west end not read)
         # the south row, east to west (S6, S5, 9길's leg, 챔프2 오락실 and its neighbour: CHAMP97; S2, S1)
-        (-126.75, -121.6, -571.8, -562.2, 2, 3.2, 2, 'N', 1, 0, []),          # S6: not read in the scans (dark in all
+        (-126.75, -121.6, -571.8, -562.2, 2, 3.2, 2, 'N', 1, 0, [('옛티롱', 1)]),         # S6: not read in the scans (dark in all
         # four frames); the photos of 1995 - 96 see N6's wall down to 25 m through it: no roof over 27 m, two storeys or less
         (-136.05, -126.85, -571.8, -562.2, 4, 3.12, 3, 'N', 1, 0, [('우리집', 1)]),        # S5's east part: 12.5 m; grey
         (-138.2, -136.15, -571.8, -562.2, 3, 3.23, 3, 'N', 1, 0, []),         # S5's west part, 9.7 m (pale blue grey in
         (-142.2, -138.25, -571.8, -566.5, 3, 3.23, 3, 'W', 1, 0, []),         # the photos): its north-west corner cut off
-        (-167.6, -160.45, -571.4, -564.0, 3, 3.53, 1, 'N', 1, 0, []),         # S2: 10.6 m (the photos: nearer 30.3 than 31.8)
-        (-177.7, -167.7, -577.0, -564.5, 5, 2.94, 0, 'N', 1, 0, []),          # S1: 14.7 m (its west end not read)
+        (-167.6, -160.45, -571.4, -564.0, 3, 3.53, 1, 'N', 1, 0, [('YESS', 1)]),         # S2: 10.6 m (the photos: nearer 30.3 than 31.8)
+        (-177.7, -167.7, -577.0, -564.5, 5, 2.94, 0, 'N', 1, 0, [('여우사이', 1)]),       # S1: 14.7 m (its west end not read)
     ],
     skew=[
         # S5's corner on 9길's leg cut off from (-142.2, -566.5) to (-138.2, -562.2) (the roadview of 2008 has the same
@@ -288,7 +289,14 @@ LANE97 = dict(
     ],
     rows_gone=[(-110.5, -546.3)],
     # boards on a house that is not LANE97's own: (x, y, the way it faces (deg), width, name, its middle over the lane)
-    boards=[(-113.6, -562.26, 90.0, 4.2, '맥스호프', 3.45)],             # (S7's side on the lane: the maps' corner house)
+    # (S7's side on the lane: the maps' corner house; 챔프2 오락실's neighbour: the next name west of it in the maps)
+    boards=[(-113.6, -562.26, 90.0, 4.6, '맥스호프', 3.5), (-157.9, -564.66, 90.0, 4.2, '사람들 사이에서', 3.4)],
+    # houses that are not LANE97's own whose ground floor is the lane's too: a point in each, the style (blender/town.py
+    # house(): 1 a shop front and walls, 2 챔프2 오락실's own front, 3 shop fronts all round)
+    fronts=[((-152.5, -568.0), 2), ((-157.9, -568.0), 1), ((-113.4, -568.4), 3)],
+    # the town's own boxes down 9길's leg east of it, behind S5 (not read in the scans): no band of blank boards on
+    # their ground floor either, the wall and its windows down to the lane (a point in each)
+    no_band=[(-134.0, -575.0), (-134.0, -585.0)],
     # a sign standing out from a wall, read in the photos of 1996 (51983 · 51977): (x, y at the wall, the wall's outward
     # way (deg), out, bottom and top over the lane, sign_yonseiro's cell).  N4's west end: blue and yellow, 3.6 m tall
     # (its words not read: the blue and yellow 노래방 of VS_ANY)
@@ -297,12 +305,12 @@ LANE97 = dict(
     # N2 is in the photos of 1995 - 96 (a pale concrete pole, one white arm and insulators at its head, no transformer,
     # its head 11 - 12 m over the lane); the rest where the Kakao roadview of 2008-11-12 has them (the 1997 scans do not
     # settle them: the lane is in shade), their looks 서울연구원 52198's (1996.5)
-    poles=[(-168.2, -563.4, 12.5, 0.0, 1, 2), (-147.65, -562.05, 12.5, 10.0, 2, 2), (-141.9, -553.6, 9.5, 0.0, 0, 2),
+    poles=[(-168.2, -563.4, 12.5, 0.0, 1, 2), (-147.9, -562.2, 12.5, 10.0, 2, 2), (-141.9, -553.6, 9.5, 0.0, 0, 2),
            (-123.05, -553.2, 12.5, 0.0, 2, 2), (-161.8, -553.9, 11.6, 0.0, 0, 1)],
     spans=[(0, 4), (4, 1), (1, 2), (2, 3)],
     # the lines going on: west along the lane, south down 9길's leg
     tails=[(0, -196.0, -563.6, 12.5), (1, -146.6, -592.0, 12.0)],
-    drops=[(1, -149.2, -564.2, 6.4), (2, -142.5, -552.7, 6.0), (3, -123.3, -551.9, 6.2), (3, -121.5, -562.2, 5.4),
+    drops=[(1, -149.7, -564.6, 6.4), (2, -142.5, -552.7, 6.0), (3, -123.3, -551.9, 6.2), (3, -121.5, -562.2, 5.4),
            (0, -167.6, -564.0, 6.2), (1, -142.2, -563.4, 6.0), (4, -158.5, -553.3, 6.4)],
     # the awnings over the south row's shop fronts (the scans: a band y -561.0 .. -559.5 from x -138 to -117, 3.6 - 4.6 m
     # over the lane): (x west, x east, y at the wall, y of its edge, m over the lane at the wall, at the edge)
@@ -354,15 +362,24 @@ CELL = {'연세식품': 0, '사진관': 1, '알서림': 2, '식품점': 3, '새�
         '국민은행': 43, '쌍쌍호프': 44, '스페인하우스': 45, '초원각': 46, '독수리약국': 47, '독수리만화방': 48,
         '챔프2 오락실': 49}
 COLS, CELLS = 4, 64          # the atlas: 4 x 16 cells of 512 x 128 (2048 x 2048); SIGNS from cell 0, DOK_CELLS apart
-# 연세로11길's shops (LANE97; the anthologies' maps), in the cells left free between DOK_CELLS and MEMO_CELLS:
-# cell -> (name as painted, background, letters).  Colours and lettering made up as SIGNS'
-SIGNS_AT = {
-    50: ('에이프릴', (250, 236, 240), (200, 50, 110)), 51: ('초원미용실', (252, 252, 248), (30, 120, 80)),
-    55: ('가온누리', (70, 44, 30), (240, 216, 160)), 56: ('십 이 야', (30, 30, 60), (250, 226, 120)),
-    57: ('맥스호프', (140, 40, 20), (255, 226, 130)), 59: ('우 리 집', (250, 244, 224), (120, 50, 20)),
-    60: ('맬 깁 슨', (24, 24, 30), (240, 240, 236)), 61: ('독수리당구장', (30, 90, 50), (255, 255, 236)),
-}
-CELL.update({'에이프릴': 50, '초원미용실': 51, '가온누리': 55, '십이야': 56, '맥스호프': 57, '우리집': 59, '맬깁슨': 60, '독수리당구장': 61})
+# a cell left free between DOK_CELLS and MEMO_CELLS: cell -> (name as painted, background, letters).  The corner house
+# south of 연세로11길's mouth, its board upstairs on 연세로 (the 2019 · 2022 maps)
+SIGNS_AT = {61: ('독수리당구장', (30, 90, 50), (255, 255, 236))}
+CELL.update({'독수리당구장': 61})
+# 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
+# names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
+# letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
+LANE_SIGNS = [
+    ('맬 깁 슨', (24, 24, 30), (240, 240, 236), 0), ('에이프릴', (250, 236, 240), (200, 50, 110), 2),
+    ('초원미용실', (252, 252, 248), (30, 120, 80), 0), ('가온누리', (70, 44, 30), (240, 216, 160), 1),
+    ('십 이 야', (30, 30, 60), (250, 226, 120), 0), ('세한문화사', (36, 70, 150), (255, 255, 255), 0),
+    ('맥스호프', (140, 40, 20), (255, 226, 130), 2), ('옛 티 롱', (60, 34, 70), (244, 226, 190), 1),
+    ('우 리 집', (250, 244, 224), (120, 50, 20), 0), ('연희식당', (252, 252, 248), (190, 30, 30), 0),
+    ('장미당구장', (150, 24, 60), (255, 236, 200), 0), ('사람들 사이에서', (40, 90, 60), (245, 240, 220), 1),
+    ('YESS', (250, 214, 40), (30, 30, 30), 2), ('여우사이', (246, 240, 226), (200, 80, 30), 0),
+]
+LANE_CELL = {'맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누리': 3, '십이야': 4, '세한문화사': 5, '맥스호프': 6,
+             '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13}
 
 # 연세로's wall signs, the boards standing out from the shops' walls up the floors (tools/sinchon_rotary.py
 # yro_wall_signs, blender/town.py yro_signs; reference/고증/4.10.2 「세로 간판」).  sign_yonseiro.png: VS_COLS x 2 cells

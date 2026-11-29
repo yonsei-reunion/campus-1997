@@ -941,6 +941,160 @@ def yro97_signs():
 yro97_signs()
 
 
+# lane97.png (material lane97; blender/town.py _lane_front · lane97, tools/yro97.py LANE_SIGNS): 연세로11길's own shop
+# fronts and boards (reference/고증/4.10.10 「1층 앞면」), in place of the rows' band of blank coloured boards.  1024 x 2048:
+# the top half sixteen boards (2 x 8 cells of 512 x 128: the names of the anthologies' maps), under it sixteen bays of a
+# ground floor (4 x 4 cells of 256 x 224: 3 m wide, 2.6 m high).  A row a make of front (silver aluminium, dark bronze
+# aluminium, white steel over green tile, brown wood), a column what the bay is: a glass door, a show window, the row's
+# own (a rolled shutter, a window with a frosted band, sliding lattice doors, a painted shutter), and a side bay (the
+# stair up to the floors over the shop, a wall with a small window, a stair behind a steel gate, a plain wall)
+def lane97_tex():
+    if ONLY and 'lane97' not in ONLY:
+        return
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import yro97
+    import random as _r
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+
+    def fnt(size):
+        for i in (1, 0, 2, 3):
+            try:
+                return ImageFont.truetype(fb, size, index=i)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    img = Image.new('RGB', (1024, 2048), (150, 148, 142))
+    d = ImageDraw.Draw(img)
+    for i, (txt, bg, fg, kind) in enumerate(yro97.LANE_SIGNS):
+        x0, y0 = (i % 2) * 512, (i // 2) * 128
+        d.rectangle([x0, y0, x0 + 511, y0 + 127], fill=bg)
+        edge = tuple(int(c * 0.7) for c in bg) if kind == 1 else tuple(int(c * 0.75) for c in fg)
+        d.rectangle([x0 + 5, y0 + 5, x0 + 506, y0 + 122], outline=edge, width=4)
+        size = 100
+        while True:
+            f = fnt(size)
+            w = d.textlength(txt, font=f)
+            if w < 430 or size < 30:
+                break
+            size -= 4
+        if kind == 2:                                         # (letters with a dark edge: the cut acrylic of the time)
+            d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm', stroke_width=5,
+                   stroke_fill=tuple(int(c * 0.3) for c in fg))
+        else:
+            d.text((x0 + 256 - w / 2 + 3, y0 + 67), txt, font=f, fill=tuple(int(c * 0.55) for c in bg), anchor='lm')
+            d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm')
+    # the bays, drawn at twice the size
+    rnd = _r.Random(19970728)
+    BW, BH = 512, 448
+    MAKE = [dict(fr=(176, 180, 184), riser=(150, 148, 142), pier=(170, 168, 162)),
+            dict(fr=(78, 62, 48), riser=(112, 72, 62), pier=(152, 148, 140)),
+            dict(fr=(230, 230, 224), riser=(74, 112, 92), pier=(172, 170, 162)),
+            dict(fr=(98, 68, 46), riser=(124, 116, 104), pier=(160, 156, 148))]
+
+    def glass(g, x0, y0, x1, y1, frost=None):
+        for yy in range(y0, y1):
+            f_ = (yy - y0) / max(1, y1 - y0)
+            c = tuple(int(a * (1 - f_) + b * f_) for a, b in zip((62, 76, 90), (30, 36, 42)))
+            g.line([(x0, yy), (x1 - 1, yy)], fill=c)
+        for k in range(2):                                    # (a faint slant of sky in the pane)
+            xs = x0 + (x1 - x0) * (0.25 + 0.4 * k)
+            g.polygon([(xs, y0), (xs + (x1 - x0) * 0.12, y0), (xs - (x1 - x0) * 0.1, y1), (xs - (x1 - x0) * 0.22, y1)], fill=(74, 90, 104))
+        if frost:
+            g.rectangle([x0, y0 + int((y1 - y0) * frost[0]), x1 - 1, y0 + int((y1 - y0) * frost[1])], fill=(168, 176, 178))
+
+    def bay(make, kind):
+        m = MAKE[make]
+        im = Image.new('RGB', (BW, BH), m['pier'])
+        g = ImageDraw.Draw(im)
+        fr, th = m['fr'], 10
+        dark = tuple(int(c * 0.6) for c in fr)
+        if kind == 0:                                         # a glass double door, a fixed light either side, a transom
+            g.rectangle([20, 14, BW - 21, BH - 1], fill=fr)
+            glass(g, 20 + th, 14 + th, BW - 21 - th, 96)
+            for x0_, x1_ in ((20 + th, 150), (BW - 151, BW - 21 - th)):
+                glass(g, x0_, 106, x1_, BH - 60)
+                g.rectangle([x0_, BH - 60, x1_, BH - 1], fill=m['riser'])
+            for x0_, x1_ in ((160, 252), (260, 352)):
+                glass(g, x0_, 106, x1_, BH - 44)
+                g.rectangle([x0_, BH - 44, x1_, BH - 8], fill=dark)                      # (the kick plate)
+            g.rectangle([240, 250, 246, 300], fill=(210, 210, 206))                        # (the pulls)
+            g.rectangle([266, 250, 272, 300], fill=(210, 210, 206))
+        elif kind == 1:                                       # a show window over a riser
+            g.rectangle([14, 14, BW - 15, BH - 1], fill=fr)
+            g.rectangle([14, BH - 86, BW - 15, BH - 1], fill=m['riser'])
+            for x_ in range(14, BW - 15, 32):                 # (the riser's tile joints)
+                g.line([(x_, BH - 86), (x_, BH - 1)], fill=tuple(int(c * 0.82) for c in m['riser']))
+            g.line([(14, BH - 44), (BW - 15, BH - 44)], fill=tuple(int(c * 0.82) for c in m['riser']))
+            glass(g, 14 + th, 14 + th, 250, BH - 96)
+            glass(g, 262, 14 + th, BW - 15 - th, BH - 96)
+        elif kind == 2 and make in (0, 3):                    # a rolled shutter down
+            base = (172, 174, 172) if make == 0 else (92, 120, 108)
+            g.rectangle([14, 14, BW - 15, BH - 1], fill=tuple(int(c * 0.7) for c in base))
+            g.rectangle([24, 44, BW - 25, BH - 6], fill=base)
+            for yy in range(44, BH - 6, 14):
+                g.line([(24, yy), (BW - 25, yy)], fill=tuple(int(c * 0.72) for c in base), width=2)
+                g.line([(24, yy + 3), (BW - 25, yy + 3)], fill=tuple(min(255, int(c * 1.08)) for c in base))
+            g.rectangle([24, BH - 26, BW - 25, BH - 6], fill=tuple(int(c * 0.8) for c in base))
+            g.rectangle([14, 14, BW - 15, 44], fill=tuple(int(c * 0.82) for c in base))   # (its box)
+        elif kind == 2 and make == 1:                         # a window with a frosted band at the eye's height
+            g.rectangle([14, 14, BW - 15, BH - 1], fill=fr)
+            g.rectangle([14, BH - 70, BW - 15, BH - 1], fill=m['riser'])
+            glass(g, 14 + th, 14 + th, 172, BH - 80, frost=(0.42, 0.78))
+            glass(g, 182, 14 + th, 330, BH - 80, frost=(0.42, 0.78))
+            glass(g, 340, 14 + th, BW - 15 - th, BH - 80, frost=(0.42, 0.78))
+        elif kind == 2:                                       # sliding doors, four leaves of lattice over frosted glass
+            g.rectangle([14, 14, BW - 15, BH - 1], fill=fr)
+            glass(g, 14 + th, 14 + th, BW - 15 - th, 84)
+            lw = (BW - 30 - 2 * th) // 4
+            for k in range(4):
+                x0_ = 14 + th + k * lw + 3
+                g.rectangle([x0_, 94, x0_ + lw - 6, BH - 10], fill=dark)
+                glass(g, x0_ + 8, 102, x0_ + lw - 14, 250)
+                g.rectangle([x0_ + 8, 258, x0_ + lw - 14, BH - 70], fill=(170, 176, 174))
+                for q_ in range(1, 3):
+                    xx_ = x0_ + 8 + (lw - 22) * q_ // 3
+                    g.line([(xx_, 102), (xx_, BH - 70)], fill=dark, width=3)
+                for yy in (150, 200, 250, 320):
+                    g.line([(x0_ + 8, yy), (x0_ + lw - 14, yy)], fill=dark, width=3)
+        elif kind == 3 and make in (0, 2):                    # the stair up: a dark way in, the first treads, a meter box
+            x0_, x1_ = (60, 290) if make == 0 else (200, 440)
+            g.rectangle([x0_ - 10, 20, x1_ + 10, BH - 1], fill=fr)
+            g.rectangle([x0_, 30, x1_, BH - 1], fill=(26, 26, 28))
+            for k in range(5):                                # (treads going up into the dark)
+                yy = BH - 1 - k * 36
+                c = int(120 - k * 20)
+                g.rectangle([x0_ + k * 6, yy - 12, x1_ - k * 6, yy], fill=(c, c, c - 4))
+            if make == 2:                                     # (a folding steel gate drawn half across)
+                for xx_ in range(x0_, x0_ + 110, 14):
+                    g.line([(xx_, 30), (xx_, BH - 1)], fill=(120, 124, 126), width=3)
+                for yy in range(60, BH, 60):
+                    g.line([(x0_, yy), (x0_ + 104, yy)], fill=(120, 124, 126), width=2)
+            bx = x1_ + 50 if make == 0 else 60
+            g.rectangle([bx, 150, bx + 70, 250], fill=(196, 196, 190), outline=(110, 110, 108), width=3)
+            g.ellipse([bx + 18, 172, bx + 52, 206], fill=(60, 62, 66))
+        elif kind == 3 and make == 1:                         # a wall with a small window up high
+            g.rectangle([150, 60, 362, 190], fill=fr)
+            glass(g, 160, 70, 252, 180)
+            glass(g, 260, 70, 352, 180)
+            g.rectangle([144, 190, 368, 200], fill=(164, 162, 156))
+        # (make 3, kind 3: a plain wall)
+        # the lintel's shade, the splash of dirt at the foot
+        a = np.asarray(im).astype(np.float32)
+        a[:10] *= np.linspace(0.72, 1.0, 10)[:, None, None]
+        foot = np.clip((np.arange(BH, dtype=np.float32) - (BH - 90)) / 90, 0, 1) ** 1.6
+        a *= (1 - 0.22 * foot)[:, None, None]
+        a += np.random.RandomState(1997 + make * 4 + kind).randn(BH, BW, 1) * 3.0
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB').resize((256, 224), Image.LANCZOS)
+    for make in range(4):
+        for kind in range(4):
+            img.paste(bay(make, kind), (kind * 256, 1024 + make * 224))
+    img.save(os.path.join(OUT, 'lane97.png'), optimize=True)
+    print('lane97')
+
+
+lane97_tex()
+
+
 # town_yro.jpg (blender/town.py, material town_yro): the walls of 연세로's shop rows only (tools/yro97.py WALLS97), so
 # that the town's own atlas (town_atlas.jpg, 창천동's houses) stays as it is.  1024 x 2048, sixteen bands of 128 px laid
 # as town_atlas's (a band one storey of 3 m, four bays of a window each across, tiling along u): bands 0 - 6 a middle

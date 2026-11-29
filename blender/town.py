@@ -65,6 +65,50 @@ def wall(mb, a, b, z0, z1, k, rnd, bays=None, atlas=ATLAS):
             uvs=[(u0, v0), (u0 + nb / 4, v0), (u0 + nb / 4, v1), (u0, v1)])
 
 
+LANE_SHOP_H = 2.6            # (lane97.png's bays: 3 m wide, this high)
+
+
+def _lane_front(mb, a, b, base, z1, wk, role, seed):
+    """the ground floor of one wall of a house on 연세로11길 (a block's 16th field; tools/make_textures.py lane97_tex):
+    bays of a real shop front (material lane97: glass doors, show windows, shutters, the stair up) in place of the
+    rows' band of blank boards, the wall over them in the house's own wall.  role: 'front' (shop bays, a door among
+    them, the stair up at an end of a house of three storeys or more), 'arcade', 'side' (walls, a small window), 'plain'"""
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    if L < 0.3:
+        return
+    rr = random.Random(seed)
+    make = rr.randrange(4)
+    n = max(1, round(L / 3.0))
+    if role == 'front':
+        bays = [(make, 2 if rr.random() < 0.22 else 1) for _ in range(n)]
+        bays[rr.randrange(n)] = (make, 0)
+        if n >= 3 and rr.random() < 0.8:
+            bays[rr.choice([0, n - 1])] = (rr.choice([0, 2]), 3)
+    elif role == 'arcade':                                   # (챔프2 오락실: a plain wall by the corner for its board for
+        bays = [(3, 3)] + [(1, 2)] * (n - 1)                 # notes, then dark glass with a frosted band; its door _champ97's)
+    elif role == 'side':
+        bays = [(1, 3) if rr.random() < 0.45 else (3, 3) for _ in range(n)]
+    else:
+        bays = [(3, 3)] * n
+    fl = base + 0.3
+    zs = min(fl + LANE_SHOP_H, z1 - 0.15)
+    P = lambda t, z: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z)
+    # the plinth down to the block's foot, in concrete
+    flat(mb, [P(0, base), P(1, base), P(1, fl), P(0, fl)], Y_PLAIN, 7, 8, YRO_ATLAS)
+    for k, (mk, kind) in enumerate(bays):
+        u0, u1 = kind / 4 + 0.002, (kind + 1) / 4 - 0.002
+        v1 = 1 - (1024 + mk * 224 + 1) / 2048
+        v0 = 1 - (1024 + (mk + 1) * 224 - 1) / 2048
+        mb.face([P(k / n, fl), P((k + 1) / n, fl), P((k + 1) / n, zs), P(k / n, zs)], 'lane97',
+                uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    # the wall over the shops: the house's own wall, the strip of its band between the slab's edge and the windows
+    k = wk - YRO_WALL
+    bv0, bv1 = band(k, YRO_ATLAS)
+    va, vb = bv1 - (bv1 - bv0) * 30 / 128, bv1 - (bv1 - bv0) * 7 / 128
+    uw = L / (4 * BAY)
+    mb.face([P(0, zs), P(1, zs), P(1, z1), P(0, z1)], YRO_ATLAS, uvs=[(0, va), (uw, va), (uw, vb), (0, vb)])
+
+
 def house(mb, b, rnd):
     cx, cy, L, W, ang, base, lv, wk, roof, hip, kind, tank = b[:12]
     # (a 13th field: metres a storey, for 신촌 로터리's landmarks whose tops the 1997 photos give: the same storeys and
@@ -73,6 +117,10 @@ def house(mb, b, rnd):
     # (a 14th field: 1 = no stair head on the roof, where the 1997 scans read a bare one: 챔프2 오락실 and its neighbour,
     # tools/sinchon_rotary.py champ97; the draw is still taken)
     bare = len(b) > 13 and b[13]
+    # (a 16th field: a house of 연세로11길, its ground floor _lane_front's: 1 the shop's front on the block's front and
+    # walls round it, 2 챔프2 오락실's front (its own door and board: _champ97), 3 shop fronts all round
+    # (a corner house); wall()'s draw is still taken)
+    lane = b[15] if len(b) > 15 else 0
     c, s = math.cos(ang), math.sin(ang)
     P = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
     q = [P(-L / 2, -W / 2), P(L / 2, -W / 2), P(L / 2, W / 2), P(-L / 2, W / 2)]        # counter-clockwise
@@ -85,6 +133,11 @@ def house(mb, b, rnd):
         else:
             k = B_SHOP if (f == 0 and kind) else wk
         for i in range(4):
+            if lane and f == 0:
+                rnd.randrange(4)
+                role = ('front' if lane != 2 else 'arcade') if i == 3 or lane == 3 else ('side' if i != 1 else 'plain')
+                _lane_front(mb, q[i], q[(i + 1) % 4], z, z1, wk, role, int(round(cx * 100)) * 100003 + int(round(cy * 100)) * 7 + i)
+                continue
             wall(mb, q[i], q[(i + 1) % 4], z, z1, k, rnd, atlas=YRO_ATLAS if yro else ATLAS)
         z = z1
     zt = z
@@ -902,6 +955,19 @@ def lane97():
             mb.face(fr, mat)
             for xs in (a, b):
                 _rod(mb, Vector((xs, yw, z + hw)), Vector((xs, ye, z + he)), 0.02, 'metal_dark')
+    for x, y, z, ang, w, h, idx in d.get('boards', []):       # (the shops' boards: lane97.png's top half, 2 x 8 cells)
+        nx, ny = math.cos(ang), math.sin(ang)
+        tx, ty = -ny, nx
+        u0, v1 = (idx % 2) / 2, 1 - (idx // 2) * 128 / 2048
+        a_, b_ = (x - tx * w / 2, y - ty * w / 2), (x + tx * w / 2, y + ty * w / 2)
+        mb.face([(a_[0], a_[1], z - h / 2), (b_[0], b_[1], z - h / 2), (b_[0], b_[1], z + h / 2), (a_[0], a_[1], z + h / 2)], 'lane97_sign',
+                uvs=[(u0, v1 - 128 / 2048), (u0 + 0.5, v1 - 128 / 2048), (u0 + 0.5, v1), (u0, v1)])
+        dd = 0.18
+        pa, pb = (a_[0] - nx * dd, a_[1] - ny * dd), (b_[0] - nx * dd, b_[1] - ny * dd)
+        for c0, c1 in ((pa, a_), (b_, pb)):
+            mb.face([(c0[0], c0[1], z - h / 2), (c1[0], c1[1], z - h / 2), (c1[0], c1[1], z + h / 2), (c0[0], c0[1], z + h / 2)], 'metal_dark')
+        mb.face([(a_[0], a_[1], z + h / 2), (b_[0], b_[1], z + h / 2), (pb[0], pb[1], z + h / 2), (pa[0], pa[1], z + h / 2)], 'metal_dark')
+        mb.face([(pa[0], pa[1], z - h / 2), (pb[0], pb[1], z - h / 2), (b_[0], b_[1], z - h / 2), (a_[0], a_[1], z - h / 2)], 'metal_dark')
     for x, y, h, r in LANE97_DISH:
         _dish(mb, x, y, ground(x, y) + h, r, random.Random(1997))
     for x0, x1, y0, y1, h, mat in d.get('canopies', []):     # (a canvas roof on four posts over a flat roof)
