@@ -1,13 +1,15 @@
 """소개 영상: tools/trailer/intro.mjs 가 찍은 장면 프레임을 순서대로 잇고 소리를 붙여 MP4 로.
 
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro.mp4 [--no-audio] [--crf 18]
+  .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro_short.mp4 --short     # 같은 프레임으로 60 ~ 90초 판
 
-- 순서와 자르는 곳은 아래 CLIPS. 장면 사이는 0.4 초 겹쳐 번지게(XF) 잇는다. 자막은 프레임에 이미 들어 있다.
+- 순서와 자르는 곳은 아래 CLIPS(짧은 판은 CLIPS_SHORT). 장면 사이는 0.4 초 겹쳐 번지게(XF) 잇는다. 자막은 프레임에 이미 들어 있다.
 - 소리:
   - 배경 음악은 여기서 합성한다(이 영상에만 쓰는 가락. 라장조 92 BPM, 전기 피아노 · 베이스 · 오르골)
   - 게임의 소리는 tools/trailer/intro_audio.mjs 가 녹음한 <녹화 폴더>/audio/*.wav: 걷는 장면에 바람 · 새소리(walk),
     활천대 장면에 분수(fountain), 미니 게임 구간에 응원 연습의 아카라카 구호와 응원가(cheer, 그동안 배경 음악은 쉼)
-- <녹화 폴더>/seq/ 에 이은 프레임(심볼릭 링크, 번지는 곳만 새 그림)을, <녹화 폴더>/intro.wav 에 소리를 둔다.
+- <녹화 폴더>/seq/(짧은 판은 seq_short/)에 이은 프레임(심볼릭 링크, 번지는 곳만 새 그림)을, <녹화 폴더>/intro.wav
+  (intro_short.wav)에 소리를 둔다.
 """
 import json
 import math
@@ -28,22 +30,51 @@ FPS = 30
 XF = 12                     # 장면 사이에 겹치는 프레임
 SR = 48000
 
-# (장면, 시작, 끝): None 은 처음 · 끝, ('t', 초), ('mark', 이름, 더할 초: meta.json 의 그 표시가 처음 나온 때부터)
+SHORT = '--short' in sys.argv
+S4_XF = 30                  # 네 계절: 계절이 넘어가며 겹치는 프레임(intro_segments.js 의 S4_XF 와 같게)
+
+# (장면, 시작, 끝[, 앞 장면과 겹치는 프레임]): None 은 처음 · 끝, ('t', 초), ('mark', 이름, 더할 초: meta.json 의 그 표시가 처음 나온 때부터)
 CLIPS = [
     ('fly', None, None),
     ('posters', None, None),
     ('spring', None, None),
+    ('seasons', None, ('mark', 's1', 0)),                       # 4월
+    ('seasons', ('mark', 's1', 0), ('mark', 's2', 0), S4_XF),   # 5월
+    ('seasons', ('mark', 's2', 0), ('mark', 's3', 0), S4_XF),   # 9월
+    ('seasons', ('mark', 's3', 0), None, S4_XF),                # 10월
+    ('shops', None, None),
     ('autumn', None, None),
+    ('talk', None, None),
+    ('film', None, None),
     ('heroes', None, None),
+    ('aerial', None, None),
     ('compare', None, None),
+    ('cards', None, None),
     ('birthday', ('t', 0.3), ('mark', 'action', 1.0)),          # 다가가서 「나 오늘 생일이야!」
     ('birthday', ('mark', 'swing', -0.3), ('mark', 'water', 2.4)),   # 흔들어 던짐, 물보라
     ('birthday', ('mark', 'stand', -0.2), ('mark', 'back', 2.5)),    # 분수에서 나와 「고마워!」
     ('court', ('t', 0.4), None),
     ('memo', None, None),
     ('games', None, None),
+    ('phone', None, None),
     ('info', None, None),
 ]
+# 짧은 판(60 ~ 90초): 첫 비행에서 로터리 → 연세로, 백양로의 독수리상, 언더우드 동상, 상대신관 앞에 내려 성구의 걷는
+# 화면이 되는 곳만 잘라 잇고, 네 계절, 미니 게임, 끝 화면의 주소. fly 의 표시는 구간에 들어서는 때(intro_segments.js K)
+CLIPS_SHORT = [
+    ('fly', None, ('mark', 'yro', 0.3)),
+    ('fly', ('mark', 'road', 3.5), ('mark', 'han', -0.6)),
+    ('fly', ('mark', 'statue', -1.0), ('mark', 'uw', 0.3)),
+    ('fly', ('mark', 'land', -1.0), None),
+    ('seasons', None, ('mark', 's1', 0)),
+    ('seasons', ('mark', 's1', 0), ('mark', 's2', 0), S4_XF),
+    ('seasons', ('mark', 's2', 0), ('mark', 's3', 0), S4_XF),
+    ('seasons', ('mark', 's3', 0), None, S4_XF),
+    ('games', None, None),
+    ('info', ('mark', 'end', 0), None),
+]
+if SHORT:
+    CLIPS = CLIPS_SHORT
 FADE_IN, FADE_OUT = 0.6, 1.2    # 영상의 처음 · 끝 (s)
 
 
@@ -64,27 +95,29 @@ def frame_of(seg, spec, default):
 
 # ---------------------------------------------------------------- 프레임을 잇기
 clips = []
-for seg, a, b in CLIPS:
+for seg, a, b, *x in CLIPS:
     n = meta(seg)['frames']
     fa, fb = max(0, frame_of(seg, a, 0)), min(n, frame_of(seg, b, n))
-    clips.append((seg, fa, fb))
-seq = os.path.join(SRC, 'seq')
+    clips.append((seg, fa, fb, x[0] if x else XF))               # (넷째: 앞 장면과 겹치는 프레임)
+xf = [c[3] for c in clips[1:]] + [0]                             # k 번째 장면이 다음 장면과 겹치는 프레임
+seq = os.path.join(SRC, 'seq_short' if SHORT else 'seq')
 shutil.rmtree(seq, ignore_errors=True)
 os.makedirs(seq)
 path = lambda seg, i: os.path.join(SRC, seg, f'{i:05d}.jpg')
 out_i = 0
 starts = []                 # 장면마다 영상에서 시작하는 때 (s)
-for k, (seg, fa, fb) in enumerate(clips):
-    first = fa + (XF if k else 0)                    # (앞의 XF 프레임은 앞 장면의 끝과 섞여 이미 나감)
-    starts.append((out_i - (XF if k else 0)) / FPS)
-    last = fb - (XF if k + 1 < len(clips) else 0)
+for k, (seg, fa, fb, xin) in enumerate(clips):
+    xin = xin if k else 0
+    first = fa + xin                                 # (앞의 xin 프레임은 앞 장면의 끝과 섞여 이미 나감)
+    starts.append((out_i - xin) / FPS)
+    last = fb - xf[k]
     for i in range(first, last):
         os.symlink(path(seg, i), os.path.join(seq, f'{out_i:06d}.jpg'))
         out_i += 1
     if k + 1 < len(clips):
-        nseg, na, _ = clips[k + 1]
-        for j in range(XF):
-            u = (j + 1) / (XF + 1)
+        nseg, na = clips[k + 1][:2]
+        for j in range(xf[k]):
+            u = (j + 1) / (xf[k] + 1)
             u = u * u * (3 - 2 * u)
             im = Image.blend(Image.open(path(seg, last + j)).convert('RGB'), Image.open(path(nseg, na + j)).convert('RGB'), u)
             im.save(os.path.join(seq, f'{out_i:06d}.jpg'), quality=95)
@@ -92,15 +125,19 @@ for k, (seg, fa, fb) in enumerate(clips):
 TOTAL = out_i / FPS
 ends = starts[1:] + [TOTAL]
 print(f'{out_i} frames, {TOTAL:.1f} s ({int(TOTAL // 60)}:{TOTAL % 60:04.1f})')
-for (seg, fa, fb), s, e in zip(clips, starts, ends):
-    print(f'  {s:6.1f} - {e:6.1f}  {seg} [{fa}:{fb}]')
+for (seg, fa, fb, _), s, e in zip(clips, starts, ends):
+    print(f'  {s:6.1f} - {e:6.1f}  {int(s // 60)}:{s % 60:04.1f}  {seg} [{fa}:{fb}]')
 
 
 # ---------------------------------------------------------------- 소리
 def span(name):
-    """그 장면(들)이 영상에서 차지하는 구간 (처음 시작, 마지막 끝)."""
+    """그 장면(들)이 영상에서 차지하는 구간 (처음 시작, 마지막 끝). 이 판에 없는 장면은 None."""
     ks = [k for k, c in enumerate(clips) if c[0] == name]
-    return starts[ks[0]], ends[ks[-1]]
+    return (starts[ks[0]], ends[ks[-1]]) if ks else None
+
+
+def spans(*names):
+    return [q for q in (span(s) for s in names) if q]
 
 
 def env(n, spans, fade=0.8):
@@ -226,17 +263,17 @@ if not NO_AUDIO:
     n = int(TOTAL * SR)
     mix = np.zeros((n, 2))
     games = span('games')
-    bgm = music(n, [games])
+    bgm = music(n, [games] if games else [])
     mix += bgm * 0.5
     walk = load('walk')
     if walk is not None:
-        on = [span(s) for s in ('posters', 'spring', 'autumn', 'heroes', 'court', 'memo')]
-        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, [span('fly'), span('birthday')], 1.0))[:, None]
+        on = spans('posters', 'spring', 'seasons', 'shops', 'autumn', 'talk', 'film', 'heroes', 'cards', 'court', 'memo', 'phone')
+        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday'), 1.0))[:, None]
     fountain = load('fountain')
-    if fountain is not None:
+    if fountain is not None and span('birthday'):
         mix += looped(fountain, n) * (1.3 * env(n, [span('birthday')], 1.2))[:, None]
     cheer = load('cheer')
-    if cheer is not None:
+    if cheer is not None and games:
         # 구호의 끝 두 마디부터 응원가로(녹음의 14.5 초에 구호가 시작하고 28.9 초부터 응원가)
         a, b = games
         seg = cheer[int(24.1 * SR):int((24.1 + b - a + 1.5) * SR)]
@@ -249,7 +286,7 @@ if not NO_AUDIO:
     mix *= (np.clip(t / FADE_IN, 0, 1) * np.clip((TOTAL - t) / FADE_OUT, 0, 1))[:, None]
     peak = np.abs(mix).max()
     mix *= min(1.0, 0.89 / peak)
-    wav = os.path.join(SRC, 'intro.wav')
+    wav = os.path.join(SRC, 'intro_short.wav' if SHORT else 'intro.wav')
     with wave.open(wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((mix * 32767).astype(np.int16).tobytes())
@@ -259,7 +296,7 @@ if not NO_AUDIO:
 vf = f'fade=t=in:st=0:d={FADE_IN},fade=t=out:st={TOTAL - FADE_OUT:.3f}:d={FADE_OUT},format=yuv420p'
 cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-stats', '-framerate', str(FPS), '-i', os.path.join(seq, '%06d.jpg')]
 if not NO_AUDIO:
-    cmd += ['-i', os.path.join(SRC, 'intro.wav')]
+    cmd += ['-i', os.path.join(SRC, 'intro_short.wav' if SHORT else 'intro.wav')]
 cmd += ['-vf', vf, '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-profile:v', 'high', '-r', str(FPS), '-g', '60']
 if not NO_AUDIO:
     cmd += ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest']

@@ -7,12 +7,13 @@
 
   // ---------------------------------------------------------------- 신촌 로터리에서 상대신관까지 한 번에 (날아가기 → 걷기)
   // 그랜드백화점을 보며 시작해 금강제화 · 홍익문고 사이로 연세로에 들어서고, 연세로11길의 챔프2 오락실 메모지 게시판 앞까지
-  // 내려갔다가, 경의선 철길에 올라 기차의 눈높이로 신촌역까지 달린다. 역 위에서 돌아 창천교회 · 굴다리 · 정문을 지나
-  // 백양로로 들어와 활천대 · 독수리상(한 바퀴) · 연세한글탑 · 과학관의 천문대 · 언더우드관 · 연희관을 거쳐 상대신관 앞에
-  // 내려앉으면 성구(상경대학)의 걷는 화면이 된다. 카메라는 내려온 끝에서 게임의 카메라(player.js behindCamera)와 같은
-  // 자리 · 시야각이라, 놓아주면 그대로 이어진다.
+  // 내려갔다가, 골목 위로 올라 창천교회를 보고 철길 위의 하늘에서 경의선 철길과 신촌역의 자리를 짚는다. 굴다리 · 정문을 지나
+  // 백양로로 들어와 활천대 · 독수리상(한 바퀴) · 연세한글탑 · 과학관의 천문대를 거쳐, 언더우드관 정원의 언더우드 동상
+  // 둘레를 반 바퀴 돌고 언더우드관 · 연희관을 지나 상대신관 앞에 내려앉으면 성구(상경대학)의 걷는 화면이 된다. 카메라는
+  // 내려온 끝에서 게임의 카메라(player.js behindCamera)와 같은 자리 · 시야각이라, 놓아주면 그대로 이어진다.
   // 길은 점들을 지나는 구심 Catmull-Rom 곡선 하나. 점마다 [자리(해발), 빠르기 m/s, 볼 곳(없으면 길의 앞쪽), 시야각]이고
   // 점 사이에서는 부드럽게 섞는다. 자막 · 이름표의 때는 점 번호로 적는다(T(i): i 번째 점을 지나는 때).
+  // fly 는 구간마다 이름을 두어(K.board 등) 점을 더하거나 빼도 다른 구간의 때가 밀리지 않는다.
   // 점들을 지나는 길 하나: wp = [[자리 [x, y, 해발], 빠르기 m/s, 볼 곳 [x, y, 해발] | null(길의 앞쪽 땅) | { lv, la }(la m 앞을
   // 길의 높이 + lv 로), 시야각], ...]. 구심 Catmull-Rom 곡선을 빠르기에 따라 지나고, 볼 곳 · 시야각은 점 사이에서 부드럽게
   // 섞는다. 돌려주는 것: L 길이, TA 걸리는 시간, pose(t) → { p, look, fov }, T(i) i 번째 점(소수도 됨)을 지나는 때
@@ -91,45 +92,50 @@
       this.eye = [E[0], E[1], gE + 10.4];                            // 독수리의 몸(단 0.4 + 탑신 8.5 m 위)
       const R = 14, eh = gE + 10;
       const g = (x, yy, dh) => [x, yy, ground(x, yy) + dh];
-      const GRAND = [-168, -992, 44], KUM = [-126, -902, 28], HONG = [-81.6, -903, 31], STN = [419, -496, 37.5], CHURCH = [-40, -534, 48],
+      const GRAND = [-168, -992, 44], KUM = [-126, -902, 28], HONG = [-81.6, -903, 31], STN = [419, -496, 37.5], CHURCH = [-40, -534, 48], RAIL = [150, -474, 36], UNDER = [-96, -481, 29],
         GATE = [-105, -396, 27], FOUNT = [-79.45, -205.03, 30.6], HAN = [-63.5, -111, 36.2], DOME = [-224.7, 19.2, 79], UW = [64, 262, 56],
         YH = [92, 362, 66], SANG = [120, 472, 78];
       Object.assign(this, { GRAND, KUM, HONG, STN, CHURCH, GATE, FOUNT, HAN, DOME, UW, YH, SANG });
       const A = null;                                                // 길의 앞쪽을 봄
-      const lv = (dz = -0.4, la = 70) => ({ lv: dz, la });           // 길의 앞쪽을 같은 높이로(철길 위)
-      const wp = [
-        // 신촌 로터리: 그랜드백화점, 금강제화 · 홍익문고 사이로
-        [[-52, -1068, 60], 6, GRAND, 50], [[-66, -1022, 54], 16, GRAND, 50], [[-88, -968, 47], 24, KUM, 50], [[-97, -925, 44], 24, HONG, 50],
-        [[-97, -880, 42], 30, A, 50], [[-96, -800, 36], 38, A, 50], [[-95, -700, 31], 38, A, 50], [[-96, -625, 29], 28, A, 50],
-        // 연세로11길로 내려가 챔프2 오락실의 게시판 앞까지
-        // (오락실 앞 길 가운데에 1997년 7월의 흰 차가 서 있어(cars97.LANE_CARS) 그 동쪽 끝과 모퉁이 전봇대 사이로 듦)
-        [[-97, -566, 27.5], 16, [-125, -557.5, 21], 50], [[-113, -557.6, 24.8], 11, [-140, -558, 21], 50], [[-132, -557.4, 22.6], 10, BOARD, 48],
-        [[-145.5, -558.3, 21.6], 3.4, BOARD, 46], [[-148.9, -561.5, 21.2], 1.1, BOARD, 42], [[-150.9, -562.2, 21.0], 0.5, BOARD, 40],
-        [[-152.0, -560.8, 22.4], 1.3, BOARD, 42], [[-150.5, -558.2, 25.5], 6, [-126, -548, 26], 48], [[-143, -556.5, 31], 14, A, 50],
-        // 창천교회 곁을 지나 철길로 올라, 기차의 눈높이로 신촌역까지
-        [[-125, -552, 37], 18, CHURCH, 50], [[-100, -538, 41], 24, CHURCH, 50], [[-70, -512, 41], 28, A, 50], [[-38, -492, 38.3], 34, lv(-1, 60), 52],
-        [[0, -480.4, 36.7], 38, lv(), 54], [[42.2, -478.9, 36.7], 44, lv(), 56], [[114.2, -476.4, 36.8], 48, lv(), 56], [[186.1, -473.8, 36.9], 48, lv(), 56],
-        [[258, -470.1, 37.0], 44, lv(), 54], [[318, -468, 38.5], 38, lv(-1, 60), 52], [[366, -470, 45], 27, STN, 50], [[405, -470, 53], 23, STN, 48],
-        [[445, -476, 57], 23, STN, 46], [[468, -498, 58], 23, STN, 46], [[462, -526, 58], 23, STN, 46], [[432, -546, 58], 27, STN, 46],
-        // 돌아서 굴다리 · 정문으로
-        [[390, -552, 58], 36, [330, -530, 40], 48], [[320, -548, 58], 60, A, 50], [[200, -538, 56], 72, A, 50], [[90, -520, 52], 64, A, 50],
-        [[20, -506, 48], 44, A, 50], [[-30, -500, 46], 30, GATE, 50], [[-70, -486, 44], 24, GATE, 50], [g(-98, -440, 14), 24, A, 50],
-        [g(-102, -398, 11), 26, A, 50], [g(-96, -340, 12), 34, A, 50],
-        // 백양로: 활천대, 독수리상을 한 바퀴(동쪽에서 들어가 시계 반대로)
-        [g(-84, -275, 13), 28, FOUNT, 48], [g(-68, -228, 11), 18, FOUNT, 46], [g(-58, -198, 10), 13, FOUNT, 46], [[-54.5, -178, eh], 10, this.eye, 46],
-        ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => { const a = k * Math.PI / 4; return [[E[0] + Math.cos(a) * R, E[1] + Math.sin(a) * R, eh + 0.6 * Math.sin(a / 2)], 10, this.eye, 46]; }),
-        // 연세한글탑, 중앙도서관 위로 올라 과학관의 천문대
-        [g(-54.5, -142, 9.5), 12, HAN, 46], [g(-52, -122, 9.5), 9.5, HAN, 46], [g(-55, -103, 9.5), 9.5, HAN, 46], [[-70, -100, 50], 16, HAN, 48],
-        [[-115, -88, 68], 30, DOME, 48], [[-155, -45, 86], 36, DOME, 46], [[-178, -12, 92], 22, DOME, 44], [[-186, 20, 92], 14, DOME, 44],
-        [[-192, 52, 92], 14, DOME, 44], [[-170, 92, 94], 24, [-120, 120, 70], 48],
-        // 언더우드관의 정원, 연희관, 상대신관
-        [[-120, 130, 86], 48, A, 50], [[-40, 165, 72], 50, UW, 50], [[20, 172, 62], 32, UW, 50], [[42, 192, 57], 19, UW, 50], [[52, 222, 57], 14, UW, 50],
-        [[60, 246, 68], 14, YH, 50], [[74, 268, 84], 18, YH, 50], [[80, 305, 84], 22, YH, 50], [[86, 338, 88], 18, YH, 50],
-        [[92, 372, 99], 18, SANG, 50], [[104, 408, 94], 16, SANG, 48], [[110, 428, 84], 7, SANG, 46],
-      ];
+      // 언더우드 동상(campus.json statues.underwood_statue: 남쪽을 봄): 앞쪽 f, 서쪽 w 의 틀에서 둘레를 돎
+      const ST = [49.8, 198.2], gS = ground(...ST), STAT = [ST[0], ST[1], gS + 4.0];      // (동상의 가슴 높이)
+      const ring = (deg, r, dh) => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return [ST[0] + r * (-0.242 * c - 0.970 * sn), ST[1] + r * (-0.970 * c + 0.242 * sn), gS + dh]; };
+      Object.assign(this, { STAT });
+      // 구간마다 이름을 붙임: K.<이름> = 그 구간의 첫 점의 번호(자막 · 이름표 · 자르는 곳의 때를 T(K.board + 2) 처럼 적음)
+      const wp = [], K = (this.K = {});
+      const add = (name, ...pts) => { K[name] = wp.length; wp.push(...pts); };
+      // 신촌 로터리: 그랜드백화점, 금강제화 · 홍익문고 사이로
+      add('start', [[-52, -1068, 60], 6, GRAND, 50], [[-66, -1022, 54], 16, GRAND, 50], [[-88, -968, 47], 24, KUM, 50], [[-97, -925, 44], 24, HONG, 50]);
+      add('yro', [[-97, -880, 42], 30, A, 50], [[-96, -800, 36], 38, A, 50], [[-95, -700, 31], 38, A, 50], [[-96, -625, 29], 28, A, 50]);
+      // 연세로11길로 내려가 챔프2 오락실의 게시판 앞까지
+      // (오락실 앞 길 가운데에 1997년 7월의 흰 차가 서 있어(cars97.LANE_CARS) 그 동쪽 끝과 모퉁이 전봇대 사이로 듦)
+      add('lane', [[-97, -566, 27.5], 16, [-125, -557.5, 21], 50], [[-113, -557.6, 24.8], 11, [-140, -558, 21], 50], [[-132, -557.4, 22.6], 10, BOARD, 48]);
+      add('board', [[-145.5, -558.3, 21.6], 3.4, BOARD, 46], [[-148.9, -561.5, 21.2], 1.1, BOARD, 42], [[-150.9, -562.2, 21.0], 0.5, BOARD, 40],
+        [[-152.0, -560.8, 22.4], 1.3, BOARD, 42]);
+      // 골목 위로 올라 창천교회를 보고, 철길 위의 하늘에서 경의선 철길과 그 동쪽 끝의 신촌역을 짚음
+      add('rise', [[-150.5, -558.2, 25.5], 6, [-126, -548, 26], 48], [[-146, -556.5, 34], 11, [-80, -540, 40], 50], [[-136, -548, 50], 13, CHURCH, 50]);
+      add('rail', [[-122, -536, 62], 12, [-10, -500, 40], 48], [[-108, -530, 69], 9, RAIL, 42], [[-99, -527, 70], 6, STN, 36], [[-95, -522, 66], 8, STN, 38]);
+      // 굴다리(연세로가 철길 밑을 지나는 곳)를 내려다보며 넘어 정문으로
+      add('under', [[-94, -512, 54], 12, UNDER, 46], [[-95, -492, 42], 18, GATE, 50], [g(-98, -440, 14), 24, A, 50]);
+      add('gate', [g(-102, -398, 11), 26, A, 50], [g(-96, -340, 12), 34, A, 50]);
+      // 백양로: 활천대, 독수리상을 한 바퀴(동쪽에서 들어가 시계 반대로)
+      add('road', [g(-84, -275, 13), 28, FOUNT, 48], [g(-68, -228, 11), 18, FOUNT, 46], [g(-58, -198, 10), 13, FOUNT, 46], [[-54.5, -178, eh], 10, this.eye, 46]);
+      add('eagle', ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => { const a = k * Math.PI / 4; return [[E[0] + Math.cos(a) * R, E[1] + Math.sin(a) * R, eh + 0.6 * Math.sin(a / 2)], 10, this.eye, 46]; }));
+      // 연세한글탑, 중앙도서관 위로 올라 과학관의 천문대
+      add('han', [g(-54.5, -142, 9.5), 12, HAN, 46], [g(-52, -122, 9.5), 9.5, HAN, 46], [g(-55, -103, 9.5), 9.5, HAN, 46], [[-70, -100, 50], 16, HAN, 48]);
+      add('dome', [[-115, -88, 68], 30, DOME, 48], [[-155, -45, 86], 36, DOME, 46], [[-178, -12, 92], 22, DOME, 44], [[-186, 20, 92], 14, DOME, 44],
+        [[-192, 52, 92], 14, DOME, 44], [[-170, 92, 94], 24, [-120, 120, 70], 48]);
+      // 언더우드관의 정원으로 내려가 언더우드 동상의 둘레를 반 바퀴(서쪽 → 앞 → 동쪽), 정원 길을 따라 언더우드관으로
+      add('garden', [[-120, 130, 86], 48, A, 50], [[-40, 165, 72], 46, STAT, 50], [[12, 180, 58], 26, STAT, 48]);
+      add('statue', [ring(80, 13, 6.5), 10, STAT, 44], [ring(46, 7.5, 5.0), 4.5, STAT, 38], [ring(12, 5.6, 4.5), 1.8, STAT, 34], [ring(-22, 5.6, 4.5), 1.8, STAT, 34],
+        [ring(-62, 8, 5.2), 4, STAT, 40]);
+      add('uw', [[61, 208, gS + 9], 9, UW, 48], [[58, 228, gS + 13], 13, UW, 50]);
+      add('yh', [[60, 246, 68], 14, YH, 50], [[74, 268, 84], 18, YH, 50], [[80, 305, 84], 22, YH, 50], [[86, 338, 88], 18, YH, 50]);
+      add('sang', [[92, 372, 99], 18, SANG, 50], [[104, 408, 94], 16, SANG, 48], [[110, 428, 84], 7, SANG, 46]);
+      this.names = Object.entries(K).sort((p, q) => p[1] - q[1]);
       Object.assign(this, tour(wp));
       this.n = Math.round((this.TA + FLY.C + FLY.D) * FPS / this.fast);
-      console.log(`fly: ${wp.length} points, ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s in the air; T ${wp.map((_, k) => this.T(k).toFixed(0)).join(" ")}`);
+      console.log(`fly: ${wp.length} points, ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s in the air; ${this.names.map(([k, v]) => `${k} ${this.T(v).toFixed(1)}`).join(' ')}`);
       this.at(0);
       settle(60);
       return this.n;
@@ -177,31 +183,74 @@
         if (u > 1.08 && !this.go) { this.go = true; key('KeyW', true); }
         step();
       }
+      const K = this.K;
       show('scrim', 'scrim', '', t, 0, 9999, { slide: 0 });
-      show('title', 'cap', '<b>신촌 캠퍼스 1997</b><span>1997년의 연세대학교 신촌 캠퍼스를 걷는 웹 3D 게임</span>', t, 0.5, T(3.6));
+      show('title', 'cap', '<b>신촌 캠퍼스 1997</b><span>1997년의 연세대학교 신촌 캠퍼스를 걷는 웹 3D 게임</span>', t, 0.5, T(K.start + 3.6));
       const tg = (id, p, text, a, b) => tag(id, P(...p), text, t < TA ? t : -1, T(a), T(b));
-      tg('grand', [-168, -992, 60], '그랜드백화점', 0, 2.2);
-      tg('grace', [-186, -885, 79], '그레이스백화점', 0.6, 3.2);
-      tg('kum', [-126, -903, 36], '금강제화', 1.6, 4.1);
-      tg('hongik', [-83.1, -909.3, 41], '홍익문고', 2.4, 4.3);
-      line('yro', '신촌 로터리에서 <i>연세로</i>를 따라', t, T(4.2), T(8.6));
-      show('champ', 'cap', '<b>챔프2 오락실의 게시판</b><span>약속 장소를 메모지로 붙여 두던 곳,<br>게임에서는 쪽지를 붙입니다</span>', t, T(9.6), T(15.2));
-      show('rail', 'cap', '<b>경의선 철길</b><span>기차의 눈높이로 신촌역까지</span>', t, T(20.4), T(26.4));
-      tg('stn', [421, -497, 44], '신촌역', 26.6, 33.4);
-      tg('church', [-47.0, -535.2, 71], '창천교회', 16.6, 19.6);
-      tg('gate', [-105.05, -395.96, 34], '정문', 39.3, 41.4);
-      line('road', '굴다리와 <i>정문</i>을 지나 <i>백양로</i>로', t, T(39.2), T(43.4));
-      tg('fount', [-79.45, -205.03, 33.2], '활천대', 43.2, 47.4);
-      show('eagle', 'cap', '<b>독수리상</b><span>높은 기둥 위에서 정문 쪽 백양로를 내려다보는</span>', t, T(47.2), T(55.2));
-      tg('fount2', [-79.45, -205.03, 33.2], '활천대', 48.6, 51.6);
-      tg('han', [-63.5, -111, 40.6], '연세한글탑', 55.6, 59.4);
-      tg('dome', [-224.7, 19.2, 85], '과학관의 천문대', 60.2, 65.2);
-      tg('uw', [66, 266, 73], '언더우드관', 67.2, 71.6);
-      tg('yh', [92, 369, 84], '연희관', 72.6, 75.4);
-      tg('sang', [122, 476, 96], '상대신관', 75.6, 77);
+      tg('grand', [-168, -992, 60], '그랜드백화점', K.start, K.start + 2.2);
+      tg('grace', [-186, -885, 79], '그레이스백화점', K.start + 0.6, K.start + 3.2);
+      tg('kum', [-126, -903, 36], '금강제화', K.start + 1.6, K.yro + 0.1);
+      tg('hongik', [-83.1, -909.3, 41], '홍익문고', K.start + 2.4, K.yro + 0.3);
+      line('yro', '신촌 로터리에서 <i>연세로</i>를 따라', t, T(K.yro + 0.2), T(K.lane + 0.6));
+      show('champ', 'cap', '<b>챔프2 오락실의 게시판</b><span>약속 장소를 메모지로 붙여 두던 곳,<br>게임에서는 쪽지를 붙입니다</span>', t, T(K.lane + 1.6), T(K.rise + 0.2));
+      tg('church', [-47.0, -535.2, 71], '창천교회', K.rise + 1.2, K.rail + 1.3);
+      show('rail', 'cap', '<b>경의선 철길과 신촌역</b><span>연세로를 가로지르는 철길, 그 동쪽 끝의 신촌역</span>', t, T(K.rail + 0.5), T(K.under - 0.3));
+      tg('railway', [70, -477.5, 40], '경의선 철길', K.rail + 0.9, K.under - 0.2);
+      tg('stn', [421, -497, 46], '신촌역', K.rail + 1.3, K.under - 0.2);
+      tg('under', [-96, -484, 37], '굴다리', K.under - 0.4, K.under + 1.1);
+      tg('gate', [-105.05, -395.96, 34], '정문', K.under + 1.3, K.gate + 0.4);
+      line('road', '굴다리와 <i>정문</i>을 지나 <i>백양로</i>로', t, T(K.under + 1.2), T(K.road + 0.4));
+      tg('fount', [-79.45, -205.03, 33.2], '활천대', K.road + 0.2, K.eagle + 0.4);
+      show('eagle', 'cap', '<b>독수리상</b><span>높은 기둥 위에서 정문 쪽 백양로를 내려다보는</span>', t, T(K.eagle + 0.2), T(K.eagle + 8.2));
+      tg('fount2', [-79.45, -205.03, 33.2], '활천대', K.eagle + 1.6, K.eagle + 4.6);
+      tg('han', [-63.5, -111, 40.6], '연세한글탑', K.han - 0.4, K.han + 3.4);
+      tg('dome', [-224.7, 19.2, 85], '과학관의 천문대', K.dome + 0.2, K.dome + 5.2);
+      show('ust', 'cap', '<b>언더우드 동상</b><span>언더우드관 앞 정원에서 두 팔 벌려 맞이하는</span>', t, T(K.statue - 0.6), T(K.statue + 4.4));
+      tg('uw', [66, 266, 73], '언더우드관', K.uw + 0.4, K.yh + 0.6);
+      tg('yh', [92, 369, 84], '연희관', K.yh + 1.6, K.sang + 0.4);
+      tg('sang', [122, 476, 96], '상대신관', K.sang + 0.6, K.sang + 2);
       const t3 = TA + FLY.C;
       show('hero', 'cap', '<b>성구 <i style="font-size:.62em">상경대학</i></b><span>주인공이 되어 1997년의 캠퍼스를 걷습니다</span>', t, t3 - 0.6, t3 + FLY.D);
       if (i === this.n - 1) key('KeyW', false);
+      // 구간에 들어서는 때를 남김(intro_video.py 의 짧은 판이 그 때로 자름), 내려앉기 시작하는 때는 land
+      const was = this.sec;
+      this.sec = t >= TA ? 'land' : this.names.filter(([, v]) => t >= T(v)).pop()?.[0];
+      return { mark: this.sec !== was ? this.sec : undefined };
+    },
+  };
+
+  // ---------------------------------------------------------------- 구도 보기 (영상에는 넣지 않음, --seg look)
+  //   --arg '{"cams":[{"x":-70,"y":-262,"h":4,"tx":-50,"ty":-180,"th":6,"fov":46,"g":1,"season":"autumn"}]}'
+  // 카메라마다 한 장. g: 높이를 그 자리의 땅 위로 침. walk: 걷는 화면의 카메라로(사람 · 말풍선이 보임)
+  seg.look = {
+    n: 1,
+    extra: true,
+    async init(arg) {
+      await y.townReady;
+      this.cams = arg?.cams || [];
+      this.n = this.cams.length;
+      hud('none');
+    },
+    async step(i) {
+      const c = this.cams[i];
+      await season(c.season ?? 'summer');
+      const h = c.g ? ground(c.x, c.y) + c.h : c.h, th = c.g ? ground(c.tx, c.ty) + c.th : c.th;
+      if (c.walk) {
+        await toWalk();
+        hud('none');
+        pl.teleport(c.px ?? c.x, c.py ?? c.y, null);
+        pl.actor.holder.visible = !!c.hero;
+        await ensure(c.x, c.y);
+        walkCam(P(c.x, c.y, h), P(c.tx, c.ty, th), c.fov ?? 46);
+      } else {
+        toBird();
+        await ensure(c.tx, c.ty);
+        await ensure(c.x, c.y);
+        birdCam(c.x, c.y, h, c.tx, c.ty, th, c.fov ?? 46);
+      }
+      settle(c.settle ?? 60);
+      await sleep(c.wait ?? 0);
+      step();
     },
   };
 
@@ -285,6 +334,86 @@
     },
   };
 
+  // ---------------------------------------------------------------- 네 계절: 백양로 북쪽 끝의 한 자리에서 4월 → 5월 → 9월 → 10월
+  // 벚나무 줄과 은행나무, 길 끝의 언더우드관이 함께 보이는 자리(백양로 삼거리 남쪽 50 m, 길 위 5 m). 계절이 바뀌는 때마다
+  // mark(s1 · s2 · s3)를 남기고, 카메라는 그때 S4_XF 프레임만큼 되돌아가 다시 지난다: intro_video.py 가 그 프레임들을
+  // 겹쳐 번지게 이으면(CLIPS 의 넷째 값 = S4_XF) 같은 화면에서 계절만 바뀐다
+  const SEASON4 = [['spring', '4월 · 벚꽃'], ['summer', '5월 · 신록'], ['september', '9월 · 연고전'], ['autumn', '10월 · 단풍']];
+  const S4_T = 4.2, S4_XF = 30;
+  seg.seasons = {
+    n: Math.round(SEASON4.length * S4_T * FPS),
+    season: 'spring',
+    async init() {
+      toBird();
+      hud('none');
+      await ensure(30, 200);
+      await ensure(22, 90);
+      this.k = 0;
+      this.g0 = ground(22, 90);
+      this.g1 = ground(30, 200);
+      this.at(0);
+      settle(90);
+    },
+    // c: 카메라의 때(프레임). 천천히 다가감
+    at(c) {
+      const u = c / (this.n - (SEASON4.length - 1) * S4_XF);
+      birdCam(lerp(21.5, 23, u), lerp(84, 95, u), this.g0 + lerp(5.6, 5.0, u), 30, 200, this.g1 + 8, lerp(50, 46, u));
+    },
+    async step(i) {
+      const M = Math.round(S4_T * FPS), k = Math.min(SEASON4.length - 1, Math.floor(i / M));
+      let mark;
+      if (k !== this.k) { this.k = k; await season(SEASON4[k][0]); mark = 's' + k; }
+      this.at(i - k * S4_XF);
+      step();
+      const o = { slide: 0, fade: 0.01 };
+      show('scrim', 'scrim', '', 1, 0, 9, o);
+      show('chip', 'chip', '네 계절', 1, 0, 9, o);
+      SEASON4.forEach(([, name], j) => show('s' + j, 'cap', `<b>${name}</b><span>계절을 바꾸면 나무와 현수막, 사람들의 이야기가 달라집니다</span>`, j === k ? 1 : -1, 0, 9, o));
+      return { mark };
+    },
+  };
+
+  // ---------------------------------------------------------------- 연세로의 가게 줄을 걷는 눈높이로
+  // 서쪽 보도(벽에서 2.2 m)를 북쪽으로 걸으며 서쪽 줄의 간판을 보고, 찻길을 건너 동쪽 보도에서 동쪽 줄의 간판을 본다.
+  // 가게 이름은 재상봉 문집의 그림 지도에서 옮긴 것(reference/고증/4.10.8 「간판」), 세로 간판은 1996년 사진에서 읽은 것
+  seg.shops = {
+    n: 0,
+    async init(arg) {
+      await y.townReady;
+      if (y.chunks.allIn) await y.chunks.allIn;
+      toBird();
+      hud('none');
+      this.fast = arg?.fast || 1;
+      const g = (x, yy, dh = 1.7) => [x, yy, ground(x, yy) + dh];
+      const Wf = (yy) => g(-104.4, yy, 2.9), Ef = (yy) => g(-82.1, yy, 2.9);     // 서쪽 · 동쪽 줄의 이름 판 높이
+      const wp = [
+        [g(-102.2, -716), 5, Wf(-702), 58], [g(-102.2, -700), 7, Wf(-686), 58], [g(-102.2, -680), 7, Wf(-666), 58], [g(-102.2, -660), 7, Wf(-646), 58],
+        // (찻길은 차 지붕 위로 건넘: 길 위 4.2 m)
+        [g(-101.4, -648), 7, Wf(-633), 58], [g(-97, -638, 4.2), 8, Ef(-617), 58], [g(-91.5, -628, 4.2), 8, Ef(-610), 58], [g(-87.6, -616), 6.5, Ef(-603), 58],
+        [g(-87.6, -604), 6.5, Ef(-591), 58], [g(-87.6, -593), 5, Ef(-580), 58], [g(-88, -585), 3, [-47, -535, 44], 56],
+      ];
+      Object.assign(this, tour(wp));
+      // 카메라가 지나는 자리(1.8 m 안)에 선 사람은 그리지 않음(life.js 의 보이는 범위 검사에 얹음)
+      const tc = y.townCrowd, view = tc?.view;
+      if (view) tc.view = { intersectsSphere: (sp) => view.intersectsSphere(sp) && sp.center.distanceTo(cam.position) > 1.8 };
+      this.n = Math.round(this.TA * FPS / this.fast);
+      console.log(`fly: shops ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s; T ${wp.map((_, k) => this.T(k).toFixed(1)).join(' ')}`);
+      this.at(0);
+      settle(90);
+    },
+    at(t) {
+      const q = this.pose(Math.min(t, this.TA));
+      birdCam(q.p[0], q.p[1], q.p[2], q.look[0], q.look[1], q.look[2], q.fov);
+    },
+    step(i, t) {
+      t *= this.fast;
+      this.at(t);
+      step();
+      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
+      show('c', 'cap', '<b>연세로의 가게들</b><span>재상봉 문집의 그림 지도와 1996년 사진에서 읽은 이름을 간판으로</span>', t, 0.4, this.TA - 0.3);
+    },
+  };
+
   // ---------------------------------------------------------------- 9월: 연세로와 백양로의 연고전 현수막 위로
   // (연고전은 1997년 9월 26 ~ 27일, 은행잎이 푸를 때: reference/고증/4.10.9. 장면 이름 autumn 은 그대로 둠)
   // 연세춘추 「제2백양로의 파란물결」(1997.9)의 자리(연세로 y -785 건널목, 눈높이, 망원)에서 시작해 현수막 위로 떠올라
@@ -326,6 +455,112 @@
       show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
       show('c1', 'cap', '<b>연세로의 연고전 현수막</b><span>연세춘추 「제2백양로의 파란물결」(1997년)의 그 자리에서</span>', t, 0.4, T(8.6));
       show('c2', 'cap', '<b>9월, 연고전</b><span>푸른 은행나무 아래 백양로의 응원 현수막</span>', t, T(12.2), this.TA - 0.3);
+    },
+  };
+
+  // ---------------------------------------------------------------- 9월: 다가가면 인사하고, 말하는 얼굴
+  // 독수리상 서쪽 보도에 서서 이야기하는 무리(main.js groups 의 (-87.5, -178.6))에 걷는 사람의 눈으로 다가간다. 3 m 안에서는
+  // 가까운 얼굴(characters.js NEAR)이 되어 입 · 눈웃음이 움직인다. 인사와 연고전 대화는 게임의 말풍선 · 말하는 얼굴
+  // 그대로(life.js converse)이고, 글은 talk.js 의 9월 대화(FRIENDS.september · HELLO)에서 고른 것
+  const TALK = { hello: '어, 안녕!', ask: '연고전 같이 갈 거지?', yes: '당연하지! 이 년 만이잖아.' };
+  seg.talk = {
+    n: 0,
+    season: 'september',
+    async init() {
+      await toWalk('p09');
+      hud('bubbles');
+      const C = [-87.5, -178.6];
+      await ensure(...C);
+      const cw = y.crowd;
+      const grp = cw.groups.slice().sort((a, b) => Math.hypot(a.people[0].x - C[0], a.people[0].y - C[1]) - Math.hypot(b.people[0].x - C[0], b.people[0].y - C[1]))[0];
+      const st = grp.people.filter((p) => p.kind === 'student'), two = (st.length >= 2 ? st : grp.people).slice(0, 2);
+      const [A, B] = two;
+      grp.next = Infinity; grp.greetAfter = Infinity;                // (게임이 스스로 거는 말은 쉼)
+      // 두 사람의 가운데에서 무리의 바깥쪽으로: 다가가면 둘 다 이쪽으로 돌아선다(life.js: 2.6 m 안)
+      const mid = [(A.x + B.x) / 2, (A.y + B.y) / 2], cx = grp.people.reduce((q, p) => q + p.x, 0) / grp.people.length, cy = grp.people.reduce((q, p) => q + p.y, 0) / grp.people.length;
+      let nx = -(B.y - A.y), ny = B.x - A.x;
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      if (grp.people.length > 2 && nx * (mid[0] - cx) + ny * (mid[1] - cy) < 0) { nx = -nx; ny = -ny; }
+      const eye = (p) => new V(p.a.holder.position.x, p.a.holder.position.y + p.top - 0.115, p.a.holder.position.z);
+      const at = (d) => [mid[0] + nx * d, mid[1] + ny * d];
+      Object.assign(this, { cw, grp, A, B, mid, eye, at });
+      // 게임의 시계(말풍선 · 입의 때)
+      const bub = cw.bubbles, up = bub.update.bind(bub);
+      bub.update = (t, v) => { this.clock = t; return up(t, v); };
+      pl.actor.holder.visible = false;
+      // 가까운 얼굴의 그림을 미리 받게, 두 사람의 얼굴 앞에 잠깐씩 섬
+      for (const p of [A, B, A]) {
+        pl.teleport(...at(1.4), null);
+        walkCam(P(...at(1.4), eye(p).y), eye(p), 30);
+        settle(30);
+        await sleep(900);
+      }
+      this.go(0);
+      settle(75);
+      await sleep(300);
+      this.st = { phase: 'come', t0: 0 };
+    },
+    // u: 0 멀리(3.9 m) → 1 가까이(1.45 m). 걷는 사람(보이지 않음)도 그 자리에
+    go(u, look = null, f = null) {
+      const d = lerp(3.9, 1.45, u), q = this.at(d), h = lerp(this.eye(this.A).y, (this.eye(this.A).y + this.eye(this.B).y) / 2, 0.5) + 0.02;
+      pl.teleport(q[0], q[1], null);
+      const m = P(this.mid[0], this.mid[1], h - 0.06);
+      walkCam(P(q[0], q[1], h), look ?? m, f ?? lerp(44, 40, u));
+    },
+    step(i, t) {
+      const st = this.st, marks = [], A = this.A, B = this.B;
+      const go = (ph) => { st.phase = ph; st.t0 = t; marks.push(ph); };
+      const u = t - st.t0, dur = (s) => Math.min(3.6, Math.max(2, 1.3 + s.length * 0.09));
+      const eA = this.eye(A), eB = this.eye(B), m = eA.clone().lerp(eB, 0.5);
+      if (st.phase === 'come') {
+        // 다가가며 인사를 받음
+        this.go(smooth(t / 2.6));
+        if (t > 1.2 && !st.hi) { st.hi = true; this.cw.converse([A], [{ who: 0, text: TALK.hello, wave: true }], this.clock + 0.05); }
+        if (t > 3.3) { go('ask'); this.cw.converse([A, B], [{ who: 0, text: TALK.ask }, { who: 1, text: TALK.yes }], this.clock + 0.15); st.end = dur(TALK.ask) + 0.3 + dur(TALK.yes) + 0.5; }
+      } else {
+        // 말하는 사람의 얼굴로: 묻는 사람 → 답하는 사람
+        const w = smooth((u - dur(TALK.ask) + 0.25) / 0.9), k = smooth(u / 0.9);
+        const face = eA.clone().lerp(eB, w);
+        face.y -= 0.065;                                             // (눈이 아니라 코 아래를 봄: 얼굴이 자막 위로)
+        this.go(1, m.clone().lerp(face, k), lerp(40, 27, k));
+        if (u > st.end) go('end');
+      }
+      step();
+      show('chip', 'chip', '9월 · 연고전', t, 0, 999, { slide: 0 });
+      // 가까이에서는 말풍선이 화면 위로 나가, 하는 말을 자막으로
+      const asked = st.phase === 'come' ? 1e9 : st.t0, said = asked + dur(TALK.ask) + 0.15;
+      line('c', '다가가면 <i>인사하고 웃으며</i>, 그 계절의 이야기를 나눕니다', t, 0.4, asked - 0.1);
+      line('q', `「${TALK.ask}」`, t, asked + 0.15, said - 0.1, { fade: 0.2 });
+      line('a', `「${TALK.yes}」`, t, said + 0.1, 999, { fade: 0.2 });
+      return { mark: marks.join(',') || undefined, done: st.phase === 'end' || t > 30, note: st.phase };
+    },
+  };
+
+  // ---------------------------------------------------------------- 1997 필름 감성: 필름 효과와 날짜 표시를 켜는 순간
+  // 9월의 백양로 동쪽 보도를 걷는 성구의 뒤에서(게임의 카메라 그대로). 2.4 초에 설정의 「1997 필름 감성」을 켬
+  seg.film = {
+    n: Math.round(6.6 * FPS),
+    season: 'september',
+    async init() {
+      await toWalk('p04');
+      hud('#hud > *:not(#datestamp):not(#bubbles), #toast, #birdpins, #tourbar, #birdbar { display: none !important; }');
+      const n = ROAD, at = (s) => [-76.3 + n[0] * s, -318 + n[1] * s];
+      await ensure(...at(60));
+      pl.teleport(...at(26), null);
+      pl.heading = Math.atan2(n[0], -n[1]);
+      pl.actor.holder.rotation.y = pl.heading;
+      key('KeyW', true);
+      settle(75);
+    },
+    step(i, t) {
+      const T0 = 2.4;
+      if (t >= T0 && !this.on) { this.on = true; const c = $('#opt-film'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (this.on) y.post.film.uniforms.uFilm.value = smooth((t - T0) / 0.5);      // (0.5 초에 걸쳐 번짐)
+      step();
+      if (i === this.n - 1) key('KeyW', false);
+      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
+      show('c', 'cap', '<b>1997 필름 감성</b><span>필름 효과를 켜면 날짜가 찍힌 그날의 사진처럼</span>', t, 0.4, 999);
     },
   };
 
@@ -395,6 +630,58 @@
       show('h' + k, 'cap', `<b>${h.name} <i style="font-size:.62em">${h.college}</i></b><span>${h.place} 앞에서 출발</span>`, t, t0 + 0.04, t0 + HERO_T - 0.16, { fade: 0.16, slide: 10 });
       show('chip', 'chip', '주인공 열세 명', t, PICK_T, 999, { slide: 0, fade: 0.2 });
       return { mark: u < DT / HERO_T ? h.id : undefined };
+    },
+  };
+
+  // ---------------------------------------------------------------- 추억 카드: 그곳의 옛 사진 (web/src/ui.js openMemory)
+  // 백양로(campus.json landmarks 의 baekyangro: 가운데 (-82, -300), 반지름 26 m)의 바깥에서 걸어 들어가면 안내 버튼이 뜨고,
+  // E 를 누르면 「그때의 백양로」 카드가 열리며 추억 수집이 0 / 21 → 1 / 21 이 된다. 게임의 화면 요소 그대로
+  seg.cards = {
+    n: 0,
+    async init() {
+      await toWalk('p12');
+      hud('#hud > #place, #hud > #hudbtns, #hud > #blabels, #hud > #datestamp, #birdpins, #tourbar, #birdbar { display: none !important; }');
+      y.ui.collected.clear();
+      try { localStorage.removeItem('y97-stamps'); } catch { /* 저장을 못 쓰는 곳 */ }
+      y.ui.updateStamps();
+      const n = ROAD, at = (d) => [-82 - n[0] * d + 5.6, -300 - n[1] * d - 1.4];      // 가운데에서 남쪽으로 d m, 동쪽 보도
+      await ensure(-82, -300);
+      pl.teleport(...at(30.5), null);
+      pl.heading = Math.atan2(n[0], -n[1]);
+      pl.actor.holder.rotation.y = pl.heading;
+      this.st = { phase: 'walk', t0: 0 };
+      settle(75);
+      $('#toast').hidden = true;                                     // (출발 안내)
+      key('KeyW', true);
+    },
+    async step(i, t) {
+      const st = this.st, marks = [], u = t - st.t0;
+      const go = (ph) => { st.phase = ph; st.t0 = t; marks.push(ph); };
+      const prompt = $('#prompt'), mem = $('#memory');
+      if (st.phase === 'walk' && !prompt.hidden) go('prompt');
+      else if (st.phase === 'prompt' && u > 1.5) {
+        key('KeyW', false);
+        key('KeyE', true); key('KeyE', false);
+        // (사진을 다 받을 때까지 기다림: 그동안은 찍지 않음)
+        for (let k = 0; k < 100 && (mem.hidden || [...mem.querySelectorAll('img')].some((im) => !im.complete)); k++) await sleep(50);
+        await sleep(450);                                            // (「추억 스탬프 획득!」이 뜰 때까지)
+        go('card');
+      } else if (st.phase === 'card' && u > 5.2) { key('KeyE', true); key('KeyE', false); key('KeyW', true); go('close'); }
+      else if (st.phase === 'close' && u > 1.3) {
+        key('KeyW', false);
+        try { localStorage.removeItem('y97-stamps'); } catch { /* 저장을 못 쓰는 곳 */ }      // (뒤 장면에 「1 / 21」이 남지 않게)
+        go('end');
+      }
+      step();
+      show('chip', 'chip', '추억 카드', t, 0, 999, { slide: 0 });
+      const say = { walk: '건물과 길 앞에서 <span class="key">E</span> 를 누르면', card: '<i>그곳의 옛 사진</i>과 이야기가 열립니다 · 스물한 곳의 추억 수집', close: '스물한 곳을 다니며 <i>추억 스탬프</i>를 모읍니다' };
+      const now = st.phase === 'prompt' ? 'walk' : st.phase;
+      for (const k of ['walk', 'card', 'close']) {
+        if (now === k && this.on !== k) { this.on = k; this.onT = t; }
+        const e = line('k-' + k, say[k], this.on === k && now === k ? t : -1, (this.onT ?? 0) + 0.1, 999);
+        e.style.bottom = k === 'card' ? '26px' : '290px';            // (카드의 글 아래에, 걷는 동안은 게임의 안내 버튼 위에)
+      }
+      return { mark: marks.join(',') || undefined, done: st.phase === 'end' || t > 40, note: st.phase };
     },
   };
 
@@ -704,9 +991,49 @@
     },
   };
 
+  // ---------------------------------------------------------------- 항공 사진에서 게임으로: 같은 시점에서 겹쳐 넘김
+  // 1999년 봄 백양로 항공 사진 위에 같은 시점의 게임이 번져 나온다. 카메라는 tools/snapshots.json 의 compare/baekyangro
+  // (게임의 「백양로 정면 시점」, birdseye.js). 창은 사진의 비율이고 사진을 그 창 위에 꼭 맞게 덮었다가 걷어 낸다
+  const AERIAL = { file: 'docs/compare/baekyangro_photo.jpg', size: [1413, 900], cam: { x: -106.87, y: -396.83, h: 44.69, tx: 54.38, ty: 181.1, th: 2.17, fov: 33.06 },
+    T: 8.6, photo: 2.4, mix: 2.4 };                                  // 길이, 사진만 보이는 때, 번지는 때 (s)
+  seg.aerial = {
+    n: Math.round(AERIAL.T * FPS),
+    files: { road: AERIAL.file },
+    async init() {
+      toBird();
+      hud('none');
+      const q = AERIAL.cam, a = AERIAL.size[0] / AERIAL.size[1], h = 760, w = Math.round(h * a);
+      await ensure(q.tx, q.ty);
+      await ensure(q.x, q.y);
+      const r = (this.r = { x: 960 - w / 2, y: 56, w, h });
+      cam.aspect = r.w / r.h;
+      cam.setViewOffset(r.w, r.h, -r.x, -r.y, 1920, 1080);
+      cam.near = 1;
+      birdCam(q.x, q.y, q.h, q.tx, q.ty, q.th, q.fov);
+      settle(75);
+    },
+    step(i, t) {
+      step();
+      const r = this.r, o = { slide: 0, fade: 0.01 };
+      const put = (e, b = 8) => { e.style.left = `${r.x - b}px`; e.style.top = `${r.y - b}px`; e.style.width = `${r.w}px`; e.style.height = `${r.h}px`; };
+      put(show('win', 'cmp-win', '', 1, 0, 9, o));
+      const k = smooth((t - AERIAL.photo) / AERIAL.mix);            // 0 사진 → 1 게임
+      const ph = show('ph', 'cmp-photo', '', 1, 0, 9, o);
+      if (!ph.style.backgroundImage) { ph.style.backgroundImage = `url(${this.data.road})`; ph.style.boxShadow = 'none'; }
+      put(ph);
+      ph.style.opacity = (1 - k).toFixed(3);
+      const lab = (id, html, on) => { const e = show(id, 'cmp-lab', html, 1, 0, 9, o); e.style.left = '960px'; e.style.top = `${r.y + r.h + 24}px`; e.style.opacity = on.toFixed(3); };
+      lab('lp', '<b>사진</b>1999년 봄 항공 사진', 1 - smooth((t - AERIAL.photo) / 0.8));
+      lab('lg', '<b>게임</b>같은 시점 · 「백양로 정면 시점」', smooth((t - AERIAL.photo - AERIAL.mix + 0.8) / 0.8));
+      show('nm', 'cmp-name', '백양로<small>항공 사진에서 게임으로</small>', 1, 0, 9, o).style.bottom = '34px';
+      show('chip', 'chip', '사진과 게임', 1, 0, 9, o);
+    },
+  };
+
   // ---------------------------------------------------------------- 사진과 게임: 같은 시점에서 나란히
   // 왼쪽에 사진, 오른쪽에 같은 크기의 창으로 게임. 게임의 카메라는 사진에 맞춘 것(tools/snapshots.json 의 compare/*,
-  // 독수리상 · 용재 동상 · 연세로의 현수막은 여기서 맞춤)이고, 창이 사진과 같은 비율이라 창 안에 사진의 화면이 그대로 들어간다
+  // 독수리상 · 용재 동상 · 연세로의 현수막은 여기서 맞춤)이고, 창이 사진과 같은 비율이라 창 안에 사진의 화면이 그대로 들어간다.
+  // (백양로 항공 사진은 앞 장면 seg.aerial 이 겹쳐 넘기며 보여 줌)
   const EAGLE_C = [-67.95, -161.78], YJ = [-38.26, -27.34];
   const CMP = [
     { key: 'eagle', name: '독수리상', note: '1970년, 학생들의 모금으로 세운 연세의 상징', photo: '1971년 · 공유마당', file: 'reference/1971_독수리상_공유마당.jpg', size: [1254, 1600], t: 5.5,
@@ -726,8 +1053,6 @@
       cam: () => ({ x: 75, y: 212.8, h: ground(75, 212.8) + 5, tx: 24.5, ty: 226.5, th: ground(24.5, 226.5) + 5, fov: 45 }) },
     { key: 'gate', name: '정문', photo: '1996년 8월 · 서울연구원', file: 'docs/compare/gate_photo.jpg', size: [1350, 903], t: 3.4, near: 38,
       cam: () => ({ x: -128.06, y: -468.52, h: 31.76, tx: -112.42, ty: -394.14, th: 29.92, fov: 18.54 }) },
-    { key: 'road', name: '백양로', photo: '1999년 봄 항공 사진', file: 'docs/compare/baekyangro_photo.jpg', size: [1413, 900], t: 3.4,
-      cam: () => ({ x: -106.87, y: -396.83, h: 44.69, tx: 54.38, ty: 181.1, th: 2.17, fov: 33.06 }) },
     { key: 'lib', name: '중앙도서관', photo: '1997년', file: 'docs/compare/library_photo.jpg', size: [1340, 904], t: 3.4,
       cam: () => ({ x: -16.84, y: 4.96, h: ground(-16.84, 4.96) + 1.6, tx: -60.0, ty: -13.66, th: 44.51, fov: 39.2 }) },
     { key: 'hwal', name: '활천대', photo: '2009년 · 연세춘추', file: 'docs/compare/hwalcheon_photo.jpg', size: [1050, 700], t: 3.4,
@@ -793,9 +1118,69 @@
     },
   };
 
+  // ---------------------------------------------------------------- 폰 화면: 터치 조작으로 걷기 (?touch)
+  // 폰의 화면 요소(왼쪽 아래의 스틱, 폰용 버튼)로 띄운 게임을 0.78 배로 줄여 폰 모양의 틀 안에 두고, 손가락 둘을 흉내
+  // 낸다: 왼쪽 엄지가 스틱을 밀어 걷다가 끝까지 밀어 뛰고(web/src/touch.js), 오른쪽 손가락이 화면을 끌어 둘러본다
+  const PHONE = { s: 0.78, oy: 0.4 };                                // 줄인 비, 줄이는 중심의 높이(화면 높이의 비)
+  seg.phone = {
+    n: Math.round(8.2 * FPS),
+    query: '?touch',
+    async init() {
+      try { localStorage.removeItem('y97-stamps'); } catch { /* 저장을 못 쓰는 곳 */ }
+      await toWalk('p11');
+      y.ui.collected.clear();
+      y.ui.updateStamps();
+      hud('#toast, #birdpins, #tourbar, #birdbar { display: none !important; }');
+      const n = ROAD, at = (s) => [-76.3 + n[0] * s, -318 + n[1] * s];
+      await ensure(...at(110));
+      pl.teleport(...at(96), null);                                  // 백양로 동쪽 보도, 활천대 앞
+      pl.heading = Math.atan2(n[0], -n[1]);
+      pl.actor.holder.rotation.y = pl.heading;
+      // 게임(body)만 줄이고 자막 층은 그 밖에 둠
+      const iv = $('#iv');
+      document.documentElement.appendChild(iv);
+      document.documentElement.style.background = '#0b1020';
+      document.body.style.transformOrigin = `50% ${PHONE.oy * 100}%`;
+      document.body.style.transform = `scale(${PHONE.s})`;
+      const fcss = document.createElement('style');
+      fcss.textContent = `.ivfinger { position: fixed; z-index: 2147483000; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; pointer-events: none;
+        background: rgba(255,255,255,.38); border: 3px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(0,0,0,.35); display: none; }
+        #iv .phone { border: 30px solid #0d0f14; border-radius: 74px; box-shadow: 0 0 0 4000px #0b1020, 0 0 0 3px #3a3f4a inset; box-sizing: content-box; }
+        #iv .phone::before { content: ""; position: absolute; left: -22px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #2a2e38; }`;
+      document.head.appendChild(fcss);
+      this.fingers = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'ivfinger'; document.body.appendChild(e); return e; });
+      this.dom = y.renderer.domElement;
+      settle(75);
+    },
+    // k 번째 손가락을 화면 (x, y) 에 대거나(type: pointerdown · pointermove) 뗌(pointerup)
+    touch(k, type, x, yy) {
+      this.dom.dispatchEvent(new PointerEvent(type, { pointerId: 41 + k, pointerType: 'touch', isPrimary: k === 0, clientX: x, clientY: yy, bubbles: true, cancelable: true }));
+      const e = this.fingers[k];
+      e.style.display = type === 'pointerup' ? 'none' : 'block';
+      e.style.left = `${x}px`; e.style.top = `${yy}px`;
+    },
+    step(i, t) {
+      // 왼쪽 엄지: 0.7 초에 대고 위로 밀어 걷다가(26 px), 3 초부터 끝까지(50 px) 밀어 뜀
+      const sx = 196, sy = 520;
+      if (t >= 0.7 && !this.a) { this.a = 1; this.touch(0, 'pointerdown', sx, sy); }
+      if (this.a === 1) this.touch(0, 'pointermove', sx + 4 * smooth((t - 3) / 0.8), sy - lerp(26 * smooth((t - 0.7) / 0.5), 52, smooth((t - 3) / 0.6)));
+      // 오른쪽 손가락: 4.2 초에 대고 왼쪽으로 천천히 끌어 둘러봄
+      const cx = 940 - 190 * smooth((t - 4.4) / 2.6), cy = 330 - 24 * smooth((t - 4.4) / 2.6);
+      if (t >= 4.2 && !this.b) { this.b = 1; this.touch(1, 'pointerdown', cx, cy); }
+      else if (this.b === 1 && t < 7.4) this.touch(1, 'pointermove', cx, cy);
+      else if (this.b === 1) { this.b = 2; this.touch(1, 'pointerup', cx, cy); }
+      if (i === this.n - 1 && this.a === 1) { this.a = 2; this.touch(0, 'pointerup', sx, sy); }
+      step();
+      const o = { slide: 0, fade: 0.01 }, S = PHONE.s, W = 1920, H = 1080, oy = PHONE.oy * H;
+      const e = show('phone', 'phone', '', 1, 0, 9, o);
+      e.style.left = `${W / 2 - W * S / 2 - 30}px`; e.style.top = `${oy - oy * S - 30}px`; e.style.width = `${W * S}px`; e.style.height = `${H * S}px`;
+      line('p', '설치 없이 <i>폰과 PC의 브라우저</i>에서 · 폰에서는 터치로 걷습니다', t, 0.4, 999).style.bottom = '22px';
+    },
+  };
+
   // ---------------------------------------------------------------- 참고한 자료의 양 · 출처 · 제보 · Thanks to
   // 캠퍼스 위를 천천히 도는 화면 위에 글. 숫자는 README 「고증」의 통계와 같게 둔다(고치면 함께 고침)
-  const STATS = { total: 333, gb: 4.6, repo: [278, 66], aerial: [34, 4.3], maps: [9, 21, 190] };
+  const STATS = { total: 341, gb: 4.6, repo: [286, 69], aerial: [34, 4.3], maps: [9, 21, 190] };
   const PAGES = [
     { t: 12.5, chip: '고증에 참고한 자료', html: (n, g) => `<h1>사진과 지도 <i>${n}점</i>, 약 <i>${g} GB</i></h1>
       <ul>
@@ -816,7 +1201,7 @@
         <li><b>GitHub 이슈</b><small>github.com/yonsei-reunion/campus-1997/issues</small></li>
       </ul>` },
     { t: 6, mid: true, html: () => `<h2 style="margin-top:0">Thanks to</h2><p>사진과 기억을 나눠 주신<br>아카라카북클럽(ABC) 회원 여러분</p><h2>Special Thanks to</h2><p>이중윤</p>` },
-    { t: 5.5, end: true, html: () => '' },
+    { t: 7.5, end: true, html: () => '' },
   ];
   seg.info = {
     async init(arg) {
@@ -844,7 +1229,7 @@
       sh.style.opacity = last.end ? lerp(1, 0.35, smooth((t - last.t0 + 0.4) / 1.2)).toFixed(3) : '1';
       this.list.forEach((p, k) => {
         if (p.end) {
-          show('end', 'title', '<b>신촌 캠퍼스 1997</b><span>1997년의 연세대학교를 다시 걷습니다</span><small>yonsei-1997.benelog.net</small>', t, p.t0 + 0.3, T + 9, { fade: 0.6 });
+          show('end', 'title end', '<b>신촌 캠퍼스 1997</b><span>1997년의 연세대학교를 다시 걷습니다 · 설치 없이 폰과 PC의 브라우저에서</span><small>yonsei-1997.benelog.net</small>', t, p.t0 + 0.3, T + 9, { fade: 0.6 });
           return;
         }
         if (p.chip) show('chip' + k, 'chip', p.chip, t, p.t0 + 0.15, p.t0 + p.t - 0.15, { slide: 0 });
@@ -862,6 +1247,10 @@
           li.style.transform = `translateY(${((1 - q) * 14).toFixed(1)}px)`;
         });
       });
+      // (끝 화면에 들어서는 때: intro_video.py 의 짧은 판이 여기부터 씀)
+      const was = this.ended;
+      this.ended = !!last.end && t >= last.t0;
+      return { mark: this.ended && !was ? 'end' : undefined };
     },
   };
 })();

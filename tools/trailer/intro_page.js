@@ -38,6 +38,8 @@
   #iv .title span { display: block; margin-top: 18px; font: 500 46px/1.3 "Noto Sans KR", sans-serif; }
   #iv .title small { display: inline-block; margin-top: 30px; padding: 8px 30px; border-radius: 999px; background: #ffe45c; color: #1b2236;
     font: 700 38px/1.3 "Noto Sans KR", sans-serif; text-shadow: none; }
+  #iv .title.end { top: 24%; }
+  #iv .title.end small { margin-top: 54px; padding: 16px 64px 20px; font: 700 92px/1.2 "Noto Sans KR", sans-serif; letter-spacing: 1px; }
   #iv .tag { padding: 7px 22px 6px; border-radius: 14px; background: rgba(255,255,255,.96); color: #1b2236; transform: translate(-50%, -100%);
     font: 400 36px/1.2 "Do Hyeon", sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3); white-space: nowrap; }
   #iv .tag::after { content: ""; position: absolute; left: 50%; bottom: -22px; width: 3px; height: 22px; margin-left: -1px; background: rgba(255,255,255,.96); }
