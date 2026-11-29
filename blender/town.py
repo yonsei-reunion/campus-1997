@@ -775,6 +775,50 @@ def _bar(mb, p, q, w, mat):
         mb.face([tuple(p + e0), tuple(p + e1), tuple(q + e1), tuple(q + e0)], mat)
 
 
+def _wire(mb, p, q, sag, w, mat='trim_black', n=5):
+    """a wire hanging from p to q (3D), its middle `sag` m under the chord: n straight rods of w across"""
+    p, q = Vector(p), Vector(q)
+    pts = [p.lerp(q, k / n) - Vector((0, 0, sag * 4 * (k / n) * (1 - k / n))) for k in range(n + 1)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        _rod(mb, a, b, w / 2, mat)
+
+
+def _upole_heads(x, y, z, h, way, arms=2):
+    """where the wires leave a utility pole of _upole: the three high lines on the top arm, the neutral and the two
+    low lines on the arm under it, the telephone cable on the pole's side.  way: the lines' way (rad); the arms lie
+    across it"""
+    ax, ay = -math.sin(way), math.cos(way)
+    top, low = z + h - 0.22, z + h - 1.45
+    lo = (-0.6, 0.0, 0.6) if arms > 1 else (-0.1, 0.0, 0.1)      # (one arm: the low lines on the pole's side)
+    return ([(x + ax * o, y + ay * o, top + 0.2) for o in (-1.05, 0.25, 1.05)]
+            + [(x + ax * o, y + ay * o, low + 0.14) for o in lo]
+            + [(x + ax * 0.14, y + ay * 0.14, z + min(6.3, h - 4.0))])
+
+
+def _upole(mb, x, y, z, h, way, tr=0, arms=2):
+    """a utility pole of the 1990s' side streets (서울연구원 52198, 1996.5: a spun concrete pole over the three- and
+    four-storey roofs, a long steel arm at its head with three pin insulators, a shorter arm under it; the Kakao
+    roadview of 2008-11 has the same poles in 연세로11길 with one to three pole transformers): h m over the lane at z,
+    the arms across `way`, tr transformers hung on its side under the lower arm"""
+    ax, ay = -math.sin(way), math.cos(way)
+    wx, wy = math.cos(way), math.sin(way)
+    mb.cylinder((x, y), 0.17, z - 0.3, z + h, 'concrete', seg=8, r1=0.105, cap_top=True)
+    for zc, half, offs in ((z + h - 0.22, 1.2, (-1.05, 0.25, 1.05)), (z + h - 1.45, 0.75, (-0.6, 0.0, 0.6)))[:arms]:
+        mb.box((x + wx * 0.13, y + wy * 0.13, zc), (0.08, 2 * half, 0.09), 'metal_dark', rotz=way)
+        for o in offs:                                       # (pin insulators: pale porcelain on the arm)
+            mb.cylinder((x + wx * 0.13 + ax * o, y + wy * 0.13 + ay * o), 0.055, zc + 0.04, zc + (0.2 if half > 1 else 0.14),
+                        'paint_white', seg=6)
+    for k in range(tr):                                      # (the transformers: grey drums on a bracket)
+        a = way + math.pi / 2 + (k - (tr - 1) / 2) * 1.9
+        cx, cy = x + math.cos(a) * 0.42, y + math.sin(a) * 0.42
+        zc = z + h - 3.3
+        mb.cylinder((cx, cy), 0.27, zc, zc + 0.78, 'plastic_grey', seg=10, cap_bot=True)
+        mb.cylinder((cx + math.cos(a) * 0.1, cy + math.sin(a) * 0.1), 0.045, zc + 0.78, zc + 0.98, 'paint_white', seg=6)
+        mb.box(((x + cx) / 2, (y + cy) / 2, zc + 0.55), (0.3, 0.06, 0.06), 'metal_dark', rotz=a)
+    if tr:
+        mb.box((x, y, z + h - 3.42), (0.12, 1.3, 0.08), 'metal_dark', rotz=way)
+
+
 def _champ97(mb, d):
     """챔프2 오락실 on 연세로11길 (tools/yro97.py CHAMP97): the house itself is a block (houses(), its board shops()); here
     the low ledge along its north face and round the corner over the shop fronts (the 1997 scans: 2.3 m over the lane), the
@@ -804,6 +848,68 @@ def _champ97(mb, d):
     v0 = v1 - len(c) / 16
     north(b0 - 0.05, b1 + 0.05, fl + z0 - 0.05, fl + z1 + 0.05, 'wood_dark', out=0.02)
     north(b0, b1, fl + z0, fl + z1, 'sign_yro97', out=0.04, uvs=[(u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)])
+
+
+# (x, y, the roof over the lane, radius): the pale blue dish some 2 m across on N3's roof, at its east end, in the
+# 서울연구원 roof-top photos from October 1995 to August 1996 (52188 · 51977 · 51983)
+LANE97_DISH = [(-144.3, -549.4, 12.6, 1.0)]
+
+
+def lane97():
+    """연세로11길, the lane in to 챔프2 오락실 (tools/yro97.py LANE97, tools/sinchon_rotary.py lane97; 고증 4.10.10): its
+    houses are blocks (houses(), their boards shops()); here what stands in the lane itself: the utility poles, the
+    wires from pole to pole and out of the lane's ends, a service wire to the walls, the awnings over shop fronts"""
+    mb = MeshBuilder('town_lane97')
+    d = T.get('lane97')
+    if not d:
+        return mb
+    P = []
+    for x, y, h, way, tr, arms in d['poles']:
+        z = ground(x, y)
+        w = math.radians(way)
+        _upole(mb, x, y, z, h, w, int(tr), int(arms))
+        P.append(_upole_heads(x, y, z, h, w, int(arms)))
+    SAG = (0.012, 0.012, 0.012, 0.02, 0.02, 0.02, 0.03)        # (of the span: the high lines taut, the cable slack)
+    WID = (0.03, 0.03, 0.03, 0.035, 0.035, 0.035, 0.06)
+
+    def run(A, B):
+        # (the arms of two poles may lie the other way round: pair each wire with the nearer end of the other arm)
+        flip = (A[0][0] - A[2][0]) * (B[0][0] - B[2][0]) + (A[0][1] - A[2][1]) * (B[0][1] - B[2][1]) < 0
+        for k in range(7):
+            j = k if not flip or k == 6 else (2 - k if k < 3 else 8 - k)
+            ln = math.dist(A[k], B[j])
+            _wire(mb, A[k], B[j], ln * SAG[k], WID[k])
+    for i, j in d['spans']:
+        run(P[i], P[j])
+    for i, x, y, h in d.get('tails', []):                    # (the lines going on past the lane's end: to a pole not drawn)
+        x0, y0 = d['poles'][i][:2]
+        run(P[i], _upole_heads(x, y, ground(x, y), h, math.atan2(y - y0, x - x0)))
+    for i, x, y, h in d.get('drops', []):                    # (a service wire from the low arm to a wall)
+        a, b = P[i][4], (x, y, ground(x, y) + h)
+        _wire(mb, a, b, math.dist(a, b) * 0.04, 0.025)
+    for x0, x1, yw, ye, hw, he in d.get('awnings', []):      # (a sloping awning along a row's fronts: canvas on a
+        z = ground((x0 + x1) / 2, ye)                        # steel edge, stays from the wall every 3 m or so)
+        n = max(1, round((x1 - x0) / 3.0))
+        COL = ('canvas_blue', 'canvas_cream', 'canvas_wine', 'canvas_green', 'canvas_cream')
+        for k in range(n):
+            a, b = x0 + (x1 - x0) * k / n + 0.04, x0 + (x1 - x0) * (k + 1) / n - 0.04
+            q = [(a, ye, z + he), (b, ye, z + he), (b, yw, z + hw), (a, yw, z + hw)]
+            if (ye - yw) < 0:
+                q = q[::-1]
+            mat = COL[(k * 7 + 3) % len(COL)]
+            mb.face(q, mat)
+            fr = [(a, ye, z + he - 0.3), (b, ye, z + he - 0.3), (b, ye, z + he), (a, ye, z + he)]      # (the valance)
+            mb.face(fr, mat)
+            for xs in (a, b):
+                _rod(mb, Vector((xs, yw, z + hw)), Vector((xs, ye, z + he)), 0.02, 'metal_dark')
+    for x, y, h, r in LANE97_DISH:
+        _dish(mb, x, y, ground(x, y) + h, r, random.Random(1997))
+    for x0, x1, y0, y1, h, mat in d.get('canopies', []):     # (a canvas roof on four posts over a flat roof)
+        z = ground((x0 + x1) / 2, y1) + h
+        mb.face([(x0, y0, z + 0.5), (x1, y0, z + 0.5), (x1, y1, z), (x0, y1, z)], mat)
+        for px, py, pz in ((x0, y0, z + 0.5), (x1, y0, z + 0.5), (x1, y1, z), (x0, y1, z)):
+            _rod(mb, Vector((px, py, pz - 1.6)), Vector((px, py, pz)), 0.03, 'metal_dark')
+    return mb
 
 
 def landmarks():
@@ -1082,7 +1188,7 @@ def yro_roofs():
             _aircon(mb, q, nrm, z, rnd)
             na += 1
         # a board over the roof's street edge
-        if shop and lv >= 4 and rnd.random() < 0.3:
+        if shop and lv >= 4 and rnd.random() < 0.3 and not (len(b) > 14 and b[14]):      # (15th field: no board, 연세로11길)
             _roof_board(mb, P, L, W, zt, rnd)
             nb += 1
         pin = next((q for q in ROOF_PINS if q[0] < cx < q[2] and q[1] < cy < q[3]), None)
@@ -1972,7 +2078,7 @@ def island():
 def build():
     if not T:
         return []
-    return houses() + [landmarks(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs()]
+    return houses() + [landmarks(), lane97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs()]
 
 
 # ----------------------------------------------------------------------------- the city bus

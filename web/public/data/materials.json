@@ -1240,6 +1240,33 @@
   "rough": 0.9,
   "side": "double"
  },
+ "canvas_blue": {
+  "color": [
+   0.09,
+   0.15,
+   0.34
+  ],
+  "rough": 0.9,
+  "side": "double"
+ },
+ "canvas_wine": {
+  "color": [
+   0.34,
+   0.08,
+   0.09
+  ],
+  "rough": 0.9,
+  "side": "double"
+ },
+ "canvas_cream": {
+  "color": [
+   0.7,
+   0.64,
+   0.5
+  ],
+  "rough": 0.9,
+  "side": "double"
+ },
  "paint_black": {
   "color": [
    0.03,

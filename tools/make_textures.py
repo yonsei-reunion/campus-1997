@@ -864,7 +864,7 @@ def yro97_signs():
         return ImageFont.load_default()
     img = Image.new('RGB', (2048, 2048), (200, 200, 200))
     d = ImageDraw.Draw(img)
-    for i, (txt, bg, fg) in enumerate(yro97.SIGNS):
+    for i, (txt, bg, fg) in list(enumerate(yro97.SIGNS)) + sorted((k, v) for k, v in yro97.SIGNS_AT.items()):
         x0, y0 = (i % yro97.COLS) * 512, (i // yro97.COLS) * 128
         d.rectangle([x0, y0, x0 + 511, y0 + 127], fill=bg)
         d.rectangle([x0 + 6, y0 + 6, x0 + 505, y0 + 121], outline=tuple(int(c * 0.75) for c in fg), width=4)

@@ -1152,6 +1152,9 @@ def layout(geo, town, extras, ground, taken_z):
     ch_boards, ch_site = champ97(blocks, ground)                      # (챔프2 오락실 on 연세로11길, after them)
     yro_shops += ch_boards
     n_ce = church_east97(blocks, ground)                              # (the houses east of 창천교회 as the scans have them)
+    ln_boards, ln_site, ln_vsigns = lane97(blocks, ground)                       # (연세로11길's houses as the scans have them, last)
+    yro_shops += ln_boards
+    town['lane97'] = ln_site
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -2017,6 +2020,7 @@ def layout(geo, town, extras, ground, taken_z):
     own_walls = unary_union([kk_pg, hk_pg]).buffer(1.6)
     town['vsigns'] = yro97.vsign_cells([q for q in yro_wall_signs(blocks) if not own_walls.contains(Point(q[0], q[1]))],
                                        blocks)
+    town['vsigns'] += ln_vsigns                          # (연세로11길: the signs the 1996 photos have, at the end)
     town['signs2'] = [q for q in town['signs2'] if not own_walls.contains(Point(q[0], q[1]))]
     town['banner'] = yro_banner(geo, ground)
     print('연세로: rows %d + %d, gone %d, wall signs %d, ginkgos %d (+ %d on the banks)' % (
@@ -2058,6 +2062,8 @@ def layout(geo, town, extras, ground, taken_z):
     print('신촌 로터리: the walker\'s walks %d (holes %d), barrier %d boxes' % (len(walk_open), len(walk_holes), len(barrier)))
     # (the walkers' signals' poles: the walker goes round them)
     ped_coll = [R2([(x_ - 0.18, y_ - 0.18), (x_ + 0.18, y_ - 0.18), (x_ + 0.18, y_ + 0.18), (x_ - 0.18, y_ + 0.18)]) for x_, y_, *_ in peds]
+    # (연세로11길's utility poles: walked round)
+    ped_coll += [R2([(x_ - 0.2, y_ - 0.2), (x_ + 0.2, y_ - 0.2), (x_ + 0.2, y_ + 0.2), (x_ - 0.2, y_ + 0.2)]) for x_, y_, *_ in yro97.LANE97['poles']]
     return dict(markers=markers, props=props, colliders=barrier + coll + ped_coll, paints=paints, paths=paths, corner=corner, trees=trees,
                 shrubs=shrubs, shrubs_late=shrubs_late, walk_open=walk_open, walk_holes=walk_holes)
 
@@ -2494,6 +2500,72 @@ def church_east97(blocks, ground):
         out.append(b)
     blocks += out
     return n_gone
+
+
+def lane97(blocks, ground):
+    """연세로11길, the lane in to 챔프2 오락실, house by house as the July 1997 scans have it (tools/yro97.py LANE97; 고증
+    4.10.10): the town's boxes standing in the lane's houses go (b[6] < 0, their draws kept; of 연세로's own rows only
+    LANE97's rows_gone, of one storey: no wall sign was drawn for them) and the scans' come at the very end of the
+    blocks, drawing after every stream before them.  Returns the shops' boards (as yro_rows') and what blender/town.py
+    lane97 draws: the utility poles and their wires, the awnings"""
+    ln = yro97.LANE97
+    FACE = dict(N=-90.0, S=90.0, E=180.0, W=0.0)             # (the way from the front in: L runs away from the front)
+    spec = []
+    for x0, x1, y0, y1, lv, sh, wall, face, shop, roof, shops in ln['houses']:
+        L, W = (y1 - y0, x1 - x0) if face in 'NS' else (x1 - x0, y1 - y0)
+        spec.append(((x0 + x1) / 2, (y0 + y1) / 2, L, W, FACE[face], lv, sh, wall, shop, roof, shops))
+    spec += [q[:9] + (0, q[9]) for q in ln['skew']]
+    out, boards = [], []
+    for cx, cy, L, W, deg, lv, sh, wall, shop, roof, shops in spec:
+        ang = math.radians(deg)
+        # (roof: 0 a bare flat roof, 1 a stair head on it, 2 tiles; the last field: no board on the roof)
+        b = [round(cx, 2), round(cy, 2), round(L, 2), round(W, 2), round(ang, 4), 0.0, int(lv), YRO_WALL + int(wall), 3,
+             int(roof == 2), int(shop), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1]
+        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        out.append(b)
+        u = np.array([math.cos(ang), math.sin(ang)])
+        t = np.array([-u[1], u[0]])
+        nd = t if (t[0] > 0 if abs(t[0]) > abs(t[1]) else t[1] > 0) else -t      # (along the front: eastwards, or northwards)
+        fa = math.atan2(-u[1], -u[0])
+        top = b[5] + 0.3 + sh * lv
+        down = [n_ for n_, f_ in shops if f_ == 1]
+        for i, name in enumerate(down):                       # (listed from the east, or from the north)
+            w = min(W / len(down) - 0.5, 4.6)
+            h = round(min(1.1, w / 4), 2)
+            q = np.array(b[:2]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (i + 0.5) / len(down))
+            z = min(b[5] + 0.3 + sh + 0.15, top - h / 2 - 0.05)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+        for name, f_ in shops:
+            if f_ < 2 or f_ > lv:
+                continue
+            w = min(W - 1.0, 4.0)
+            h = round(min(1.0, w / 4), 2)
+            q = np.array(b[:2]) - u * (L / 2 + 0.14)
+            z = min(b[5] + 0.3 + sh * f_ + 0.3, top - h / 2 - 0.05)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+    vs = [[x, y, round(ground(x, y) + (z0 + z1) / 2, 2), round(math.radians(deg), 4), w, round(z1 - z0, 2), cell]
+          for x, y, deg, w, z0, z1, cell in ln.get('vsigns', [])]
+    for q in vs:                                              # (the board's middle: half its width out from the wall)
+        q[0], q[1] = round(q[0] + math.cos(q[3]) * (0.12 + q[4] / 2), 2), round(q[1] + math.sin(q[3]) * (0.12 + q[4] / 2), 2)
+    for x, y, deg, w, name, z in ln.get('boards', []):
+        boards.append([x, y, round(ground(x, y) + z, 2), round(math.radians(deg), 4), w, round(min(1.1, w / 4), 2), yro97.CELL[name]])
+    all_ = unary_union([_box(b) for b in out])
+    shapely.prepare(all_)
+    n_gone = 0
+    for b in blocks:
+        if b[6] <= 0:
+            continue
+        row1 = b[10] == 2 and b[6] == 1 and any(_box(b).contains(Point(q)) for q in ln.get('rows_gone', []))
+        # (a box that only touches a house here by a metre stays: the houses behind the rows, not read)
+        if row1 or (b[10] != 2 and len(b) < 13 and shapely.intersects(all_, _box(b).buffer(-1.2))):
+            b[6] = -b[6]
+            n_gone += 1
+    blocks += out
+    site = dict(poles=[list(q) for q in ln['poles']], spans=[list(q) for q in ln['spans']],
+                tails=[list(q) for q in ln.get('tails', [])], drops=[list(q) for q in ln.get('drops', [])],
+                awnings=[list(q) for q in ln.get('awnings', [])], canopies=[list(q) for q in ln.get('canopies', [])])
+    print('연세로11길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (len(out), n_gone, len(boards), len(site['poles'])))
+    return boards, site, vs
 
 
 def champ97(blocks, ground):

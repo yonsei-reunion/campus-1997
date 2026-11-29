@@ -10142,6 +10142,8 @@ for x_, y_, h_, s_, w_ in dongmungil97.CARS:
     c97_new(x_, y_, math.radians(h_), s_, w_)
 for x_, y_, h_, s_, w_ in cars97.CHURCH_CARS:          # (창천교회 둘레, #258: at the list's very end)
     c97_new(x_, y_, math.radians(h_), s_, w_)
+for x_, y_, h_, s_, w_ in cars97.LANE_CARS:            # (연세로11길, 고증 4.10.10: after them)
+    c97_new(x_, y_, math.radians(h_), s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
 # a car in a hall's footprint is only told)
