@@ -971,8 +971,14 @@ async function main() {
   }).filter(Boolean);
   ui.north = north;
 
+  // 연세로's 신촌문화축제 banner (May 1996, campus_town.glb's banner_yonseiro) comes down in autumn, when 연고전's blue
+  // cloths hang there (life.js makeBanners, tools/yongo97.py); its two poles stay
+  const festivalBanner = () => scene.traverse((o) => {
+    for (const m of [o.material].flat()) if (m?.name === 'banner_yonseiro') m.visible = season !== 'autumn';
+  });
   const setSeason = (v) => {
     season = v;
+    festivalBanner();
     crowd.season = v;
     if (townCrowd) townCrowd.season = v;
     safeSet('y97-season', v);
@@ -1839,6 +1845,7 @@ async function main() {
       const had = new Set(scene.children);
       addTown(scene, g, lib, terrain.material);
       for (const o of scene.children) if (!had.has(o)) sunMap.patchScene(o, farScenery);
+      festivalBanner();
     }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; });
   }
 }

@@ -50,6 +50,7 @@ import fieldhill97
 import gymnorth97
 import scinorth97
 import widang97
+import yongo97
 import gongwon97
 import appen97
 import audnorth97
@@ -5983,13 +5984,13 @@ BANNERS = [
      dict(text='신입생 환영 학과 설명회  —  연세대학교 총학생회', marks=['경', '축'], hide='autumn'), 'white'),
     # 연고전 응원 현수막: 신촌 상점들이 걸어 준 푸른 현수막이 줄지어 걸리는 건 가을(연고제)뿐이다.
     # 글귀는 reference/1997_제2백양로_파란물결_연고전현수막_연세춘추.jpg 에서 읽은 것.
-    (160, dict(text='연고전이 그대를 기다린다  —  주색가무를 갖춘자여!', sub='다복주전 · 연세대학교 응원단', only='autumn'), 'blue'),
-    (175, dict(text='그 이름 찬란히 빛나라, 연세여!', sub='YESSS · 연세대학교 응원단', only='autumn'), 'blue'),
+    (160, dict(text='연고전이 그대를 기다린다  —  주색가무를 갖춘자여!', sub='다복주점 · 연세대학교 응원단', only='autumn'), 'blue'),
+    (175, dict(text='그 이름 찬란히 빛나라. 연세여!', sub='YESSS · 연세대학교 응원단', only='autumn'), 'blue'),
     (190, dict(text='독수리여! 본질을 꿰뚫는 이성으로', sub='복성각 · 연세대학교 응원단', only='autumn'), 'blue'),
     (205, dict(text='ENJOY! THIS IS BEAUTIFUL!', sub='SLAMMERS 337-8169 · 연세대학교 응원단', only='autumn'), 'blue'),
     (220, dict(text='연고전, 연세의 승리를 위한 푸른 함성', sub='연세대학교 응원단', only='autumn'), 'blue'),
     (235, dict(text='연고전이 열리는 날, 신촌이 푸르다', sub='신촌 상점가 · 연세대학교 응원단', only='autumn'), 'blue'),
-    (250, dict(text='거친파도 해치고 나가자. 연세!', sub='먹쇠식당 · 연세대학교 응원단', only='autumn'), 'blue'),
+    (250, dict(text='거친파도 헤치고 나가자. 연세!', sub='먹쇠식당 · 연세대학교 응원단', only='autumn'), 'blue'),
     (310, dict(text='’97 대동제  ·  5월, 백양로에서 만나요',
                seasons=dict(autumn=dict(text='’97 가을 학술제  ·  학과별 발표회와 초청강연', color='white'))), 'yellow'),
     (390, dict(text='신입생 여러분 환영합니다  —  총학생회',
@@ -13598,6 +13599,9 @@ _t[1], _t[2] = appen97.TREE_MOVE[1]            # (잔디 터 남쪽 광장의 �
 CHURCH_TREES97 = [('zelkova', -58.3, -553.8, round(7.6 / SPECIES_H['zelkova'], 2), 1.3),
                   ('zelkova', -50.5, -546.9, round(5.7 / SPECIES_H['zelkova'], 2), 4.1)]
 out['trees'] += [list(t_) for t_ in CHURCH_TREES97]
+# 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
+# 기둥에 맴. 현수막 목록의 맨 끝에, 뽑기 없음
+out['banners'] += yongo97.banners(out['trees'], out['props'], ground_t)
 datum.to_sea(out, DATUM)
 # what only Blender reads (meshes and decks it builds into the GLBs, the planting's ghosts, the datum): left out of the
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;

@@ -161,6 +161,11 @@
 </tr>
 <tr><td colspan="2" align="center"><b>연세로</b> · 1996년 5월, 신촌 로터리에서 굴다리와 정문 쪽(서울연구원, CC BY 4.0)</td></tr>
 <tr>
+<td valign="top"><img src="docs/compare/yongo_banner_photo.jpg" alt="연세로의 연고전 현수막 1997년 사진" width="100%"></td>
+<td valign="top"><img src="docs/compare/yongo_banner_game.jpg" alt="게임의 연세로 연고전 현수막" width="100%"></td>
+</tr>
+<tr><td colspan="2" align="center"><b>연세로의 연고전 현수막</b> · 1997년 9월, 연세춘추 「제2백양로의 파란물결」(게임은 10월이라 은행잎이 노랗다)</td></tr>
+<tr>
 <td valign="top"><img src="docs/compare/gate_photo.jpg" alt="정문 1996년 사진" width="100%"></td>
 <td valign="top"><img src="docs/compare/gate_game.jpg" alt="게임의 정문" width="100%"></td>
 </tr>

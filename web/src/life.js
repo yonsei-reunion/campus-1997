@@ -110,6 +110,8 @@ const BANNER_STYLE = {
   // white cloth, blue lettering, a yellow strip along the bottom with small red print (photo)
   white_yellow: { bg: '#f7f5ee', fg: '#1d2a6b', edge: '#c9c3b2', band: '#f1cf2c', bandFg: '#b8261e' },
   yellow: { bg: '#ffd83a', fg: '#1d3f9a', edge: '#c9a400' },
+  // 연세로의 연고전 응원 현수막 (1997.9, 연세춘추 「제2백양로의 파란물결」): 짙은 남빛 천에 흰 글씨
+  yongo: { bg: '#171a6c', fg: '#ffffff', edge: '#171a6c' },
 };
 const FONT = '"Do Hyeon", "Jua", sans-serif';
 
@@ -160,7 +162,23 @@ function bannerTexture(b, H = 160) {
   if (bandH) { x.fillStyle = st.band; x.fillRect(padX - H * 0.2, band0, W - 2 * (padX - H * 0.2), bandH); }
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = st.fg;
-  if (b.sub && !yellow) {
+  if (b.color === 'yongo') {
+    // the photo's cloths: the cheer in big letters over the upper half, under it the shop's name with its letters
+    // spread about the middle and 「연세대학교 응원단」 small to its right
+    title(x, b.text, W / 2, H * 0.34, H * 0.5, W * 0.86, 0.94);
+    x.textAlign = 'center';
+    const shop = [...(b.shop || '')], hangul = /[가-힣]/.test(b.shop || '');
+    x.font = `${Math.round(H * 0.3)}px ${FONT}`;
+    const gap = hangul ? H * 0.42 : H * 0.02;
+    const ws = shop.map((ch) => x.measureText(ch).width);
+    const sw = ws.reduce((a, v) => a + v, 0) + gap * Math.max(0, shop.length - 1);
+    let px = W * 0.56 - sw / 2;
+    x.textAlign = 'left';
+    shop.forEach((ch, i) => { x.fillText(ch, px, H * 0.76); px += ws[i] + gap; });
+    x.font = `${Math.round(H * 0.2)}px ${FONT}`;
+    x.fillText(b.sub || '', Math.max(px + H * 0.5, W * 0.7), H * 0.78);
+    x.textAlign = 'center';
+  } else if (b.sub && !yellow) {
     // a small line over the main text (who holds the event), as on the photo's front banner
     fitFont(x, b.sub, H * 0.17, W * 0.5);
     x.fillText(b.sub, W / 2, e + H * 0.11);
