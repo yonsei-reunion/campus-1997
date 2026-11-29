@@ -13653,6 +13653,54 @@ _t[1], _t[2] = appen97.TREE_MOVE[1]            # (잔디 터 남쪽 광장의 �
 CHURCH_TREES97 = [('zelkova', -58.3, -553.8, round(7.6 / SPECIES_H['zelkova'], 2), 1.3),
                   ('zelkova', -50.5, -546.9, round(5.7 / SPECIES_H['zelkova'], 2), 4.1)]
 out['trees'] += [list(t_) for t_ in CHURCH_TREES97]
+# 중앙도서관 남쪽 가운데 화단의 식재 (reference/고증/2.3.4 「가운데 화단의 식재」): late, no draws, at the lists' very ends.
+# - the round clipped shrubs just inside the bed's four edges: centres where the 1996 winter frames (east and south
+#   rows) or the July 1997 frames (north and west rows, the winter blobs pulled 0.3 - 0.9 m along their shadows) agree
+#   within 0.03 - 0.36 m; each row's median width (E 2.1, W 1.9, N 2.2, S 1.6 m) as clipped domes.  The west row stands
+#   where the game's side road (1 - 1.3 m east of the scans') has its asphalt: set off east to clear it
+# - the evergreen north-north-west of the disc (winter crown dark, trunk from its shadow line in two frames, +- 0.6 m),
+#   top 7.5 - 8.5 m over the ground: a pine
+# - the two crowns over the disc's west half are low planting, not trees (26/16 x 26/15 put their edges 1.8 - 2.8 m
+#   up): the north-west one leafless in winter, top 4 - 5 m (a small broadleaf); the south-west one's evergreen core
+#   about 4 m across (a clipped egg, set out of the disc's steps); the evergreen clump inside the south-east corner,
+#   three or four round crowns over 5 m, top 3 - 3.5 m
+LIB_BED97_ROWS = dict(
+    E=(2.1, [(-50.96, -98.22), (-51.30, -101.22), (-52.06, -104.27), (-52.78, -107.20), (-53.60, -110.10), (-54.22, -113.12),
+             (-55.11, -115.78), (-55.87, -118.89), (-56.70, -121.73), (-57.46, -124.86), (-58.09, -127.37)]),
+    S=(1.6, [(-59.95, -126.95), (-61.74, -126.53), (-64.89, -125.84), (-67.66, -125.11), (-70.92, -124.34)]),
+    W=(1.9, [(-76.63, -122.52), (-75.46, -120.10), (-74.61, -117.27), (-73.70, -114.44), (-72.99, -111.63), (-72.14, -108.43),
+             (-71.53, -105.73), (-70.78, -102.80), (-69.75, -99.68), (-68.99, -97.13), (-68.68, -94.76)]),
+    N=(2.2, [(-66.91, -95.34), (-63.63, -95.94), (-60.68, -96.77), (-57.82, -97.45), (-55.18, -98.34)]))
+_lbs_hard = [LineString(SIDE_W).buffer(SIDE_W_W / 2)] + [w_.difference(LineString(SIDE_W).buffer(SIDE_W_W / 2)) for w_ in LIB_BED97_WALKS]
+LIB_BED97_SHRUBS, _lbs_moved = [], []
+for r_, (w_, pts_) in LIB_BED97_ROWS.items():
+    for x_, y_ in pts_:
+        x0_, y0_ = x_, y_
+        # (off the side road's asphalt, away from its middle line: some centres lie on it; then off the walks, straight
+        # away from their edge)
+        for h_, r0_ in [(LineString(SIDE_W), SIDE_W_W / 2)] + [(g_, 0.0) for g_ in _lbs_hard[1:]]:
+            p_ = Point(x_, y_)
+            gap_ = r0_ + w_ / 2 + 0.1 - h_.distance(p_)
+            if gap_ > 0:
+                q_ = nearest_points(h_, p_)[0]
+                d_ = np.array([x_ - q_.x, y_ - q_.y]) / max(math.hypot(x_ - q_.x, y_ - q_.y), 1e-6)
+                x_, y_ = x_ + d_[0] * gap_, y_ + d_[1] * gap_
+        if math.hypot(x_ - x0_, y_ - y0_) > 0.01:
+            _lbs_moved.append(round(math.hypot(x_ - x0_, y_ - y0_), 2))
+        LIB_BED97_SHRUBS.append(['topiary_dome', round(x_, 2), round(y_, 2), round(w_ / 2.2, 2)])
+_lbc = np.array(HANGEUL_TOWER['base']['c'])
+_lbe = _lbc + (np.array([-68.9, -116.3]) - _lbc) / np.linalg.norm(np.array([-68.9, -116.3]) - _lbc) * (HANGEUL_TOWER['base']['r'] + 1.4)
+LIB_BED97_SHRUBS += [['topiary_egg', round(float(_lbe[0]), 2), round(float(_lbe[1]), 2), 1.2]] + \
+    [['topiary_egg', round(-60.8 + 1.3 * math.cos(a_), 2), round(-123.1 + 1.3 * math.sin(a_), 2), 0.95]
+     for a_ in np.radians([90.0, 210.0, 330.0])]
+LIB_BED97_TREES = [('pine', -66.5, -98.8, round(8.0 / SPECIES_H['pine'], 2), 2.2),
+                   ('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 0.6)]
+out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
+out['shrubs'] += [s_ + [round((0.7 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_BED97_SHRUBS)]
+assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS), \
+    'a shrub of the library south bed on its walks'
+print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
+    len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
 # 기둥에 맴. 현수막 목록의 맨 끝에, 뽑기 없음
 out['banners'] += yongo97.banners(out['trees'], out['props'], ground_t)
