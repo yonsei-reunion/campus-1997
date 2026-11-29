@@ -1,6 +1,6 @@
 // 소개 영상의 게임 장면을 프레임으로 찍는다 (장면의 내용: tools/trailer/intro_segments.js, 순서 · 길이: intro_video.py).
 //   cd web && npx vite build --outDir <작업 폴더>/dist --emptyOutDir && npx vite preview --outDir <작업 폴더>/dist --port 5231
-//   node tools/trailer/intro.mjs <출력 폴더> [--seg fly,heroes] [--port 5231] [--every 15] [--cdp 9333] [--segments race_segments.js]
+//   node tools/trailer/intro.mjs <출력 폴더> [--seg fly,heroes] [--port 5231] [--every 15] [--arg '{"fast":10}'] [--cdp 9333] [--segments race_segments.js]
 // <출력 폴더>/<장면>/%05d.jpg (1920 × 1080, 30 fps) 와 <장면>/meta.json 을 쓴다. 이어서
 //   python3 tools/trailer/intro_video.py <출력 폴더> trailer/intro.mp4
 // - 빌드한 사본을 vite preview 로 띄워 찍는다. 개발 서버(vite)는 다른 세션이 web/ 을 고치면 페이지를 다시 불러
@@ -51,7 +51,11 @@ const open = async () => {
     : await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
   ctx = await browser.newContext({ viewport: { width: W / DPR, height: H / DPR }, deviceScaleFactor: DPR });
   page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300)); });
+  // (나는 장면이 찍는 길의 길이 · 시간 · 점마다 지나는 때: 'fly:' 로 시작하는 줄은 그대로 보여 줌)
+  page.on('console', (m) => {
+    if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300));
+    else if (m.text().startsWith('fly:')) console.log(m.text());
+  });
   page.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
   page.on('crash', () => console.log('page crashed'));
   // 쪽지: 읽기(DoltHub SQL API)와 쓰기(Worker)를 가로챈다. 녹화용 쪽지는 페이지의 window.__ivMemos 에서 읽는다
