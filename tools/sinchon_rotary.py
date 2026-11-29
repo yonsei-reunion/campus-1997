@@ -2001,6 +2001,13 @@ def layout(geo, town, extras, ground, taken_z):
                       Point(*ISLAND['c']).buffer(ISLAND['r'] - 0.1))],
                   pavers=[walk, yard, unary_union([Polygon(e_).buffer(0.6) for e_ in [[(x_, y_) for x_, y_ in c_] for c_ in coll]])],
                   hole=holes)
+    # 연세로's own rows (kind 2 in the rows' atlas): their ground floor as 연세로11길's, lane97.png's bays in place of the
+    # band of blank boards (the 16th field, blender/town.py _lane_front; 2026-11-29: the boards showed as squares in
+    # the film).  At the very end: nothing before this reads the fields added (no draw hangs on them)
+    for b in blocks:
+        if b[10] == 2 and b[7] >= YRO_WALL and len(b) < 16:
+            b += [3.0, 0, 0][len(b) - 12:]
+            b.append(1)
     town['blocks'] = blocks
     town['kerbs'] += kerbs
     town['paint'] += paint
