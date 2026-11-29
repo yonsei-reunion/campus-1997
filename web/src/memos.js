@@ -16,7 +16,7 @@ import './memos.css';
 const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
 const NAME_KEY = 'y97-memo-name';
-const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 300;   // SHOW: the newest notes read at first, the list's 「더보기」 past them this many more
+const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 60;    // SHOW: the newest notes read at first (the ones put up on the campus), the list's 「더보기」 past them this many more
 const PAGE = 30;                   // the list shows this many at first, 「더보기」 this many more each time
 const SIZE = 0.4;                  // m: the paper's side (a real one is 7.6 cm: unseen past a few steps)
 const STAKE = 1.3;                 // m: the paper's top edge over the ground on a stake
