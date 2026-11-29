@@ -1311,10 +1311,10 @@ roof_signs()
 
 
 # sign_yonseiro.png: the signs that stand out from the walls of 연세로's shops (tools/sinchon_rotary.py yro_wall_signs,
-# blender/town.py yro_signs), yro97.VS_COLS x 2 cells 468 px high (2048 wide), the words stacked down: tools/yro97.py VSIGNS,
-# what the 1996 photos 51979 · 52106 read (연세 비디오방, 오원당구클럽, 게임프라자, 현대예식장, 신영증권, 안재훈 서영외과,
-# 복지 탁구, …), the maps' upstairs shops and the kinds both show.  Under them, 2048 x 88 px, 제5회 신촌문화축제's banner
-# over the street (51979: the big green words read only as 「… 시범공연」), drawn at 1024 and stretched
+# blender/town.py yro_signs), yro97.VS_COLS x VS_ROWS cells 468 px high (2048 x 2048), the words stacked down: tools/yro97.py
+# VSIGNS, what the 1996 photos 51979 · 52106 read (연세 비디오방, 오원당구클럽, 게임프라자, 현대해상화재, 신영증권, 안재훈
+# 성형외과, 복지 탁구, …) and the maps' shops, each on its own house.  Under them, 2048 x 176 px, 제5회 신촌문화축제's
+# banner over the street (51979: the big green words read only as 「… 시범공연」), drawn at 1024 x 88 and stretched
 def yro_signs():
     if ONLY and 'sign_yonseiro' not in ONLY:
         return
@@ -1330,7 +1330,8 @@ def yro_signs():
         return ImageFont.load_default()
     signs = yro97.VSIGNS
     CW, CH = 2048 // yro97.VS_COLS, 468
-    img = Image.new('RGB', (2048, 1024), (200, 200, 200))
+    H = 2048
+    img = Image.new('RGB', (2048, H), (200, 200, 200))
     d = ImageDraw.Draw(img)
     for i, (txt, bg, fg, top) in enumerate(signs):
         x0, y0 = round((i % yro97.VS_COLS) * 2048 / yro97.VS_COLS), (i // yro97.VS_COLS) * CH
@@ -1339,7 +1340,7 @@ def yro_signs():
         yy = y0 + 16
         if top:
             sz = 24
-            while d.textlength(top, font=fnt(sz)) > CW - 16 and sz > 12:     # (the small words within the board)
+            while d.textlength(top, font=fnt(sz)) > CW - 14 and sz > 11:     # (the small words within the board)
                 sz -= 1
             f = fnt(sz)
             w = d.textlength(top, font=f)
@@ -1348,20 +1349,20 @@ def yro_signs():
         chars = list(txt)
         room = y0 + CH - 18 - yy
         step = min(104, room / len(chars))
-        f = fnt(int(min(96, step * 0.92)))
+        f = fnt(int(min(CW - 14, step * 0.92)))
         yy += (room - step * len(chars)) / 2                         # (short words in the middle of the board)
         for k, ch in enumerate(chars):
             w = d.textlength(ch, font=f)
             d.text((x0 + CW / 2 - w / 2, yy + step * (k + 0.5)), ch, font=f, fill=fg, anchor='lm')
     # the banner: white cloth, the festival in blue, the show in green, when and where in red
-    ban = Image.new('RGB', (1024, 1024 - 2 * CH), (244, 244, 238))
+    ban = Image.new('RGB', (1024, 88), (244, 244, 238))
     d, y0 = ImageDraw.Draw(ban), 0
     f1, f2, f3 = fnt(26), fnt(46), fnt(18)
     d.text((60, y0 + 20), '제5회 신촌문화축제', font=f1, fill=(30, 50, 150), anchor='lm')
     d.text((640, y0 + 20), '주최: 신촌문화축제 추진위원회', font=f3, fill=(30, 50, 150), anchor='lm')
     d.text((300, y0 + 58), '시범공연', font=f2, fill=(30, 120, 70), anchor='lm')
     d.text((560, y0 + 66), '일시: 96.5.4 16:00 ~ 17:00    T. 325-6282', font=f3, fill=(200, 40, 40), anchor='lm')
-    img.paste(ban.resize((2048, 1024 - 2 * CH), Image.LANCZOS), (0, 2 * CH))
+    img.paste(ban.resize((2048, H - yro97.VS_ROWS * CH), Image.LANCZOS), (0, yro97.VS_ROWS * CH))
     img.save(os.path.join(OUT, 'sign_yonseiro.png'), optimize=True)
     print('sign_yonseiro')
 

@@ -56,7 +56,7 @@ ROWS = {
         # the four at its south end are YRO_FIXED's
         (-779.5, -788.3, 2, 4, 10.0, [('프리타임', 1), ('영당구장', 2)]),
         (-788.4, -798.4, 2, 4, 10.0, [('베를린호프', 1)]),
-        (-798.5, -808.6, 2, 3, 10.0, [('복지다방', 2)]),
+        (-798.5, -808.6, 2, 3, 10.0, [('복지다방', 2)]),     # (and 복지당구장 · 복지 탁구 on its upright signs: VS_HOUSE)
         (-809.0, -822.0, 3, 3, 12.0, [('동화은행', 1)]),   # (51979: its wall signs 안과 · 동화은행 here)
         (-823.0, -834.5, 3, 4, 12.0, []),
         (-835.0, -848.4, 4, 4, 13.0, []),
@@ -75,10 +75,12 @@ ROWS = {
         (-590.7, -602.0, 5, 2, 12.0, [('상아탑분식', 1), ('상아탑다방', 2), ('상아탑당구장', 3)]),
         # 연세로9길 to 연세로7길
         (-610.5, -619.5, 4, 4, 11.0, [('오늘의 책', 1), ('기원', 2)]),
-        (-620.0, -631.0, 4, 0, 11.0, [('레코드', 1)]),
+        (-620.0, -631.0, 4, 0, 11.0, [('향음악사', 1)]),     # (the 2022 map's name; the 2021 map: 「레코드가게」)
         (-634.5, -645.5, 8, 3, 13.0, [('신촌반점', 1), ('가든당구장', 2)]),
         (-646.0, -659.6, 7, 3, 14.0, [('진미락', 1)]),
-        (-659.9, -668.8, 5, 3, 12.0, [('천지문', 1)]),
+        # (연우당구장: the 2019 · 2022 maps between 진미락 and 빌보드, billiard balls on the house next to 진미락's;
+        # 51979 has its upright sign 「연우 …」 on this side)
+        (-659.9, -668.8, 5, 3, 12.0, [('천지문', 1), ('연우당구장', 2)]),
         (-669.0, -680.6, 5, 2, 13.0, [('오비넬라', 1), ('뚱보분식', 1)]),
         (-680.9, -694.0, 3, 4, 12.0, [('빌보드', 1), ('파블로', 1)]),
         # 연세로7길 to 연세로5길
@@ -299,8 +301,9 @@ LANE97 = dict(
     no_band=[(-134.0, -575.0), (-134.0, -585.0)],
     # a sign standing out from a wall, read in the photos of 1996 (51983 · 51977): (x, y at the wall, the wall's outward
     # way (deg), out, bottom and top over the lane, sign_yonseiro's cell).  N4's west end: blue and yellow, 3.6 m tall
-    # (its words not read: the blue and yellow 노래방 of VS_ANY)
-    vsigns=[(-139.5, -552.2, -90.0, 0.8, 4.4, 8.0, 31)],
+    # (its words not read)
+    # (2026-11-29: its words were never read, so the board is not hung: no sign with made-up words)
+    vsigns=[],
     # the utility poles: (x, y, m over the lane, the lines' way (deg from east), transformers, arms).  The one before
     # N2 is in the photos of 1995 - 96 (a pale concrete pole, one white arm and insulators at its head, no transformer,
     # its head 11 - 12 m over the lane); the rest where the Kakao roadview of 2008-11-12 has them (the 1997 scans do not
@@ -341,7 +344,7 @@ SIGNS = [
     ('쟈 뎅', (60, 36, 24), (240, 210, 150)), ('Y 오락실', (20, 20, 24), (120, 230, 255)),
     ('상아탑분식', (250, 246, 230), (200, 40, 30)), ('다 방', (110, 60, 30), (255, 236, 190)),
     ('당 구 장', (20, 70, 40), (255, 255, 255)), ('오늘의 책', (246, 240, 220), (40, 60, 50)),
-    ('기 원', (250, 250, 244), (20, 20, 20)), ('레 코 드', (60, 20, 100), (255, 230, 120)),
+    ('기 원', (250, 250, 244), (20, 20, 20)), ('향음악사', (60, 20, 100), (255, 230, 120)),
     ('신촌반점', (180, 24, 24), (255, 220, 90)), ('가든당구장', (30, 100, 60), (255, 255, 230)),
     ('진 미 락', (190, 30, 30), (255, 226, 120)), ('천 지 문', (30, 30, 36), (240, 200, 90)),
     ('오비넬라', (252, 240, 200), (150, 60, 20)), ('뚱보분식', (250, 220, 60), (200, 40, 30)),
@@ -357,15 +360,15 @@ CELL = {'연세식품': 0, '사진관': 1, '알서림': 2, '식품점': 3, '새�
         '웬디스버거': 8, '레벤호프': 9, '아트박스': 10, '비잔틴': 11, '태림레코드': 12, '프리타임': 13, '영당구장': 14,
         '베를린호프': 15, '복지다방': 16, '동화은행': 17, '독수리문구': 18, '시골분식': 19, '이태리분식': 20, '연세문화사': 21,
         '연희식당': 22, '장미당구장': 23, '쟈뎅': 24, 'Y오락실': 25, '상아탑분식': 26, '상아탑다방': 27, '상아탑당구장': 28,
-        '오늘의 책': 29, '기원': 30, '레코드': 31, '신촌반점': 32, '가든당구장': 33, '진미락': 34, '천지문': 35,
+        '오늘의 책': 29, '기원': 30, '향음악사': 31, '신촌반점': 32, '가든당구장': 33, '진미락': 34, '천지문': 35,
         '오비넬라': 36, '뚱보분식': 37, '빌보드': 38, '파블로': 39, '약국': 40, '연세만화랑': 41, '하이클라스': 42,
         '국민은행': 43, '쌍쌍호프': 44, '스페인하우스': 45, '초원각': 46, '독수리약국': 47, '독수리만화방': 48,
         '챔프2 오락실': 49}
 COLS, CELLS = 4, 64          # the atlas: 4 x 16 cells of 512 x 128 (2048 x 2048); SIGNS from cell 0, DOK_CELLS apart
 # a cell left free between DOK_CELLS and MEMO_CELLS: cell -> (name as painted, background, letters).  The corner house
 # south of 연세로11길's mouth, its board upstairs on 연세로 (the 2019 · 2022 maps)
-SIGNS_AT = {61: ('독수리당구장', (30, 90, 50), (255, 255, 236))}
-CELL.update({'독수리당구장': 61})
+SIGNS_AT = {61: ('독수리당구장', (30, 90, 50), (255, 255, 236)), 50: ('연우당구장', (250, 250, 246), (200, 36, 36))}
+CELL.update({'독수리당구장': 61, '연우당구장': 50})
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -382,16 +385,20 @@ LANE_CELL = {'맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누
              '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13}
 
 # 연세로's wall signs, the boards standing out from the shops' walls up the floors (tools/sinchon_rotary.py
-# yro_wall_signs, blender/town.py yro_signs; reference/고증/4.10.2 「세로 간판」).  sign_yonseiro.png: VS_COLS x 2 cells
-# of 2048 / VS_COLS x 468 px over the banner's strip (tools/make_textures.py yro_signs), (words stacked down, background,
-# letters, small words over them).  Which sign hangs where:
-# - VS_UP: a shop the maps put upstairs (ROWS, floor 2 or 3; DOK97's street house) has the first signs of its own house
+# yro_wall_signs, blender/town.py yro_signs; reference/고증/4.10.2 「세로 간판」).  sign_yonseiro.png: VS_COLS x VS_ROWS
+# cells of 2048 / VS_COLS x 468 px over the banner's strip (tools/make_textures.py yro_signs), (words stacked down,
+# background, letters, small words over them).  Every sign carries a name a source has (2026-11-29, user: no more of
+# the repeated 기원 · 당구장 · 노래방 · 다방 that stood for 「a kind of business」); a drawn sign that gets none is
+# not hung.  Which sign hangs where:
+# - VS_UP: a shop the maps put upstairs (ROWS, floor 2 or 3; DOK97's street house; VS_HOUSE) has the first signs of its
+#   own house
 # - VS_OWN: the seven storeys of white tile on the west, its signs where the 1600 px copies of 52106 · 52006 show them
 #   (their own boards in place of the drawn ones; reference/고증/4.10.2 「세로 간판」)
-# - VS_PIN: a house's names on its own free signs (none left since VS_OWN)
 # - VS_RUN: the rest of what the 1996 photos read (51979 · 52106: the two rows from the junction north), on the free
 #   signs of that side south of y_from, north to south in the photos' order (the houses themselves are not read)
-# - VS_ANY: everywhere else the kinds of business the photos and the maps show, by the sign's own draw
+# - VS_SHOP: the signs still free on a house whose shops the maps name carry those names, the house's own (the
+#   board's colours are its name board's, SIGNS; that the shop had an upright sign too is 51979 · 52106's 「nearly
+#   every shop has one」, not read house by house)
 VSIGNS = [
     # west, 51979 · 52106
     ('비디오방', (196, 30, 36), (255, 255, 255), '독수리'), ('포켓당구장', (244, 240, 236), (200, 30, 36), 'TJ'),
@@ -401,27 +408,33 @@ VSIGNS = [
     ('게임프라자', (28, 118, 70), (255, 255, 255), None), ('제니스', (28, 58, 140), (255, 255, 255), None),
     ('하이크라스', (24, 60, 150), (250, 236, 190), '디스코'), ('현대해상화재', (26, 36, 60), (255, 255, 255), None),
     ('신영증권', (30, 58, 44), (255, 255, 255), None),
-    # east, 51979 · 52106
-    ('여인숙', (250, 250, 250), (30, 60, 150), None), ('비디오감상실', (250, 250, 248), (30, 40, 90), None),
+    # east, 51979 · 52106 (1600 px, 2026-11-29: 스크린 over 비디오 감상실; 안재훈 성형외과, read 서영외과 at 900 px)
+    ('여인숙', (250, 250, 250), (30, 60, 150), None), ('비디오감상실', (250, 250, 248), (30, 40, 90), '스크린'),
     ('M비디오', (196, 28, 36), (255, 255, 255), None), ('허리우드', (28, 118, 70), (255, 255, 255), '비디오'),
-    ('서영외과', (186, 30, 30), (255, 255, 255), '안재훈'), ('이발관', (240, 236, 220), (30, 40, 90), None),
+    ('성형외과', (186, 30, 30), (255, 255, 255), '안재훈'), ('이발관', (36, 44, 100), (236, 200, 110), None),
     ('탁구', (250, 250, 248), (206, 30, 30), '복지'),
     # upstairs in the maps (their boards' colours in SIGNS)
     ('영당구장', (20, 20, 24), (255, 200, 60), None), ('복지다방', (240, 228, 196), (110, 50, 20), None),
     ('장미당구장', (196, 30, 60), (255, 255, 255), None), ('다방', (240, 228, 196), (110, 50, 20), '상아탑'),
     ('당구장', (30, 100, 60), (255, 255, 230), '상아탑'), ('가든당구장', (30, 100, 60), (255, 255, 230), None),
     ('연세만화랑', (255, 236, 120), (30, 60, 150), None), ('독수리만화방', (250, 226, 90), (40, 40, 110), None),
-    # any
-    ('당구장', (250, 250, 246), (206, 30, 30), None), ('다방', (240, 228, 196), (110, 50, 20), None),
-    ('기원', (250, 250, 244), (20, 20, 20), None), ('노래방', (30, 60, 160), (255, 230, 80), None),
+    # (28 · 29 · 31 were the 「any」 signs 당구장 · 다방 · 노래방: gone 2026-11-29.  In their cells:)
+    # 51979 (1600 px): a white board with red letters under the green 하이크라스 on the west, 「노래…」 and three more
+    # letters behind the leaves (52106 has 「노래연습장」 on a roof further back); 52106: the black 「SALON 도연」 under
+    # 이발관 on the east
+    ('노래연습장', (246, 244, 238), (206, 40, 30), None), ('도연', (24, 24, 26), (244, 244, 240), 'SALON'),
+    ('기원', (250, 250, 244), (20, 20, 20), None), ('독수리당구장', (30, 90, 50), (255, 255, 236), None),
     # the seven storeys (52106, 1600 px)
     ('동양생명', (206, 34, 40), (255, 255, 255), None), ('개런티', (246, 246, 240), (30, 40, 110), 'NIGHT CLUB'),
     # east, 51979 (1600 px): between M 비디오 and 허리우드 비디오 (the eye clinic's name: 김성 and a third syllable not read)
     ('안과', (24, 34, 70), (214, 40, 36), None), ('동화은행', (30, 60, 150), (255, 255, 255), None),
 ]
-VS_COLS = 18
+VS_COLS, VS_ROWS = 24, 4
 VS_UP = {'영당구장': 20, '복지다방': 21, '장미당구장': 22, '상아탑다방': 23, '상아탑당구장': 24, '가든당구장': 25,
-         '연세만화랑': 26, '독수리만화방': 27, '기원': 30}
+         '연세만화랑': 26, '독수리만화방': 27, '기원': 30, '독수리당구장': 31}
+# names on a house's upright signs that have no board of their own on its wall: (side, y north, y south, names).
+# 복지당구장: the 2022 map beside 복지다방; the house has two storeys, so the two shops' boards would share one wall
+VS_HOUSE = [(1, -798.5, -808.6, [('복지당구장', (250, 250, 246), (30, 60, 150))])]
 VS_PIN = []                                                   # (side, y north, y south, cells)
 # (side, y north, y south of the house; then its boards: y along the front, foot and top as shares of the front's height
 # over the walk, cell).  The seven storeys in 52106 (1600 px; its front from the north end leftwards, 7 px a metre along
@@ -430,14 +443,39 @@ VS_PIN = []                                                   # (side, y north, 
 # has the same three edge-on at that corner
 VS_OWN = [(-1, -787.5, -816.5, [(-788.4, 0.64, 0.99, 10), (-788.4, 0.31, 0.58, 33),
                                 (-795.5, 0.68, 0.86, 11), (-795.5, 0.49, 0.66, 32), (-795.5, 0.31, 0.46, 12)])]
-VS_RUN = {-1: (-700.0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 1: (-740.0, [13, 14, 15, 34, 35, 16, 17, 18, 19])}
-VS_ANY = [28, 29, 30, 31]
+# (west: 노래연습장 last, the sign nearest the seven storeys' 하이크라스 in 51979; east: 도연 under 이발관, 52106)
+VS_RUN = {-1: (-700.0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 28]), 1: (-740.0, [13, 14, 15, 34, 35, 16, 17, 18, 29, 19])}
+
+
+def _vs_shops():
+    """VSIGNS grows by the maps' shops of the rows' houses that have no upright sign yet, in the colours of their name
+    boards; returns name -> cell (VS_SHOP)"""
+    cell = dict(VS_UP)
+    cell['동화은행'] = 35
+    houses = [r[5] for s in (1, -1) for r in ROWS[s]] + [DOK97['house'][6]]
+    for shops in houses:
+        for n, fl in shops:
+            if n in cell:
+                continue
+            k = CELL[n]
+            bg, fg = (SIGNS[k] if k < len(SIGNS) else SIGNS_AT[k])[1:3]
+            cell[n] = len(VSIGNS)
+            VSIGNS.append((n.replace(' ', ''), bg, fg, None))
+    for s, yn, ys, names in VS_HOUSE:
+        for n, bg, fg in names:
+            cell[n] = len(VSIGNS)
+            VSIGNS.append((n, bg, fg, None))
+    assert len(VSIGNS) <= VS_COLS * VS_ROWS, len(VSIGNS)
+    return cell
+
+
+VS_SHOP = _vs_shops()
 
 
 def vsign_cells(signs, blocks=None):
     """sets the cell (the last field) of each of yro_wall_signs' signs [x, y, z, outward way, out, height, cell] by
-    VS_UP · VS_PIN · VS_RUN, the rest VS_ANY by the cell yro_wall_signs drew (its draws stay as they were).  The houses of
-    VS_OWN (found in blocks, the rows' boxes) lose their drawn signs for their own, added at the end"""
+    VS_UP · VS_PIN · VS_RUN · VS_SHOP; a sign that gets no name is left out (yro_wall_signs' draws stay as they were).
+    The houses of VS_OWN (found in blocks, the rows' boxes) lose their drawn signs for their own, added at the end"""
     import math
     own = []
     for s, yn, ys, boards in (VS_OWN if blocks else []):
@@ -466,10 +504,12 @@ def vsign_cells(signs, blocks=None):
             cell[i] = c
         return list(cells[len(idx):])
 
-    houses = [(s, r[0], r[1], r[5]) for s in ROWS for r in ROWS[s]]
-    houses.append((1, DOK97['house'][0], DOK97['house'][1], DOK97['house'][6]))
+    houses = [(s, r[0], r[1], list(r[5])) for s in ROWS for r in ROWS[s]]
+    houses.append((1, DOK97['house'][0], DOK97['house'][1], list(DOK97['house'][6])))
+    for s, yn, ys, names in VS_HOUSE:                            # (a house's names without a board: upstairs)
+        next(h for h in houses if h[0] == s and h[1] == yn and h[2] == ys)[3].extend((n, 2) for n, bg, fg in names)
     for s, yn, ys, shops in houses:
-        give(free(s, yn, ys), [VS_UP[n] for n, fl in shops if fl >= 2 and n in VS_UP])
+        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl >= 2])
     for s, yn, ys, cells in VS_PIN:                              # (what its house has no room for: the free signs
         for c in give(free(s, yn, ys), cells):                   # nearest to it)
             near = sorted(free(s, 1e9, -1e9), key=lambda i: abs(signs[i][1] - (yn + ys) / 2))
@@ -479,6 +519,13 @@ def vsign_cells(signs, blocks=None):
         rest = give(free(s, y_from, -1e9), cells)
         if rest:
             print('연세로 wall signs: no room for', [VSIGNS[c][0] for c in rest])
+    for s, yn, ys, shops in houses:                              # (the house's own shops on what is still free)
+        used = {cell[i] for i in order if side[i] == s and ys <= signs[i][1] <= yn}
+        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl < 2 and VS_SHOP[n] not in used])
+    kept = []
     for i, q in enumerate(signs):
-        q[6] = cell[i] if cell[i] is not None else VS_ANY[q[6] % len(VS_ANY)]
-    return signs + own
+        if cell[i] is not None:
+            q[6] = cell[i]
+            kept.append(q)
+    print('연세로 wall signs: %d named, %d without a name left out' % (len(kept) + len(own), len(signs) - len(kept)))
+    return kept + own

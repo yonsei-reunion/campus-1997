@@ -1069,18 +1069,18 @@ def shops():
 
 def yro_signs():
     """연세로 (tools/sinchon_rotary.py yro_wall_signs): the signs standing out from the shops' walls up the floors, a board
-    with its two faces along the street (sign_yonseiro, VS_COLS x 2 cells over the banner's strip), dark edges.
+    with its two faces along the street (sign_yonseiro, VS_COLS x VS_ROWS cells over the banner's strip), dark edges.
     [x, y, z of its middle, the wall's outward way, out, height, cell]"""
     mb = MeshBuilder('town_yro_signs')
     V0 = 88 / 1024                               # (the banner's strip under the cells)
-    VS_COLS = 18                                 # (tools/yro97.py VS_COLS)
+    VS_COLS, VS_ROWS = 24, 4                     # (tools/yro97.py VS_COLS, VS_ROWS)
     for x, y, z, ang, w, h, cell in T.get('vsigns', []):
         ox, oy = math.cos(ang), math.sin(ang)
         tx, ty = -oy, ox
         th = 0.14
         u0, u1 = (cell % VS_COLS) / VS_COLS + 0.002, (cell % VS_COLS + 1) / VS_COLS - 0.002
-        v1 = 1 - (cell // VS_COLS) * (1 - V0) / 2 - 0.002
-        v0 = v1 - (1 - V0) / 2 + 0.004
+        v1 = 1 - (cell // VS_COLS) * (1 - V0) / VS_ROWS - 0.002
+        v0 = v1 - (1 - V0) / VS_ROWS + 0.004
         P = lambda a, b, dz: (x + ox * a + tx * b, y + oy * a + ty * b, z + dz)
         zb, zt = -h / 2, h / 2
         # the face towards +t reads from the outer edge to the wall, the one towards -t from the wall out
@@ -1097,11 +1097,13 @@ def yro_signs():
 # 연세로's roofs and walls as the 1996 photos have them (51979 · 52106, reference/고증/4.10.2 「연세로 지붕 · 벽의 것」): white
 # satellite dishes on many roofs (무궁화위성, up from 1995: aimed south-south-west, azimuth about 198°, 45° up from
 # 신촌), the outdoor boxes of air conditioners hung on the walls by the windows, and boards on steel frames over the
-# shops' roofs (sign_roof: the kinds of business, ROOF_KINDS; the two read on their own houses, ROOF_PINS).  Their own
+# shops' roofs (sign_roof: the two read on their own houses, ROOF_PINS; the boards drawn at random with a kind of
+# business, ROOF_KINDS, are not built since 2026-11-29: ROOF_BOARDS, only signs a source has).  Their own
 # random stream per block (nothing drawn from houses()' stream, so no house changes).
 YRO_BOX = (-175.0, -1000.0, -20.0, -470.0)        # x0, y0, x1, y1: 연세로 and the first houses behind its rows
 DISH_AZ, DISH_EL = math.radians(198.0), math.radians(45.0)
 ROOF_KINDS = 14                                   # (sign_roof's cells 0 - 13; a board's draw of 16 taken modulo)
+ROOF_BOARDS = False                               # (the random boards of ROOF_KINDS: off, their draw still taken)
 # (x0, y0, x1, y1 the house's middle in, sign_roof's cell, the board's width, height): the two read on their own
 # houses in 52006, flat on the top of the south face (over the side streets), from its street end: 신영증권 on the
 # seven storeys of white tile, 「商業建築 企畫設計 | INDIS」 on the white five south of them
@@ -1254,7 +1256,7 @@ def yro_roofs():
             _aircon(mb, q, nrm, z, rnd)
             na += 1
         # a board over the roof's street edge
-        if shop and lv >= 4 and rnd.random() < 0.3 and not (len(b) > 14 and b[14]):      # (15th field: no board, 연세로11길)
+        if shop and lv >= 4 and rnd.random() < 0.3 and not (len(b) > 14 and b[14]) and ROOF_BOARDS:  # (15th field: no board, 연세로11길)
             _roof_board(mb, P, L, W, zt, rnd)
             nb += 1
         pin = next((q for q in ROOF_PINS if q[0] < cx < q[2] and q[1] < cy < q[3]), None)

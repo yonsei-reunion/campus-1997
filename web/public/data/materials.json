@@ -1415,7 +1415,7 @@
   "emissiveMap": true
  },
  "sign_yonseiro": {
-  "_doc": "연세로 가게 벽에서 튀어나온 세로 간판 (tools/make_textures.py sign_yonseiro, tools/sinchon_rotary.py yro_wall_signs, tools/yro97.py VSIGNS): 16 x 2 cells over the banner's strip",
+  "_doc": "연세로 가게 벽에서 튀어나온 세로 간판 (tools/make_textures.py sign_yonseiro, tools/sinchon_rotary.py yro_wall_signs, tools/yro97.py VSIGNS): 24 x 4 cells over the banner's strip",
   "image": "sign_yonseiro.png",
   "rough": 0.5,
   "emissiveMap": true
