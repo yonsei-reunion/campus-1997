@@ -462,7 +462,7 @@
   // 독수리상 서쪽 보도에 서서 이야기하는 무리(main.js groups 의 (-87.5, -178.6))에 걷는 사람의 눈으로 다가간다. 3 m 안에서는
   // 가까운 얼굴(characters.js NEAR)이 되어 입 · 눈웃음이 움직인다. 인사와 연고전 대화는 게임의 말풍선 · 말하는 얼굴
   // 그대로(life.js converse)이고, 글은 talk.js 의 9월 대화(FRIENDS.september · HELLO)에서 고른 것
-  const TALK = { hello: '어, 안녕!', ask: '연고전 같이 갈 거지?', yes: '당연하지! 이 년 만이잖아.' };
+  const TALK = { hello: '어, 안녕!', ask: '연고전 같이 갈 거지?', yes: '당연하지!' };
   seg.talk = {
     n: 0,
     season: 'september',
