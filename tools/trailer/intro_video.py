@@ -2,6 +2,7 @@
 
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro.mp4 [--no-audio] [--crf 18]
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro_short.mp4 --short     # 같은 프레임으로 60 ~ 90초 판
+  .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/week.mp4 --week     # 주간 새 소식 영상(week_segments.js)
 
 - 순서와 자르는 곳은 아래 CLIPS(짧은 판은 CLIPS_SHORT). 장면 사이는 0.4 초 겹쳐 번지게(XF) 잇는다. 자막은 프레임에 이미 들어 있다.
 - 소리:
@@ -73,8 +74,24 @@ CLIPS_SHORT = [
     ('games', None, None),
     ('info', ('mark', 'end', 0), None),
 ]
+# 주간 새 소식 영상(1분 안쪽): intro.mjs --segments intro_segments.js,week_segments.js 가 찍은 w_ 장면들
+CLIPS_WEEK = [
+    ('w_title', None, None),
+    ('w_people', None, None),
+    ('w_phone', None, None),
+    ('w_champ', None, None),
+    ('w_memo', None, None),
+    ('w_church', None, None),
+    ('w_yongo', None, None),
+    ('w_more', None, None),
+    ('w_notes', None, None),
+]
+WEEK = '--week' in sys.argv
+MODE = 'short' if SHORT else 'week' if WEEK else ''
 if SHORT:
     CLIPS = CLIPS_SHORT
+if WEEK:
+    CLIPS = CLIPS_WEEK
 FADE_IN, FADE_OUT = 0.6, 1.2    # 영상의 처음 · 끝 (s)
 
 
@@ -100,7 +117,7 @@ for seg, a, b, *x in CLIPS:
     fa, fb = max(0, frame_of(seg, a, 0)), min(n, frame_of(seg, b, n))
     clips.append((seg, fa, fb, x[0] if x else XF))               # (넷째: 앞 장면과 겹치는 프레임)
 xf = [c[3] for c in clips[1:]] + [0]                             # k 번째 장면이 다음 장면과 겹치는 프레임
-seq = os.path.join(SRC, 'seq_short' if SHORT else 'seq')
+seq = os.path.join(SRC, f'seq_{MODE}' if MODE else 'seq')
 shutil.rmtree(seq, ignore_errors=True)
 os.makedirs(seq)
 path = lambda seg, i: os.path.join(SRC, seg, f'{i:05d}.jpg')
@@ -267,8 +284,8 @@ if not NO_AUDIO:
     mix += bgm * 0.5
     walk = load('walk')
     if walk is not None:
-        on = spans('posters', 'spring', 'seasons', 'shops', 'autumn', 'talk', 'film', 'heroes', 'cards', 'court', 'memo', 'phone')
-        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday'), 1.0))[:, None]
+        on = spans('posters', 'spring', 'seasons', 'shops', 'autumn', 'talk', 'film', 'heroes', 'cards', 'court', 'memo', 'phone', 'w_people', 'w_memo')
+        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday', 'w_champ', 'w_yongo'), 1.0))[:, None]
     fountain = load('fountain')
     if fountain is not None and span('birthday'):
         mix += looped(fountain, n) * (1.3 * env(n, [span('birthday')], 1.2))[:, None]
@@ -286,7 +303,7 @@ if not NO_AUDIO:
     mix *= (np.clip(t / FADE_IN, 0, 1) * np.clip((TOTAL - t) / FADE_OUT, 0, 1))[:, None]
     peak = np.abs(mix).max()
     mix *= min(1.0, 0.89 / peak)
-    wav = os.path.join(SRC, 'intro_short.wav' if SHORT else 'intro.wav')
+    wav = os.path.join(SRC, f'intro_{MODE}.wav' if MODE else 'intro.wav')
     with wave.open(wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((mix * 32767).astype(np.int16).tobytes())
@@ -296,7 +313,7 @@ if not NO_AUDIO:
 vf = f'fade=t=in:st=0:d={FADE_IN},fade=t=out:st={TOTAL - FADE_OUT:.3f}:d={FADE_OUT},format=yuv420p'
 cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-stats', '-framerate', str(FPS), '-i', os.path.join(seq, '%06d.jpg')]
 if not NO_AUDIO:
-    cmd += ['-i', os.path.join(SRC, 'intro_short.wav' if SHORT else 'intro.wav')]
+    cmd += ['-i', os.path.join(SRC, f'intro_{MODE}.wav' if MODE else 'intro.wav')]
 cmd += ['-vf', vf, '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-profile:v', 'high', '-r', str(FPS), '-g', '60']
 if not NO_AUDIO:
     cmd += ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest']

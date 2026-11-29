@@ -8,7 +8,8 @@
 // - 장면마다 페이지를 새로 불러온다(앞 장면의 주인공 · 계절 · 미니 게임이 남지 않게).
 // - --every N: N 프레임마다 한 장만 저장(구도 확인용, 게임은 모든 프레임을 진행).
 // - --cdp <포트>: 이미 떠 있는 Chromium(--remote-debugging-port)에 붙는다. 장면을 고치며 볼 때 빠르다.
-// - --segments <파일>: 장면 파일(기본 intro_segments.js, 달리기 홍보 영상은 race_segments.js).
+// - --segments <파일>[,<파일>]: 장면 파일(기본 intro_segments.js, 달리기 홍보 영상은 race_segments.js). 여럿이면 차례로
+//   넣고, --seg 가 없을 때는 마지막 파일의 장면만 찍는다(주간 영상: intro_segments.js,week_segments.js).
 // - 장면은 끝(n)이 120 초를 넘을 수 있다(끝이 정해지지 않은 장면은 120 초에서 끊음).
 // - 쪽지는 실제 서버(DoltHub · Worker)에 닿지 않게 가로채서 녹화용 쪽지만 보인다(intro_segments.js MEMOS).
 // 게임 페이지 하나가 메모리 3 GB쯤을 쓰니 한 번에 하나만 돌린다.
@@ -89,14 +90,17 @@ const load = async (query = '') => {
   await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
   await page.evaluate(() => Promise.all([document.fonts.load('40px "Do Hyeon"'), document.fonts.load('700 40px "Noto Sans KR"'), document.fonts.load('500 40px "Noto Sans KR"')]));
   await page.addScriptTag({ path: path.join(here, 'intro_page.js') });
-  await page.addScriptTag({ path: path.join(here, segFile) });
+  for (const f of segFile.split(',')) {
+    if (f === segFile.split(',').at(-1)) await page.evaluate(() => { window.__ivBefore = Object.keys(window.__iv.seg); });
+    await page.addScriptTag({ path: path.join(here, f) });
+  }
 };
 
 await open();
 await load();
 const all = await page.evaluate(() => Object.keys(window.__iv.seg));
 // (extra: 영상에 넣지 않는 장면, 예 썸네일. --seg 로만)
-const extra = await page.evaluate(() => Object.keys(window.__iv.seg).filter((k) => window.__iv.seg[k].extra));
+const extra = await page.evaluate(() => Object.keys(window.__iv.seg).filter((k) => window.__iv.seg[k].extra || window.__ivBefore.includes(k)));
 const names = arg('seg', '') ? arg('seg', '').split(',') : all.filter((k) => !extra.includes(k));
 const shoot = async (name) => {
   const t0 = Date.now();

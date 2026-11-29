@@ -60,6 +60,7 @@
     };
     return o;
   };
+  I.tour = tour;                                                     // (주간 영상 week_segments.js 도 씀)
   const EAGLE = [-67.95, -161.78];
   const ROAD = [0.242, 0.970];                                       // 백양로의 방향(북쪽으로)
   const FLY = { C: 3.6, D: 4.4 };                                    // 내려오기 · 걷기 (s)

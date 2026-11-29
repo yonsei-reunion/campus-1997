@@ -1,6 +1,6 @@
 ---
 name: intro-video
-description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로 다시 찍는다. 장면은 tools/trailer/intro_segments.js, 녹화는 intro.mjs(프레임) · intro_audio.mjs(게임의 소리), 잇기 · 배경 음악은 intro_video.py. 신촌 로터리(그랜드백화점 · 금강제화 · 홍익문고)에서 챔프2 오락실의 게시판, 하늘에서 본 경의선 철길 · 신촌역, 창천교회 · 굴다리, 정문 · 백양로, 활천대 · 독수리상 · 한글탑 · 천문대 · 언더우드 동상 · 언더우드관 · 연희관을 거쳐 상대신관 앞 성구의 걷는 화면으로 내려오는 한 번의 비행, 대자보, 벚꽃, 네 계절, 연세로 가게 줄, 연세로 · 백양로의 연고전 현수막 위 비행, 말하는 얼굴, 필름 감성, 주인공 열세 명, 항공 사진에서 게임으로, 사진과 게임의 대비(동상 · 건물), 추억 카드, 활천대 생일(「고마워!」까지) · 농구장, 쪽지, 미니 게임, 폰 화면, 참고 자료 통계 · 출처 · 제보 · Thanks to · 주소. 60 ~ 90초 짧은 판도 같은 프레임으로 만든다. 「소개 영상 다시 찍어줘」, 「영상에 장면 더해줘」, 「치지직에 올릴 영상」, 게임을 크게 고친 뒤 영상을 맞출 때 쓴다.
+description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로 다시 찍는다. 장면은 tools/trailer/intro_segments.js, 녹화는 intro.mjs(프레임) · intro_audio.mjs(게임의 소리), 잇기 · 배경 음악은 intro_video.py. 신촌 로터리(그랜드백화점 · 금강제화 · 홍익문고)에서 챔프2 오락실의 게시판, 하늘에서 본 경의선 철길 · 신촌역, 창천교회 · 굴다리, 정문 · 백양로, 활천대 · 독수리상 · 한글탑 · 천문대 · 언더우드 동상 · 언더우드관 · 연희관을 거쳐 상대신관 앞 성구의 걷는 화면으로 내려오는 한 번의 비행, 대자보, 벚꽃, 네 계절, 연세로 가게 줄, 연세로 · 백양로의 연고전 현수막 위 비행, 말하는 얼굴, 필름 감성, 주인공 열세 명, 항공 사진에서 게임으로, 사진과 게임의 대비(동상 · 건물), 추억 카드, 활천대 생일(「고마워!」까지) · 농구장, 쪽지, 미니 게임, 폰 화면, 참고 자료 통계 · 출처 · 제보 · Thanks to · 주소. 60 ~ 90초 짧은 판도 같은 프레임으로 만든다. 한 주의 새 소식을 1분 안쪽으로 소개하는 주간 영상(week_segments.js)도 같은 도구로 만든다. 「소개 영상 다시 찍어줘」, 「영상에 장면 더해줘」, 「치지직에 올릴 영상」, 「이번 주 업데이트 영상」, 게임을 크게 고친 뒤 영상을 맞출 때 쓴다.
 ---
 
 # 소개 영상
@@ -58,6 +58,23 @@ description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로
    - 소리: `ffmpeg -i trailer/intro.mp4 -af volumedetect -f null -` 로 크기(평균 −20 dB 안팎), 구간마다의 크기는 `intro_video.py` 가 쓴 `$W/take/intro.wav` 로
 8. **커밋한다.** 영상은 git 밖이다. 고친 `tools/trailer/intro*` 와 이 스킬, README(통계를 고쳤으면)만 커밋한다(`/shared-commit`).
 9. **올릴 글을 준비한다.** 제목 · 설명 · 구간 시각(6 의 출력에서)을 `trailer/intro_upload.txt`(git 밖)에 적고, 썸네일을 찍는다(5월의 언더우드관과 정원: `node tools/trailer/intro.mjs $W/take --seg thumb && cp $W/take/thumb/00000.jpg trailer/intro_thumb.jpg`. `extra: true` 인 장면이라 전체 녹화에는 들지 않는다). 치지직 스튜디오(`studio.chzzk.naver.com`)는 Chrome 확장이 막아 두었고 파일 올리기도 10 MB 까지라, 올리는 일은 사용자가 한다.
+
+## 주간 새 소식 영상 (1분 안쪽)
+
+한 주의 새 소식(`releases.json`)을 1분 안쪽으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
+
+- 주마다 고치는 곳: `WEEK`(제목의 날짜, 「이번 주」 대신 정확한 날짜), 장면마다의 자막, `stills(...)` 의 그림 목록. 순서는 `intro_video.py` 의 `CLIPS_WEEK`.
+- 게임을 직접 찍는 장면(말하는 얼굴, 날아 들어가기, 쪽지 붙이기, 계절)과 새 소식의 전 · 후 그림을 두 장의 카드로 보이는 장면(`stills`: 그림 안의 두 칸 `a` · `b` 를 px 로, 뒤에는 그곳 하늘을 흐리게)을 섞는다. 카드 그림은 `web/public/assets/news/` 의 것만.
+- 쪽지 제보를 고친 곳은 쪽지 글을 포스트잇으로 얹는다(`memo`). 글은 고증 · 새 소식에 적힌 그대로, 이름은 넣지 않는다. 끝 화면(`stills(items, 초)`)은 쪽지 제보를 부르는 주소.
+- 다른 세션이 `web/` 을 고치는 중이면 HEAD 의 worktree 를 스크래치에 만들어 빌드한다(`web/public` 의 git 밖 파일, `assets/models/campus/` 칸 GLB 를 rsync 로 옮김, `web/node_modules` 는 심볼릭 링크).
+```bash
+node tools/trailer/intro.mjs $W/prev --segments intro_segments.js,week_segments.js --seg w_champ --every 10   # 구도
+node tools/trailer/intro.mjs $W/take --segments intro_segments.js,week_segments.js > $W/take/log.txt 2>&1     # 약 4분
+node tools/trailer/intro_audio.mjs $W/take
+.venv/bin/python tools/trailer/intro_video.py $W/take trailer/week_<날짜>.mp4 --week
+```
+- 길이를 찍어 주는 줄로 60초 안인지 본다. 넘으면 카드 장면의 `t` 와 나는 장면의 빠르기부터 줄인다.
+- 골목으로 날아 들어갈 때는 골목의 실제 자리(`tools/yro97.py` `CHAMP_LANE`)의 가운데 선으로 꺾는다. 어귀의 나무 · 모퉁이 지붕에 붙기 쉽다.
 
 ## 장면을 고칠 때
 
