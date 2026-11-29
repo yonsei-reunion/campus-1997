@@ -10,6 +10,9 @@
 // - --check: race.js 의 지금 문을 경유점 삼아 A* 로 이은 길로 게임을 처음부터 결승까지 돌려(Race.start · update)
 //   끝나는지만 본다. legs 가 있는 코스는 바닥 화살표의 선(문과 legs)을 그대로 달리고, 없는 코스는 1 m 격자로
 //   이은 길의 legs 도 낸다.
+// - --pull [R] [--dev D]: race.js 의 지금 문은 그대로 두고, 문 사이의 legs(격자의 계단 모양: 바닥 화살표가 삐뚤삐뚤)를
+//   곧게 펴서 새 legs 를 낸다. 충돌에서 R m(기본 0.5) 트이고 옛 선에서 D m(기본 1.0) 안인 가장 먼 점으로(충돌은 잔디 ·
+//   찻길 · 계단을 모르니 옛 선이 따르던 길을 벗어나지 않게). courses.js 에 붙인 뒤 --check 로 끝까지 달려지는지 본다.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -22,6 +25,9 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 const port = arg('port', '5197');
 const only = arg('only', '');
 const check = process.argv.includes('--check');
+const pullR = process.argv.includes('--pull') ? +(arg('pull', '') || 0) || 0.5 : 0;
+const pullD = +arg('dev', '1.0');
+const reroute = arg('reroute', '');          // with --pull: 'rotary_sang:11,…' those legs (1-based) found again by A* (the world moved)
 
 // 경유점: [x, y] 또는 출발할 곳(places.js)의 이름. 현관 앞(계단 · 테라스)은 피해 보도 위에 둔다
 const VIA = {
@@ -177,7 +183,7 @@ function pageLib() {
       if ((t * 30 | 0) % 30 === 0) await new Promise((r) => setTimeout(r, 0));
     }
     pl.keys.clear();
-    const res = { state: R.state, time: +R.time.toFixed(1), gate: R.next, of: gates.length - 1 };
+    const res = { state: R.state, time: +R.time.toFixed(1), gate: R.next, of: gates.length - 1, at: [Math.round(pl.x), Math.round(pl.y)] };
     R.stop();
     return res;
   };
@@ -233,6 +239,50 @@ await page.evaluate(`(${pageLib})()`);
 
 const ids = Object.keys(VIA).filter((id) => !only || only.split(',').includes(id));
 for (const id of ids) {
+  if (pullR) {
+    const again = reroute.split(',').filter((r) => r.startsWith(id + ':')).map((r) => +r.split(':')[1] - 1);
+    const legs = await page.evaluate(async ([id, R, D, again]) => {
+      const { courseOf } = await import('/src/race.js');
+      const C = window.__y97.player.col, c = courseOf(id);
+      const off = (x, y, pts) => {
+        let b = Infinity;
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+          const u = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / l2));
+          b = Math.min(b, Math.hypot(ax + dx * u - x, ay + dy * u - y));
+        }
+        return b;
+      };
+      // each leg (gate to gate) as points every 0.25 m, then from each point on to the farthest one that is in plain
+      // sight (R clear) and keeps within D of the old line (the colliders know no lawn, road or steps: the old line
+      // follows the paths, so only its grid steps are taken out). The gates stay where they are
+      return c.gates.slice(0, -1).map((g, k) => {
+        if (again.includes(k)) { const l = window.__route([g, c.gates[k + 1]], [], true); return Array.isArray(l) ? window.__pull(l[0], []) : [g, c.gates[k + 1]]; }
+        const raw = [g, ...(c.legs?.[k] || []), c.gates[k + 1]], dense = [raw[0]];
+        for (let i = 1; i < raw.length; i++) {
+          const [ax, ay] = raw[i - 1], [bx, by] = raw[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.25));
+          for (let s = 1; s <= n; s++) dense.push([ax + (bx - ax) * s / n, ay + (by - ay) * s / n]);
+        }
+        const free = (a, b) => {
+          const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25);
+          for (let s = 1; s < n; s++) {
+            const x = a[0] + (b[0] - a[0]) * s / n, y = a[1] + (b[1] - a[1]) * s / n;
+            if (off(x, y, raw) > D || !C.clear(x, y, R)) return false;
+          }
+          return true;
+        };
+        const out = [dense[0]];
+        for (let i = 0; i < dense.length - 1;) {
+          let j = dense.length - 1;
+          while (j > i + 1 && !free(dense[i], dense[j])) j--;
+          out.push(dense[j]); i = j;
+        }
+        return out;
+      });
+    }, [id, pullR, pullD, again]);
+    console.log(`${id}:\n  legs: ${JSON.stringify(legsOf(legs))}`);
+    continue;
+  }
   if (check) {
     const r = await page.evaluate(async (id) => {
       // with legs: run along the ground's arrows (gates and the turns between); without (a course before legs):
