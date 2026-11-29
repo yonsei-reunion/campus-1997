@@ -16,7 +16,7 @@ import './memos.css';
 const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
 const NAME_KEY = 'y97-memo-name';
-const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 300;
+const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 300;   // SHOW: the newest notes read at first, the list's 「더보기」 past them this many more
 const PAGE = 30;                   // the list shows this many at first, 「더보기」 this many more each time
 const SIZE = 0.4;                  // m: the paper's side (a real one is 7.6 cm: unseen past a few steps)
 const STAKE = 1.3;                 // m: the paper's top edge over the ground on a stake
@@ -133,6 +133,8 @@ export class Memos {
     this.font = '"Jua", "Noto Sans KR", sans-serif';
     this.fontReady = document.fonts?.load?.(`40px ${this.font}`).catch(() => {}) ?? Promise.resolve();
     this.loaded = false;
+    this.limit = SHOW;               // the newest this many read from the database (loadMore raises it)
+    this.more = false;               // the last read came back full: older notes are left in the database
     this.listeners = new Set();
     this._t = 0; this._near = 0;
     this._buildCards();
@@ -168,7 +170,9 @@ export class Memos {
     if (this._loading) return this._loading;
     this._loading = (async () => {
       try {
-        this._sync(await this._query(`ORDER BY created_at DESC LIMIT ${SHOW}`));
+        const limit = this.limit, list = await this._query(`ORDER BY created_at DESC LIMIT ${limit}`);
+        this._sync(list);
+        this.more = list.raw >= limit;
         this.loaded = true;
         this.error = null;
       } catch (e) {
@@ -185,7 +189,15 @@ export class Memos {
     const r = await fetch(`${READ}?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
     const j = await r.json();
     if (j.query_execution_status !== 'Success') throw new Error(j.query_execution_message || 'DoltHub');
-    return (j.rows || []).map(row).filter((n) => Number.isFinite(n.x + n.y + n.z + n.yaw));
+    const out = (j.rows || []).map(row).filter((n) => Number.isFinite(n.x + n.y + n.z + n.yaw));
+    out.raw = (j.rows || []).length;  // (before the filter: a full page tells there are more)
+    return out;
+  }
+  // the next SHOW older notes too: the whole newest limit read again, so the ones gone meanwhile still blow away
+  async loadMore() {
+    this.limit += SHOW;
+    if (this._loading) await this._loading;
+    return this.load();
   }
   // one note by its id (an address's, older than the list reaches): put up with the rest, or null when it is gone
   async _fetchOne(id) {
@@ -560,7 +572,12 @@ export class Memos {
       <button type="button" class="memo-more" hidden></button>
       <button type="button" class="close">닫기</button>`;
     c.querySelector('.close').addEventListener('click', () => this._close(root));
-    c.querySelector('.memo-more').addEventListener('click', () => { this._shown += PAGE; this._fillList(); });
+    c.querySelector('.memo-more').addEventListener('click', () => {
+      const more = this.list.length <= this._shown;   // (all read shown: the older ones from the database)
+      this._shown += PAGE;
+      if (more && this.more) { this._fetchingMore = true; this._fillList(); this.loadMore().finally(() => { this._fetchingMore = false; this._fillList(); }); }
+      else this._fillList();
+    });
     copyButton(c.querySelector('.memo-copy'), listUrl, COPY_FAIL);
     this.listeners.add(() => { if (!this.listEl.hidden) this._fillList(); });
   }
@@ -741,7 +758,7 @@ export class Memos {
   }
   _fillList() {
     const c = this.listEl, ul = c.querySelector('.memo-items'), list = this.list;
-    c.querySelector('.count').textContent = this.loaded || list.length ? `${list.length}장 붙어 있어요` : this.error ? '' : '불러오는 중…';
+    c.querySelector('.count').textContent = this.loaded || list.length ? `${list.length}장${this.more ? ' 넘게' : ''} 붙어 있어요` : this.error ? '' : '불러오는 중…';
     ul.innerHTML = '';
     const more = c.querySelector('.memo-more');
     more.hidden = true;
@@ -772,8 +789,9 @@ export class Memos {
       ul.appendChild(li);
     }
     const left = list.length - shown;
-    more.hidden = left <= 0;
-    more.textContent = `더보기 · ${left}장 남음`;
+    more.hidden = left <= 0 && !this.more;
+    more.disabled = !!this._fetchingMore;
+    more.textContent = this._fetchingMore ? '쪽지를 더 불러오는 중…' : left > 0 ? `더보기 · ${left}장 남음` : '더보기 · 더 오래된 쪽지';
   }
 
   // the big map's dots (ui.js)

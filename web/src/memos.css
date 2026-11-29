@@ -74,7 +74,8 @@
 .memo-items .go:disabled { opacity: .45; cursor: progress; }
 .memo-more { display: block; width: 100%; margin: 4px 0 0; border: 1.5px dashed var(--mint-ink); background: #fff; color: var(--mint-ink);
   border-radius: 10px; padding: 9px 12px; font: 700 14px var(--font); }
-.memo-more:hover { background: #eef8f6; }
+.memo-more:hover:not(:disabled) { background: #eef8f6; }
+.memo-more:disabled { opacity: .6; cursor: progress; }
 .memo-more[hidden] { display: none; }
 
 @media (max-width: 640px) {
