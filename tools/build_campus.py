@@ -10366,6 +10366,13 @@ _ypaint([ISLE_LAWN, ISLE_OLD, ISLE_PAVE], _yg)   # (대강당 윗단 북쪽 끝 
 _ypaint([p_.buffer(5.5) for p_ in FIELD_GONE_SITES], _yg)    # (대운동장 북쪽 끝: the two later halls' aprons out)
 _ypaint([p_.buffer(5.5) for p_ in HILL_GONE_SITES], _yg)    # (노천극장 동쪽 봉우리: the house's apron out; its round floor, _ga below)
 _ypaint([GONGWON_SITE.buffer(0.5), GW_LOT, GW_ROW, GW_YARD], _yg)    # (공학원 공사장: OSM's later roads and walks across it out)
+# 중앙도서관 남쪽 가운데 화단 (reference/고증/2.3.4 「도서관 남쪽 화단」): the bed between the side road (SIDE_W) and
+# the outer walk (o 42.1, LIB_BED97 below) is lawn round 한글탑's disc in the 1997 scans, closed on the south by the
+# winter scans' walk at s -52.5 ~ -49.5.  OSM's later walks across it (a west spur from the disc, two flights south
+# into the tree belt, a hook off the south road) and their stubs in the belt out to s -66.5 come up
+LIB_BED97_LAWN = lf_rect(-66.5, -17.3, 18.0, 42.1).difference(lf_rect(-52.5, -49.5, 18.0, 42.1)) \
+    .difference(LineString(SIDE_W).buffer(SIDE_W_W / 2 + 0.05))
+_ypaint([LIB_BED97_LAWN], _yg)
 ENG3_CLEAR, ENG3_BARE, ENG3_PAVED = eng97.s3_paint()
 ENG3_LAWN, ENG3_WALK = eng97.garden()
 _ypaint([ENG3_CLEAR, ENG3_LAWN], _yg)       # (제3공학관 남쪽, 남쪽 동 남동쪽 정원: OSM's later lawn, walks and roads out; eng97)
@@ -10566,6 +10573,44 @@ HANGEUL_TOWER = dict(pos=[-63.5, -111.0], h=7.2, rot=round(math.radians(-14.6), 
 out['hangeul_tower'] = HANGEUL_TOWER
 _ht_z = Point(*HANGEUL_TOWER['pos']).buffer(3.4)
 assert not any(_ht_z.contains(Point(c_[1], c_[2])) for c_ in cars), 'a car at 한글탑'
+# - the walks round that bed in the 1997 scans (LIB_BED97_LAWN above takes OSM's out; o and s in the library's front
+#   frame, LF): the south road on east of the side road, s -17.3 ~ -11.4 as on its west (LIB_S_BAND97), out to the
+#   outer walk; the outer walk o 42.1 ~ 45.2 (bright edges in 26/16 · 27/17 · 26/15 from s -22 to -46, within 0.3 m)
+#   down to the winter scans' walk along the bed's south end, s -52.5 ~ -49.5.  Late pavers (_gp), so nothing planted
+#   moves; the walks the game reads follow (OSM's in the bed cut back to what lies outside it)
+LIB_BED97 = dict(road=(-17.3, -11.4), outer=(42.1, 45.2), south=(-52.5, -49.5))
+_lb_drive = LineString(SIDE_W).buffer(SIDE_W_W / 2)
+LIB_BED97_WALKS = [lf_rect(*LIB_BED97['road'], 18.0, LIB_BED97['outer'][1]),
+                   lf_rect(LIB_BED97['south'][0], LIB_BED97['road'][0], *LIB_BED97['outer']),
+                   lf_rect(*LIB_BED97['south'], 18.0, LIB_BED97['outer'][1])]
+_ypaint([w_.difference(_lb_drive) for w_ in LIB_BED97_WALKS], _gp)
+_lb_cut = LIB_BED97_LAWN.buffer(0.3)
+_lb_n = [0, 0]
+for p_ in list(out['paths']):
+    if p_['kind'] not in ('footway', 'path', 'steps', 'pedestrian') or len(p_['pts']) < 2:
+        continue
+    ls_ = LineString(p_['pts'])
+    if ls_.intersection(LIB_BED97_LAWN).length < 0.5:
+        continue
+    d_ = ls_.difference(_lb_cut)
+    pcs_ = [g_ for g_ in getattr(d_, 'geoms', [d_]) if g_.geom_type == 'LineString' and g_.length >= 3.0]
+    if pcs_:
+        p_['pts'] = [[round(x, 1), round(y, 1)] for x, y in max(pcs_, key=lambda g_: g_.length).coords]
+        _lb_n[0] += 1
+    else:
+        out['paths'] = [q_ for q_ in out['paths'] if q_ is not p_]
+        _lb_n[1] += 1
+_lb_sr, _lb_ss, _lb_oo = sum(LIB_BED97['road']) / 2, sum(LIB_BED97['south']) / 2, sum(LIB_BED97['outer']) / 2
+for (s0_, o0_), (s1_, o1_), w_ in (((_lb_sr, 19.0), (_lb_sr, _lb_oo), 5.9),          # (19.0: the side road's middle)
+                                   ((LIB_BED97['road'][1], _lb_oo), (_lb_ss, _lb_oo), 3.1),
+                                   ((_lb_ss, 19.0), (_lb_ss, _lb_oo), 3.0)):
+    out['paths'].append(dict(kind='footway', w=w_, pts=[[round(c_, 1) for c_ in LF(s0_, o0_)], [round(c_, 1) for c_ in LF(s1_, o1_)]]))
+_lb_nd = len(out['decals'])
+out['decals'] = [d_ for d_ in out['decals'] if not LIB_BED97_LAWN.contains(Point(d_[1], d_[2]))]
+print('도서관 남쪽 가운데 화단 1997: lawn %.0f m2, walks %.0f m2, OSM walks cut back %d - taken out %d, decals off %d' % (
+    LIB_BED97_LAWN.area, unary_union(LIB_BED97_WALKS).difference(_lb_drive).area, _lb_n[0], _lb_n[1], _lb_nd - len(out['decals'])))
+assert not any(unary_union(LIB_BED97_WALKS).contains(Point(t_[1], t_[2])) for l_ in (trees, shrubs, props, cars) for t_ in l_), \
+    'something stands on the 1997 walks round the library south bed'
 # - 독수리상 서쪽 마당 (reference/고증/4.5.2): four portable hoops of the 대강당 terrace's make on the bare yard in the
 #   1997 scans.  Each frame where the four frames agree on the yard's plane; each board where its dark (or, from the
 #   side it faces, white) bar from three or four frames meets in one point 2.5 - 3.3 m over the yard (tools/aerial97.py
