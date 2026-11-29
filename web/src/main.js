@@ -1551,7 +1551,7 @@ async function main() {
   $('#memobtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); writeMemo(); });
   $('#memo-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); memos.openList(); });
   // (others' notes: the list again now and then while walking; the ones gone blow away)
-  setInterval(() => { if (started && !document.hidden && !memos.open) memos.load(); }, 90_000);
+  setInterval(() => { if (started && !document.hidden && !memos.open) memos.load(); }, 300_000);
 
   addEventListener('keydown', (e) => {
     if (bird.active) {
