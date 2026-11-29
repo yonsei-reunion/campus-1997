@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 
 // how much of each layer the month shows: x ginkgo leaves, y cherry petals, z the other broadleaves' leaves
-export const FALL = { spring: [0, 1, 0], summer: [0, 0, 0], autumn: [1, 0, 0.75] };
+export const FALL = { spring: [0, 1, 0], summer: [0, 0, 0], september: [0, 0, 0], autumn: [1, 0, 0.75] };
 // the month's tile in uLitter: the leaves and the petals never lie in the same month, so one sampler serves both
 // (the terrain's shader has few to spare on a phone)
 const TILE = { spring: 'assets/textures/litter_petals.png', summer: 'assets/textures/litter_ginkgo.png',
-  autumn: 'assets/textures/litter_ginkgo.png' };
+  september: 'assets/textures/litter_ginkgo.png', autumn: 'assets/textures/litter_ginkgo.png' };
 // library materials that get the layer too (백양로's carriageway and sidewalks)
 export const LITTER_MATS = new Set(['asphalt', 'pavers']);
 
@@ -37,7 +37,7 @@ export const MAG_GLSL = `
     }
     return m * uMagFall;
   }`;
-const MAG_SPRING = { spring: 1, summer: 0, autumn: 0 };
+const MAG_SPRING = { spring: 1, summer: 0, september: 0, autumn: 0 };
 
 // the magnolias of campus.json trees into uMag (once the campus is loaded: terrain.js)
 export function litterMagnolias(uniforms, trees) {

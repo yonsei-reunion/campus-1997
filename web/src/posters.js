@@ -2,7 +2,7 @@
 // The October 1995 and May 1996 photos (reference/1995_정문_성산로_건너에서.jpg, 1996_정문_동쪽_담_철둑에서.jpg) both
 // have the white wall's two bays papered over: big sheets of two or three 전지 (0.79 x 1.09 m) hung from near the
 // wall's top, brush-written in black with a word or a line in red, one of them on brown paper, small notices under
-// them.  What they say follows the season (mid-April, late May, late October 1997): the events are the ones the
+// them.  What they say follows the season (mid-April, late May, late September, late October 1997): the events are the ones the
 // papers of those weeks report (서울신문 1997.4.4, 5.9, 6.5, 10.11 ...), the wording is made up.
 import * as THREE from 'three';
 
@@ -45,9 +45,23 @@ const SHEETS = {
     { ...SM, paper: 'blue', lines: [['여름 농활', 0.1, 'k'], ['함께 가요', 0.1, 'g']], body: ['참가 신청', '각 단과대 학생회'] },
     { ...SM2, paper: 'yellow', lines: [['한총련 출범식', 0.075, 'k'], ['불참합니다', 0.1, 'r']], body: ['폭력 시위에 반대합니다', '총학생회'] },
   ],
-  autumn: [
+  // September, the week of 연고전 (26 - 27 September: reference/고증/4.10.9 「연고전과 단풍의 때」)
+  september: [
     { u: 0.08, top: 2.6, w: 2.37, h: 2.18, paper: 'blue', lines: [['’97 정기 연고전', 0.24, 'b'], ['필승! 전승! 압승!', 0.34, 'b']],
       body: ['푸른 옷을 입고 모입시다 — 응원 오리엔테이션', '독수리의 함성으로 가을 하늘을 덮자', '', '아카라카!'], sign: '연세대학교 응원단' },
+    { u: 2.43, top: 2.55, w: 1.09, h: 1.58, lines: [['12·18', 0.3, 'r'], ['대통령 선거', 0.15, 'k'], ['대학생 유권자', 0.12, 'k'], ['한 표를 지키자', 0.13, 'k']],
+      body: ['부재자 신고를', '잊지 맙시다'], sign: '총학생회' },
+    { u: 4.08, top: 2.6, w: 1.09, h: 2.18, paper: 'kraft', lines: [['전두환', 0.24, 'k'], ['노태우', 0.24, 'k'], ['사면', 0.3, 'r'], ['반대!', 0.3, 'r']],
+      body: ['학살자에게', '면죄부는 없다'], sign: '법과대 학생회' },
+    { u: 5.25, top: 2.58, w: 2.37, h: 1.58, lines: [['취업 한파, 길을 묻다', 0.25, 'k'], ['4학년 취업 · 대학원 진학 설명회', 0.15, 'b']],
+      body: ['잇따른 대기업 부도, 사상 최악의 취업난.', '올해 우리 대학원 지원자만 2천여 명입니다.', '먼저 길을 찾은 선배들이 답합니다 · 학생회관'], sign: '총학생회' },
+    { ...SM, paper: 'blue', lines: [['응원 오리엔테이션', 0.062, 'b'], ['노천극장', 0.11, 'k']], body: ['푸른 옷을 입고', '응원단'] },
+    { ...SM2, paper: 'yellow', lines: [['가을 학술제', 0.09, 'k'], ['발표자 모집', 0.09, 'b']], body: ['각 과 학생회'] },
+  ],
+  // late October: the games are won (reference/1997_연고전_승리.jpg; the scores: 위키백과 「연고전」 전적표)
+  autumn: [
+    { u: 0.08, top: 2.6, w: 2.37, h: 2.18, paper: 'blue', lines: [['’97 정기 연고전', 0.24, 'b'], ['3승 1무 1패 압승!', 0.34, 'b']],
+      body: ['야구 1 : 1 · 농구 68 : 62 · 아이스하키 4 : 5 · 럭비 18 : 9 · 축구 2 : 1', '이 년 만의 연고제, 함께 외친 연세인 모두 고맙습니다', '', '아카라카!'], sign: '연세대학교 응원단' },
     { u: 2.43, top: 2.55, w: 1.09, h: 1.58, lines: [['12·18', 0.3, 'r'], ['대통령 선거', 0.15, 'k'], ['대학생 유권자', 0.12, 'k'], ['한 표를 지키자', 0.13, 'k']],
       body: ['부재자 신고를', '잊지 맙시다'], sign: '총학생회' },
     { u: 4.08, top: 2.6, w: 1.09, h: 2.18, paper: 'kraft', lines: [['전두환', 0.24, 'k'], ['노태우', 0.24, 'k'], ['사면', 0.3, 'r'], ['반대!', 0.3, 'r']],

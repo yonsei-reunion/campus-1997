@@ -4,7 +4,7 @@ import '@fontsource/jua/400.css';
 import '@fontsource/do-hyeon/400.css';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { MaterialLibrary, SEASONS, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
+import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
@@ -971,10 +971,10 @@ async function main() {
   }).filter(Boolean);
   ui.north = north;
 
-  // 연세로's 신촌문화축제 banner (May 1996, campus_town.glb's banner_yonseiro) comes down in autumn, when 연고전's blue
-  // cloths hang there (life.js makeBanners, tools/yongo97.py); its two poles stay
+  // 연세로's 신촌문화축제 banner (May 1996, campus_town.glb's banner_yonseiro) comes down in September, when 연고전's
+  // blue cloths hang there (life.js makeBanners, tools/yongo97.py); its two poles stay
   const festivalBanner = () => scene.traverse((o) => {
-    for (const m of [o.material].flat()) if (m?.name === 'banner_yonseiro') m.visible = season !== 'autumn';
+    for (const m of [o.material].flat()) if (m?.name === 'banner_yonseiro') m.visible = season !== 'september';
   });
   const setSeason = (v) => {
     season = v;
@@ -1420,8 +1420,7 @@ async function main() {
   $('#opt-sound').checked = sound.on;
   $('#opt-sound').addEventListener('change', (e) => sound.setOn(e.target.checked));
   for (const id of ['#start', '#tour-start', '#shoot-start', '#run-start']) $(id).addEventListener('click', () => sound.start());
-  const SEASON_ORDER = ['spring', 'summer', 'autumn'];
-  const SEASON_KEYS = { Digit1: 'spring', Digit2: 'summer', Digit3: 'autumn' };
+  const SEASON_KEYS = Object.fromEntries(SEASON_ORDER.map((s, i) => [`Digit${i + 1}`, s]));
   // the tour may go over all the detailed ground: the near grid and the patches beside it (terrain.south: 신촌 로터리)
   const tourBounds = (() => {
     const h = T.near.half, b = { x0: -h, x1: h, y0: -h, y1: h };
@@ -1463,7 +1462,7 @@ async function main() {
       else if (what === 'shoot') startShoot();
       else if (what === 'title') toTitle();
       else if (what === 'film') toggleFilm();
-      else if (what === 'season') setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % 3]);
+      else if (what === 'season') setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length]);
     },
   });
   const enterBird = () => {

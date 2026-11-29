@@ -18,8 +18,8 @@ const AC = window.AudioContext || window.webkitAudioContext;
 const VOLUME = 0.9;
 const CAR_VOICES = MOBILE ? 2 : 4, CAR_R = 75;
 const STEP_R = 9;                    // other people's footsteps are heard this close to the walker
-const SEASON_LEAF = { spring: 0.6, summer: 1, autumn: 0.85 };       // how much there is to rustle
-const SEASON_BIRD = { spring: 1.2, summer: 1, autumn: 0.6 };
+const SEASON_LEAF = { spring: 0.6, summer: 1, september: 1, autumn: 0.85 };       // how much there is to rustle
+const SEASON_BIRD = { spring: 1.2, summer: 1, september: 0.8, autumn: 0.6 };
 const _v = new THREE.Vector3(), _f = new THREE.Vector3();
 const rand = (a, b) => a + Math.random() * (b - a);
 

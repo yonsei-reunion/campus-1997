@@ -14,7 +14,8 @@ import { MOBILE } from './util.js';
 const TILE = { boxwood: 0.5, azalea: 0.7, azalea_red: 0.7, azalea_violet: 0.7, pansy: 0.6, summerbed: 0.6 };
 const tiles = {};
 
-// The textures a shrub wears in a season (spring = mid-April, summer = late May, autumn = late October):
+// The textures a shrub wears in a season (spring = mid-April, summer = late May, september = late September, autumn =
+// late October; in September all three are out of flower and in full green leaf):
 // 철쭉 and 영산홍 (the bushes round the halls) flower from late April into May in Seoul: in mid-April they are still
 // in last winter's red-brown leaves with the new shoots coming, a bud here and there (the 2011-04-16 roadview round
 // the eagle, 2003 April photos), in late May in bloom, red and magenta (the May 1997 photo of the gate island).
@@ -23,6 +24,7 @@ const tiles = {};
 // in May. In late October the azaleas' leaves bronze and red. Boxwood and the pansy border all year, and so the
 // rotary island's summer bed (summerbed: 신촌 로터리, 52127 of August 1996, the bed as July 1997's scans have it).
 export function shrubTexture(species, season) {
+  if (season === 'september' && species.startsWith('azalea')) return 'azalea_summer';
   if (species === 'azalea') return season === 'spring' ? 'azalea_spring' : season === 'autumn' ? 'azalea_autumn' : 'azalea';
   if (species === 'azalea_red') return season === 'spring' ? 'azalea_spring' : season === 'autumn' ? 'azalea_autumn' : 'azalea_red';
   if (species === 'azalea_violet') return season === 'spring' ? 'azalea_violet' : season === 'autumn' ? 'azalea_autumn' : 'azalea_summer';

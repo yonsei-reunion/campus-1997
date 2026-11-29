@@ -1,6 +1,6 @@
 """연세로(「제2백양로」)의 연고전 응원 현수막 (1997년 9월, reference/고증/4.10.9).
 
-연세춘추 「제2백양로의 파란물결」(reference/1997_제2백양로_연고전현수막.jpg)의 푸른 현수막 여덟 장을 가을에만 연세로에 건다.
+연세춘추 「제2백양로의 파란물결」(reference/1997_제2백양로_연고전현수막.jpg)의 푸른 현수막 여덟 장을 9월(연고전 무렵, 은행잎이 푸른 때)에만 연세로에 건다.
 사진은 y -785 m 건널목(가운데 줄에서 0.9 m 서쪽, 눈높이)에서 북쪽을 본 망원 사진으로 읽었다. 장마다 사진에서 읽은 것:
 카메라에서의 거리(천의 너비와 윗변 높이 두 가지로 잰 비의 평균, 맨 앞 장 35 m 로 둠), 천 가운데가 길 가운데에서 동쪽으로
 치우친 거리, 두 끝의 윗변 높이(길 위), 천의 길이. 천은 길이 8.8 m 에 높이 1.1 m (8 : 1).
@@ -61,5 +61,5 @@ def banners(trees, props, ground):
             assert math.hypot(q[0] - px, q[1] - py) < 12.0, (k, side, q)
             ends.append(([round(px, 2), round(py, 2), round(z0 + top, 2)], [round(q[0], 2), round(q[1], 2), round(z0 + top + 0.3, 2)]))
         out.append(dict(color='yongo', a=ends[0][0], b=ends[1][0], depth=DEPTH, ties=[ends[0][1], ends[1][1]],
-                        text=text, shop=shop, sub=WHO, only='autumn'))
+                        text=text, shop=shop, sub=WHO, only='september'))
     return out

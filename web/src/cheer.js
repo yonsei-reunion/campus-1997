@@ -1,5 +1,6 @@
 // 연고전 응원 연습 (the title card's and the settings card's 「응원 연습」): a rhythm game on 대강당's forecourt in
-// October. You stand in the front row of a block of students facing the porch, where a cheerleader leads; signs come
+// September (연고전 was on 26 - 27 September 1997). You stand in the front row of a block of students facing the
+// porch, where a cheerleader leads; signs come
 // down four lanes (박수, 만세, 어깨동무 and 뛰기) and are pressed on the beat. The block and the leader do every sign on
 // the beat themselves, so the one standing still is you.
 //  - the music (cheersong.js): the 아카라카 chant, shouted by voices made here (a buzz through each vowel's formants,
@@ -239,7 +240,7 @@ export class Cheer {
     if (!el) {
       el = this.pickEl = document.createElement('div');
       el.id = 'cheerpick';
-      el.innerHTML = '<div><h2>연고전 응원 연습</h2><p class="lead">10월, 대강당 앞마당. 응원단장을 따라 박자에 맞춰 응원 동작을 해요.</p>'
+      el.innerHTML = '<div><h2>연고전 응원 연습</h2><p class="lead">9월, 대강당 앞마당. 응원단장을 따라 박자에 맞춰 응원 동작을 해요.</p>'
         + '<ul class="charts"></ul><p class="how"></p><button type="button" class="close">닫기</button></div>';
       document.body.appendChild(el);
       el.querySelector('.close').addEventListener('click', () => this.closePicker());
@@ -311,7 +312,7 @@ export class Cheer {
     this.halt();
     this.chart = c;
     this.best = records(c.id)[0] || null;
-    if (this.season?.() !== 'autumn') this.setSeason?.('autumn');     // (연고전 is in October: the leaves turn)
+    if (this.season?.() !== 'september') this.setSeason?.('september');     // (연고전: 26 - 27 September 1997, the leaves still green)
     this.onBegin?.(`${c.name} · ${this.touchy() ? '동작이 줄에 닿을 때 아래 버튼을' : '동작이 줄에 닿을 때 ← ↑ → 스페이스를'} 눌러요`);
     if (this.crowd?.hidden) this.crowd.hidden = false;      // (the running game hides it: back to the walk's)
     const pl = this.player, B = this.block;

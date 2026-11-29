@@ -284,12 +284,13 @@
     },
   };
 
-  // ---------------------------------------------------------------- 10월: 연세로와 백양로의 연고전 현수막 위로
+  // ---------------------------------------------------------------- 9월: 연세로와 백양로의 연고전 현수막 위로
+  // (연고전은 1997년 9월 26 ~ 27일, 은행잎이 푸를 때: reference/고증/4.10.9. 장면 이름 autumn 은 그대로 둠)
   // 연세춘추 「제2백양로의 파란물결」(1997.9)의 자리(연세로 y -785 건널목, 눈높이, 망원)에서 시작해 현수막 위로 떠올라
   // 연세로의 여덟 장(tools/yongo97.py)을 넘고, 굴다리와 정문을 지나 백양로의 일곱 장과 은행나무 위로
   seg.autumn = {
     n: 0,
-    season: 'autumn',
+    season: 'september',
     async init(arg) {
       await y.townReady;
       if (y.chunks.allIn) await y.chunks.allIn;
@@ -323,7 +324,7 @@
       const T = this.T;
       show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
       show('c1', 'cap', '<b>연세로의 연고전 현수막</b><span>연세춘추 「제2백양로의 파란물결」(1997년)의 그 자리에서</span>', t, 0.4, T(8.6));
-      show('c2', 'cap', '<b>10월, 단풍</b><span>은행잎이 내려앉는 백양로와 연고전 현수막</span>', t, T(12.2), this.TA - 0.3);
+      show('c2', 'cap', '<b>9월, 연고전</b><span>푸른 은행나무 아래 백양로의 응원 현수막</span>', t, T(12.2), this.TA - 0.3);
     },
   };
 
@@ -730,7 +731,7 @@
       cam: () => ({ x: -16.84, y: 4.96, h: ground(-16.84, 4.96) + 1.6, tx: -60.0, ty: -13.66, th: 44.51, fov: 39.2 }) },
     { key: 'hwal', name: '활천대', photo: '2009년 · 연세춘추', file: 'docs/compare/hwalcheon_photo.jpg', size: [1050, 700], t: 3.4,
       cam: () => ({ x: -74.5, y: -218.83, h: ground(-74.5, -218.83) + 1.6, tx: -81.02, ty: -189.55, th: ground(-81.02, -189.55) + 3.93, fov: 36.1 }) },    // 연세로의 연고전 현수막(tools/yongo97.py): y -785 건널목, 가운데 줄에서 0.9 m 서쪽, 눈높이에서 북쪽으로 망원
-    { key: 'yongo', name: '연세로의 연고전 현수막', note: '「제2백양로의 파란물결」, 신촌 상점들이 건 응원 현수막', photo: '1997년 9월 · 연세춘추', file: 'docs/compare/yongo_banner_photo.jpg', size: [1004, 574], t: 5.5, season: 'autumn',
+    { key: 'yongo', name: '연세로의 연고전 현수막', note: '「제2백양로의 파란물결」, 신촌 상점들이 건 응원 현수막', photo: '1997년 9월 · 연세춘추', file: 'docs/compare/yongo_banner_photo.jpg', size: [1004, 574], t: 5.5, season: 'september',
       cam: () => { const h = ground(-95.35, -785) + 1.6; return { x: -95.35, y: -785, h, tx: -92.14, ty: -685, th: h + 4.52, fov: 9.02 }; } },
   ];
   seg.compare = {

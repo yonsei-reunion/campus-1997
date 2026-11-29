@@ -10,7 +10,7 @@
   <meta property="og:site_name" content="연세대 신촌 캠퍼스 1997" />
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:title" content="1997년의 연세대 신촌 캠퍼스" />
-  <meta property="og:description" content="정문에서 백양로를 따라 중앙도서관, 학생회관, 독수리상, 옛 노천극장까지 3D로 걷는 게임. 벚꽃 · 신록 · 단풍 중 계절을 고르고, 대강당 앞 농구장에서 1분 슛 겨루기도. 설치 없이 폰 · PC 브라우저에서." />
+  <meta property="og:description" content="정문에서 백양로를 따라 중앙도서관, 학생회관, 독수리상, 옛 노천극장까지 3D로 걷는 게임. 벚꽃 · 신록 · 연고전 · 단풍 중 계절을 고르고, 대강당 앞 농구장에서 1분 슛 겨루기도. 설치 없이 폰 · PC 브라우저에서." />
   <meta property="og:image" content="https://yonsei-1997.benelog.net/og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -51,6 +51,7 @@
         <div class="season-pick" role="radiogroup" aria-label="계절">
           <button data-season="spring"><small>4월</small><i> · </i>벚꽃</button>
           <button data-season="summer" class="on"><small>5월</small><i> · </i>신록</button>
+          <button data-season="september"><small>9월</small><i> · </i>연고전</button>
           <button data-season="autumn"><small>10월</small><i> · </i>단풍</button>
         </div>
         <div class="view-pick" role="radiogroup" aria-label="시점" title="1인칭 · 3인칭 시점 (걷는 중에는 V)">
@@ -84,7 +85,7 @@
           <button id="run-start" type="button" disabled title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
           <button id="photo-start" type="button" disabled title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다 (주소: ?game=photo)">이곳은 어디?</button>
           <button id="pager-start" type="button" disabled title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
-          <button id="cheer-start" type="button" disabled title="10월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
+          <button id="cheer-start" type="button" disabled title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
           <button id="class-start" type="button" disabled title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
           <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
         </div>
@@ -104,7 +105,7 @@
           <div><dt>M</dt><dd>캠퍼스 지도</dd></div>
           <div><dt>N</dt><dd>쪽지 남기기</dd></div>
           <div><dt>B</dt><dd>캠퍼스 위로 날아가기</dd></div>
-          <div><dt>F · 1 2 3</dt><dd>필름 · 계절</dd></div>
+          <div><dt>F · 1 2 3 4</dt><dd>필름 · 계절</dd></div>
           <div><dt>C</dt><dd>구름 그림자 끄기</dd></div>
           <div><dt>Esc</dt><dd>메뉴 · 일시정지</dd></div>
         </dl>
@@ -210,7 +211,7 @@
             <button id="photo-quit" type="button" class="quit" hidden>사진 찾기 그만하기</button>
             <button id="pager-go" type="button" title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
             <button id="pager-quit" type="button" class="quit" hidden>삐삐 호출 그만하기</button>
-            <button id="cheer-go" type="button" title="10월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
+            <button id="cheer-go" type="button" title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
             <button id="cheer-quit" type="button" class="quit" hidden>응원 연습 그만하기</button>
             <button id="class-go" type="button" title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
             <button id="class-quit" type="button" class="quit" hidden>강의실 찾기 그만하기</button>
@@ -232,6 +233,7 @@
           <div class="season-pick">
             <button data-season="spring">4월 · 벚꽃</button>
             <button data-season="summer">5월 · 신록</button>
+            <button data-season="september">9월 · 연고전</button>
             <button data-season="autumn">10월 · 단풍</button>
           </div>
           <h3>화면 · 소리</h3>

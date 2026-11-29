@@ -264,8 +264,16 @@ function tiled(url, tile, srgb) {
 export const SEASONS = {
   spring: { short: '4월 · 벚꽃', grass: [0.17, 0.25, 0.075], date: "'97 4 15" },
   summer: { short: '5월 · 신록', grass: [0.13, 0.22, 0.06], date: "'97 5 21" },
+  // 연고전 (26 - 27 September 1997: 연세춘추 「지난 27일 … 축구경기에서 2-1」) came a month before the leaves turned
+  // (Seoul's 북한산: first colour about 13 October, the peak in the last days of the month; 1997 ran 4 - 5 days late):
+  // the cheer banners hang under green trees (reference/1997_제2백양로_연고전현수막.jpg), reference/고증/4.10.9
+  september: { short: '9월 · 연고전', grass: [0.15, 0.215, 0.062], date: "'97 9 25" },
   autumn: { short: '10월 · 단풍', grass: [0.21, 0.2, 0.08], date: "'97 10 28" },
 };
+// the months in the year's order (the pickers, the keys 1 - 4, the tour's 계절 button)
+export const SEASON_ORDER = ['spring', 'summer', 'september', 'autumn'];
+// late September's broadleaves: May's leaf, grown darker and duller over the summer (the 1997 photo of 연세로)
+const _late = new THREE.Color(0.8, 0.87, 0.68);
 for (const s of Object.values(SEASONS)) s.label = `1997년 ${s.short}`;
 
 // species -> available seasonal atlas suffixes
@@ -987,6 +995,7 @@ export class MaterialLibrary {
         if (m.normalMap) m.normalMap = loadTex(h.normal, { srgb: false });
       } else m.map = loadTex(leafUrl(m.userData.species, season, m.userData.young), { repeat: m.userData.opaque });
       m.color.setRGB(...(season === 'autumn' ? m.userData.tintAutumn : m.userData.tint));
+      if (season === 'september' && LEAF_VARIANTS[m.userData.species]?.includes('autumn')) m.color.multiply(_late);
       m.needsUpdate = true;
     }
   }

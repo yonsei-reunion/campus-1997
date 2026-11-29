@@ -230,6 +230,7 @@ function rope(P, Q, mat) {
 }
 
 // banners can carry per-season texts ({seasons: {autumn: {text, color}}}): group.userData.setSeason swaps them.
+// b.only / b.hide: the season (or seasons) it hangs in / comes down in
 // b.a / b.b: top corners of the east / west end [x, y, z] (campus frame), b.depth: cloth depth, b.ties: where the
 // ropes of the east / west end are tied (a ginkgo trunk or a lamp post)
 export function makeBanners(banners, lib) {
@@ -324,7 +325,7 @@ export function makeBanners(banners, lib) {
   }
   group.userData.setSeason = (season) => {
     for (const c of cloths) {
-      c.g.visible = (!c.b.only || c.b.only === season) && c.b.hide !== season;
+      c.g.visible = (!c.b.only || [c.b.only].flat().includes(season)) && ![c.b.hide].flat().includes(season);
       const spec = { ...c.b, ...(c.b.seasons?.[season] || {}) };
       const key = spec.text + spec.color;
       if (key === c.key) continue;

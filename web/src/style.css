@@ -371,7 +371,8 @@ body.game-shoot #shoot-start { padding: 14px; font-size: 18px; background: var(-
 @media (max-width: 640px) {
   .keys { grid-template-columns: repeat(2, 1fr); }
   /* the title card on a phone: everything up to the tabs on the first screen. The heroes in one row that scrolls
-     sideways (the faded edge says there are more), the months over the seasons so the view fits beside them */
+     sideways (the faded edge says there are more), the four months over their seasons across the row, the view up
+     on their label's line */
   #intro { padding: 10px; }
   #hero-pick { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 4px; margin-bottom: 12px;
     -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
@@ -380,12 +381,15 @@ body.game-shoot #shoot-start { padding: 14px; font-size: 18px; background: var(-
   #hero-pick button { flex: 0 0 50px; scroll-snap-align: start; }
   .lead { font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
   #intro h1 { margin-bottom: 10px; }
-  #intro .when-row { flex-wrap: nowrap; margin-bottom: 12px; }
-  #intro .season-pick { flex-wrap: nowrap; gap: 5px; }
-  #intro .season-pick button { display: flex; flex-direction: column; align-items: center; padding: 3px 12px 4px; border-radius: 12px; font-size: 14px; line-height: 1.2; }
+  #intro .when-row { position: relative; flex-wrap: nowrap; margin-bottom: 12px; }
+  #intro .pick-label:has(+ .when-row) { line-height: 34px; margin: 0 0 6px; }
+  #intro .pick-label:has(+ .when-row) .hint { display: none; }
+  #intro .season-pick { flex: 1; flex-wrap: nowrap; gap: 5px; }
+  #intro .season-pick button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 3px 4px 4px; border-radius: 12px; font-size: 14px; line-height: 1.2;
+    white-space: nowrap; }
   #intro .season-pick small { font-size: 11px; font-weight: 700; opacity: .75; }
   #intro .season-pick i { display: none; }
-  #intro .when-row .view-pick { height: 44px; flex: none; }
+  #intro .when-row .view-pick { position: absolute; right: 0; bottom: calc(100% + 6px); height: 34px; flex: none; }
   #intro .view-pick button { padding: 0 10px; }
   .place-row .pick-label { font-size: 13px; }
   .intro-tabs button { font-size: 16px; padding: 8px 4px 6px; }
