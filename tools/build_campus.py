@@ -10144,6 +10144,8 @@ for x_, y_, h_, s_, w_ in cars97.CHURCH_CARS:          # (창천교회 둘레, #
     c97_new(x_, y_, math.radians(h_), s_, w_)
 for x_, y_, h_, s_, w_ in cars97.LANE_CARS:            # (연세로11길, 고증 4.10.10: after them)
     c97_new(x_, y_, math.radians(h_), s_, w_)
+for x_, y_, h_, s_, w_ in cars97.LIB_W_CARS:           # (중앙도서관 남쪽 차가 선 길, 고증 2.3.4: after them)
+    c97_new(x_, y_, math.radians(h_), s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
 # a car in a hall's footprint is only told)
@@ -10376,6 +10378,15 @@ _ypaint([GONGWON_SITE.buffer(0.5), GW_LOT, GW_ROW, GW_YARD], _yg)    # (공학�
 LIB_BED97_LAWN = lf_rect(-66.5, -17.3, 18.0, 42.1).difference(lf_rect(-52.5, -49.5, 18.0, 42.1)) \
     .difference(LineString(SIDE_W).buffer(SIDE_W_W / 2 + 0.05))
 _ypaint([LIB_BED97_LAWN], _yg)
+# and the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」): the west bed between the
+# car road and the side road (o -14.4 ~ 12.97) and the bed west of the car road (o -45.65 ~ -20.0), s -17.3 ~ -49.5,
+# lawn and planting in the 1996 winter, July 1997 and May 1999 scans; OSM's walk along the side road's west edge (o
+# 9.4 ~ 12, on the bed's edge row) and the east half of its walk west of the beds come up (their entries move onto
+# the scans' paved strips below)
+LIB_W97 = dict(s=(-49.5, -17.3), road=(-20.0, -14.4), wbed=(-14.4, 12.97), vbed=(-45.65, -20.0), vstrip=(-47.0, -45.65))
+LIB_W97_LAWN = unary_union([lf_rect(*LIB_W97['s'], *LIB_W97['wbed']), lf_rect(*LIB_W97['s'], *LIB_W97['vbed'])]) \
+    .difference(LineString(SIDE_W).buffer(SIDE_W_W / 2 + 0.05))
+_ypaint([LIB_W97_LAWN], _yg)
 ENG3_CLEAR, ENG3_BARE, ENG3_PAVED = eng97.s3_paint()
 ENG3_LAWN, ENG3_WALK = eng97.garden()
 _ypaint([ENG3_CLEAR, ENG3_LAWN], _yg)       # (제3공학관 남쪽, 남쪽 동 남동쪽 정원: OSM's later lawn, walks and roads out; eng97)
@@ -10579,21 +10590,37 @@ assert not any(_ht_z.contains(Point(c_[1], c_[2])) for c_ in cars), 'a car at �
 # - the walks round that bed in the 1997 scans (LIB_BED97_LAWN above takes OSM's out; o and s in the library's front
 #   frame, LF): the south road on east of the side road, s -17.3 ~ -11.4 as on its west (LIB_S_BAND97), out to the
 #   outer walk; the outer walk o 42.1 ~ 45.2 (bright edges in 26/16 · 27/17 · 26/15 from s -22 to -46, within 0.3 m)
-#   down to the winter scans' walk along the bed's south end, s -52.5 ~ -49.5.  Late pavers (_gp), so nothing planted
-#   moves; the walks the game reads follow (OSM's in the bed cut back to what lies outside it)
-LIB_BED97 = dict(road=(-17.3, -11.4), outer=(42.1, 45.2), south=(-52.5, -49.5))
+#   down to the winter scans' walk along the bed's south end, s -52.5 ~ -49.5, which runs on west to o -24 past the
+#   west beds.  West of the side road (LIB_W97): its paved strip o 12.97 out to the game's asphalt (the scans' side
+#   road is paved o 13 ~ 21.5, the game's asphalt 1 - 1.3 m east of it), and the 1.4 m strip west of the west-most
+#   bed, o -47.0 ~ -45.65 (the car road between the beds is asphalt, _ga below).  Late pavers (_gp), so nothing planted
+#   moves; the walks the game reads follow (OSM's in the beds cut back to what lies outside them; the two along the
+#   side road and west of the beds onto the scans' strips)
+LIB_BED97 = dict(road=(-17.3, -11.4), outer=(42.1, 45.2), south=(-52.5, -49.5), south_w=-24.0)
 _lb_drive = LineString(SIDE_W).buffer(SIDE_W_W / 2)
 LIB_BED97_WALKS = [lf_rect(*LIB_BED97['road'], 18.0, LIB_BED97['outer'][1]),
                    lf_rect(LIB_BED97['south'][0], LIB_BED97['road'][0], *LIB_BED97['outer']),
-                   lf_rect(*LIB_BED97['south'], 18.0, LIB_BED97['outer'][1])]
+                   lf_rect(*LIB_BED97['south'], LIB_BED97['south_w'], LIB_BED97['outer'][1]),
+                   lf_rect(*LIB_W97['s'], LIB_W97['wbed'][1], 17.0),
+                   lf_rect(*LIB_W97['s'], *LIB_W97['vstrip'])]
 _ypaint([w_.difference(_lb_drive) for w_ in LIB_BED97_WALKS], _gp)
-_lb_cut = LIB_BED97_LAWN.buffer(0.3)
+_lb_lawn = unary_union([LIB_BED97_LAWN, LIB_W97_LAWN])
+_lb_cut = _lb_lawn.buffer(0.3)
+_lb_mv = 0
+for p_ in out['paths']:                        # (OSM's walks along the side road's west edge and west of the beds: onto the
+    if p_['kind'] not in ('footway', 'path', 'pedestrian') or len(p_['pts']) < 2:     # scans' strips, o 14.6 and -46.3)
+        continue
+    for q_ in p_['pts']:
+        s_, o_ = (np.array(q_) - _lf0) @ _lfu, (np.array(q_) - _lf0) @ _lfn
+        if -70.0 < s_ < -12.0 and (abs(o_ - 10.7) < 0.6 or (-46.0 < o_ < -43.0 and s_ > -50.0)):
+            q_[:] = [round(c_, 1) for c_ in LF(s_, 14.6 if o_ > 0 else -46.3)]
+            _lb_mv += 1
 _lb_n = [0, 0]
 for p_ in list(out['paths']):
     if p_['kind'] not in ('footway', 'path', 'steps', 'pedestrian') or len(p_['pts']) < 2:
         continue
     ls_ = LineString(p_['pts'])
-    if ls_.intersection(LIB_BED97_LAWN).length < 0.5:
+    if ls_.intersection(_lb_lawn).length < 0.5:
         continue
     d_ = ls_.difference(_lb_cut)
     pcs_ = [g_ for g_ in getattr(d_, 'geoms', [d_]) if g_.geom_type == 'LineString' and g_.length >= 3.0]
@@ -10606,12 +10633,15 @@ for p_ in list(out['paths']):
 _lb_sr, _lb_ss, _lb_oo = sum(LIB_BED97['road']) / 2, sum(LIB_BED97['south']) / 2, sum(LIB_BED97['outer']) / 2
 for (s0_, o0_), (s1_, o1_), w_ in (((_lb_sr, 19.0), (_lb_sr, _lb_oo), 5.9),          # (19.0: the side road's middle)
                                    ((LIB_BED97['road'][1], _lb_oo), (_lb_ss, _lb_oo), 3.1),
-                                   ((_lb_ss, 19.0), (_lb_ss, _lb_oo), 3.0)):
+                                   ((_lb_ss, LIB_BED97['south_w']), (_lb_ss, _lb_oo), 3.0)):
     out['paths'].append(dict(kind='footway', w=w_, pts=[[round(c_, 1) for c_ in LF(s0_, o0_)], [round(c_, 1) for c_ in LF(s1_, o1_)]]))
+LIB_W97_ROAD = lf_rect(*LIB_W97['s'], *LIB_W97['road'])        # (the car road: its asphalt with the late _ga, below)
+out['paths'].append(dict(kind='service', w=round(LIB_W97['road'][1] - LIB_W97['road'][0], 1),
+                         pts=[[round(c_, 1) for c_ in LF(s_, sum(LIB_W97['road']) / 2)] for s_ in (-14.4, LIB_BED97['south'][0])]))
 _lb_nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not LIB_BED97_LAWN.contains(Point(d_[1], d_[2]))]
-print('도서관 남쪽 가운데 화단 1997: lawn %.0f m2, walks %.0f m2, OSM walks cut back %d - taken out %d, decals off %d' % (
-    LIB_BED97_LAWN.area, unary_union(LIB_BED97_WALKS).difference(_lb_drive).area, _lb_n[0], _lb_n[1], _lb_nd - len(out['decals'])))
+out['decals'] = [d_ for d_ in out['decals'] if not _lb_lawn.contains(Point(d_[1], d_[2]))]
+print('도서관 남쪽 화단 1997: lawn %.0f m2, walks %.0f m2, OSM walks moved points %d, cut back %d - taken out %d, decals off %d' % (
+    _lb_lawn.area, unary_union(LIB_BED97_WALKS).difference(_lb_drive).area, _lb_mv, _lb_n[0], _lb_n[1], _lb_nd - len(out['decals'])))
 assert not any(unary_union(LIB_BED97_WALKS).contains(Point(t_[1], t_[2])) for l_ in (trees, shrubs, props, cars) for t_ in l_), \
     'something stands on the 1997 walks round the library south bed'
 # - 독수리상 서쪽 마당 (reference/고증/4.5.2): four portable hoops of the 대강당 terrace's make on the bare yard in the
@@ -10731,6 +10761,7 @@ _ypaint([Polygon([st_xy(-5.4, -2.2), st_xy(5.4, -2.2), st_xy(5.4, 0.05), st_xy(-
         _ga)                                  # (and on under the flights' first treads, not up the lawn strip between)
 _ypaint([p_.difference(eng97.ng_lawn()) for p_ in ENG_COURT_PAINT], _ga)   # (제1공학관 앞 진입로: the 1997 forecourt round the bed, short of the north garden's south kerb)
 _ypaint(libwest97.paint(), _ga)               # (중앙도서관 서쪽 길 · 자재 마당 · 북쪽 면 앞 띠, 북서쪽 굽은 길)
+_ypaint([LIB_W97_ROAD], _ga)                  # (도서관 남쪽 차가 선 길, LIB_W97: asphalt like the side road; its material not read)
 # 중앙도서관 북쪽 찻길 (tools/libnorth97.py, reference/고증/3.2-3.3 「북쪽 찻길과 그 둘레」): the drive's west end
 # asphalt on to the north flight's foot and the curved road (the game had lawn and today's walks there); the beds'
 # slant walk and the walk along their far side paved on to the 1997 kerb (the beds' lawn with them, LIB97_NORTH above)
@@ -13702,9 +13733,70 @@ LIB_BED97_TREES = [('pine', -66.5, -98.8, round(8.0 / SPECIES_H['pine'], 2), 2.2
 LIB_BED97_TREES += [('maple', -59.8, -100.57, round(4.0 / SPECIES_H['maple'], 2), 3.9),
                     ('cherry', -54.84, -101.77, round(4.5 / SPECIES_H['cherry'], 2), 5.1)]
 out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
+# - the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」, LIB_W97): the same round
+#   clipped shrubs about 3 m apart round all four edges (summer centres where three or more 1997 / 1999 frames read
+#   them, else the 1996 winter's; each row's median width), set off the car road, the walks and the side road's
+#   asphalt like the middle bed's.  The trees by their crowns in the four May 1999 frames (radius +- 0.5 - 1 m) and
+#   evergreen or not by the winter frames; tops and trunks not read (the belt's long winter shadows), so each crown's
+#   radius gives its model's scale: evergreens as pines, the leafless and the undecided as zelkovas (their kinds not
+#   known).  The planting's seven trees in the two beds go to the nearest crowns in their places in the list (one
+#   stood on the car road); the other four at the trees' very end.  The low broad evergreen in the west bed's east
+#   (crown 2.5 m, edges 0.2 - 2.2 m up) as a clipped pine
+LIB_W97_ROWS = dict(
+    WN=(2.4, [(-103.27, -86.54), (-102.35, -85.56), (-100.03, -85.85), (-97.12, -87.33), (-93.76, -88.26), (-91.06, -89.04),
+              (-88.11, -89.68), (-85.23, -90.66), (-82.35, -90.60), (-79.11, -91.73)]),
+    WE=(1.8, [(-85.69, -117.32), (-84.75, -114.23), (-84.15, -111.31), (-83.55, -108.38), (-82.65, -105.70), (-82.47, -102.55),
+              (-80.98, -99.75), (-79.91, -96.69), (-79.54, -93.46)]),
+    WS=(1.9, [(-110.42, -113.18), (-107.44, -114.61), (-105.09, -115.40), (-101.31, -116.11), (-98.40, -116.93),
+              (-95.88, -117.85), (-92.02, -118.95), (-89.80, -119.47), (-86.18, -120.87)]),
+    WW=(2.3, [(-109.80, -110.09), (-108.85, -107.51), (-107.89, -105.02), (-107.41, -101.70), (-106.61, -99.42),
+              (-106.11, -96.45), (-104.79, -93.67), (-104.03, -90.57)]),
+    VN=(2.4, [(-133.01, -76.90), (-131.83, -77.53), (-128.93, -78.37), (-127.42, -79.00), (-125.84, -79.70), (-122.72, -80.59),
+              (-119.78, -81.24), (-116.52, -82.24), (-114.04, -82.73), (-111.74, -83.42)]),
+    VE=(2.0, [(-117.26, -109.04), (-116.49, -105.66), (-115.90, -103.30), (-115.19, -100.25), (-114.27, -97.47),
+              (-113.72, -94.12), (-112.56, -91.44), (-112.17, -88.72)]),
+    VS=(1.5, [(-140.69, -107.06), (-137.81, -105.82), (-133.79, -107.39), (-130.31, -109.06), (-127.16, -109.37),
+              (-124.49, -109.81), (-121.09, -111.06), (-118.04, -111.77)]),
+    VW=(2.0, [(-139.19, -103.65), (-138.06, -101.77), (-136.53, -94.81), (-136.37, -91.81), (-134.30, -85.61)]))
+_lbs_hard += [LIB_W97_ROAD]
+LIB_W97_SHRUBS, _lws_moved = [], []
+for r_, (w_, pts_) in LIB_W97_ROWS.items():
+    for x_, y_ in pts_:
+        x0_, y0_ = x_, y_
+        for h_, r0_ in [(LineString(SIDE_W), SIDE_W_W / 2)] + [(g_, 0.0) for g_ in _lbs_hard[1:]]:
+            p_ = Point(x_, y_)
+            gap_ = r0_ + w_ / 2 + 0.1 - h_.distance(p_)
+            if gap_ > 0:
+                q_ = nearest_points(h_, p_)[0]
+                d_ = np.array([x_ - q_.x, y_ - q_.y]) / max(math.hypot(x_ - q_.x, y_ - q_.y), 1e-6)
+                x_, y_ = x_ + d_[0] * gap_, y_ + d_[1] * gap_
+        if math.hypot(x_ - x0_, y_ - y0_) > 0.01:
+            _lws_moved.append(round(math.hypot(x_ - x0_, y_ - y0_), 2))
+        LIB_W97_SHRUBS.append(['topiary_dome', round(x_, 2), round(y_, 2), round(w_ / 2.2, 2)])
+LIB_W97_SHRUBS.append(['pine_cloud', -85.91, -103.53, 1.0])
+_lw_ev, _lw_dc = lambda r_: ('pine', round(r_ / 4.0, 2)), lambda r_: ('zelkova', round(r_ / 6.0, 2))
+LIB_W97_TREES = dict(                          # crown middle and radius (m): evergreen _lw_ev, leafless / undecided _lw_dc
+    A1=(-100.65, -88.79, _lw_ev(3.7)), A2=(-95.18, -97.88, _lw_ev(3.5)), A4=(-86.28, -92.37, _lw_dc(4.2)),
+    A6=(-90.93, -109.65, _lw_dc(4.0)), B1=(-130.33, -82.54, _lw_dc(5.0)), B1b=(-131.88, -90.40, _lw_dc(4.5)),
+    B2=(-127.62, -94.62, _lw_dc(4.5)), B3=(-133.27, -102.75, _lw_ev(5.0)), B4=(-117.29, -89.17, _lw_ev(3.6)),
+    B5=(-112.49, -85.06, _lw_dc(2.6)), B6=(-117.22, -101.49, _lw_ev(2.4)))
+_lw_place = [((-114.66, -84.42), 'B5'), ((-93.59, -116.93), 'A6'), ((-125.1, -107.23), 'B3'), ((-91.93, -103.33), 'A2'),
+             ((-96.79, -91.34), 'A1'), ((-106.12, -106.7), 'B6'), ((-108.95, -94.9), 'B4')]     # (the planting's: where first put)
+_lw_d = []
+for (x0_, y0_), k_ in _lw_place:
+    t_ = min(out['trees'], key=lambda q_: math.hypot(q_[1] - x0_, q_[2] - y0_))
+    assert math.hypot(t_[1] - x0_, t_[2] - y0_) < 3.0, (k_, t_)
+    x_, y_, (sp_, sc_) = LIB_W97_TREES[k_]
+    _lw_d.append(round(math.hypot(t_[1] - x_, t_[2] - y_), 1))
+    t_[0], t_[1], t_[2], t_[3] = sp_, x_, y_, sc_
+out['trees'] += [[sp_, x_, y_, sc_, round((1.3 + 2.399 * i_) % 6.283, 3)]
+                 for i_, (x_, y_, (sp_, sc_)) in enumerate(LIB_W97_TREES[k_] for k_ in ('A4', 'B1', 'B1b', 'B2'))]
 out['shrubs'] += [s_ + [round((0.7 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_BED97_SHRUBS)]
-assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS), \
-    'a shrub of the library south bed on its walks'
+out['shrubs'] += [s_ + [round((2.1 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_W97_SHRUBS)]
+assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS + LIB_W97_SHRUBS), \
+    'a shrub of the library south beds on their walks'
+print('도서관 남쪽 서쪽 두 화단 1997: shrubs %d (set off: %s m), trees moved in place %s m, new 4' % (
+    len(LIB_W97_SHRUBS), _lws_moved, _lw_d))
 print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
     len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
