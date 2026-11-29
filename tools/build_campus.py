@@ -633,9 +633,15 @@ CROSS += [332.2, 418.5, 507.9]
 # 정문 안: the zebra just inside the gate, from the west sidewalk's end (the side-road mouth starts at s 62) over to the
 # east one, s 61.9 - 63.8 in both July 1997 scans that see it (26/16 · 27/17; 고증 2.4 「정문 안 건널목」), outside photo A
 CROSS.append(62.8)
+# 중앙도서관 남쪽 화단 남쪽 끝 앞: a zebra 4.1 m deep (bars 0.91 m apart, seven or eight across) at s 298.7 - 302.85 in
+# three July 1997 frames (+- 0.1 m) and in the 1996 and 1999 flights, the full-width white lines 4.5 m either side of
+# it (305.24, 296.2) as road.py's stop lines; the bed's south-end walk leads to it (reference/고증/2.3.4 「백양로 쪽
+# 마당」).  The 2008 - 2010 skyview has it moved to 277.3 - 279.4.  Appended the same way, its depth in CROSS_LENS
+CROSS.append(300.8)
+CROSS_LENS = {300.8: 4.1}
 # (the ginkgo rows keep their trees by these: one dropped tree would shift every tree appended after it in the list
 # and change its model in the web; in_gap below)
-CROSS_KEEP_ROWS = (270.9, 332.2, 418.5, 507.9, 381.2, 62.8)
+CROSS_KEEP_ROWS = (270.9, 332.2, 418.5, 507.9, 381.2, 62.8, 300.8)
 # 백주년기념관 앞 (227.4): the opening in both verges is there in 1997 (223.5 - 229.3) and in the roadview, but no
 # stripes in any photo (the roadview has none either): an opening people walk through, kept a crossing for the
 # planting and the decals, painted none (CROSS_PAINT; its verge openings VERGE_BREAKS below)
@@ -4868,6 +4874,10 @@ VERGE_BREAKS.append(list(JUNC_MOUTH))                             # (독수리�
 # 백주년기념관 북쪽 마당 어귀: in the July 1997 aerial photos the east verge stops at 261.5 and starts again at 276.5
 # in all three frames (2.3), where the front terrace's wall ends; the roadview's opening about s 262
 VERGE_BREAKS.append([-1, 261.5, 276.5])
+# 중앙도서관 남쪽 화단 앞 (reference/고증/2.3.4 「백양로 쪽 마당」): both verges open where the bed's south end and the
+# tree belt's car park meet 백양로, the floor paved like the sidewalk (not lawn): west 280.35 - 301.6, east 280.9 -
+# 301.25 in four July 1997 frames (+- 0.15 m); the 2008 / 2010 skyview's round kerb ends 281.2 - 300.4 and 281.3 - 301.8
+VERGE_BREAKS += [[1, 280.35, 301.6], [-1, 280.9, 301.25]]
 
 
 def in_break(s, side, pad=0.0):
@@ -8280,7 +8290,8 @@ out = dict(
     splat=SPLAT,
     tsplat=sinchon_rotary.TSPLAT,
     baekyangro=dict(pts=[[round(x, 2), round(y, 2)] for x, y in bys], profile_s=[round(v, 1) for v in ss[::2]],
-                    profile_h=[round(float(v), 3) for v in prof[::2]], crossings=CROSS_PAINT, cross_len=CROSS_LEN, bump=BUMP97,
+                    profile_h=[round(float(v), 3) for v in prof[::2]], crossings=CROSS_PAINT, cross_len=CROSS_LEN,
+                    cross_lens=[[c_, l_] for c_, l_ in CROSS_LENS.items() if c_ in CROSS_PAINT], bump=BUMP97,
                     gaps=[list(g) for g in GAPS], mouths=[list(MOUTH97)], apron_paint=[], **ROAD),   # (1997: no lane paint, GATE97)
     amphitheater={k: (round(v, 3) if isinstance(v, float) else v) for k, v in AMPH.items()},
     buildings=buildings, trees=trees, shrubs=shrubs, props=props, cars=cars, banners=banners,
@@ -8310,6 +8321,19 @@ GATE_CORNER = (1, 42.6, 47.2)
 GATE_CORNER_PAVE = Polygon([along_raw(s_, o_)[:2] for s_, o_ in ((42.0, E_WALK - 0.2), (GATE_CORNER[2], E_WALK - 0.2),
                                                                  (GATE_CORNER[2], E_WALK + ROAD['strip'] + 1.5), (42.0, E_WALK + ROAD['strip'] + 1.5))])
 out['baekyangro']['strip_breaks'].append(list(GATE_CORNER))
+# 중앙도서관 남쪽 화단 앞 마당 (reference/고증/2.3.4 「백양로 쪽 마당」): the east end of the tree belt's car park, open
+# and bright from the planting strip's line out to the bed's outer walk in the July 1997 frames, cars on it in both
+# 1996 winter flights (s 286.3 - 302.8 along 백양로; its east edge, a thin dark line, off 11.8 in eleven of twelve
+# frames within 0.2 m; west to the outer walk's edge, off 17.65); the 2008 / 2010 skyview's asphalt mouth of the
+# avenue there.  The strip between it and the sidewalk as bright as the sidewalk, no hedge or tree in it (the
+# planting's ginkgo mid-way and its hedge pieces go); the band from the bed's south-end walk to the zebra brighter.
+# Late: the strip open (blender/road.py strip_breaks), asphalt (_ga), pavers (_gp), so nothing else planted moves
+LIB_PLAZA97 = dict(s=(286.3, 302.8), edge=11.8, west=17.65, band=(297.1, 302.8))
+_lpq = lambda s0_, s1_, o0_, o1_: Polygon([along_raw(s_, o_)[:2] for s_, o_ in ((s0_, o0_), (s1_, o0_), (s1_, o1_), (s0_, o1_))])
+LIB_PLAZA97_ASPH = _lpq(*LIB_PLAZA97['s'], LIB_PLAZA97['edge'], LIB_PLAZA97['west'])
+LIB_PLAZA97_PAVE = [_lpq(*LIB_PLAZA97['s'], E_WALK - 0.2, LIB_PLAZA97['edge']),
+                    _lpq(*LIB_PLAZA97['band'], LIB_PLAZA97['edge'] - 0.1, LIB_PLAZA97['west'])]
+out['baekyangro']['strip_breaks'].append([1, *LIB_PLAZA97['s']])
 out['baekyangro']['breaks'] = VERGE_BREAKS + [ENG_VERGE97]     # (the verge's openings besides crossings and gaps, above; 제1공학관 앞: 1997)
 # yellow-and-black bollards on the ramps of the openings, where the 2008 and the 2010 roadview both have them
 # (side, s; 1997 unknown): 백주년기념관 앞 건널목 (the one south of the grate), 학생회관 앞 (two, two, three, two and
@@ -10604,6 +10628,7 @@ LIB_BED97_WALKS = [lf_rect(*LIB_BED97['road'], 18.0, LIB_BED97['outer'][1]),
                    lf_rect(*LIB_W97['s'], LIB_W97['wbed'][1], 17.0),
                    lf_rect(*LIB_W97['s'], *LIB_W97['vstrip'])]
 _ypaint([w_.difference(_lb_drive) for w_ in LIB_BED97_WALKS], _gp)
+_ypaint(LIB_PLAZA97_PAVE, _gp)                 # (화단 앞 마당: the strip's paving and the band to the zebra)
 _lb_lawn = unary_union([LIB_BED97_LAWN, LIB_W97_LAWN])
 _lb_cut = _lb_lawn.buffer(0.3)
 _lb_mv = 0
@@ -10762,6 +10787,7 @@ _ypaint([Polygon([st_xy(-5.4, -2.2), st_xy(5.4, -2.2), st_xy(5.4, 0.05), st_xy(-
 _ypaint([p_.difference(eng97.ng_lawn()) for p_ in ENG_COURT_PAINT], _ga)   # (제1공학관 앞 진입로: the 1997 forecourt round the bed, short of the north garden's south kerb)
 _ypaint(libwest97.paint(), _ga)               # (중앙도서관 서쪽 길 · 자재 마당 · 북쪽 면 앞 띠, 북서쪽 굽은 길)
 _ypaint([LIB_W97_ROAD], _ga)                  # (도서관 남쪽 차가 선 길, LIB_W97: asphalt like the side road; its material not read)
+_ypaint([LIB_PLAZA97_ASPH], _ga)             # (화단 앞 마당: the car park's open end, LIB_PLAZA97)
 # 중앙도서관 북쪽 찻길 (tools/libnorth97.py, reference/고증/3.2-3.3 「북쪽 찻길과 그 둘레」): the drive's west end
 # asphalt on to the north flight's foot and the curved road (the game had lawn and today's walks there); the beds'
 # slant walk and the walk along their far side paved on to the 1997 kerb (the beds' lawn with them, LIB97_NORTH above)
@@ -13690,7 +13716,8 @@ out['trees'] += [list(t_) for t_ in CHURCH_TREES97]
 #   within 0.03 - 0.36 m; each row's median width (E 2.1, W 1.9, N 2.2, S 1.6 m) as clipped domes.  The west row stands
 #   where the game's side road (1 - 1.3 m east of the scans') has its asphalt: set off east to clear it
 # - the evergreen north-north-west of the disc (winter crown dark, trunk from its shadow line in two frames, +- 0.6 m),
-#   top 7.5 - 8.5 m over the ground: a pine
+#   top 7.5 - 8.5 m over the ground, crown radius 2.5 - 2.8 m: a tall conical juniper in the April 2009 photographs
+#   (2.3.4), as a clipped cone at that height
 # - the two crowns over the disc's west half are low planting, not trees (26/16 x 26/15 put their edges 1.8 - 2.8 m
 #   up): the north-west one leafless in winter, top 4 - 5 m (a small broadleaf); the south-west one's evergreen core
 #   about 4 m across (a clipped egg, set out of the disc's steps); the evergreen clump inside the south-east corner,
@@ -13724,13 +13751,15 @@ _lbe = _lbc + (np.array([-68.9, -116.3]) - _lbc) / np.linalg.norm(np.array([-68.
 LIB_BED97_SHRUBS += [['topiary_egg', round(float(_lbe[0]), 2), round(float(_lbe[1]), 2), 1.2]] + \
     [['topiary_egg', round(-60.8 + 1.3 * math.cos(a_), 2), round(-123.1 + 1.3 * math.sin(a_), 2), 0.95]
      for a_ in np.radians([90.0, 210.0, 330.0])]
-LIB_BED97_TREES = [('pine', -66.5, -98.8, round(8.0 / SPECIES_H['pine'], 2), 2.2),
-                   ('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 0.6)]
+LIB_BED97_SHRUBS.append(['topiary_cone', -66.5, -98.8, round(8.0 / 2.48, 2)])
+LIB_BED97_TREES = [('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 0.6)]
 # - the two leafless-in-winter small trees inside the bed's north-east: trunks where the 1996 winter frames' trunk
 #   shadows (turning with the sun between the two days) end, crowns' edges by frame pairs of 1997 and 1999.  a: leaves
 #   down to 0.3 - 1 m, top 3.5 - 4.5 m, crown radius 1.8 - 2.0 m (a maple's proportions); b: a bare trunk over 1.5 m,
-#   widest about 3 m up, top over 3.3 m (4 - 5 m), radius 2.6 - 2.8 m (a cherry's).  Their kinds are not known
-LIB_BED97_TREES += [('maple', -59.8, -100.57, round(4.0 / SPECIES_H['maple'], 2), 3.9),
+#   widest about 3 m up, top over 3.3 m (4 - 5 m), radius 2.6 - 2.8 m (a cherry's).  a is likely 「미친나무」, the
+#   double-flowered peach by the tower (white, pink and red in one crown in the April 2009 photographs, about 4.3 m;
+#   no camera fitted): a cherry's form; b's kind is not known
+LIB_BED97_TREES += [('cherry', -59.8, -100.57, round(4.0 / SPECIES_H['cherry'], 2), 3.9),
                     ('cherry', -54.84, -101.77, round(4.5 / SPECIES_H['cherry'], 2), 5.1)]
 out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
 # - the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」, LIB_W97): the same round
@@ -13797,6 +13826,16 @@ assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)
     'a shrub of the library south beds on their walks'
 print('도서관 남쪽 서쪽 두 화단 1997: shrubs %d (set off: %s m), trees moved in place %s m, new 4' % (
     len(LIB_W97_SHRUBS), _lws_moved, _lw_d))
+# (화단 앞 마당, LIB_PLAZA97: the strip's hedge pieces off it; the planting's ginkgo mid-way, which no 1997 frame has,
+# swapped out for the trees' last, as DROP_TREES)
+_lpz = unary_union([LIB_PLAZA97_ASPH] + LIB_PLAZA97_PAVE).buffer(0.3)
+_lp_n = len(out['shrubs'])
+out['shrubs'] = [s_ for s_ in out['shrubs'] if not _lpz.contains(Point(s_[1], s_[2]))]
+_lpt = [i_ for i_, t_ in enumerate(out['trees']) if math.hypot(t_[1] + 50.17, t_[2] + 140.69) < 0.5]     # (s 293.9; the one
+assert len(_lpt) == 1 and out['trees'][_lpt[0]][0] == 'ginkgo', [out['trees'][i_] for i_ in _lpt]   # by 302.5 had a 1997 crown)
+out['trees'][_lpt[0]] = out['trees'][-1]
+out['trees'].pop()
+print('화단 앞 마당 1997: shrubs off %d, ginkgo dropped 1' % (_lp_n - len(out['shrubs'])))
 print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
     len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
