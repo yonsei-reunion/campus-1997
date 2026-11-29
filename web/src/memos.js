@@ -16,7 +16,8 @@ import './memos.css';
 const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
 const NAME_KEY = 'y97-memo-name';
-const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 60;    // SHOW: the newest notes read at first (the ones put up on the campus), the list's 「더보기」 past them this many more
+const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 60;    // SHOW: the newest notes read at first (the title card's list), the list's 「더보기」 past them this many more
+const CAMPUS = 1000;               // the newest this many read once the walker is in, and put up on the campus (no more)
 const PAGE = 30;                   // the list shows this many at first, 「더보기」 this many more each time
 const SIZE = 0.4;                  // m: the paper's side (a real one is 7.6 cm: unseen past a few steps)
 const STAKE = 1.3;                 // m: the paper's top edge over the ground on a stake
@@ -162,6 +163,8 @@ export class Memos {
     for (const o of this.notes.values()) this._mesh(o);
     this._changed();                 // (the list's 「가기」 come on, and the card's)
     this._goState();
+    // the campus's share: the newest CAMPUS (the first read was the title card's few)
+    if (this.limit < CAMPUS) { this.limit = CAMPUS; (async () => { if (this._loading) await this._loading; this.load(); })(); }
   }
   get attached() { return !!this.scene; }
 
@@ -216,6 +219,8 @@ export class Memos {
     const keep = new Set(list.map((n) => n.id));
     for (const [id, o] of this.notes) if (!keep.has(id) && !o.pending && !o.extra) this._blow(id);
     for (const n of list) if (!this.notes.has(n.id)) this._put(n);
+    // past the newest CAMPUS (the list's 「더보기」 read further): in the list only, not on the campus
+    this.list.forEach((n, i) => { const o = this.notes.get(n.id); o.off = i >= CAMPUS && !o.pending && !o.extra; });
   }
   get list() { return [...this.notes.values()].map((o) => o.n).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)); }
   _changed() { for (const f of this.listeners) f(); }
@@ -304,9 +309,9 @@ export class Memos {
     for (const o of this.notes.values()) {
       if (check) {
         const d = o.root.position.distanceTo(cam);
-        o.root.visible = d < SEEN;
-        this._texture(o, d < TEXTURED);
-        o.close = d < 40;
+        o.root.visible = !o.off && d < SEEN;
+        this._texture(o, !o.off && d < TEXTURED);
+        o.close = !o.off && d < 40;
       }
       if (!o.close) continue;
       const gust = 0.55 + 0.45 * Math.sin(t * 0.43 + o.ph * 1.7);
@@ -332,6 +337,7 @@ export class Memos {
   nearest(x, y, h) {
     let best = null, bd = NEAR;
     for (const o of this.notes.values()) {
+      if (o.off) continue;
       const n = o.n, d = Math.hypot(n.x - x, n.y - y);
       if (d < bd && Math.abs(n.z - 1.5 - h) < 2.5) { bd = d; best = n; }
     }
@@ -542,7 +548,7 @@ export class Memos {
       <p class="memo-wind small">🍃 바람에 날려 언제든 없어질 수 있는 쪽지예요</p>
       <div class="memo-row"><button type="button" class="go">그곳으로 가기</button><button type="button" class="ghost del">떼어 내기</button><button type="button" class="close">닫기</button></div>`;
     c.querySelector('.close').addEventListener('click', () => this._close(root));
-    c.querySelector('.go').addEventListener('click', () => { const n = this._reading; if (!n) return; this.closeAll(); this.onGo(n); });
+    c.querySelector('.go').addEventListener('click', () => { const n = this._reading; if (!n) return; this.closeAll(); this._go(n); });
     c.querySelector('.del').addEventListener('click', () => this._remove());
     copyButton(c.querySelector('.memo-copy'), () => noteUrl(this._reading?.id ?? ''), COPY_FAIL);
     c.querySelector('.prev').addEventListener('click', () => this.step(-1));
@@ -714,6 +720,12 @@ export class Memos {
     if (!n.id.startsWith('tmp-')) nav.open(NOTE, nav.urlWith('memo', n.id), () => this._drop(c));
     this.onOpen();
   }
+  // walk to a note: one past the campus's newest CAMPUS goes up too (and stays, as one an address asked for)
+  _go(n) {
+    const o = this.notes.get(n.id);
+    if (o?.off) { o.off = false; o.extra = true; this._near = -1; }
+    this.onGo(n);
+  }
   // 「그곳으로 가기」: once the campus is in (the title card's list opens before)
   _goState() {
     const go = this.readEl.querySelector('.go');
@@ -784,7 +796,7 @@ export class Memos {
       go.type = 'button';
       go.title = this.attached ? '쪽지가 붙은 곳으로 가기' : '캠퍼스를 다 불러오면 갈 수 있어요';
       go.disabled = !this.attached;
-      go.addEventListener('click', () => { this.closeAll(); this.onGo(n); });
+      go.addEventListener('click', () => { this.closeAll(); this._go(n); });
       li.append(b, go);
       ul.appendChild(li);
     }
