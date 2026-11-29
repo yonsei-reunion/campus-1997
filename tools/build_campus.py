@@ -5983,29 +5983,30 @@ BANNERS = [
      dict(text='’97 학술제 안내  —  학과별 발표회 및 초청강연', hide=['september', 'autumn']), 'white'),
     (banner_from_photo((955, 610), (1063, 610), (955, 620), (1063, 620), 5.7),
      dict(text='신입생 환영 학과 설명회  —  연세대학교 총학생회', marks=['경', '축'], hide=['september', 'autumn']), 'white'),
-    # 연고전 응원 현수막: 신촌 상점들이 걸어 준 푸른 현수막이 줄지어 걸리는 건 연고제(1997년 9월 26 ~ 27일) 무렵뿐이다.
-    # 게임의 9월(은행잎이 푸름)에만 걸고, 단풍이 든 10월에는 내린다(reference/고증/4.10.9 「연고전과 단풍의 때」).
-    # 글귀는 reference/1997_제2백양로_파란물결_연고전현수막_연세춘추.jpg 에서 읽은 것.
-    (160, dict(text='연고전이 그대를 기다린다  —  주색가무를 갖춘자여!', sub='다복주점 · 연세대학교 응원단', only='september'), 'blue'),
-    (175, dict(text='그 이름 찬란히 빛나라. 연세여!', sub='YESSS · 연세대학교 응원단', only='september'), 'blue'),
-    (190, dict(text='독수리여! 본질을 꿰뚫는 이성으로', sub='복성각 · 연세대학교 응원단', only='september'), 'blue'),
-    (205, dict(text='ENJOY! THIS IS BEAUTIFUL!', sub='SLAMMERS 337-8169 · 연세대학교 응원단', only='september'), 'blue'),
-    (220, dict(text='연고전, 연세의 승리를 위한 푸른 함성', sub='연세대학교 응원단', only='september'), 'blue'),
-    (235, dict(text='연고전이 열리는 날, 신촌이 푸르다', sub='신촌 상점가 · 연세대학교 응원단', only='september'), 'blue'),
-    (250, dict(text='거친파도 헤치고 나가자. 연세!', sub='먹쇠식당 · 연세대학교 응원단', only='september'), 'blue'),
+    # 연고전 현수막: 연고제(1997년 9월 26 ~ 27일) 무렵, 게임의 9월(은행잎이 푸름)에만 건다(reference/고증/4.10.9
+    # 「연고전과 단풍의 때」). 신촌 상점들의 구호 현수막(연세춘추 「제2백양로의 파란물결」의 여덟 장)은 연세로에만 걸고
+    # (tools/yongo97.py), 여기 백양로에는 그 구호를 되풀이하지 않는다: 1997년의 캠퍼스 안 사진은 찾지 못했고, 사진의
+    # 여덟 장은 구호도 가게도 모두 달랐다(reference/고증/2.4-2.7 2.5 「연고전 현수막」). 캠퍼스 안의 글은 1997년 기록에
+    # 남은 말만: 응원제 깃발 「필승! 정기연고전」(1997_연고전_응원제.jpg), 경기장의 응원단 현수막 「비상하라! 연…」
+    # (1997_연고전_승리.jpg, 끝은 잘림), 연세춘추 사진 설명 「이년만에 오는 연고제」, 응원 구호 「필승! 전승! 압승!」.
+    (160, dict(text='필승! 정기연고전', sub='연세대학교 응원단', only='september'), 'blue'),
+    (190, dict(text='비상하라! 연세', sub='연세대학교 응원단', only='september'), 'blue'),
+    (220, dict(text='이 년 만에 오는 ’97 정기 연고제', sub='총학생회', only='september'), 'blue'),
+    (250, dict(text='필승! 전승! 압승!', sub='연세대학교 응원단', only='september'), 'blue'),
+    # 9월의 다른 석 장: 길놀이 · 개막제(백양로)와 응원 연습(대강당)은 연세춘추 1998.9.14 · 9.21 의 이듬해 일정에서,
+    # 다섯 종목은 1997년 전적에서
     (310, dict(text='’97 대동제  ·  5월, 백양로에서 만나요',
-               seasons=dict(september=dict(text='이 년 만에 오는 연고제  ·  푸른 옷을 입고 모입시다', color='blue'),
+               seasons=dict(september=dict(text='연고제 맞이 길놀이  ·  개막제  —  총학생회', color='blue'),
                             autumn=dict(text='’97 가을 학술제  ·  학과별 발표회와 초청강연', color='white'))), 'yellow'),
     (390, dict(text='신입생 여러분 환영합니다  —  총학생회',
-               seasons=dict(september=dict(text='’97 정기 연고전 응원 오리엔테이션  —  연세대학교 응원단', color='blue'),
+               seasons=dict(september=dict(text='’97 정기 연고전 응원 연습  ·  대강당  —  연세대학교 응원단', color='blue'),
                             autumn=dict(text='2학기 중간고사  ·  중앙도서관 열람실 24시간 개방  —  총학생회'))), 'white'),
     # 연고전 is in September (26 - 27, 1997): in spring the 4·19 marathon (reference/1997_마라톤대회.jpg: the anthology says 19 April,
     # but it is the photo of 연세춘추 1997.5.5, run on 18 April from 학생회관), in May the 대동제 shows, in September the
-    # games to come (the flag of reference/1997_연고전_응원제.jpg: 「필승 정기연고전」), in late October the victory
-    # (reference/1997_연고전_승리.jpg: 3승 1무 1패)
+    # five games to come, in late October the victory (reference/1997_연고전_승리.jpg: 3승 1무 1패)
     (460, dict(text='’97 4·19 마라톤대회  —  4월 18일 학생회관 앞 출발',
                seasons=dict(summer=dict(text='’97 대동제 축하공연  ·  노천극장', color='yellow'),
-                            september=dict(text='필승 ’97 정기 연고전  ·  이 년 만의 푸른 함성'),
+                            september=dict(text='’97 정기 연고전  ·  야구 · 농구 · 아이스하키 · 럭비 · 축구'),
                             autumn=dict(text='’97 정기 연고전 3승 1무 1패 압승!  고마워요 연세인'))), 'blue'),
 ]
 # what a banner rope can be tied to: the trees beside the road only (the ginkgo rows, and where the west row has not
