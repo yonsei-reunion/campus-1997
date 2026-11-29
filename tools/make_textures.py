@@ -1347,13 +1347,30 @@ def yro_signs():
             d.text((x0 + CW / 2 - w / 2, yy), top, font=f, fill=fg)
             yy += 36
         chars = list(txt)
+        xa, xb = x0, x0 + CW
+        if txt == '이발관':
+            # 52106 (1600 px): no shop's name on it, only 「이발관」 in gold on navy between two silver bars, a band of
+            # slanting pale stripes (the barber's mark) over the word
+            bar = 13
+            cell = Image.new('RGB', (CW, CH), bg)                    # (drawn apart: the stripes are cut at its edges)
+            dc = ImageDraw.Draw(cell)
+            for k in range(-2, 6):                                   # (four stripes across, leaning to the right)
+                xs = bar + k * 16
+                dc.polygon([(xs, 62), (xs + 8, 62), (xs + 30, 16), (xs + 22, 16)], fill=(222, 226, 232))
+            for xs in (0, CW - bar):
+                dc.rectangle([xs, 0, xs + bar - 1, CH - 1], fill=(206, 208, 212))
+                dc.line([(xs + bar // 2, 0), (xs + bar // 2, CH - 1)], fill=(236, 238, 240), width=3)
+            dc.rectangle([0, 0, CW - 1, 9], fill=(214, 216, 220))
+            img.paste(cell, (x0, y0))
+            xa, xb = x0 + bar, x0 + CW - bar
+            yy = y0 + 74
         room = y0 + CH - 18 - yy
         step = min(104, room / len(chars))
-        f = fnt(int(min(CW - 14, step * 0.92)))
+        f = fnt(int(min(xb - xa - 14, step * 0.92)))
         yy += (room - step * len(chars)) / 2                         # (short words in the middle of the board)
         for k, ch in enumerate(chars):
             w = d.textlength(ch, font=f)
-            d.text((x0 + CW / 2 - w / 2, yy + step * (k + 0.5)), ch, font=f, fill=fg, anchor='lm')
+            d.text(((xa + xb) / 2 - w / 2, yy + step * (k + 0.5)), ch, font=f, fill=fg, anchor='lm')
     # the banner: white cloth, the festival in blue, the show in green, when and where in red
     ban = Image.new('RGB', (1024, 88), (244, 244, 238))
     d, y0 = ImageDraw.Draw(ban), 0
