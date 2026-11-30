@@ -312,15 +312,20 @@ export class Grass {
     const up = camPos.y - surface(this.hf, camPos.x, -camPos.z);
     this.mesh.visible = this.enabled && !!this.share && up < R * 0.8;
     if (!this.mesh.visible) return;
-    if (!this.lit) {
-      const c = calibrate(this.renderer, this.scene, 0.98);     // (the lawn's roughness, terrain.js)
-      if (c) { u.uAmb.value.copy(c.amb); u.uSun.value.copy(c.sun); }
-      this.lit = true;
-    }
+    if (!this.lit) this.calibrate();
     const dx = camPos.x - this.last.x, dz = camPos.z - this.last.z;
     if (dx * dx + dz * dz < MOVE * MOVE) return;
     this.last.copy(camPos);
     this._refill(camPos.x, camPos.z);
+  }
+
+  // measured once, against the scene's lights as they are (main.js: on the loading screen, where its link and read-back
+  // do not hold the first frame; the lights do not change after it)
+  calibrate() {
+    const u = this.uniforms;
+    const c = calibrate(this.renderer, this.scene, 0.98);     // (the lawn's roughness, terrain.js)
+    if (c) { u.uAmb.value.copy(c.amb); u.uSun.value.copy(c.sun); }
+    this.lit = true;
   }
 
   _patch(sh) {

@@ -1,4 +1,6 @@
 // Keeping the browser answering while the loading screen does its heaviest work, and saying so when the GPU is lost.
+import * as THREE from 'three';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { $ } from './util.js';
 
 // A turn for the browser between two long steps: it paints the bar, takes a key, draws its own window. Not a timer:
@@ -17,13 +19,15 @@ export const breathe = () => globalThis.scheduler?.yield ? globalThis.scheduler.
 // getUniforms: the link status, the logs, the uniforms), then breathes. One mesh per material and kind of mesh: the
 // rare program it misses (a variant by the object) is linked in the first frame as before. `onSlice(f)`: the share
 // of the meshes done since the last call. `root` is drawn in `scene` (its lights and fog: the programs it will ask for).
-export async function compileInSlices(renderer, root, camera, target, onSlice, { budget = 40, scene = root } = {}) {
+// `casts(o)`: the mesh is drawn into the sun's shadow map as well (its depth program too, depthMaterial below).
+export async function compileInSlices(renderer, root, camera, target, onSlice, { budget = 40, scene = root, casts = null } = {}) {
   const objs = [], seen = new Set();
   root.traverse((o) => {
     if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
     const g = o.geometry, mats = Array.isArray(o.material) ? o.material : [o.material];
     const kind = `${+!!o.isInstancedMesh}${+!!o.instanceColor}${+!!o.isSkinnedMesh}${+!!o.isBatchedMesh}${+!!o.receiveShadow}` +
-      `|${g ? Object.keys(g.attributes).join() : ''}|${g?.morphAttributes?.position?.length || 0}`;
+      `|${g ? Object.keys(g.attributes).join() : ''}|${g?.morphAttributes?.position?.length || 0}` +
+      (casts?.(o) ? `|${o.customDepthMaterial?.uuid ?? 'd'}` : '');
     let fresh = false;
     for (const m of mats) { const k = m.uuid + kind; if (!seen.has(k)) { seen.add(k); fresh = true; } }
     if (fresh) objs.push(o);
@@ -35,11 +39,26 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
   const lit = Object.create(scene);
   lit.traverseVisible = (f) => { for (const l of lights) f(l); };
   const linked = new Set(renderer.info.programs);
+  // (the shadow pass keys its programs with the lights of the scene's own render state, set up by the frame that
+  // draws it after the pass: in the first frame still empty, unless a compile of the scene has set it up)
+  if (casts) renderer.compile(new THREE.Object3D(), camera, scene);
+  // (... and draws without the scene's fog: three's empty scene)
+  const bare = Object.create(lit);
+  bare.fog = null;
+  const depths = new Map();
   let t = performance.now(), done = 0;
   for (let i = 0; i < objs.length; i++) {
+    const o = objs[i];
     const prev = renderer.getRenderTarget();   // (the game's frames may draw between two slices)
     renderer.setRenderTarget(target);
-    renderer.compile(objs[i], camera, lit);
+    renderer.compile(o, camera, lit);
+    if (casts?.(o)) {
+      const d = Object.create(o);              // (the mesh as the shadow pass draws it: its own depth material)
+      d.children = [];
+      d.visible = true;
+      d.material = Array.isArray(o.material) ? o.material.map((m) => depthMaterial(o, m, depths)) : depthMaterial(o, o.material, depths);
+      renderer.compile(d, camera, bare);
+    }
     renderer.setRenderTarget(prev);
     for (const p of renderer.info.programs) if (!linked.has(p)) { linked.add(p); p.getUniforms(); }
     if (performance.now() - t > budget) {
@@ -50,6 +69,68 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
     }
   }
   onSlice?.((objs.length - done) / objs.length);
+}
+
+// The material three's shadow pass draws a mesh with (WebGLShadowMap getDepthMaterial, three r170), for its program:
+// the mesh's own depth material, or a packed-depth one with the material's map when it cuts out (alphaTest), drawn
+// from the side facing away from the light. A program is found by its key, so a stand-in with the same settings
+// links the one the pass will use. `cache`: the stand-ins made so far, by material (kept: disposed, they would take
+// their programs with them before the first frame came to them).
+const DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+const AWAY = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+function depthMaterial(o, m, cache) {
+  let r = o.customDepthMaterial;
+  if (!r) {
+    r = cache.get(m);
+    if (!r) cache.set(m, r = DEPTH.clone());
+  }
+  r.side = m.shadowSide ?? AWAY[m.side];
+  for (const k of ['visible', 'wireframe', 'alphaMap', 'alphaTest', 'map', 'clipShadows', 'clippingPlanes', 'clipIntersection',
+    'displacementMap', 'displacementScale', 'displacementBias']) r[k] = m[k];
+  return r;
+}
+
+// The full-screen passes' shader programs (post.js: N8AO's, the TAA's, the eye's, the bloom's, the film's), linked a
+// few at a time as compileInSlices does: the first frame's links after the scene's, 70 ms of the 0.4 s it held the
+// browser (N8AO's AO alone 50 ms). Their materials are found in the passes' own fields and those of their quads; a
+// quad draws as a scene of its own (no lights, no fog) into a render target. three's OutputPass sets its defines
+// when it draws (from the renderer's tone mapping and colour space): drawn once into the target instead.
+export async function compilePasses(renderer, passes, target, { budget = 40 } = {}) {
+  const mats = new Set(), seen = new Set();
+  const walk = (v, depth) => {
+    if (!v || typeof v !== 'object' || seen.has(v)) return;
+    seen.add(v);
+    if (v.isMaterial) { if (v.isShaderMaterial) mats.add(v); return; }
+    if (v.isMesh) { walk(v.material, depth); return; }
+    if (v.isObject3D || v.isTexture || v.isRenderTarget || v.isBufferGeometry || v.isWebGLRenderer || depth > 2) return;
+    for (const k of Object.keys(v)) walk(v[k], depth + 1);
+  };
+  const prev = renderer.getRenderTarget();
+  for (const p of passes) {
+    if (!p.enabled) continue;
+    if (!(p instanceof OutputPass)) { walk(p, 0); continue; }
+    const screen = p.renderToScreen;            // (the composer sets it before each pass it draws)
+    p.renderToScreen = false;
+    p.render(renderer, target, { texture: null });
+    p.renderToScreen = screen;
+    renderer.setRenderTarget(prev);
+  }
+  const quad = new THREE.Mesh(new THREE.BufferGeometry());
+  quad.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+  quad.frustumCulled = false;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const linked = new Set(renderer.info.programs);
+  let t = performance.now();
+  for (const m of mats) {
+    quad.material = m;
+    const prev = renderer.getRenderTarget();   // (the game's frames may draw between two slices)
+    renderer.setRenderTarget(target);
+    renderer.compile(quad, cam);
+    renderer.setRenderTarget(prev);
+    for (const p of renderer.info.programs) if (!linked.has(p)) { linked.add(p); p.getUniforms(); }
+    if (performance.now() - t > budget) { await breathe(); t = performance.now(); }
+  }
+  quad.geometry.dispose();
 }
 
 // The WebGL context lost (the GPU process reset: a driver's watchdog, out of video memory; phones' shadow pass did it,

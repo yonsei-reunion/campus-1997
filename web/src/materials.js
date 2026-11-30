@@ -685,6 +685,16 @@ const BAKE_AO = /* glsl */`
   #endif
 }`;
 
+// the first entry of a copy's stack: the original's edits, looked up at compile time, without those the copy has made
+// itself (applied once, from its own entry). Its key leaves them out too: one the original takes after the copy has
+// (main.js's baked sun shadow on both) would otherwise key the same program twice, 'atmos|bake|sun1' compiled before
+// and 'atmos|sun1|bake|sun1' after, and link it twice
+function replay(m, v) {
+  const mine = () => PATCHES.get(v).slice(1).map((p) => p.key);
+  const theirs = () => { const own = mine(); return (PATCHES.get(m) || []).filter((p) => !own.includes(p.key)); };
+  return { get key() { return theirs().map((p) => p.key).join('|'); }, edit: (sh) => { for (const p of theirs()) p.edit(sh); } };
+}
+
 // a copy of a library material for meshes with the baked attribute (white where one has none), with the original's
 // shader edits looked up at compile time first: also those made later (the season's, the baked sun shadow's)
 function bakedCopy(m) {
@@ -693,9 +703,7 @@ function bakedCopy(m) {
   v.defaultAttributeValues = { bake: [1, 1, 1, 1] };
   // (one the copy was given itself as well, by whichever came first - the baked sun shadow's, from main.js - is not
   // replayed from the original)
-  const mine = () => PATCHES.get(v).slice(1).map((p) => p.key);
-  PATCHES.set(v, [{ get key() { return (PATCHES.get(m) || []).map((p) => p.key).join('|'); },
-    edit: (sh) => { const own = mine(); for (const p of PATCHES.get(m) || []) if (!own.includes(p.key)) p.edit(sh); } }]);
+  PATCHES.set(v, [replay(m, v)]);
   if (!PATCHES.has(m)) PATCHES.set(m, []);
   return v;
 }
@@ -704,9 +712,7 @@ function bakedCopy(m) {
 // compile time as bakedCopy's are (impostors.js: the forest's near trees)
 export function derivedCopy(m) {
   const v = m.clone();
-  const mine = () => PATCHES.get(v).slice(1).map((p) => p.key);
-  PATCHES.set(v, [{ get key() { return (PATCHES.get(m) || []).map((p) => p.key).join('|'); },
-    edit: (sh) => { const own = mine(); for (const p of PATCHES.get(m) || []) if (!own.includes(p.key)) p.edit(sh); } }]);
+  PATCHES.set(v, [replay(m, v)]);
   if (!PATCHES.has(m)) PATCHES.set(m, []);
   return v;
 }

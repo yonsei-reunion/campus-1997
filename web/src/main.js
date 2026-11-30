@@ -20,7 +20,7 @@ import { Path, makeBanners, Crowd, Traffic, BoothGates, CAR_COLORS } from './lif
 import { makeGatePosters } from './posters.js';
 import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, play } from './characters.js';
 import { BirdsEye } from './birdseye.js';
-import { SunShadows } from './shadows.js';
+import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { TouchControls } from './touch.js';
 import { AutoScale } from './autoscale.js';
 import { setupNews } from './news.js';
@@ -40,7 +40,7 @@ import { Verge } from './verge.js';
 import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
-import { breathe, compileInSlices, watchContext } from './warmup.js';
+import { breathe, compileInSlices, compilePasses, watchContext } from './warmup.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -1746,16 +1746,22 @@ async function main() {
   progress('필름을 끼우는 중…');
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  // (what the sun's shadow pass draws: its depth programs as well, warmup.js)
+  const casts = renderer.shadowMap.enabled ? (o) => o.castShadow || o.layers.isEnabled(DYNAMIC_LAYER) : null;
   if (parallel) {
     renderer.setRenderTarget(warm);
     const compiled = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
     await compiled;
+    if (casts) await compileInSlices(renderer, scene, camera, warm, null, { casts });
   } else {
     // (the links a few at a time, not all in the first frame: warmup.js; their time out of the first frames' 190)
-    await compileInSlices(renderer, scene, camera, warm, (f) => progress('', 95 * f));
+    await compileInSlices(renderer, scene, camera, warm, (f) => progress('', 90 * f), { casts });
   }
-  progress('첫 장면을 그리는 중…', parallel ? 20 : 0);
+  // the full-screen passes' programs, and the lawn's light measured (grass.js), out of the first frame too
+  await compilePasses(renderer, post.composer.passes, warm);
+  grass.calibrate();
+  progress('첫 장면을 그리는 중…', parallel ? 20 : 5);
   loading.coast(MOBILE ? 6 : 2.5);
   warm.dispose();
   renderer.setAnimationLoop(frame);
