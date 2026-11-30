@@ -40,6 +40,7 @@ import { Verge } from './verge.js';
 import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
+import { breathe, compileInSlices, watchContext } from './warmup.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -86,6 +87,9 @@ const STEPS = 960;
 // ------------------------------------------------------------------ progress
 // the bar, its percentage and the cards beside it: loading.js. The data files' bytes are counted as they come down.
 const progress = (label, weight) => loading.step(label, weight);
+// ... and a turn for the browser after it (warmup.js breathe): the steps from the trees to the shadows ran as one
+// 0.55 s task on a desktop, several seconds on a slow one, with the bar and the browser stopped
+const stage = (label, weight) => { progress(label, weight); return breathe(); };
 const json = (u) => fetchCounted(u).then((b) => JSON.parse(new TextDecoder().decode(b)));
 const MODELS = 'assets/models/';
 const CARS = ['sedan', 'sedan2', 'hatch', 'tico', 'taxi', 'van'];
@@ -176,6 +180,7 @@ async function main() {
 
   // ---------------------------------------------------------------- renderer / scene
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  watchContext(canvas);           // (the GPU lost: a reload, not a page that stays where it was)
   const scale0 = Math.min(devicePixelRatio, 1.5);       // (and down from there where the frames are slow: autoScale below)
   renderer.setPixelRatio(scale0);
   renderer.setSize(innerWidth, innerHeight);
@@ -439,7 +444,7 @@ async function main() {
   }
 
   // ---------------------------------------------------------------- props
-  progress('가로등과 벤치를 놓는 중…', 16);
+  await stage('가로등과 벤치를 놓는 중…', 16);
   const colliders = new Colliders();
   for (const b of campus.buildings) colliders.addPolygon(b.collider ? b.collider : b.style === 'lm:hanok' ? hanokWalls(b.footprint) : RECT_HALLS.has(b.style) ? minAreaRect(b.footprint) : b.footprint);     // (collider: a hall's walker wall where its outline is not, build_campus.py)
   for (const poly of campus.colliders || []) colliders.addPolygon(poly);     // parts outside the OSM outlines (백주년기념관's front block)
@@ -600,7 +605,7 @@ async function main() {
   }
 
   // ---------------------------------------------------------------- life
-  progress('학생들이 등교하는 중…', 40);
+  await stage('학생들이 등교하는 중…', 40);
   const R = campus.baekyangro;
   const center = new Path(R.pts, groundAt);
   const eWalk = R.median + R.lane + R.curb + (R.verge || 0);      // inner edge of the sidewalk
@@ -782,7 +787,7 @@ async function main() {
   const heard = { cars: street ? traffic.cars.concat(street.cars) : traffic.cars };
 
   // ---------------------------------------------------------------- player / UI / post
-  progress('가방을 메는 중…', 36);
+  await stage('가방을 메는 중…', 36);
   let heroId = safeGet('y97-hero');
   if (!HEROES.includes(heroId)) heroId = HEROES[0];
   const hero = cast.make(heroId, undefined, null, heroScale(heroId));
@@ -929,7 +934,7 @@ async function main() {
     import('./herozoom.js').then(({ openHeroZoom }) => openHeroZoom({ cast, ids: HEROES, id: heroId, onPick: pickHero }));
   });
   // ---------------------------------------------------------------- baked sun shadows, blob shadows
-  progress('그림자를 드리우는 중…', 42);
+  await stage('그림자를 드리우는 중…', 42);
   const FAR_SCENERY = /^(sky|terrain_far|far_city|far_forest|ansan_tower)$/;
   const farScenery = (o) => { for (let p = o; p; p = p.parent) if (FAR_SCENERY.test(p.name)) return true; return false; };
   sunMap.patchScene(scene, farScenery);
@@ -1736,15 +1741,21 @@ async function main() {
   // came, materials.js upload), the scene's shaders compiled for the target post.js draws the scene into (no tone
   // mapping there), in the background where the browser can (KHR_parallel_shader_compile). Held a desktop's first
   // frame for 3 s, after the start button had come on.
-  progress('햇살을 고르는 중…', 8);
+  await stage('햇살을 고르는 중…', 8);
   await texturesReady();
   progress('필름을 끼우는 중…');
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  renderer.setRenderTarget(warm);
-  const compiled = renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera);
-  renderer.setRenderTarget(null);
-  await compiled;
-  progress('첫 장면을 그리는 중…', 20);
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  if (parallel) {
+    renderer.setRenderTarget(warm);
+    const compiled = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await compiled;
+  } else {
+    // (the links a few at a time, not all in the first frame: warmup.js; their time out of the first frames' 190)
+    await compileInSlices(renderer, scene, camera, warm, (f) => progress('', 95 * f));
+  }
+  progress('첫 장면을 그리는 중…', parallel ? 20 : 0);
   loading.coast(MOBILE ? 6 : 2.5);
   warm.dispose();
   renderer.setAnimationLoop(frame);
