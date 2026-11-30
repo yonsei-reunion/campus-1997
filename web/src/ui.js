@@ -36,9 +36,16 @@ export class UI {
     this.north = [];            // [{ name, pos, x, y, yaw }]: the places of the big map's inset (main.js, places.js NORTH)
     this.mapCanvas = this._renderMap();
     // 무악학사 · 북문's roads are in no path of campus.json: drawn from the terrain's own map of the north once it is in
+    // (a few seconds on, in an idle moment, or when the big map opens first: the whole map drawn again is 20 ms of 2D
+    // canvas, 0.15 s when it came in while the GPU still had the first scenes' work; the walk starts far south of it)
+    this._north = null;
     if (campus.tsplat?.north) {
       sharedBlob(versioned('assets/textures/ground_splat_town.png')).then((b) => createImageBitmap(b)).then((img) => {
-        this.mapCanvas = this._renderMap(img); if (this.mapOpen) this._drawBig(...(this._bigAt || []));
+        this._north = () => {
+          this._north = null;
+          this.mapCanvas = this._renderMap(img); if (this.mapOpen) this._drawBig(...(this._bigAt || []));
+        };
+        setTimeout(() => (window.requestIdleCallback || setTimeout)(() => this._north?.()), 4000);
       }).catch(() => {});
     }
     this._bindMap();
@@ -221,6 +228,7 @@ export class UI {
     const el = $('#mapview');
     if (show === undefined) show = el.hidden;
     el.hidden = !show;
+    if (show) this._north?.();
     if (show) this._drawBig(px, py);
     else this.opts.onClose();
     return show;

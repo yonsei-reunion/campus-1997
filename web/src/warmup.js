@@ -133,6 +133,31 @@ export async function compilePasses(renderer, passes, target, { budget = 40 } = 
   quad.geometry.dispose();
 }
 
+// The scene drawn a few meshes at a time into a small target, the view's culling as the frame's: what the first frame
+// would send up to the GPU as it went (each mesh's buffers, 68 MB in 3,000 calls on a desktop, and the textures it
+// draws with) sent between the browser's turns instead. A stand-in scene holds the lights and one slice of the meshes
+// (three draws a scene's children); the game's sun shadow pass draws only for the scene itself (shadows.js), so it
+// waits for the first frame.
+export async function drawInSlices(renderer, scene, camera, target, { budget = 40, step = 48 } = {}) {
+  scene.updateMatrixWorld();
+  const lights = [], objs = [];
+  scene.traverseVisible((o) => {
+    if (o.isLight) lights.push(o);
+    else if (o.material && (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(camera.layers)) objs.push(o);
+  });
+  const part = Object.create(scene);
+  part.matrixWorldAutoUpdate = false;
+  let t = performance.now();
+  for (let i = 0; i < objs.length; i += step) {
+    part.children = lights.concat(objs.slice(i, i + step));
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.render(part, camera);
+    renderer.setRenderTarget(prev);
+    if (performance.now() - t > budget) { await breathe(); t = performance.now(); }
+  }
+}
+
 // The WebGL context lost (the GPU process reset: a driver's watchdog, out of video memory; phones' shadow pass did it,
 // main.js): nothing would move again and the loading bar would stay where it was. While loading, one reload by itself
 // (not again within two minutes, so a GPU that always fails is not reloaded over and over); otherwise a card that says

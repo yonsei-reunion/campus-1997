@@ -40,7 +40,7 @@ import { Verge } from './verge.js';
 import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
-import { breathe, compileInSlices, compilePasses, watchContext } from './warmup.js';
+import { breathe, compileInSlices, compilePasses, drawInSlices, watchContext } from './warmup.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -912,15 +912,18 @@ async function main() {
     const b = document.createElement('button');
     b.dataset.id = id;
     b.title = HERO[id].college;
-    b.innerHTML = `<img alt=""><span><b>${HERO[id].name}</b>${HERO[id].short}</span>`;
+    b.innerHTML = `<canvas width="150" height="190"></canvas><span><b>${HERO[id].name}</b>${HERO[id].short}</span>`;
     b.addEventListener('click', () => pickHero(id));
     pickEl.appendChild(b);
   }
   pickHero(heroId);
   let portraitsIn = false;
-  portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, url) => {
-    pickEl.querySelector(`button[data-id=${id}] img`).src = url;
-  }).finally(() => { portraitsIn = true; });
+  const heroPics = portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, bmp) => {
+    const c = pickEl.querySelector(`button[data-id=${id}] canvas`), g = c.getContext('bitmaprenderer');
+    if (g) g.transferFromImageBitmap(bmp);
+    else { c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); }
+  });
+  heroPics.finally(() => { portraitsIn = true; });
   // (a phone shows the heroes in one row that scrolls sideways, style.css: the one picked in sight, the fade gone at the end)
   const pickEnd = () => pickEl.classList.toggle('end', pickEl.scrollLeft + pickEl.clientWidth >= pickEl.scrollWidth - 2);
   pickEl.addEventListener('scroll', pickEnd, { passive: true });
@@ -1735,8 +1738,10 @@ async function main() {
       }
       if (MOBILE) ui.clearWalker(player.screenBox(camera));     // the prompt button off the walker (phones)
     }
+    if (dryRun) return;
     post.draw(tAcc);
   };
+  let dryRun = false;               // (frame() without its drawing: the first frame's view set up ahead, below)
   // The first frame's work done ahead while the page still answers: every texture in (each went up to the GPU as it
   // came, materials.js upload), the scene's shaders compiled for the target post.js draws the scene into (no tone
   // mapping there), in the background where the browser can (KHR_parallel_shader_compile). Held a desktop's first
@@ -1761,6 +1766,18 @@ async function main() {
   // the full-screen passes' programs, and the lawn's light measured (grass.js), out of the first frame too
   await compilePasses(renderer, post.composer.passes, warm);
   grass.calibrate();
+  // ... and what it sends up to the GPU (the meshes' buffers, the textures they draw with) for the view it will show:
+  // a frame without its drawing (the title's view, the trees' and kits' detail for it, the bags), then the scene
+  // drawn a few meshes at a time into the small target
+  dryRun = true;
+  frame();
+  dryRun = false;
+  await breathe();
+  await drawInSlices(renderer, scene, camera, warm);
+  // (the title card's portraits: their own context and the first one, which the page's first idle moment, right after
+  // the first scene, would otherwise bring)
+  await heroPics.prime(breathe);
+  await breathe();
   progress('첫 장면을 그리는 중…', parallel ? 20 : 5);
   loading.coast(MOBILE ? 6 : 2.5);
   warm.dispose();

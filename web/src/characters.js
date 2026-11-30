@@ -1273,18 +1273,23 @@ function inStep(from, act) {
 
 // Small portraits of the heroes for the title card (idle pose, three-quarter view), drawn in the page's idle moments,
 // ~20 ms of them at a time: thirteen at once were 0.24 s of the loading's main thread (2026-11-27; their own WebGL
-// context compiles the shaders and takes up each person's textures anew). Where the page never rests before the start
-// button (a fast network), they come in within a second after it. onOne(id, url) as each is drawn; a promise of all.
+// context compiles the shaders and takes up each person's textures anew). onOne(id, bitmap) as each is drawn (an
+// ImageBitmap: a copy on the GPU, not toDataURL's PNG, which waited for the GPU to finish all the page's work, the first
+// scene's 0.1 s, and then encoded); a promise of all. Where the page never rests before the start button (a fast
+// network) its idle moments come after the first scene, so prime(rest) makes the context and the first portrait ahead
+// with a rest between (main.js: on the loading screen; together 0.1 s, that held the first scene's frames).
 export function portraits(cast, ids, onOne, w = 150, h = 190) {
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 50 }) : (f) => setTimeout(f, 0);
   let r = null;
+  const shots = [];
+  const context = () => {
+    r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setSize(w, h);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.AgXToneMapping;
+  };
   const one = (id) => {
-    if (!r) {
-      r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      r.setSize(w, h);
-      r.outputColorSpace = THREE.SRGBColorSpace;
-      r.toneMapping = THREE.AgXToneMapping;
-    }
+    if (!r) context();
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2.2));
     const d = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -1303,19 +1308,29 @@ export function portraits(cast, ids, onOne, w = 150, h = 190) {
     windTime.value = 0;
     r.render(sc, cam);
     windTime.value = t;
-    // (not toBlob: Chrome encodes its PNG in the main thread's idle moments, 1.5 s apart after the start button)
-    onOne(id, r.domElement.toDataURL('image/png'));
+    shots.push(createImageBitmap(r.domElement).then((b) => onOne(id, b), () => {}));
   };
   const left = [...ids];
-  return new Promise((done) => {
+  const all = new Promise((done) => {
     const some = () => {
       const t0 = performance.now();
       while (left.length && (performance.now() - t0 < 20)) one(left.shift());
       if (left.length) { idle(some); return; }
-      r?.dispose();
-      r?.forceContextLoss();          // free the extra WebGL context now, not when it is garbage collected
-      done();
+      // (the copies taken, then the extra WebGL context's textures freed now, and the context itself, not when it is
+      // garbage collected, a few seconds on in an idle moment: losing it waits for all its drawing on the GPU, 80 ms
+      // while the first scenes' work was still there)
+      Promise.all(shots).then(() => {
+        r?.dispose();
+        setTimeout(() => (window.requestIdleCallback || setTimeout)(() => r?.forceContextLoss()), 5000);
+        done();
+      });
     };
     idle(some);
   });
+  all.prime = async (rest) => {
+    if (!left.length) return;
+    if (!r) { context(); await rest(); }
+    if (left.length === ids.length) one(left.shift());
+  };
+  return all;
 }
