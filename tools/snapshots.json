@@ -132,7 +132,7 @@
      "out": [{"path": "docs/game/basketball.jpg"}, {"path": "web/public/assets/home/basketball.jpg", "width": 800}]},
     {"name": "game/hwalcheon", "doc": "독수리상 옆의 활천대 분수, 뒤로 중앙도서관",
      "cam": {"x": -81.05, "y": -223.63, "dh": 4.5, "tx": -79.05, "ty": -193.63, "tdh": 3, "fov": 55}, "size": [1050, 669],
-     "out": [{"path": "docs/game/hwalcheon.jpg"}, {"path": "web/public/assets/home/hwalcheon.jpg", "width": 800}]},
+     "out": [{"path": "docs/game/hwalcheon.jpg"}]},
     {"name": "game/map", "doc": "M: 캠퍼스 지도",
      "walk": {"x": -46, "y": -54, "yaw": 0.6, "dist": 7}, "size": [1600, 900], "keys": ["KeyM"], "keyWait": 2500, "keysAfter": ["KeyM"],
      "out": [{"path": "docs/game/map.jpg", "width": 1400}, {"path": "web/public/assets/home/map.jpg", "width": 800}]},
