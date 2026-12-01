@@ -24,6 +24,7 @@ npm run build        # web/dist 정적 사이트
 | `play.html` | `play.html` · `src/main.js` | 게임. 캐릭터 · 계절 · 시점 · 출발할 곳은 여기의 제목 화면에서 고름 |
 | `news.html` | `news.html` | 새 소식 날짜 목록, `?d=<날짜>` 한 날짜 |
 | `people.html` | `people.html` · `src/people.js` | 캠퍼스 사람들 |
+| `ranks.html` | `ranks.html` · `src/ranks.js` | 미니 게임 일곱 가지의 전체 순위(DoltHub `scores`, 판 이름 · 기록 모양은 `src/rankrules.js`), 게임마다 `#<key>` |
 
 - 게임이 `./` 이던 때의 주소(`?game=shoot`, `?memo=<id>`, `?view=first`, `?touch` …)는 `index.html` 머리의 짧은 스크립트가 `play.html` 로 넘김. `?memos` 는 `#notes`, `?credits` 는 `#credits` 로
 - 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`

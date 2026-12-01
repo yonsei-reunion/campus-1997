@@ -196,6 +196,8 @@ async function loadGames() {
     const acts = card.appendChild(el('div', 'acts'));
     const go = acts.appendChild(el('a', 'act go', '바로 시작'));
     go.href = `play.html?game=${key}`;
+    const rank = acts.appendChild(el('a', 'act', '순위'));
+    rank.href = `ranks.html#${key}`;
     acts.appendChild(copyBtn('주소 복사', `play.html?game=${key}`));
   }
 }

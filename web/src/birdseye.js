@@ -168,7 +168,7 @@ export class BirdsEye {
   do(what) {
     const g = this.goal;
     // (out of the tour: back to the walk or the title card, the 1-minute game, the title card: main.js)
-    if (what === 'back' || what === 'shoot' || what === 'title') { this.onAction(what); return; }
+    if (what === 'back' || what === 'shoot') { this.onAction(what); return; }
     if (what !== 'photo') this.release();
     if (what === 'auto') this.auto = !this.auto;
     else if (what === 'season' || what === 'film') this.onAction(what);
@@ -204,9 +204,6 @@ export class BirdsEye {
     if (this.seasonLabel) set('season', `계절: ${this.seasonLabel}`);
     if (this.filmOn !== undefined) set('film', this.filmOn ? '필름: 켬' : '필름: 끔');
     set('back', this.player ? '걷기로 돌아가기' : '처음 화면으로');
-    // (from the title card the way back is the title card already)
-    const title = this.tourbar.querySelector('[data-tour="title"]');
-    if (title) title.hidden = !this.player;
   }
 
   enter({ x, y, yaw, player }) {

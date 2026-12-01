@@ -1,0 +1,39 @@
+/* 미니 게임 순위(ranks.html): 첫 페이지(home.css)의 종이 · 민트 · 노랑 위에 */
+.rk-top { position: sticky; top: 0; z-index: 10; background: rgba(246, 242, 231, .95); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.rk-top-in { max-width: 960px; margin: 0 auto; padding: 0 16px; height: var(--bar); display: flex; align-items: center; gap: 12px; }
+.rk-top h1 { flex: 1; margin: 0; font: 400 24px/1.2 var(--title); color: var(--blue); }
+.rk-home { flex: none; padding: 4px 12px; border: 1.5px solid var(--mint-ink); border-radius: 999px; color: var(--mint-ink); font-weight: 700; font-size: 14px; text-decoration: none; background: #fff; }
+.rk-nav { position: sticky; top: var(--bar); z-index: 9; border-bottom: 1px solid var(--line); background: var(--paper); }
+.rk-nav-in { max-width: 960px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.rk-nav-in::-webkit-scrollbar { display: none; }
+.rk-nav a { flex: none; display: inline-flex; gap: 4px; align-items: center; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.rk-nav a small { font-weight: 400; color: var(--mute); }
+.rk-nav a:hover { border-color: var(--blue); color: var(--blue); }
+.rk-lead { margin: 0 0 18px; color: var(--mute); font-size: 14.5px; }
+.rk-game { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 14px; margin: 0 0 16px;
+  scroll-margin-top: calc(var(--bar) + 10px); }
+.rk-game:nth-child(3n + 1) { box-shadow: inset 0 4px 0 var(--mint); }
+.rk-game:nth-child(3n + 2) { box-shadow: inset 0 4px 0 var(--yellow); }
+.rk-game:nth-child(3n) { box-shadow: inset 0 4px 0 var(--pink); }
+.rk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
+.rk-head h2 { margin: 0; font: 400 22px/1.3 var(--title); color: var(--blue); }
+.rk-head .icon { margin-right: 6px; }
+.rk-head p { flex: 1 1 260px; margin: 0; font-size: 13.5px; color: var(--mute); }
+.rk-head .act { margin-left: auto; }
+.rk-boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.rk-board { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 8px; }
+.rk-board h3 { margin: 0 0 6px; font: 700 14.5px/1.4 var(--font); color: var(--mint-ink); }
+.rk-board h3 small { margin-left: 4px; font-weight: 400; color: var(--mute); font-size: 12px; }
+.rk-board ol { list-style: none; margin: 0; padding: 0; }
+.rk-board li { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; column-gap: 8px; padding: 4px 2px; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.rk-board li:last-child { border-bottom: 0; }
+.rk-board .n { text-align: center; color: var(--mute); font-variant-numeric: tabular-nums; }
+.rk-board li:nth-child(-n + 3) .n { font-weight: 800; color: #c08a00; }
+.rk-board .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.rk-board .v { font-variant-numeric: tabular-nums; color: var(--blue); font-weight: 700; text-align: right; }
+.rk-board .d { grid-column: 2 / 4; font-size: 11.5px; color: var(--mute); }
+.rk-board .d:empty { display: none; }
+.rk-board .more { margin: 6px 0 2px; padding: 4px 14px; font-size: 13px; }
+.rk-empty { margin: 0; padding: 10px 0 4px; color: var(--mute); font-size: 14px; }
+.rk-quiet { margin: 10px 0 0; font-size: 12.5px; color: var(--mute); }

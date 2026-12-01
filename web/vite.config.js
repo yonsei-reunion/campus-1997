@@ -111,9 +111,9 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 2000,
       assetsInlineLimit: 0,
       // the first page (index.html: notes, news, mini games, about, the heroes; no 3D, so it opens at once), the game
-      // (play.html; its chunk keeps the name main, which src/util.js looks for), the 새 소식 page (it shares
-      // src/notes.js with the game's news panel) and the 캠퍼스 사람들 page (the cast alone, src/people.js)
-      rollupOptions: { input: { home: 'index.html', main: 'play.html', news: 'news.html', people: 'people.html' } },
+      // (play.html; its chunk keeps the name main, which src/util.js looks for), the 새 소식 page (src/notes.js), the
+      // 캠퍼스 사람들 page (the cast alone, src/people.js) and the mini games' ranking page (src/ranks.js)
+      rollupOptions: { input: { home: 'index.html', main: 'play.html', news: 'news.html', people: 'people.html', ranks: 'ranks.html' } },
     },
     define: {
       __BUILD__: JSON.stringify(command === 'serve' ? 'dev' : buildId()),

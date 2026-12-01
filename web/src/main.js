@@ -155,7 +155,7 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
 // ./?memo=<id> (the first page's 「그 자리로 가기」) and ./?game=<key> (its 「바로 시작」): a start card instead of the whole
 // title card (#intro.quick, style.css): what is waiting, then who and which view, and the season unless the note (the
 // season it was put in) or the game (games.js GAME_SEASON) says it. Its button goes once the campus is in (main);
-// 「처음 화면에서 고르기」 leaves it for the whole card. Either way the address loses the parameter.
+// 「출발할 곳 · 다른 게임 고르기」 leaves it for the whole card. Either way the address loses the parameter.
 const quick = (() => {
   const memo = new URLSearchParams(location.search).get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null;
   if (memo === null && !game) return null;
@@ -185,7 +185,7 @@ const quick = (() => {
       it.note = n;
       if (!n) {
         title.textContent = '찾는 쪽지는 바람에 날아갔어요';
-        desc.textContent = '처음 화면에서 걸을 곳을 골라 보세요';
+        desc.textContent = '아래 「출발할 곳 · 다른 게임 고르기」에서 걸을 곳을 골라 보세요';
         $('#quick-go').hidden = true;
         return;
       }
@@ -958,6 +958,9 @@ async function main() {
     if (player.actor.id !== id) { const a = cast.make(id, undefined, null, heroScale(id)); scene.add(a.holder); shadows.addDynamic(a.holder); player.setActor(a); }
     heroPlace(id);
     $('#hero-who').textContent = `${HERO[id].name} · ${HERO[id].college}`;
+    // (the walk on: picked from the menu's 캐릭터 tab; 「승민으로」 · 「준호로」)
+    const n = HERO[id].name, j = (n.charCodeAt(n.length - 1) - 0xac00) % 28;
+    if ($('#intro').hidden) ui.toast(`${n}${j > 0 && j !== 8 ? '으로' : '로'} 걸어요`);
   };
   let heroPlace = () => {};          // (the places come further down: the walk starts at the hero's own college)
   for (const id of HEROES) {
@@ -988,6 +991,38 @@ async function main() {
     e.currentTarget.blur();
     import('./herozoom.js').then(({ openHeroZoom }) => openHeroZoom({ cast, ids: HEROES, id: heroId, onPick: pickHero }));
   });
+  // the picker (its label line too) moves to the menu's 캐릭터 tab while the walk is on, and back for the title card
+  const heroLabel = $('#hero-who').parentElement;
+  const heroTo = (inMenu) => {
+    if (inMenu) { if (pickEl.parentElement.id !== 'mpanel-hero') $('#mpanel-hero').append(heroLabel, pickEl); }
+    else if (pickEl.parentElement.id === 'mpanel-hero') { $('#quick-go-row').before(heroLabel, pickEl); pickEl.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+  };
+  // the menu's tabs (미니 게임 · 캐릭터 · 계절 · 화면 · 조작법): one panel at a time, the last one picked again next time
+  // (a mini game on: its tab, for the way out of it); arrow keys between the tabs
+  const menuTabs = [...document.querySelectorAll('.menu-tabs [role=tab]')];
+  let menuLast = 'games';
+  const menuTab = (key = null, focus = false) => {
+    key ||= menuLast;
+    for (const t of menuTabs) {
+      const on = t.id === `mtab-${key}`;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      $(`#${t.getAttribute('aria-controls')}`).hidden = !on;
+      if (on && focus) t.focus();
+    }
+  };
+  for (const t of menuTabs) {
+    const key = t.id.slice(5);
+    t.addEventListener('click', (e) => { e.stopPropagation(); menuLast = key; menuTab(key); });
+    t.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const next = menuTabs[(menuTabs.indexOf(t) + d + menuTabs.length) % menuTabs.length].id.slice(5);
+      menuLast = next;
+      menuTab(next, true);
+    });
+  }
   // ---------------------------------------------------------------- baked sun shadows, blob shadows
   await stage('그림자를 드리우는 중…', 42);
   const FAR_SCENERY = /^(sky|terrain_far|far_city|far_forest|ansan_tower)$/;
@@ -1079,6 +1114,11 @@ async function main() {
     $('#run-go').hidden = inGame();
     for (const g of games) g.pauseButtons?.(inGame());
     shootBest();
+    // the hero: the title card's picker in the 캐릭터 tab, not while a mini game is on
+    heroTo(true);
+    pickEl.querySelectorAll('button[data-id]').forEach((b) => { b.disabled = inGame(); });
+    $('#hero-busy').hidden = !inGame();
+    menuTab(inGame() ? 'games' : null);
     $('#pause').hidden = false;
     $('#resume').focus({ preventScroll: true });        // (keys: Enter goes on, Shift+Tab to the buttons above it)
   };
@@ -1109,8 +1149,9 @@ async function main() {
     if (p) { player.teleport(...walkOut(p.x, p.y), p.yaw); forest.update(camera.position, true); }
     startWalk(p ? (p.front ? `${p.name} 앞` : p.name) : null);
   });
-  // 「처음 화면으로」 (the settings card, the tour bar): the title card again without loading the page anew, to pick who,
-  // when and where and start over. Whatever is under way is let go of (the game, the tour, a card, a shot, the
+  // the title card again without loading the page anew (the browser's back from a mini game started there, the tour's
+  // way back when it was entered from there; the walk itself has no button for it: the menu picks who, when and the
+  // game, the map where). Whatever is under way is let go of (the game, the tour, a card, a shot, the
   // birthday scene, the keys and fingers held) and the walker stands idle at the gate as when the page came up
   const toTitle = () => {
     if (!started && !bird.active) return;
@@ -1138,14 +1179,11 @@ async function main() {
     player.actor.mixer.update(0.3);
     ui.setPrompt(null);
     for (const id of ['#pause', '#hud', '#touch', '#toast']) $(id).hidden = true;
+    heroTo(false);
     $('#intro').hidden = false;
     shootBest();
     forest.update(camera.position, true);
   };
-  $('#to-title').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); toTitle(); });
-  $('#homebtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); toTitle(); });     // (the HUD's)
-  // the games' results cards: 「처음 화면으로」 next to 「그만하고 산책하기」 (data-to-title, made by each game)
-  document.addEventListener('click', (e) => { if (e.target.closest?.('[data-to-title]')) { e.stopPropagation(); e.target.blur(); toTitle(); } });
   $('#resume').addEventListener('click', resume);
   const setFilm = (v) => { $('#opt-film').checked = v; post.setFilm(v); document.body.classList.toggle('film', v); bird.labels({ filmOn: v }); };
   const toggleFilm = () => setFilm(!$('#opt-film').checked);
@@ -1258,9 +1296,7 @@ async function main() {
     $('#shoot-best').textContent = best ? `내 최고 ${best}골` : '';
   };
   shootBest();
-  const openRanking = (e) => { e.stopPropagation(); e.currentTarget.blur(); import('./shootrecords.js').then((R) => R.openRanking({ onChange: shootBest })); };
-  $('#shoot-rank').addEventListener('click', openRanking);
-  $('#rank-pause').addEventListener('click', openRanking);
+  // (the whole ranking of every mini game: ranks.html in a new tab, the title card's and the menu's links)
   // 캠퍼스 달리기 (src/race.js): a course picked from the title card or the settings card, a run through its gates
   let race = null, raceLoad = null;
   const loadRace = () => (raceLoad ||= import('./race.js').then(({ Race }) => (race = new Race({
@@ -1522,7 +1558,6 @@ async function main() {
     onAction: (what) => {
       if (what === 'back') leaveBird();
       else if (what === 'shoot') startShoot();
-      else if (what === 'title') toTitle();
       else if (what === 'film') toggleFilm();
       else if (what === 'season') setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length]);
     },
