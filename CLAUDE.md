@@ -2,7 +2,7 @@
 
 ## 새 소식 (DoltHub `benelog/yonsei-1997` 의 표 `releases`)
 
-새 소식은 DoltHub 에만 있다(저장소에 json 사본을 두지 않는다). 게임 안 「새 소식」 창, `news.html` 페이지, 첫 페이지(`index.html`)의 「새 소식」 탭이 그 표를 `web/src/releases.js` 로 읽어 `web/src/notes.js` 로 그린다. 메타모아 업데이트 소식(`tools/metamoa_update.py`)도 그 표를 읽는다.
+새 소식은 DoltHub 에만 있다(저장소에 json 사본을 두지 않는다). `news.html` 페이지와 첫 페이지(`index.html`)의 「새 소식」 탭이 그 표를 `web/src/releases.js` 로 읽어 `web/src/notes.js` 로 그린다. 메타모아 업데이트 소식(`tools/metamoa_update.py`)도 그 표를 읽는다.
 
 새 소식이 생기면 로컬에서 `tools/news_db.mjs` 로 DoltHub 에 바로 쓴다(토큰은 `notes-worker/.dev.vars`).
 

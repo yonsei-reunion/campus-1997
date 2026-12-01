@@ -2,7 +2,9 @@
 // person into the rectangle of their card (a scissored viewport over the page), so seventeen people cost one WebGL
 // context. Drag turns them all (or the chips: front, right, back, left), other chips pick the clip everybody plays,
 // a click opens one person large from the four sides at once; there the looks the crowd gives that model
-// (characters.js crowdLook) can be tried on. people.html#<id> opens that person.
+// (characters.js crowdLook) can be tried on; a hero's card has the link to walk as them. people.html#<id> opens that
+// person. mountPeople() builds it all into a box: people.html's page, and the first page's 캐릭터 tab (index.html,
+// #people/<id>), which imports this only when the tab is opened.
 // 슛 and 패스 are the basketball game's motions (ballpose.js, loaded when one is picked): each person catches a pass
 // and shoots as they do on the court (the men one-handed, the women the two-handed set shot), or picks a ball up off
 // the ground and chest-passes it as the friend in the 1-minute game does.
@@ -12,6 +14,7 @@ import { lineTime } from './talk.js';
 import { HERO_BAGS, crowdBag } from './bags.js';
 import { windTime } from './materials.js';
 import { isWoman, kindOf, tallOf } from './who.js';
+import './people.css';
 
 // the thirteen you can walk as first (by their names and colleges), then the others
 const IDS = [...HEROES, ...Object.keys(PEOPLE).filter((id) => !HEROES.includes(id))];
@@ -19,7 +22,6 @@ const IDS = [...HEROES, ...Object.keys(PEOPLE).filter((id) => !HEROES.includes(i
 const NAMED = { ...HERO, 'p05': { name: '민수', college: '공과대학' } };
 const title = (id) => (NAMED[id] ? `${NAMED[id].name} [${NAMED[id].college}]` : kind(id));
 const sub = (id) => (!HERO[id] && NAMED[id] ? kind(id) : '');
-const $ = (s) => document.querySelector(s);
 const kind = (id) => (STUDENTS.includes(id) ? (isWoman(id) ? '여학생' : '남학생') : kindOf(id) === 'prof' ? '교수님' : '교직원');
 // the clips to show: [label, clip, once, ball motion (over the clip)]
 const MOVES = [['서 있기', 'idle'], ['둘러보기', 'idle-look'], ['팔짱', 'idle-fold'], ['이야기', 'talk'], ['전화', 'phone'],
@@ -29,335 +31,388 @@ let BP = null;                           // ballpose.js, once a ball motion is p
 const SIDES = [['앞', 0], ['오른쪽', Math.PI / 2], ['뒤', Math.PI], ['왼쪽', -Math.PI / 2]];
 const SEAT = 0.43, THIGH = 0.085;       // a bench's seat and the hips over it (life.js)
 const GAP = 12;                          // metres between two people in the one scene: each alone in their view
+// 「승민으로 걷기」, 「준호로 걷기」 (받침이 있으면 으로, 없거나 ㄹ이면 로)
+const withRo = (name) => { const j = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return name + (j > 0 && j !== 8 ? '으로' : '로'); };
+const MARKUP = `
+  <div class="bar">
+    <div class="chips" id="moves" role="radiogroup" aria-label="동작"></div>
+    <div class="chips" id="sides" role="group" aria-label="보는 방향"></div>
+    <label class="opt"><input type="checkbox" id="spin" checked /> 천천히 돌리기</label>
+    <label class="opt"><input type="checkbox" id="bags" /> 가방</label>
+  </div>
+  <p class="hint">앞 · 오른쪽 · 뒤 · 왼쪽을 누르거나 좌우로 끌어 돌려 봅니다. 한 사람을 누르면 네 방향을 한 번에 크게 보고, 군중 속에서 입는 다른 옷차림도 볼 수 있습니다. 이름이 있는 열세 명은 게임에서 주인공으로 고를 수 있고, 자기 단과대 앞에서 산책을 시작합니다. 「슛」과 「패스」는 농구장과 1분 슛 게임의 동작입니다: 남자는 한 손 슛, 여자는 두 손 세트슛을 쏘고, 「패스」는 게임에서 공을 건네주는 친구의 동작(공 줍기 · 체스트 패스)입니다.</p>
+  <p id="status">사람들을 불러오는 중…</p>
+  <div id="grid"></div>
+  <div id="zoom" hidden>
+    <article>
+      <div class="views">
+        <div class="stage one" hidden></div>
+        <div class="stage q" data-yaw="0"><span>앞</span></div>
+        <div class="stage q" data-yaw="0.5"><span>오른쪽</span></div>
+        <div class="stage q" data-yaw="1"><span>뒤</span></div>
+        <div class="stage q" data-yaw="-0.5"><span>왼쪽</span></div>
+      </div>
+      <div class="cap">
+        <div><b></b><small></small></div>
+        <div class="btns">
+          <a class="walk" hidden></a>
+          <button type="button" class="face">얼굴 가까이</button>
+          <button type="button" class="mode">한 방향으로 크게</button>
+          <button type="button" class="other">다른 옷차림</button>
+          <button type="button" class="own" hidden>원래 옷차림</button>
+          <button type="button" class="close">닫기</button>
+        </div>
+      </div>
+    </article>
+  </div>`;
 
-const canvas = $('#gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping;
-renderer.setClearColor(0x000000, 0);
-const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-sun.position.set(2, 4, 3);
-scene.add(sun);
-const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
+// root: the box to fill; prefix: the address of an opened person before their id ('#' → people.html#p04), base: the
+// address with nobody opened ('' → people.html, '#people' → the first page's tab)
+export function mountPeople(root, { prefix = '#', base = '' } = {}) {
+  const $ = (s) => root.querySelector(s);
+  root.classList.add('people-view');
+  root.innerHTML = MARKUP;
+  const canvas = document.body.appendChild(Object.assign(document.createElement('canvas'), { className: 'people-gl' }));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  sun.position.set(2, 4, 3);
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
 
-// the soft shade under a person, and the box they sit on
-const blob = (() => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
-  r.addColorStop(0, 'rgba(40,36,30,.42)'); r.addColorStop(1, 'rgba(40,36,30,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false });
-  const geo = new THREE.PlaneGeometry(1.1, 0.8).rotateX(-Math.PI / 2);
-  return () => new THREE.Mesh(geo, m);
-})();
-const benchMat = new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.9 });
-const benchGeo = new THREE.BoxGeometry(0.62, SEAT, 0.42).translate(0, SEAT / 2, 0);
+  // the soft shade under a person, and the box they sit on
+  const blob = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    r.addColorStop(0, 'rgba(40,36,30,.42)'); r.addColorStop(1, 'rgba(40,36,30,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false });
+    const geo = new THREE.PlaneGeometry(1.1, 0.8).rotateX(-Math.PI / 2);
+    return () => new THREE.Mesh(geo, m);
+  })();
+  const benchMat = new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.9 });
+  const benchGeo = new THREE.BoxGeometry(0.62, SEAT, 0.42).translate(0, SEAT / 2, 0);
 
-const cast = new Cast();
-const slots = [];              // { id, el, x, a, pivot, bench, look }
-let move = MOVES[0], yaw = 0.4, yawTo = null, spin = true, bags = false, dragUntil = 0, zoom = null, four = true, face = false;
-const _v = new THREE.Vector3();
+  const cast = new Cast();
+  const slots = [];              // { id, el, x, a, pivot, bench, look }
+  let move = MOVES[0], yaw = 0.4, yawTo = null, spin = true, bags = false, dragUntil = 0, zoom = null, four = true, face = false;
+  const _v = new THREE.Vector3();
 
-function dress(slot) {
-  const { id } = slot;
-  if (slot.a) { slot.pivot.remove(slot.a.holder); slot.a.mixer.stopAllAction(); }
-  const n = slot.look;
-  const bag = !bags || move[1] === 'sit' ? null : n == null ? HERO_BAGS[id] ?? crowdBag(id, 7) : crowdBag(id, n);
-  slot.a = cast.make(id, bag, n == null ? null : crowdLook(id, n), n == null ? heroScale(id) : null);
-  slot.pivot.add(slot.a.holder);
-  pose(slot);
-}
-// 이야기 and 인사: the person says a line as people of the campus do (no bubble here: the mouth moves and they smile,
-// seen from near: 「얼굴 가까이」), one after another, each in their own time
-const LINES = ['어, 안녕! 어디 가?', '밥 먹었어? 학관 갈래?', '이따 독다방에서 볼래?', '수업 끝났어? 같이 가자!', '오랜만이다! 잘 지냈어?'];
-function chat(slot) {
-  const hi = move[1] === 'emote-yes', t = faceClock.t;
-  if (!(hi || move[1] === 'talk') || t < slot.sayAfter) return;
-  const n = slots.indexOf(slot), text = hi ? '안녕!' : LINES[(n + slot.said++) % LINES.length], dur = lineTime(text);
-  speaks(slot.a.holder, text, t + 0.2, t + 0.2 + dur);
-  slot.sayAfter = hi ? Infinity : t + dur + 0.8 + (n % 5) * 0.3;
-}
-function pose(slot) {
-  const a = slot.a, [, clip, once, ball] = move;
-  slot.sayAfter = 0; slot.said = 0;
-  a.holder.position.y = 0;
-  slot.bench.visible = clip === 'sit';
-  slot.form?.rest();
-  slot.form = null;
-  if (slot.ball) slot.ball.visible = false;
-  if (ball && BP) {
-    play(a, 'idle', { fade: 0 });
-    a.mixer.update(0.3);
-    slot.form = new BP.BallForm(a);
-    if (!slot.ball) { slot.ball = BP.makeBall(); slot.pivot.add(slot.ball); }
-    slot.bt = 0;
-    return;
+  function dress(slot) {
+    const { id } = slot;
+    if (slot.a) { slot.pivot.remove(slot.a.holder); slot.a.mixer.stopAllAction(); }
+    const n = slot.look;
+    const bag = !bags || move[1] === 'sit' ? null : n == null ? HERO_BAGS[id] ?? crowdBag(id, 7) : crowdBag(id, n);
+    slot.a = cast.make(id, bag, n == null ? null : crowdLook(id, n), n == null ? heroScale(id) : null);
+    slot.pivot.add(slot.a.holder);
+    pose(slot);
   }
-  if (once) play(a, clip, { once: true, then: 'idle', fade: 0.2 });
-  else play(a, a.actions[clip] ? clip : 'idle', { fade: 0.3 });
-  if (clip === 'sit') {
-    // the hips THIGH over the seat, as the game seats people (life.js)
-    a.mixer.update(1);
-    a.holder.updateMatrixWorld(true);
-    const legs = ['UpperLegL', 'UpperLegR'].map((b) => a.root.getObjectByName(b)).filter(Boolean);
-    const hip = legs.length ? legs.reduce((s, b) => s + b.getWorldPosition(_v).y, 0) / legs.length : 0.29 * a.tall;
-    a.holder.position.y = SEAT + THIGH - hip;
+  // 이야기 and 인사: the person says a line as people of the campus do (no bubble here: the mouth moves and they smile,
+  // seen from near: 「얼굴 가까이」), one after another, each in their own time
+  const LINES = ['어, 안녕! 어디 가?', '밥 먹었어? 학관 갈래?', '이따 독다방에서 볼래?', '수업 끝났어? 같이 가자!', '오랜만이다! 잘 지냈어?'];
+  function chat(slot) {
+    const hi = move[1] === 'emote-yes', t = faceClock.t;
+    if (!(hi || move[1] === 'talk') || t < slot.sayAfter) return;
+    const n = slots.indexOf(slot), text = hi ? '안녕!' : LINES[(n + slot.said++) % LINES.length], dur = lineTime(text);
+    speaks(slot.a.holder, text, t + 0.2, t + 0.2 + dur);
+    slot.sayAfter = hi ? Infinity : t + dur + 0.8 + (n % 5) * 0.3;
   }
-}
-// the ball motions, looped: catch a pass from the right, hold, shoot (let go at the top of the jump); or pick a ball up
-// off the ground, hold it and chest-pass it forward. The ball hangs on the pivot (it turns with the person)
-const SHOOT_T = 3.0, PASS_T = 2.7;
-let ballAt = null;                       // (window.__people.ballAt: hold every ball motion at this time, for looking at a pose)
-const _w = new THREE.Vector3(), _l = new THREE.Vector3();
-function ballStep(slot, dt) {
-  const f = slot.form, a = slot.a, b = slot.ball, pv = slot.pivot;
-  if (!f || !b) return;
-  const { SHOT, PASS, PICK, hopAt, R, G } = BP;
-  pv.updateMatrixWorld(true);
-  const kind = move[3], T = kind === 'shoot' ? SHOOT_T : PASS_T;
-  if (ballAt !== null) { slot.bt = ballAt; slot.flying = null; dt = 0; }
-  slot.bt = (slot.bt + dt) % T;
-  const u = slot.bt;
-  const toWorld = (v) => pv.localToWorld(_w.copy(v));
-  const put = (world) => b.position.copy(pv.worldToLocal(_l.copy(world)));
-  a.holder.position.y = 0;
-  b.visible = true; b.scale.setScalar(1);
-  if (kind === 'shoot') {
-    const CATCH = 0.45, HOLD = 0.5, t = u - CATCH - HOLD, tr = SHOT.TOP;
-    if (u < CATCH) {
-      // the pass coming in from the right, at the chest
-      const k = u / CATCH, to = pv.worldToLocal(f.holdPoint(0, 1.6, new THREE.Vector3()));
-      b.position.set(-f.sx * 2.6, 1.15, 1.6).lerp(to, k);
-      b.position.y += 0.15 * 4 * k * (1 - k);
-      f.pose('catch', { at: toWorld(b.position), w: Math.min(1, k * 2.2) });
-      slot.flying = null;
-    } else if (u < CATCH + HOLD) {
-      f.pose('hold', { w: 1 });
-      put(f.ball);
-    } else if (!slot.flying) {
-      a.holder.position.y = hopAt(f.one, t);
-      f.pose('shot', { t, tr, w: 1 });
-      if (f.ball) put(f.ball);
-      else {
-        // let go: towards a rim 4.2 m ahead, 3.05 m up (out of the picture)
-        const p0 = pv.worldToLocal(f.from.clone()), Tf = 1.05;
-        slot.flying = { p0, v: new THREE.Vector3(-p0.x / Tf, (3.05 - p0.y + 0.5 * G * Tf * Tf) / Tf, (4.2 - p0.z) / Tf), t: 0 };
+  function pose(slot) {
+    const a = slot.a, [, clip, once, ball] = move;
+    slot.sayAfter = 0; slot.said = 0;
+    a.holder.position.y = 0;
+    slot.bench.visible = clip === 'sit';
+    slot.form?.rest();
+    slot.form = null;
+    if (slot.ball) slot.ball.visible = false;
+    if (ball && BP) {
+      play(a, 'idle', { fade: 0 });
+      a.mixer.update(0.3);
+      slot.form = new BP.BallForm(a);
+      if (!slot.ball) { slot.ball = BP.makeBall(); slot.pivot.add(slot.ball); }
+      slot.bt = 0;
+      return;
+    }
+    if (once) play(a, clip, { once: true, then: 'idle', fade: 0.2 });
+    else play(a, a.actions[clip] ? clip : 'idle', { fade: 0.3 });
+    if (clip === 'sit') {
+      // the hips THIGH over the seat, as the game seats people (life.js)
+      a.mixer.update(1);
+      a.holder.updateMatrixWorld(true);
+      const legs = ['UpperLegL', 'UpperLegR'].map((b) => a.root.getObjectByName(b)).filter(Boolean);
+      const hip = legs.length ? legs.reduce((s, b) => s + b.getWorldPosition(_v).y, 0) / legs.length : 0.29 * a.tall;
+      a.holder.position.y = SEAT + THIGH - hip;
+    }
+  }
+  // the ball motions, looped: catch a pass from the right, hold, shoot (let go at the top of the jump); or pick a ball up
+  // off the ground, hold it and chest-pass it forward. The ball hangs on the pivot (it turns with the person)
+  const SHOOT_T = 3.0, PASS_T = 2.7;
+  let ballAt = null;                       // (window.__people.ballAt: hold every ball motion at this time, for looking at a pose)
+  const _w = new THREE.Vector3(), _l = new THREE.Vector3();
+  function ballStep(slot, dt) {
+    const f = slot.form, a = slot.a, b = slot.ball, pv = slot.pivot;
+    if (!f || !b) return;
+    const { SHOT, PASS, PICK, hopAt, R, G } = BP;
+    pv.updateMatrixWorld(true);
+    const kind = move[3], T = kind === 'shoot' ? SHOOT_T : PASS_T;
+    if (ballAt !== null) { slot.bt = ballAt; slot.flying = null; dt = 0; }
+    slot.bt = (slot.bt + dt) % T;
+    const u = slot.bt;
+    const toWorld = (v) => pv.localToWorld(_w.copy(v));
+    const put = (world) => b.position.copy(pv.worldToLocal(_l.copy(world)));
+    a.holder.position.y = 0;
+    b.visible = true; b.scale.setScalar(1);
+    if (kind === 'shoot') {
+      const CATCH = 0.45, HOLD = 0.5, t = u - CATCH - HOLD, tr = SHOT.TOP;
+      if (u < CATCH) {
+        // the pass coming in from the right, at the chest
+        const k = u / CATCH, to = pv.worldToLocal(f.holdPoint(0, 1.6, new THREE.Vector3()));
+        b.position.set(-f.sx * 2.6, 1.15, 1.6).lerp(to, k);
+        b.position.y += 0.15 * 4 * k * (1 - k);
+        f.pose('catch', { at: toWorld(b.position), w: Math.min(1, k * 2.2) });
+        slot.flying = null;
+      } else if (u < CATCH + HOLD) {
+        f.pose('hold', { w: 1 });
+        put(f.ball);
+      } else if (!slot.flying) {
+        a.holder.position.y = hopAt(f.one, t);
+        f.pose('shot', { t, tr, w: 1 });
+        if (f.ball) put(f.ball);
+        else {
+          // let go: towards a rim 4.2 m ahead, 3.05 m up (out of the picture)
+          const p0 = pv.worldToLocal(f.from.clone()), Tf = 1.05;
+          slot.flying = { p0, v: new THREE.Vector3(-p0.x / Tf, (3.05 - p0.y + 0.5 * G * Tf * Tf) / Tf, (4.2 - p0.z) / Tf), t: 0 };
+        }
+      }
+      if (slot.flying) {
+        const fl = slot.flying;
+        fl.t += dt;
+        b.position.copy(fl.p0).addScaledVector(fl.v, fl.t);
+        b.position.y -= 0.5 * G * fl.t * fl.t;
+        b.rotation.x -= dt * 8;
+        if (t < tr + SHOT.FLICK + SHOT.FOLLOW) { a.holder.position.y = hopAt(f.one, t); f.pose('shot', { t, tr, w: 1 }); }
+        else f.pose('free', { w: Math.max(0, 1 - (t - tr - SHOT.FLICK - SHOT.FOLLOW) / 0.3) });
+      }
+    } else {
+      const HOLD = 0.35, t = u - PICK.UP - HOLD;
+      const ground = toWorld(f.K.ground);
+      if (u < PICK.UP) {
+        f.pose('pick', { t: u, at: ground, w: 1 });
+        if (f.ball) put(f.ball); else put(ground);
+        slot.flying = null;
+      } else if (u < PICK.UP + HOLD) {
+        f.pose('hold', { w: 1 });
+        put(f.ball);
+      } else if (!slot.flying) {
+        f.pose('pass', { t, w: 1 });
+        if (f.ball) put(f.ball);
+        else {
+          const p0 = pv.worldToLocal(f.from.clone()), Tf = 0.55;
+          slot.flying = { p0, v: new THREE.Vector3(0, 0.4 / Tf + 0.5 * G * Tf, 4 / Tf), t: 0 };
+        }
+      }
+      if (slot.flying) {
+        const fl = slot.flying;
+        fl.t += dt;
+        b.position.copy(fl.p0).addScaledVector(fl.v, fl.t);
+        b.position.y -= 0.5 * G * fl.t * fl.t;
+        if (t < PASS.FOLLOW) f.pose('pass', { t, w: 1 });
+        else f.pose('free', { w: Math.max(0, 1 - (t - PASS.FOLLOW) / 0.3) });
+        // the next ball on the ground, growing in
+        const back = T - u;
+        if (back < 0.35) { b.position.copy(pv.worldToLocal(_l.copy(ground))); b.scale.setScalar(Math.max(0.01, 1 - back / 0.35)); }
+        else if (fl.t > 0.6) b.visible = false;
       }
     }
-    if (slot.flying) {
-      const fl = slot.flying;
-      fl.t += dt;
-      b.position.copy(fl.p0).addScaledVector(fl.v, fl.t);
-      b.position.y -= 0.5 * G * fl.t * fl.t;
-      b.rotation.x -= dt * 8;
-      if (t < tr + SHOT.FLICK + SHOT.FOLLOW) { a.holder.position.y = hopAt(f.one, t); f.pose('shot', { t, tr, w: 1 }); }
-      else f.pose('free', { w: Math.max(0, 1 - (t - tr - SHOT.FLICK - SHOT.FOLLOW) / 0.3) });
-    }
-  } else {
-    const HOLD = 0.35, t = u - PICK.UP - HOLD;
-    const ground = toWorld(f.K.ground);
-    if (u < PICK.UP) {
-      f.pose('pick', { t: u, at: ground, w: 1 });
-      if (f.ball) put(f.ball); else put(ground);
-      slot.flying = null;
-    } else if (u < PICK.UP + HOLD) {
-      f.pose('hold', { w: 1 });
-      put(f.ball);
-    } else if (!slot.flying) {
-      f.pose('pass', { t, w: 1 });
-      if (f.ball) put(f.ball);
-      else {
-        const p0 = pv.worldToLocal(f.from.clone()), Tf = 0.55;
-        slot.flying = { p0, v: new THREE.Vector3(0, 0.4 / Tf + 0.5 * G * Tf, 4 / Tf), t: 0 };
-      }
-    }
-    if (slot.flying) {
-      const fl = slot.flying;
-      fl.t += dt;
-      b.position.copy(fl.p0).addScaledVector(fl.v, fl.t);
-      b.position.y -= 0.5 * G * fl.t * fl.t;
-      if (t < PASS.FOLLOW) f.pose('pass', { t, w: 1 });
-      else f.pose('free', { w: Math.max(0, 1 - (t - PASS.FOLLOW) / 0.3) });
-      // the next ball on the ground, growing in
-      const back = T - u;
-      if (back < 0.35) { b.position.copy(pv.worldToLocal(_l.copy(ground))); b.scale.setScalar(Math.max(0.01, 1 - back / 0.35)); }
-      else if (fl.t > 0.6) b.visible = false;
-    }
   }
-}
 
-function addSlot(id, el, look = null) {
-  const pivot = new THREE.Group();
-  const slot = { id, el, x: slots.length * GAP, a: null, pivot, bench: new THREE.Mesh(benchGeo, benchMat), look };
-  pivot.position.x = slot.x;
-  slot.bench.position.z = -0.06;
-  pivot.add(blob(), slot.bench);
-  scene.add(pivot);
-  slots.push(slot);
-  dress(slot);
-  return slot;
-}
+  function addSlot(id, el, look = null) {
+    const pivot = new THREE.Group();
+    const slot = { id, el, x: slots.length * GAP, a: null, pivot, bench: new THREE.Mesh(benchGeo, benchMat), look };
+    pivot.position.x = slot.x;
+    slot.bench.position.z = -0.06;
+    pivot.add(blob(), slot.bench);
+    scene.add(pivot);
+    slots.push(slot);
+    dress(slot);
+    return slot;
+  }
 
-async function setMove(m) {
-  if (m[3] && !BP) BP = await import('./ballpose.js');
-  move = m;
-  document.querySelectorAll('#moves button').forEach((b) => { b.classList.toggle('on', b.textContent === m[0]); b.setAttribute('aria-checked', b.textContent === m[0]); });
-  // (a seated person carries no bag: dress() sees to it either way)
-  for (const s of slots) if (bags) dress(s); else pose(s);
-}
+  async function setMove(m) {
+    if (m[3] && !BP) BP = await import('./ballpose.js');
+    move = m;
+    root.querySelectorAll('#moves button').forEach((b) => { b.classList.toggle('on', b.textContent === m[0]); b.setAttribute('aria-checked', b.textContent === m[0]); });
+    // (a seated person carries no bag: dress() sees to it either way)
+    for (const s of slots) if (bags) dress(s); else pose(s);
+  }
 
-// ---------------------------------------------------------------- the page
-for (const m of MOVES) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = m[0]; b.setAttribute('role', 'radio');
-  b.addEventListener('click', () => setMove(m));
-  $('#moves').appendChild(b);
-}
-const setSpin = (on) => { spin = on; $('#spin').checked = on; };
-for (const [label, to] of SIDES) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = label;
-  b.addEventListener('click', () => { setSpin(false); yawTo = to; });
-  $('#sides').appendChild(b);
-}
-$('#spin').addEventListener('change', (e) => { spin = e.target.checked; yawTo = null; });
-$('#bags').addEventListener('change', (e) => { bags = e.target.checked; for (const s of slots) dress(s); });
+  // ---------------------------------------------------------------- the page
+  for (const m of MOVES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = m[0]; b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => setMove(m));
+    $('#moves').appendChild(b);
+  }
+  const setSpin = (on) => { spin = on; $('#spin').checked = on; };
+  for (const [label, to] of SIDES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.addEventListener('click', () => { setSpin(false); yawTo = to; });
+    $('#sides').appendChild(b);
+  }
+  $('#spin').addEventListener('change', (e) => { spin = e.target.checked; yawTo = null; });
+  $('#bags').addEventListener('change', (e) => { bags = e.target.checked; for (const s of slots) dress(s); });
 
-// drag on a person: everybody turns; a press without a drag opens that person
-function turnable(el, onTap) {
-  let x0 = null, moved = 0;
-  el.addEventListener('pointerdown', (e) => { x0 = e.clientX; moved = 0; el.setPointerCapture?.(e.pointerId); });
-  el.addEventListener('pointermove', (e) => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0;
-    x0 = e.clientX; moved += Math.abs(dx);
-    yaw += dx * 0.012; yawTo = null;
-    dragUntil = performance.now() + 2500;
+  // drag on a person: everybody turns; a press without a drag opens that person
+  function turnable(el, onTap) {
+    let x0 = null, moved = 0;
+    el.addEventListener('pointerdown', (e) => { x0 = e.clientX; moved = 0; el.setPointerCapture?.(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = e.clientX; moved += Math.abs(dx);
+      yaw += dx * 0.012; yawTo = null;
+      dragUntil = performance.now() + 2500;
+    });
+    const up = (e) => { if (x0 !== null && moved < 5 && e.type === 'pointerup') onTap?.(); x0 = null; };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+
+  const zoomEl = $('#zoom'), zoomStage = zoomEl.querySelector('.stage.one'), quarters = [...zoomEl.querySelectorAll('.stage.q')];
+  function setFour(on) {
+    four = on;
+    zoomStage.hidden = on;
+    for (const q of quarters) q.hidden = !on;
+    zoomEl.querySelector('.mode').textContent = on ? '한 방향으로 크게' : '네 방향 한 번에';
+  }
+  zoomEl.querySelector('.mode').addEventListener('click', () => setFour(!four));
+  function setFace(on) { face = on; zoomEl.querySelector('.face').textContent = on ? '온몸 보기' : '얼굴 가까이'; }
+  zoomEl.querySelector('.face').addEventListener('click', () => setFace(!face));
+  function openZoom(id, push = true) {
+    if (!PEOPLE[id] || !cast.models[id]) return;
+    if (!zoom) zoom = addSlot(id, zoomStage);
+    zoom.id = id; zoom.look = null;
+    dress(zoom);
+    zoomEl.querySelector('b').textContent = title(id);
+    zoomEl.querySelector('small').textContent = [sub(id), HERO[id] ? `${HERO[id].place}에서 산책을 시작하는 주인공` : ''].filter(Boolean).join(' · ');
+    zoomEl.querySelector('.own').hidden = true;
+    zoomEl.hidden = false;
+    const walk = zoomEl.querySelector('.walk');
+    walk.hidden = !HERO[id];
+    if (HERO[id]) { walk.textContent = `${withRo(HERO[id].name)} 걷기`; walk.href = `play.html?hero=${id}`; }
+    if (push && location.hash !== prefix + id) history.replaceState(null, '', prefix + id);
+  }
+  // (the address back to the list's; not when the address has gone elsewhere: the first page's other tabs)
+  function closeZoom(address = true) {
+    zoomEl.hidden = true;
+    if (address) history.replaceState(null, '', location.pathname + location.search + base);
+  }
+  const idOf = () => (location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : '');
+  zoomEl.querySelector('.close').addEventListener('click', () => closeZoom());
+  zoomEl.addEventListener('click', (e) => { if (e.target === zoomEl) closeZoom(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !zoomEl.hidden) closeZoom(); });
+  zoomEl.querySelector('.other').addEventListener('click', () => {
+    zoom.look = zoom.look == null ? 1 + Math.floor(Math.random() * 40) : zoom.look + 1;
+    dress(zoom);
+    zoomEl.querySelector('.own').hidden = false;
   });
-  const up = (e) => { if (x0 !== null && moved < 5 && e.type === 'pointerup') onTap?.(); x0 = null; };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-}
+  zoomEl.querySelector('.own').addEventListener('click', (e) => { zoom.look = null; dress(zoom); e.target.hidden = true; });
+  turnable(zoomStage);
+  for (const q of quarters) q.addEventListener('click', () => { yaw = +q.dataset.yaw * Math.PI; yawTo = null; setSpin(false); setFour(false); });
+  addEventListener('hashchange', () => { const id = idOf(); if (PEOPLE[id]) openZoom(id, false); else if (!zoomEl.hidden) closeZoom(location.hash.startsWith(prefix)); });
 
-const zoomEl = $('#zoom'), zoomStage = zoomEl.querySelector('.stage.one'), quarters = [...zoomEl.querySelectorAll('.stage.q')];
-function setFour(on) {
-  four = on;
-  zoomStage.hidden = on;
-  for (const q of quarters) q.hidden = !on;
-  zoomEl.querySelector('.mode').textContent = on ? '한 방향으로 크게' : '네 방향 한 번에';
-}
-zoomEl.querySelector('.mode').addEventListener('click', () => setFour(!four));
-function setFace(on) { face = on; zoomEl.querySelector('.face').textContent = on ? '온몸 보기' : '얼굴 가까이'; }
-zoomEl.querySelector('.face').addEventListener('click', () => setFace(!face));
-function openZoom(id, push = true) {
-  if (!PEOPLE[id] || !cast.models[id]) return;
-  if (!zoom) zoom = addSlot(id, zoomStage);
-  zoom.id = id; zoom.look = null;
-  dress(zoom);
-  zoomEl.querySelector('b').textContent = title(id);
-  zoomEl.querySelector('small').textContent = [sub(id), HERO[id] ? `${HERO[id].place}에서 산책을 시작하는 주인공` : ''].filter(Boolean).join(' · ');
-  zoomEl.querySelector('.own').hidden = true;
-  zoomEl.hidden = false;
-  if (push && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
-}
-function closeZoom() {
-  zoomEl.hidden = true;
-  history.replaceState(null, '', location.pathname + location.search);
-}
-zoomEl.querySelector('.close').addEventListener('click', closeZoom);
-zoomEl.addEventListener('click', (e) => { if (e.target === zoomEl) closeZoom(); });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && !zoomEl.hidden) closeZoom(); });
-zoomEl.querySelector('.other').addEventListener('click', () => {
-  zoom.look = zoom.look == null ? 1 + Math.floor(Math.random() * 40) : zoom.look + 1;
-  dress(zoom);
-  zoomEl.querySelector('.own').hidden = false;
-});
-zoomEl.querySelector('.own').addEventListener('click', (e) => { zoom.look = null; dress(zoom); e.target.hidden = true; });
-turnable(zoomStage);
-for (const q of quarters) q.addEventListener('click', () => { yaw = +q.dataset.yaw * Math.PI; yawTo = null; setSpin(false); setFour(false); });
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (PEOPLE[id]) openZoom(id, false); else if (!zoomEl.hidden) closeZoom(); });
-
-// ---------------------------------------------------------------- drawing
-function fit() {
-  const w = innerWidth, h = innerHeight;
-  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
-  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  // (the canvas scrolls with the page between two frames, so the people do not lag behind their cards)
-  canvas.style.transform = `translate(${scrollX}px, ${scrollY}px)`;
-}
-function draw(slot, el = slot.el) {
-  const r = el.getBoundingClientRect(), H = innerHeight;
-  if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > innerWidth || r.width < 2) return;
-  renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
-  renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
-  camera.aspect = r.width / r.height;
-  // the whole person in view: 2.1 m of height at the person's place, or less of it across a narrow card; from near
-  // (the opened person only) the head and the shoulders
-  const near = face && slot === zoom;
-  const top = tallOf(slot.id) * slot.a.tall + slot.a.holder.position.y - (move[1] === 'sit' ? 0.42 * slot.a.tall : 0);
-  const tall = near ? 0.62 : move[3] ? 2.6 : 2.1, wide = near ? 0.5 : move[3] ? 1.4 : /^(walk|sprint|sit|emote)/.test(move[1]) ? 1.25 : 0.92;
-  const d = Math.max(tall, wide / camera.aspect) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const y = near ? top - 0.2 : move[3] ? 1.15 : 0.9;
-  camera.position.set(slot.x, y + (near ? 0.02 : 0.12), d);
-  camera.lookAt(slot.x, y, 0);
-  camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
-}
-const clock = new THREE.Clock();
-function frame() {
-  requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1);
-  windTime.value += dt;                       // (the blink's clock)
-  faceClock.t += dt;                          // (and the clock of what people say)
-  if (yawTo !== null) {
-    const d = Math.atan2(Math.sin(yawTo - yaw), Math.cos(yawTo - yaw));       // (the short way round)
-    yaw += d * (1 - Math.exp(-dt * 9));
-    if (Math.abs(d) < 1e-3) { yaw = yawTo; yawTo = null; }
-  } else if (spin && performance.now() > dragUntil) yaw += dt * 0.35;
-  fit();
-  renderer.setScissorTest(false);
-  renderer.clear();
-  renderer.setScissorTest(true);
-  const open = !zoomEl.hidden;
-  for (const s of slots) {
-    if ((s === zoom) !== open) continue;
-    s.a.mixer.update(dt);
-    chat(s);
-    if (move[3]) ballStep(s, dt);
-    if (s === zoom && four) {
-      for (const q of quarters) { s.pivot.rotation.y = +q.dataset.yaw * Math.PI; draw(s, q); }
-      continue;
+  // ---------------------------------------------------------------- drawing
+  function fit() {
+    const w = innerWidth, h = innerHeight;
+    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    // (the canvas scrolls with the page between two frames, so the people do not lag behind their cards)
+    canvas.style.transform = `translate(${scrollX}px, ${scrollY}px)`;
+  }
+  function draw(slot, el = slot.el) {
+    const r = el.getBoundingClientRect(), H = innerHeight;
+    if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > innerWidth || r.width < 2) return;
+    renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
+    renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
+    camera.aspect = r.width / r.height;
+    // the whole person in view: 2.1 m of height at the person's place, or less of it across a narrow card; from near
+    // (the opened person only) the head and the shoulders
+    const near = face && slot === zoom;
+    const top = tallOf(slot.id) * slot.a.tall + slot.a.holder.position.y - (move[1] === 'sit' ? 0.42 * slot.a.tall : 0);
+    const tall = near ? 0.62 : move[3] ? 2.6 : 2.1, wide = near ? 0.5 : move[3] ? 1.4 : /^(walk|sprint|sit|emote)/.test(move[1]) ? 1.25 : 0.92;
+    const d = Math.max(tall, wide / camera.aspect) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const y = near ? top - 0.2 : move[3] ? 1.15 : 0.9;
+    camera.position.set(slot.x, y + (near ? 0.02 : 0.12), d);
+    camera.lookAt(slot.x, y, 0);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+  const clock = new THREE.Clock();
+  let shown = true;
+  function frame() {
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    // (the box out of sight, the first page's other tab: nothing drawn, the canvas left clear)
+    if (!root.offsetParent) {
+      if (shown) { renderer.setScissorTest(false); renderer.clear(); shown = false; }
+      return;
     }
-    s.pivot.rotation.y = yaw;
-    draw(s);
+    shown = true;
+    windTime.value += dt;                       // (the blink's clock)
+    faceClock.t += dt;                          // (and the clock of what people say)
+    if (yawTo !== null) {
+      const d = Math.atan2(Math.sin(yawTo - yaw), Math.cos(yawTo - yaw));       // (the short way round)
+      yaw += d * (1 - Math.exp(-dt * 9));
+      if (Math.abs(d) < 1e-3) { yaw = yawTo; yawTo = null; }
+    } else if (spin && performance.now() > dragUntil) yaw += dt * 0.35;
+    fit();
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    const open = !zoomEl.hidden;
+    for (const s of slots) {
+      if ((s === zoom) !== open) continue;
+      s.a.mixer.update(dt);
+      chat(s);
+      if (move[3]) ballStep(s, dt);
+      if (s === zoom && four) {
+        for (const q of quarters) { s.pivot.rotation.y = +q.dataset.yaw * Math.PI; draw(s, q); }
+        continue;
+      }
+      s.pivot.rotation.y = yaw;
+      draw(s);
+    }
   }
-}
 
-(async () => {
-  const status = $('#status');
-  let done = 0;
-  try { await cast.load(IDS, () => { status.textContent = `사람들을 불러오는 중… ${Math.round(100 * ++done / (IDS.length + 2))}%`; }); }
-  catch (e) { status.textContent = '사람들을 불러오지 못했습니다.'; console.error(e); return; }
-  status.remove();
-  const grid = $('#grid');
-  for (const id of IDS) {
-    const card = document.createElement('figure');
-    card.className = 'card'; card.id = 'card-' + id;
-    card.innerHTML = '<div class="stage"></div><figcaption><b></b><small></small></figcaption>';
-    card.querySelector('b').textContent = title(id);
-    card.querySelector('small').textContent = sub(id);
-    if (HERO[id]) card.querySelector('b').insertAdjacentHTML('beforeend', '<em>주인공</em>');
-    grid.appendChild(card);
-    turnable(card.querySelector('.stage'), () => openZoom(id));
-    addSlot(id, card.querySelector('.stage'));
-  }
-  setMove(MOVES[0]);
-  if (PEOPLE[location.hash.slice(1)]) openZoom(location.hash.slice(1), false);
-  window.__people = { slots, cast, scene, renderer, setMove, MOVES, openZoom, setFour, setFace, set yaw(v) { yaw = v; yawTo = null; }, set spin(v) { setSpin(v); },
-    set ballAt(v) { ballAt = v; } };
-  frame();
-})();
+  (async () => {
+    const status = $('#status');
+    let done = 0;
+    try { await cast.load(IDS, () => { status.textContent = `사람들을 불러오는 중… ${Math.round(100 * ++done / (IDS.length + 2))}%`; }); }
+    catch (e) { status.textContent = '사람들을 불러오지 못했습니다.'; console.error(e); return; }
+    status.remove();
+    const grid = $('#grid');
+    for (const id of IDS) {
+      const card = document.createElement('figure');
+      card.className = 'card'; card.id = 'card-' + id;
+      card.innerHTML = '<div class="stage"></div><figcaption><b></b><small></small></figcaption>';
+      card.querySelector('b').textContent = title(id);
+      card.querySelector('small').textContent = sub(id);
+      if (HERO[id]) card.querySelector('b').insertAdjacentHTML('beforeend', '<em>주인공</em>');
+      grid.appendChild(card);
+      turnable(card.querySelector('.stage'), () => openZoom(id));
+      addSlot(id, card.querySelector('.stage'));
+    }
+    setMove(MOVES[0]);
+    if (PEOPLE[idOf()]) openZoom(idOf(), false);
+    window.__people = { slots, cast, scene, renderer, setMove, MOVES, openZoom, setFour, setFace, set yaw(v) { yaw = v; yawTo = null; }, set spin(v) { setSpin(v); },
+      set ballAt(v) { ballAt = v; } };
+    frame();
+  })();
+}

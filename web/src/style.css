@@ -144,7 +144,7 @@ body.game-shoot .intro-tabs small { display: none; }   /* (?game=shoot: the one 
 }
 #start:not(:disabled) { box-shadow: 0 4px 0 #0b2659, 0 8px 18px rgba(14, 22, 34, .25); }
 #start:disabled { background: #8d9cc0; box-shadow: 0 4px 0 #6f7da0; cursor: progress; }
-.start-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.start-more { margin-top: 8px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 10px; margin: 16px 0 0; font-size: 12px; }
 .keys div { display: flex; gap: 6px; align-items: baseline; }
 .keys dt { font-weight: 800; white-space: nowrap; }
@@ -244,29 +244,8 @@ body.birds #bubbles { display: none; }
 /* ------------------------------------------------------------ release notes */
 .newsbtn { position: relative; border: 1.5px solid var(--mint-ink); background: #fff; color: var(--mint-ink); border-radius: 999px;
   padding: 1px 10px; font: 700 12px var(--font); margin-left: 6px; vertical-align: 1px; }
-.newsbtn i { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #e63946; }
 a.newsbtn { display: inline-block; text-decoration: none; }
 .newsbtn:disabled { opacity: .45; }
-#news { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(10,18,28,.55); padding: 16px; }
-#news article { position: relative; background: var(--paper); border-radius: 8px; width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 22px 24px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
-#news h2 { font-family: var(--title); font-weight: 400; color: var(--mint-ink); margin: 0 0 10px; padding-right: 60px; }
-#news h2 small { font-family: var(--font); font-size: 13px; color: #5c6572; margin-left: 6px; }
-#news section { border-top: 1px dashed #d9d3c3; padding: 10px 0 4px; }
-#news h3 { margin: 0 0 2px; font-size: 16px; color: var(--ink); }
-#news ul.summary { margin: 2px 0 0; font-size: 13.5px; color: #5c6572; line-height: 1.55; }
-#news .cat { margin-top: 8px; }
-#news summary { list-style: none; cursor: pointer; position: relative; padding-right: 26px; border-radius: 6px; }
-#news summary::-webkit-details-marker { display: none; }
-#news summary::after { content: ''; position: absolute; right: 8px; top: 8px; width: 7px; height: 7px; border: solid #8a929c; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
-#news details[open] > summary::after { transform: rotate(225deg); top: 12px; }
-#news summary:hover h3, #news details[open] > summary h3 { color: var(--mint-ink); }
-#news details > .cat:last-child { margin-bottom: 8px; }
-#news details .wait { margin: 6px 0 8px; font-size: 13px; color: #5c6572; }
-#news h4 { display: inline-block; margin: 0 0 4px; background: var(--yellow); border-radius: 4px; padding: 0 6px; font-size: 12.5px; color: var(--ink); }
-#news li > ul { margin-top: 2px; font-size: 13px; }
-#news ul { margin: 0; padding-left: 20px; line-height: 1.6; font-size: 14px; color: #34404f; }
-#news .close { position: absolute; top: 14px; right: 14px; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 12px; font-weight: 700; }
 
 /* ------------------------------------------------------------ touch */
 #touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
@@ -307,7 +286,7 @@ html.touch #tourbar .tour-touch { display: block; }
 body.birds #view { cursor: grab; touch-action: none; }
 body.birds #view.grabbing { cursor: grabbing; }
 body.birds #stamps { display: none; }
-#tour-start, #memo-title { width: 100%; border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 10px; padding: 10px; font-size: 16px; font-family: var(--title); cursor: pointer; }
+#tour-start { width: 100%; border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 10px; padding: 10px; font-size: 16px; font-family: var(--title); cursor: pointer; }
 #tour-start:disabled { opacity: .45; cursor: progress; }
 /* the 1-minute basketball game (src/shootout.js) and its view; ./?game=shoot makes it the card's own (body.game-shoot) */
 /* 최고 기록 · 슛 게임 순위 under the basketball button, gone while there is neither */
@@ -453,32 +432,8 @@ body.game-shoot #shoot-start { padding: 14px; font-size: 18px; background: var(-
 body.birds #stick { display: none; }
 
 /* 자료 출처 · 고마운 분들 (?credits) */
-#credits { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; background: rgba(10,18,28,.55); padding: 16px; }
-#credits article { position: relative; background: var(--paper); border-radius: 8px; width: min(640px, 100%); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 22px 24px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
-#credits h2 { font-family: var(--title); font-weight: 400; color: var(--mint-ink); margin: 0 0 6px; padding-right: 60px; }
-#credits section { border-top: 1px dashed #d9d3c3; padding: 10px 0 6px; }
-#credits h3 { margin: 4px 0 6px; font-size: 15px; color: var(--ink); }
-#credits p, #credits li { font-size: 14px; line-height: 1.6; color: #34404f; }
-#credits p { margin: 0 0 6px; }
-#credits ul { margin: 0 0 6px; padding-left: 20px; }
-#credits a { color: var(--blue); }
-#credits .note { font-size: 12.5px; color: #6a7380; }
-#credits .report { background: #fff6cf; border: 0; border-radius: 10px; padding: 12px 14px 8px; margin: 6px 0 10px; }
-#credits .thanks { text-align: center; }
-#credits .thanks h3 { margin-top: 8px; font-family: var(--title); font-weight: 400; font-size: 20px; color: var(--mint-ink); letter-spacing: .02em; }
-#credits .thanks p { font-size: 16px; }
-#credits kbd { display: inline-block; background: var(--ink); color: #fff; border-radius: 4px; padding: 0 5px; font: 700 12px var(--font); }
-#credits .credits-share { text-align: center; margin: 10px 0 0; }
-#credits .credits-share .newsbtn { margin: 0; padding: 4px 12px; }
-#credits .close { position: absolute; top: 14px; right: 14px; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 12px; font-weight: 700; }
 
 /* release notes: screenshots and the link to the standalone page */
-#news .shot { margin: 10px 0 0; }
-#news .shot img { display: block; width: 100%; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); }
-#news .shot figcaption { font-size: 12px; opacity: .7; margin: 4px 2px 8px; }
-#news .newslink { margin: 10px 0 0; font-size: 13px; text-align: center; }
-#news .newslink a { color: inherit; opacity: .75; }
 /* the WebGL context lost after the loading screen (src/warmup.js watchContext): what happened and the way back */
 #gl-lost { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; width: min(360px, calc(100vw - 32px)); box-sizing: border-box;
   padding: 18px; border-radius: 14px; background: #fbf7ea; color: var(--ink); box-shadow: 0 10px 40px rgba(10, 18, 28, .45); text-align: center; }

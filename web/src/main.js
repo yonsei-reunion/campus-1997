@@ -23,7 +23,6 @@ import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { TouchControls } from './touch.js';
 import { AutoScale } from './autoscale.js';
-import { setupNews } from './news.js';
 import { Memos, siteBoards } from './memos.js';
 import { WalkLabels } from './labels.js';
 import { Bubbles } from './talk.js';
@@ -41,13 +40,15 @@ import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
-import { mountCredits } from './credits.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=shoot: the title card is the 1-minute basketball game's (style.css body.game-shoot); ./?game=<key> of another
 // mini game (util.js GAMES): its button first and large on the title card
 const GAME_PARAM = new URLSearchParams(location.search).get('game');
+// 자료 출처 · 고마운 분들 · 새 소식 · 캠퍼스 사람들: the first page alone (its tabs), the title card's 「홈」 and the menu's link
+// go there; ./play.html?credits (the address the game's own card had) opens that tab
+if (new URLSearchParams(location.search).has('credits')) location.replace('./#credits');
 // the title card's tabs (캠퍼스 산책 · 미니 게임 · 조작법): one panel at a time, arrow keys between the tabs
 const introTabs = [...document.querySelectorAll('.intro-tabs [role=tab]')];
 const showTab = (tab, focus = false) => {
@@ -72,6 +73,19 @@ for (const t of introTabs) {
 if (GAME_PARAM === 'shoot') document.body.classList.add('game-shoot');
 if (GAME_PARAM === 'shoot' || GAMES[GAME_PARAM]) showTab($('#tab-games'));
 else showTab($('#tab-walk'));
+// ?game=shoot's 「캠퍼스 산책하러 가기」: the walk's title card in place, the page and what it has loaded kept (the link
+// itself, play.html, only for a new tab); the address loses the game
+$('.walk-link').addEventListener('click', (e) => {
+  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  document.body.classList.remove('game-shoot');
+  const q = new URLSearchParams(location.search);
+  q.delete('game');
+  const rest = q.toString().replace(/=(&|$)/g, '$1');
+  history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+  showTab($('#tab-walk'), true);
+  $('#intro .intro-card').scrollTop = 0;
+});
 if (GAME_PARAM !== 'shoot' && GAMES[GAME_PARAM]) {
   const b = $(`#${GAME_PARAM}-start`);
   b?.classList.add('picked');
@@ -135,31 +149,12 @@ function seasonButtons(v) {
   document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('on', b.dataset.season === v));
 }
 seasonButtons(season);
-setupNews();
 // the menu's 조작법: the title card's own list of keys (and of fingers on a phone)
 $('#pause .howto').append(...[...document.querySelectorAll('#intro .keys, #intro .keys-touch')].map((e) => e.cloneNode(true)));
 // 캠퍼스 쪽지 (src/memos.js): the list from the title card at once, the notes in the scene once the walker is in
 const memos = new Memos();
 memos.load();
 memos.openFromUrl();          // (./?memos: the list, ./?memo=<id>: one note, at once)
-// 자료 출처 · 고마운 분들 (./?credits): from the title card and the menu, a history entry of its own (src/nav.js)
-{
-  const card = $('#credits');
-  mountCredits(card.querySelector('.credits-body'));     // (the text: src/credits.js, the first page shows it too)
-  const open = (e) => {
-    e?.stopPropagation(); e?.currentTarget?.blur?.();
-    if (!card.hidden) return;
-    card.hidden = false;
-    nav.open('credits', nav.urlWith('credits'), () => { card.hidden = true; });
-  };
-  const close = () => { if (!card.hidden && !nav.close(['credits'])) card.hidden = true; };
-  document.querySelectorAll('.credits-open').forEach((b) => b.addEventListener('click', open));
-  card.querySelector('.close').addEventListener('click', close);
-  card.addEventListener('click', (e) => { if (e.target === card) close(); });
-  addEventListener('keydown', (e) => { if (!card.hidden && e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
-  copyButton($('#credits-copy'), () => nav.fullUrl(location.pathname + '?credits'), '복사하지 못했어요 · 주소창의 주소를 복사하세요');
-  if (new URLSearchParams(location.search).has('credits')) { nav.base(); open(); }
-}
 // each mini game's address, picked from a list, to copy and send (the title card and the menu)
 for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'], ['#game-url-pause', '#game-url-pause-text', '#game-copy-pause']]) {
   const sel = $(pick);
@@ -170,7 +165,6 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
   show();
   copyButton($(copy), () => gameUrl(sel.value));
 }
-$('#memo-title').addEventListener('click', (e) => { e.currentTarget.blur(); memos.openList(); });
 
 async function main() {
   loading.expect(STEPS);

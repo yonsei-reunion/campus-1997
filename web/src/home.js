@@ -1,9 +1,10 @@
 // 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
-// 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다. 탭마다 주소가 있다: #notes(기본) · #news · #news/<날짜> · #games ·
-// #about · #credits(게임 소개의 자료 출처) · #people. 탭의 내용은 그 탭을 처음 열 때 받는다.
+// 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다(캐릭터 탭만 그 탭을 열 때 사람 모델과 함께 읽음). 탭마다 주소가 있다:
+// #notes(기본) · #news · #news/<날짜> · #games · #about · #credits(게임 소개의 자료 출처) · #people · #people/<id>.
+// 탭의 내용은 그 탭을 처음 열 때 받는다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
-//   캐릭터: data/heroes.json · assets/heroes/(tools/hero_cards.mjs)
+//   캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople)
 import '@fontsource/jua/400.css';
 import './home.css';
 import { doltQuery, COLORS, ago } from './dolt.js';
@@ -211,28 +212,11 @@ async function loadGames() {
 // ------------------------------------------------------------------ 게임 소개 · 자료 출처
 async function loadAbout() { mountCredits($('#credits .credits-body')); }
 
-// ------------------------------------------------------------------ 캐릭터
+// ------------------------------------------------------------------ 캐릭터 (people.html 과 같은 판)
 async function loadPeople() {
-  const grid = $('#hero-grid');
-  let heroes;
-  try { heroes = await fetch('data/heroes.json').then((r) => r.json()); } catch { grid.innerHTML = '<p class="status">캐릭터를 불러오지 못했어요.</p>'; return; }
-  grid.textContent = '';
-  for (const h of heroes) {
-    const card = grid.appendChild(el('article', 'hero'));
-    const pic = card.appendChild(el('div', 'pic'));
-    const img = pic.appendChild(el('img'));
-    img.src = h.img; img.alt = `${h.name}: ${h.look}`; img.width = 300; img.height = 380; img.loading = 'lazy';
-    const cap = card.appendChild(el('div', 'cap'));
-    cap.appendChild(el('h3', '', h.name)).appendChild(el('small', '', h.college));
-    cap.appendChild(el('p', 'look', h.look));
-    cap.appendChild(el('p', 'from', `${h.place} 앞에서 출발`));
-    const acts = cap.appendChild(el('div', 'acts'));
-    const jong = (h.name.slice(-1).charCodeAt(0) - 0xac00) % 28;         // (받침이면 「승민으로」, 없거나 ㄹ이면 「준호로」)
-    const go = acts.appendChild(el('a', 'act go', `${h.name}${jong > 0 && jong !== 8 ? '으로' : '로'} 걷기`));
-    go.href = `play.html?hero=${h.id}`;
-    const view = acts.appendChild(el('a', 'act', '3D로 보기'));
-    view.href = `people.html#${h.id}`;
-  }
+  const box = $('#people-view');
+  try { (await import('./people.js')).mountPeople(box, { prefix: '#people/', base: '#people' }); }
+  catch { box.innerHTML = '<p class="status">캐릭터를 불러오지 못했어요.</p>'; }
 }
 
 route();

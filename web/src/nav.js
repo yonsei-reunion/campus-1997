@@ -1,5 +1,5 @@
 // 주소가 있는 창: the cards and modes with an address of their own over the game (the notes ?memos, a note ?memo=<id>,
-// the credits ?credits, a mini game under way ?game=<key>). Each is opened with history.pushState, so the browser's
+// a mini game under way ?game=<key>). Each is opened with history.pushState, so the browser's
 // back button closes it and leaves the game as it was before; closed by its own buttons, the entry is let go of with
 // history.back(), so the history keeps no dead entries. A page opened at such an address puts the plain game under it
 // first (base), so back goes to the game there too.
@@ -7,7 +7,7 @@
 //   close(ids, run = true) take the lowest of ids and every entry over it away (their close() too, unless run false);
 //                          false when none of them is open
 //   urlWith(key, value)    this page's address with that card's parameter (the other cards' ones dropped)
-const KEYS = ['memos', 'memo', 'credits'];
+const KEYS = ['memos', 'memo'];
 const stack = [];           // { id, close }, the lowest first; entry i has history.state.y97 = i + 1
 let pending = 0;            // steps back asked for, not gone yet (several closes in one task: one history.go)
 let ignore = 0;             // popstates of our own going back

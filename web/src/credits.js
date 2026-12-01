@@ -1,5 +1,5 @@
-// 자료 출처 · 고마운 분들 · 제보: 첫 페이지(index.html 「게임 소개」 탭, ./#credits)와 게임의 창(play.html ?credits)이 같이
-// 쓰는 글. 가져오는 것이 없어 첫 페이지도 이 파일만 읽는다. 바꿀 때는 여기 한 곳만.
+// 자료 출처 · 고마운 분들 · 제보: 첫 페이지(index.html 「게임 소개」 탭, ./#credits)의 글. 가져오는 것이 없어 첫 페이지가
+// 이 파일만 읽는다(게임의 play.html?credits 는 그 탭으로 넘어감).
 export const CREDITS_HTML = `
 <section class="report">
   <h3>현실과 다른 곳을 알려 주세요</h3>

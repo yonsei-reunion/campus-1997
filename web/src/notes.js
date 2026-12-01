@@ -1,5 +1,5 @@
-// 새 소식 entries (DoltHub table releases, src/releases.js) as DOM, shared by the in-game panel (news.js), the news page
-// (news.html) and the first page (home.js).
+// 새 소식 entries (DoltHub table releases, src/releases.js) as DOM, shared by the news page (news.html) and the first
+// page (home.js).
 // No imports: the news page loads only this file, not the game.
 
 // items: string | { text, items: [...] } (sublists nest to any depth)

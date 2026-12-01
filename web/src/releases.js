@@ -1,5 +1,5 @@
-// 새 소식은 DoltHub 의 표 releases 에만 있다(로컬에서 tools/news_db.mjs 로 씀). 첫 페이지(src/home.js), news.html, 게임 안의
-// 새 소식 창(src/news.js)이 여기로 읽는다. 목록은 작은 칸만, 한 날짜의 내용은 그 날짜를 열 때 받는다.
+// 새 소식은 DoltHub 의 표 releases 에만 있다(로컬에서 tools/news_db.mjs 로 씀). 첫 페이지(src/home.js)와 news.html 이
+// 여기로 읽는다. 목록은 작은 칸만, 한 날짜의 내용은 그 날짜를 열 때 받는다.
 //   releaseList()     날짜마다 { date, summary, categories, cover, cover_alt }, 새 날짜가 앞
 //   releaseOne(date)  그 날짜의 { date, summary, groups } (없으면 null)
 import { doltQuery } from './dolt.js';

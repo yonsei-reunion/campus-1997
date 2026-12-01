@@ -28,8 +28,8 @@ npm run build        # web/dist 정적 사이트
 - 게임이 `./` 이던 때의 주소(`?game=shoot`, `?memo=<id>`, `?view=first`, `?touch` …)는 `index.html` 머리의 짧은 스크립트가 `play.html` 로 넘김. `?memos` 는 `#notes`, `?credits` 는 `#credits` 로
 - 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`
 - 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
-- 「자료 출처 · 고마운 분들」 글은 `src/credits.js` 한 곳에 두고 첫 페이지와 게임의 창이 같이 씀
-- 캐릭터 탭의 그림 · 글은 `web/public/assets/heroes/<id>.webp` · `web/public/data/heroes.json`. 사람 모델이나 `characters.js` 의 `HERO` · `PEOPLE` 을 고치면 vite 를 띄우고 `node tools/hero_cards.mjs --port <포트>`
+- 새 소식 · 자료 출처 · 캠퍼스 사람들은 첫 페이지에만 둠(게임 화면에는 「홈」 링크 하나). 「자료 출처 · 고마운 분들」 글은 `src/credits.js`. 게임의 `play.html?credits` 는 `./#credits` 로 넘김
+- 캐릭터 탭은 `people.html` 과 같은 3D 판: `src/people.js` 의 `mountPeople(상자, { prefix, base })` 를 탭을 처음 열 때 동적으로 읽음(한 사람 `#people/<id>`). 모양은 `src/people.css`
 - 게임 소개 탭의 화면은 `web/public/assets/home/`. `tools/snapshots.json` 의 `game/*` 카메라가 `docs/game/` 과 함께 찍음(`/update-snapshots`)
 - 헤드리스 도구는 게임을 `http://localhost:<포트>/play.html` 로 엶
 

@@ -250,7 +250,7 @@ function pagerQuiz() {
   // on a desktop the digits can be typed straight away, wherever the focus is on the title card
   addEventListener('keydown', (e) => {
     if (!/^[0-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.target === pad) return;
-    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || box.offsetParent === null || $('#news')?.hidden === false) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || box.offsetParent === null) return;
     if ($('#loadblock')?.classList.contains('done') && !box.classList.contains('played')) return;   // (folded)
     e.preventDefault();
     pad.focus();
