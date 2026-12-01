@@ -18,6 +18,9 @@ const WAKE = SEEN + 20;    // nor moved: they stand where they were till the vie
 export function addTown(scene, gltf, lib, terrainMat) {
   const root = gltf.scene;
   bindMaterials(root, lib);
+  // 연세로's shop rows (blender/yrofront.py) are baked as the halls are (blender/build.py: the shade in their window
+  // reveals, the streaks down their walls): their materials the library's baked copies
+  root.traverse((o) => { if (o.name.startsWith('town_yro_fronts')) bindMaterials(o, lib, false, true); });
   drapeTerrain(root, terrainMat);
   root.updateMatrixWorld(true);
   const banks = [];

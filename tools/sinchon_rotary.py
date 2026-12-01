@@ -2029,6 +2029,7 @@ def layout(geo, town, extras, ground, taken_z):
     own_walls = unary_union([kk_pg, hk_pg]).buffer(1.6)
     town['vsigns'] = yro97.vsign_cells([q for q in yro_wall_signs(blocks) if not own_walls.contains(Point(q[0], q[1]))],
                                        blocks)
+    yro97.vsigns_clear(town['vsigns'], blocks)           # (off a house's glazed drum or stair tower, blender/yrofront.py)
     town['vsigns'] += ln_vsigns                          # (연세로11길: the signs the 1996 photos have, at the end)
     town['signs2'] = [q for q in town['signs2'] if not own_walls.contains(Point(q[0], q[1]))]
     town['banner'] = yro_banner(geo, ground)
@@ -2470,22 +2471,37 @@ def yro_rows(geo, blocks, ground):
         t = np.array([-u[1], u[0]])
         nd = t if t[1] > 0 else -t                             # (along the front, northwards: the shops are listed from the north)
         fa = math.atan2(-u[1], -u[0])
-        top = base + 0.3 + 3.0 * lv
+        # (2026-12-02: the house's own floors, blender/yrofront.py: a ground floor shop's board on the wall between
+        # the shop's bays and the first slab, as wide as the shop's share of the front (the 8th value: the board's
+        # ground runs on to it either side of the name); a shop upstairs has its board under its own floor's windows)
+        lev = yro97.front_levels(b)
+        zg0, zg1 = 2.6, (lev[1] if lv > 1 else lev[1] + 0.6)
         down = [n_ for n_, f_ in shops if f_ == 1]
         for i, name in enumerate(down):
-            w = min(W / len(down) - 0.5, 5.0)
-            h = round(min(1.25, w / 4), 2)
+            share = W / len(down)
+            h = round(min(1.05, zg1 - zg0 - 0.12), 2)
+            w = min(share - 0.4, 4.0 * h)
             q = np.array([cx, cy]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (i + 0.5) / len(down))
-            z = min(base + 0.3 + 3.3, top - h / 2 - 0.05)
-            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+            z = base + 0.3 + (zg0 + zg1) / 2
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name],
+                           round(share - 0.3, 2)])
+        up = {}
         for name, f_ in shops:
             if f_ < 2 or f_ > lv:
                 continue
-            w = min(W - 1.0, 4.4)
-            h = round(min(1.1, w / 4), 2)
-            q = np.array([cx, cy]) - u * (L / 2 + 0.14)
-            z = min(base + 0.3 + 3.0 * f_ + 0.3, top - h / 2 - 0.05)
+            k = up.get(f_, 0)                                 # (two shops on one floor: side by side)
+            n_f = sum(1 for _, g_ in shops if g_ == f_)
+            up[f_] = k + 1
+            h = 0.75
+            w = min(W / n_f - 0.6, 4.0 * h)
+            q = np.array([cx, cy]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (k + 0.5) / n_f)
+            z = base + 0.3 + lev[f_ - 1] + 0.44
             boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name]])
+        for sd, y_, name, k, dz, h in yro97.FRONT_BOARDS:     # (letters on the house's own wall)
+            if (sd > 0) == (cx > -95.0) and cy - W / 2 < y_ < cy + W / 2:
+                q = np.array([cx, cy]) - u * (L / 2 + 0.1)
+                boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(base + 0.3 + lev[k] + dz, 2), round(fa, 4),
+                               round(4.0 * h, 2), h, yro97.CELL[name]])
     return fronts, n_gone, boards
 
 

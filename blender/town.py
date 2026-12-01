@@ -11,6 +11,7 @@ import math, random
 from mathutils import Vector
 from common import MeshBuilder, CAMPUS, ground, ground_top
 import church
+import yrofront
 
 T = CAMPUS.get('town')
 ATLAS = 'town_far'
@@ -182,17 +183,30 @@ def house(mb, b, rnd):
         flat(mb, [(p[0], p[1], zt + 2.0) for p in ring], B_PLAIN, col)
 
 
+_YRO_FRONTS = None
+
+
+def yro_fronts():
+    """연세로's rows, each house with its own front (blender/yrofront.py, tools/yro97.py FRONTS): the mesh and
+    {block: its front}.  houses() leaves those blocks to it (their draws taken), yro_roofs() reads their roofs' heights"""
+    global _YRO_FRONTS
+    if _YRO_FRONTS is None:
+        _YRO_FRONTS = yrofront.build(T, aircon=_aircon)
+    return _YRO_FRONTS
+
+
 def houses():
     """the town's blocks, a mesh per 300 m square (so the web app can cull them)"""
     rnd = random.Random(1997)
     cells = {}
     gone = MeshBuilder('town_gone')          # (blocks that went for 신촌 로터리's streets: b[6] = -storeys; their
     lm = {d['block'] for d in T.get('landmarks', [])}      # random looks still drawn, so the blocks after them keep
+    own = yro_fronts()[1]                                   # (연세로's rows: blender/yrofront.py draws each front)
     for i, b in enumerate(T['blocks']):                    # theirs; so too the landmarks' boxes: landmarks() draws them)
         if b[6] < 0:
             house(gone, b[:6] + [-b[6]] + b[7:], rnd)
             continue
-        if i in lm or b[9] == 2:                           # (and the church's box: church.church97 draws it)
+        if i in lm or b[9] == 2 or i in own:               # (and the church's box: church.church97 draws it)
             house(gone, b, rnd)
             continue
         key = (int(b[0] // 300), int(b[1] // 300))
@@ -1118,7 +1132,7 @@ def shops():
     July 1997 scans; tools/sinchon_rotary.py yro_rows): a board over each shop, sign_yro97 (4 x 16 cells of 4 : 1):
     [x, y, z of its middle, the way it faces, width, height, cell], standing off the wall on a shallow dark box"""
     mb = MeshBuilder('town_shops')
-    for x, y, z, ang, w, h, idx in T.get('shops', []):
+    for x, y, z, ang, w, h, idx, *more in T.get('shops', []):
         nx, ny = math.cos(ang), math.sin(ang)
         tx, ty = -ny, nx
         u0, v1 = (idx % 4) / 4, 1 - (idx // 4) / 16
@@ -1126,6 +1140,18 @@ def shops():
         b = (x + tx * w / 2, y + ty * w / 2)
         mb.face([(a[0], a[1], z - h / 2), (b[0], b[1], z - h / 2), (b[0], b[1], z + h / 2), (a[0], a[1], z + h / 2)], 'sign_yro97',
                 uvs=[(u0, v1 - 1 / 16), (u0 + 0.25, v1 - 1 / 16), (u0 + 0.25, v1), (u0, v1)])
+        if more and more[0] > w + 0.2:
+            # (an 8th value: the board as wide as the shop's front, the name in its middle: the board's own ground,
+            # a patch of the cell beside the letters, runs on either side)
+            W_ = more[0]
+            ua, ub = u0 + 14 / 2048, u0 + 28 / 2048
+            va, vb = v1 - 112 / 2048, v1 - 16 / 2048
+            a2 = (x - tx * W_ / 2, y - ty * W_ / 2)
+            b2 = (x + tx * W_ / 2, y + ty * W_ / 2)
+            for p0, p1 in ((a2, a), (b, b2)):
+                mb.face([(p0[0], p0[1], z - h / 2), (p1[0], p1[1], z - h / 2), (p1[0], p1[1], z + h / 2), (p0[0], p0[1], z + h / 2)],
+                        'sign_yro97', uvs=[(ua, va), (ub, va), (ub, vb), (ua, vb)])
+            a, b = a2, b2
         d = 0.18
         pa, pb = (a[0] - nx * d, a[1] - ny * d), (b[0] - nx * d, b[1] - ny * d)
         for c0, c1 in ((pa, a), (b, pb)):
@@ -1287,6 +1313,7 @@ def yro_roofs():
     vs = [(q[0], q[1]) for q in T.get('vsigns', [])]
     x0, y0, x1, y1 = YRO_BOX
     nd = na = nb = 0
+    own = yro_fronts()[1]
     for i, b in enumerate(T['blocks']):
         cx, cy, L, W, ang, base, lv, wk, roof, hip, kind, tank = b[:12]
         if i in lm or lv < 2 or hip != 0 or not (x0 < cx < x1 and y0 < cy < y1):
@@ -1294,6 +1321,9 @@ def yro_roofs():
         rnd = random.Random(19970000 + i)
         sh = b[12] if len(b) > 12 else STOREY
         zt = base + 0.3 + sh * lv
+        fr = own.get(i)                                        # (a rows' house with its own front: its roof's slab,
+        if fr:                                                 # its own air conditioners under its sills)
+            zt = base + 0.3 + yrofront.levels(fr, lv, fr['top'])[-1]
         c, s = math.cos(ang), math.sin(ang)
         P = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
         shop = kind in (1, 2)
@@ -1319,7 +1349,7 @@ def yro_roofs():
                 sg = -1 if side == 1 else 1
                 u = rnd.uniform(-L / 2 + 0.7, L / 2 - 0.7)
                 q, nrm = P(u, sg * W / 2), (-sg * s, sg * c)
-            if any(math.hypot(q[0] - x, q[1] - y) < 1.4 for x, y in vs):
+            if any(math.hypot(q[0] - x, q[1] - y) < 1.4 for x, y in vs) or fr:
                 continue
             _aircon(mb, q, nrm, z, rnd)
             na += 1
@@ -1329,7 +1359,7 @@ def yro_roofs():
             nb += 1
         pin = next((q for q in ROOF_PINS if q[0] < cx < q[2] and q[1] < cy < q[3]), None)
         if pin:
-            _pin_board(mb, P, L, W, c, zt, pin)
+            _pin_board(mb, P, L, W, c, base + 0.3 + fr['top'] if fr else zt, pin)
     print('연세로 roofs: %d dishes, %d air conditioners, %d boards' % (nd, na, nb))
     return mb
 
@@ -2214,7 +2244,7 @@ def island():
 def build():
     if not T:
         return []
-    return houses() + [landmarks(), lane97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs()]
+    return houses() + [landmarks(), lane97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0]]
 
 
 # ----------------------------------------------------------------------------- the city bus

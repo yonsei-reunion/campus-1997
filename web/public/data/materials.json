@@ -1648,5 +1648,169 @@
    0.068
   ],
   "rough": 0.75
+ },
+ "yro_brick_red": {
+  "_doc": "연세로 가게 줄의 벽 일곱 (tools/yro97.py WALLS97, blender/yrofront.py): 집마다 제 앞면을 그릴 때의 벽. 색은 1996년 사진에 맞춘 town_yro.jpg 띠의 평균색 (고증 4.10.8 「벽」 · 「앞면」). 붉은 벽돌",
+  "weather": 0.4,
+  "tex": "red_bricks_02",
+  "tile": 1.6,
+  "tint": [
+   0.93,
+   0.48,
+   0.5
+  ],
+  "rough": 0.88
+ },
+ "yro_brick_brown": {
+  "_doc": "연세로 가게 줄: 갈색 벽돌",
+  "weather": 0.4,
+  "tex": "red_bricks_02",
+  "tile": 1.6,
+  "tint": [
+   0.61,
+   0.52,
+   0.56
+  ],
+  "rough": 0.88
+ },
+ "yro_cream": {
+  "_doc": "연세로 가게 줄: 크림 미장",
+  "weather": 0.3,
+  "tex": "white_plaster_02",
+  "tile": 3.0,
+  "tint": [
+   2.09,
+   2.0,
+   1.82
+  ],
+  "rough": 0.88
+ },
+ "yro_grey": {
+  "_doc": "연세로 가게 줄: 회색 미장",
+  "weather": 0.3,
+  "tex": "grey_plaster",
+  "tile": 3.0,
+  "tint": [
+   1.09,
+   1.15,
+   1.44
+  ],
+  "rough": 0.9
+ },
+ "yro_tile": {
+  "_doc": "연세로 가게 줄: 때 묻은 흰 타일 (52006 · 52106의 7층)",
+  "weather": 0.5,
+  "streak": 0.7,
+  "tex": "white_square_tiles",
+  "tile": 1.2,
+  "tint": [
+   0.56,
+   0.56,
+   0.55
+  ],
+  "rough": 0.5
+ },
+ "yro_pink": {
+  "_doc": "연세로 가게 줄: 분홍 미장",
+  "weather": 0.3,
+  "tex": "white_plaster_02",
+  "tile": 3.0,
+  "tint": [
+   1.86,
+   1.36,
+   1.58
+  ],
+  "rough": 0.88
+ },
+ "yro_violet": {
+  "_doc": "연세로 가게 줄: 연보라(회보라) 미장 (52106의 4층)",
+  "weather": 0.3,
+  "tex": "white_plaster_02",
+  "tile": 3.0,
+  "tint": [
+   1.23,
+   1.19,
+   1.72
+  ],
+  "rough": 0.88
+ },
+ "yro_granite": {
+  "_doc": "연세로 가게 줄: 1990년대 상가의 회색 화강석 판 (2008 · 2009년 로드뷰: 재유빌딩과 그 이웃)",
+  "weather": 0.25,
+  "streak": 0.4,
+  "tex": "granite_tile",
+  "tile": 2.0,
+  "tint": [
+   4.04,
+   4.02,
+   4.02
+  ],
+  "rough": 0.55
+ },
+ "yro_tile_cream": {
+  "_doc": "연세로 가게 줄: 크림색 타일 (로드뷰의 서쪽 5층)",
+  "weather": 0.5,
+  "streak": 0.6,
+  "tex": "white_square_tiles",
+  "tile": 1.2,
+  "tint": [
+   0.7,
+   0.61,
+   0.44
+  ],
+  "rough": 0.5
+ },
+ "yro_tile_grey": {
+  "_doc": "연세로 가게 줄: 회색 타일 (로드뷰의 일심약국 · 정문약국 집)",
+  "weather": 0.5,
+  "streak": 0.6,
+  "tex": "white_square_tiles",
+  "tile": 1.2,
+  "tint": [
+   0.39,
+   0.39,
+   0.38
+  ],
+  "rough": 0.5
+ },
+ "glass_blue": {
+  "_doc": "1990년대 상가의 푸른 색유리 (로드뷰의 연세로 서쪽 7층)",
+  "color": [
+   0.05,
+   0.08,
+   0.1
+  ],
+  "rough": 0.06,
+  "metal": 0.0,
+  "env": 2.0,
+  "rooms": "windows.jpg",
+  "lit": 0.3,
+  "tint": [
+   0.46,
+   0.6,
+   0.72
+  ],
+  "f0": 0.12
+ },
+ "yro_white": {
+  "_doc": "연세로 가게 줄: 흰 칠을 한 벽 (서울연구원 51970 · 52173의 동그라미 창 집)",
+  "weather": 0.3,
+  "tex": "white_plaster_02",
+  "tile": 3.0,
+  "tint": [
+   2.75,
+   2.72,
+   2.62
+  ],
+  "rough": 0.85
+ },
+ "paint_red": {
+  "_doc": "붉은 칠 (연세로 동그라미 창 집의 동그라미, blender/yrofront.py)",
+  "color": [
+   0.52,
+   0.05,
+   0.05
+  ],
+  "rough": 0.6
  }
 }

@@ -1365,6 +1365,18 @@ def yro_signs():
             xa, xb = x0 + bar, x0 + CW - bar
             yy = y0 + 74
         room = y0 + CH - 18 - yy
+        if txt.isascii() and len(txt) > 6:
+            # (a long name in Latin letters: turned to read down the board, as 52106 has DUNKIN' DONUTS)
+            sz = 60
+            while d.textlength(txt, font=fnt(sz)) > room - 8 and sz > 14:
+                sz -= 2
+            f = fnt(sz)
+            w = int(d.textlength(txt, font=f)) + 8
+            word = Image.new('RGB', (w, CW - 16), bg)
+            ImageDraw.Draw(word).text((4, (CW - 16) / 2), txt, font=f, fill=fg, anchor='lm')
+            word = word.rotate(-90, expand=True)
+            img.paste(word, (x0 + 8, int(yy + (room - w) / 2)))
+            continue
         step = min(104, room / len(chars))
         f = fnt(int(min(xb - xa - 14, step * 0.92)))
         yy += (room - step * len(chars)) / 2                         # (short words in the middle of the board)

@@ -45,10 +45,16 @@ ROWS = {
         (-647.5, -656.0, 4, 4, 12.0, []),
         (-656.6, -669.6, 3, 4, 11.0, [('아마데우스', 1)]),
         (-669.9, -681.0, 4, 1, 12.0, [('초원분식', 1)]),
-        (-681.2, -695.0, 4, 3, 12.0, [('웬디스버거', 1)]),
+        # (서울연구원 51970 · 51976 · 52173 · 52009, 1995.10 - 1996.8, from 그레이스백화점's roof: the three houses
+        # either side of the street at y -700, the blue direction sign of y -720 before the third.  A white-painted
+        # four with red and blue discs in its windows' black frames; a red-brown brick house, 「M 비디오 감상실」 in
+        # white on a dark green band under its top windows; a house of small white tiles on 명물길's corner, the
+        # blue board 「김안과의원 콘택트렌즈」 under its parapet and, in 1995.10, 동화은행's banner of its opening
+        # on 9月 25日 along the parapet.  Their ground floors are behind the trees: the maps' shops of 1990 · 1993 kept)
+        (-681.2, -695.0, 4, 4, 12.0, [('웬디스버거', 1)]),
         # the street at y -700 to 명물길
-        (-703.5, -715.0, 4, 1, 12.0, [('레벤호프', 1)]),
-        (-715.1, -729.0, 3, 2, 10.0, [('아트박스', 1)]),
+        (-703.5, -715.0, 4, 1, 12.0, [('레벤호프', 1), ('M 비디오 감상실', 4)]),
+        (-715.1, -729.0, 3, 4, 10.0, [('아트박스', 1), ('동화은행', 1), ('김안과의원', 3)]),
         # 명물길 to 연세로4길
         (-755.5, -761.0, 4, 4, 11.0, [('비잔틴', 1)]),
         (-761.1, -770.6, 5, 4, 12.0, [('태림레코드', 1)]),       # (52006 · 52106: its south face of white tile)
@@ -57,7 +63,8 @@ ROWS = {
         (-779.5, -788.3, 2, 4, 10.0, [('프리타임', 1), ('영당구장', 2)]),
         (-788.4, -798.4, 2, 4, 10.0, [('베를린호프', 1)]),
         (-798.5, -808.6, 2, 3, 10.0, [('복지다방', 2)]),     # (and 복지당구장 · 복지 탁구 on its upright signs: VS_HOUSE)
-        (-809.0, -822.0, 3, 3, 12.0, [('동화은행', 1)]),   # (51979: its wall signs 안과 · 동화은행 here)
+        # (동화은행 · 안과 stood here by the photos' order until 2026-12-02: they are the corner house's north of 명물길)
+        (-809.0, -822.0, 3, 3, 12.0, []),
         (-823.0, -834.5, 3, 4, 12.0, []),
         (-835.0, -848.4, 4, 4, 13.0, []),
     ],
@@ -85,7 +92,8 @@ ROWS = {
         (-680.9, -694.0, 3, 4, 12.0, [('빌보드', 1), ('파블로', 1)]),
         # 연세로7길 to 연세로5길
         (-705.0, -716.5, 7, 4, 13.0, [('약국', 1), ('연세만화랑', 3)]),
-        (-721.5, -736.0, 4, 4, 12.0, [('오락실', 1)]),
+        # (52197, 1996.5, from inside 명물길: 「CYBER」 boards on both faces of its south-east corner)
+        (-721.5, -736.0, 4, 4, 12.0, [('오락실', 1), ('CYBER', 1)]),
         # 연세로5길 to the street at y -888: at the corner a low lattice cover and trees (ANNEX97), behind it
         # 그레이스백화점 별관 along 연세로5길 (ANNEX97), then the seven storeys of white tile and dark window bands
         # (52006 · 52106: 현대예식장's sign up its corner, 신영증권 on its roof).  Its roof in the scans of 1997-07-28
@@ -297,7 +305,8 @@ LANE97 = dict(
     rows_gone=[(-110.5, -546.3)],
     # boards on a house that is not LANE97's own: (x, y, the way it faces (deg), width, name, its middle over the lane)
     # (S7's side on the lane: the maps' corner house; 챔프2 오락실's neighbour: the next name west of it in the maps)
-    boards=[(-113.6, -562.26, 90.0, 4.6, '맥스호프', 3.5), (-157.9, -564.66, 90.0, 4.2, '사람들 사이에서', 3.4)],
+    boards=[(-113.6, -562.26, 90.0, 4.6, '맥스호프', 3.5), (-157.9, -564.66, 90.0, 4.2, '사람들 사이에서', 3.4),
+            (-108.3, -735.96, -90.0, 5.0, '체이스컬트', 6.9)],
     # houses that are not LANE97's own whose ground floor is the lane's too: a point in each, the style (blender/town.py
     # house(): 1 a shop front and walls, 2 챔프2 오락실's own front, 3 shop fronts all round)
     fronts=[((-152.5, -568.0), 2), ((-157.9, -568.0), 1), ((-113.4, -568.4), 3)],
@@ -435,6 +444,16 @@ CELL.update({'독수리당구장': 61, '연우당구장': 50})
 SIGNS_AT.update({51: ('형제갈비회관', (226, 224, 216), (196, 40, 36)), 55: ('미네르바', (60, 36, 24), (240, 214, 160)),
                  56: ('철대문집', (40, 44, 48), (240, 236, 220))})
 CELL.update({'형제갈비회관': 51, '미네르바': 55, '철대문집': 56})
+# letters on a house's own wall, not a shop's board: (side, a y in the house, cell's name, the slab they stand over
+# (blender/yrofront.py levels), metres over it to their middle, height).  일심약국: the green letters along the wall
+# under the set-back top floor (51979 at 1600 px, May 1996; the roadview of 2009 has them still)
+SIGNS_AT.update({57: ('일 심 약 국', (150, 150, 147), (34, 104, 76))})
+CELL.update({'일심약국 벽': 57})
+FRONT_BOARDS = [(1, -525.0, '일심약국 벽', 4, 0.5, 0.95)]
+# the boards of the houses north of 명물길 (52173 · 52009) and of 52197's corner
+SIGNS_AT.update({59: ('김안과의원 콘택트렌즈', (24, 40, 128), (255, 255, 255)), 60: ('M 비디오 감상실', (22, 58, 44), (255, 255, 255)),
+                 63: ('CYBER', (250, 250, 250), (30, 64, 170))})
+CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -446,9 +465,13 @@ LANE_SIGNS = [
     ('우 리 집', (250, 244, 224), (120, 50, 20), 0), ('연희식당', (252, 252, 248), (190, 30, 30), 0),
     ('장미당구장', (150, 24, 60), (255, 236, 200), 0), ('사람들 사이에서', (40, 90, 60), (245, 240, 220), 1),
     ('YESS', (250, 214, 40), (30, 30, 30), 2), ('여우사이', (246, 240, 226), (200, 80, 30), 0),
+    # (not the lane's: 연세로's corner house north of 연세로5길, the red board on its south face in 52106 at 1600 px,
+    # 「CYBER」 under it; 52197 has 「CYBER」 on that corner)
+    ('체이스컬트', (150, 30, 36), (255, 255, 255), 0),
 ]
 LANE_CELL = {'맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누리': 3, '십이야': 4, '세한문화사': 5, '맥스호프': 6,
-             '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13}
+             '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13,
+             '체이스컬트': 14}
 
 # 연세로's wall signs, the boards standing out from the shops' walls up the floors (tools/sinchon_rotary.py
 # yro_wall_signs, blender/town.py yro_signs; reference/고증/4.10.2 「세로 간판」).  sign_yonseiro.png: VS_COLS x VS_ROWS
@@ -494,14 +517,27 @@ VSIGNS = [
     ('동양생명', (206, 34, 40), (255, 255, 255), None), ('개런티', (246, 246, 240), (30, 40, 110), 'NIGHT CLUB'),
     # east, 51979 (1600 px): between M 비디오 and 허리우드 비디오 (the eye clinic's name: 김성 and a third syllable not read)
     ('안과', (24, 34, 70), (214, 40, 36), None), ('동화은행', (30, 60, 150), (255, 255, 255), None),
+    # west, 52106 (1600 px, 2026-12-02): the navy upright beside DUNKIN' DONUTS, 「연세」 in a pale box over yellow letters
+    ('남여헬스크럽', (22, 30, 62), (240, 214, 60), '연세'),
 ]
 VS_COLS, VS_ROWS = 24, 4
 VS_UP = {'영당구장': 20, '복지다방': 21, '장미당구장': 22, '상아탑다방': 23, '상아탑당구장': 24, '가든당구장': 25,
          '연세만화랑': 26, '독수리만화방': 27, '기원': 30, '독수리당구장': 31}
 # names on a house's upright signs that have no board of their own on its wall: (side, y north, y south, names).
 # 복지당구장: the 2022 map beside 복지다방; the house has two storeys, so the two shops' boards would share one wall
-VS_HOUSE = [(1, -798.5, -808.6, [('복지당구장', (250, 250, 246), (30, 60, 150))])]
-VS_PIN = []                                                   # (side, y north, y south, cells)
+VS_HOUSE = [(1, -798.5, -808.6, [('복지당구장', (250, 250, 246), (30, 60, 150))]),
+            # 일심약국 (51979, 1600 px: the navy upright 「…심약…」 under the coffee cup's sign on the house whose parapet
+            # carries the green letters 「일 심 약 국」; the roadview of 2009 has the same house and letters)
+            (1, -520.0, -531.0, [('일심약국', (26, 40, 96), (255, 255, 255))]),
+            # DUNKIN' DONUTS (52106, 1600 px: a white upright with red letters turned down the board, in the west row
+            # north of the seven storeys).  Which house it hung on the photo does not tell (the row seen end on); the
+            # roadview of 2009 has the shop in the cream-tiled five (y -669 .. -680.6): hung there
+            (-1, -669.0, -680.6, [("DUNKIN' DONUTS", (250, 250, 248), (214, 50, 60))])]
+# (side, y north, y south, cells): M 비디오 on the brick house north of 명물길, 안과 · 동화은행 on the corner house
+# (51979's order from the north: 여인숙 · 스크린 비디오 감상실 · M 비디오 · 안과 · 동화은행 · 허리우드 비디오; 52173 ·
+# 52009 have the three names on those two houses' walls)
+# (M 비디오 감상실 · 김안과의원 are those houses' shops upstairs in ROWS and 동화은행 the corner's: no pin is needed)
+VS_PIN = []
 # (side, y north, y south of the house; then its boards: y along the front, foot and top as shares of the front's height
 # over the walk, cell).  The seven storeys in 52106 (1600 px; its front from the north end leftwards, 7 px a metre along
 # it at the top, 661 - 690 px from the walk to the roof): 디스코 하이크라스 from the roof down and the night club 개런티
@@ -511,7 +547,8 @@ VS_PIN = []                                                   # (side, y north, 
 VS_OWN = [(-1, -777.0, -816.5, [(-777.9, 0.64, 0.99, 10), (-777.9, 0.31, 0.58, 33),
                                 (-785.0, 0.68, 0.86, 11), (-785.0, 0.49, 0.66, 32), (-785.0, 0.31, 0.46, 12)])]
 # (west: 노래연습장 last, the sign nearest the seven storeys' 하이크라스 in 51979; east: 도연 under 이발관, 52106)
-VS_RUN = {-1: (-700.0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 28]), 1: (-740.0, [13, 14, 15, 34, 35, 16, 17, 18, 29, 19])}
+# (east: 여인숙 · 스크린 비디오 감상실 north of M 비디오's house, on the free signs from y -656 south; the rest south of 명물길)
+VS_RUN = {-1: [(-700.0, [0, 1, 2, 3, 4, 5, 36, 6, 7, 8, 9, 28])], 1: [(-656.0, [13, 14]), (-740.0, [16, 17, 18, 29, 19])]}
 
 
 def _vs_shops():
@@ -519,6 +556,8 @@ def _vs_shops():
     boards; returns name -> cell (VS_SHOP)"""
     cell = dict(VS_UP)
     cell['동화은행'] = 35
+    cell['M 비디오 감상실'] = 15                               # (its upright sign: 51979's 「M 비디오」)
+    cell['김안과의원'] = 34
     houses = [r[5] for s in (1, -1) for r in ROWS[s]] + [DOK97['house'][6]]
     for shops in houses:
         for n, fl in shops:
@@ -588,10 +627,11 @@ def vsign_cells(signs, blocks=None):
             near = sorted(free(s, 1e9, -1e9), key=lambda i: abs(signs[i][1] - (yn + ys) / 2))
             if near:
                 cell[near[0]] = c
-    for s, (y_from, cells) in VS_RUN.items():
-        rest = give(free(s, y_from, -1e9), cells)
-        if rest:
-            print('연세로 wall signs: no room for', [VSIGNS[c][0] for c in rest])
+    for s, runs in VS_RUN.items():
+        for y_from, cells in runs:
+            rest = give(free(s, y_from, -1e9), cells)
+            if rest:
+                print('연세로 wall signs: no room for', [VSIGNS[c][0] for c in rest])
     for s, yn, ys, shops in houses:                              # (the house's own shops on what is still free)
         used = {cell[i] for i in order if side[i] == s and ys <= signs[i][1] <= yn}
         give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl < 2 and VS_SHOP[n] not in used])
@@ -602,3 +642,182 @@ def vsign_cells(signs, blocks=None):
             kept.append(q)
     print('연세로 wall signs: %d named, %d without a name left out' % (len(kept) + len(own), len(signs) - len(kept)))
     return kept + own
+
+
+# ---------------------------------------------------------------------------------------------------- the fronts
+# Each house's front (blender/yrofront.py; reference/고증/4.10.8 「앞면」): (side, a y inside the house) -> what its
+# front shows.  Read off the Kakao roadview of 2009-03-02 (northbound car, no leaves; panoramas 4010767 ~ 4010913) and
+# 2008-08-03 where the house of 1997 still stood (its roof in the July 1997 scans as high and as wide), and off the
+# 서울연구원 photos of 1996 (51979 · 52106 · 52004 · 52006) for the houses at the junction's end.  `src`: 'rv' the
+# roadview, 'ph' the 1996 photos, None a front redone or rebuilt since (one of the kinds the others show: FRONT_ANY).
+#   top      the roof over the walk, m (the scans' median, 4.10.8 「집」; a house not read there: 3.3 m a storey)
+#   win      the storeys' windows (blender/yrofront.py storey), floors {storey: its own}
+#   wall     the library's material where it is not WALLS97's (granite, grey or cream tile)
+#   drum · slot · setback · frame_top · gable · porthole · eaves · cols · cornice · hood: see blender/yrofront.py house()
+FRONTS = {
+    # ---- east, north to south
+    # 일심약국's house (its letters in 51979 · 52006 too): grey tile, two wide windows a floor, the top floor set back, a
+    # rounded glazed corner at its north end
+    (1, -525.0): dict(src='rv', top=16.0, wall='yro_tile_grey', win=('punch', 2, 3.4, 1.6), setback=(1, 2.4),
+                      drum=('N', 1.25, 0.0), glass='glass_green'),
+    (1, -535.0): dict(src='rv', top=6.6, win=('punch', 2, 2.6, 1.4), par=0.5),
+    (1, -594.0): dict(src=None, top=9.9),
+    # 새마을금고: a low cream house, three windows upstairs under a slab's edge
+    (1, -607.0): dict(src='rv', top=7.6, win=('punch', 3, 1.3, 1.4), cornice='slab', par=0.9),
+    # grey panels, bands of green glass, the parapet rising in a curve with a round window in it
+    (1, -615.0): dict(src='rv', top=15.9, wall='yro_tile_grey', win=('band', 1.7, 0.8, 0, 0.5), glass='glass_green',
+                      gable=(5.2, 1.4), porthole=(0.5, -0.5, 0.5)),
+    (1, -622.7): dict(src='rv', top=6.6, win=('punch', 1, 2.2, 1.4), par=0.5),
+    (1, -632.0): dict(src=None, top=14.3),
+    (1, -643.0): dict(src='rv', top=13.6, win=('punch', 2, 2.2, 1.5)),
+    (1, -652.0): dict(src=None, top=14.5),
+    # (51970: a pale three with bands of windows)
+    (1, -663.0): dict(src='ph', top=11.6, win=('band', 1.5, 0.9, 0, 0.5)),
+    (1, -675.0): dict(src='rv', top=13.9, win=('punch', 3, 1.6, 1.4)),
+    # the white-painted four with red and blue discs in black frames for windows, a row of round plaques along its
+    # parapet, a green band and green awnings over the floor under them (51970 · 51976 · 52173; grey tile in the
+    # roadview of 2009)
+    (1, -688.0): dict(src='ph', top=12.2, wall='yro_white', win=('disc', 4, 1.25, 1.25), floors={2: ('punch', 4, 1.6, 1.3)},
+                      plaques=6, band=(2, 'canvas_green'), awning=('canvas_green', 0.0, 1.0, 2), frame='paint_black', par=1.0,
+                      side_win=('disc', 2, 1.25, 1.25)),
+    # red-brown brick, three bays of dark windows between brick piers (52173 · 52009)
+    (1, -709.0): dict(src='ph', top=12.6, win=('band', 1.5, 0.95, 2, 0.5), frame='frame_dark'),
+    # small white tiles, bands of windows (52009 · 52173)
+    (1, -722.0): dict(src='ph', top=9.8, win=('band', 1.4, 0.9, 1)),
+    (1, -758.0): dict(src='rv', top=13.8, win=('punch', 1, 2.8, 1.5)),
+    # 태림레코드 (52006 · 52106, 1600 px: its south face of pale tile, the top floor's windows under gabled heads; the
+    # roadview of 2009: four narrow windows there, wide ones below)
+    (1, -766.0): dict(src='ph', top=16.3, win=('band', 1.5, 0.9, 1), floors={5: ('ped', 4, 0.9, 1.3)},
+                      side_win=('punch', 2, 1.6, 1.3)),
+    (1, -784.0): dict(src='rv', top=5.9, par=0.3, win=('band', 1.3, 0.8)),
+    (1, -793.0): dict(src='rv', top=7.0, par=0.6, win=('punch', 3, 1.8, 1.3)),
+    (1, -804.0): dict(src='rv', top=7.2, par=0.6, win=('band', 1.4, 0.85)),
+    (1, -815.0): dict(src=None, top=10.6),
+    (1, -829.0): dict(src=None, top=10.1),
+    (1, -842.0): dict(src=None, top=13.7),
+    # the four of the 1996 photos north of 연세로2길 (52004 · 52006 · 52106): the white four with long bands of
+    # windows, a low cream two, a white three, the purple-grey four whose south wall faces the side street
+    (1, -854.0): dict(src='ph', top=12.9, win=('band', 1.45, 0.9, 0, 0.5), slab=True),
+    (1, -863.0): dict(src='ph', top=6.6, par=0.5, win=('punch', 2, 1.6, 1.3)),
+    (1, -870.0): dict(src='ph', top=9.9, win=('punch', 2, 2.0, 1.4)),
+    (1, -880.0): dict(src='ph', top=12.9, win=('punch', 3, 1.5, 1.4), side_win=('punch', 2, 1.3, 1.2)),
+    (1, -899.0): dict(src='ph', top=9.9, win=('punch', 3, 1.5, 1.4)),
+    # 독수리다방's lot: the street house of December 1996 (14.1 - 14.5 m in the scans; its front not known)
+    (1, -581.0): dict(src=None, top=14.3),
+    # ---- west, north to south
+    # 정문약국's house: grey, one wide window a floor, the top storey an open frame
+    (-1, -526.0): dict(src='rv', top=15.0, wall='yro_tile_grey', win=('punch', 1, 5.6, 1.6, 0.9, 4), setback=(1, 3.0),
+                       frame_top=True, par=0.35),
+    (-1, -535.0): dict(src=None, top=14.1),
+    # the corner south of 연세로11길 (서울연구원's roof photos of 1996: white, dark red-brown bands of windows)
+    (-1, -568.0): dict(src='ph', top=12.2, win=('band', 1.4, 0.9, 0, 0.5), frame='wood_dark'),
+    # 쟈뎅's house: white tile, a moulded cornice over a frieze, round-headed windows under it
+    (-1, -582.0): dict(src='rv', top=15.7, win=('punch', 4, 1.7, 1.5), floors={4: ('arch', 4, 1.7, 2.1, 0.6)},
+                       cornice='ornate', hood='paint_white', par=1.0),
+    # 상아탑분식's: cream, a band of windows across each floor, a slab over the top
+    (-1, -596.0): dict(src='rv', top=15.7, win=('band', 1.5, 0.9, 0, 0.5), cornice='slab'),
+    # 오늘의 책's: white panels, one wide window a floor
+    (-1, -615.0): dict(src='rv', top=14.7, win=('punch', 1, 4.8, 1.8, 0.8, 4)),
+    # 향음악사's: red brick, two windows a floor (2009: 「HYANGMUSIC.COM」 still on its ground floor)
+    (-1, -625.0): dict(src='rv', top=14.6, win=('punch', 2, 2.3, 1.4), frame='frame_dark'),
+    # grey granite and green glass, eight storeys: the stair's slit of glass at its south end, a round window on top
+    (-1, -640.0): dict(src='rv', top=30.3, wall='yro_granite', glass='glass_green', win=('band', 1.9, 0.8, 0, 0.3),
+                       slot=('S', 2.3, 0.0), porthole=(0.5, 0.95, 0.55), par=1.9),
+    # 재유빌딩: granite, bands of green glass, the glazed stair drum at its south end
+    (-1, -653.0): dict(src='rv', top=24.7, wall='yro_granite', glass='glass_green', win=('band', 2.0, 0.7, 0, 0.3),
+                       drum=('S', 1.9, 1.2)),
+    (-1, -664.0): dict(src='rv', top=18.2, wall='yro_granite', glass='glass_green', win=('band', 1.7, 0.8, 1),
+                       porthole=(0.5, 0.85, 0.5), par=1.7),
+    # cream tile, three square windows a floor
+    (-1, -675.0): dict(src='rv', top=19.3, wall='yro_tile_cream', win=('punch', 3, 1.5, 1.5)),
+    # 빌보드's: three storeys, tiled eaves over the first and the second
+    (-1, -687.0): dict(src='rv', top=9.7, win=('punch', 3, 2.0, 1.4), eaves=[1, 2], par=0.5),
+    # the white seven: a stair tower with a slit of glass under a round head at its south end, bands of blue glass
+    (-1, -711.0): dict(src='rv', top=23.4, win=('band', 1.7, 0.8, 0, 0.3), glass='glass_blue', slot=('S', 2.3, 2.6),
+                       slot_arch=True),
+    (-1, -728.0): dict(src='rv', top=12.5, win=('band', 1.5, 0.9, 1)),
+    # the seven storeys of white tile with dark bands of windows (52006 · 52106)
+    (-1, -797.0): dict(src='ph', top=23.5, win=('band', 1.5, 0.9, 7, 0.6), frame='frame_dark'),
+    (-1, -828.0): dict(src=None, top=10.1),
+    (-1, -838.0): dict(src=None, top=13.0),
+    # 쌍쌍호프's: white, half columns on the second floor, the third set back
+    (-1, -853.0): dict(src='rv', top=11.3, win=('punch', 4, 1.8, 1.5), cols=(2, 4), setback=(1, 2.2)),
+    (-1, -869.0): dict(src=None, top=14.5),
+    # the white five of INDIS (52006)
+    (-1, -880.0): dict(src='ph', top=17.0, win=('band', 1.4, 0.9, 1)),
+    (-1, -900.0): dict(src='ph', top=9.9, win=('punch', 3, 1.4, 1.3)),
+}
+# a front not known (redone or rebuilt since, no photo): the kinds the read ones show, by the house's wall
+FRONT_ANY = {0: [('punch', 0, 1.6, 1.4), ('punch', 0, 2.2, 1.4)], 1: [('punch', 0, 1.6, 1.4)],
+             2: [('punch', 0, 1.8, 1.4), ('band', 1.4, 0.9, 1)], 3: [('punch', 0, 1.8, 1.45), ('band', 1.5, 0.9, 1)],
+             4: [('band', 1.45, 0.9, 1), ('punch', 0, 2.0, 1.5), ('band', 1.5, 0.9, 0, 0.5)],
+             5: [('punch', 0, 1.7, 1.4)], 6: [('punch', 0, 1.7, 1.4)]}
+
+
+def front(b):
+    """the front of a block of 연세로's rows (campus.json town.blocks), or None for any other block"""
+    if len(b) < 12 or b[10] != 2 or b[7] < 8 or b[6] <= 0 or not (-950.0 < b[1] < -500.0 and abs(b[0] + 95.0) < 40.0):
+        return None
+    side = 1 if b[0] > -95.0 else -1
+    y0, y1 = b[1] - b[3] / 2, b[1] + b[3] / 2
+    sp = next((dict(v) for (s, y), v in FRONTS.items() if s == side and y0 < y < y1), None)
+    if sp is None:
+        sp = dict(src=None, top=3.3 * b[6] + 0.4)
+    sp.setdefault('glass', 'glass')
+    sp.setdefault('frame', 'frame_silver')
+    if 'win' not in sp:
+        kinds = FRONT_ANY[b[7] - 8]
+        w = kinds[int(abs(b[1]) * 7.3) % len(kinds)]
+        if w[0] == 'punch':
+            w = ('punch', max(1, round(b[3] / 3.4)),) + w[2:]
+        sp['win'] = w
+    return sp
+
+
+def front_levels(b):
+    """a rows' house: its floors' levels over the walk (blender/yrofront.py levels), for the boards on its wall"""
+    sp = front(b)
+    if sp is None:
+        return None
+    lv, top, par = b[6], sp['top'], sp.get('par', 0.8)
+    if lv <= 1:
+        return [0.0, top - par]
+    g = sp.get('g', 3.7)
+    h = (top - par - g) / (lv - 1)
+    if h < 2.75:
+        g = max(3.0, top - par - 2.75 * (lv - 1))
+        h = (top - par - g) / (lv - 1)
+    return [0.0] + [g + h * k for k in range(lv)]
+
+
+def vsigns_clear(signs, blocks):
+    """moves the upright signs [x, y, z, outward way, out, height, cell] that hang where a house's front has its glazed
+    drum or its stair tower (FRONTS drum · slot) along the wall to the part beside it, and lowers one that would
+    stand over the house's roof (in place: no draw is taken)"""
+    import math
+    for b in blocks:
+        sp = front(b)
+        if sp is None:
+            continue
+        cx, cy, L, W, ang = b[:5]
+        c, s_ = math.cos(ang), math.sin(ang)
+        north_left = c > 0                                    # (blender/yrofront.py house(): the front's left end)
+        zones = []
+        for key, w in (('drum', 2 * sp['drum'][1] * 0.92 + 0.3 if sp.get('drum') else 0), ('slot', sp['slot'][1] if sp.get('slot') else 0)):
+            if not sp.get(key):
+                continue
+            s0, s1 = (0.0, w) if (sp[key][0] == 'N') == north_left else (W - w, W)
+            zones.append((W / 2 - s1, W / 2 - s0))           # (along +t from the middle: v = W / 2 - s)
+        top = b[5] + 0.3 + sp['top']
+        for q in signs:
+            du, dv = q[0] - cx, q[1] - cy
+            u, v = du * c + dv * s_, -du * s_ + dv * c
+            if not (abs(v) <= W / 2 and -L / 2 - 1.5 < u < -L / 2 + 0.2):
+                continue
+            for v0, v1 in zones:
+                if v0 - 0.3 < v < v1 + 0.3:
+                    nv = v0 - 0.7 if v0 - 0.7 > -W / 2 + 0.3 else v1 + 0.7
+                    q[0] = round(q[0] + (-s_) * (nv - v), 2)
+                    q[1] = round(q[1] + c * (nv - v), 2)
+            if q[2] + q[5] / 2 > top + 0.6:                   # (its top no more than 0.6 m over the parapet)
+                q[2] = round(top + 0.6 - q[5] / 2, 2)

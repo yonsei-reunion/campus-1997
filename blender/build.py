@@ -155,12 +155,17 @@ if want('town'):          # 정문 밖 (blender/town.py): 성산로, the 경의�
     reset_scene()
     objs = [m.build() for m in town.build()]
     common.to_sea(objs)
+    # 연세로's rows (blender/yrofront.py): baked as the halls are, for the shade in their window reveals and under their
+    # eaves and the streaks down their walls (web/src/town.js binds them as baked); the rest of the town is not
+    fronts = [o for o in objs if o.name.startswith('town_yro_fronts')]
+    if BAKE and fronts:
+        bake.bake(fronts)
     if objs:
         stats['town'] = tri_count(objs)
         # (2026-11-16) two files: the banks the walker and the trees stand on, loaded with the campus, and the rest
         # (houses, landmarks, signs, the bridge), which web/src/main.js loads after the loading screen
         export_glb([o for o in objs if o.name.startswith('town_bank')], os.path.join(OUT, 'campus_town_ground.glb'))
-        export_glb([o for o in objs if not o.name.startswith('town_bank')], os.path.join(OUT, 'campus_town.glb'))
+        export_glb([o for o in objs if not o.name.startswith('town_bank')], os.path.join(OUT, 'campus_town.glb'), colors=BAKE and bool(fronts))
     reset_scene()
     mb, wheels = town.bus()
     objs = [mb.build()]
