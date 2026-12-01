@@ -11,9 +11,9 @@
 import * as THREE from 'three';
 import { $, safeGet, safeSet, MOBILE, copyButton } from './util.js';
 import * as nav from './nav.js';
+import { READ, COLORS, ago } from './dolt.js';
 import './memos.css';
 
-const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
 const NAME_KEY = 'y97-memo-name';
 const MAX_TEXT = 100, MAX_NAME = 12, SHOW = 60;    // SHOW: the newest notes read at first (the title card's list), the list's 「더보기」 past them this many more
@@ -46,22 +46,11 @@ export function siteBoards(sites = []) {
 // a board's frame: f the way it faces, t along it (to the right of one looking at it), campus
 const frameOf = (b) => ({ f: [Math.sin(b.yaw), Math.cos(b.yaw)], t: [-Math.cos(b.yaw), Math.sin(b.yaw)] });
 const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-export const COLORS = { yellow: '#ffef7a', pink: '#ffbdd3', mint: '#bdf0d9', blue: '#bfdcff', orange: '#ffd08f' };
+export { COLORS, ago };
 const COLOR_NAMES = { yellow: '노랑', pink: '분홍', mint: '민트', blue: '하늘', orange: '주황' };
 const WIND = new THREE.Vector3(0.85, 0, 0.45).normalize();     // (three: blowing to the east and a little south)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const at = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
-export function ago(s) {
-  const d = at(s), sec = (Date.now() - d) / 1000;
-  if (!(sec >= 0)) return '';
-  if (sec < 60) return '방금';
-  if (sec < 3600) return `${Math.floor(sec / 60)}분 전`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)}시간 전`;
-  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)}일 전`;
-  const y = d.getFullYear() !== new Date().getFullYear() ? `${d.getFullYear()}년 ` : '';
-  return `${y}${d.getMonth() + 1}월 ${d.getDate()}일`;
-}
 const ID = /^[0-9a-z]{4,40}$/i;          // (notes-worker: 12 hex digits)
 const COPY_FAIL = '복사하지 못했어요 · 주소창의 주소를 복사하세요';
 const base = () => location.origin + location.pathname;

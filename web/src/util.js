@@ -24,13 +24,13 @@ if (BUILD !== 'dev' && 'serviceWorker' in navigator && location.protocol !== 'fi
   navigator.serviceWorker.register('./sw.js').catch(() => { /* (private windows, blocked storage) */ });
 }
 
-// GitHub Pages caches index.html for 10 minutes, and index.html is what names this deploy's script. So a visit just
+// GitHub Pages caches play.html for 10 minutes, and play.html is what names this deploy's script. So a visit just
 // after a deploy (or a cached page) can run the old game. On load, ask the server (no-store) which script the page names;
 // if it is not the one running, reload once for it (the sessionStorage mark keeps a stale CDN edge from looping).
 if (BUILD !== 'dev' && /^https?:$/.test(location.protocol)) {
   const mine = document.querySelector('script[type="module"][src*="main-"]')?.getAttribute('src');
   if (mine) {
-    fetch(`./index.html?fresh=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((html) => {
+    fetch(`./play.html?fresh=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((html) => {
       const now = html.match(/src="([^"]*main-[^"]+\.js)"/)?.[1];
       if (!now || now === mine) return;
       try { if (sessionStorage.getItem('y97-reload') === now) return; sessionStorage.setItem('y97-reload', now); } catch { return; }

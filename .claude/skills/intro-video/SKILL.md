@@ -110,5 +110,5 @@ node tools/trailer/intro_audio.mjs $W/take
   du -ch assets_src/aerial_*/*.tif assets_src/aerial_*/*.jpg | tail -1; ls assets_src/survey_5000/*.dxf | wc -l; du -ch assets_src/survey_5000/*.dxf | tail -1
   ```
   모두 = 저장소의 사진 + 항공사진 + 수치지형도의 판 수.
-- 출처 · 제보 · Thanks to 의 글은 게임의 「자료 출처 · 고마운 분들」 창(`web/index.html` `#credits`)과 같게 둔다.
+- 출처 · 제보 · Thanks to 의 글은 게임의 「자료 출처 · 고마운 분들」 창(`web/src/credits.js`, 첫 페이지 `#credits` 와 게임의 창이 같이 씀)과 같게 둔다.
 - 배경 음악은 `intro_video.py` 가 합성하는 이 영상만의 가락이다. 미니 게임 구간에는 게임의 응원 연습 소리(아카라카 구호와 응원가)가 나오고 배경 음악은 쉰다.

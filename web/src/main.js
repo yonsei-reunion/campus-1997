@@ -41,6 +41,7 @@ import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
+import { mountCredits } from './credits.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -75,6 +76,17 @@ if (GAME_PARAM !== 'shoot' && GAMES[GAME_PARAM]) {
   const b = $(`#${GAME_PARAM}-start`);
   b?.classList.add('picked');
   requestAnimationFrame(() => b?.scrollIntoView({ block: 'nearest' }));
+}
+// ./play.html?hero=p04: the first page's 「이 친구로 걷기」 (index.html 캐릭터 탭) picks the hero, kept as if picked here;
+// the address loses it, so a reload or a shared link of the walk does not pick it again over a later choice
+{
+  const q = new URLSearchParams(location.search), h = q.get('hero');
+  if (q.has('hero')) {
+    if (HEROES.includes(h)) safeSet('y97-hero', h);
+    q.delete('hero');
+    const rest = q.toString().replace(/=(&|$)/g, '$1');
+    history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+  }
 }
 let season = safeGet('y97-season');
 if (!SEASONS[season]) season = 'summer';
@@ -133,6 +145,7 @@ memos.openFromUrl();          // (./?memos: the list, ./?memo=<id>: one note, at
 // 자료 출처 · 고마운 분들 (./?credits): from the title card and the menu, a history entry of its own (src/nav.js)
 {
   const card = $('#credits');
+  mountCredits(card.querySelector('.credits-body'));     // (the text: src/credits.js, the first page shows it too)
   const open = (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur?.();
     if (!card.hidden) return;

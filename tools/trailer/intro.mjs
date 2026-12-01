@@ -86,7 +86,7 @@ const close = async () => {
 };
 
 const load = async (query = '') => {
-  await page.goto(`http://localhost:${port}/${query}`);
+  await page.goto(`http://localhost:${port}/play.html${query}`);
   await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
   await page.evaluate(() => Promise.all([document.fonts.load('40px "Do Hyeon"'), document.fonts.load('700 40px "Noto Sans KR"'), document.fonts.load('500 40px "Noto Sans KR"')]));
   await page.addScriptTag({ path: path.join(here, 'intro_page.js') });

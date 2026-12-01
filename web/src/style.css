@@ -256,6 +256,12 @@ a.newsbtn { display: inline-block; text-decoration: none; }
 #news h3 { margin: 0 0 2px; font-size: 16px; color: var(--ink); }
 #news ul.summary { margin: 2px 0 0; font-size: 13.5px; color: #5c6572; line-height: 1.55; }
 #news .cat { margin-top: 8px; }
+#news summary { list-style: none; cursor: pointer; position: relative; padding-right: 26px; border-radius: 6px; }
+#news summary::-webkit-details-marker { display: none; }
+#news summary::after { content: ''; position: absolute; right: 8px; top: 8px; width: 7px; height: 7px; border: solid #8a929c; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+#news details[open] > summary::after { transform: rotate(225deg); top: 12px; }
+#news summary:hover h3, #news details[open] > summary h3 { color: var(--mint-ink); }
+#news details > .cat:last-child { margin-bottom: 8px; }
 #news h4 { display: inline-block; margin: 0 0 4px; background: var(--yellow); border-radius: 4px; padding: 0 6px; font-size: 12.5px; color: var(--ink); }
 #news li > ul { margin-top: 2px; font-size: 13px; }
 #news ul { margin: 0; padding-left: 20px; line-height: 1.6; font-size: 14px; color: #34404f; }

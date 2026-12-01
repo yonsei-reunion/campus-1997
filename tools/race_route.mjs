@@ -229,7 +229,7 @@ const { chromium } = findPlaywright();
 const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
 page.on('pageerror', (e) => console.error('page error:', e.message));
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/play.html`);
 await page.waitForFunction(() => window.__y97 && !document.querySelector('#start').disabled, null, { timeout: 300000 });
 await page.evaluate(() => { document.querySelector('#news .close')?.click(); window.__y97.startWalk(); });
 console.error('every hall in…');

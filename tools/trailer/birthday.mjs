@@ -39,7 +39,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errs = [];
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300)); });
 page.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/play.html`);
 await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
 await page.evaluate(() => window.__y97.setSeason('summer'));
 await page.waitForTimeout(4000);

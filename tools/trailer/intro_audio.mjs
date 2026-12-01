@@ -38,7 +38,7 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('PAGEERR', e.message));
 
 const load = async () => {
-  await page.goto(`http://localhost:${port}/`);
+  await page.goto(`http://localhost:${port}/play.html`);
   await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
   await page.evaluate(() => { localStorage.setItem('y97-season', 'summer'); document.querySelector('#news .close')?.click(); });
 };

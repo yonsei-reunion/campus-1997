@@ -1,0 +1,120 @@
+[
+ {
+  "id": "p01",
+  "name": "승민",
+  "college": "공과대학",
+  "short": "공대",
+  "place": "제1공학관",
+  "look": "게스 긴팔 티 · 연청바지",
+  "img": "assets/heroes/p01.webp"
+ },
+ {
+  "id": "p11",
+  "name": "서연",
+  "college": "음악대학",
+  "short": "음대",
+  "place": "음악대학",
+  "look": "빨간 니트 · 청치마",
+  "img": "assets/heroes/p11.webp"
+ },
+ {
+  "id": "p04",
+  "name": "성구",
+  "college": "상경대학",
+  "short": "상경대",
+  "place": "상대신관",
+  "height": 1.79,
+  "look": "연세 점퍼 · 블랙진",
+  "img": "assets/heroes/p04.webp"
+ },
+ {
+  "id": "p09",
+  "name": "지은",
+  "college": "문과대학",
+  "short": "문과대",
+  "place": "인문관",
+  "look": "연세 티 · 연청바지",
+  "img": "assets/heroes/p09.webp"
+ },
+ {
+  "id": "p02",
+  "name": "성훈",
+  "college": "이과대학",
+  "short": "이과대",
+  "place": "과학관",
+  "look": "체크 남방 · 청바지",
+  "img": "assets/heroes/p02.webp"
+ },
+ {
+  "id": "p13",
+  "name": "은정",
+  "college": "사회과학대학",
+  "short": "사과대",
+  "place": "연희관",
+  "look": "노란 카디건",
+  "img": "assets/heroes/p13.webp"
+ },
+ {
+  "id": "p06",
+  "name": "준호",
+  "college": "법과대학",
+  "short": "법대",
+  "place": "광복관",
+  "look": "콤비 재킷",
+  "img": "assets/heroes/p06.webp"
+ },
+ {
+  "id": "p10",
+  "name": "지영",
+  "college": "교육과학대학",
+  "short": "교과대",
+  "place": "용재관",
+  "look": "분홍 니트",
+  "img": "assets/heroes/p10.webp"
+ },
+ {
+  "id": "p12",
+  "name": "수진",
+  "college": "생활과학대학",
+  "short": "생과대",
+  "place": "가정관",
+  "look": "크림색 맨투맨 · 블랙진",
+  "img": "assets/heroes/p12.webp"
+ },
+ {
+  "id": "p03",
+  "name": "동현",
+  "college": "의과대학",
+  "short": "의대",
+  "place": "의과대학",
+  "look": "남색 후드티",
+  "img": "assets/heroes/p03.webp"
+ },
+ {
+  "id": "p15",
+  "name": "혜진",
+  "college": "간호대학",
+  "short": "간호대",
+  "place": "간호대학",
+  "look": "줄무늬 티 · 청바지",
+  "img": "assets/heroes/p15.webp"
+ },
+ {
+  "id": "p16",
+  "name": "정우",
+  "college": "신과대학",
+  "short": "신과대",
+  "place": "아펜젤러관",
+  "look": "초록 남방 · 면바지",
+  "img": "assets/heroes/p16.webp"
+ },
+ {
+  "id": "p17",
+  "name": "현정",
+  "college": "치과대학",
+  "short": "치대",
+  "place": "치과대학",
+  "look": "청남방 · 면바지",
+  "img": "assets/heroes/p17.webp"
+ }
+]

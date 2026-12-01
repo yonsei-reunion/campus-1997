@@ -44,7 +44,7 @@ const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 const errs = [];
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300)); });
 page.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
-await page.goto(`http://localhost:${port}/${query}`, { timeout: 120000 });
+await page.goto(`http://localhost:${port}/play.html${query}`, { timeout: 120000 });
 await page.waitForFunction(() => window.__y97 && window.__y97.player && window.__y97.player.walk && window.__y97.player.walk.length > 1
   && window.__y97.campusLoaded !== false && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
 await page.waitForTimeout(4000);

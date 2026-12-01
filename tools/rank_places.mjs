@@ -29,7 +29,7 @@ function findPlaywright() {
 const { chromium } = findPlaywright();
 const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/play.html`);
 await page.waitForFunction(() => window.__y97 && window.__y97.places && window.__y97.birthday, null, { timeout: 300000, polling: 1000 });
 const data = await page.evaluate(async () => {
   const { NORTH } = await import('/src/places.js');

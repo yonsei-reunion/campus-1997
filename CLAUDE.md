@@ -2,7 +2,8 @@
 
 ## 새 소식 (`web/public/data/releases.json`)
 
-게임 안 「새 소식」 창과 `news.html` 페이지가 같은 데이터를 `web/src/notes.js` 로 그린다.
+게임 안 「새 소식」 창, `news.html` 페이지, 첫 페이지(`index.html`)의 「새 소식」 탭이 같은 데이터를 `web/src/notes.js` 로 그린다.
+쓰는 곳은 `releases.json` 하나다. push 하면 Actions(`releases.yml`)가 DoltHub 의 표 `releases` 에 옮기고, 첫 페이지와 `news.html` 은 그 표를 읽는다(손으로는 `node tools/releases_dolt.mjs`). DoltHub 를 직접 고치지 않는다.
 
 ### 형식
 

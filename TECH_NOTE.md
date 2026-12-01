@@ -16,10 +16,32 @@ npm run build        # web/dist 정적 사이트
 - PC 브라우저에서 모바일 화면을 시험하려면 주소 끝에 `?touch` 를 붙입니다.
 - 조작과 카메라는 sim-office 와 같은 방식(3인칭 걷기, 「마을 둘러보기」식 날아가기)입니다.
 
+## 쪽(페이지)
+
+| 주소 | 파일 | 내용 |
+|---|---|---|
+| `./` | `index.html` · `src/home.js` | 첫 페이지. 3D 없이 바로 열림. 탭마다 주소: `#notes`(기본) · `#news` · `#news/<날짜>` · `#games` · `#about` · `#credits` · `#people` |
+| `play.html` | `play.html` · `src/main.js` | 게임. 캐릭터 · 계절 · 시점 · 출발할 곳은 여기의 제목 화면에서 고름 |
+| `news.html` | `news.html` | 새 소식 날짜 목록, `?d=<날짜>` 한 날짜 |
+| `people.html` | `people.html` · `src/people.js` | 캠퍼스 사람들 |
+
+- 게임이 `./` 이던 때의 주소(`?game=shoot`, `?memo=<id>`, `?view=first`, `?touch` …)는 `index.html` 머리의 짧은 스크립트가 `play.html` 로 넘김. `?memos` 는 `#notes`, `?credits` 는 `#credits` 로
+- 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`
+- 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
+- 「자료 출처 · 고마운 분들」 글은 `src/credits.js` 한 곳에 두고 첫 페이지와 게임의 창이 같이 씀
+- 캐릭터 탭의 그림 · 글은 `web/public/assets/heroes/<id>.webp` · `web/public/data/heroes.json`. 사람 모델이나 `characters.js` 의 `HERO` · `PEOPLE` 을 고치면 vite 를 띄우고 `node tools/hero_cards.mjs --port <포트>`
+- 게임 소개 탭의 화면은 `web/public/assets/home/`. `tools/snapshots.json` 의 `game/*` 카메라가 `docs/game/` 과 함께 찍음(`/update-snapshots`)
+- 헤드리스 도구는 게임을 `http://localhost:<포트>/play.html` 로 엶
+
 ## 새 소식
 
-게임 안 「새 소식」 창과 `news.html`(날짜 목록과 요약, 날짜마다 `news.html?d=2026-11-06` 같은 주소)은 같은 데이터 `web/public/data/releases.json` 을 `web/src/notes.js` 로 그립니다.
-형식과 쓰는 규칙은 [`CLAUDE.md`](CLAUDE.md) 에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
+게임 안 「새 소식」 창과 `news.html`(날짜 목록과 요약, 날짜마다 `news.html?d=2026-11-06` 같은 주소), 첫 페이지의 「새 소식」 탭은 같은 내용을 `web/src/notes.js` 로 그립니다(목록만 보이고 날짜를 누르면 펼침).
+쓰는 곳은 `web/public/data/releases.json` 하나입니다. 형식과 쓰는 규칙은 [`CLAUDE.md`](CLAUDE.md) 에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
+
+- DoltHub: push 하면 `.github/workflows/releases.yml` 이 `tools/releases_dolt.mjs` 로 `benelog/yonsei-1997` 의 표 `releases`(날짜마다 한 줄: `summary` · `categories` · `content` JSON, 첫 캡처 `cover`, 바뀐 날짜를 가리는 `sha`)에 옮김. 첫 페이지와 `news.html` 은 이 표를 읽고(`web/src/releases.js`), 안 되면 `releases.json` 을 읽음. 게임 안의 창은 `releases.json` 그대로
+- secret `DOLT_TOKEN`(Worker 의 것과 같은 DoltHub 토큰)이 없으면 Actions 는 건너뜀. 손으로는 `node tools/releases_dolt.mjs`(토큰은 환경 변수나 `notes-worker/.dev.vars`)
+- DoltHub 쓰기 API 는 SQL 을 본문으로 받음(주소에 실으면 16 KB 를 넘을 때 431). 한 문장이 약 64 KB 를 넘으면 끊겨서 큰 날짜는 나눠 씀. 한글은 base64 로 보냄(쓰기의 커밋 설명이 문장을 잘라 한글 가운데서 끊기면 실패)
+- JSON 칸은 키 순서가 바뀌어 돌아옴(값은 같음)
 
 ## 캠퍼스 사람들 페이지
 
@@ -579,7 +601,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 관목의 겉면 텍스처(`hedge_*.jpg` 와 노멀 맵): WebP 로. `tools/make_shrub_textures.py` 가 JPG 를 저장한 그 그림에서, 그 그림에 대한 PSNR 이 JPG 이상인 가장 낮은 품질로 만듭니다(`webp_textures.py` `src_webp`, PBR 맵과 같은 규칙). 여름 한 벌 4.93 → 3.10 MB, 폰(색만) 1.85 → 0.97 MB. 다시 만든 JPG · 잎 PNG 는 바이트까지 전과 같음
   - 시작 화면 배경(`baekyangro_1997_pano.jpg`, 2100 px · 724 KB): 1400 px WebP 사본 179 KB(`_bg.webp`). 추억 카드는 원본 그대로
   - 학생회관 앞 게시판 사진 다섯 장(0.78 MB): 시작 버튼 뒤에 받아 한 번에 그림(`main.js` `makeBoard` `pin`). `campusLoaded` 는 이것까지 기다림
-  - 첫 데이터 열네 파일(`campus.json`, 지형, `chunks.json`, `landmarks_base.glb`, HDR 등): `index.html` 의 preload 로 스크립트와 나란히 받음(`vite.config.js` `preload-first`). `campus.json` 요청이 0.37 → 0.19 s(localhost). 두 번 받는 파일 없음
+  - 첫 데이터 열네 파일(`campus.json`, 지형, `chunks.json`, `landmarks_base.glb`, HDR 등): `play.html` 의 preload 로 스크립트와 나란히 받음(`vite.config.js` `preload-first`). `campus.json` 요청이 0.37 → 0.19 s(localhost). 두 번 받는 파일 없음
   - 글꼴 CSS: woff 대체본 선언을 뺌(`woff2-only`). gzip 91 → 85 KB, 빌드의 woff 428개가 빠짐
   - `releases.json`: 낮은 우선순위로 받음
 - 40 Mbps · RTT 40 ms 로 조인 서버(http/1.1)에서 시작 버튼까지: 평균 11.6 → 10.7 s(네 쌍을 번갈아, 한 쌍은 순서를 바꿈. 쌍마다 0.2 ~ 1.8 s 빠름). localhost 에서는 6.6 · 6.9 → 6.5 · 6.4 s 로 차이 없음

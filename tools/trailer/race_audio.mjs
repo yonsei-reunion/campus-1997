@@ -35,7 +35,7 @@ const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, de
 await ctx.route(/dolthub\.com\/api\/|workers\.dev/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"query_execution_status":"Success","rows":[]}' }));
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('PAGEERR', e.message));
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/play.html`);
 await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
 await page.evaluate(async () => {
   localStorage.setItem('y97-season', 'autumn');

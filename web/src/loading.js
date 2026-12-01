@@ -1,4 +1,4 @@
-// The loading screen: the bar with its percentage (index.html #loadbar) and the cards that keep the wait company
+// The loading screen: the bar with its percentage (play.html #loadbar) and the cards that keep the wait company
 // (#waitbox: a 삐삐 quiz, the meaning shown and the number keyed in).
 import { $, MOBILE, versioned } from './util.js';
 

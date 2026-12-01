@@ -67,7 +67,7 @@ function phoneCopies() {
   return out;
 }
 
-// The first files main.js asks for (src/main.js main()), named in index.html so that they come down beside the scripts
+// The first files main.js asks for (src/main.js main()), named in play.html (the game) so that they come down beside the scripts
 // rather than after them: main.js fetches the same URLs (src/util.js versioned()) and takes these answers.
 const FIRST = ['data/campus.json', 'data/materials.json', 'data/sky.json', 'data/entrances.json', 'data/terrain_near.bin',
   'data/terrain_far.bin', 'data/terrain_south.bin', 'data/terrain_north.bin', 'assets/models/campus/chunks.json',
@@ -98,7 +98,7 @@ export default defineConfig(({ command }) => {
       transformIndexHtml: {
         order: 'post',
         handler(html, ctx) {
-          if (!/(^|\/)index\.html$/.test(ctx.filename)) return html;
+          if (!/(^|\/)play\.html$/.test(ctx.filename)) return html;
           return FIRST.filter((f) => hashes[f] && !hashes[f].includes(':')).map((f) => ({
             tag: 'link', injectTo: 'head',
             attrs: { rel: 'preload', as: 'fetch', crossorigin: 'anonymous', href: `${f}?v=${hashes[f]}` },
@@ -110,9 +110,10 @@ export default defineConfig(({ command }) => {
     build: {
       chunkSizeWarningLimit: 2000,
       assetsInlineLimit: 0,
-      // the game, the 새 소식 page (it shares src/notes.js with the game's news panel) and the 캠퍼스 사람들 page (the
-      // cast alone, src/people.js)
-      rollupOptions: { input: { main: 'index.html', news: 'news.html', people: 'people.html' } },
+      // the first page (index.html: notes, news, mini games, about, the heroes; no 3D, so it opens at once), the game
+      // (play.html; its chunk keeps the name main, which src/util.js looks for), the 새 소식 page (it shares
+      // src/notes.js with the game's news panel) and the 캠퍼스 사람들 page (the cast alone, src/people.js)
+      rollupOptions: { input: { home: 'index.html', main: 'play.html', news: 'news.html', people: 'people.html' } },
     },
     define: {
       __BUILD__: JSON.stringify(command === 'serve' ? 'dev' : buildId()),

@@ -74,7 +74,7 @@ const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-g
 const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('console', m.text().slice(0, 300)); });
-await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
+await page.goto(`http://localhost:${port}/play.html`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__y97 && window.__y97.bird && window.__y97.townLoaded !== false && window.__y97.campusLoaded !== false, null, { timeout: 300000 });   // (the town and the far cells of the halls come after the loading screen)
 await page.evaluate(() => window.__y97.setSeason('summer'));     // the leaves of May (April and October differ little)
 await page.waitForTimeout(8000);

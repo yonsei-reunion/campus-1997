@@ -57,11 +57,12 @@
 <header>
   <h1>새 소식</h1>
   <p>신촌 캠퍼스 1997 · 날짜별 업데이트 내역</p>
-  <a class="play" href="./">게임 하러 가기</a>
+  <a class="play" href="./">첫 페이지</a> <a class="play" href="play.html">게임 하러 가기</a>
 </header>
 <main id="list"><p>불러오는 중…</p></main>
 <script type="module">
 import { noteSection, dateLabel, summaryList } from './src/notes.js';
+import { releaseList, releaseOne } from './src/releases.js';
 // news.html: the dates with a short summary list each; news.html?d=2026-11-06: that date alone.
 // Old shared links (news.html#2026-11-06) go to the date page.
 const hashDate = /^#\d{4}-\d{2}-\d{2}$/.test(location.hash) && location.hash.slice(1);
@@ -74,12 +75,13 @@ const setMeta = (title, desc) => {
 };
 (async () => {
   const list = document.getElementById('list');
-  let notes;
-  try { notes = await fetch('data/releases.json', { cache: 'no-cache' }).then((r) => r.json()); }
+  // (DoltHub 의 표 releases: 목록은 날짜 · 요약 · 카테고리만, 날짜 쪽은 그 날짜만. src/releases.js)
+  const want = new URLSearchParams(location.search).get('d');
+  let notes, one;
+  try { [notes, one] = await Promise.all([releaseList(), want ? releaseOne(want) : null]); }
   catch { list.textContent = '소식을 불러오지 못했습니다.'; return; }
   list.textContent = '';
-  const want = new URLSearchParams(location.search).get('d');
-  const i = want ? notes.findIndex((n) => n.date === want) : -1;
+  const i = one ? notes.findIndex((n) => n.date === want) : -1;
   if (i < 0) {
     if (want) list.appendChild(Object.assign(document.createElement('p'), { textContent: `${want} 소식이 없습니다. 날짜를 골라 주세요.` }));
     for (const n of notes) {
@@ -89,11 +91,11 @@ const setMeta = (title, desc) => {
       a.appendChild(Object.assign(document.createElement('h2'), { textContent: dateLabel(n.date) }));
       if (n.summary?.length) a.appendChild(summaryList(n.summary));
       const cats = a.appendChild(Object.assign(document.createElement('p'), { className: 'cats' }));
-      for (const g of n.groups) cats.appendChild(Object.assign(document.createElement('span'), { textContent: g.category }));
+      for (const c of n.categories) cats.appendChild(Object.assign(document.createElement('span'), { textContent: c }));
     }
     return;
   }
-  const n = notes[i];
+  const n = one;
   setMeta(`${dateLabel(n.date)} · 새 소식 · 신촌 캠퍼스 1997`, [].concat(n.summary || '신촌 캠퍼스 1997 업데이트 내역').join(', '));
   list.appendChild(Object.assign(document.createElement('a'), { className: 'back', href: 'news.html', textContent: '← 날짜 목록' }));
   list.appendChild(noteSection(n, { heading: 'h2', link: pageOf(n.date) }));
