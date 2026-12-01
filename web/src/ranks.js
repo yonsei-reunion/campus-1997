@@ -80,7 +80,7 @@ async function main() {
     head.appendChild(el('p', '', desc));
     const go = head.appendChild(el('a', 'act go', '이 게임 하기'));
     go.href = `play.html?game=${key}`;
-    if (!mine.length) { sec.appendChild(el('p', 'rk-empty', '아직 올린 기록이 없어요. 첫 기록의 주인공이 되어 보세요.')); continue; }
+    if (!mine.length) { sec.appendChild(el('p', 'rk-empty', '아직 올린 기록이 없어요. 첫 기록을 올려 보세요.')); continue; }
     const grid = sec.appendChild(el('div', 'rk-boards'));
     for (const [board, e] of mine) {
       e.rows.single = mine.length === 1 && !['race', 'cheer', 'class'].includes(e.b.game);
