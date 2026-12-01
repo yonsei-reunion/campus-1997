@@ -1176,7 +1176,7 @@ export class Cast {
     const rig = this.rigs[src.rig];
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
-    for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);
+    for (const c of bag?.type === 'shoulder' ? this.carrying(rig, root, bag.side ?? -1) : rig.clips) actions[c.name] = mixer.clipAction(c);
     // (longer legs: longer strides at the same cadence)
     const a = { id, bag, holder, root, mixer, actions, current: null, walkSpeed: rig.walkSpeed * tall, runSpeed: rig.runSpeed * tall, after: null, tall,
       stand: 'idle', gait: null, walks: {}, bagLate: late ? { look, bare } : null };
@@ -1186,6 +1186,18 @@ export class Cast {
     mixer.addEventListener('finished', () => { const next = a.after || a.stand; a.after = null; play(a, next, { fade: 0.3 }); });
     play(a, 'idle', { fade: 0 });
     return a;
+  }
+
+  // the rig's clips for one who carries a shoulder bag on the side `side` (+1 the left): those in which that arm
+  // would go back through the bag, with it kept before the bag (carryClip), made once for each side
+  carrying(rig, root, side) {
+    const S = side > 0 ? 'L' : 'R';
+    if (!rig.carry) rig.carry = {};
+    if (!rig.carry[S]) {
+      const idle = rig.clips.find((c) => c.name === 'idle');
+      rig.carry[S] = rig.clips.map((c) => (idle && carryClip(root, c, idle, S)) || c);
+    }
+    return rig.carry[S];
   }
 
   // (a bag is fitted to the body as it stands, the arms down: the idle's first frame, bags.js fitOf) puts the bones
@@ -1216,6 +1228,77 @@ export class Cast {
     root.parent = up;
     root.updateMatrixWorld(true);
   }
+}
+
+// A shoulder bag hangs at the waist just behind the arm of its side as the person stands (bags.js shoulderBag): the
+// arm that swung back at every step went through it. One who carries it keeps that arm before the bag, as people do
+// (the bag's arm swings less, the elbow held by the bag).  The elbow is read where the bag hangs (as the bones it
+// rides on, Torso and Hips, carry a point of it: from there the bag stands still), against where it is standing
+// (the idle's first frame):
+//  the walks and the run  its way fore and aft goes from there forward, by `swing` of its own range
+//  other standing clips   no further back than there (a hand lifted in talk drew the elbow back through the bag)
+// and beside the bag it comes no nearer the body than standing.  The upper arm is turned to put the elbow so, the
+// forearm goes with it.
+// carryClip: `clip` with the arm of the side S ('L' | 'R') so, or null where the elbow never goes behind there
+const CARRY = { walks: /^(walk|sprint)/, not: /^sit/, swing: 0.45, soft: 0.012 };
+function carryClip(root, clip, idle, S) {
+  const track = clip.tracks.find((t) => t.name === `UpperArm${S}.quaternion`);
+  const B = (n) => root.getObjectByName(n);
+  const up = B('UpperArm' + S), lo = B('LowerArm' + S), torso = B('Torso'), hips = B('Hips');
+  if (!track || !up || !lo || !torso || !hips || CARRY.not.test(clip.name)) return null;
+  const sx = S === 'L' ? 1 : -1;
+  const m = new THREE.AnimationMixer(root);
+  const Q = () => new THREE.Quaternion(), P = () => new THREE.Vector3();
+  // at the times of the clip c: the bones the bag rides on, the shoulder and the elbow, the arm's turn and its
+  // parent's, all in the model's frame
+  const sample = (c, times) => {
+    m.stopAllAction();
+    m.clipAction(c).play();
+    return Array.from(times, (t) => {
+      m.setTime(Math.min(t, c.duration - 1e-4));
+      root.updateMatrixWorld(true);
+      return { torso: torso.matrixWorld.clone(), hips: hips.matrixWorld.clone(), sh: up.getWorldPosition(P()), el: lo.getWorldPosition(P()),
+        turn: up.getWorldQuaternion(Q()), par: up.parent.getWorldQuaternion(Q()) };
+    });
+  };
+  const [stand] = sample(idle, [0]), keys = sample(clip, track.times);
+  m.stopAllAction();
+  m.uncacheRoot(root);
+  root.updateMatrixWorld(true);
+  // from where a point of the bag is standing to where it is at a key: the two bones' ways, half and half
+  const t0 = stand.torso.clone().invert(), h0 = stand.hips.clone().invert(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4();
+  for (const k of keys) {
+    M1.multiplyMatrices(k.torso, t0);
+    M2.multiplyMatrices(k.hips, h0);
+    k.ride = new THREE.Matrix4().fromArray(M1.elements.map((v, i) => (v + M2.elements[i]) / 2));
+    const back = k.ride.clone().invert();
+    k.s = k.sh.clone().applyMatrix4(back);                 // (the shoulder and the elbow, seen from the bag standing)
+    k.e = k.el.clone().applyMatrix4(back);
+  }
+  const z0 = stand.el.z, x0 = sx * stand.el.x, W = CARRY.soft;
+  const zBack = Math.min(...keys.map((k) => k.e.z));
+  if (zBack > z0 - 0.01) return null;
+  const walks = CARRY.walks.test(clip.name);
+  const over = (v) => W * (v > 30 ? v : Math.log1p(Math.exp(v)));          // (a smooth max(0, v W))
+  const values = Float32Array.from(track.values);
+  const q = Q(), last = Q(), to = P(), was = P();
+  keys.forEach((k, i) => {
+    const L = k.el.distanceTo(k.sh);
+    const z = walks ? z0 + CARRY.swing * (k.e.z - zBack) : k.e.z + over((z0 - k.e.z) / W);
+    // (beside the bag: fading out by 10 cm before it)
+    const beside = 1 - THREE.MathUtils.smoothstep(z, z0 + 0.02, z0 + 0.1);
+    const x = sx * (sx * k.e.x + beside * over((x0 - sx * k.e.x) / W));
+    const dy2 = L * L - (x - k.s.x) ** 2 - (z - k.s.z) ** 2;
+    to.set(x, k.s.y + (k.e.y > k.s.y ? 1 : -1) * Math.sqrt(Math.max(0, dy2)), z).applyMatrix4(k.ride).sub(k.sh).normalize();
+    was.subVectors(k.el, k.sh).normalize();
+    // the bone's turn in its parent: the arm's new turn in the model's frame, the parent's undone
+    q.setFromUnitVectors(was, to).multiply(k.turn).premultiply(k.par.invert());
+    if (i && q.dot(last) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    q.toArray(values, i * 4);
+    last.copy(q);
+  });
+  return new THREE.AnimationClip(clip.name, clip.duration,
+    clip.tracks.map((t) => (t === track ? new THREE.QuaternionKeyframeTrack(track.name, track.times, values) : t)));
 }
 
 export function play(a, name, opts = {}) {

@@ -5,7 +5,7 @@
 //  mini      작은 가죽 백팩: brown or black leather, the women's fashion of 1996-97
 //  sling     한쪽 어깨에 걸친 백팩: the same backpack hanging lower off one shoulder by one strap
 //  cross     크로스백 · 메신저백: across the chest, the bag behind the hip; black or navy nylon, khaki canvas, leather
-//  shoulder  숄더백: a small leather bag under the arm on its own shoulder's strap (women)
+//  shoulder  숄더백: a small leather bag at the waist behind the arm on its own shoulder's strap (women)
 //  hand      손가방: a small handbag carried by its handles (women)
 //  brief     서류가방: professors and staff, now and then a student in a blazer
 // A bag is built here in the people's bind pose (blender/characters.py: the T-pose, feet at y 0, facing +Z, +X the
@@ -239,6 +239,10 @@ function fitOf(id, mesh) {
     armL: V().setFromMatrixPosition(pose[bi.UpperArmL].clone().multiply(new THREE.Matrix4().setPosition(rest('UpperArmL')))),
     armR: V().setFromMatrixPosition(pose[bi.UpperArmR].clone().multiply(new THREE.Matrix4().setPosition(rest('UpperArmR')))),
   };
+  // (and the arm that hangs from each: shoulder, elbow, wrist as the body stands)
+  const stoodAt = (n) => (bi[n] === undefined ? null : rest(n).applyMatrix4(pose[bi[n]]));
+  f.limbL = [f.armL, stoodAt('LowerArmL'), stoodAt('WristL')];
+  f.limbR = [f.armR, stoodAt('LowerArmR'), stoodAt('WristR')];
   fits.set(id, f);
   return f;
 }
@@ -536,37 +540,67 @@ function crossBag(kit, f, col, trim, s, woman, side) {
     { to: end(fwd), w: hang, out: at.n, face: face(1) }, { to: end(-fwd), w: hang, out: at.n, face: face(-1) }, 0.035, 0.006, trim, rough);
 }
 
-// a shoulder bag: at the waist on the side sx, under the arm (which hangs outside it), its long strap over that
-// side's shoulder. The bag rests against the body: its inner face clear of the waist at its top and of the hip at its
-// bottom (by rays at the body's own surface, not the bands' ellipse), so it leans as the hip is wider.
+// a shoulder bag: at the waist on the side sx, behind the arm (which hangs before its front end), its long strap
+// over that side's shoulder. The bag rests against the body: its inner face clear of the waist at its top and of the
+// hip at its bottom (by rays at the body's own surface, not the bands' ellipse), so it leans as the hip is wider.
+// How far round from the back it sits: as near the side as it may with the arm, as it hangs when the person stands,
+// no more than ARM_IN inside it (the limb a round bar of ARM_R from the shoulder to the wrist; a bag whose front end
+// lay under the arm had the arm swing through it at every step). Walking, the arm stays before it (characters.js
+// CARRY).
+const ARM_R = 0.036, ARM_IN = 0.03;
 function shoulderBag(kit, f, col, trim, s, side) {
   const { bi } = f;
   const sx = side;
   const [w, h, d] = [0.23, 0.185, 0.065].map((v) => v * s);
   const yT = f.torso.y + 0.02, yB = yT - h, ym = (yT + yB) / 2;
-  const a = 1.0;                                            // how far round from the back it sits
   const zc = (y) => (f.zB(y) + f.zF(y)) / 2;
-  const dir = (ang) => V(sx * Math.sin(ang), 0, -Math.cos(ang));
-  const at = round(f, ym, a, sx, 0, [yB - 0.04, yT + 0.02]);
-  const tl = V(-at.n.z, 0, at.n.x);                         // the bag's length, level
-  // how far the body stands out under the bag: near its top, near its bottom
-  const stand = (y0, y1) => {
+  const hang = [[bi.Torso, 0.5], [bi.Hips, 0.5]];           // it hangs from the trunk and rests on the hip
+  // the arm as the body stands, seen from the bag's bones in the bind pose
+  const unstand = f.blend(hang).invert();
+  const limb = (sx > 0 ? f.limbL : f.limbR).map((p) => p?.clone().applyMatrix4(unstand));
+  const half = V(w / 2, h / 2, d / 2), q = V(), none = V(), inv = new THREE.Matrix4();
+  const armIn = (M) => {                                    // how deep the arm lies in the bag laid by M
+    if (limb.some((p) => !p)) return 0;
+    inv.copy(M).invert();
     let m = -1;
-    for (let y = y0; y <= y1 + 1e-6; y += 0.015) {
-      for (let da = -0.6; da <= 0.6; da += 0.1) {
-        const hit = f.ray(V(0, y, zc(y)), dir(a + da));
-        if (!hit) continue;
-        const q = hit.p.sub(at.p);
-        if (Math.abs(q.dot(tl)) < w / 2 - 0.01) m = Math.max(m, q.dot(at.n));
+    for (let k = 0; k < 2; k++) {
+      for (let i = 0; i <= 8; i++) {
+        q.lerpVectors(limb[k], limb[k + 1], i / 8).applyMatrix4(inv);
+        q.set(Math.abs(q.x), Math.abs(q.y), Math.abs(q.z)).sub(half);
+        const out = Math.min(Math.max(q.x, q.y, q.z), 0);
+        m = Math.max(m, ARM_R - (q.max(none).length() + out));
       }
     }
-    return m > -1 ? m : 0.02;
+    return m;
   };
-  const mT = stand(yT - 0.05, yT - 0.005), mB = stand(yB + 0.005, yB + 0.05);
-  const lean = Math.max(-0.1, Math.min(0.2, Math.atan2(mB - mT, h - 0.055)));
-  const ctr = at.p.clone().addScaledVector(at.n, Math.max((mT + mB) / 2, stand(yB + 0.05, yT - 0.05) - 0.01) + d / 2 + 0.003).setY(ym);
-  const M = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, Math.atan2(-at.n.x, -at.n.z), 0, 'YXZ')).setPosition(ctr);
-  const hang = [[bi.Torso, 0.5], [bi.Hips, 0.5]];           // it hangs from the trunk and rests on the hip
+  const lay = (a) => {
+    const dir = (ang) => V(sx * Math.sin(ang), 0, -Math.cos(ang));
+    const at = round(f, ym, a, sx, 0, [yB - 0.04, yT + 0.02]);
+    const tl = V(-at.n.z, 0, at.n.x);                       // the bag's length, level
+    // how far the body stands out under the bag: near its top, near its bottom
+    const stand = (y0, y1) => {
+      let m = -1;
+      for (let y = y0; y <= y1 + 1e-6; y += 0.015) {
+        for (let da = -0.6; da <= 0.6; da += 0.1) {
+          const hit = f.ray(V(0, y, zc(y)), dir(a + da));
+          if (!hit) continue;
+          const o = hit.p.sub(at.p);
+          if (Math.abs(o.dot(tl)) < w / 2 - 0.01) m = Math.max(m, o.dot(at.n));
+        }
+      }
+      return m > -1 ? m : 0.02;
+    };
+    const mT = stand(yT - 0.05, yT - 0.005), mB = stand(yB + 0.005, yB + 0.05);
+    const lean = Math.max(-0.1, Math.min(0.2, Math.atan2(mB - mT, h - 0.055)));
+    const ctr = at.p.clone().addScaledVector(at.n, Math.max((mT + mB) / 2, stand(yB + 0.05, yT - 0.05) - 0.01) + d / 2 + 0.003).setY(ym);
+    return { at, M: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, Math.atan2(-at.n.x, -at.n.z), 0, 'YXZ')).setPosition(ctr) };
+  };
+  let laid = null;
+  for (let a = 1.0; a > 0.599; a -= 0.025) {                // (from 57 degrees round from the back to 34)
+    laid = lay(a);
+    if (armIn(laid.M) <= ARM_IN) break;
+  }
+  const { at, M } = laid;
   const rough = 0.55;
   kit.add(pillow(w, h, d, { r: 0.05, bevel: 0.014, bulge: 0.008 }).applyMatrix4(M), col, rough, () => hang);
   // a flap over the outer face
