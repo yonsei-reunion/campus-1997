@@ -1095,6 +1095,205 @@ def lane97_tex():
 lane97_tex()
 
 
+# lane13.png (materials lane13 · lane13_sign; blender/lane13.py, tools/yro97.py LANE13): 연세로13길, the alley along the
+# rail bank's foot where 오늘의 책 stood from December 1996 (reference/고증/4.10.12).  1024 x 1024:
+#   (0, 0) - (1024, 340)     the shop's board as the Kakao roadview of 2010-10 and 주간경향's photo of 2010-10 have it still
+#                            hanging: navy, 「문화적 울림의 역사를 이어갑니다」 over the brush letters 「오늘의책」 (their
+#                            shapes traced off the board: tools/onul97_logo.png), 332-8334, the five lines of what the
+#                            co-operative's shop was to be, 「오늘의책사람들」
+#   (0, 344) - (768, 728)    the shop's front open (MBC 뉴스데스크 1996-11-19, a month before it opened: plate glass
+#                            and frameless glass doors between granite piers, a low granite ledge before the window)
+#   (768, 344) - (1024, 568) a rolled shutter with the row's red, blue and yellow stripes (3 m x 2.6 m)
+#   (768, 572) - (1024, 868) a glass double door in a dark frame (the two houses' entrances, 2 m x 2.3 m)
+#   (0, 732) - (512, 860)    the letters 「한 성」 on the slab over the door, (0, 864) - (512, 992) 「상아빌딩」
+#   (512, 732) - (640, 1024) the pink board 「MIDDY」 standing out from the pier beside the shop (MBC 1996-11-19)
+def lane13_tex():
+    if ONLY and 'lane13' not in ONLY:
+        return
+    import random as _r
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
+    fm = '/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc'
+    fs = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc'
+
+    def fnt(path, size):
+        for i in (1, 0, 2, 3):
+            try:
+                return ImageFont.truetype(path, size, index=i)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    rnd = _r.Random(19961220)
+    img = Image.new('RGB', (1024, 1024), (150, 150, 148))
+    K = 2                                                     # (drawn at twice the size)
+    # ---- the board
+    W, H = 1024 * K, 340 * K
+    navy, ink = (38, 44, 108), (236, 238, 244)
+    b = Image.new('RGB', (W, H), navy)
+    d = ImageDraw.Draw(b)
+    k = W / 1500.0                                            # (the board as read: 1500 x 500)
+    logo = Image.open(os.path.join(ROOT, 'tools/onul97_logo.png')).convert('L')
+    lw, lh = int(730 * k), int(266 * k)
+    logo = logo.resize((lw, lh), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2))
+    b.paste(Image.new('RGB', (lw, lh), ink), (int(60 * k), int(96 * k)), logo)
+    d.text((int(34 * k), int(44 * k)), '문화적 울림의 역사를 이어갑니다', font=fnt(fm, int(31 * k)), fill=ink, anchor='lm')
+    d.text((int(370 * k), int(442 * k)), '332-8334', font=fnt(fb, int(60 * k)), fill=ink, anchor='mm')
+    d.line([(int(806 * k), int(30 * k)), (int(806 * k), int(336 * k))], fill=ink, width=max(2, int(3 * k)))
+    for i, t in enumerate(('인문사회과학마당', '문화마당', '정보마당', '삶의마당', '자치공간')):
+        d.text((int(830 * k), int((58 + 64.5 * i) * k)), t, font=fnt(fb, int(56 * k)), fill=ink, anchor='lm')
+    d.text((int(1080 * k), int(436 * k)), '「오늘의책사람들」', font=fnt(fb, int(66 * k)), fill=ink, anchor='mm')
+    a = np.asarray(b).astype(np.float32)
+    a *= (1 - 0.10 * np.linspace(0, 1, H)[:, None, None] ** 2)                # (dust lying towards the foot)
+    a += np.random.RandomState(1996).randn(H, W, 1) * 2.0
+    b = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+    d = ImageDraw.Draw(b)
+    d.rectangle([0, 0, W - 1, H - 1], outline=(226, 228, 226), width=5 * K)   # (the box's white rim)
+    img.paste(b.resize((1024, 340), Image.LANCZOS), (0, 0))
+
+    def glass(g, x0, y0, x1, y1, top=(70, 86, 100), bot=(34, 40, 46)):
+        for yy in range(y0, y1):
+            f_ = (yy - y0) / max(1, y1 - y0)
+            g.line([(x0, yy), (x1 - 1, yy)], fill=tuple(int(p_ * (1 - f_) + q_ * f_) for p_, q_ in zip(top, bot)))
+
+    # ---- the shop's front, open (MBC 뉴스데스크 1996-11-19, a month before it opened: plate glass and frameless glass
+    # doors between the granite piers, a low granite ledge before the show window): the doors at the east end, the
+    # window west of them; behind the green-tinted glass the shop of 1997 as the old one was inside (한겨레 1992-09-30:
+    # shelves to the ceiling, a table of books laid flat)
+    W, H = 768 * K, 384 * K
+    f = Image.new('RGB', (W, H), (44, 46, 44))
+    g = ImageDraw.Draw(f)
+    ledge = int(H * 0.19)
+    door1 = int(W * 0.36)
+
+    def shelves(x0, y0, x1, y1, rows):
+        g.rectangle([x0, y0, x1, y1], fill=(210, 206, 196))
+        rh = (y1 - y0) / rows
+        for r_ in range(rows):
+            ya, yb = y0 + r_ * rh + 8, y0 + (r_ + 1) * rh - 8
+            g.rectangle([x0, yb, x1, yb + 7], fill=(226, 222, 212))             # (the board: white shelves)
+            x = x0 + 6
+            while x < x1 - 10:
+                w_ = rnd.randint(8, 20)
+                h_ = rnd.uniform(0.74, 1.0) * (yb - ya)
+                c = rnd.choice([(196, 60, 50), (236, 226, 200), (60, 96, 150), (228, 190, 70), (70, 120, 90), (240, 240, 232),
+                                (150, 70, 110), (40, 44, 60), (214, 130, 60), (226, 214, 180), (236, 232, 220), (232, 226, 206)])
+                g.rectangle([x, yb - h_, min(x + w_, x1 - 4), yb], fill=c)
+                if w_ > 12:
+                    g.line([(x + w_ // 2, yb - h_ * 0.8), (x + w_ // 2, yb - h_ * 0.3)], fill=tuple(int(v * 0.6) for v in c), width=2)
+                x += w_ + rnd.randint(1, 3)
+    # the room: a white back wall of shelves, a table of books laid flat before the window
+    shelves(0, int(H * 0.06), W - 1, int(H * 0.78), 5)
+    g.rectangle([0, 0, W - 1, int(H * 0.06)], fill=(232, 232, 226))             # (the ceiling's edge, its lamps)
+    for x_ in range(120, W, 300):
+        g.rectangle([x_, 6, x_ + 150, 20], fill=(255, 255, 246))
+    g.rectangle([0, int(H * 0.78), W - 1, H - 1], fill=(150, 144, 132))         # (the floor)
+    ty = int(H * 0.62)
+    g.rectangle([door1 + 40, ty, W - 60, int(H * 0.8)], fill=(120, 94, 66))
+    x = door1 + 54
+    while x < W - 130:
+        c = rnd.choice([(204, 70, 56), (238, 230, 206), (66, 100, 156), (232, 196, 80), (240, 240, 234), (90, 140, 110)])
+        g.polygon([(x, int(H * 0.72)), (x + 64, int(H * 0.72)), (x + 56, ty + 8), (x + 8, ty + 8)], fill=c)
+        g.line([(x + 16, ty + 30), (x + 48, ty + 30)], fill=tuple(int(v * 0.5) for v in c), width=4)
+        x += 76 + rnd.randint(0, 14)
+    # the glass over it: green-tinted and dim, the sky's slant across it
+    a = np.asarray(f).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W]
+    sky = np.zeros((H, W), np.float32)
+    for c0 in (0.12, 0.5, 0.8):
+        sky += np.clip(1 - np.abs((xx - W * c0) + (yy - H * 0.4) * 0.5) / (W * 0.04), 0, 1)
+    a = a * np.array([0.40, 0.50, 0.46], np.float32) + np.array([150, 176, 176], np.float32) * (0.07 + 0.10 * sky)[..., None]
+    a[:18] *= np.linspace(0.6, 1.0, 18)[:, None, None]
+    f = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+    g = ImageDraw.Draw(f)
+    stone = (172, 172, 168)
+    # the ledge before the window: grey granite (the wall's), its top's edge
+    led = np.full((ledge, W - door1, 3), stone, np.float32) + np.random.RandomState(31).randn(ledge, W - door1, 1) * 8.0
+    f.paste(Image.fromarray(np.clip(led, 0, 255).astype(np.uint8), 'RGB'), (door1, H - ledge))
+    g.line([(door1, H - ledge), (W, H - ledge)], fill=(206, 206, 202), width=6)
+    g.line([(door1, H - ledge + 6), (W, H - ledge + 6)], fill=(120, 120, 118), width=3)
+    # the doors: two frameless leaves, their patch fittings and pulls, a fixed light over them; a notice taped inside
+    edge = (120, 150, 146)
+    g.rectangle([door1 - 5, 0, door1 + 5, H - 1], fill=edge)
+    g.line([(0, int(H * 0.2)), (door1, int(H * 0.2))], fill=edge, width=6)
+    g.line([(door1 // 2, int(H * 0.2)), (door1 // 2, H)], fill=edge, width=5)
+    for x_ in (door1 // 2 - 26, door1 // 2 + 14):
+        g.rectangle([x_, int(H * 0.5), x_ + 12, int(H * 0.68)], fill=(214, 200, 150))                     # (the brass pulls)
+    for x_ in (10, door1 // 2 - 44, door1 // 2 + 10, door1 - 46):
+        g.rectangle([x_, int(H * 0.2) - 14, x_ + 34, int(H * 0.2) + 14], fill=(196, 180, 128))            # (the patch fittings)
+        g.rectangle([x_, H - 24, x_ + 34, H - 1], fill=(196, 180, 128))
+    px0, py0 = int(door1 * 0.58), int(H * 0.3)
+    g.rectangle([px0, py0, px0 + int(door1 * 0.3), py0 + int(H * 0.17)], fill=(226, 224, 206))
+    for i in range(4):
+        g.line([(px0 + 10, py0 + 18 + i * 24), (px0 + int(door1 * 0.3) - 10, py0 + 18 + i * 24)], fill=(70, 70, 80), width=4)
+    g.rectangle([0, 0, W - 1, 9], fill=edge)
+    img.paste(f.resize((768, 384), Image.LANCZOS), (0, 344))
+    # ---- the striped shutter
+    W, H = 256 * K, 224 * K
+    s_ = Image.new('RGB', (W, H), (150, 152, 150))
+    g = ImageDraw.Draw(s_)
+    base = (214, 216, 214)
+    g.rectangle([8, 0, W - 9, 34], fill=(176, 178, 176))                        # (its box)
+    g.rectangle([8, 34, W - 9, H - 1], fill=base)
+    for yy_ in range(34, H, 12):
+        g.line([(8, yy_), (W - 9, yy_)], fill=(170, 172, 172), width=2)
+        g.line([(8, yy_ + 3), (W - 9, yy_ + 3)], fill=(232, 234, 232))
+    for i, c in enumerate(((150, 40, 40), (60, 110, 190), (226, 180, 50), (196, 50, 50), (60, 110, 190), (226, 180, 50), (196, 50, 50))):
+        y_ = 58 + i * 56
+        g.rectangle([8, y_, W - 9, y_ + 13], fill=c)
+    g.rectangle([8, H - 22, W - 9, H - 1], fill=(160, 162, 162))
+    a = np.asarray(s_).astype(np.float32)
+    a *= (1 - 0.16 * np.clip((np.arange(H) - (H - 110)) / 110, 0, 1) ** 1.5)[:, None, None]
+    s_ = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+    img.paste(s_.resize((256, 224), Image.LANCZOS), (768, 344))
+    # ---- the glass double door
+    W, H = 256 * K, 296 * K
+    dr = Image.new('RGB', (W, H), (60, 62, 64))
+    g = ImageDraw.Draw(dr)
+    glass(g, 14, 14, W - 14, 90, (52, 84, 88), (30, 52, 56))
+    for x0_, x1_ in ((14, W // 2 - 5), (W // 2 + 5, W - 14)):
+        glass(g, x0_, 104, x1_, H - 20, (44, 78, 82), (20, 40, 44))
+    g.rectangle([W // 2 - 44, int(H * 0.55), W // 2 - 14, int(H * 0.55) + 10], fill=(214, 214, 208))
+    g.rectangle([W // 2 + 14, int(H * 0.55), W // 2 + 44, int(H * 0.55) + 10], fill=(214, 214, 208))
+    g.rectangle([0, H - 20, W - 1, H - 1], fill=(120, 122, 122))
+    img.paste(dr.resize((256, 296), Image.LANCZOS), (768, 572))
+    # ---- the two houses' names over their doors: brass letters on the slab's grey stone
+    for i, t in enumerate(('한   성', '상아빌딩')):
+        W, H = 512 * K, 128 * K
+        st = np.full((H, W, 3), (164, 166, 166), np.float32)
+        st += np.random.RandomState(7 + i).randn(H, W, 1) * 7.0
+        st += ndimage.gaussian_filter(np.random.RandomState(17 + i).randn(H, W), 14)[..., None] * 50.0
+        s_ = Image.fromarray(np.clip(st, 0, 255).astype(np.uint8), 'RGB')
+        g = ImageDraw.Draw(s_)
+        for x_ in range(0, W, 256):                           # (the slab's joints)
+            g.line([(x_, 0), (x_, H)], fill=(128, 130, 130), width=3)
+        f_ = fnt(fs, int(H * 0.56))
+        g.text((W // 2 + 4, H // 2 + 6), t, font=f_, fill=(70, 62, 48), anchor='mm')
+        g.text((W // 2, H // 2), t, font=f_, fill=(176, 142, 72), anchor='mm')
+        img.paste(s_.resize((512, 128), Image.LANCZOS), (0, 732 + i * 132))
+    # ---- the pink board standing out from the pier east of the shop (MBC 1996-11-19: 「…Y / WHISKY WINE & BEVERAGE /
+    # 333-00…」, the same house's 「MIDDY & MISTY」 on a white band): (512, 732) - (640, 1024), 0.55 m x 1.25 m
+    W, H = 128 * K, 292 * K
+    m_ = Image.new('RGB', (W, H), (204, 52, 104))
+    g = ImageDraw.Draw(m_)
+    size = int(W * 0.6)                                       # (the name up the board, its last letter at the top)
+    while g.textlength('MIDDY', font=fnt(fb, size)) > H * 0.54:
+        size -= 4
+    f_ = fnt(fb, size)
+    t_ = Image.new('L', (int(H * 0.6), W), 0)
+    ImageDraw.Draw(t_).text((t_.width // 2, W // 2), 'MIDDY', font=f_, fill=255, anchor='mm')
+    t_ = t_.rotate(90, expand=True)
+    m_.paste(Image.new('RGB', t_.size, (250, 244, 246)), (0, int(H * 0.03)), t_)
+    f2 = fnt(fb, int(W * 0.15))
+    for i, t in enumerate(('WHISKY', 'WINE', '&', 'BEVERAGE')):
+        g.text((W // 2, int(H * (0.68 + 0.065 * i))), t, font=f2, fill=(250, 244, 246), anchor='mm')
+    g.rectangle([0, 0, W - 1, H - 1], outline=(240, 232, 236), width=3 * K)
+    img.paste(m_.resize((128, 292), Image.LANCZOS), (512, 732))
+    img.save(os.path.join(OUT, 'lane13.png'), optimize=True)
+    print('lane13')
+
+
+lane13_tex()
+
+
 # town_yro.jpg (blender/town.py, material town_yro): the walls of 연세로's shop rows only (tools/yro97.py WALLS97), so
 # that the town's own atlas (town_atlas.jpg, 창천동's houses) stays as it is.  1024 x 2048, sixteen bands of 128 px laid
 # as town_atlas's (a band one storey of 3 m, four bays of a window each across, tiling along u): bands 0 - 6 a middle

@@ -1157,6 +1157,7 @@ def layout(geo, town, extras, ground, taken_z):
     more_boards, more_vsigns, more_site = more97(blocks, ground)      # (그레이스 별관's block, 명물길's two houses: after all)
     yro_shops += more_boards
     ln_vsigns = ln_vsigns + more_vsigns
+    town['lane13'] = lane13(blocks, ground)                           # (연세로13길: 오늘의 책's alley of 1997, after all)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -1711,6 +1712,11 @@ def layout(geo, town, extras, ground, taken_z):
     ch_open = unary_union([Polygon(p_) for p_ in yro97.CHAMP_LANE])
     W_parts.append(ch_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
                                                    if b[6] > 0 and _box(b).intersects(ch_open.buffer(0.4))])))
+    # 연세로13길 to 오늘의 책 (yro97.LANE13 `open`; 2026-12-02, user's request: to walk to the shop of 1997): from 연세로's
+    # west walk in along the bank's foot between the alley's walls, every house standing in it cut out
+    l13_open = unary_union([Polygon(p_) for p_ in yro97.LANE13['open']])
+    W_parts.append(l13_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
+                                                    if b[6] > 0 and _box(b).intersects(l13_open.buffer(0.4))])))
     Wk = unary_union(W_parts).buffer(0.05).buffer(-0.05)
     walk_open, walk_holes, barrier = [], [], []
     kn_ = extras['kerb_n'][np.argsort(extras['kerb_n'][:, 0])]
@@ -2073,7 +2079,8 @@ def layout(geo, town, extras, ground, taken_z):
     # (the walkers' signals' poles: the walker goes round them)
     ped_coll = [R2([(x_ - 0.18, y_ - 0.18), (x_ + 0.18, y_ - 0.18), (x_ + 0.18, y_ + 0.18), (x_ - 0.18, y_ + 0.18)]) for x_, y_, *_ in peds]
     # (연세로11길's utility poles: walked round)
-    ped_coll += [R2([(x_ - 0.2, y_ - 0.2), (x_ + 0.2, y_ - 0.2), (x_ + 0.2, y_ + 0.2), (x_ - 0.2, y_ + 0.2)]) for x_, y_, *_ in yro97.LANE97['poles']]
+    ped_coll += [R2([(x_ - 0.2, y_ - 0.2), (x_ + 0.2, y_ - 0.2), (x_ + 0.2, y_ + 0.2), (x_ - 0.2, y_ + 0.2)])
+                 for x_, y_, *_ in yro97.LANE97['poles'] + yro97.LANE13.get('poles', [])]
     return dict(markers=markers, props=props, colliders=barrier + coll + ped_coll, paints=paints, paths=paths, corner=corner, trees=trees,
                 shrubs=shrubs, shrubs_late=shrubs_late, walk_open=walk_open, walk_holes=walk_holes)
 
@@ -2680,6 +2687,38 @@ def more97(blocks, ground):
     print('그레이스 별관 · 명물길: %d box(es) of 1997, %d box(es) gone, %d board(s), %d upright sign(s)' % (
         len(out), n_gone, len(boards), len(vs)))
     return boards, vs, site
+
+
+def lane13(blocks, ground):
+    """연세로13길, the alley along the rail bank's foot where 오늘의 책 stood from December 1996 (tools/yro97.py LANE13;
+    고증 4.10.12): the town's boxes standing in its houses go (b[6] < 0, their draws kept; 연세로's own rows and the
+    houses of the other tables stay) and the scans' come at the very end of the blocks, drawing after every stream
+    before them.  blender/lane13.py draws each (the 16 fields: no shop band, a bare roof, no board on it); returns the
+    poles and wires blender/town.py lane13 draws"""
+    ln = yro97.LANE13
+    out = []
+    for h in yro97.lane13_houses():
+        cx, cy, L, W, ang = h['box']
+        lv, sp = int(h['lv']), h['spec']
+        top = sp.get('top', sp.get('eave', 2.5) + sp.get('rise', 1.0))
+        b = [cx, cy, L, W, ang, 0.0, lv, YRO_WALL + 3, 3, 0, 0, 0, round(top / lv, 3), 1, 1, 0]
+        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        out.append(b)
+    all_ = unary_union([_box(b) for b in out])
+    shapely.prepare(all_)
+    n_gone = 0
+    for b in blocks:
+        if b[6] <= 0 or b[10] == 2 or len(b) > 12:
+            continue
+        pg = _box(b)
+        if any(pg.contains(Point(q)) for q in ln.get('gone', [])) or shapely.intersects(all_, pg.buffer(-1.2)):
+            b[6] = -b[6]
+            n_gone += 1
+    blocks += out
+    site = dict(poles=[list(q) for q in ln.get('poles', [])], spans=[list(q) for q in ln.get('spans', [])],
+                tails=[list(q) for q in ln.get('tails', [])], drops=[list(q) for q in ln.get('drops', [])])
+    print('연세로13길: %d house(s) of 1997, %d box(es) gone, %d pole(s)' % (len(out), n_gone, len(site['poles'])))
+    return site
 
 
 def champ97(blocks, ground):

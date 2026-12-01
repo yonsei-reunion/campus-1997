@@ -374,7 +374,9 @@ def house(mb, b, sp, aircon=None):
         mb.quad(F.P(s0, top + rise, 0), F.P(s1, top + rise, 0), F.P(s1, top + rise, -dp), F.P(s0, top + rise, -dp), 'roof_flat')
         sa, sb = (s1, sb) if s0 < 0.01 else (sa, s0)
     # ---- the ground floor: the shop's bays, the wall over them where the name boards hang
-    if lv > 1:
+    if sp.get('ground'):                                      # (a ground floor of its own: blender/lane13.py)
+        sp['ground'](mb, F, g, wall, sp)
+    elif lv > 1:
         bays(mb, F, 0.0, F.L, wall, 'front', seed(3))
         rect(mb, F, 0.0, F.L, SHOP_H, g, sp.get('fascia', wall))
         box(mb, F, 0.0, F.L, g - 0.1, g + 0.06, 0.0, 0.07, sp.get('trim', TRIM))        # (the first slab's edge)
@@ -484,6 +486,10 @@ def house(mb, b, sp, aircon=None):
             mb.face([F.P(s1, zh_ - 0.45, out_), F.P(s1, zh_ - 0.45, 0.02), F.P(s1, zh_ + 0.1, 0.02)], mat)
     # ---- the other three walls: a side on a side street has windows and a side door's bays, a party wall none
     openv = sp.get('open', (False, False))                    # (the north side, the south side)
+    wall_front = wall
+    if sp.get('side_wall'):                                   # (a stone front on a house of brick: 연세로13길)
+        wall = sp['side_wall']
+        sp = dict(sp, wall=wall)
     for i in (0, 1, 2):
         G = Face(q[i], q[i + 1], zw)
         if i == 1:                                            # the back
@@ -504,6 +510,7 @@ def house(mb, b, sp, aircon=None):
             rect(mb, G, 0, G.L, zr, top, wall)
         else:
             rect(mb, G, 0, G.L, -0.9, top, wall)
+    wall = wall_front
     # ---- the roof inside the parapet: the coping, the stair head, the tank
     ins = 0.2
     u0 = -L / 2 + (back_d if back_n else 0.0)
@@ -589,5 +596,7 @@ def build(T, aircon=None):
             sp['open'] = (side[0][1], side[1][1])
         house(mb, b, sp, aircon)
         mine[i] = sp
+    import lane13                                             # (연세로13길's houses: the same baked mesh)
+    mine.update(lane13.build(mb, T, aircon))
     print('연세로 fronts: %d houses, %d faces' % (len(mine), len(mb.faces)))
     return mb, mine

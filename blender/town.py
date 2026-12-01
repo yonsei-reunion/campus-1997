@@ -987,17 +987,9 @@ def _annex97(mb, d):
 
 # (x, y, the roof over the lane, radius): the pale blue dish some 2 m across on N3's roof, at its east end, in the
 # 서울연구원 roof-top photos from October 1995 to August 1996 (52188 · 51977 · 51983)
-LANE97_DISH = [(-144.3, -549.4, 12.6, 1.0)]
-
-
-def lane97():
-    """연세로11길, the lane in to 챔프2 오락실 (tools/yro97.py LANE97, tools/sinchon_rotary.py lane97; 고증 4.10.10): its
-    houses are blocks (houses(), their boards shops()); here what stands in the lane itself: the utility poles, the
-    wires from pole to pole and out of the lane's ends, a service wire to the walls, the awnings over shop fronts"""
-    mb = MeshBuilder('town_lane97')
-    d = T.get('lane97')
-    if not d:
-        return mb
+def _lane_poles(mb, d):
+    """a lane's utility poles, the wires from pole to pole and out of the lane's ends, a service wire to the walls
+    (campus.json town.lane97 · town.lane13: poles, spans, tails, drops)"""
     P = []
     for x, y, h, way, tr, arms in d['poles']:
         z = ground(x, y)
@@ -1022,6 +1014,20 @@ def lane97():
     for i, x, y, h in d.get('drops', []):                    # (a service wire from the low arm to a wall)
         a, b = P[i][4], (x, y, ground(x, y) + h)
         _wire(mb, a, b, math.dist(a, b) * 0.04, 0.025)
+
+
+LANE97_DISH = [(-144.3, -549.4, 12.6, 1.0)]
+
+
+def lane97():
+    """연세로11길, the lane in to 챔프2 오락실 (tools/yro97.py LANE97, tools/sinchon_rotary.py lane97; 고증 4.10.10): its
+    houses are blocks (houses(), their boards shops()); here what stands in the lane itself: the utility poles, the
+    wires from pole to pole and out of the lane's ends, a service wire to the walls, the awnings over shop fronts"""
+    mb = MeshBuilder('town_lane97')
+    d = T.get('lane97')
+    if not d:
+        return mb
+    _lane_poles(mb, d)
     for x0, x1, yw, ye, hw, he in d.get('awnings', []):      # (a sloping awning along a row's fronts: canvas on a
         z = ground((x0 + x1) / 2, ye)                        # steel edge, stays from the wall every 3 m or so)
         n = max(1, round((x1 - x0) / 3.0))
@@ -1057,6 +1063,16 @@ def lane97():
         mb.face([(x0, y0, z + 0.5), (x1, y0, z + 0.5), (x1, y1, z), (x0, y1, z)], mat)
         for px, py, pz in ((x0, y0, z + 0.5), (x1, y0, z + 0.5), (x1, y1, z), (x0, y1, z)):
             _rod(mb, Vector((px, py, pz - 1.6)), Vector((px, py, pz)), 0.03, 'metal_dark')
+    return mb
+
+
+def lane13():
+    """연세로13길, 오늘의 책's alley of 1997 (tools/yro97.py LANE13; 고증 4.10.12): its houses are blender/lane13.py's (in
+    yro_fronts()' baked mesh); here the utility poles and their wires"""
+    mb = MeshBuilder('town_lane13')
+    d = T.get('lane13')
+    if d:
+        _lane_poles(mb, d)
     return mb
 
 
@@ -2244,7 +2260,7 @@ def island():
 def build():
     if not T:
         return []
-    return houses() + [landmarks(), lane97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0]]
+    return houses() + [landmarks(), lane97(), lane13(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0]]
 
 
 # ----------------------------------------------------------------------------- the city bus

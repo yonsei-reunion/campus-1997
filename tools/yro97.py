@@ -35,7 +35,9 @@ ROWS = {
         (-531.0, -540.0, 2, 4, 10.0, [('사진관', 1)]),
         # 연세로12길 to 명물1길: the lot of 독수리다방 · 초원각 · 독수리약국 is DOK97's (its houses of December 1996, not
         # the pit of July 1997); the three-storey house south of it stood on
-        (-587.6, -600.0, 3, 4, 10.0, [('알서림', 1), ('식품점', 1)]),
+        # (알서림, the maps' bookshop of 1990 and 1993 across the street from 오늘의 책, shut in June 1995: 한국일보
+        # 1996-10-29, 조선일보 1996-10-10.  What took its place is not known: no board)
+        (-587.6, -600.0, 3, 4, 10.0, [('식품점', 1)]),
         # 명물1길 to the street at y -700
         (-604.0, -610.6, 2, 2, 9.0, [('새마을금고', 1)]),
         (-610.8, -620.6, 5, 3, 11.0, [('오락실', 1)]),
@@ -85,8 +87,15 @@ ROWS = {
         (-574.7, -590.5, 4, 4, 13.0, [('쟈뎅', 1), ('Y오락실', 1), ('기원 ', 2)]),
         (-590.7, -602.0, 5, 2, 12.0, [('상아탑분식', 1), ('상아탑다방', 2), ('상아탑당구장', 3)]),
         # 연세로9길 to 연세로7길
-        (-610.5, -619.5, 4, 4, 11.0, [('오늘의 책', 1), ('기원', 2)]),
-        (-620.0, -631.0, 4, 0, 11.0, [('향음악사', 1)]),     # (the 2022 map's name; the 2021 map: 「레코드가게」)
+        # (오늘의 책 stood here from 1984 until 1996-11-06 (the anthologies' maps of 1990 and 1993; 주간경향 2010: its place
+        # went to SK텔레콤, whose shop is in this house in the roadview of 2010-09): in July 1997 it was in 연세로13길
+        # (LANE13).  What took the ground floor in 1996 - 97 is not known: no board)
+        (-610.5, -619.5, 4, 4, 11.0, [('기원', 2)]),
+        # (MBC 뉴스데스크 1996-11-19, 0:12 - 0:14, the west walk southwards past 오늘의 책's shut shutter: on this red brick
+        # house's north bay a blue board 「… 안경·콘택트」 (white letters; the name before them not read) and a yellow
+        # board 「안경」 standing out under it; the roadview of 2010-09 has an optician's in that bay still (ACUVUE),
+        # the record shop's in the south bay)
+        (-620.0, -631.0, 4, 0, 11.0, [('안경 · 콘택트', 1), ('향음악사', 1)]),     # (향음악사: the 2022 map's name; the 2021 map: 「레코드가게」)
         (-634.5, -645.5, 8, 3, 13.0, [('신촌반점', 1), ('가든당구장', 2)]),
         (-646.0, -659.6, 7, 3, 14.0, [('진미락', 1)]),
         # (연우당구장: the 2019 · 2022 maps between 진미락 and 빌보드, billiard balls on the house next to 진미락's;
@@ -398,6 +407,108 @@ MORE97 = [
 # the south wall (the corner towards 명물길)
 MORE97_VSIGNS = [(-50.6, -693.5, -90.0, 0.9, 5.0, 15.5, '형제갈비')]
 
+# 연세로13길: the alley along the rail bank's foot west of the bridge, where 오늘의 책 stood from 1996-12-20 until it shut
+# in November 2000 (reference/고증/4.10.12_연세로13길과_오늘의_책.md; 2026-12-02, user's request: the shop where it was
+# in 1997, the alley walked).  The shop of the anthologies' maps on 연세로 (ROWS, y -610.5 .. -619.5) shut on 1996-11-06
+# when its lease ran out (한국일보 1996-10-29 · 11-19); the co-operative's shop opened in 「연세대 앞 굴다리 첫번째 골목안」
+# on the ground floor and in the basement of a house there (한국일보 1997-02-27, 이대학보 1999-05-03).  The Kakao
+# roadview of 2010-10-22 (1016149813 .. 820, walked along the alley) and 주간경향's photo of 2010-10 have its navy
+# board still over the shut shutter: the west bay of the granite-clad house 「한성」, the fourth house in on the south
+# side.
+#   houses: the front's two ends (the left one as seen from outside first: `a`, `b`), the depth behind it, storeys and
+#           the front (blender/lane13.py: `segs` the ground floor [(from, to, kind[, name])] in metres from a; else as
+#           FRONTS; kind 'cottage' an old low house, eave and rise of its roof)
+#   open:   what the walker may walk (the houses standing in it are cut out)
+#   gone:   a point in each of the town's own boxes that goes without a house of LANE13's on it
+#   poles:  as LANE97's
+# The July 1997 scans (26/16 · 27/17 · 27/18 · 27/19 in six pairs; 1996-12 26/16 x 26/17 the same houses; 고증 4.10.12):
+# the alley from (-107, -519.6) by (-140, -521.5) to (-190, -526.7), 2.7 - 4.6 m between the north row's eaves and the
+# south row's fronts, its floor 21.7 m over the sea at the mouth and 22.2 +- 0.3 west of x -120 (the game's ground kept:
+# 22.6 at the mouth).  South row, east to west: the corner house on 연세로 (ROWS), a low framed thing and house D behind
+# it (not drawn anew), C (three storeys, 11 m), B = 한성 (on the alley, x -142.4 .. -134.1, parapet 17.8 m over the
+# alley, a stair head on the roof), A = 상아빌딩 (x -153.75 .. -144.07, set back 4 - 5 m behind a yard where three cars
+# stood, 15.4 m, the stair head at its north-east corner 4.4 m over the roof), G in two parts (7.4 and 8.7 m), G's
+# west neighbour (6.4 m), H (12 m).  North row: five single-storey houses under hipped roofs of dark tiles against
+# the bank's retaining wall, their eaves 2.8 - 3.0 m and ridges 3.3 - 4.2 m over the alley, a low flat roof (N6) at
+# the east end.  Which of A and B is 한성: the roadview has 한성 on the alley's line with a pole at its west corner and
+# 상아빌딩 set back west of it behind a tiled yard with cars, its glazed stair at the east end of its front.
+_G13 = dict(wall='yro_granite', glass='glass_blue', frame='frame_dark', side_wall='yro_brick_red')
+_B13 = dict(wall='yro_brick_red', frame='frame_dark', par=0.5)
+_C13 = dict(kind='cottage', wall='plaster_white', roof='roof_slate', eave=2.7, rise=1.0)
+LANE13 = dict(
+    houses=[
+        # ---- the south row, east to west (the front's east end first)
+        dict(name='C', a=(-123.2, -522.6), b=(-133.0, -523.4), depth=12.6, lv=3,
+             spec=dict(_B13, top=11.1, wall='yro_brick_brown', win=('punch', 3, 1.5, 1.3),
+                       segs=[(0.0, 3.4, 'wall'), (3.4, 5.6, 'gate'), (5.6, 9.83, 'wall')])),
+        # 한성: granite on the front, brick on the sides, a band of blue glass a floor (the roadview of 2010); the door
+        # with the house's name at the east end, then the pier the pink board 「MIDDY」 stood out from (MBC 1996-11-19),
+        # then 오늘의 책's bay
+        dict(name='한성', a=(-134.1, -523.3), b=(-142.4, -523.75), depth=6.7, lv=5,
+             spec=dict(_G13, top=17.8, win=('band', 1.7, 1.0, 0, 0.5), head=(0.56, 0.22),
+                       segs=[(0.0, 0.35, 'wall'), (0.35, 3.05, 'door', '한성'), (3.05, 3.5, 'wall'), (3.5, 7.95, 'onul'),
+                             (7.95, 8.31, 'wall')],
+                       out_signs=[(3.27, 3.05, 4.3, 'MIDDY')])),
+        # 상아빌딩: the glazed stair at the east end of its front rising over the roof (the scans' stair head), its door
+        # under it, striped shutters west of it (the roadview of 2010)
+        dict(name='상아빌딩', a=(-144.07, -527.68), b=(-153.75, -527.72), depth=11.15, lv=5,
+             spec=dict(_G13, top=15.7, win=('band', 1.6, 0.95, 0, 0.5), drum=('N', 1.4, 4.4), head=False,
+                       segs=[(0.0, 0.2, 'wall'), (0.2, 3.0, 'door', '상아빌딩'), (3.0, 9.68, 'shutter')])),
+        dict(name='G1', a=(-154.6, -525.0), b=(-161.4, -525.2), depth=7.5, lv=2,
+             spec=dict(_B13, top=7.4, win=('punch', 2, 1.6, 1.3), head=False,
+                       segs=[(0.0, 2.2, 'wall'), (2.2, 4.4, 'gate'), (4.4, 6.8, 'wall')])),
+        dict(name='G2', a=(-161.6, -525.6), b=(-167.6, -526.3), depth=6.5, lv=3,
+             spec=dict(_B13, top=8.7, win=('punch', 2, 1.4, 1.2), head=False,
+                       segs=[(0.0, 3.6, 'wall'), (3.6, 5.8, 'gate'), (5.8, 6.04, 'wall')])),
+        dict(name='Gw', a=(-168.2, -527.3), b=(-177.8, -527.8), depth=6.5, lv=2,
+             spec=dict(_B13, top=6.4, wall='yro_brick_brown', win=('punch', 3, 1.4, 1.2), head=False,
+                       segs=[(0.0, 3.8, 'wall'), (3.8, 6.0, 'gate'), (6.0, 9.61, 'wall')])),
+        dict(name='H', a=(-183.2, -529.2), b=(-193.4, -529.4), depth=10.5, lv=4,
+             spec=dict(_B13, top=12.1, win=('punch', 3, 1.5, 1.3),
+                       segs=[(0.0, 4.0, 'wall'), (4.0, 6.2, 'gate'), (6.2, 10.2, 'wall')])),
+        # ---- the north row, east to west (the front's west end first: they look south over the alley)
+        dict(name='N6', a=(-144.8, -520.2), b=(-134.5, -519.7), depth=3.4, lv=1, spec=dict(_C13, eave=3.0, rise=0.25, roof='roof_flat')),
+        dict(name='N5', a=(-153.3, -520.55), b=(-145.2, -520.4), depth=5.3, lv=1, spec=dict(_C13)),
+        dict(name='N4', a=(-159.3, -520.7), b=(-153.7, -520.6), depth=5.2, lv=1, spec=dict(_C13, rise=0.9)),
+        dict(name='N3', a=(-168.8, -521.3), b=(-159.7, -521.2), depth=5.5, lv=1, spec=dict(_C13, rise=1.1)),
+        dict(name='N25', a=(-178.3, -522.5), b=(-169.2, -522.4), depth=5.5, lv=1, spec=dict(_C13, rise=0.9)),
+        dict(name='N2', a=(-184.5, -523.2), b=(-178.7, -523.1), depth=6.0, lv=1, spec=dict(_C13, rise=0.8)),
+        dict(name='N1', a=(-195.1, -523.9), b=(-184.9, -523.8), depth=6.8, lv=1, spec=dict(_C13, rise=1.3)),
+    ],
+    # from 연세로's west walk in to G's west end: the north row's eaves, the south row's fronts and 상아빌딩's yard
+    open=[[(-104.0, -517.4), (-110.0, -517.9), (-115.0, -518.4), (-120.0, -518.3), (-125.0, -517.9), (-130.0, -518.1),
+           (-134.0, -519.3), (-145.0, -520.0), (-153.5, -520.3), (-159.5, -520.5), (-169.0, -521.1), (-172.0, -521.6),
+           (-172.0, -527.2), (-168.2, -527.2), (-167.6, -526.2), (-161.5, -525.5), (-161.4, -525.1), (-154.5, -524.9),
+           (-154.3, -527.6), (-144.0, -527.6), (-143.9, -523.8), (-134.0, -523.2), (-123.0, -522.5), (-121.0, -521.2),
+           (-113.0, -521.4), (-104.0, -521.5)]],
+    # the town's own boxes along the alley that go (a point in each): the north row's two-storey boxes, the south row's
+    gone=[(-143.7, -515.39), (-152.35, -516.44), (-161.7, -516.82), (-168.19, -517.33), (-176.66, -518.59),
+          (-184.42, -519.26), (-191.85, -519.87), (-129.8, -528.54), (-139.51, -527.16), (-150.98, -532.19),
+          (-162.76, -529.21), (-176.14, -529.93), (-187.42, -534.51)],
+    # the pole at 한성's west corner (the roadview of 2010-10; the scans' alley is in shade there) and the one the scans
+    # have a head of before G (three pairs of 27/17 · 27/18 · 27/19 at 10 m over the alley; 26/16's pairs do not agree)
+    poles=[(-142.9, -523.0, 11.5, 5.0, 1, 2), (-167.0, -524.4, 10.2, 5.0, 1, 2)],
+    spans=[(0, 1)],
+    tails=[(0, -109.0, -520.7, 11.0), (1, -196.0, -526.6, 10.5)],
+    drops=[(0, -140.0, -523.6, 6.0), (0, -146.0, -527.7, 6.2), (1, -165.0, -526.0, 5.2)],
+)
+
+
+def lane13_houses():
+    """LANE13's houses as blocks' places: [{box: (x, y of the middle, depth, width, the way from the front in (rad)),
+    lv, spec, name}] (tools/sinchon_rotary.py lane13 makes the blocks, blender/lane13.py finds them by the middle)"""
+    import math
+    out = []
+    for h in LANE13['houses']:
+        (ax, ay), (bx, by) = h['a'], h['b']
+        w = math.hypot(bx - ax, by - ay)
+        tx, ty = (bx - ax) / w, (by - ay) / w
+        ix, iy = -ty, tx                                      # (inwards: the outside is on the right going a -> b)
+        d = h['depth']
+        out.append(dict(box=(round((ax + bx) / 2 + ix * d / 2, 2), round((ay + by) / 2 + iy * d / 2, 2), round(d, 2), round(w, 2),
+                             round(math.atan2(iy, ix), 4)), lv=h['lv'], spec=h['spec'], name=h.get('name')))
+    return out
+
 # sign_yro97's cells of the house itself (not shop boards): the roof's letters, the coloured glass of the wide windows;
 # 챔프2 오락실's board for notes: three cells one over the other (54, 58, 62: 512 x 384)
 DOK_CELLS = dict(roof=52, glass=53)
@@ -420,7 +531,7 @@ SIGNS = [
     ('신촌 오락실', (250, 250, 250), (212, 40, 84)), ('청소년 오락실', (188, 30, 46), (255, 255, 255)),
     ('쟈 뎅', (60, 36, 24), (240, 210, 150)), ('Y 오락실', (20, 20, 24), (120, 230, 255)),
     ('상아탑분식', (250, 246, 230), (200, 40, 30)), ('다 방', (110, 60, 30), (255, 236, 190)),
-    ('당 구 장', (20, 70, 40), (255, 255, 255)), ('오늘의 책', (246, 240, 220), (40, 60, 50)),
+    ('당 구 장', (20, 70, 40), (255, 255, 255)), ('안경 · 콘택트', (38, 84, 178), (255, 255, 255)),
     ('기 원', (250, 250, 244), (20, 20, 20)), ('향음악사', (60, 20, 100), (255, 230, 120)),
     ('신촌반점', (180, 24, 24), (255, 220, 90)), ('가든당구장', (30, 100, 60), (255, 255, 230)),
     ('진 미 락', (190, 30, 30), (255, 226, 120)), ('천 지 문', (30, 30, 36), (240, 200, 90)),
@@ -437,7 +548,7 @@ CELL = {'연세식품': 0, '사진관': 1, '알서림': 2, '식품점': 3, '새�
         '웬디스버거': 8, '레벤호프': 9, '아트박스': 10, '비잔틴': 11, '태림레코드': 12, '프리타임': 13, '영당구장': 14,
         '베를린호프': 15, '복지다방': 16, '동화은행': 17, '독수리문구': 18, '시골분식': 19, '이태리분식': 20, '연세문화사': 21,
         '신촌 오락실': 22, '청소년 오락실': 23, '쟈뎅': 24, 'Y오락실': 25, '상아탑분식': 26, '상아탑다방': 27, '상아탑당구장': 28,
-        '오늘의 책': 29, '기원': 30, '향음악사': 31, '신촌반점': 32, '가든당구장': 33, '진미락': 34, '천지문': 35,
+        '안경 · 콘택트': 29, '기원': 30, '향음악사': 31, '신촌반점': 32, '가든당구장': 33, '진미락': 34, '천지문': 35,
         '오비넬라': 36, '뚱보분식': 37, '빌보드': 38, '파블로': 39, '약국': 40, '연세만화랑': 41, '하이클라스': 42,
         '국민은행': 43, '쌍쌍호프': 44, '스페인하우스': 45, '초원각': 46, '독수리약국': 47, '독수리만화방': 48,
         '챔프2 오락실': 49}
@@ -464,7 +575,7 @@ CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
 # a second 기원, upstairs in 쟈뎅's house (MBC 1997-09-02; the maps' 기원 is 오늘의 책's house's): the same board, no
 # upright sign of its own (VS_NONE)
 CELL['기원 '] = CELL['기원']
-VS_NONE = {'기원 '}
+VS_NONE = {'기원 ', '안경 · 콘택트'}                    # (the optician's own upright: 「안경」, VS_HOUSE)
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -545,7 +656,9 @@ VS_HOUSE = [(1, -798.5, -808.6, [('복지당구장', (250, 250, 246), (30, 60, 1
             # DUNKIN' DONUTS (52106, 1600 px: a white upright with red letters turned down the board, in the west row
             # north of the seven storeys).  Which house it hung on the photo does not tell (the row seen end on); the
             # roadview of 2009 has the shop in the cream-tiled five (y -669 .. -680.6): hung there
-            (-1, -669.0, -680.6, [("DUNKIN' DONUTS", (250, 250, 248), (214, 50, 60))])]
+            (-1, -669.0, -680.6, [("DUNKIN' DONUTS", (250, 250, 248), (214, 50, 60))]),
+            # the optician's yellow board standing out of the red brick house south of 오늘의 책's old house (MBC 1996-11-19)
+            (-1, -620.0, -631.0, [('안경', (244, 214, 64), (200, 44, 34))])]
 # (side, y north, y south, cells): M 비디오 on the brick house north of 명물길, 안과 · 동화은행 on the corner house
 # (51979's order from the north: 여인숙 · 스크린 비디오 감상실 · M 비디오 · 안과 · 동화은행 · 허리우드 비디오; 52173 ·
 # 52009 have the three names on those two houses' walls)
