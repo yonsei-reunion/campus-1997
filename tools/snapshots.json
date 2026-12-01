@@ -106,7 +106,10 @@
 
     {"name": "game/baekyangro", "doc": "README 맨 위: 5월 백양로를 걷는 모습, 왼쪽 중앙도서관",
      "walk": {"x": -36, "y": -90, "yaw": 0.15, "dist": 6, "lift": 0.05}, "size": [1600, 900],
-     "out": [{"path": "docs/game/baekyangro.jpg", "width": 1400}, {"path": "web/public/assets/home/baekyangro.jpg", "width": 800}]},
+     "out": [{"path": "docs/game/baekyangro.jpg", "width": 1400}]},
+    {"name": "game/underwood", "doc": "첫 페이지 「게임 소개」 맨 위: 5월, 언더우드 동상 남쪽 정원 길에서 북쪽으로 동상 · 언더우드관, 왼쪽 스팀슨관",
+     "walk": {"x": 47, "y": 186, "yaw": -0.25, "dist": 8, "lift": 0.0}, "size": [1600, 900],
+     "out": [{"path": "web/public/assets/home/underwood.jpg", "width": 800}]},
     {"name": "game/first_person", "doc": "1인칭(V): 5월 백양로 서쪽 보도에서 눈높이로 북쪽을 봄(농구공을 들기 전에 찍음)",
      "walk": {"x": -36, "y": -90, "yaw": 0.15, "fpv": true, "lift": -0.06}, "size": [1600, 900],
      "out": [{"path": "docs/game/first_person.jpg", "width": 1400}]},
