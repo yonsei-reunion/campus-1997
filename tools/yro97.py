@@ -77,8 +77,12 @@ ROWS = {
         # (the corner south of 연세로11길: the scans of 2026-11-29, LANE97's S7: four storeys 11.4 - 13.0 m, back to
         # x -121.5, its north wall y -562.2; 연희식당 · 장미당구장 are in the lane, LANE97)
         # (its wall: white with dark red-brown bands of windows on its west face in the 서울연구원 photos of 1996)
-        (-562.4, -574.5, 4, 4, 14.8, [('독수리당구장', 2)]),
-        (-574.7, -590.5, 4, 4, 13.0, [('쟈뎅', 1), ('Y오락실', 1)]),
+        # (MBC 뉴스데스크 1997-09-02, 0:27 - 0:31, from the lane's mouth southwards: the red board 「청소년 오락실」
+        # along this corner house's front and 「2002 오락실 월드컵 오락실」 round on the lane's face (LANE97 boards), a
+        # small 「기원」 board under the carved balcony of the house next to it, which is 쟈뎅's: the only corner on
+        # 연세로 with such a neighbour, an arcade still in that house in the roadview of 2009.  reference/고증/4.10.8.1)
+        (-562.4, -574.5, 4, 4, 14.8, [('청소년 오락실', 1), ('독수리당구장', 2)]),
+        (-574.7, -590.5, 4, 4, 13.0, [('쟈뎅', 1), ('Y오락실', 1), ('기원 ', 2)]),
         (-590.7, -602.0, 5, 2, 12.0, [('상아탑분식', 1), ('상아탑다방', 2), ('상아탑당구장', 3)]),
         # 연세로9길 to 연세로7길
         (-610.5, -619.5, 4, 4, 11.0, [('오늘의 책', 1), ('기원', 2)]),
@@ -93,7 +97,9 @@ ROWS = {
         # 연세로7길 to 연세로5길
         (-705.0, -716.5, 7, 4, 13.0, [('약국', 1), ('연세만화랑', 3)]),
         # (52197, 1996.5, from inside 명물길: 「CYBER」 boards on both faces of its south-east corner)
-        (-721.5, -736.0, 4, 4, 12.0, [('오락실', 1), ('CYBER', 1)]),
+        # (the maps' 「오락실」 is 「신촌 오락실」: MBC 1997-09-02, 0:32, the west walk northwards, the blue direction
+        # sign of y -720 ahead over the road; a white board, 「오락실」 in red and 「신촌」 upright in black)
+        (-721.5, -736.0, 4, 4, 12.0, [('신촌 오락실', 1), ('CYBER', 1)]),
         # 연세로5길 to the street at y -888: at the corner a low lattice cover and trees (ANNEX97), behind it
         # 그레이스백화점 별관 along 연세로5길 (ANNEX97), then the seven storeys of white tile and dark window bands
         # (52006 · 52106: 현대예식장's sign up its corner, 신영증권 on its roof).  Its roof in the scans of 1997-07-28
@@ -306,7 +312,7 @@ LANE97 = dict(
     # boards on a house that is not LANE97's own: (x, y, the way it faces (deg), width, name, its middle over the lane)
     # (S7's side on the lane: the maps' corner house; 챔프2 오락실's neighbour: the next name west of it in the maps)
     boards=[(-113.6, -562.26, 90.0, 4.6, '맥스호프', 3.5), (-157.9, -564.66, 90.0, 4.2, '사람들 사이에서', 3.4),
-            (-108.3, -735.96, -90.0, 5.0, '체이스컬트', 6.9)],
+            (-108.3, -735.96, -90.0, 5.0, '체이스컬트', 6.9), (-109.5, -562.26, 90.0, 3.4, '2002 월드컵 오락실', 3.5)],
     # houses that are not LANE97's own whose ground floor is the lane's too: a point in each, the style (blender/town.py
     # house(): 1 a shop front and walls, 2 챔프2 오락실's own front, 3 shop fronts all round)
     fronts=[((-152.5, -568.0), 2), ((-157.9, -568.0), 1), ((-113.4, -568.4), 3)],
@@ -410,7 +416,8 @@ SIGNS = [
     ('복지다방', (120, 70, 36), (255, 240, 200)), ('동화은행', (30, 60, 150), (255, 255, 255)),
     ('독수리문구', (250, 210, 40), (30, 40, 120)), ('시골분식', (230, 96, 34), (255, 255, 255)),
     ('이태리분식', (252, 250, 240), (200, 40, 30)), ('연세문화사', (30, 60, 140), (255, 255, 255)),
-    ('연희식당', (252, 252, 248), (30, 30, 30)), ('장미당구장', (150, 24, 60), (255, 236, 200)),
+    # (cells 22 · 23 were 연희식당 · 장미당구장, which went to the lane's own atlas: the two arcades of 1997-09)
+    ('신촌 오락실', (250, 250, 250), (212, 40, 84)), ('청소년 오락실', (188, 30, 46), (255, 255, 255)),
     ('쟈 뎅', (60, 36, 24), (240, 210, 150)), ('Y 오락실', (20, 20, 24), (120, 230, 255)),
     ('상아탑분식', (250, 246, 230), (200, 40, 30)), ('다 방', (110, 60, 30), (255, 236, 190)),
     ('당 구 장', (20, 70, 40), (255, 255, 255)), ('오늘의 책', (246, 240, 220), (40, 60, 50)),
@@ -429,7 +436,7 @@ SIGNS = [
 CELL = {'연세식품': 0, '사진관': 1, '알서림': 2, '식품점': 3, '새마을금고': 4, '오락실': 5, '아마데우스': 6, '초원분식': 7,
         '웬디스버거': 8, '레벤호프': 9, '아트박스': 10, '비잔틴': 11, '태림레코드': 12, '프리타임': 13, '영당구장': 14,
         '베를린호프': 15, '복지다방': 16, '동화은행': 17, '독수리문구': 18, '시골분식': 19, '이태리분식': 20, '연세문화사': 21,
-        '연희식당': 22, '장미당구장': 23, '쟈뎅': 24, 'Y오락실': 25, '상아탑분식': 26, '상아탑다방': 27, '상아탑당구장': 28,
+        '신촌 오락실': 22, '청소년 오락실': 23, '쟈뎅': 24, 'Y오락실': 25, '상아탑분식': 26, '상아탑다방': 27, '상아탑당구장': 28,
         '오늘의 책': 29, '기원': 30, '향음악사': 31, '신촌반점': 32, '가든당구장': 33, '진미락': 34, '천지문': 35,
         '오비넬라': 36, '뚱보분식': 37, '빌보드': 38, '파블로': 39, '약국': 40, '연세만화랑': 41, '하이클라스': 42,
         '국민은행': 43, '쌍쌍호프': 44, '스페인하우스': 45, '초원각': 46, '독수리약국': 47, '독수리만화방': 48,
@@ -454,6 +461,10 @@ FRONT_BOARDS = [(1, -525.0, '일심약국 벽', 4, 0.5, 0.95)]
 SIGNS_AT.update({59: ('김안과의원 콘택트렌즈', (24, 40, 128), (255, 255, 255)), 60: ('M 비디오 감상실', (22, 58, 44), (255, 255, 255)),
                  63: ('CYBER', (250, 250, 250), (30, 64, 170))})
 CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
+# a second 기원, upstairs in 쟈뎅's house (MBC 1997-09-02; the maps' 기원 is 오늘의 책's house's): the same board, no
+# upright sign of its own (VS_NONE)
+CELL['기원 '] = CELL['기원']
+VS_NONE = {'기원 '}
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -468,10 +479,12 @@ LANE_SIGNS = [
     # (not the lane's: 연세로's corner house north of 연세로5길, the red board on its south face in 52106 at 1600 px,
     # 「CYBER」 under it; 52197 has 「CYBER」 on that corner)
     ('체이스컬트', (150, 30, 36), (255, 255, 255), 0),
+    # (the corner house south of the lane's mouth, its face on the lane: MBC 1997-09-02)
+    ('2002 월드컵 오락실', (250, 250, 252), (30, 60, 160), 0),
 ]
 LANE_CELL = {'맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누리': 3, '십이야': 4, '세한문화사': 5, '맥스호프': 6,
              '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13,
-             '체이스컬트': 14}
+             '체이스컬트': 14, '2002 월드컵 오락실': 15}
 
 # 연세로's wall signs, the boards standing out from the shops' walls up the floors (tools/sinchon_rotary.py
 # yro_wall_signs, blender/town.py yro_signs; reference/고증/4.10.2 「세로 간판」).  sign_yonseiro.png: VS_COLS x VS_ROWS
@@ -561,7 +574,7 @@ def _vs_shops():
     houses = [r[5] for s in (1, -1) for r in ROWS[s]] + [DOK97['house'][6]]
     for shops in houses:
         for n, fl in shops:
-            if n in cell:
+            if n in cell or n in VS_NONE:
                 continue
             k = CELL[n]
             bg, fg = (SIGNS[k] if k < len(SIGNS) else SIGNS_AT[k])[1:3]
@@ -621,7 +634,7 @@ def vsign_cells(signs, blocks=None):
     for s, yn, ys, names in VS_HOUSE:                            # (a house's names without a board: upstairs)
         next(h for h in houses if h[0] == s and h[1] == yn and h[2] == ys)[3].extend((n, 2) for n, bg, fg in names)
     for s, yn, ys, shops in houses:
-        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl >= 2])
+        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl >= 2 and n not in VS_NONE])
     for s, yn, ys, cells in VS_PIN:                              # (what its house has no room for: the free signs
         for c in give(free(s, yn, ys), cells):                   # nearest to it)
             near = sorted(free(s, 1e9, -1e9), key=lambda i: abs(signs[i][1] - (yn + ys) / 2))
@@ -634,7 +647,7 @@ def vsign_cells(signs, blocks=None):
                 print('연세로 wall signs: no room for', [VSIGNS[c][0] for c in rest])
     for s, yn, ys, shops in houses:                              # (the house's own shops on what is still free)
         used = {cell[i] for i in order if side[i] == s and ys <= signs[i][1] <= yn}
-        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl < 2 and VS_SHOP[n] not in used])
+        give(free(s, yn, ys), [VS_SHOP[n] for n, fl in shops if fl < 2 and n not in VS_NONE and VS_SHOP[n] not in used])
     kept = []
     for i, q in enumerate(signs):
         if cell[i] is not None:
