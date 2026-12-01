@@ -27,6 +27,7 @@ npm run build        # web/dist 정적 사이트
 
 - 게임이 `./` 이던 때의 주소(`?game=shoot`, `?memo=<id>`, `?view=first`, `?touch` …)는 `index.html` 머리의 짧은 스크립트가 `play.html` 로 넘김. `?memos` 는 `#notes`, `?credits` 는 `#credits` 로
 - 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`
+- `?memo=<id>` · `?game=<key>` 는 제목 화면 대신 출발 창(`#intro.quick`, `main.js` quick): 캐릭터 · 시점(· 계절)만 고르고 바로 감. 계절은 쪽지를 붙인 계절(`notes.season`, 2026-12-02 전 쪽지는 '' → 고름), 응원 연습은 9월(`src/games.js` GAME_SEASON). 미니 게임의 이름 · 설명은 `src/games.js` 한 곳
 - 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
 - 새 소식 · 자료 출처 · 캠퍼스 사람들은 첫 페이지에만 둠(게임 화면에는 「홈」 링크 하나). 「자료 출처 · 고마운 분들」 글은 `src/credits.js`. 게임의 `play.html?credits` 는 `./#credits` 로 넘김
 - 캐릭터 탭은 `people.html` 과 같은 3D 판: `src/people.js` 의 `mountPeople(상자, { prefix, base })` 를 탭을 처음 열 때 동적으로 읽음(한 사람 `#people/<id>`). 모양은 `src/people.css`

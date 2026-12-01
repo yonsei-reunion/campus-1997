@@ -4,7 +4,8 @@
 // Cloudflare Worker (notes-worker/), which holds the token, since DoltHub's CORS lets no browser send one.
 // Notes come and go with the wind: one taken off here, or gone from the list when it is read again, blows away.
 // A note: { id, text, name, color, x, y (campus), z (its top edge, 해발 = the game's height), yaw (the way it faces,
-// campus: (sin, cos), 0 = north), kind ('wall' | 'stake'), place (the place name where it was put), created_at (UTC) }.
+// campus: (sin, cos), 0 = north), kind ('wall' | 'stake'), place (the place name where it was put), season (the game's
+// season when it was put: spring · summer · september · autumn; '' for the notes before 2026-12-02), created_at (UTC) }.
 // Each card has an address of its own, to copy and send: ./?memos the list, ./?memo=<id> one note. A card opens as a
 // history entry (src/nav.js): the browser's back closes it, and a page opened at one opens its card at once
 // (openFromUrl) over the plain game.
@@ -59,7 +60,8 @@ export const noteUrl = (id) => `${base()}?memo=${encodeURIComponent(id)}`;
 const LIST = 'memos', NOTE = 'memo';      // (their entries in src/nav.js)
 const row = (r) => ({
   id: String(r.id), text: String(r.text ?? ''), name: String(r.name ?? ''), color: COLORS[r.color] ? r.color : 'yellow',
-  x: +r.x, y: +r.y, z: +r.z, yaw: +r.yaw, kind: r.kind === 'stake' ? 'stake' : 'wall', place: String(r.place ?? ''), created_at: String(r.created_at ?? ''),
+  x: +r.x, y: +r.y, z: +r.z, yaw: +r.yaw, kind: r.kind === 'stake' ? 'stake' : 'wall', place: String(r.place ?? ''),
+  season: String(r.season ?? ''), created_at: String(r.created_at ?? ''),
 });
 
 // the paper: a square hung from its top edge (the hinge at the origin), its lower half curling off the wall a little
@@ -132,9 +134,10 @@ export class Memos {
 
   // the scene's part: walls, the meshes a note sticks to (player.walls); placeAt(x, y): the place name; onGo(note):
   // walk to it; onOpen() / onClose(): a card of ours opened / closed (main.js stops / lets go of the walker); patch:
-  // the scene's atmosphere for our materials; canPick(): a tap on a note may read it now
-  attach({ scene, camera, player, canvas, walls, placeAt, onGo, onOpen, onClose, patch = (m) => m, canPick = () => true, toast, boards = [] }) {
-    Object.assign(this, { scene, camera, player, walls, placeAt, onGo, onOpen, onClose, patch, canPick, boards });
+  // the scene's atmosphere for our materials; canPick(): a tap on a note may read it now; season(): the game's (kept with
+// a new note)
+  attach({ scene, camera, player, canvas, walls, placeAt, onGo, onOpen, onClose, patch = (m) => m, canPick = () => true, toast, boards = [], season = () => '' }) {
+    Object.assign(this, { scene, camera, player, walls, placeAt, onGo, onOpen, onClose, patch, canPick, boards, season });
     if (toast) this.toast = toast;
     this.group = new THREE.Group();
     this.group.name = 'memos';
@@ -177,7 +180,7 @@ export class Memos {
     return this._loading;
   }
   async _query(tail) {
-    const q = `SELECT id, text, name, color, x, y, z, yaw, kind, place, created_at FROM notes ${tail}`;
+    const q = `SELECT id, text, name, color, x, y, z, yaw, kind, place, season, created_at FROM notes ${tail}`;
     const r = await fetch(`${READ}?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
     const j = await r.json();
     if (j.query_execution_status !== 'Success') throw new Error(j.query_execution_message || 'DoltHub');
@@ -458,20 +461,16 @@ export class Memos {
   }
 
   // ---------------------------------------------------------------- addresses
-  // a page opened at a card's address: that card, over the title card (the note's: the list under it, and a word
-  // when it has blown away meanwhile); back goes to the title card
-  async openFromUrl() {
-    const q = new URLSearchParams(location.search), id = q.get('memo');
-    if (id === null && !q.has('memos')) return;
+  // a page opened at the list's address (./?memos): the list over the title card; back goes to the title card.
+  // ./?memo=<id> (the first page's 「그 자리로 가기」) is main.js's start card: who and which view, then go (note, go)
+  openFromUrl() {
+    if (!new URLSearchParams(location.search).has('memos')) return;
     nav.base();
     this.openList();
-    if (id === null) return;
-    await this.load();
-    const n = await this._fetchOne(id);
-    if (this.listEl.hidden) return;              // (closed meanwhile)
-    if (n) this.read(n, true);
-    else this._say('찾는 쪽지는 바람에 날아갔어요 · 다른 쪽지를 읽어 보세요');
   }
+  // one note by its id, read from the database if the list has not got it (null: blown away)
+  note(id) { return this._fetchOne(id); }
+  go(n) { this._go(n); }
   _say(text) {
     const p = this.listEl.querySelector('.memo-notice');
     p.textContent = text;
@@ -627,7 +626,7 @@ export class Memos {
     const ok = c.querySelector('.ok');
     ok.disabled = true; ok.textContent = '붙이는 중…';
     const s = this._spot;
-    const body = { text, name, color: this._color, x: s.x, y: s.y, z: s.z, yaw: s.yaw, kind: s.kind, place: s.place };
+    const body = { text, name, color: this._color, x: s.x, y: s.y, z: s.z, yaw: s.yaw, kind: s.kind, place: s.place, season: this.season() };
     // up at once (the database takes a couple of seconds); the id comes back with the answer
     const tmp = `tmp-${Date.now()}`;
     const n = { ...body, id: tmp, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') };

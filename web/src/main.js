@@ -40,11 +40,12 @@ import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
+import { GAME_LIST, GAME_SEASON } from './games.js';
+import { ago } from './dolt.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
-// ./?game=shoot: the title card is the 1-minute basketball game's (style.css body.game-shoot); ./?game=<key> of another
-// mini game (util.js GAMES): its button first and large on the title card
+// ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
 const GAME_PARAM = new URLSearchParams(location.search).get('game');
 // 자료 출처 · 고마운 분들 · 새 소식 · 캠퍼스 사람들: the first page alone (its tabs), the title card's 「홈」 and the menu's link
 // go there; ./play.html?credits (the address the game's own card had) opens that tab
@@ -70,36 +71,22 @@ for (const t of introTabs) {
     showTab(shown[(shown.indexOf(t) + d + shown.length) % shown.length], true);
   });
 }
-if (GAME_PARAM === 'shoot') document.body.classList.add('game-shoot');
-if (GAME_PARAM === 'shoot' || GAMES[GAME_PARAM]) showTab($('#tab-games'));
-else showTab($('#tab-walk'));
-// ?game=shoot's 「캠퍼스 산책하러 가기」: the walk's title card in place, the page and what it has loaded kept (the link
-// itself, play.html, only for a new tab); the address loses the game
-$('.walk-link').addEventListener('click', (e) => {
-  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  document.body.classList.remove('game-shoot');
+showTab($('#tab-walk'));
+// the address without that parameter (kept in place: a reload or a shared link does not do it again)
+const dropParam = (key) => {
   const q = new URLSearchParams(location.search);
-  q.delete('game');
+  if (!q.has(key)) return;
+  q.delete(key);
   const rest = q.toString().replace(/=(&|$)/g, '$1');
   history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
-  showTab($('#tab-walk'), true);
-  $('#intro .intro-card').scrollTop = 0;
-});
-if (GAME_PARAM !== 'shoot' && GAMES[GAME_PARAM]) {
-  const b = $(`#${GAME_PARAM}-start`);
-  b?.classList.add('picked');
-  requestAnimationFrame(() => b?.scrollIntoView({ block: 'nearest' }));
-}
+};
 // ./play.html?hero=p04: the first page's 「이 친구로 걷기」 (index.html 캐릭터 탭) picks the hero, kept as if picked here;
 // the address loses it, so a reload or a shared link of the walk does not pick it again over a later choice
 {
   const q = new URLSearchParams(location.search), h = q.get('hero');
   if (q.has('hero')) {
     if (HEROES.includes(h)) safeSet('y97-hero', h);
-    q.delete('hero');
-    const rest = q.toString().replace(/=(&|$)/g, '$1');
-    history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+    dropParam('hero');
   }
 }
 let season = safeGet('y97-season');
@@ -154,7 +141,7 @@ $('#pause .howto').append(...[...document.querySelectorAll('#intro .keys, #intro
 // 캠퍼스 쪽지 (src/memos.js): the list from the title card at once, the notes in the scene once the walker is in
 const memos = new Memos();
 memos.load();
-memos.openFromUrl();          // (./?memos: the list, ./?memo=<id>: one note, at once)
+memos.openFromUrl();          // (./?memos: the list at once; ./?memo=<id>: the start card, quick below)
 // each mini game's address, picked from a list, to copy and send (the title card and the menu)
 for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'], ['#game-url-pause', '#game-url-pause-text', '#game-copy-pause']]) {
   const sel = $(pick);
@@ -165,6 +152,60 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
   show();
   copyButton($(copy), () => gameUrl(sel.value));
 }
+// ./?memo=<id> (the first page's 「그 자리로 가기」) and ./?game=<key> (its 「바로 시작」): a start card instead of the whole
+// title card (#intro.quick, style.css): what is waiting, then who and which view, and the season unless the note (the
+// season it was put in) or the game (games.js GAME_SEASON) says it. Its button goes once the campus is in (main);
+// 「처음 화면에서 고르기」 leaves it for the whole card. Either way the address loses the parameter.
+const quick = (() => {
+  const memo = new URLSearchParams(location.search).get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null;
+  if (memo === null && !game) return null;
+  const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
+  const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
+  const [kick, title, desc] = ['.quick-kicker', '.quick-title', '.quick-desc'].map((k) => card.querySelector(k));
+  const it = { memo, game, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : '그 자리로 가기' };
+  const fix = (s, why) => {
+    it.season = s;
+    intro.classList.add('season-fixed');
+    when.innerHTML = `${game ? '어떻게 해 볼까요?' : '어떻게 걸어 볼까요?'} <small class="hint">${why}: ${SEASONS[s].short}</small>`;
+  };
+  intro.classList.add('quick');
+  card.hidden = row.hidden = false;
+  if (game) {
+    const [, name, text] = GAME_LIST.find(([k]) => k === game);
+    kick.textContent = '미니 게임';
+    title.textContent = name;
+    desc.textContent = text;
+    ask.textContent = '누구로 해 볼까요?';
+    if (GAME_SEASON[game]) fix(GAME_SEASON[game], '이 게임의 계절');
+    else when.innerHTML = '언제 해 볼까요? <small class="hint">계절 · 시점</small>';
+  } else {
+    kick.textContent = '쪽지가 붙은 곳으로';
+    title.textContent = '쪽지를 찾는 중…';
+    it.ready = memos.note(memo).then((n) => {
+      it.note = n;
+      if (!n) {
+        title.textContent = '찾는 쪽지는 바람에 날아갔어요';
+        desc.textContent = '처음 화면에서 걸을 곳을 골라 보세요';
+        $('#quick-go').hidden = true;
+        return;
+      }
+      title.textContent = n.place || '캠퍼스 어딘가';
+      desc.textContent = `“${n.text}”`;
+      desc.appendChild(Object.assign(document.createElement('small'), { textContent: [n.name, ago(n.created_at)].filter(Boolean).join(' · ') }));
+      if (SEASONS[n.season]) fix(n.season, '쪽지를 붙인 계절');
+      else when.innerHTML = '언제 걸어 볼까요? <small class="hint">계절 · 시점</small>';
+    });
+  }
+  it.leave = () => {
+    intro.classList.remove('quick', 'season-fixed');
+    card.hidden = row.hidden = true;
+    when.innerHTML = whenHTML;
+    ask.textContent = askText;
+    dropParam(game ? 'game' : 'memo');
+  };
+  $('#quick-full').addEventListener('click', (e) => { e.currentTarget.blur(); it.leave(); $('#intro .intro-card').scrollTop = 0; });
+  return it;
+})();
 
 async function main() {
   loading.expect(STEPS);
@@ -1440,7 +1481,7 @@ async function main() {
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   $('#opt-sound').checked = sound.on;
   $('#opt-sound').addEventListener('change', (e) => sound.setOn(e.target.checked));
-  for (const id of ['#start', '#tour-start', '#shoot-start', '#run-start']) $(id).addEventListener('click', () => sound.start());
+  for (const id of ['#start', '#tour-start', '#shoot-start', '#run-start', '#quick-go']) $(id).addEventListener('click', () => sound.start());
   const SEASON_KEYS = Object.fromEntries(SEASON_ORDER.map((s, i) => [`Digit${i + 1}`, s]));
   // the tour may go over all the detailed ground: the near grid and the patches beside it (terrain.south: 신촌 로터리)
   const tourBounds = (() => {
@@ -1536,6 +1577,7 @@ async function main() {
   memos.attach({
     scene, camera, player, canvas, walls: player.walls, patch: globalPatch,
     boards: siteBoards(campus.town?.sites),          // (챔프2 오락실's board for notes: a note there is pinned on it)
+    season: () => season,                            // (kept with a new note: ./?memo=<id> goes back to it)
     placeAt: (x, y) => ui.placeName(x, y, onRoad(x, y)),
     toast: (t, ms) => ui.toast(t, ms),
     canPick: memoFree,
@@ -1865,6 +1907,24 @@ async function main() {
   $('#cheer-start').disabled = false;
   $('#class-start').disabled = false;
   $('#bday-start').disabled = false;
+  // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game
+  if (quick) {
+    const go = $('#quick-go');
+    go.textContent = quick.label;
+    go.disabled = false;
+    go.addEventListener('click', async () => {
+      if (started) return;
+      go.disabled = true;
+      await quick.ready;
+      go.disabled = false;
+      if (quick.memo !== null && !quick.note) return;
+      if (quick.season && quick.season !== season) setSeason(quick.season);
+      const { note, game } = quick;
+      quick.leave();
+      if (note) memos.go(note);
+      else $(`#${game}-start`).click();
+    });
+  }
   board.userData.pin().then(() => { boardIn = true; });
   // the rest of the halls and landmarks, the nearest to the view first (src/chunks.js); each set in once its
   // textures are in and its shaders compiled: then the walker's walls, the sun's shadows and the atmosphere take it

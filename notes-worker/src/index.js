@@ -3,7 +3,8 @@
 // DoltHub 에서 바로 한다(공개 DB, 토큰 없이).
 //
 // 받는 것은 둘뿐이다. SQL 은 여기서 만든다(아무 SQL 이나 넘기지 않음).
-//   POST   /         { text, name, color, x, y, z, yaw, kind, place } → { id, created_at }
+//   POST   /         { text, name, color, x, y, z, yaw, kind, place, season } → { id, created_at }
+//                    (season: 붙일 때 게임의 계절, 없거나 모르는 값이면 '')
 //   DELETE /<id>                                                     → { ok: true }
 // 미니 게임 전체 순위(/rank/start · beat · submit)는 rank.js, 메타모아 접속자 수(cron)는 live.js.
 // 토큰은 secret DOLT_TOKEN(wrangler secret put DOLT_TOKEN), DB 는 vars DOLT_DB(owner/name).
@@ -19,6 +20,7 @@ const ORIGINS = [
 ];
 const COLORS = new Set(['yellow', 'pink', 'mint', 'blue', 'orange']);
 const KINDS = new Set(['wall', 'stake']);
+const SEASONS = new Set(['spring', 'summer', 'september', 'autumn']);
 const MAX_TEXT = 100, MAX_NAME = 12, MAX_PLACE = 40;
 // 한 isolate 안에서만 세는 느슨한 제한: 한 IP 가 1분에 쓰기 8번(순위: 판 열기 20번, 박동 40번, 올리기 6번)
 const RATE = 8, WINDOW = 60_000;
@@ -91,12 +93,13 @@ async function add(env, body) {
   if (name === null) return [400, { error: `이름은 ${MAX_NAME}자까지예요` }];
   const color = COLORS.has(body.color) ? body.color : 'yellow';
   const kind = KINDS.has(body.kind) ? body.kind : 'wall';
+  const season = SEASONS.has(body.season) ? body.season : '';
   const x = num(body.x, -3000, 3000), y = num(body.y, -3000, 3000), z = num(body.z, -100, 400), yaw = num(body.yaw, -10, 10);
   if (x === null || y === null || z === null || yaw === null) return [400, { error: '붙일 자리가 이상해요' }];
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   const at = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  await write(env, 'INSERT INTO notes (id, text, name, color, x, y, z, yaw, kind, place, created_at) VALUES ('
-    + [lit(id), lit(text), lit(name), lit(color), x.toFixed(3), y.toFixed(3), z.toFixed(3), yaw.toFixed(4), lit(kind), lit(place || ''), lit(at)].join(', ') + ')');
+  await write(env, 'INSERT INTO notes (id, text, name, color, x, y, z, yaw, kind, place, season, created_at) VALUES ('
+    + [lit(id), lit(text), lit(name), lit(color), x.toFixed(3), y.toFixed(3), z.toFixed(3), yaw.toFixed(4), lit(kind), lit(place || ''), lit(season), lit(at)].join(', ') + ')');
   return [200, { id, created_at: at }];
 }
 

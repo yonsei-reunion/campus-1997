@@ -164,9 +164,17 @@ main { max-width: 960px; margin: 0 auto; padding: 22px 16px 40px; }
 .prose { max-width: 720px; }
 .prose p { margin: 0 0 10px; }
 .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 18px; }
+.panel h3 + .features { margin-top: 0; }
 .features figure { margin: 0; }
 .features figcaption { margin-top: 6px; font-size: 14px; color: #34404f; }
 .features figcaption b { display: block; font: 400 17px/1.3 var(--title); color: var(--blue); }
+.yt-lead { margin: 0 0 12px; font-size: 14.5px; color: #34404f; }
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.videos figure { margin: 0; }
+.yt { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #111; border: 1px solid rgba(0, 0, 0, .1); }
+.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.videos figcaption { margin-top: 6px; font-size: 14px; color: #34404f; }
+.videos figcaption b { display: block; font: 400 17px/1.3 var(--title); color: var(--blue); }
 .howto { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 16px; margin: 0; }
 .keys div { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }

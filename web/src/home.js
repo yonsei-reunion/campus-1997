@@ -11,6 +11,7 @@ import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';
 import { renderItems, dateLabel } from './notes.js';
 import { mountCredits } from './credits.js';
+import { GAME_LIST } from './games.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -184,19 +185,9 @@ async function openDate(date) {
 }
 
 // ------------------------------------------------------------------ 미니 게임
-// (play.html 의 미니 게임 버튼 · src/util.js GAMES 와 같은 일곱 가지)
-const GAMES = [
-  ['shoot', '농구 1분 슛 게임', '대강당 앞 농구장에서 1분 동안 몇 골이나 넣을까요? 버튼을 꾹 눌렀다가 점프가 가장 높을 때 떼면 들어가요. 전체 순위도 있어요.', '🏀'],
-  ['run', '캠퍼스 달리기', '코스를 골라 캠퍼스를 달리며 기록을 겨뤄요.', '🏃'],
-  ['photo', '이곳은 어디?', '옛 사진을 찍은 자리를 찾아가 같은 쪽을 바라봐요.', '📷'],
-  ['pager', '삐삐 호출', '삐삐가 울리면 공중전화까지 달려가 번호를 눌러요.', '📟'],
-  ['cheer', '연고전 응원 연습', '9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 해요.', '📣'],
-  ['class', '강의실 찾기', '시간표대로, 쉬는 시간 안에 다음 수업 건물을 찾아가요.', '📚'],
-  ['bday', '생일 축하', '5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와, 생일인 친구를 분수에 빠뜨려요.', '🎂'],
-];
 async function loadGames() {
   const grid = $('#game-grid');
-  for (const [key, name, desc, icon] of GAMES) {
+  for (const [key, name, desc, icon] of GAME_LIST) {
     const card = grid.appendChild(el('article', 'game'));
     card.id = `game-${key}`;
     card.appendChild(el('span', 'icon', icon)).setAttribute('aria-hidden', 'true');

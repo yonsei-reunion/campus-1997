@@ -1,5 +1,6 @@
 // Small helpers shared by the game modules.
 import * as THREE from 'three';
+import { GAME_LIST } from './games.js';
 
 export const $ = (s) => document.querySelector(s);
 
@@ -80,10 +81,9 @@ export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 export function safeSet(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } }
 
-// the mini games' own addresses (./?game=<key>, main.js), for sharing: ?game=shoot makes the title card the game's,
-// the others make their button stand out on it. While one is under way the address bar says it (src/nav.js)
-export const GAMES = { shoot: '농구 1분 슛 게임', run: '캠퍼스 달리기', photo: '이곳은 어디?', pager: '삐삐 호출', cheer: '연고전 응원 연습',
-  class: '강의실 찾기', bday: '생일 축하' };
+// the mini games' own addresses (./?game=<key>, main.js), for sharing: the page opens on that game's start card (who,
+// which view, which season, and go). While one is under way the address bar says it (src/nav.js)
+export const GAMES = Object.fromEntries(GAME_LIST.map(([k, name]) => [k, name]));   // (key → 이름: src/games.js)
 export const gameUrl = (key = 'shoot') => `${location.origin}${location.pathname}?game=${key}`;
 // put text on the clipboard: the Clipboard API, or (plain http, an old browser) a hidden field's selection. True when
 // it worked

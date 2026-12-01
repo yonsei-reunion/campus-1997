@@ -30,11 +30,16 @@
   <section id="intro">
     <div class="intro-bg"></div>
     <div class="intro-card">
-      <nav class="intro-links" aria-label="더 보기"><a class="newsbtn" href="./" title="최근 쪽지 · 새 소식 · 미니 게임 · 게임 소개 · 캐릭터 · 자료 출처">홈</a></nav>
-      <p class="eyebrow">설레던 백양로, 첫 시작의 기억</p>
-      <h1>신촌 캠퍼스 1997<br /><span>그 시절 우리 학교는</span></h1>
-      <p class="lead walk-only">1997년 봄과 가을, 신촌 연세대학교 캠퍼스. 정문에서 백양로를 따라 걸으며 그때의 중앙도서관, 학생회관, 옛 노천극장과 언더우드관을 다시 만나 보세요.</p>
-      <p class="lead game-only"><b>농구 1분 슛 게임</b> · 대강당 앞 농구장에서 1분 동안 몇 골이나 넣을 수 있을까요? 옆에서 친구가 계속 공을 패스해 줘요. 버튼을 꾹 눌렀다가 점프가 가장 높을 때 떼면 들어가요. 골대에서 멀수록 타이밍이 어려워요.</p>
+      <header class="intro-head">
+        <h1>신촌 캠퍼스 1997</h1>
+        <a class="newsbtn" href="./" title="최근 쪽지 · 새 소식 · 미니 게임 · 게임 소개 · 캐릭터 · 자료 출처">홈</a>
+      </header>
+      <!-- the start card of ./?memo=<id> and ./?game=<key> (main.js quick): what is waiting, then who · view (· season) and go -->
+      <div id="quick" hidden>
+        <p class="quick-kicker"></p>
+        <h2 class="quick-title"></h2>
+        <p class="quick-desc"></p>
+      </div>
       <div id="loadblock">
         <div class="loadrow">
           <div id="loadbar" role="progressbar" aria-label="불러오기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadfill"></div></div>
@@ -46,7 +51,7 @@
           <span class="waittext" aria-live="polite"><small>기다리는 동안 · 삐삐 퀴즈</small><span class="line">뜻을 보고 삐삐 번호를 눌러 보세요</span></span>
         </form>
       </div>
-      <p class="pick-label">언제 걸어 볼까요? <small class="hint">계절 · 시점</small></p>
+      <p class="pick-label" id="when-ask">언제 걸어 볼까요? <small class="hint">계절 · 시점</small></p>
       <div class="when-row">
         <div class="season-pick" role="radiogroup" aria-label="계절">
           <button data-season="spring"><small>4월</small><i> · </i>벚꽃</button>
@@ -59,15 +64,19 @@
           <button type="button" data-view="first">1인칭</button>
         </div>
       </div>
-      <p class="pick-label"><span class="walk-only">누구로 걸어 볼까요?</span><span class="game-only">누구로 슛해 볼까요?</span> <span id="hero-who"></span><button type="button" id="hero-zoom" class="newsbtn" disabled title="고른 캐릭터를 크게 돌려 보기">크게 보기</button></p>
+      <p class="pick-label"><span id="hero-ask">누구로 걸어 볼까요?</span> <span id="hero-who"></span><button type="button" id="hero-zoom" class="newsbtn" disabled title="고른 캐릭터를 크게 돌려 보기">크게 보기</button></p>
       <div id="hero-pick" role="radiogroup" aria-label="캐릭터"></div>
-      <!-- what to do: one panel at a time (main.js intro tabs); ?game=shoot keeps the games and the keys only -->
+      <div id="quick-go-row" hidden>
+        <button id="quick-go" type="button" disabled>캠퍼스를 불러오는 중…</button>
+        <button id="quick-full" type="button" class="ghost" title="출발할 곳 · 다른 미니 게임 · 날아가기를 고르는 처음 화면">처음 화면에서 고르기</button>
+      </div>
+      <!-- what to do: one panel at a time (main.js intro tabs) -->
       <div class="intro-tabs" role="tablist" aria-label="할 일">
-        <button type="button" role="tab" id="tab-walk" aria-controls="panel-walk" aria-selected="true" class="walk-only">캠퍼스 산책</button>
+        <button type="button" role="tab" id="tab-walk" aria-controls="panel-walk" aria-selected="true">캠퍼스 산책</button>
         <button type="button" role="tab" id="tab-games" aria-controls="minigame" aria-selected="false">미니 게임 <small>7</small></button>
         <button type="button" role="tab" id="tab-howto" aria-controls="panel-howto" aria-selected="false">조작법</button>
       </div>
-      <div id="panel-walk" class="intro-panel walk-only" role="tabpanel" aria-labelledby="tab-walk">
+      <div id="panel-walk" class="intro-panel" role="tabpanel" aria-labelledby="tab-walk">
         <div class="place-row">
           <label class="pick-label" for="place-pick">어디서 출발할까요?</label>
           <select id="place-pick" disabled><option value="">정문</option></select>
@@ -80,7 +89,7 @@
       <div id="minigame" class="intro-panel" role="tabpanel" aria-labelledby="tab-games" hidden>
         <button id="shoot-start" disabled title="대강당 앞 농구장에서 1분 동안 슛을 몇 개나 넣는지 겨뤄 봅니다 (주소: ?game=shoot)">농구 1분 슛 게임</button>
         <p class="mg-head"><span id="shoot-best"></span><button type="button" id="shoot-rank" class="newsbtn">슛 게임 순위</button></p>
-        <div class="mg-grid walk-only">
+        <div class="mg-grid">
           <button id="run-start" type="button" disabled title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
           <button id="photo-start" type="button" disabled title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다 (주소: ?game=photo)">이곳은 어디?</button>
           <button id="pager-start" type="button" disabled title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
@@ -89,7 +98,6 @@
           <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
         </div>
         <p class="mg-url"><span>게임 주소</span> <select id="game-url-pick" aria-label="주소를 볼 미니 게임"></select> <code id="shoot-url"></code><button type="button" id="shoot-copy" class="newsbtn">주소 복사</button></p>
-        <a class="walk-link game-only" href="play.html">캠퍼스 산책하러 가기</a>
       </div>
       <div id="panel-howto" class="intro-panel" role="tabpanel" aria-labelledby="tab-howto" hidden>
         <dl class="keys pc-only">
