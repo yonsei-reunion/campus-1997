@@ -200,15 +200,15 @@
     </div>
   </div>
 
-  <!-- pause: the walk's menu. Tabs (main.js menuTab): mini games · the hero (#hero-pick moved in from the title card)
-       · season and screen · keys. Under them what opens over the game (a layer) apart from what opens in a new tab -->
+  <!-- pause: the walk's menu. Tabs (main.js menuTab): season and screen · the hero (#hero-pick moved in from the title
+       card) · mini games · keys. Under them what opens over the game (a layer) apart from what opens in a new tab -->
   <div id="pause" hidden>
     <div class="menu" role="dialog" aria-labelledby="menu-title">
       <h2 id="menu-title">메뉴 <small>잠시 멈춤<span class="pc-only"> · Esc를 누르면 다시 걸어요</span></small></h2>
       <div class="menu-tabs" role="tablist" aria-label="메뉴">
-        <button type="button" role="tab" id="mtab-games" aria-controls="mpanel-games">미니 게임</button>
-        <button type="button" role="tab" id="mtab-hero" aria-controls="mpanel-hero">캐릭터</button>
         <button type="button" role="tab" id="mtab-view" aria-controls="mpanel-view">계절 · 화면</button>
+        <button type="button" role="tab" id="mtab-hero" aria-controls="mpanel-hero">캐릭터</button>
+        <button type="button" role="tab" id="mtab-games" aria-controls="mpanel-games">미니 게임</button>
         <button type="button" role="tab" id="mtab-keys" aria-controls="mpanel-keys">조작법</button>
       </div>
       <div class="menu-body">

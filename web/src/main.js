@@ -997,7 +997,7 @@ async function main() {
     if (inMenu) { if (pickEl.parentElement.id !== 'mpanel-hero') $('#mpanel-hero').append(heroLabel, pickEl); }
     else if (pickEl.parentElement.id === 'mpanel-hero') { $('#quick-go-row').before(heroLabel, pickEl); pickEl.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
   };
-  // the menu's tabs (미니 게임 · 캐릭터 · 계절 · 화면 · 조작법): one panel at a time, the last one picked again next time
+  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 조작법): one panel at a time, the last one picked again next time
   // (a mini game on: its tab, for the way out of it); arrow keys between the tabs
   const menuTabs = [...document.querySelectorAll('.menu-tabs [role=tab]')];
   let menuLast = 'games';
