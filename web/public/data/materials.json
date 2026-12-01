@@ -1278,6 +1278,17 @@
   "rough": 0.5,
   "emissiveMap": true
  },
+ "lane13": {
+  "_doc": "연세로13길 오늘의 책의 열린 앞면 · 줄무늬 셔터 · 유리문 · 건물 이름 글자 (tools/make_textures.py lane13_tex, blender/lane13.py): lane13.png",
+  "image": "lane13.png",
+  "rough": 0.6
+ },
+ "lane13_sign": {
+  "_doc": "오늘의 책의 파란 간판과 옆 기둥의 분홍 돌출 간판 (lane13.png)",
+  "image": "lane13.png",
+  "rough": 0.5,
+  "emissiveMap": true
+ },
  "paint_black": {
   "color": [
    0.03,
