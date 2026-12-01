@@ -411,9 +411,9 @@ export class Crowd {
     }
     // standing groups (친구들과 수다): 2-4 people round a point, facing the middle
     this.groups = [];
-    for (const [gx, gy, h] of groups) {
+    for (const [gx, gy, h, where] of groups) {
       const n = 2 + Math.floor(rnd() * 3);
-      const g = { people: [], next: 4 + rnd() * 14, busyUntil: 0, greetAfter: 0, near: false };
+      const g = { people: [], next: 4 + rnd() * 14, busyUntil: 0, greetAfter: 0, near: false, where };
       this.groups.push(g);
       for (let k = 0; k < n; k++) {
         const ang = (k / n) * Math.PI * 2 + rnd() * 0.4;
@@ -740,7 +740,7 @@ export class Crowd {
       for (let k = order.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
       order.sort((a, b) => (a.kind === 'student' ? 0 : 1) - (b.kind === 'student' ? 0 : 1));
       const [A, B] = order;
-      g.busyUntil = this.converse([A, B], chatter(A.kind, B.kind, season), t);
+      g.busyUntil = this.converse([A, B], chatter(A.kind, B.kind, season, g.where), t);
       g.next = g.busyUntil + 6 + Math.random() * 16;
     }
   }

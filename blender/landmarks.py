@@ -4366,8 +4366,13 @@ def engineering():
         mb.box((-L / 2 + s_, W / 2 - okw - 0.03, H + 1.05), (1.0, 0.08, 2.1), 'frame_dark')
     x0c, x1c, cd = -L / 2 + 25.3, -L / 2 + 37.7, 7.5
     mb.box(((x0c + x1c) / 2, -W / 2 - cd / 2, 4.3), (x1c - x0c, cd, 0.45), 'concrete', mats={'top': 'roof_flat'})
+    # (the columns stand on the forecourt's asphalt, which falls away under the canopy's front: from 0.4 m over the
+    # hall's floor they hung in the air there, a player's note of 2026-12-01; down into the ground at each instead)
+    gfc = local_ground(mb)
     for k in range(4):
-        mb.cylinder((x0c + 0.6 + k * (x1c - x0c - 1.2) / 3, -W / 2 - cd + 0.4), 0.25, 0.4, 4.1, 'concrete', seg=8, cap_top=False)
+        xk, yk = x0c + 0.6 + k * (x1c - x0c - 1.2) / 3, -W / 2 - cd + 0.4
+        zk = min(0.4, min(gfc(xk + dx, yk + dy) for dx, dy in ((0, 0), (0.25, 0), (-0.25, 0), (0, 0.25), (0, -0.25))) - 0.15)
+        mb.cylinder((xk, yk), 0.25, zk, 4.1, 'concrete', seg=8, cap_top=False)
     xe = x0c + 3.4
     # concrete flight with handrails under the canopy, glass double doors behind a landing
     stair_flight(mb, xe, -W / 2, 6.4, 0.4, n=4, mat='stone_granite', landing=1.8, tread=0.4, flare=0.6, rail=True, gfn=local_ground(mb))
@@ -4968,8 +4973,18 @@ def sang_stone_bank(pts, name='lm_sang_stone_bank', seed=8707):
         q = p + nrm * min(o, max(0.6, room - 0.4))
         z = -1e9 if far else top - max(0.0, o - 1.3) * 0.55 - max(0.0, 0.95 - o) * 0.9
         return (q.x, q.y, max(z, ground_top(q.x, q.y) + 0.02))
+    def needed(s):
+        """the berm only where the lawn behind lies under the bank's top: along the footway the 상뜰's south bank
+        itself rises behind the boulders, and along the drive the lawn (bill97's bank) comes within 0.1 m of the top
+        1.7 m back: a sheet of grass hung 0.2 - 0.5 m over the slope there, a lighter band with a ledge (a player's
+        note of 2026-11-30).  The boulders stand against the slope instead"""
+        p, nrm, top = at(s)
+        q = p + nrm * 1.7
+        return ground_top(q.x, q.y) < top - 0.3
     for k in range(K):
         sa, sb = L[-1] * k / K, L[-1] * (k + 1) / K
+        if not (needed(sa) or needed(sb)):
+            continue
         for oa, ob in zip(offs, offs[1:]):
             qd = [berm(sa, oa), berm(sb, oa), berm(sb, ob), berm(sa, ob)]
             if all(z - ground_top(x, y) < 0.04 for x, y, z in qd):
@@ -9615,8 +9630,8 @@ def kli():
         hface(Q, a, c, 0.0, -td, zo, GR, up=-1)
     for sg in (-1, 1):
         oface(mb, [Q(sg * o1, zs_), Q(sg * o1, zs_, -td), Q(0.0, za_, -td), Q(0.0, za_)], GR, (-sg * 0.5, 0, -1))
-    for a, c in ((-hw_, -o3), (-o2, -o1), (o1, o2), (o3, hw_)):          # the piers' backs
-        oface(mb, [Q(a, zf_, -td), Q(c, zf_, -td), Q(c, pt - 0.25, -td), Q(a, pt - 0.25, -td)], GR, (0, 1, 0))
+    for a, c in ((-hw_, -o3), (-o2, -o1), (o1, o2), (o3, hw_)):          # the piers' backs (up to the band's below)
+        oface(mb, [Q(a, zf_, -td), Q(c, zf_, -td), Q(c, zo, -td), Q(a, zo, -td)], GR, (0, 1, 0))
     oface(mb, [Q(-hw_, zo, -td), Q(hw_, zo, -td), Q(hw_, pt - 0.25, -td), Q(-hw_, pt - 0.25, -td)], GR, (0, 1, 0))
     for sg in (-1, 1):                                    # the porch's sides: a pier at the front, open behind it
         oface(mb, [Q(sg * hw_, zf_), Q(sg * hw_, zf_, -td), Q(sg * hw_, pt, -td), Q(sg * hw_, pt)], GR, (sg, 0, 0))
@@ -9663,7 +9678,7 @@ def kli():
         mb.box(((a + c) / 2, tv0 / 2, (zp + zt - 0.3) / 2), (c - a, -tv0, zp - zt + 0.3), 'stone_granite', mats={'top': mat})
     mb.box(((t1 + tw) / 2, tv0 + 0.15, (zp + zt - 0.3) / 2), (tw - t1, 0.3, zp - zt + 0.3), 'stone_granite', mats={'top': CP})
     mb.face([(t1 + 0.3, tv0 + 0.3, zp - 0.15), (tw - 0.3, tv0 + 0.3, zp - 0.15), (tw - 0.3, 0.0, zp - 0.15), (t1 + 0.3, 0.0, zp - 0.15)], 'grass')
-    oface(mb, [(tw, tv0, zlo), (tw, 0.0, zlo), (tw, 0.0, zp), (tw, tv0, zp)], 'stone_granite', (1, 0, 0))       # the retaining wall
+    oface(mb, [(tw, tv0, zlo), (tw, 0.0, zlo), (tw, 0.0, zt - 0.3), (tw, tv0, zt - 0.3)], 'stone_granite', (1, 0, 0))   # the retaining wall (the planter's wall over it)
     oface(mb, [(t0 - 0.3, tv0, zlo), (tw, tv0, zlo), (tw, tv0, zt), (t0 - 0.3, tv0, zt)], 'stone_granite', (0, -1, 0))
     mb.box((t0 - 0.15, tv0 / 2, (zp + zt - 1.5) / 2), (0.3, -tv0, zp - zt + 1.5), 'stone_granite', mats={'top': CP})   # the north-west parapet
     for x in (t0 - 0.15, tw - 0.15):                      # steel rails on the parapet and on the planter's outer wall
@@ -9671,7 +9686,12 @@ def kli():
         n = int(-tv0 / 2.0)
         for k in range(n + 1):
             mb.box((x, tv0 + 0.2 + (-tv0 - 0.4) * k / n, zp + 0.14), (0.04, 0.04, 0.28), 'frame_silver')
-    mb.box((uc, -pd / 2, (zt - 0.5) / 2), (2 * hw_, pd, -zt + 0.5), 'stone_step', mats={'top': 'stone_step'})
+    # (the porch's floor: 2 cm in from the piers' faces, only up to the vestibule's floor behind the doors and 1 cm
+    # under the flight's landing, which runs 1.2 m on into it -- faces in one plane flickered, a player's note of
+    # 2026-11-30)
+    vb_ = -(bd - ft) + 0.27
+    mb.box((uc, (vb_ - pd + 0.02) / 2, (zt - 0.5 - 0.01) / 2), (2 * hw_ - 0.04, vb_ + pd - 0.02, -zt + 0.5 - 0.01), 'stone_step',
+           mats={'top': 'stone_step'})
     WALK_FACES.append([W_(uc - hw_, -pd, 0.0), W_(uc + hw_, -pd, 0.0), W_(uc + hw_, -(bd - ft) + 0.3, 0.0), W_(uc - hw_, -(bd - ft) + 0.3, 0.0)])
     stair_flight(mb, uc, -pd, 2 * hw_ - 0.7, 0.0, mat='stone_step', landing=0.3, tread=0.44, flare=0.0, rail=True,
                  rail_mat='frame_silver', gfn=lambda x, y: zt, risers=5)

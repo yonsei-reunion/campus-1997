@@ -33,7 +33,7 @@ const FRIENDS = {
   ],
   summer: [
     ['축제 때 뭐 해?', '과 주점 한대. 놀러 와!'],
-    ['잔디밭에서 짜장면 시켜 먹을래?', '좋지! 누가 쏘는 건데?'],
+    ['이따 잔디밭에서 짜장면 시켜 먹을래?', '좋지! 누가 쏘는 건데?'],
     ['스승의 날 꽃 샀어?', '과에서 같이 드리기로 했어.'],
     ['벌써 덥다. 여름 같아.', '아이스크림 하나 먹자.'],
     ['체육대회 나가?', '응, 축구 선수래.'],
@@ -100,9 +100,9 @@ const GROUP = {
   ],
   summer: [
     ['주점 메뉴 정했어?', '파전이랑 동동주!'],
-    ['잔디밭에서 기타 치고 노래할까?', '좋다, 기타 가져올게.'],
+    ['수업 끝나고 잔디밭에서 기타 치고 노래할까?', '좋다, 기타 가져올게.'],
     ['축제 때 연예인 온대.', '누구? 진짜?'],
-    ['날씨 좋다, 수업 듣기 아깝다.', '그러게, 그냥 여기 앉아 있자.'],
+    ['날씨 좋다, 수업 듣기 아깝다.', '그러게, 째고 청송대나 갈까?'],
   ],
   september: [
     ['응원 연습 가?', '응, 이번엔 꼭 이기자!'],
@@ -116,6 +116,21 @@ const GROUP = {
     ['다들 취업 준비해?', '나 벌써 원서 쓰고 있어.'],
     ['가을 타나 봐. 시 쓰고 싶다.', '윤동주 시비 앞에 가서 써.'],
   ],
+};
+// a standing group's place, where it has lines of its own (main.js: the group's fourth field). 정문 was where you
+// met before going out to 신촌: who is late, where to go.  These take the month's place in the pick (GROUP's common
+// lines the rest), so nobody at the gate proposes the lawn or sitting down here.
+const PLACE = {
+  gate: {
+    common: [
+      ['얘는 왜 이렇게 안 와?', '삐삐 쳐 봤어? 조금만 더 기다려 보자.'],
+      ['다 모였어?', '한 명 더 와. 신촌역에서 걸어온대.'],
+      ['신촌 나가서 뭐 먹을까?', '일단 걷자. 가다가 정하지 뭐.'],
+      ['우리 몇 시에 보기로 했지?', '세 시. 벌써 이십 분 지났어.'],
+      ['독다방 가서 기다릴까?', '아냐, 여기 있자. 엇갈리면 큰일이야.'],
+    ],
+    september: [['연고전 끝나고 여기서 다시 모이자.', '좋아, 정문 앞에서!']],
+  },
 };
 const PROF_TALK = {
   common: [['교수님, 리포트 마감 좀 미뤄 주시면 안 돼요?', '안 된다. 금요일까지야.'], ['교수님, 질문 있는데요.', '그래, 이따 연구실로 와.']],
@@ -176,10 +191,12 @@ export function meeting(ka, kb, season) {
   ];
 }
 
-// a standing group: the two speakers' kinds; the student speaks first when only one is a student
-export function chatter(ka, kb, season) {
+// a standing group: the two speakers' kinds; the student speaks first when only one is a student; where: the group's
+// place (PLACE), or none
+export function chatter(ka, kb, season, where) {
   let t;
-  if (ka === 'student' && kb === 'student') t = GROUP;
+  const own = PLACE[where];
+  if (ka === 'student' && kb === 'student') t = own ? { common: GROUP.common, [season]: [...own.common, ...(own[season] || [])] } : GROUP;
   else if (ka !== 'student' && kb !== 'student') t = ADULTS;
   else t = (ka === 'student' ? kb : ka) === 'prof' ? PROF_TALK : STAFF_TALK;
   const st = ka === 'student' || kb !== 'student' ? 0 : 1;

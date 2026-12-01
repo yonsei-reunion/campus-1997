@@ -633,8 +633,9 @@ async function main() {
   }
   // (the one in 언더우드관's garden stands on the path that runs east-south-east from the statue: (58, 200), where it
   // was, is the round shrub inside a hedged bed)
-  const groups = [[-42.6, -37.9], [-53.6, -65.4], [3, -58], [-2, -92], [-96, -400], [60, 195.6], [-48.2, -25.5], [12, -30], [-20, 30], [110, 150], [-87.5, -178.6]]
-    .map(([x, y]) => [x, y, groundAt(x, y)]);
+  // (the fourth field: the place, for what they talk about there: talk.js PLACE; the one at (-96, -400) waits at 정문)
+  const groups = [[-42.6, -37.9], [-53.6, -65.4], [3, -58], [-2, -92], [-96, -400, 'gate'], [60, 195.6], [-48.2, -25.5], [12, -30], [-20, 30], [110, 150], [-87.5, -178.6]]
+    .map(([x, y, where]) => [x, y, groundAt(x, y), where]);
   // people on the benches (about half of them taken, one to three to a bench; a third of that on phones) and the
   // queue at 학생회관's phone booths: one on the phone in two of the three, two more waiting behind the middle one
   const seats = [], lines = [];
