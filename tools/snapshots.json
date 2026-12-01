@@ -136,8 +136,9 @@
     {"name": "game/map", "doc": "M: 캠퍼스 지도",
      "walk": {"x": -46, "y": -54, "yaw": 0.6, "dist": 7}, "size": [1600, 900], "keys": ["KeyM"], "keyWait": 2500, "keysAfter": ["KeyM"],
      "out": [{"path": "docs/game/map.jpg", "width": 1400}, {"path": "web/public/assets/home/map.jpg", "width": 800}]},
-    {"name": "share/og", "doc": "공유 대표 이미지(og:image): 5월, 정문 위에서 백양로를 따라 북쪽. 왼쪽 중앙도서관, 오른쪽 백주년기념관, 끝에 언더우드관과 안산. 위쪽 하늘에 제목",
-     "cam": {"x": -125, "y": -440, "dh": 42, "tx": 12, "ty": 0, "tdh": 45, "fov": 36}, "size": [1600, 840],
+    {"name": "share/og", "doc": "공유 대표 이미지(og:image): 첫 페이지 「게임 소개」 맨 위 그림(game/underwood)과 같은 장면을 1.91 : 1 로. 5월, 언더우드 동상 앞 정원의 성구(카메라 쪽을 봄), 뒤로 언더우드관. 위쪽 하늘에 제목",
+     "cam": {"x": 44.53, "y": 186.82, "dh": 1.5, "tx": 54.53, "ty": 208.82, "tdh": 5, "fov": 50}, "size": [1600, 840], "season": "summer",
+     "eval": "(() => { document.querySelector('#hero-pick button[data-id=p04]').click(); setTimeout(() => { const p = window.__y97.player; p.teleport(44.9, 192.2, 3.073); const a = p.actor; a.mixer.stopAllAction(); a.actions.idle.reset().play(); a.mixer.update(0.6); }, 400); })()", "wait": 4500,
      "out": [{"path": "web/public/og.jpg", "width": 1200, "quality": 84,
               "title": {"text": "연세대 신촌 캠퍼스 1997", "color": "#00205b", "size": 90, "top": 60}}]},
 
