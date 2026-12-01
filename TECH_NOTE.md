@@ -35,13 +35,13 @@ npm run build        # web/dist 정적 사이트
 
 ## 새 소식
 
-게임 안 「새 소식」 창과 `news.html`(날짜 목록과 요약, 날짜마다 `news.html?d=2026-11-06` 같은 주소), 첫 페이지의 「새 소식」 탭은 같은 내용을 `web/src/notes.js` 로 그립니다(목록만 보이고 날짜를 누르면 펼침).
-쓰는 곳은 `web/public/data/releases.json` 하나입니다. 형식과 쓰는 규칙은 [`CLAUDE.md`](CLAUDE.md) 에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
+새 소식은 DoltHub `benelog/yonsei-1997` 의 표 `releases` 에만 있습니다(2026-12-01 까지의 `web/public/data/releases.json` 은 git 이력에만). 형식과 쓰는 규칙은 [`CLAUDE.md`](CLAUDE.md) 에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
 
-- DoltHub: push 하면 `.github/workflows/releases.yml` 이 `tools/releases_dolt.mjs` 로 `benelog/yonsei-1997` 의 표 `releases`(날짜마다 한 줄: `summary` · `categories` · `content` JSON, 첫 캡처 `cover`, 바뀐 날짜를 가리는 `sha`)에 옮김. 첫 페이지와 `news.html` 은 이 표를 읽고(`web/src/releases.js`), 안 되면 `releases.json` 을 읽음. 게임 안의 창은 `releases.json` 그대로
-- secret `DOLT_TOKEN`(Worker 의 것과 같은 DoltHub 토큰)이 없으면 Actions 는 건너뜀. 손으로는 `node tools/releases_dolt.mjs`(토큰은 환경 변수나 `notes-worker/.dev.vars`)
+- 읽는 곳: 게임 안 「새 소식」 창, `news.html`(날짜 목록과 요약, 날짜마다 `news.html?d=2026-11-06`), 첫 페이지의 「새 소식」 탭(`#news/<날짜>`)이 `web/src/releases.js` 로 읽고 `web/src/notes.js` 로 그림. 목록은 날짜 · 요약 · 카테고리만 받고, 날짜를 누르면 그 날짜의 내용을 받아 펼침. `tools/metamoa_update.py`(메타모아 업데이트 소식, Actions)도 이 표를 읽음
+- 쓰는 곳: 로컬에서 `node tools/news_db.mjs get · check · put`. 토큰은 환경 변수 `DOLT_TOKEN` 이나 `notes-worker/.dev.vars`(Worker 와 같은 값)
+- 표: 날짜마다 한 줄. `summary` · `categories` · `content`(그날의 groups) JSON, 첫 캡처 `cover` · `cover_alt`, `updated_at`(UTC). `put` 은 `get` 때의 `updated_at`(파일의 `_base`)과 DB 의 값이 같을 때만 씀(두 세션이 한 날짜를 동시에 고칠 때 한쪽이 지워지지 않게). DoltHub 커밋이 고친 이력
 - DoltHub 쓰기 API 는 SQL 을 본문으로 받음(주소에 실으면 16 KB 를 넘을 때 431). 한 문장이 약 64 KB 를 넘으면 끊겨서 큰 날짜는 나눠 씀. 한글은 base64 로 보냄(쓰기의 커밋 설명이 문장을 잘라 한글 가운데서 끊기면 실패)
-- JSON 칸은 키 순서가 바뀌어 돌아옴(값은 같음)
+- JSON 칸은 키 순서가 바뀌어 돌아옴(`get` 이 다시 늘어놓음)
 
 ## 캠퍼스 사람들 페이지
 
@@ -71,7 +71,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | 경로 | 내용 |
 |---|---|
 | `web/src/` | 게임 코드(three.js). 아래 「모듈」 참고 |
-| `web/public/data/` | 빌드된 데이터: `campus.json`(건물 · 길 · 나무 · 장소), 지형 `terrain_*.bin`, `materials.json`, `sky.json`, `releases.json` |
+| `web/public/data/` | 빌드된 데이터: `campus.json`(건물 · 길 · 나무 · 장소), 지형 `terrain_*.bin`, `materials.json`, `sky.json` |
 | `web/public/assets/` | GLB 모델, 텍스처, HDRI, 새 소식 캡처 |
 | `blender/` | Blender 파이썬 스크립트. 모든 3D 에셋을 생성해 GLB 로 내보냄 |
 | `tools/` | 자료 내려받기, 캠퍼스 데이터 빌드, 텍스처 만들기, 그림자 베이크, 소개 영상 |
@@ -603,7 +603,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 학생회관 앞 게시판 사진 다섯 장(0.78 MB): 시작 버튼 뒤에 받아 한 번에 그림(`main.js` `makeBoard` `pin`). `campusLoaded` 는 이것까지 기다림
   - 첫 데이터 열네 파일(`campus.json`, 지형, `chunks.json`, `landmarks_base.glb`, HDR 등): `play.html` 의 preload 로 스크립트와 나란히 받음(`vite.config.js` `preload-first`). `campus.json` 요청이 0.37 → 0.19 s(localhost). 두 번 받는 파일 없음
   - 글꼴 CSS: woff 대체본 선언을 뺌(`woff2-only`). gzip 91 → 85 KB, 빌드의 woff 428개가 빠짐
-  - `releases.json`: 낮은 우선순위로 받음
+  - `releases.json`: 낮은 우선순위로 받음(2026-12-01 부터는 DoltHub 의 날짜 목록만 낮은 우선순위로)
 - 40 Mbps · RTT 40 ms 로 조인 서버(http/1.1)에서 시작 버튼까지: 평균 11.6 → 10.7 s(네 쌍을 번갈아, 한 쌍은 순서를 바꿈. 쌍마다 0.2 ~ 1.8 s 빠름). localhost 에서는 6.6 · 6.9 → 6.5 · 6.4 s 로 차이 없음
 - 동상 텍스처: `blender/sculpt.py` 가 JPG 를 저장할 때 그 그림을 PNG 로도 남기고(`assets_src/statues/`, 저장소 밖), `tools/webp_textures.py` 가 그것으로 같은 화질의 WebP 를 만듭니다(`-- statues` 뒤에 돌림). 네 동상 3.17 → 2.02 MB, 시작 전(독수리 · 용재) 1.81 → 1.27 MB
   - JPG 에서 다시 인코딩해서는 PSNR 42 dB 에서 줄지 않았음. 다시 구운 JPG · 메시(`data/statues/*.npz`)는 바이트까지 전과 같음

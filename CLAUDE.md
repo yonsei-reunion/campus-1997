@@ -1,11 +1,22 @@
 # 신촌 캠퍼스 1997
 
-## 새 소식 (`web/public/data/releases.json`)
+## 새 소식 (DoltHub `benelog/yonsei-1997` 의 표 `releases`)
 
-게임 안 「새 소식」 창, `news.html` 페이지, 첫 페이지(`index.html`)의 「새 소식」 탭이 같은 데이터를 `web/src/notes.js` 로 그린다.
-쓰는 곳은 `releases.json` 하나다. push 하면 Actions(`releases.yml`)가 DoltHub 의 표 `releases` 에 옮기고, 첫 페이지와 `news.html` 은 그 표를 읽는다(손으로는 `node tools/releases_dolt.mjs`). DoltHub 를 직접 고치지 않는다.
+새 소식은 DoltHub 에만 있다(저장소에 json 사본을 두지 않는다). 게임 안 「새 소식」 창, `news.html` 페이지, 첫 페이지(`index.html`)의 「새 소식」 탭이 그 표를 `web/src/releases.js` 로 읽어 `web/src/notes.js` 로 그린다. 메타모아 업데이트 소식(`tools/metamoa_update.py`)도 그 표를 읽는다.
 
-### 형식
+새 소식이 생기면 로컬에서 `tools/news_db.mjs` 로 DoltHub 에 바로 쓴다(토큰은 `notes-worker/.dev.vars`).
+
+```bash
+node tools/news_db.mjs get <날짜> $S/news.json   # 그 날짜를 받음(없으면 빈 틀), 다음 그림 번호
+#   $S/news.json 을 고친다(아래 형식)
+node tools/news_db.mjs check $S/news.json         # 규칙 점검
+node tools/news_db.mjs put $S/news.json           # 점검하고 씀. get 한 뒤 다른 세션이 그 날짜를 고쳤으면 거절 → 다시 get 해서 합침
+```
+
+- 캡처 그림은 저장소(`web/public/assets/news/`)에 커밋 · push 한다. 글은 커밋하지 않는다.
+- `list` · `dump <파일>` · `delete <날짜>` 도 있다(`tools/news_db.mjs` 머리말).
+
+### 형식 (한 날짜)
 
 ```json
 {
@@ -24,7 +35,7 @@
 }
 ```
 
-- 새 날짜는 배열 맨 위에. 같은 날짜의 변경은 그 날짜의 `groups` 에 더한다.
+- 날짜마다 한 줄. 같은 날짜의 변경은 그 날짜를 `get` 해서 `groups` 에 더한다(새로 만들어 덮지 않음). `get` 한 파일의 `_base` 는 그대로 둔다.
 - 날짜 옆 제목(`title`)은 쓰지 않는다. 날짜만 보이고 내용은 카테고리가 나눈다.
 - `summary` 는 그날의 큰 변화만 짧은 항목 두세 개(많아야 다섯)로, 모두 합쳐 100자 안쪽. 한 줄로 길게 잇지 않는다. `news.html` 은 날짜 목록에 이 요약을 보이고, 날짜마다 `news.html?d=<날짜>` 페이지가 따로 있다. 같은 날짜에 항목을 더하면 요약도 다시 본다.
 - 캡처(`images`)는 그 내용을 다룬 카테고리 안에 둔다. 파일은 `web/public/assets/news/` 에만 둔다(`docs/` 에 사본을 두지 않음).
@@ -105,7 +116,7 @@
 ## 여러 세션
 
 - 사용자는 같은 작업 트리에서 여러 Claude 세션을 함께 돌린다. 커밋은 자기 변경만 한다(`git add <경로>`). 다른 세션의 변경이 같은 파일에 섞여 있으면 HEAD 의 임시 worktree 에서 자기 변경만 다시 적용해 커밋한다. push 한 뒤 공유 트리에서 `git reset --mixed <해시>` 한다.
-- 에이전트들에게 나눠 맡길 때 생성 파일(GLB, `campus.json`, 해 그림자 PNG, 잎 아틀라스)과 `releases.json` 은 각자 커밋하지 않게 한다. 통합한 뒤 한 번 다시 만든다.
+- 에이전트들에게 나눠 맡길 때 생성 파일(GLB, `campus.json`, 해 그림자 PNG, 잎 아틀라스)은 각자 커밋하지 않게 하고, 새 소식은 각자 DoltHub 에 쓰지 않고 초안만 보고하게 한다. 통합한 뒤 한 번 다시 만들고 한 번 쓴다.
 - vite 를 띄우기 전에 `ss -ltnp | grep :<포트>` 로 다른 세션이 그 포트를 쓰는지 본다. 끌 때 `pkill -f "vite --port N"` 은 자기 셸까지 죽인다. `pgrep -fa` 로 pid 를 읽어 `kill <pid>` 한다.
 
 ## 커밋과 이슈

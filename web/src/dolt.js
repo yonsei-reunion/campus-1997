@@ -1,5 +1,5 @@
 // DoltHub benelog/yonsei-1997 의 공개 읽기(토큰 없이, 브라우저에서 바로)와 쪽지의 작은 도우미. 첫 페이지(src/home.js)와
-// news.html 이 게임 없이 읽을 수 있게 가져오는 것이 없다. 쓰기는 notes-worker(쪽지) · tools/releases_dolt.mjs(새 소식).
+// news.html 이 게임 없이 읽을 수 있게 가져오는 것이 없다. 쓰기는 notes-worker(쪽지) · tools/news_db.mjs(새 소식, 로컬에서).
 export const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 
 // SQL 한 문장 → 줄들. 실패하면 던진다

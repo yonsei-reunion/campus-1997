@@ -7,7 +7,7 @@
   --labels  「전,후」 대신 쓸 말(사진과 게임을 견줄 때 「사진,게임」). 빈 값이면 적지 않음
   --crop    붙이기 전에 두 그림에서 같은 네모만 잘라 냄(0 ~ 1 비율: 0.1,0.2,0.9,0.8)
 
-out 은 web/public/assets/news/<번호>_<이름>.jpg (번호는 그 폴더에서 가장 큰 번호 + 1: check_news.py 가 알려 줌).
+out 은 web/public/assets/news/<번호>_<이름>.jpg (번호는 그 폴더에서 가장 큰 번호 + 1: node tools/news_db.mjs get 이 알려 줌).
 """
 import sys
 

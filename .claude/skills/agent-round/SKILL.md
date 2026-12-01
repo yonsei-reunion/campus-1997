@@ -1,6 +1,6 @@
 ---
 name: agent-round
-description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 맡기는 병렬 라운드를 통합자로서 운영한다. 공통 brief.md, 에이전트마다 자기 스크래치 · vite 포트 · cacheDir, Blender 잠금, 통합 브랜치(integ-*)에 받는 대로 얹기, 생성 파일과 releases.json 은 통합 뒤 한 번, push 는 맨 끝에 한 번, worktree 정리는 자기 id 만. 「에이전트로 나눠서 진행해줘」, 「병렬로 처리」, 「이슈들 한꺼번에」, 「라운드 돌려줘」 같은 말에 쓴다.
+description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 맡기는 병렬 라운드를 통합자로서 운영한다. 공통 brief.md, 에이전트마다 자기 스크래치 · vite 포트 · cacheDir, Blender 잠금, 통합 브랜치(integ-*)에 받는 대로 얹기, 생성 파일은 통합 뒤 한 번 · 새 소식은 통합자만 DoltHub 에, push 는 맨 끝에 한 번, worktree 정리는 자기 id 만. 「에이전트로 나눠서 진행해줘」, 「병렬로 처리」, 「이슈들 한꺼번에」, 「라운드 돌려줘」 같은 말에 쓴다.
 ---
 
 # 병렬 에이전트 라운드
@@ -44,7 +44,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
    - **먼저 읽을 것**: `CLAUDE.md` 전부, `TECH_NOTE.md` 「에셋 파이프라인」, `reference/고증.md` 와 맡은 곳의 고증 파일, 맡은 이슈의 본문 · 댓글 전부, 일에 맞는 스킬(`regen` · `walk-probe` · `aerial-measure` · `news`).
    - **목표**: 줄마다 끝은 (가) 게임에 옮김 / 결론 → 고증 파일에 근거 · 잔차, 「남은 한계」 줄을 빼거나 줄임, (다) 일부 좁혀짐 → 고증에 적고 줄을 고침, (나) 새 자료가 꼭 있어야 함 → 그 줄의 「찾아본 곳」에 이번에 본 곳. 「찾았지만 게임에 안 옮김」으로 남기지 않는다.
    - **도구**: vite 는 자기 포트 · 자기 `cacheDir`(아래), 끌 때는 `ss -ltnp | grep :<포트>` 의 pid 로, rebase 뒤에는 다시 띄움. Blender 는 `flock -w 900 $S/blender.lock blender …`, 로그에서 `Traceback` 을 grep. 브라우저를 쓰면 자기 탭만.
-   - **지킬 것**: 자리 값은 `build_campus.py` 에서, 심기가 흔들리지 않게(늦은 방식 먼저, 다시 만든 뒤 `.claude/skills/regen/diff_campus.py` 로 목록을 인덱스로 비교), 높이는 해발 · `datum.up*`, **생성 파일(GLB, `campus.json` 두 벌, 땅 지도 · 해 그림자 PNG, 잎 아틀라스)과 `releases.json` 은 커밋하지 않음**(자기 worktree 에서 만들어 확인은 함), 커밋은 자기 소스 · 문서만 이름으로(`-A` 금지) · 덩어리마다 · 메시지 규칙(`.claude/skills/shared-commit/check_msg.py`), 끝나기 전 `git rebase integ-<이름>`, **push · 이슈 만들기 · 댓글 · 라벨은 하지 않음**.
+   - **지킬 것**: 자리 값은 `build_campus.py` 에서, 심기가 흔들리지 않게(늦은 방식 먼저, 다시 만든 뒤 `.claude/skills/regen/diff_campus.py` 로 목록을 인덱스로 비교), 높이는 해발 · `datum.up*`, **생성 파일(GLB, `campus.json` 두 벌, 땅 지도 · 해 그림자 PNG, 잎 아틀라스)은 커밋하지 않음, 새 소식은 DoltHub 에 쓰지 않음**(자기 worktree 에서 만들어 확인은 함, 새 소식은 초안만), 커밋은 자기 소스 · 문서만 이름으로(`-A` 금지) · 덩어리마다 · 메시지 규칙(`.claude/skills/shared-commit/check_msg.py`), 끝나기 전 `git rebase integ-<이름>`, **push · 이슈 만들기 · 댓글 · 라벨은 하지 않음**.
    - **확인**: 전 · 후 화면(`tools/snapshots.mjs --spec`), 고친 곳 걷기, `?touch` 에서 셰이더 에러 없음.
    - **보고 형식**: 브랜치 + 커밋 해시, 줄마다 (가)/(다)/(나) 한 줄, 바꾼 파일, 다시 만드는 명령과 심기 비교 결과, 새 소식 항목 초안과 전 · 후 PNG · 카메라 spec 경로, 이슈 댓글 초안(`$S/agents/<이름>/comment_<이슈>.md`, 커밋은 `<<sha:커밋 제목 앞부분>>` 자리표시), 다른 에이전트와 겹칠 위험.
    - **이번 라운드의 표**: `| 이름 | 이슈 | 포트 | 곳 |` 과 겹침 주의.
@@ -83,8 +83,8 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
    - 고친 곳 걷기(`walk-probe` 스킬), 많이 더했으면 폰 경로의 삼각형 수
    - 에이전트가 자기 브랜치의 배치에 맞춘 카메라가 다른 에이전트의 변경 뒤에도 대상을 보는지
 3. **화면.** `docs/` 는 대상이 실제로 바뀐 카메라만 다시 찍는다(`update-snapshots` 스킬: 전부 찍어 화소 차이로 줄 세우고, 열어 보고, 대상이 안 바뀐 것은 `git checkout` 으로 되돌림). 가까운 면을 자르는 카메라는 `--only` 로 한 장씩.
-4. **새 소식.** 에이전트들의 초안을 한 날짜 항목으로(`news` 스킬). 전 · 후는 에이전트들의 spec 을 하나로 합쳐 `origin/main` worktree 의 vite(전)와 `$S/integ` 의 vite(후)에서 두 번에 찍는다. 그날 요약 100자에는 다른 세션이 쓴 것도 든다.
-5. **이슈 준비.** 진척 없는 이슈를 바꿀 새 이슈는 **push 전에** 만들고(번호가 있어야 「남은 한계」 칸을 고친다), 이슈 칸 고침 · 생성 파일 · 화면 · 새 소식 커밋을 맨 끝에 둔다.
+4. **새 소식.** 에이전트들의 초안을 한 날짜 항목으로 합쳐 DoltHub 에 한 번 쓴다(`news` 스킬, `tools/news_db.mjs`). 그림은 push 한 뒤에 쓰면 새 소식이 그림 없이 보이는 틈이 없다. 전 · 후는 에이전트들의 spec 을 하나로 합쳐 `origin/main` worktree 의 vite(전)와 `$S/integ` 의 vite(후)에서 두 번에 찍는다. 그날 요약 100자에는 다른 세션이 쓴 것도 든다.
+5. **이슈 준비.** 진척 없는 이슈를 바꿀 새 이슈는 **push 전에** 만들고(번호가 있어야 「남은 한계」 칸을 고친다), 이슈 칸 고침 · 생성 파일 · 화면 · 새 소식 그림 커밋을 맨 끝에 둔다.
 6. **push 는 한 번, 맨 끝에.**
    ```bash
    git -C $S/integ fetch -q origin

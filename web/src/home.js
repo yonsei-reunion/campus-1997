@@ -2,7 +2,7 @@
 // 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다. 탭마다 주소가 있다: #notes(기본) · #news · #news/<날짜> · #games ·
 // #about · #credits(게임 소개의 자료 출처) · #people. 탭의 내용은 그 탭을 처음 열 때 받는다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
-//   새 소식: DoltHub releases(src/releases.js, tools/releases_dolt.mjs 가 releases.json 을 옮김)
+//   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
 //   캐릭터: data/heroes.json · assets/heroes/(tools/hero_cards.mjs)
 import '@fontsource/jua/400.css';
 import './home.css';
@@ -160,7 +160,7 @@ async function openDate(date) {
     if (on && !body.dataset.done) {
       body.dataset.done = '1';
       body.appendChild(el('p', 'status', '불러오는 중…'));
-      const n = await releaseOne(date);
+      const n = await releaseOne(date).catch(() => null);
       body.textContent = '';
       if (!n) { body.appendChild(el('p', 'status', '이 날짜의 소식을 불러오지 못했어요.')); delete body.dataset.done; continue; }
       for (const g of n.groups || []) {

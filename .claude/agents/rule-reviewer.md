@@ -1,6 +1,6 @@
 ---
 name: rule-reviewer
-description: 커밋 · push 전에 바꾼 것이 이 저장소의 글 규칙을 지키는지 읽기만 하고 검토한다. 새 소식(releases.json)의 형식과 문장, 커밋 메시지(80자 · 접두어 · 이슈 번호), 고증 파일(해발 표기, 「남은 한계」 표, 목차), 사진을 넣어도 되는 조건을 본다. 「규칙 검토」, 「커밋 전 검토」, 새 소식 · 고증을 고친 뒤 쓴다. 코드의 버그는 보지 않는다(그건 /code-review).
+description: 커밋 · push 전에 바꾼 것이 이 저장소의 글 규칙을 지키는지 읽기만 하고 검토한다. 새 소식(DoltHub 표 releases, tools/news_db.mjs check)의 형식과 문장, 커밋 메시지(80자 · 접두어 · 이슈 번호), 고증 파일(해발 표기, 「남은 한계」 표, 목차), 사진을 넣어도 되는 조건을 본다. 「규칙 검토」, 「커밋 전 검토」, 새 소식 · 고증을 고친 뒤 쓴다. 코드의 버그는 보지 않는다(그건 /code-review).
 tools: Read, Bash
 model: sonnet
 ---
@@ -16,8 +16,8 @@ model: sonnet
 
 ## 점검 목록
 
-1. 새 소식 `web/public/data/releases.json` (CLAUDE.md 「새 소식」)
-   - JSON 으로 읽힘(`python3 -c "import json; json.load(open(...))"`), 새 날짜가 맨 위, `title` 없음
+1. 새 소식: DoltHub 의 표 `releases`(CLAUDE.md 「새 소식」). 부르는 쪽이 준 날짜나 쓰려는 파일을 본다
+   - `node tools/news_db.mjs check <날짜|파일>` 의 「틀림」 · 「볼 것」을 옮기고, 아래를 글로 읽어 본다(`get <날짜> <파일>` 로 받아서). `title` 없음
    - `summary`: 항목 두세 개(많아야 다섯), 모두 합쳐 100자 안쪽. 글자 수를 세어 적는다
    - 카테고리 이름과 순서(사람 → 건물 → 땅 · 정원 → 백양로 → 시설 → 추억 카드 → 화면 · 조작 → 걷기 · 충돌 → 성능 → 자료)
    - 문장: 명사형 끝, 한 항목에 한 가지, 쉼표로 셋 넘게 이으면 하위 목록, 「전 → 후」, 자료는 끝 괄호에 짧게, 이슈 번호 없음,

@@ -1,4 +1,4 @@
-"""새 소식(releases.json) 한 날짜의 요약을 메타모아 업데이트 소식으로 올린다.
+"""새 소식(DoltHub benelog/yonsei-1997 의 표 releases) 한 날짜의 요약을 메타모아 업데이트 소식으로 올린다.
 
     python3 tools/metamoa_update.py                  # 어제(한국 시각) 새 소식
     python3 tools/metamoa_update.py --date 2026-11-15
@@ -13,12 +13,12 @@ Actions secret). 키가 없으면 올리지 않고 끝낸다.
 24시간이 안 돼 거절되면(429) 남은 시간이 두 시간 안일 때만 기다렸다
 다시 올린다(전날 실행이 밀린 경우). 더 길면 실패로 치지 않고 끝낸다.
 """
-import argparse, datetime, json, os, sys, time, urllib.error, urllib.request
+import argparse, datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASES = ROOT / 'web/public/data/releases.json'
+DOLT = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main'
 SITE = 'https://yonsei-1997.benelog.net/'
 # Cloudflare 가 Python-urllib 기본 User-Agent 를 막는다(403, error code 1010)
 USER_AGENT = 'campus-1997-metamoa/1.0'
@@ -74,8 +74,7 @@ def main():
     else:
         today = datetime.datetime.now(ZoneInfo('Asia/Seoul')).date()
         date = a.date or (today - datetime.timedelta(days=1)).isoformat()
-        entry = next((e for e in json.loads(RELEASES.read_text())
-                      if e['date'] == date), None)
+        entry = release(date)
         if not entry:
             print(f'{date} 새 소식이 없어 올리지 않음')
             return
@@ -116,6 +115,23 @@ def main():
 
 
 MAX_WAIT = 2 * 3600
+
+
+def release(date):
+    """DoltHub 의 그 날짜: {'date', 'summary'} (없으면 None). 공개 읽기라 토큰이 없다."""
+    if not (len(date) == 10 and date[4] == date[7] == '-' and date.replace('-', '').isdigit()):
+        sys.exit(f'날짜가 YYYY-MM-DD 가 아님: {date}')
+    q = f"SELECT date, summary FROM releases WHERE date = '{date}'"
+    req = urllib.request.Request(f'{DOLT}?q={urllib.parse.quote(q)}', headers={'User-Agent': USER_AGENT})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        j = json.loads(r.read().decode())
+    if j.get('query_execution_status') != 'Success':
+        sys.exit(f"DoltHub: {j.get('query_execution_message')}")
+    rows = j.get('rows') or []
+    if not rows:
+        return None
+    s = rows[0].get('summary')
+    return {'date': date, 'summary': json.loads(s) if isinstance(s, str) else (s or [])}
 
 
 def post(space, key, text):

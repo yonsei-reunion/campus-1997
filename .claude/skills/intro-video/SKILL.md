@@ -61,7 +61,7 @@ description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로
 
 ## 주간 새 소식 영상 (1분 안쪽)
 
-한 주의 새 소식(`releases.json`)을 1분 안쪽으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
+한 주의 새 소식(DoltHub 의 표 `releases`: `node tools/news_db.mjs list 7`, 내용은 `get` 이나 `dump`)을 1분 안쪽으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
 
 - 주마다 고치는 곳: `WEEK`(제목의 날짜, 「이번 주」 대신 정확한 날짜), 장면마다의 자막, `stills(...)` 의 그림 목록. 순서는 `intro_video.py` 의 `CLIPS_WEEK`.
 - 게임을 직접 찍는 장면(말하는 얼굴, 날아 들어가기, 쪽지 붙이기, 계절)과 새 소식의 전 · 후 그림을 두 장의 카드로 보이는 장면(`stills`: 그림 안의 두 칸 `a` · `b` 를 px 로, 뒤에는 그곳 하늘을 흐리게)을 섞는다. 카드 그림은 `web/public/assets/news/` 의 것만.
