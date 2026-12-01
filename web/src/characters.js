@@ -1277,7 +1277,8 @@ function inStep(from, act) {
 // ImageBitmap: a copy on the GPU, not toDataURL's PNG, which waited for the GPU to finish all the page's work, the first
 // scene's 0.1 s, and then encoded); a promise of all. Where the page never rests before the start button (a fast
 // network) its idle moments come after the first scene, so prime(rest) makes the context and the first portrait ahead
-// with a rest between (main.js: on the loading screen; together 0.1 s, that held the first scene's frames).
+// with a rest between (main.js: on the loading screen; together 0.1 s, that held the first scene's frames), and hold()
+// keeps the idle ones out of a stretch of work.
 export function portraits(cast, ids, onOne, w = 150, h = 190) {
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 50 }) : (f) => setTimeout(f, 0);
   let r = null;
@@ -1311,8 +1312,10 @@ export function portraits(cast, ids, onOne, w = 150, h = 190) {
     shots.push(createImageBitmap(r.domElement).then((b) => onOne(id, b), () => {}));
   };
   const left = [...ids];
+  let held = false;
   const all = new Promise((done) => {
     const some = () => {
+      if (held) { idle(some); return; }
       const t0 = performance.now();
       while (left.length && (performance.now() - t0 < 20)) one(left.shift());
       if (left.length) { idle(some); return; }
@@ -1327,6 +1330,9 @@ export function portraits(cast, ids, onOne, w = 150, h = 190) {
     };
     idle(some);
   });
+  // hold(true): none drawn in the page's idle moments until hold(false) (main.js: the loading's last step works in
+  // slices with a frame between, and a portrait whose idle wait ran out came in between two, 50 ms on top of one)
+  all.hold = (on) => { held = on; };
   all.prime = async (rest) => {
     if (!left.length) return;
     if (!r) { context(); await rest(); }

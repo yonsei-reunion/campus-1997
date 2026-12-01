@@ -39,6 +39,7 @@ export class SunShadows {
     const sm = renderer.shadowMap;
     this.drawShadows = sm.render;
     sm.render = (lights, sc, camera) => {
+      if (this.slice && sc === this.slice.holder) { this.slice.draw(); return; }
       if (sc !== scene || !this.pending) return;
       this.pending = null;
       this._frame();
@@ -88,19 +89,74 @@ export class SunShadows {
     this.dirty = true;
   }
 
+  // The static cache drawn ahead for the frustum update() has just placed, a few casters at a time with the browser's
+  // turns between (the loading screen, main.js: the first frame would draw all of it, the shadow-only meshes' buffers
+  // going up to the GPU in it too). Each slice draws inside a render of a stand-in scene that holds only the lights
+  // (the pass needs the renderer's state of a render, and keys its programs with that scene's lights: set up first, as
+  // the frames set up the scene's); the first slice clears the map, the rest draw over it. The first frame then finds
+  // the cache clean and draws only the moving casters. `target`: a small render target for those renders.
+  async prime(camera, target, rest, { budget = 40, step = 64 } = {}) {
+    if (!this.renderer.shadowMap.enabled || !this.pending || !this.dirty) return;
+    const { renderer, scene } = this;
+    const holder = Object.create(scene);
+    const lights = [];
+    scene.traverseVisible((o) => { if (o.isLight) lights.push(o); });
+    holder.children = lights;
+    holder.matrixWorldAutoUpdate = false;
+    renderer.compile(new THREE.Object3D(), camera, holder);
+    scene.updateMatrixWorld();              // (the sun and its target where _place put them)
+    for (const d of this.dyn) for (const m of d.meshes) m.castShadow = false;
+    this.wholeSets?.(true);
+    try {
+      const casters = [];
+      scene.traverseVisible((o) => {
+        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow || !o.layers.test(this.staticCam.layers)) return;
+        const c = Object.create(o);           // (alone: three's pass would go on into its children)
+        c.children = [];
+        casters.push(c);
+      });
+      const part = Object.create(scene);
+      const clear = renderer.clear;
+      let first = true;
+      this.slice = {
+        holder,
+        draw: () => {
+          if (!first) renderer.clear = this.noClear;
+          try {
+            this._draw(this.staticCam, part);
+          } finally {
+            renderer.clear = clear;
+          }
+          first = false;
+        },
+      };
+      let t = performance.now();
+      for (let i = 0; i < casters.length; i += step) {
+        part.children = casters.slice(i, i + step);
+        const prev = renderer.getRenderTarget();
+        renderer.setRenderTarget(target);
+        renderer.render(holder, camera);
+        renderer.setRenderTarget(prev);
+        if (performance.now() - t > budget) { await rest(); t = performance.now(); }
+      }
+    } finally {
+      this.slice = null;
+      this.wholeSets?.(false);
+    }
+    this._cached();
+  }
+
   _frame() {
     if (this.dirty || !this.sun.shadow.map || !this.cache || this.cache.width !== this.sun.shadow.mapSize.x) this._static();
     this._dynamic(this.req.focus);
   }
 
-  _draw(camera) {
+  _draw(camera, sc = this.scene) {
     this.renderer.shadowMap.needsUpdate = true;
-    this.drawShadows([this.sun], this.scene, camera);
+    this.drawShadows([this.sun], sc, camera);
   }
 
   _static() {
-    const { renderer, sun } = this;
-    const sh = sun.shadow, cam = sh.camera;
     for (const d of this.dyn) for (const m of d.meshes) m.castShadow = false;
     this.wholeSets?.(true);               // the cache serves every view: shrubs, props and cars out of sight cast too
     try {
@@ -108,6 +164,13 @@ export class SunShadows {
     } finally {
       this.wholeSets?.(false);
     }
+    this._cached();
+  }
+
+  // the static map drawn: kept in the cache
+  _cached() {
+    const { renderer, sun } = this;
+    const sh = sun.shadow, cam = sh.camera;
     // light space -> shadow map pixels, for the rectangles of the moving casters
     this.toPx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const w = sh.map.width, h = sh.map.height;

@@ -40,7 +40,7 @@ import { Verge } from './verge.js';
 import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
-import { breathe, compileInSlices, compilePasses, drawInSlices, watchContext } from './warmup.js';
+import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -87,9 +87,12 @@ const STEPS = 960;
 // ------------------------------------------------------------------ progress
 // the bar, its percentage and the cards beside it: loading.js. The data files' bytes are counted as they come down.
 const progress = (label, weight) => loading.step(label, weight);
-// ... and a turn for the browser after it (warmup.js breathe): the steps from the trees to the shadows ran as one
-// 0.55 s task on a desktop, several seconds on a slow one, with the bar and the browser stopped
-const stage = (label, weight) => { progress(label, weight); return breathe(); };
+// ... and a turn for the browser after it, a frame drawn in it (warmup.js paintTurn): the steps from the trees to the
+// shadows ran as one 0.55 s task on a desktop, several seconds on a slow one, with the bar and the browser stopped
+const stage = (label, weight) => { progress(label, weight); return paintTurn(); };
+// the 「필름」 step's slices: about SLICE ms of work each, a frame drawn between two (40 ms with a yield between left gaps
+// of 100 – 150 ms; 20 ms with a frame, 50 – 70 ms, the step as long; 10 ms was 0.1 s longer and no smoother)
+const SLICE = 20;
 const json = (u) => fetchCounted(u).then((b) => JSON.parse(new TextDecoder().decode(b)));
 const MODELS = 'assets/models/';
 const CARS = ['sedan', 'sedan2', 'hatch', 'tico', 'taxi', 'van'];
@@ -1753,35 +1756,43 @@ async function main() {
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
   // (what the sun's shadow pass draws: its depth programs as well, warmup.js)
   const casts = renderer.shadowMap.enabled ? (o) => o.castShadow || o.layers.isEnabled(DYNAMIC_LAYER) : null;
+  // (a frame drawn between two slices, warmup.js paintTurn; the title card's portraits wait till the first scene, their
+  // first one drawn below)
+  const rest = paintTurn;
+  heroPics.hold(true);
   if (parallel) {
     renderer.setRenderTarget(warm);
     const compiled = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
     await compiled;
-    if (casts) await compileInSlices(renderer, scene, camera, warm, null, { casts });
+    if (casts) await compileInSlices(renderer, scene, camera, warm, null, { casts, budget: SLICE, rest });
   } else {
     // (the links a few at a time, not all in the first frame: warmup.js; their time out of the first frames' 190)
-    await compileInSlices(renderer, scene, camera, warm, (f) => progress('', 90 * f), { casts });
+    await compileInSlices(renderer, scene, camera, warm, (f) => progress('', 90 * f), { casts, budget: SLICE, rest });
   }
   // the full-screen passes' programs, and the lawn's light measured (grass.js), out of the first frame too
-  await compilePasses(renderer, post.composer.passes, warm);
+  await compilePasses(renderer, post.composer.passes, warm, { budget: SLICE, rest });
   grass.calibrate();
+  await rest();
   // ... and what it sends up to the GPU (the meshes' buffers, the textures they draw with) for the view it will show:
   // a frame without its drawing (the title's view, the trees' and kits' detail for it, the bags), then the scene
-  // drawn a few meshes at a time into the small target
+  // drawn a few meshes at a time into the small target, and the sun's static shadow cache for that view (shadows.js:
+  // the first frame's largest part on a desktop)
   dryRun = true;
   frame();
   dryRun = false;
-  await breathe();
-  await drawInSlices(renderer, scene, camera, warm);
+  await rest();
+  await drawInSlices(renderer, scene, camera, warm, { budget: SLICE, rest });
+  await shadows.prime(camera, warm, rest, { budget: SLICE });
   // (the title card's portraits: their own context and the first one, which the page's first idle moment, right after
   // the first scene, would otherwise bring)
-  await heroPics.prime(breathe);
-  await breathe();
+  await heroPics.prime(rest);
+  await rest();
   progress('첫 장면을 그리는 중…', parallel ? 20 : 5);
   loading.coast(MOBILE ? 6 : 2.5);
   warm.dispose();
   renderer.setAnimationLoop(frame);
+  heroPics.hold(false);
   post.setSize(innerWidth, innerHeight);          // CSS pixels: EffectComposer applies the pixel ratio itself
   // offline trailer recording (used from the browser console / automation): fixed-size frames, stepped by hand
   const record = {

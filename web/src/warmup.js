@@ -11,6 +11,28 @@ export const breathe = () => globalThis.scheduler?.yield ? globalThis.scheduler.
   c.port2.postMessage(0);
 });
 
+// A turn in which the browser also draws a frame: the next animation frame, then a message, so that the page's next
+// slice comes after that frame is painted and not inside it. A yield (breathe) lets other tasks in but does not bring a
+// frame each time: Chrome puts rendering first only after it has waited 100 ms, so the loading screen's slices ran
+// together into gaps of 100 – 150 ms (2026-12-01). A tab in the background draws no frames: a yield there, and when it
+// is hidden while waiting for one.
+export function paintTurn() {
+  if (document.hidden) return breathe();
+  return new Promise((r) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('visibilitychange', go);
+      const c = new MessageChannel();
+      c.port1.onmessage = () => r();
+      c.port2.postMessage(0);
+    };
+    requestAnimationFrame(go);
+    document.addEventListener('visibilitychange', go);
+  });
+}
+
 // The scene's shader programs compiled and linked a few at a time, the browser given a turn between. Without
 // KHR_parallel_shader_compile (Chrome on Linux, some GPUs elsewhere) every link runs on the GPU process's main thread,
 // the one that also draws the browser's own window and its other tabs: the first frame's hundred or so links in one
@@ -20,7 +42,8 @@ export const breathe = () => globalThis.scheduler?.yield ? globalThis.scheduler.
 // rare program it misses (a variant by the object) is linked in the first frame as before. `onSlice(f)`: the share
 // of the meshes done since the last call. `root` is drawn in `scene` (its lights and fog: the programs it will ask for).
 // `casts(o)`: the mesh is drawn into the sun's shadow map as well (its depth program too, depthMaterial below).
-export async function compileInSlices(renderer, root, camera, target, onSlice, { budget = 40, scene = root, casts = null } = {}) {
+// `rest`: the turn between two slices (breathe, or paintTurn on the loading screen).
+export async function compileInSlices(renderer, root, camera, target, onSlice, { budget = 40, scene = root, casts = null, rest = breathe } = {}) {
   const objs = [], seen = new Set();
   root.traverse((o) => {
     if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
@@ -64,7 +87,7 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
     if (performance.now() - t > budget) {
       onSlice?.((i + 1 - done) / objs.length);
       done = i + 1;
-      await breathe();
+      await rest();
       t = performance.now();
     }
   }
@@ -95,7 +118,7 @@ function depthMaterial(o, m, cache) {
 // browser (N8AO's AO alone 50 ms). Their materials are found in the passes' own fields and those of their quads; a
 // quad draws as a scene of its own (no lights, no fog) into a render target. three's OutputPass sets its defines
 // when it draws (from the renderer's tone mapping and colour space): drawn once into the target instead.
-export async function compilePasses(renderer, passes, target, { budget = 40 } = {}) {
+export async function compilePasses(renderer, passes, target, { budget = 40, rest = breathe } = {}) {
   const mats = new Set(), seen = new Set();
   const walk = (v, depth) => {
     if (!v || typeof v !== 'object' || seen.has(v)) return;
@@ -128,7 +151,7 @@ export async function compilePasses(renderer, passes, target, { budget = 40 } = 
     renderer.compile(quad, cam);
     renderer.setRenderTarget(prev);
     for (const p of renderer.info.programs) if (!linked.has(p)) { linked.add(p); p.getUniforms(); }
-    if (performance.now() - t > budget) { await breathe(); t = performance.now(); }
+    if (performance.now() - t > budget) { await rest(); t = performance.now(); }
   }
   quad.geometry.dispose();
 }
@@ -136,9 +159,11 @@ export async function compilePasses(renderer, passes, target, { budget = 40 } = 
 // The scene drawn a few meshes at a time into a small target, the view's culling as the frame's: what the first frame
 // would send up to the GPU as it went (each mesh's buffers, 68 MB in 3,000 calls on a desktop, and the textures it
 // draws with) sent between the browser's turns instead. A stand-in scene holds the lights and one slice of the meshes
-// (three draws a scene's children); the game's sun shadow pass draws only for the scene itself (shadows.js), so it
-// waits for the first frame.
-export async function drawInSlices(renderer, scene, camera, target, { budget = 40, step = 48 } = {}) {
+// (three draws a scene's children). The textures go up one at a time before the draw that needs them: a slice's own
+// three textures took 47 ms (a person's 1280² map and its like, with their mipmaps). `step`: meshes per draw, few
+// enough that one draw stays well inside the budget. The game's sun shadow pass draws only for the scene itself
+// (shadows.js): its static cache is drawn ahead on its own (SunShadows.prime).
+export async function drawInSlices(renderer, scene, camera, target, { budget = 40, step = 16, rest = breathe } = {}) {
   scene.updateMatrixWorld();
   const lights = [], objs = [];
   scene.traverseVisible((o) => {
@@ -147,14 +172,28 @@ export async function drawInSlices(renderer, scene, camera, target, { budget = 4
   });
   const part = Object.create(scene);
   part.matrixWorldAutoUpdate = false;
+  const sent = new Set();
   let t = performance.now();
+  const turn = async () => { if (performance.now() - t > budget) { await rest(); t = performance.now(); } };
   for (let i = 0; i < objs.length; i += step) {
-    part.children = lights.concat(objs.slice(i, i + step));
+    const some = objs.slice(i, i + step);
+    for (const o of some) {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        for (const k in m) {
+          const v = m[k];
+          if (!v?.isTexture || sent.has(v)) continue;
+          sent.add(v);
+          renderer.initTexture(v);         // (nothing to do for one already up)
+          await turn();
+        }
+      }
+    }
+    part.children = lights.concat(some);
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.render(part, camera);
     renderer.setRenderTarget(prev);
-    if (performance.now() - t > budget) { await breathe(); t = performance.now(); }
+    await turn();
   }
 }
 

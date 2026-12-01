@@ -97,7 +97,9 @@ export class UI {
       const w = Math.round((nx1 - nx0) * k), h = Math.round((ny1 - ny0) * k);
       const cv2 = document.createElement('canvas');
       cv2.width = w; cv2.height = h;
-      const g = cv2.getContext('2d');
+      // (read back on the CPU: a GPU canvas's getImageData waits for all the GPU's work, 0.2 – 0.35 s behind the first
+      // scenes' shadow passes, where the drawing itself is a few ms)
+      const g = cv2.getContext('2d', { willReadFrequently: true });
       g.drawImage(north, A[0] * north.width, 0, A[1] * north.width, A[2] * north.height, 0, 0, w, h);
       const im = g.getImageData(0, 0, w, h), d = im.data;
       const put = (i, r, gg, b) => { d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255; };
