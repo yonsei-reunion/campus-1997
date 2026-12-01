@@ -242,7 +242,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 안경: 17명 모두 한 벌(가는 테 형상, 두께 2.4 mm). 쓰는지는 게임이 정함(아래). 같은 안경을 앞에서 본 선 그림을 작은 아틀라스(`people/faces_rims.png`, 512², 같은 4 × 4칸)에 따로 그림
   - 옷: 한 벌이 한 색인 팩의 옷에서 줄무늬 · 깃 · 긴소매 · 치마는 `PEOPLE` 의 `paint` 가 T 자세의 상자로 잘라 다른 재질로 칠함(고증 4.11). 상자에 닿는 면만 자름
   - 티셔츠의 깃: 품을 넓힐 때 목 둘레는 그대로 두고, 팩의 높은 테를 낮춤(`loosen` 의 `COLLAR`)
-  - 신발: 흰 운동화의 옆 줄 · 뒤꿈치 · 끈(`trainers`), 캔버스화의 고무 앞코 · 끈(`canvas`)도 `paint` 로
+  - 신발: 흰 운동화의 옆 줄 · 뒤꿈치 · 끈(`trainers`), 캔버스화의 고무 앞코 · 끈(`canvas`)도 `paint` 로. 통굽 구두는 팩의 굽 높은 부츠에서 목을 자르고 앞코를 낮춤(`platform_shoes`)
   - 재질 이름은 Skin · Hair · Glasses(+ Band · Bridge), 칠한 곳은 Stripe · Stripe2 · Collar · Skirt, 신발은 Bar-feet · Lace-feet · Sole-feet. 모두 `Head` 뼈에 붙어 가방 맞춤 · 팔 IK 는 전과 같음. 턱 아래로 늘어진 긴 머리는 끝으로 갈수록 `Neck` · `Chest` 를 따름(`hair_follow`, 뒤쪽은 목덜미부터): 고개를 저어도 등에 걸친 끝은 그대로
   - 한 명 약 6,500 ~ 7,900 삼각형
 - 몸과 자세(고증 4.13): 팩의 몸을 그대로 쓰되 휴지 자세를 고칩니다(`characters.py` `relax_fingers`). 리그와 17명이 같은 값을 써서 클립이 그대로 맞습니다.

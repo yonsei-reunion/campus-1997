@@ -705,6 +705,7 @@ reference/ 사진 출처
     - 1997.1.25 (…/199701250096325918)
     - 1997.3.1 (…/199703010066016458)
     - 1997.6.23 (…/199706230023574440)
+  - 서울신문 1995.6.28 (https://www.seoul.co.kr/news/1995/06/28/19950628015001) · 1997.2.19 (https://www.seoul.co.kr/news/1997/02/19/19970219027001)
   - 한국경제 1996.5.11 (https://plus.hankyung.com/apps/newsinside.view?aid=1996051100791)
   - 이대학보 2005.5.2 (https://inews.ewha.ac.kr/news/articleView.html?idxno=10628)
   - 연세춘추 2012.2.29 (http://chunchu.yonsei.ac.kr/news/articleView.html?idxno=17404) · 2009.9.20 (…idxno=14226)

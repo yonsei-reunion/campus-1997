@@ -25,14 +25,14 @@ export const PEOPLE = {
   'p07': '교수님',
   'p08': '교직원',
   'p09': '연세 티 · 연청바지',
-  'p10': '분홍 니트',
+  'p10': '분홍 니트 · 통바지',
   'p11': '빨간 니트 · 청치마',
   'p12': '크림색 맨투맨 · 블랙진',
   'p13': '노란 카디건',
   'p14': '교직원',
   'p15': '줄무늬 티 · 청바지',
   'p16': '초록 남방 · 면바지',
-  'p17': '청남방 · 면바지',
+  'p17': '청남방 · 밤색 바지',
 };
 export const STUDENTS = ['p01', 'p02', 'p04', 'p03', 'p05', 'p06',
   'p09', 'p10', 'p11', 'p12', 'p13'];
@@ -889,7 +889,7 @@ const LOOKS = {
   'p07': { Suit: ['#55595f', '#2c3448', '#4a4038', '#3a3f47', '#6b6a5c'], Tie: ['#2f4a7a', '#6e2430', '#3d5a45', '#4a4a50'] },
   'p08': {},
   'p09': { White: ['#f4f1e8', '#f4f1e8', '#f3d9de', '#cfe0ee', '#e9dfa8', '#2f3a55', '#b9c9a8'], Orange: [...JEANS, '#cdb994', '#2a2a2e'] },
-  'p10': { White: ['#e7a7b6', '#f0e6d2', '#a9c3de', '#c7b3dc', '#b5d6c3', '#e8c66a', '#c95a5a'], Orange: ['#cdb994', ...JEANS, '#2a2a2e', '#f0eee8'] },
+  'p10': { White: ['#e7a7b6', '#f0e6d2', '#a9c3de', '#c7b3dc', '#b5d6c3', '#e8c66a', '#c95a5a'], Orange: ['#19191c', '#19191c', '#2b2f3a', '#4a4d52', '#5c4233', JEANS[3], JEANS[1]] },
   'p11': { LimeGreen: ['#a3202c', '#f1ede1', '#f3d9de', '#cfe0ee', '#ecdf9e', '#2a2a2e', '#b9c9a8'] },
   'p12': { LimeGreen: ['#ece4cc', '#ece4cc', '#8d8f92', '#27345a', '#6e2430', '#2f5a45', '#f3d9de', '#a9c6e6'] },
   'p13': { Black: ['#ecdf9e', '#f3d9de', '#6f7f5a', '#8d8f92', '#2f3a55', '#e6dcc6', '#c98a8a'], Orange: [JEANS[1], ...JEANS, '#2b2f3a', '#cdb994'] },
@@ -907,7 +907,7 @@ const LOOKS_MORE = {
   'p12': { Orange: [JEANS[3], ...JEANS, '#f0eee8', '#e3cf7a', '#2a2a2e'] },
 };
 // the bars and the heel tab of a pair of trainers (blender/characters.py trainers()), from a stream of their own
-const TRAINERS = { 'p01': 1, 'p04': 1, 'p09': 1, 'p10': 1, 'p13': 1 };
+const TRAINERS = { 'p01': 1, 'p04': 1, 'p09': 1, 'p13': 1 };
 const BARS = ['#27345a', '#b3262e', '#2f5a45', '#1f1f24', '#8d8f92', '#1d3fa0'];
 // the sides and the back clipped so short that the skin shows (blender/characters.py `fade`, FADE): how much of it in
 // the upper and the lower band
