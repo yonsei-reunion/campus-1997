@@ -214,7 +214,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 ### 사람
 
 - Quaternius 의 CC0 모듈러 캐릭터를 `blender/characters.py` 가 부품을 섞고 1997년 옷차림으로 칠해 17명을 만듭니다(sim-office 의 `tools/office-characters.py` 를 고쳐 씀). 키는 실제 크기(남 1.73 m, 여 1.61 m).
-  - 17명의 GLB 는 Draco 로 압축합니다(`characters.py` 가 내보낸 뒤 `tools/draco_glb.mjs --normal 12`: gzip 한 명 207 → 80 KB, 17명 3.4 → 1.4 MB). GLB 를 직접 해석하는 도구(`nose_profile.py` · `lower_face.py` · `metamoa_character.py`)는 `tools/glb_plain.py` 로 풀어서 읽습니다. 리그(`rig-*.glb`)는 그대로
+  - 17명의 GLB 는 Draco 로 압축합니다(`characters.py` 가 내보낸 뒤 `tools/draco_glb.mjs --normal 12`: gzip 한 명 207 → 80 KB, 17명 3.4 → 1.4 MB). GLB 를 직접 해석하는 도구(`nose_profile.py` · `lower_face.py` · `face_outline.py` · `metamoa_character.py`)는 `tools/glb_plain.py` 로 풀어서 읽습니다. 리그(`rig-*.glb`)는 그대로
 - 애니메이션은 남녀 리그 파일 둘(`rig-umc.glb` · `rig-women.glb`, 각 약 250 KB)에 들어 있습니다. 서기 · 걷기 · 뛰기 · 앉기는 모션 캡처를 리그에 옮긴 것입니다(`blender/mocap.py`, 자료는 `tools/fetch_mocap.py` 가 `assets_src/mocap/` 에 받음).
   - 여자의 ACCAD 테이크는 어깨를 2.6 cm 내려 두고 섬: `level` 로 쇄골의 평균 회전을 빼고 `posture` 로 목을 세움. Quaternius 의 서 있는 클립(팔짱 · 전화 · 남자의 이야기)은 한 발을 앞에 두고 16° 숙인 자세: `upright` · `stride` 로 세우고 발을 모음(고증 4.13)
   - 「둘러보라」는 연기의 테이크는 고개가 어깨 너머까지 돌아감(남 −123° ~ +105°): `CLIPS` 의 `look`(가슴에 대한 목 · 머리 회전을 줄임) · `calm`(그 회전을 눅임) · `turn`(골반이 도는 폭) · `sway` 로 ±30° 안팎까지 줄임(고증 4.13)
@@ -226,7 +226,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 클립을 고치거나 더한 뒤에는 사람 GLB에 리그의 액션을 입혀 디딤 구간의 발 미끄럼 · 발 높이 · 이음매 · 손목이 몸통에 드는 프레임을 재고, 앞 · 옆 연속 프레임을 렌더해 봄
 - 게임 쪽(`characters.js` `locomotion`): 이동 속도에 가장 가까운 걸음 클립을 고르고(속도가 그 클립의 0.78 ~ 1.28배를 벗어날 때만 바꿈) 재생 속도를 맞춰 발이 미끄러지지 않습니다. 걸음끼리 · 뛰기로 넘어갈 때는 걸음의 같은 지점에서 이어 받습니다. 서 있을 때는 `a.stand` 의 클립을 틉니다.
 - 머리와 얼굴은 팩의 것을 그대로 쓰지 않고 `characters.py` 「1997 heads」가 다시 만듭니다.
-  - 얼굴형: 두개골이 온전한 머리 하나(남 Worker, 여 Adventurer)를 한 단계 세분하고 면을 눅임. 코는 짧게(높이 · 콧대 · 콧방울은 사람마다), 긴 턱은 줄이고 볼 ~ 턱을 넓혀 둥글게. 눈 아래 얼굴은 앞뒤로만 7.5 mm(여 9.5 mm) 앞으로 냄(`head_profile`), 코의 옆선(들어간 미간 · 둥근 코끝 · 낮게 올라가는 밑면)은 20대 한국인 계측 값에 맞춤(고증 4.9.3, `tools/nose_profile.py` 로 측정)
+  - 얼굴형: 두개골이 온전한 머리 하나(남 Worker, 여 Adventurer)를 한 단계 세분하고 면을 눅임. 코는 짧게(높이 · 콧대 · 콧방울은 사람마다), 긴 턱은 줄이고 볼 ~ 턱을 넓혀 둥글게. 눈 아래 얼굴은 앞뒤로만 7.5 mm(여 9.5 mm) 앞으로 냄(`head_profile`), 코의 옆선(들어간 미간 · 둥근 코끝 · 낮게 올라가는 밑면)은 20대 한국인 계측 값에 맞춤(고증 4.9.3, `tools/nose_profile.py` 로 측정). 얼굴 옆(코 옆 ~ 귀 앞)은 두 번 더 잘게 나눈 뒤 관자놀이를 들이고 광대를 냄(`head_cheek`: 고증 4.9.10, `tools/face_outline.py` 로 비스듬히 본 윤곽을 측정)
   - 눈 · 눈썹 · 입: 형상이 아니라 선 그림. `blender/faces.py` 가 17명의 얼굴을 아틀라스 한 장(`people/faces.png`, 1280², 5 × 5칸, RGBA 101 KB)에 그림
     - 얼굴 앞면의 면만 자기 칸의 UV, 나머지(몸 · 옷 · 머리카락 · 안경)는 빈 칸. GLB 에는 피부 부품에만 `TEXCOORD_0`(16비트)
     - 그림의 색은 정점 색에 곱하는 값(선은 피부를 어둡게), 알파는 흰자(0 = 흰색). 그래서 군중의 피부색을 바꿔도 선이 따라감

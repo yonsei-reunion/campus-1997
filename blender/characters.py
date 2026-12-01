@@ -161,7 +161,7 @@ PEOPLE = {
                    prints={'body': [dict(name='geuss', of=('LightBrown',), w=.28, z=1.33)]}, cut='wide',
                    fit=dict(start=.19, sleeve=(.008, .014)),
                    neck=.85, shoulders=dict(square=.8, broad=-.004),
-                   face=dict(cheer=.40, eye_smile=0.9, lid='inner', slant=.0, eye=.96, eye_open=.80, jaw=.95, chin=1.05, taper=.06, gonial=.8, chin_out=1.1, chin_wide=-.06, brow=1.35, brow_tilt=-.05,
+                   face=dict(malar=.9, cheer=.40, eye_smile=0.9, lid='inner', slant=.0, eye=.96, eye_open=.80, jaw=.95, chin=1.05, taper=.06, gonial=.8, chin_out=1.1, chin_wide=-.06, brow=1.35, brow_tilt=-.05,
                              arch=.3, brow_len=1.02, brow_taper=1.3, brow_soft=1.6, brow_up=-.0012, smile=.0018, mouth=1.24,
                              lip=1.6, nose=1.04, tip_up=.95, tip_round=.9, bridge=.27, nose_w=.98,
                              aegyo=.7, lip_up=.8, lip_ink=1.7, lip_tint=(.80, .44, .45), bow=1.25, iris_tone=.8)),
@@ -178,7 +178,7 @@ PEOPLE = {
                                      neckline(('LightGreen',))],
                             'feet': canvas('Purple', 'White')},
                      sleeves=dict(r0=.066, r1=.044),
-                     face=dict(cheer=.35, eye_smile=1.0, lid='mono', slant=.10, jaw=1.04, eye=.96, smile=.0016, mouth=.96, glasses=True, brow=1.3, arch=.4,
+                     face=dict(malar=1.1, cheer=.35, eye_smile=1.0, lid='mono', slant=.10, jaw=1.04, eye=.96, smile=.0016, mouth=.96, glasses=True, brow=1.3, arch=.4,
                                brow_len=.86, brow_taper=1.6, nose=.84, nose_curve=.95, tip_up=.9, tip_round=1.3, wing=1.1, bridge=.17, nose_w=1.10)),
     'p03': man('up', 'Casual_Hoodie', 'Casual_2', 'Casual_Hoodie',
                       {'Purple': '#23345e', 'LightBlue': '#a8946a', 'feet:White': '#e8e6e0', 'Skin': SKIN['tan'],
@@ -186,7 +186,7 @@ PEOPLE = {
                       'oversized navy hoodie, wide khaki cargo trousers, canvas shoes; short hair swept up and back, the sides '
                       'and the back run over with clippers (the scalp shows through), tanned',
                       paint={'body': [neckline(('Purple',), drop=.024, ring=.006, lobe=1.5)], 'feet': canvas('Purple', 'White')},
-                      face=dict(cheer=.22, eye_smile=0.7, lid='mono', slant=.14, jaw=.97, chin=0.98, eye=.98, smile=.0027, mouth=1.08, brow=1.5, brow_tilt=.09,
+                      face=dict(malar=1.25, hollow=1.3, cheer=.22, eye_smile=0.7, lid='mono', slant=.14, jaw=.97, chin=0.98, eye=.98, smile=.0027, mouth=1.08, brow=1.5, brow_tilt=.09,
                                 brow_corner=True, brow_peak=.70, brow_drop=1.2, brow_taper=1.3, brow_soft=1.4, nose=1.04, tip_up=.85,
                                 bridge=.28)),
     # 성구 (the maker's request: the look of an actor and singer born in 1978; from two photographs, 2011 and 2014): a
@@ -200,7 +200,7 @@ PEOPLE = {
                      paint={'body': [neckline(('Purple',), drop=.024, ring=.006, lobe=1.5)], 'feet': trainers('umc', 'Red_Dark')}, cut='wide',
                      prints={'body': [dict(name='yonsei', of=('Purple',), w=.27, z=1.36)]},
                      shoulders=dict(broad=.004), fit=dict(start=.16),
-                     face=dict(cheer=.65, eye_smile=1.5, lid='double', slant=.03, jaw=1.0, chin=1.0207, cheek=1.02, gonial=.55, taper=.14, chin_out=1.25, chin_wide=-.05, eye=1.0, eye_open=.76, mouth=1.25, smile=.0040,
+                     face=dict(malar=1.2, hollow=1.2, cheer=.65, eye_smile=1.5, lid='double', slant=.03, jaw=1.0, chin=1.0207, cheek=1.02, gonial=.55, taper=.14, chin_out=1.25, chin_wide=-.05, eye=1.0, eye_open=.76, mouth=1.25, smile=.0040,
                                lip=1.2, brow=1.7, arch=.55, brow_len=1.1, brow_peak=.6, brow_up=-.0022, brow_taper=1.5,
                                brow_soft=1.5, nose=1.18, tip_up=.72, tip_round=1.1, bridge=.35, nose_w=1.06,
                                socket=1.4, stubble=1.8, fold=.8, aegyo=.5, lip_up=.55, lip_ink=1.2, iris_tone=.9)),
@@ -220,19 +220,19 @@ PEOPLE = {
                        'Skin': SKIN['a'], 'Hair': HAIR['black']},
                       'navy blazer, light blue shirt, beige cotton trousers (콤비); 2:8 side parting, the fringe swept across',
                       flip=True, fit=False,          # (the maker's word, 2026-11-26: the blazer as the pack cut it)
-                      face=dict(cheer=.30, eye_smile=0.9, lid='inner', slant=.02, jaw=.95, chin=1.02, brow_tilt=-.05, arch=1.1, smile=.0018, brow=.8, brow_len=1.12, brow_gap=.002, brow_taper=.8,
+                      face=dict(malar=.9, cheer=.30, eye_smile=0.9, lid='inner', slant=.02, jaw=.95, chin=1.02, brow_tilt=-.05, arch=1.1, smile=.0018, brow=.8, brow_len=1.12, brow_gap=.002, brow_taper=.8,
                                 nose=.98, tip_up=1.15, tip_round=.7, wing=.9, bridge=.25, nose_w=.92)),
     'p07': man('thin', 'Suit', 'Suit', 'Suit',
                          {'Suit': '#55595f', 'Tie': '#2f4a7a', 'White': '#eceae4', 'Skin': SKIN['c'], 'Hair': HAIR['grey'],
                           'Brow': '#5a5652'}, 'grey suit, blue tie, thinning grey hair, glasses',
-                         face=dict(cheer=.20, eye_smile=0.8, lid='inner', slant=-.02, jaw=1.05, chin=1.03, eye=.93, brow=1.05, brow_tilt=-.06, smile=.0010, age='old',
+                         face=dict(malar=1.1, hollow=1.6, temple=1.3, cheer=.20, eye_smile=0.8, lid='inner', slant=-.02, jaw=1.05, chin=1.03, eye=.93, brow=1.05, brow_tilt=-.06, smile=.0010, age='old',
                                    glasses=True, brow_drop=1.3, brow_soft=2.4, brow_ink=.9, nose=1.0, tip_up=.8, tip_round=1.2, wing=1.1, bridge=.24, nose_w=1.12,
                                    nose_up=-.0015)),
     'p08': man('crop', 'Worker', 'Suit', 'Worker',
                      {'Worker_Vest': '#3d4f6a', 'Worker_Yellow': '#c9c3b2', 'LightBrown': '#c9c3b2', 'Suit': '#3a3f47',
                       'Skin': SKIN['d'], 'Hair': HAIR['dark']}, 'campus staff: navy vest, grey trousers',
                      paint={'body': [neckline(('LightBrown',), ring=.006)]},
-                     face=dict(cheer=.30, eye_smile=1.0, lid='mono', slant=.06, jaw=1.07, eye=.95, arch=.7, smile=.0012, age='mid', brow=1.4, brow_len=.92,
+                     face=dict(malar=1.15, hollow=1.3, cheer=.30, eye_smile=1.0, lid='mono', slant=.06, jaw=1.07, eye=.95, arch=.7, smile=.0012, age='mid', brow=1.4, brow_len=.92,
                                brow_taper=1.4, nose=.88, nose_curve=.9, tip_up=.95, tip_round=1.5, wing=1.15, bridge=.18, nose_w=1.14)),
     'p09': woman('half', 'Casual', 'Casual', 'Casual',
                        {'White': '#f4f1e8', 'Orange': JEANS['light'], 'Grey': '#e8e6e0', 'feet:Bar': '#b3262e', 'feet:Lace': '#cfccc4',
@@ -241,7 +241,7 @@ PEOPLE = {
                        'black hair, the top half tied back',
                        paint={'body': [neckline(('White',), drop=.030, half=.085, side=.06)], 'feet': trainers('women', 'Grey')}, cut='wide',
                        prints={'body': [dict(name='yonsei_ink', of=('White',), w=.22, z=1.40)]}, 
-                       face=dict(cheer=.50, eye_smile=1.1, lid='inner', slant=.07, eye=1.03, jaw=.99, taper=.18, gonial=.6, smile=.0030, mouth=1.28, lip=1.5, lip_up=.74, lip_ink=1.3, bow=1.2,
+                       face=dict(malar=.95, cheer=.50, eye_smile=1.1, lid='inner', slant=.07, eye=1.03, jaw=.99, taper=.18, gonial=.6, smile=.0030, mouth=1.28, lip=1.5, lip_up=.74, lip_ink=1.3, bow=1.2,
                                  lip_tint=(.86, .38, .34), lash=1.2, aegyo=.8, flush=1.7, brow=.9, arch=1.35, brow_peak=.58, brow_len=1.05, brow_up=-.002, brow_soft=1.3,
                                  nose=.80, nose_curve=.9, tip_up=1.2, tip_round=.95, bridge=.20, nose_w=.96, nose_up=.001)),
     'p10': woman('tuck', 'Casual', 'Casual', 'Punk',
@@ -250,7 +250,7 @@ PEOPLE = {
                         'pink knit, wide black dress trousers (통바지) long over black platform shoes (통굽); short bob, one side '
                         'behind the ear',
                         paint={'body': [neckline(('White',), drop=.030, half=.085, side=.06)]}, cut='tong', platform=True,
-                        bust=1.3, face=dict(cheer=.60, eye_smile=1.3, lid='inner', slant=.03, jaw=1.01, taper=.12, gonial=.7, chin=0.97, brow_tilt=-.04, smile=.0030, mouth=1.18, lip=1.6, lip_up=.72,
+                        bust=1.3, face=dict(malar=.85, malar_full=1.3, hollow=0.0, cheer=.60, eye_smile=1.3, lid='inner', slant=.03, jaw=1.01, taper=.12, gonial=.7, chin=0.97, brow_tilt=-.04, smile=.0030, mouth=1.18, lip=1.6, lip_up=.72,
                                   lip_ink=1.3, bow=1.35, lip_tint=(.84, .34, .42), lash=1.15, aegyo=1.0, flush=2.0, brow=1.25, arch=.4, brow_len=.88, brow_taper=1.5,
                                   nose=.72, nose_curve=.85, tip_up=1.45, tip_round=1.25, bridge=.17, nose_w=1.02, nose_up=.002)),
     # 서연 (the film 건축학개론, 2012: a first-year of the college of music in 1996): a round, soft face, large eyes with
@@ -276,7 +276,7 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
                          skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.95, cheek=.99, chin=.98, taper=.16, gonial=.4, brow=1.3,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.95, cheek=.99, chin=.98, taper=.16, gonial=.4, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.5, brow=1.3,
                                    arch=.25, brow_len=1.0, brow_soft=2.0, brow_up=-.0018, smile=.0026, mouth=1.32, mouth_line=1.3, lip=1.75,
                                    lip_up=.80, lip_ink=1.35, nose=.86, tip_up=.85, tip_round=.8, wing=.9, bridge=.23, nose_w=.90, nose_up=.0,
                                    crease=.62, aegyo=1.0, bow=1.35, flush=1.2, lip_tint=(.80, .34, .38), iris_tone=.7)),
@@ -296,7 +296,7 @@ PEOPLE = {
                                               neckline(('LimeGreen',), to='Rib', drop=.036, half=.085, side=.06),
                                               neckline(('Rib',), drop=.020, half=.068, side=.06)]},
                               roomy=1.16, cut='wide',
-                              face=dict(cheer=.40, eye_smile=1.0, lid='double', slant=.10, eye=.99, jaw=.96, taper=.22, gonial=.5, chin=0.99, smile=.0024, mouth=1.34, lip=1.5, lip_up=.78, lip_ink=1.35,
+                              face=dict(malar=1.15, hollow=1.3, cheer=.40, eye_smile=1.0, lid='double', slant=.10, eye=.99, jaw=.96, taper=.22, gonial=.5, chin=0.99, smile=.0024, mouth=1.34, lip=1.5, lip_up=.78, lip_ink=1.35,
                                         bow=1.25, lip_tint=(.58, .23, .25), lash=1.35, aegyo=.4, crease=.8, flush=1.3, brow=.85, arch=1.6, brow_tilt=.05, brow_up=-.0015, brow_corner=True,
                                         brow_peak=.68, brow_drop=1.0, brow_soft=1.3, nose=.84, tip_round=.9, bridge=.22, nose_w=.95)),
     'p13': woman('pixie', 'Suit', 'Casual', 'Casual',
@@ -311,7 +311,7 @@ PEOPLE = {
     'p14': woman('perm', 'Suit', 'Suit', 'Suit',
                          {'Black': '#2f3644', 'White': '#eef0f2', 'feet:Black': '#1c1c1f', 'Skin': SKIN['b'], 'Hair': HAIR['dark']},
                          'office staff: navy suit, black shoes, short permed hair',
-                         paint={'body': [neckline(('White',), drop=.045, half=.058, side=.07)]}, face=dict(cheer=.35, eye_smile=1.0, lid='inner', slant=.0, jaw=1.06, chin=1.03, eye=.95, brow_tilt=-.03, smile=.0014, age='mid',
+                         paint={'body': [neckline(('White',), drop=.045, half=.058, side=.07)]}, face=dict(malar=1.05, hollow=1.3, cheer=.35, eye_smile=1.0, lid='inner', slant=.0, jaw=1.06, chin=1.03, eye=.95, brow_tilt=-.03, smile=.0014, age='mid',
                                                                                  brow=.9, arch=1.25, brow_len=.96, brow_soft=1.4, nose=.84, tip_up=.85, tip_round=1.1, bridge=.21, nose_w=1.10)),
     # (added last: the faces' cells go by this order)
     'p15': woman('pony', 'Formal', 'Casual', 'Casual',
@@ -329,7 +329,7 @@ PEOPLE = {
                                             for x in (.193, .249, .305, .361, .417, .473, .529)],
                                           neckline(('LimeGreen',), drop=.030, half=.085, side=.06)],
                                  'feet': trainers('women', 'Grey')},
-                          face=dict(cheer=.55, eye_smile=1.2, lid='inner', slant=.06, eye=1.04, jaw=.98, cheek=1.02, taper=.18, gonial=.55, chin=0.98, smile=.0030, mouth=1.30, lip=1.45, lip_up=.70,
+                          face=dict(malar=1.05, cheer=.55, eye_smile=1.2, lid='inner', slant=.06, eye=1.04, jaw=.98, cheek=1.02, taper=.18, gonial=.55, chin=0.98, smile=.0030, mouth=1.30, lip=1.45, lip_up=.70,
                                     lip_ink=1.3, bow=1.15, lip_tint=(.90, .40, .28), lash=1.2, aegyo=.9, flush=1.9, brow=1.0, arch=.9, brow_len=1.0,
                                     brow_soft=1.5, nose=.80, tip_up=1.38, tip_round=.7, bridge=.20, nose_w=1.0, nose_up=.001)),
     'p16': man('curtain', 'Adventurer', 'Casual_2', 'Casual_2',
@@ -346,7 +346,7 @@ PEOPLE = {
                          'denim shirt (청남방) worn open over a white tee, straight chestnut-brown trousers, burgundy loafers; hair '
                          'to the shoulders with a straight fringe',
                          paint={'body': [neckline(('White',), drop=.045, half=.058, side=.07)]}, cut='straight',
-                         bust=1.3, face=dict(cheer=.40, eye_smile=0.9, lid='double', slant=.06, eye=1.06, jaw=.97, taper=.20, gonial=.5, chin=0.99, smile=.0026, mouth=1.24, lip=1.65, lip_up=.80,
+                         bust=1.3, face=dict(malar=1.1, cheer=.40, eye_smile=0.9, lid='double', slant=.06, eye=1.06, jaw=.97, taper=.20, gonial=.5, chin=0.99, smile=.0026, mouth=1.24, lip=1.65, lip_up=.80,
                                    lip_ink=1.3, bow=1.3, lip_tint=(.76, .32, .36), lash=1.3, aegyo=.8, crease=.75, flush=1.6, brow=.9, arch=1.1, brow_len=1.0,
                                    brow_soft=1.6, nose=.78, nose_curve=.88, tip_up=1.12, tip_round=1.05, bridge=.19, nose_w=.98, nose_up=.001)),
 }
@@ -2150,6 +2150,24 @@ LIP_SIDE = (0.012, 0.046)
 # (`under`).  A face's own `gonial` and `chin_out` scale `wide` and `chin`, its `chin_wide` is added to `square`.
 JAW = {'umc': dict(rise=0.024, back=0.004, ramus=72, wide=0.085, chin=0.005, square=0.10, under=0.005),
        'women': dict(rise=0.022, back=0.004, ramus=72, wide=0.06, chin=0.0095, square=0.0, under=0.004)}
+# The cheekbones (reference/고증 4.9.10).  The packs' head is a doll's: widest at the temples, and from there the
+# face narrows evenly down to the jaw, in faces 17 mm across.  Turned half way to the side, the far cheek's outline was
+# one straight line from the brow to the jaw.  On a grown face the outline comes in beside the eye (the temple, over
+# the cheekbone's arch), stands out again under it (the cheekbone: most about 2 cm under the eye line) and falls in
+# toward the mouth's corner.  head_cheek: the side of the face from beside the nose back to the ears' front is cut
+# finer (`cuts`), then moved straight away from an upright axis through the ears' front edge (`a`: degrees round it,
+# 0 the front, 90 the ear; nothing moves at the ear: it stands where it stood), each by its place:
+#   out     the cheekbone: most `at` under the eye line, dying away over `up` above and `down` below (bells)
+#   temple  the hollow beside the eye: most `t_at` over the eye line, over `t_down` below and `t_up` above
+#   under   the cheek under the bone, at the height of the mouth's corner (`u_at` under the nose's foot, over `u_h`)
+# A face's own `malar`, `temple` and `hollow` scale the three; `malar_dz` moves the cheekbone up or down, `malar_full`
+# scales `down` (full cheeks: the round carries on down toward the jaw).
+CHEEK = {'umc': dict(out=0.0042, at=0.020, up=0.014, down=0.024, a=(26, 46, 60, 78),
+                     temple=0.0036, t_at=0.007, t_down=0.012, t_up=0.030, t_a=(38, 56, 72, 86),
+                     under=0.0018, u_at=0.022, u_h=0.017, u_a=(30, 50, 64, 80), cuts=1, top=0.034),
+         'women': dict(out=0.0048, at=0.022, up=0.015, down=0.028, a=(26, 46, 60, 78),
+                       temple=0.0036, t_at=0.007, t_down=0.012, t_up=0.030, t_a=(38, 56, 72, 86),
+                       under=0.0007, u_at=0.022, u_h=0.017, u_a=(30, 50, 64, 80), cuts=1, top=0.034)}
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2583,6 +2601,60 @@ def head_jaw(ob, L, face, rig):
         z += (J['under'] * _smooth(yc + 0.006, yc + 0.020, y) * (1 - _smooth(yc + 0.032, yc + 0.050, y)) * (1 - _smooth(0.020, 0.045, ax))
               * (1 - _smooth(-0.004, 0.004, t)) * _smooth(zc - 0.035, zc - 0.018, z))
         v.co = inv @ Vector((x, y, z))
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def head_cheek(ob, L, face, rig):
+    """The cheekbones, the temples' hollow and the cheeks under the bone (see CHEEK): the side of the face cut finer,
+    then every point of the head's front half moved by its place, straight out from or in to an upright axis through
+    the ears' front edge."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    K = CHEEK[rig]
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    ez, nb = eye_line(L, face), L['nose'][0].z
+    yc = sum(b[0].y for b in L['ears']) / len(L['ears'])
+    cos = [mw @ v.co for v in bm.verts]
+    zc = _chin_foot(BVHTree.FromPolygons(cos, [[v.index for v in f.verts] for f in bm.faces]), nb)
+
+    def place(p):
+        return math.degrees(math.atan2(abs(p.x), yc - p.y)), p.z - ez
+    # finer faces from beside the nose to the ears' front, from over the brows to under the mouth's corner
+    skull = max(head_islands(bm), key=len)
+    skin = [i for i, m in enumerate(ob.data.materials) if m and m.name.split('.')[0] == 'Skin']
+    edges = set()
+    for f in skull:
+        a, h = place(mw @ f.calc_center_median())
+        if f.material_index in skin and 14 < a < 90 and zc - 0.012 - ez < h < K['top']:
+            edges |= set(f.edges)
+    bm.normal_update()
+    bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=K['cuts'], smooth=0.6, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    out, temple, under = K['out'] * face.get('malar', 1.0), K['temple'] * face.get('temple', 1.0), K['under'] * face.get('hollow', 1.0)
+    at = -K['at'] + face.get('malar_dz', 0.0)
+    down = K['down'] * face.get('malar_full', 1.0)
+    hu = nb - ez - K['u_at']
+
+    def band(q, a):
+        return _smooth(q[0], q[1], a) * (1 - _smooth(q[2], q[3], a))
+
+    def bell(h, mid, below, above):
+        return math.exp(-((h - mid) / (above if h > mid else below)) ** 2)
+    for v in bm.verts:
+        p = mw @ v.co
+        if p.y >= yc:
+            continue
+        a, h = place(p)
+        d = (out * band(K['a'], a) * bell(h, at, down, K['up'])
+             - temple * band(K['t_a'], a) * bell(h, K['t_at'], K['t_down'], K['t_up'])
+             - under * band(K['u_a'], a) * bell(h, hu, K['u_h'], K['u_h']))
+        if d:
+            r = math.hypot(p.x, p.y - yc)
+            v.co = inv @ Vector((p.x * (1 + d / r), yc + (p.y - yc) * (1 + d / r), p.z))
     bm.to_mesh(ob.data)
     bm.free()
 
@@ -3382,6 +3454,7 @@ def head_1997(pid, head, body, arm, spec):
     head_soften(head, L)
     head_profile(head, L, face, rig)
     head_jaw(head, L, face, rig)
+    head_cheek(head, L, face, rig)
     sunk = head_face(head, L, face, rig)
     head_nose(head, L, face, rig)
     surf = HeadSurface(head, body, L)

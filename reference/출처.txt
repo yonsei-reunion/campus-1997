@@ -877,6 +877,8 @@ reference/ 사진 출처
   - 승민: https://commons.wikimedia.org/?curid=138297995 · https://commons.wikimedia.org/?curid=181237506 (2025)
   - 서연: https://commons.wikimedia.org/?curid=158091279 (2024) · https://commons.wikimedia.org/?curid=182862147 (2024)
   - 서연의 머리 · 코 · 입술(같은 날): 같은 영화의 장면 한 장(만든 이가 줌)
+- 서연의 광대와 비스듬히 본 얼굴의 윤곽(2026-12-02, 사진은 저장하지 않고 보며 잼, reference/고증/4.9.10_광대와_비스듬히_본_얼굴의_윤곽.md 「기준」): 위키미디어 공용의 사진 넉 장
+  - https://commons.wikimedia.org/?curid=45474546 (2015) · https://commons.wikimedia.org/?curid=75549952 (2016) · https://commons.wikimedia.org/?curid=75549716 (2017) · https://commons.wikimedia.org/?curid=61173973 (2017)
 - 신촌 로터리의 1997년 모습(저장소에 넣지 않고 보며 잼): 국토정보맵 항공사진 서울특별시청 1997년 1차(1997-07-28) 27/18 · 27/19(미리보기 · 원본 스캔)와 1998년 2차(1998-10-08) 26/17(미리보기)
   - 1997년 여섯 장의 카메라에 이음점으로 맞춤(섬의 자리 · 유턴 고리 · 건널목 · 모퉁이 건물의 지붕 높이)
   - 파일은 reference/고증/1.5_저장소_밖_자료.md, 잰 것은 reference/고증/4.10.4_1997년_7월_항공사진.md
