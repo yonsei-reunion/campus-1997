@@ -681,7 +681,7 @@ def forms(rig, face, X, Z):
             * _smooth(1.0, 0.7, np.abs(T))
     # the mouth
     tx, cz, ue, le, (mw, lip, hu, zcorner) = lip_edges(rig, face, X)
-    nz = f['nose_dz']
+    nz = f['nose_dz'] + face.get('nose_foot', 0.0)
     ax = np.abs(tx)
     ztop = nz - FORMS_NOSE
     s = np.clip((ztop - Z) / np.maximum(ztop - ue, 1e-6), 0.0, 1.0)
@@ -734,7 +734,7 @@ def sheets(rig, face, floor=None):
     xs = [mw * t for t in MOUTH_COLS] + [mw + d for d in MOUTH_OUT]
     xs = [-x for x in reversed(xs[1:])] + xs
     _, cz, ue, le, (_, lip, _, _) = lip_edges(rig, face, np.array(xs))
-    zt, zb = f['nose_dz'] - FORMS_NOSE, f['mouth_dz'] - lip - FORMS[rig]['chin']
+    zt, zb = f['nose_dz'] + face.get('nose_foot', 0.0) - FORMS_NOSE, f['mouth_dz'] - lip - FORMS[rig]['chin']
     cols = [(x, float(c), float(max(u, c + 0.0008)), float(min(l, c - 0.0008)), max(zb, floor(x)) if floor else zb)
             for x, c, u, l in zip(xs, cz, ue, le)]
     if any(l - e < 0.003 for _, _, _, l, e in cols):
@@ -790,7 +790,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     def hair(pts, half, soft=1.0):
         return cv.stroke(pts, half, soft=soft, window=True)
 
-    nz = f['nose_dz']
+    nz = f['nose_dz'] + face.get('nose_foot', 0.0)
     for sx in (1, -1):
         ex, hw, top, bot = eye_curves(f, face, sx)
         slant = face.get('slant', f['slant'])

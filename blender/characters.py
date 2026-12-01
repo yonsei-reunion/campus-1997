@@ -161,7 +161,7 @@ PEOPLE = {
                    prints={'body': [dict(name='geuss', of=('LightBrown',), w=.28, z=1.33)]}, cut='wide',
                    fit=dict(start=.19, sleeve=(.008, .014)),
                    neck=.85, shoulders=dict(square=.8, broad=-.004),
-                   face=dict(malar=.9, hollow=.6, plump=.5, apple=.5, cheer=.40, eye_smile=0.9, lid='inner', slant=.0, eye=.96, eye_open=.80, jaw=.95, chin=1.05, taper=.06, gonial=.8, chin_out=1.1, chin_wide=-.06, brow=1.35, brow_tilt=-.05,
+                   face=dict(malar=.9, hollow=.6, plump=.25, apple=.5, cheer=.40, eye_smile=0.9, lid='inner', slant=.0, eye=.96, eye_open=.80, jaw=.95, chin=1.05, taper=.10, gonial=.8, chin_out=1.1, chin_wide=-.06, brow=1.35, brow_tilt=-.05,
                              arch=.3, brow_len=1.02, brow_taper=1.3, brow_soft=1.6, brow_up=-.0012, smile=.0018, mouth=1.24,
                              lip=1.6, nose=1.04, tip_up=.95, tip_round=.9, bridge=.27, nose_w=.98,
                              aegyo=.7, lip_up=.8, lip_ink=1.7, lip_tint=(.80, .44, .45), bow=1.25, iris_tone=.8)),
@@ -276,9 +276,9 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
                          skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=1.0, cheek=.99, chin=.98, taper=.06, gonial=.4, chin_wide=.08, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=1.0, cheek=.99, chin=1.08, taper=.06, gonial=.4, chin_wide=.08, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
                                    arch=.25, brow_len=1.0, brow_soft=2.0, brow_up=-.0018, smile=.0026, mouth=1.32, mouth_line=1.3, lip=1.75,
-                                   lip_up=.80, lip_ink=1.35, nose=.86, tip_up=.85, tip_round=.8, wing=.9, bridge=.23, nose_w=.90, nose_up=.0,
+                                   lip_up=.80, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=.8, wing=.9, bridge=.23, nose_w=.90, nose_up=.0018, nose_foot=.0045,
                                    crease=.62, aegyo=1.0, bow=1.35, flush=1.2, lip_tint=(.80, .34, .38), iris_tone=.7)),
     'p12': woman('shoulder', 'Formal', 'Casual', 'Casual',
                               {'LimeGreen': '#ece4cc', 'Rib': '#dcd2b4', 'Orange': JEANS['black'], 'Grey': '#1f1f24', 'Skin': SKIN['b'],
@@ -2110,7 +2110,8 @@ HAIR_AZ = [0, 6, 12, 18, 24, 30, 36, 42, 46, 50, 54, 58, 62, 66, 70, 74, 78, 82,
 # (how much of that is left between the eyes), nose_curve (the bridge between them: 1 straight, less: a scooped one
 # with the tip standing out, and only a little; never more: a bridge that is high half way down made the nose a lump), tip_up (how
 # steeply the underside rises from the lip to the tip, about NOSE_TILT: more is a turned-up tip that shows its
-# underside, less a drooping one), nose_up (the tip higher still, m), tip_round (how blunt the tip is, the radius
+# underside, less a drooping one), nose_up (the tip higher still, m), nose_foot (the nose's foot higher, m: a
+# shorter nose; the mouth's sheet and the shade under the nose follow, faces.py), tip_round (how blunt the tip is, the radius
 # of its round: more is a round one, less a fine one).  From the front: nose_w (the wings' width, a scale), wing (how full they are)
 NOSE = dict(nose=0.92, bridge=0.21, nose_curve=1.0, tip_up=1.0, tip_round=1.0, wing=1.0)
 # The line of a Korean nose from the side, as measured on a thousand people in their twenties (Bae et al. 2009:
@@ -2891,10 +2892,11 @@ def head_nose(ob, L, face, rig):
     """The nose (see NOSE): a sheet of heights off the face, let into the skin (sheet_in), so the nose is shaded with
     the face and nothing shows where it begins."""
     mw = ob.matrix_world
-    made, fy, bm = sheet_in(ob, lambda fy: nose_shape(fy, eye_line(L, face), L['nose'][0].z, face, rig), 'nose')
+    # (a face's own `nose_foot`: the nose ends so much higher than the pack's did, a shorter nose over a longer lip)
+    ez, nb = eye_line(L, face), L['nose'][0].z + face.get('nose_foot', 0.0)
+    made, fy, bm = sheet_in(ob, lambda fy: nose_shape(fy, ez, nb, face, rig), 'nose')
     # every face of it looks away from the inside of the head (a point behind the bridge; the underside is nearly
     # level and a nostril's front wall looks back and down, so `forward` is no test)
-    ez, nb = eye_line(L, face), L['nose'][0].z
     core = Vector((0, fy(0, ez) + 0.03, (ez + nb) / 2))
     for f in made:
         if (mw.to_3x3() @ f.normal).dot(mw @ f.calc_center_median() - core) < 0:
