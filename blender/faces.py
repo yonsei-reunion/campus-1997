@@ -336,7 +336,7 @@ def draw_face(rig, face, skin, brow):
             d = np.hypot((cv.X - sx * 0.043) / 0.017, (cv.Z - (f['nose_dz'] + 0.012)) / 0.011)
             cv.ink(_smooth(1.0, 0.25, d), tint, strength)
     if age:                                                 # the lines from the nose to the corners of the mouth
-        nz = f['nose_dz']
+        nz = f['nose_dz'] + face.get('nose_foot', 0.0)
         for sx in (1, -1):
             ts = np.linspace(0.0, 1.0 if age == 'old' else 0.6, 16)
             fold = [(sx * (0.0185 + 0.0125 * t ** 0.8 + 0.002 * np.sin(np.pi * t)), nz + 0.008 + (mz + 0.004 - nz - 0.008) * t)
