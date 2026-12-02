@@ -997,10 +997,12 @@ async function main() {
     if (inMenu) { if (pickEl.parentElement.id !== 'mpanel-hero') $('#mpanel-hero').append(heroLabel, pickEl); }
     else if (pickEl.parentElement.id === 'mpanel-hero') { $('#quick-go-row').before(heroLabel, pickEl); pickEl.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
   };
-  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 조작법): one panel at a time, the last one picked again next time
-  // (a mini game on: its tab, for the way out of it); arrow keys between the tabs
+  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 조작법): one panel at a time, 계절 · 화면 first, then the last one
+  // picked (kept in localStorage; a mini game on: its tab, for the way out of it); arrow keys between the tabs
   const menuTabs = [...document.querySelectorAll('.menu-tabs [role=tab]')];
-  let menuLast = 'games';
+  const menuKeys = menuTabs.map((t) => t.id.slice(5));
+  let menuLast = menuKeys.includes(safeGet('y97-menu-tab')) ? safeGet('y97-menu-tab') : 'view';
+  const menuPick = (key) => { menuLast = key; safeSet('y97-menu-tab', key); };
   const menuTab = (key = null, focus = false) => {
     key ||= menuLast;
     for (const t of menuTabs) {
@@ -1013,13 +1015,13 @@ async function main() {
   };
   for (const t of menuTabs) {
     const key = t.id.slice(5);
-    t.addEventListener('click', (e) => { e.stopPropagation(); menuLast = key; menuTab(key); });
+    t.addEventListener('click', (e) => { e.stopPropagation(); menuPick(key); menuTab(key); });
     t.addEventListener('keydown', (e) => {
       const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!d) return;
       e.preventDefault();
       const next = menuTabs[(menuTabs.indexOf(t) + d + menuTabs.length) % menuTabs.length].id.slice(5);
-      menuLast = next;
+      menuPick(next);
       menuTab(next, true);
     });
   }
