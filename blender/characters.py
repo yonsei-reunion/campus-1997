@@ -2178,6 +2178,25 @@ CHEEK = {'umc': dict(out=0.0042, at=0.020, up=0.014, down=0.024, a=(26, 46, 60, 
                        under=0.0007, u_at=0.022, u_h=0.017, u_a=(30, 50, 64, 80),
                        plump=0.0040, p_at=0.016, p_up=0.026, p_down=0.020, p_a=(28, 50, 76, 90),
                      apple=0.0025, q_at=0.027, q_h=0.016, q_a=(12, 26, 44, 60), cuts=1, top=0.034)}
+# The jaw's line seen from the side (reference/고증 4.9.11).  From the chin back to the corner under the ear the packs'
+# skin is in faces up to 15 mm across, long and thin toward the ear, and head_jaw and head_cheek move their points
+# each by its own place: the edge between the lit cheek and the shade under the jaw ran through them as a line with
+# lumps and steps.  And the women's chin ended in a corner: its front and its underside met within 4 mm (the men's
+# over twice that).
+#   head_jawline (before the eyes' and the mouth's sheets are let in)
+#   - the skin within `over` above and `under` below the jaw's edge (head_jaw's line seen from the side; `back`
+#     behind the corner) is cut until no edge is longer than `cut`,
+#   - then eased `turns` times without shrinking (a step toward the neighbours' mean, `lam`, then one away from it,
+#     `mu`: what is a few faces across goes, the jaw's own round stays); all of it on the line, none of it from
+#     `ease` before the band's border.
+#   head_chin (after the sheets: the mouth's lower rim lies near the chin's corner and is eased with it)
+#   - the chin's foot is rounded: `round` steps toward the neighbours' mean alone, within `foot`[0] of the line, all
+#     of it within `foot`[1] of the middle and none from `foot`[2], nothing `foot`[3] behind where the edge sets out,
+#   - and the chin is brought forward again by as much as that drew its foremost point in.
+# Only the women's for now (None: the head is left as it is).
+JAWLINE = {'umc': None,
+           'women': dict(over=0.024, under=0.028, back=0.028, ease=0.011, cut=0.0085, turns=12, lam=0.55, mu=-0.58,
+                         foot=(0.014, 0.024, 0.042, 0.012), round=10)}
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2669,6 +2688,117 @@ def head_cheek(ob, L, face, rig):
         if d:
             r = math.hypot(p.x, p.y - yc)
             v.co = inv @ Vector((p.x * (1 + d / r), yc + (p.y - yc) * (1 + d / r), p.z))
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def _jaw_edge(bm, mw, L, rig):
+    """head_jaw's line of the jaw's lower edge on the mesh as it is now: (edge(y), its points [(y, z), ...] 2 mm
+    apart from before the chin back to the corner and up to the ear, the chin's foot zc, the upper lip y0, where the
+    edge sets out yc, the corner yg)."""
+    from mathutils.bvhtree import BVHTree
+    J = JAW[rig]
+    cos = [mw @ v.co for v in bm.verts]
+    tree = BVHTree.FromPolygons(cos, [[v.index for v in f.verts] for f in bm.faces])
+    nb = L['nose'][0].z
+    zc = _chin_foot(tree, nb)
+    y0 = tree.ray_cast(Vector((0, -0.6, nb - 0.012)), Vector((0, 1, 0)))[0].y          # (the upper lip)
+    yc = y0 + 0.014
+    yg, zg = sum(b[0].y for b in L['ears']) / len(L['ears']) + J['back'], zc + J['rise']
+    up = math.tan(math.radians(J['ramus']))
+
+    def edge(y):
+        return zc + J['rise'] * max(0.0, (y - yc) / (yg - yc)) ** 1.15 if y <= yg else zg + (y - yg) * up
+    line = [(y0 - 0.02 + 0.002 * i, zc) for i in range(int((yc - y0 + 0.02) / 0.002))]
+    line += [(yc + (yg - yc) * i / 40, edge(yc + (yg - yc) * i / 40)) for i in range(41)]
+    line += [(yg + 0.002 * i / up, zg + 0.002 * i) for i in range(1, 20)]
+    return edge, line, zc, y0, yc, yg
+
+
+def head_jawline(ob, L, face, rig):
+    """The jaw's line seen from the side (see JAWLINE): the skin along the jaw's edge cut finer and eased."""
+    S = JAWLINE[rig]
+    if not S:
+        return
+    import bmesh
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    edge, line, zc, y0, yc, yg = _jaw_edge(bm, mw, L, rig)
+
+    def weight(p):
+        d = min(math.hypot(p.y - y, p.z - z) for y, z in line)
+        reach = S['over'] if p.z >= edge(p.y) else S['under']
+        return (1 - _smooth(reach - S['ease'], reach, d)) * (1 - _smooth(yg + S['back'] - S['ease'], yg + S['back'], p.y))
+    skull = max(head_islands(bm), key=len)
+    edges = set()
+    for f in skull:
+        if max(weight(mw @ v.co) for v in f.verts) > 0.02:
+            edges |= {e for e in f.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > S['cut']}
+    bm.normal_update()
+    bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.6, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.verts.ensure_lookup_table()
+    skull = max(head_islands(bm), key=len)
+    vs = sorted({v for f in skull for v in f.verts}, key=lambda v: v.index)
+    P = {v: mw @ v.co for v in vs}
+    W = {v: weight(P[v]) for v in vs}
+    live = [v for v in vs if W[v] > 0 and not v.is_boundary]
+    ring = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in P] for v in live}
+    for _ in range(S['turns']):
+        for k in (S['lam'], S['mu']):
+            new = {}
+            for v in live:
+                m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
+                new[v] = P[v] + (m - P[v]) * (k * W[v])
+            P.update(new)
+    for v in live:
+        v.co = inv @ P[v]
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def head_chin(ob, L, face, rig):
+    """The chin's foot, the corner between the chin's front and its underside, a round (see JAWLINE `foot`, `round`).
+    After the mouth's sheet is let in: its lower rim lies near that corner, so the rim and the triangles that fill
+    the ring round it are eased with it."""
+    S = JAWLINE[rig]
+    if not S:
+        return
+    import bmesh
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    edge, line, zc, y0, yc, yg = _jaw_edge(bm, mw, L, rig)
+    reach, x0, x1, behind = S['foot']
+    skull = max(head_islands(bm), key=len)
+    vs = sorted({v for f in skull for v in f.verts}, key=lambda v: v.index)
+    P = {v: mw @ v.co for v in vs}
+    R = {v: (1 - _smooth(0.4 * reach, reach, min(math.hypot(P[v].y - y, P[v].z - z) for y, z in line)))
+         * (1 - _smooth(x0, x1, abs(P[v].x))) * (1 - _smooth(yc, yc + behind, P[v].y)) for v in vs}
+    live = [v for v in vs if R[v] > 0 and not v.is_boundary]
+    ring = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in P] for v in live}
+    tip = [v for v in live if abs(P[v].x) < 0.008]          # (the middle of what is rounded)
+    y_was = min(P[v].y for v in tip)
+    for _ in range(S['round']):
+        new = {}
+        for v in live:
+            m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
+            new[v] = P[v] + (m - P[v]) * (S['lam'] * R[v])
+        P.update(new)
+    # (rounding draws the chin in: it is brought forward again so that its foremost point stands where it stood; the
+    # round as one piece, its front and its underside alike, dying away up to the lip's hollow, back under the jaw
+    # and to the sides as head_jaw's chin does)
+    back = min(P[v].y for v in tip) - y_was
+    for v in vs:
+        q = P[v]
+        g = (_smooth(zc - 0.030, zc - 0.012, q.z) * (1 - _smooth(zc + 0.010, zc + 0.022, q.z))
+             * (1 - _smooth(y0 + 0.020, y0 + 0.045, q.y)) * (1 - _smooth(0.016, 0.040, abs(q.x))))
+        if g > 0 or v in ring:
+            q.y -= back * g
+            v.co = inv @ q
     bm.to_mesh(ob.data)
     bm.free()
 
@@ -3470,7 +3600,9 @@ def head_1997(pid, head, body, arm, spec):
     head_profile(head, L, face, rig)
     head_jaw(head, L, face, rig)
     head_cheek(head, L, face, rig)
+    head_jawline(head, L, face, rig)
     sunk = head_face(head, L, face, rig)
+    head_chin(head, L, face, rig)
     head_nose(head, L, face, rig)
     surf = HeadSurface(head, body, L)
     if spec.get('bridge'):
