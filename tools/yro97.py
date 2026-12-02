@@ -53,10 +53,13 @@ ROWS = {
         # white on a dark green band under its top windows; a house of small white tiles on 명물길's corner, the
         # blue board 「김안과의원 콘택트렌즈」 under its parapet and, in 1995.10, 동화은행's banner of its opening
         # on 9月 25日 along the parapet.  Their ground floors are behind the trees: the maps' shops of 1990 · 1993 kept)
+        # (the 1600 px copies, 2026-12-02: under the corner house's blue board a white one 「부성한의원」, its white
+        # upright down the 명물길 corner in 52009; the green band of the disc house reads 「boccone」 · 「pizza &
+        # cappuccino」 (LANE97 boards); 동화은행's board on the parapet (1995.10 - 1996.6) is gone in 52173 of 1996.8)
         (-681.2, -695.0, 4, 4, 12.0, [('웬디스버거', 1)]),
         # the street at y -700 to 명물길
         (-703.5, -715.0, 4, 1, 12.0, [('레벤호프', 1), ('M 비디오 감상실', 4)]),
-        (-715.1, -729.0, 3, 4, 10.0, [('아트박스', 1), ('동화은행', 1), ('김안과의원', 3)]),
+        (-715.1, -729.0, 3, 4, 10.0, [('아트박스', 1), ('동화은행', 1), ('부성한의원', 2), ('김안과의원', 3)]),
         # 명물길 to 연세로4길
         (-755.5, -761.0, 4, 4, 11.0, [('비잔틴', 1)]),
         (-761.1, -770.6, 5, 4, 12.0, [('태림레코드', 1)]),       # (52006 · 52106: its south face of white tile)
@@ -321,7 +324,11 @@ LANE97 = dict(
     # boards on a house that is not LANE97's own: (x, y, the way it faces (deg), width, name, its middle over the lane)
     # (S7's side on the lane: the maps' corner house; 챔프2 오락실's neighbour: the next name west of it in the maps)
     boards=[(-113.6, -562.26, 90.0, 4.6, '맥스호프', 3.5), (-157.9, -564.66, 90.0, 4.2, '사람들 사이에서', 3.4),
-            (-108.3, -735.96, -90.0, 5.0, '체이스컬트', 6.9), (-109.5, -562.26, 90.0, 3.4, '2002 월드컵 오락실', 3.5)],
+            (-108.3, -735.96, -90.0, 5.0, '체이스컬트', 6.9), (-109.5, -562.26, 90.0, 3.4, '2002 월드컵 오락실', 3.5),
+            # (연세로's rows, 2026-12-02: 「boccone」 on the disc house's green band at its third floor's foot, right of the
+            # front's middle in 52173; 「락카룸」 over the second floor's glass of the corner house north of 연세로5길,
+            # at the south end of its face on 연세로, 52197)
+            (-84.75, -690.5, 180.0, 3.6, 'boccone', 6.03), (-104.62, -733.0, 0.0, 3.6, '락카룸', 5.75)],
     # houses that are not LANE97's own whose ground floor is the lane's too: a point in each, the style (blender/town.py
     # house(): 1 a shop front and walls, 2 챔프2 오락실's own front, 3 shop fronts all round)
     fronts=[((-152.5, -568.0), 2), ((-157.9, -568.0), 1), ((-113.4, -568.4), 3)],
@@ -517,7 +524,8 @@ MEMO_CELLS = (54, 58, 62)
 # sign_yro97.png's cells, 4 across: (name as painted, background, letters)
 SIGNS = [
     ('연세식품', (250, 248, 236), (190, 30, 30)), ('사 진 관', (20, 60, 150), (255, 255, 255)),
-    ('알 서 림', (40, 80, 60), (245, 240, 220)), ('식 품 점', (252, 250, 240), (30, 100, 60)),
+    # (cell 2 was 알서림's, shut in 1995 and on no house: 부성한의원, 52173 · 52009 at 1600 px, white with dark letters)
+    ('부성한의원', (250, 250, 248), (26, 26, 30)), ('식 품 점', (252, 250, 240), (30, 100, 60)),
     ('새마을금고', (30, 110, 60), (255, 255, 255)), ('오 락 실', (20, 20, 24), (255, 90, 70)),
     ('아마데우스', (60, 30, 80), (250, 226, 150)), ('초원분식', (240, 120, 40), (255, 255, 255)),
     ('웬디스버거', (200, 30, 36), (255, 240, 200)), ('레벤호프', (110, 50, 20), (255, 222, 130)),
@@ -544,7 +552,7 @@ SIGNS = [
     ('독수리만화방', (250, 226, 90), (40, 40, 110)), ('챔프2 오락실', (24, 24, 30), (255, 214, 40)),
 ]
 # the name in a shop's entry -> its cell
-CELL = {'연세식품': 0, '사진관': 1, '알서림': 2, '식품점': 3, '새마을금고': 4, '오락실': 5, '아마데우스': 6, '초원분식': 7,
+CELL = {'연세식품': 0, '사진관': 1, '부성한의원': 2, '식품점': 3, '새마을금고': 4, '오락실': 5, '아마데우스': 6, '초원분식': 7,
         '웬디스버거': 8, '레벤호프': 9, '아트박스': 10, '비잔틴': 11, '태림레코드': 12, '프리타임': 13, '영당구장': 14,
         '베를린호프': 15, '복지다방': 16, '동화은행': 17, '독수리문구': 18, '시골분식': 19, '이태리분식': 20, '연세문화사': 21,
         '신촌 오락실': 22, '청소년 오락실': 23, '쟈뎅': 24, 'Y오락실': 25, '상아탑분식': 26, '상아탑다방': 27, '상아탑당구장': 28,
@@ -575,7 +583,8 @@ CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
 # a second 기원, upstairs in 쟈뎅's house (MBC 1997-09-02; the maps' 기원 is 오늘의 책's house's): the same board, no
 # upright sign of its own (VS_NONE)
 CELL['기원 '] = CELL['기원']
-VS_NONE = {'기원 ', '안경 · 콘택트'}                    # (the optician's own upright: 「안경」, VS_HOUSE)
+VS_NONE = {'기원 ', '안경 · 콘택트', '부성한의원'}      # (the optician's own upright: 「안경」, VS_HOUSE; 부성한의원's white upright
+# (52009) would take the corner house's one drawn sign from 51979's 「안과」: not hung)
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up
@@ -593,7 +602,13 @@ LANE_SIGNS = [
     # (the corner house south of the lane's mouth, its face on the lane: MBC 1997-09-02)
     ('2002 월드컵 오락실', (250, 250, 252), (30, 60, 160), 0),
 ]
-LANE_CELL = {'맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누리': 3, '십이야': 4, '세한문화사': 5, '맥스호프': 6,
+# two cells in the strip under the bays (lane97.png y 1920 - 2048: cells 30 · 31 of 512 x 128), boards of 연세로's rows
+# read in the 1600 px copies of 2026-12-02: the green band of the disc house north of the street at y -700 (52173 ·
+# 51970 · 51976: 「boccone」 with a round mark for its first o, 「pizza & cappuccino」 beside it), and the second floor of
+# the corner house north of 연세로5길 (52197: 「Locker Room」 under a rainbow arch, 「락카룸」 on a white panel by it)
+LANE_SIGNS_AT = {30: ('boccone', (34, 92, 62), (246, 240, 222), 0), 31: ('락카룸', (250, 250, 248), (30, 50, 120), 0)}
+LANE_CELL = {'boccone': 30, '락카룸': 31,
+             '맬깁슨': 0, '에이프릴': 1, '초원미용실': 2, '가온누리': 3, '십이야': 4, '세한문화사': 5, '맥스호프': 6,
              '옛티롱': 7, '우리집': 8, '연희식당': 9, '장미당구장': 10, '사람들 사이에서': 11, 'YESS': 12, '여우사이': 13,
              '체이스컬트': 14, '2002 월드컵 오락실': 15}
 

@@ -943,7 +943,8 @@ yro97_signs()
 
 # lane97.png (material lane97; blender/town.py _lane_front · lane97, tools/yro97.py LANE_SIGNS): 연세로11길's own shop
 # fronts and boards (reference/고증/4.10.10 「1층 앞면」), in place of the rows' band of blank coloured boards.  1024 x 2048:
-# the top half sixteen boards (2 x 8 cells of 512 x 128: the names of the anthologies' maps), under it sixteen bays of a
+# the top half sixteen boards (2 x 8 cells of 512 x 128: the names of the anthologies' maps; two more of 연세로's rows in
+# the strip under the bays, LANE_SIGNS_AT), under it sixteen bays of a
 # ground floor (4 x 4 cells of 256 x 224: 3 m wide, 2.6 m high).  A row a make of front (silver aluminium, dark bronze
 # aluminium, white steel over green tile, brown wood), a column what the bay is: a glass door, a show window, the row's
 # own (a rolled shutter, a window with a frosted band, sliding lattice doors, a painted shutter), and a side bay (the
@@ -965,8 +966,8 @@ def lane97_tex():
         return ImageFont.load_default()
     img = Image.new('RGB', (1024, 2048), (150, 148, 142))
     d = ImageDraw.Draw(img)
-    for i, (txt, bg, fg, kind) in enumerate(yro97.LANE_SIGNS):
-        x0, y0 = (i % 2) * 512, (i // 2) * 128
+    for i, (txt, bg, fg, kind) in list(enumerate(yro97.LANE_SIGNS)) + sorted(yro97.LANE_SIGNS_AT.items()):
+        x0, y0 = (i % 2) * 512, (i // 2) * 128               # (LANE_SIGNS_AT: the strip under the bays, y 1920 - 2048)
         d.rectangle([x0, y0, x0 + 511, y0 + 127], fill=bg)
         edge = tuple(int(c * 0.7) for c in bg) if kind == 1 else tuple(int(c * 0.75) for c in fg)
         d.rectangle([x0 + 5, y0 + 5, x0 + 506, y0 + 122], outline=edge, width=4)
