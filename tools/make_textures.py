@@ -876,7 +876,7 @@ sinchon2_signs()
 
 
 # sign_yro97.png: 연세로's shops from the bridge to the junction as the anthologies' street maps name them (2019 문집
-# 25쪽, 2021 문집 22 ~ 23쪽; tools/yro97.py SIGNS, blender/town.py shops): 4 x 16 cells of 512 x 128, a board each in
+# 25쪽, 2021 문집 22 ~ 23쪽; tools/yro97.py SIGNS, blender/town.py shops): 4 x 17 cells of 512 x 128, a board each in
 # the plain painted or lit-box manner of the 1996 photos (51979 · 52106: a flat ground, heavy letters, a thin frame)
 def yro97_signs():
     if ONLY and 'sign_yro97' not in ONLY:
@@ -892,7 +892,7 @@ def yro97_signs():
             except Exception:
                 continue
         return ImageFont.load_default()
-    img = Image.new('RGB', (2048, 2048), (200, 200, 200))
+    img = Image.new('RGB', (2048, 128 * yro97.ROWS_ATLAS), (200, 200, 200))
     d = ImageDraw.Draw(img)
     for i, (txt, bg, fg) in list(enumerate(yro97.SIGNS)) + sorted((k, v) for k, v in yro97.SIGNS_AT.items()):
         x0, y0 = (i % yro97.COLS) * 512, (i // yro97.COLS) * 128

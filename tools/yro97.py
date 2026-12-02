@@ -94,8 +94,10 @@ ROWS = {
         # 연세로9길 to 연세로7길
         # (오늘의 책 stood here from 1984 until 1996-11-06 (the anthologies' maps of 1990 and 1993; 주간경향 2010: its place
         # went to SK텔레콤, whose shop is in this house in the roadview of 2010-09): in July 1997 it was in 연세로13길
-        # (LANE13).  What took the ground floor in 1996 - 97 is not known: no board)
-        (-610.5, -619.5, 4, 4, 11.0, [('기원', 2)]),
+        # (LANE13).  Its ground floor went to 요시노야, 두산상사's beef-bowl shop, its second (국민일보 1997-02-06 ·
+        # 02-07 「「오늘의 책」 자리 日식당 점령」; 매일경제 1997-05-23 · 1998-04-07: open in spring 1997 and still in
+        # April 1998).  No photo of its front: a board of its name only (2026-12-03, user's choice on #271))
+        (-610.5, -619.5, 4, 4, 11.0, [('요시노야', 1), ('기원', 2)]),
         # (MBC 뉴스데스크 1996-11-19, 0:12 - 0:14, the west walk southwards past 오늘의 책's shut shutter: on this red brick
         # house's north bay a blue board 「… 안경·콘택트」 (white letters; the name before them not read) and a yellow
         # board 「안경」 standing out under it; the roadview of 2010-09 has an optician's in that bay still (ACUVUE),
@@ -577,7 +579,8 @@ CELL = {'연세식품': 0, '사진관': 1, '부성한의원': 2, '식품점': 3,
         '오비넬라': 36, '뚱보분식': 37, '빌보드': 38, '파블로': 39, '약국': 40, '연세만화랑': 41, '하이클라스': 42,
         '국민은행': 43, '쌍쌍호프': 44, '스페인하우스': 45, '초원각': 46, '독수리약국': 47, '독수리만화방': 48,
         '챔프2 오락실': 49}
-COLS, CELLS = 4, 64          # the atlas: 4 x 16 cells of 512 x 128 (2048 x 2048); SIGNS from cell 0, DOK_CELLS apart
+COLS, CELLS = 4, 68          # the atlas: 4 x 17 cells of 512 x 128 (2048 x 2176); SIGNS from cell 0, DOK_CELLS apart
+ROWS_ATLAS = CELLS // COLS   # (blender/town.py SIGN_ROWS: the same)
 # a cell left free between DOK_CELLS and MEMO_CELLS: cell -> (name as painted, background, letters).  The corner house
 # south of 연세로11길's mouth, its board upstairs on 연세로 (the 2019 · 2022 maps)
 SIGNS_AT = {61: ('독수리당구장', (30, 90, 50), (255, 255, 236)), 50: ('연우당구장', (250, 250, 246), (200, 36, 36))}
@@ -597,11 +600,15 @@ FRONT_BOARDS = [(1, -525.0, '일심약국 벽', 4, 0.5, 0.95)]
 SIGNS_AT.update({59: ('김안과의원 콘택트렌즈', (24, 40, 128), (255, 255, 255)), 60: ('M 비디오 감상실', (22, 58, 44), (255, 255, 255)),
                  63: ('CYBER', (250, 250, 250), (30, 64, 170))})
 CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
+# the 17th row (2026-12-03): 요시노야 on 오늘의 책's old house (ROWS).  The colours are the chain's own orange and brown,
+# not read off a photo of the shop
+SIGNS_AT.update({64: ('요시노야', (238, 120, 20), (60, 30, 16))})
+CELL.update({'요시노야': 64})
 # a second 기원, upstairs in 쟈뎅's house (MBC 1997-09-02; the maps' 기원 is 오늘의 책's house's): the same board, no
 # upright sign of its own (VS_NONE)
 CELL['기원 '] = CELL['기원']
-VS_NONE = {'기원 ', '안경 · 콘택트', '부성한의원'}      # (the optician's own upright: 「안경」, VS_HOUSE; 부성한의원's white upright
-# (52009) would take the corner house's one drawn sign from 51979's 「안과」: not hung)
+VS_NONE = {'기원 ', '안경 · 콘택트', '부성한의원', '요시노야'}   # (the optician's own upright: 「안경」, VS_HOUSE; 부성한의원's
+# white upright (52009) would take the corner house's one drawn sign from 51979's 「안과」: not hung; 요시노야: no photo)
 # 연세로11길's own boards (lane97.png's top half, 2 x 8 cells of 512 x 128; tools/make_textures.py lane97_tex): the
 # names the anthologies' maps have along the lane (2019 · 2022 그림 지도, 2021 약도), (name as painted, background,
 # letters, kind: 0 plain, 1 a rim in the ground's colour, 2 letters with a dark edge).  Colours and lettering made up

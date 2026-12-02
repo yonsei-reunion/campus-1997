@@ -31,6 +31,7 @@ YRO_NB = 16
 YRO_GUARD = 6 / 2048
 Y_TOP, Y_SHOP, Y_PLAIN = 7, 14, 15
 YRO_WALL = 8                 # (a block's wall field from here up: a WALLS97 wall of 연세로's rows)
+SIGN_ROWS = 17               # (sign_yro97's rows of 512 x 128 cells, 4 across: tools/yro97.py ROWS_ATLAS)
 
 
 def band(k, atlas=ATLAS):
@@ -759,8 +760,8 @@ def _dok97(mb, d):
     _flat(mb, [o], top, 'roof_flat')
 
     def cell(k, u0=0.0, u1=1.0):
-        c0, v1 = (k % 4) / 4, 1 - (k // 4) / 16
-        return [(c0 + 0.25 * u0, v1 - 1 / 16), (c0 + 0.25 * u1, v1 - 1 / 16), (c0 + 0.25 * u1, v1), (c0 + 0.25 * u0, v1)]
+        c0, v1 = (k % 4) / 4, 1 - (k // 4) / SIGN_ROWS
+        return [(c0 + 0.25 * u0, v1 - 1 / SIGN_ROWS), (c0 + 0.25 * u1, v1 - 1 / SIGN_ROWS), (c0 + 0.25 * u1, v1), (c0 + 0.25 * u0, v1)]
 
     # ---- the north face: d0 .. d1 are metres from the north-west corner
     p0, t, n, L = S[-1]
@@ -919,8 +920,8 @@ def _champ97(mb, d):
     b0, b1, z0, z1 = d['board']
     c = d['cells']
     u0 = (c[0] % 4) / 4
-    v1 = 1 - (c[0] // 4) / 16
-    v0 = v1 - len(c) / 16
+    v1 = 1 - (c[0] // 4) / SIGN_ROWS
+    v0 = v1 - len(c) / SIGN_ROWS
     north(b0 - 0.05, b1 + 0.05, fl + z0 - 0.05, fl + z1 + 0.05, 'wood_dark', out=0.02)
     north(b0, b1, fl + z0, fl + z1, 'sign_yro97', out=0.04, uvs=[(u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)])
 
@@ -1153,23 +1154,23 @@ def signs2():
 
 def shops():
     """연세로's shops from the bridge to the junction (tools/yro97.py: the anthologies' street maps on the houses of the
-    July 1997 scans; tools/sinchon_rotary.py yro_rows): a board over each shop, sign_yro97 (4 x 16 cells of 4 : 1):
+    July 1997 scans; tools/sinchon_rotary.py yro_rows): a board over each shop, sign_yro97 (4 x SIGN_ROWS cells of 4 : 1):
     [x, y, z of its middle, the way it faces, width, height, cell], standing off the wall on a shallow dark box"""
     mb = MeshBuilder('town_shops')
     for x, y, z, ang, w, h, idx, *more in T.get('shops', []):
         nx, ny = math.cos(ang), math.sin(ang)
         tx, ty = -ny, nx
-        u0, v1 = (idx % 4) / 4, 1 - (idx // 4) / 16
+        u0, v1 = (idx % 4) / 4, 1 - (idx // 4) / SIGN_ROWS
         a = (x - tx * w / 2, y - ty * w / 2)
         b = (x + tx * w / 2, y + ty * w / 2)
         mb.face([(a[0], a[1], z - h / 2), (b[0], b[1], z - h / 2), (b[0], b[1], z + h / 2), (a[0], a[1], z + h / 2)], 'sign_yro97',
-                uvs=[(u0, v1 - 1 / 16), (u0 + 0.25, v1 - 1 / 16), (u0 + 0.25, v1), (u0, v1)])
+                uvs=[(u0, v1 - 1 / SIGN_ROWS), (u0 + 0.25, v1 - 1 / SIGN_ROWS), (u0 + 0.25, v1), (u0, v1)])
         if more and more[0] > w + 0.2:
             # (an 8th value: the board as wide as the shop's front, the name in its middle: the board's own ground,
             # a patch of the cell beside the letters, runs on either side)
             W_ = more[0]
             ua, ub = u0 + 14 / 2048, u0 + 28 / 2048
-            va, vb = v1 - 112 / 2048, v1 - 16 / 2048
+            va, vb = v1 - 112 / (128 * SIGN_ROWS), v1 - 16 / (128 * SIGN_ROWS)
             a2 = (x - tx * W_ / 2, y - ty * W_ / 2)
             b2 = (x + tx * W_ / 2, y + ty * W_ / 2)
             for p0, p1 in ((a2, a), (b, b2)):
