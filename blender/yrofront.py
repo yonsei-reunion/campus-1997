@@ -470,6 +470,14 @@ def house(mb, b, sp, aircon=None):
         box(mb, F, sa, sb, z1 - 0.18, z1 + 0.08, 0.0, 0.24, 'paint_white')
     for f in sp.get('eaves', []):
         eave(mb, F if not (back_n and f > lv - back_n) else Ft, 0.0, F.L, lev[f])
+    if sp.get('brow'):                                        # (a band of tiles up from the front's top, back over the roof)
+        bd, br = sp['brow']
+        p0, p1 = Ft.P(0.0, top, 0.02), Ft.P(Ft.L, top, 0.02)
+        q0, q1 = Ft.P(0.0, top + br, -bd), Ft.P(Ft.L, top + br, -bd)
+        mb.quad(p0, p1, q1, q0, sp.get('brow_mat', 'roof_giwa'))
+        mb.quad(q0, q1, Ft.P(Ft.L, top, -bd), Ft.P(0.0, top, -bd), wall)
+        mb.face([p0, q0, Ft.P(0.0, top, -bd)], wall)
+        mb.face([p1, Ft.P(Ft.L, top, -bd), q1], wall)
     # ---- awnings over the shop (canvas on a frame, a share of the front)
     if sp.get('awning'):                                      # (material, from, to as shares of the front[, the storey it shades])
         mat, a0, a1 = sp['awning'][:3]

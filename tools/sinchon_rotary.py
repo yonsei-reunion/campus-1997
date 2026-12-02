@@ -787,12 +787,13 @@ def _streets(pl, A, yx=None, old=False):
 # 17.58), up to a crest at y -870 .. -890 and down 0.5 m to the junction, and 양화로 · the 1997 신촌로 (south-west)
 # falling 4 - 6 m away from it.
 # YRO97: (y, z) along 연세로 from under the bridge (its north end eased into 성산로's bed at the south kerb).
-YRO97 = datum.up_at([(-470.0, 23.2), (-500.0, 22.93), (-518.0, 22.82), (-530.0, 22.05), (-542.0, 20.43), (-554.0, 20.51), (-566.0, 20.44),
-         (-578.0, 20.07), (-600.0, 19.33), (-630.0, 18.4), (-657.0, 18.82), (-692.0, 18.6), (-734.0, 18.06), (-770.0, 18.35),
-         (-794.0, 18.36), (-866.0, 20.84), (-890.0, 20.9)],
-                    [(-94.0, -470.0), (-94.0, -500.0), (-94.0, -518.0), (-94.0, -530.0), (-94.0, -542.0), (-94.0, -554.0),
-                     (-94.0, -566.0), (-94.0, -578.0), (-94.0, -600.0), (-94.0, -630.0), (-94.0, -657.0), (-94.0, -692.0),
-                     (-94.0, -734.0), (-94.0, -770.0), (-94.0, -794.0), (-94.0, -866.0), (-94.0, -890.0)])
+# y -500 .. -542 again on 2026-12-03 (고증 4.10.4.2 「연세로 y −500 ~ −550 다시 잼」): the carriageway's west half, both
+# walks and the zebra are one surface; the east half, where cars stood in a queue in the three frames of one course,
+# had read 0.7 - 1.0 m high and set the old points (22.93 · 22.82 · 22.05 at -500 · -518 · -530)
+_YRO97 = [(-470.0, 23.2), (-500.0, 22.76), (-505.0, 22.44), (-515.0, 21.9), (-520.0, 21.75), (-525.0, 21.34), (-530.0, 21.23),
+          (-535.0, 21.0), (-542.0, 20.62), (-554.0, 20.51), (-566.0, 20.44), (-578.0, 20.07), (-600.0, 19.33), (-630.0, 18.4),
+          (-657.0, 18.82), (-692.0, 18.6), (-734.0, 18.06), (-770.0, 18.35), (-794.0, 18.36), (-866.0, 20.84), (-890.0, 20.9)]
+YRO97 = datum.up_at(_YRO97, [(-94.0, y_) for y_, _ in _YRO97])
 # ARM97: (s out of the junction, z) along the other four (s 0: the junction's own level); past the last the
 # difference to the arm's old profile fades out over ARM97_FADE m
 ARM97 = {
@@ -2341,13 +2342,18 @@ def town_splat(paints, path):
 # atlas (town_yro), so the town's atlas and 창천동's houses stay as they were
 YRO_WALL = 8
 YRO_FIXED = {
-    # east, 연세로2길 (y -893) to the junction: the brick house OSM 356219100 (3 storeys in 52004 · 52006), 홍익문고
-    # (OSM 356219103: 7.2 m on 연세로, 11 m deep; its storeys are the corner's, below).  South of it the corner lot stood
-    # fenced in 1996 (52005 · 52006: yellow banners on the hoarding, a bus shelter in front; 엘리트 빌딩 now)
-    (1, 4): [[7.2, 5, 2, 11.0], [12.4, 3, 0, 8.5]],
-    # east, 연세로2길 north: the purple-grey four storeys whose south wall faces the side street (52106), a white three,
-    # a low cream two, the white four with the long window bands and 비디오 signs (52004 · 52006)
-    (1, 3): [[11.0, 4, 6, 13.0], [8.0, 3, 4, 11.0], [6.0, 2, 2, 10.0], [12.0, 4, 4, 13.0]],
+    # east, 연세로2길 (y -893) to the junction: 홍익문고 (OSM 356219103: 7.2 m on 연세로, 11 m deep; its storeys are the
+    # corner's, below), north of it the white two storeys of the scans (x -88.7 .. -80.5: a one-storey shop band, the
+    # upper storey 3.2 m back; 51992 · 52192 through their solved camera: its white wall and 「Thrifty」's shop, 52200).
+    # The brick house of 52004 · 52006 · 51992 (「노래연습장」) is the one north of 연세로2길 (reference/고증/4.10.8.1).
+    # South of 홍익문고 the corner lot stood fenced in 1996 (52005 · 52006: yellow banners on the hoarding, a bus
+    # shelter in front; 엘리트 빌딩 now)
+    (1, 4): [[7.2, 5, 2, 11.0], [12.4, 2, 4, 8.2]],
+    # east, 연세로2길 north: the red brick four whose south wall faces the side street (51992 · 52192 through their
+    # solved camera: brick on its west and south faces, 「노래연습장」 on both; purple-grey before 2026-12-02, after 52106,
+    # whose camera is not known), a white three, a low cream two, the white four with the long window bands and 비디오
+    # signs (52004 · 52006)
+    (1, 3): [[11.0, 4, 0, 13.0], [8.0, 3, 4, 11.0], [6.0, 2, 2, 10.0], [12.0, 4, 4, 13.0]],
     # west, the junction to the side street at y -884: 금강제화 on the corner (four storeys of white tile, the shoe shop's
     # sign over the ground floor, clinics, a 법무사 and 바둑 above, 52005 · 52006), a cream three
     (-1, 3): [[20.0, 4, 4, 14.0], [9.0, 3, 2, 11.0]],

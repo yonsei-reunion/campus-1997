@@ -15,7 +15,7 @@ import os
 import random
 import sys
 
-from common import ROOT
+from common import ROOT, ground as land
 import yrofront as Y
 
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -195,6 +195,27 @@ def cottage(mb, b, sp):
     Y.box(mb, Y.Face(e1, e0, zw), 0.0, W + 2 * o, eave - o * rise / (L / 2) - 0.12, eave - o * rise / (L / 2), 0.0, 0.1, 'metal_dark', skip=())
 
 
+def canopy(mb, b, cp):
+    """a low canopy over part of the front (s0, s1 along it from its left end as seen from outside, how far out, its
+    outer edge and its foot on the wall over the alley's floor before it, material): a sloping sheet on two thin
+    rails, a white strip along its edge (the scans' bright band)"""
+    s0, s1, out, h_out, h_wall, mat = cp
+    cx, cy, L, W, ang, base, lv = b[:7]
+    c, s = math.cos(ang), math.sin(ang)
+    Pb = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
+    q = [Pb(-L / 2, -W / 2), Pb(L / 2, -W / 2), Pb(L / 2, W / 2), Pb(-L / 2, W / 2)]
+    zw = base + 0.3
+    F = Y.Face(q[3], q[0], zw)
+    gx, gy = F.xy((s0 + s1) / 2, out)
+    zf = land(gx, gy) - zw                                    # (the alley's floor before it, over the block's foot)
+    a, e = zf + h_wall, zf + h_out
+    mb.quad(F.P(s0, e, out), F.P(s1, e, out), F.P(s1, a, 0.02), F.P(s0, a, 0.02), mat)
+    mb.quad(F.P(s0, a - 0.04, 0.02), F.P(s1, a - 0.04, 0.02), F.P(s1, e - 0.04, out), F.P(s0, e - 0.04, out), mat)
+    Y.box(mb, F, s0, s1, e - 0.18, e, out - 0.05, out + 0.03, 'paint_white', skip=())
+    for ss in (s0 + 0.05, s1 - 0.08):                         # (its two side rails back to the wall)
+        mb.face([F.P(ss, a, 0.02), F.P(ss, e, out), F.P(ss, e - 0.12, out)], 'metal_dark')
+
+
 def build(mb, T, aircon=None):
     """draws LANE13's houses into mb (blender/yrofront.py's baked mesh): returns {block index: its spec}"""
     mine = {}
@@ -212,6 +233,8 @@ def build(mb, T, aircon=None):
             if sp.get('segs'):
                 sp['ground'] = ground
             Y.house(mb, b, sp, aircon)
+            if sp.get('canopy'):
+                canopy(mb, b, sp['canopy'])
         mine[i] = sp
     print('연세로13길: %d house(s)' % len(mine))
     return mine

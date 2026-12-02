@@ -10173,6 +10173,8 @@ for x_, y_, h_, s_, w_, *gone_ in cars97.LANE_CARS:    # (연세로11길, 고증
         c_.append('gone')                              # list stay till the last pass, as the stalls' that are no more)
 for x_, y_, h_, s_, w_ in cars97.LIB_W_CARS:           # (중앙도서관 남쪽 차가 선 길, 고증 2.3.4: after them)
     c97_new(x_, y_, math.radians(h_), s_, w_)
+for x_, y_, h_, s_, w_ in cars97.LANE13_CARS:          # (연세로13길 상아빌딩 앞마당, 고증 4.10.12: after them)
+    c97_new(x_, y_, math.radians(h_), s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
 # a car in a hall's footprint is only told)

@@ -75,8 +75,10 @@ ROWS = {
     ],
     -1: [
         # 연세로13길 (along the bank's foot) to 연세로11길
-        (-521.5, -530.0, 5, 3, 12.0, [('독수리문구', 1)]),
-        (-530.1, -540.3, 5, 0, 12.0, [('시골분식', 1), ('이태리분식', 1)]),
+        # (the corner house is the scans' E, 5 m deep (x -111.0 .. -106.0); behind it a low framed thing and LANE13's D
+        # (x -123.0 .. -113.1, y -537.8 .. -528.0), so the house south of it ends at D's east wall: reference/고증/4.10.12)
+        (-521.5, -530.0, 5, 3, 5.0, [('독수리문구', 1)]),
+        (-530.1, -540.3, 5, 0, 6.9, [('시골분식', 1), ('이태리분식', 1)]),
         (-540.5, -552.0, 1, 2, 9.0, [('연세문화사', 1)]),
         # 연세로11길 to 연세로9길
         # (the corner south of 연세로11길: the scans of 2026-11-29, LANE97's S7: four storeys 11.4 - 13.0 m, back to
@@ -447,7 +449,10 @@ LANE13 = dict(
         # ---- the south row, east to west (the front's east end first)
         dict(name='C', a=(-123.2, -522.6), b=(-133.0, -523.4), depth=12.6, lv=3,
              spec=dict(_B13, top=11.1, wall='yro_brick_brown', win=('punch', 3, 1.5, 1.3),
-                       segs=[(0.0, 3.4, 'wall'), (3.4, 5.6, 'gate'), (5.6, 9.83, 'wall')])),
+                       segs=[(0.0, 3.4, 'wall'), (3.4, 5.6, 'gate'), (5.6, 9.83, 'wall')],
+                       # (a low canopy over its west 6 m: out 1.4 m, its edge 2.2 m over the alley (the scans: 24.2 m
+                       # over the sea, a bright strip along it), its foot on the wall not read (2.2 - 3.5 m); colour not known)
+                       canopy=(3.9, 9.83, 1.4, 2.2, 2.9, 'canvas_cream'))),
         # 한성: granite on the front, brick on the sides, a band of blue glass a floor (the roadview of 2010); the door
         # with the house's name at the east end, then the pier the pink board 「MIDDY」 stood out from (MBC 1996-11-19),
         # then 오늘의 책's bay
@@ -481,6 +486,15 @@ LANE13 = dict(
         dict(name='N25', a=(-178.3, -522.5), b=(-169.2, -522.4), depth=5.5, lv=1, spec=dict(_C13, rise=0.9)),
         dict(name='N2', a=(-184.5, -523.2), b=(-178.7, -523.1), depth=6.0, lv=1, spec=dict(_C13, rise=0.8)),
         dict(name='N1', a=(-195.1, -523.9), b=(-184.9, -523.8), depth=6.8, lv=1, spec=dict(_C13, rise=1.3)),
+        # ---- D, behind the low framed thing at the alley's mouth and the corner house E (the scans: its roof 12.1 m
+        # over the alley, a band 2 m higher along its west edge not drawn).  Last, so that no house before it moves
+        dict(name='D', a=(-113.1, -528.0), b=(-123.0, -528.0), depth=9.8, lv=4,
+             spec=dict(_B13, top=12.1, win=('punch', 3, 1.5, 1.3), head=False, segs=[(0.0, 9.9, 'wall')])),
+        # ---- 한성's two-storey part behind it, 2 m south across a gap not read (the scans: parapet 28.9 m over the sea,
+        # 7.9 m over its block's foot; a raised slab 1.8 m over the parapet at its north-west with a round tank on it)
+        dict(name='B2', a=(-132.5, -532.55), b=(-143.2, -532.55), depth=6.25, lv=2,
+             spec=dict(_B13, top=7.9, win=('punch', 3, 1.4, 1.2), head=(0.32, -0.19), tank='paint_blue',
+                       segs=[(0.0, 10.7, 'wall')])),
     ],
     # from 연세로's west walk in to G's west end: the north row's eaves, the south row's fronts and 상아빌딩's yard
     open=[[(-104.0, -517.4), (-110.0, -517.9), (-115.0, -518.4), (-120.0, -518.3), (-125.0, -517.9), (-130.0, -518.1),
@@ -794,7 +808,7 @@ def vsign_cells(signs, blocks=None):
 #   top      the roof over the walk, m (the scans' median, 4.10.8 「집」; a house not read there: 3.3 m a storey)
 #   win      the storeys' windows (blender/yrofront.py storey), floors {storey: its own}
 #   wall     the library's material where it is not WALLS97's (granite, grey or cream tile)
-#   drum · slot · setback · frame_top · gable · porthole · eaves · cols · cornice · hood: see blender/yrofront.py house()
+#   drum · slot · setback · frame_top · gable · porthole · eaves · brow · cols · cornice · hood: see blender/yrofront.py house()
 FRONTS = {
     # ---- east, north to south
     # 일심약국's house (its letters in 51979 · 52006 too): grey tile, two wide windows a floor, the top floor set back, a
@@ -837,12 +851,16 @@ FRONTS = {
     (1, -829.0): dict(src=None, top=10.1),
     (1, -842.0): dict(src=None, top=13.7),
     # the four of the 1996 photos north of 연세로2길 (52004 · 52006 · 52106): the white four with long bands of
-    # windows, a low cream two, a white three, the purple-grey four whose south wall faces the side street
+    # windows, a low cream two, a white three, the red brick four whose south wall faces the side street (51992)
     (1, -854.0): dict(src='ph', top=12.9, win=('band', 1.45, 0.9, 0, 0.5), slab=True),
     (1, -863.0): dict(src='ph', top=6.6, par=0.5, win=('punch', 2, 1.6, 1.3)),
     (1, -870.0): dict(src='ph', top=9.9, win=('punch', 2, 2.0, 1.4)),
     (1, -880.0): dict(src='ph', top=12.9, win=('punch', 3, 1.5, 1.4), side_win=('punch', 2, 1.3, 1.2)),
-    (1, -899.0): dict(src='ph', top=9.9, win=('punch', 3, 1.5, 1.4)),
+    # the white two north of 홍익문고 (51992 · 52192, May 1996; the scans of 1996-12 and 1997-07): a one-storey shop band
+    # on the walk, the upper storey 3.2 m back, a flat roof 5.9 m over the walk; along its front a band of red tiles
+    # 1 m deep rising 0.9 m back over the roof (the scans' dark strip, its top 27.6 m over the sea; 51992's 「hipped roof」)
+    (1, -899.0): dict(src='ph', top=5.9, wall='yro_white', win=('punch', 3, 1.3, 1.3), setback=(1, 3.2), par=0.3,
+                      brow=(1.0, 0.9), brow_mat='roof_tile_red'),
     # 독수리다방's lot: the street house of December 1996 (14.1 - 14.5 m in the scans; its front not known)
     (1, -581.0): dict(src=None, top=14.3),
     # ---- west, north to south
