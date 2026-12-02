@@ -3,8 +3,9 @@
 오늘의 책 moved here on 1996-12-20 from its house on 연세로 (한국일보 1996-11-19 · 1997-02-27): the ground floor's west
 bay and the basement of the granite-clad house 「한성」.  Its navy board still hung over the shut shutter in the Kakao
 roadview of 2010-10-22 (1016149815 · 1016149816) and in 주간경향's photo of 2010-10; the board, the shutter's stripes,
-the brass letters over the two houses' doors, the walls and windows are read off those.  What the shop's front looked
-like open no photo found shows: a show window and a glass door where the shutter's two leaves are.
+the brass letters over the two houses' doors, the walls and windows are read off those.  The shop open is in KBS 뉴스 9
+of 1997-03-04: the same board lit over a glass door at the east end and two panes of plate glass, the board not over
+the door but from just east of the door's jamb to the west pier.
 
 The houses are blocks of campus.json (tools/sinchon_rotary.py lane13: place, depth, storeys); blender/yrofront.py
 build() hands them here, the modern ones drawn by its house() with the ground floor laid here, the old low houses
@@ -42,7 +43,7 @@ def _tex(mb, F, s0, s1, z0, z1, mat, uvs, d=0.0):
 def ground(mb, F, g, wall, sp):
     """the ground floor of a house of the alley from its segments sp['segs'] [(from, to, kind[, ...])], metres along
     the front from its left end as seen from outside (the east end of a house on the south side):
-      'onul'     오늘의 책: the shop's front open, its board over it
+      'onul'     오늘의 책: the shop's front open, its board over it (the 4th value: the board's two ends)
       'door'     a glass double door set back under a slab that carries the house's name (the 4th value)
       'shutter'  rolled shutters down, the row's red, blue and yellow stripes across them
       'gate'     a dark steel gate between brick piers under a lintel (a house's own way in)
@@ -59,12 +60,12 @@ def ground(mb, F, g, wall, sp):
             mb.quad(F.P(s1 - 0.12, 0.12, -0.08), F.P(s1 - 0.12, 0.12, 0), F.P(s1 - 0.12, SHOP_TOP, 0), F.P(s1 - 0.12, SHOP_TOP, -0.08), wall)
             mb.quad(F.P(s0 + 0.12, SHOP_TOP, -0.08), F.P(s1 - 0.12, SHOP_TOP, -0.08), F.P(s1 - 0.12, SHOP_TOP, 0), F.P(s0 + 0.12, SHOP_TOP, 0), wall)
             Y.rect(mb, F, s0, s1, SHOP_TOP, g, wall)
-            # the board: a box 0.2 m off the wall from just over the shutter, as wide as the opening (the photos)
-            w = s1 - s0
-            h = seg[3] if len(seg) > 3 else w * 336 / 1020
-            zb = SHOP_TOP + 0.08
-            _tex(mb, F, s0, s1, zb, zb + h, 'lane13_sign', UV_BOARD, 0.2)
-            Y.box(mb, F, s0, s1, zb, zb + h, 0.0, 0.2, 'paint_white', skip=('back', 'front'))
+            # the board: a lit box 0.2 m off the wall from just over the shutter's box, between its two ends
+            b0, b1 = seg[3] if len(seg) > 3 else (s0, s1)
+            h = (b1 - b0) * 336 / 1020
+            zb = SHOP_TOP + 0.15
+            _tex(mb, F, b0, b1, zb, zb + h, 'lane13_sign', UV_BOARD, 0.2)
+            Y.box(mb, F, b0, b1, zb, zb + h, 0.0, 0.2, 'paint_white', skip=('back', 'front'))
         elif kind == 'door':
             name = seg[3]
             zd, rec = 2.3, 0.7

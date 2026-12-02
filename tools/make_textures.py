@@ -1132,8 +1132,8 @@ lane97_tex()
 #                            hanging: navy, 「문화적 울림의 역사를 이어갑니다」 over the brush letters 「오늘의책」 (their
 #                            shapes traced off the board: tools/onul97_logo.png), 332-8334, the five lines of what the
 #                            co-operative's shop was to be, 「오늘의책사람들」
-#   (0, 344) - (768, 728)    the shop's front open (MBC 뉴스데스크 1996-11-19, a month before it opened: plate glass
-#                            and frameless glass doors between granite piers, a low granite ledge before the window)
+#   (0, 344) - (768, 728)    the shop's front open (KBS 뉴스 9 1997-03-04: a glass door at the east end, two panes of
+#                            plate glass between the shutter's steel guides, boards and notices behind the glass)
 #   (768, 344) - (1024, 568) a rolled shutter with the row's red, blue and yellow stripes (3 m x 2.6 m)
 #   (768, 572) - (1024, 868) a glass double door in a dark frame (the two houses' entrances, 2 m x 2.3 m)
 #   (0, 732) - (512, 860)    the letters 「한 성」 on the slab over the door, (0, 864) - (512, 992) 「상아빌딩」
@@ -1185,77 +1185,139 @@ def lane13_tex():
             f_ = (yy - y0) / max(1, y1 - y0)
             g.line([(x0, yy), (x1 - 1, yy)], fill=tuple(int(p_ * (1 - f_) + q_ * f_) for p_, q_ in zip(top, bot)))
 
-    # ---- the shop's front, open (MBC 뉴스데스크 1996-11-19, a month before it opened: plate glass and frameless glass
-    # doors between the granite piers, a low granite ledge before the show window): the doors at the east end, the
-    # window west of them; behind the green-tinted glass the shop of 1997 as the old one was inside (한겨레 1992-09-30:
-    # shelves to the ceiling, a table of books laid flat)
+    # ---- the shop's front, open (KBS 뉴스 9 1997-03-04, the shop two months after it opened, lit at dusk; MBC 뉴스데스크
+    # 1996-11-19 for the daylight glass): between the granite piers, from the east, one frameless glass door under a
+    # fixed light (a fifth of the opening), a dark jamb, a wide pane, the shutter's pair of steel guides, a narrower
+    # pane, a guide at the west pier; the glass down to a low sill.  Inside the wide pane a counter's pale blue back
+    # with handbills taped on it, over it on the glass the 「MEMO」 board, a poster and notices; a small board on the west
+    # pane.  The room: white shelves from floor to ceiling on the walls, white waist-high tables of books laid flat
+    # with two rows of spines under them, a white ceiling with lamps let into it.  (reference/고증/4.10.12)
     W, H = 768 * K, 384 * K
-    f = Image.new('RGB', (W, H), (44, 46, 44))
+    f = Image.new('RGB', (W, H), (228, 228, 222))
     g = ImageDraw.Draw(f)
-    ledge = int(H * 0.19)
-    door1 = int(W * 0.36)
+    door1 = int(W * 0.19)                                     # (the door's west jamb)
+    gd0, gd1 = int(W * 0.645), int(W * 0.675)                 # (the pair of shutter guides)
+    books = [(196, 60, 50), (236, 226, 200), (60, 96, 150), (228, 190, 70), (70, 120, 90), (240, 240, 232), (150, 70, 110),
+             (40, 44, 60), (214, 130, 60), (226, 214, 180), (236, 232, 220), (232, 226, 206)]
 
-    def shelves(x0, y0, x1, y1, rows):
-        g.rectangle([x0, y0, x1, y1], fill=(210, 206, 196))
+    def shelves(x0, y0, x1, y1, rows, bay=0):
+        g.rectangle([x0, y0, x1, y1], fill=(206, 208, 206))
         rh = (y1 - y0) / rows
         for r_ in range(rows):
             ya, yb = y0 + r_ * rh + 8, y0 + (r_ + 1) * rh - 8
-            g.rectangle([x0, yb, x1, yb + 7], fill=(226, 222, 212))             # (the board: white shelves)
+            g.rectangle([x0, yb, x1, yb + 7], fill=(240, 240, 236))             # (the board: white shelves)
             x = x0 + 6
             while x < x1 - 10:
                 w_ = rnd.randint(8, 20)
                 h_ = rnd.uniform(0.74, 1.0) * (yb - ya)
-                c = rnd.choice([(196, 60, 50), (236, 226, 200), (60, 96, 150), (228, 190, 70), (70, 120, 90), (240, 240, 232),
-                                (150, 70, 110), (40, 44, 60), (214, 130, 60), (226, 214, 180), (236, 232, 220), (232, 226, 206)])
-                g.rectangle([x, yb - h_, min(x + w_, x1 - 4), yb], fill=c)
-                if w_ > 12:
-                    g.line([(x + w_ // 2, yb - h_ * 0.8), (x + w_ // 2, yb - h_ * 0.3)], fill=tuple(int(v * 0.6) for v in c), width=2)
+                c = rnd.choice(books)
+                if not (r_ == 0 and rnd.random() < 0.45):                       # (the top shelf half empty)
+                    g.rectangle([x, yb - h_, min(x + w_, x1 - 4), yb], fill=c)
+                    if w_ > 12:
+                        g.line([(x + w_ // 2, yb - h_ * 0.8), (x + w_ // 2, yb - h_ * 0.3)], fill=tuple(int(v * 0.6) for v in c), width=2)
                 x += w_ + rnd.randint(1, 3)
-    # the room: a white back wall of shelves, a table of books laid flat before the window
-    shelves(0, int(H * 0.06), W - 1, int(H * 0.78), 5)
-    g.rectangle([0, 0, W - 1, int(H * 0.06)], fill=(232, 232, 226))             # (the ceiling's edge, its lamps)
-    for x_ in range(120, W, 300):
-        g.rectangle([x_, 6, x_ + 150, 20], fill=(255, 255, 246))
-    g.rectangle([0, int(H * 0.78), W - 1, H - 1], fill=(150, 144, 132))         # (the floor)
-    ty = int(H * 0.62)
-    g.rectangle([door1 + 40, ty, W - 60, int(H * 0.8)], fill=(120, 94, 66))
-    x = door1 + 54
-    while x < W - 130:
-        c = rnd.choice([(204, 70, 56), (238, 230, 206), (66, 100, 156), (232, 196, 80), (240, 240, 234), (90, 140, 110)])
-        g.polygon([(x, int(H * 0.72)), (x + 64, int(H * 0.72)), (x + 56, ty + 8), (x + 8, ty + 8)], fill=c)
-        g.line([(x + 16, ty + 30), (x + 48, ty + 30)], fill=tuple(int(v * 0.5) for v in c), width=4)
-        x += 76 + rnd.randint(0, 14)
-    # the glass over it: green-tinted and dim, the sky's slant across it
+        if bay:
+            for x_ in range(x0, x1 + 1, bay):                                   # (the cases' white sides)
+                g.rectangle([x_ - 5, y0, x_ + 5, y1], fill=(240, 240, 236))
+    # the room: white shelves to the ceiling on the back wall, the ceiling's edge and its lamps, a pale floor
+    shelves(0, int(H * 0.07), W - 1, int(H * 0.74), 7, bay=int(W * 0.105))
+    g.rectangle([0, 0, W - 1, int(H * 0.07)], fill=(238, 238, 234))
+    for x_ in range(100, W, 330):
+        g.rectangle([x_, 10, x_ + 170, 26], fill=(255, 255, 250))
+    g.rectangle([0, int(H * 0.74), W - 1, H - 1], fill=(170, 168, 160))
+    # the tables: white, waist-high, two rows of spines under a top of books laid flat (one behind the wide pane's
+    # west half, one behind the west pane)
+    for tx0, tx1 in ((int(W * 0.47), gd0 - 30), (gd1 + 40, W - 70)):
+        ty0, ty1 = int(H * 0.60), int(H * 0.90)
+        g.rectangle([tx0, ty0, tx1, ty1], fill=(236, 236, 232))
+        for r_ in range(2):
+            yb = ty0 + int((ty1 - ty0) * (0.5 + 0.5 * r_)) - 8
+            x = tx0 + 10
+            while x < tx1 - 16:
+                w_ = rnd.randint(8, 18)
+                h_ = rnd.uniform(0.7, 0.92) * (ty1 - ty0) * 0.42
+                c = rnd.choice(books)
+                g.rectangle([x, yb - h_, x + w_, yb], fill=c)
+                x += w_ + rnd.randint(1, 3)
+            g.rectangle([tx0, yb, tx1, yb + 6], fill=(246, 246, 242))
+        x = tx0 + 6
+        while x < tx1 - 60:
+            c = rnd.choice([(238, 232, 214), (240, 240, 234), (226, 214, 190), (204, 70, 56), (66, 100, 156), (90, 140, 110), (232, 196, 80)])
+            n = rnd.randint(2, 5)
+            for i in range(n):                                                   # (a pile of one title)
+                g.rectangle([x, ty0 - 9 * (i + 1), x + 54, ty0 - 9 * i - 2], fill=c if i == n - 1 else (244, 242, 232))
+            x += 60 + rnd.randint(0, 10)
+    # the counter by the door: its back to the wide pane, pale blue, as high as the tables
+    cx0, cx1, cy0 = door1 + 14, int(W * 0.50), int(H * 0.60)
+    g.rectangle([cx0, cy0, cx1, H - 1], fill=(176, 190, 204))
+    g.rectangle([cx0, cy0, cx1, cy0 + 10], fill=(232, 234, 236))
+    # the glass over it: blue-tinted, the room's light through it, the sky's slant across it
     a = np.asarray(f).astype(np.float32)
     yy, xx = np.mgrid[0:H, 0:W]
     sky = np.zeros((H, W), np.float32)
     for c0 in (0.12, 0.5, 0.8):
         sky += np.clip(1 - np.abs((xx - W * c0) + (yy - H * 0.4) * 0.5) / (W * 0.04), 0, 1)
-    a = a * np.array([0.40, 0.50, 0.46], np.float32) + np.array([150, 176, 176], np.float32) * (0.07 + 0.10 * sky)[..., None]
+    a = a * np.array([0.44, 0.52, 0.54], np.float32) + np.array([150, 172, 184], np.float32) * (0.07 + 0.10 * sky)[..., None]
     a[:18] *= np.linspace(0.6, 1.0, 18)[:, None, None]
     f = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
     g = ImageDraw.Draw(f)
+
+    def sheet(x0, y0, x1, y1, c, lines=0, ink=(70, 70, 80), head=None):
+        g.rectangle([x0, y0, x1, y1], fill=c)
+        if head:
+            g.rectangle([x0 + 8, y0 + 8, x1 - 8, y0 + 8 + (y1 - y0) // 5], fill=head)
+        for i in range(lines):
+            yl = y0 + (y1 - y0) * (0.34 + 0.6 * i / max(1, lines))
+            g.line([(x0 + 10, yl), (x1 - 10 - (i % 3) * 12, yl)], fill=ink, width=3)
+    # on the wide pane: the cork board with a yellow slip, notices over it, a grey-green poster, a white sheet
+    # (the board is the shop's 「MEMO」 board: the word along its top and slips pinned under it in the newsletter's
+    # photo of 1997-11, 「금지된책」 1호)
+    mx0, my0, mx1, my1 = int(W * 0.225), int(H * 0.335), int(W * 0.365), int(H * 0.55)
+    sheet(mx0, my0, mx1, my1, (150, 112, 74))
+    g.rectangle([mx0, my0, mx1, my0 + int(H * 0.04)], fill=(110, 112, 116))
+    g.text(((mx0 + mx1) // 2, my0 + int(H * 0.02)), 'MEMO', font=fnt(fb, int(H * 0.034)), fill=(236, 236, 230), anchor='mm')
+    for i in range(7):
+        sx = mx0 + 14 + (i % 4) * int((mx1 - mx0 - 28) / 4) + rnd.randint(-4, 4)
+        sy = my0 + int(H * 0.055) + (i // 4) * int(H * 0.075) + rnd.randint(-5, 5)
+        sheet(sx, sy, sx + int(W * 0.026), sy + int(H * 0.055), rnd.choice([(232, 230, 220), (226, 206, 96), (236, 236, 232)]), 2)
+    sheet(int(W * 0.215), int(H * 0.225), int(W * 0.265), int(H * 0.325), (226, 228, 222), 4)
+    sheet(int(W * 0.27), int(H * 0.225), int(W * 0.32), int(H * 0.325), (222, 224, 220), 4)
+    sheet(int(W * 0.375), int(H * 0.31), int(W * 0.445), int(H * 0.54), (126, 146, 132), 3, (226, 230, 222), head=(232, 234, 226))
+    sheet(int(W * 0.452), int(H * 0.31), int(W * 0.525), int(H * 0.52), (224, 226, 224))
+    # on the counter's back: handbills in a row
+    for x0_, w_, c, n in ((0.262, 0.05, (132, 96, 70), 0), (0.318, 0.036, (214, 132, 70), 2), (0.268, 0.05, (228, 226, 216), 3),
+                          (0.36, 0.045, (230, 228, 220), 3)):
+        y0_ = 0.63 if c[0] < 220 or x0_ > 0.3 else 0.75
+        sheet(int(W * x0_), int(H * y0_), int(W * (x0_ + w_)), int(H * (y0_ + 0.105)), c, n, (170, 60, 50) if n == 3 else (70, 70, 80))
+    # on the west pane: a small board
+    sheet(int(W * 0.70), int(H * 0.36), int(W * 0.752), int(H * 0.52), (140, 108, 72))
+    # the sill under the panes: the wall's grey granite
+    sill = int(H * 0.035)
     stone = (172, 172, 168)
-    # the ledge before the window: grey granite (the wall's), its top's edge
-    led = np.full((ledge, W - door1, 3), stone, np.float32) + np.random.RandomState(31).randn(ledge, W - door1, 1) * 8.0
-    f.paste(Image.fromarray(np.clip(led, 0, 255).astype(np.uint8), 'RGB'), (door1, H - ledge))
-    g.line([(door1, H - ledge), (W, H - ledge)], fill=(206, 206, 202), width=6)
-    g.line([(door1, H - ledge + 6), (W, H - ledge + 6)], fill=(120, 120, 118), width=3)
-    # the doors: two frameless leaves, their patch fittings and pulls, a fixed light over them; a notice taped inside
-    edge = (120, 150, 146)
-    g.rectangle([door1 - 5, 0, door1 + 5, H - 1], fill=edge)
-    g.line([(0, int(H * 0.2)), (door1, int(H * 0.2))], fill=edge, width=6)
-    g.line([(door1 // 2, int(H * 0.2)), (door1 // 2, H)], fill=edge, width=5)
-    for x_ in (door1 // 2 - 26, door1 // 2 + 14):
-        g.rectangle([x_, int(H * 0.5), x_ + 12, int(H * 0.68)], fill=(214, 200, 150))                     # (the brass pulls)
-    for x_ in (10, door1 // 2 - 44, door1 // 2 + 10, door1 - 46):
-        g.rectangle([x_, int(H * 0.2) - 14, x_ + 34, int(H * 0.2) + 14], fill=(196, 180, 128))            # (the patch fittings)
-        g.rectangle([x_, H - 24, x_ + 34, H - 1], fill=(196, 180, 128))
-    px0, py0 = int(door1 * 0.58), int(H * 0.3)
-    g.rectangle([px0, py0, px0 + int(door1 * 0.3), py0 + int(H * 0.17)], fill=(226, 224, 206))
-    for i in range(4):
-        g.line([(px0 + 10, py0 + 18 + i * 24), (px0 + int(door1 * 0.3) - 10, py0 + 18 + i * 24)], fill=(70, 70, 80), width=4)
-    g.rectangle([0, 0, W - 1, 9], fill=edge)
+    led = np.full((sill, W - door1, 3), stone, np.float32) + np.random.RandomState(31).randn(sill, W - door1, 1) * 8.0
+    f.paste(Image.fromarray(np.clip(led, 0, 255).astype(np.uint8), 'RGB'), (door1, H - sill))
+    g.line([(door1, H - sill), (W, H - sill)], fill=(206, 206, 202), width=4)
+    # the door: one frameless leaf under a fixed light, its patch fittings and its steel pull by the jamb
+    edge, steel, lit = (120, 150, 156), (196, 200, 204), (236, 240, 242)
+    ty = int(H * 0.135)
+    g.rectangle([0, ty - 9, door1, ty + 9], fill=(44, 46, 50))
+    g.line([(8, ty + 9), (8, H)], fill=edge, width=4)
+    g.line([(door1 - 12, ty + 9), (door1 - 12, H)], fill=edge, width=4)
+    for x_ in (10, door1 - 50):
+        g.rectangle([x_, ty + 9, x_ + 36, ty + 34], fill=steel)
+        g.rectangle([x_, H - 26, x_ + 36, H - 1], fill=steel)
+    px = door1 - 52
+    g.line([(px, int(H * 0.47)), (px, int(H * 0.63))], fill=steel, width=9)                               # (the C pull)
+    g.line([(px, int(H * 0.47)), (px + 18, int(H * 0.47))], fill=steel, width=7)
+    g.line([(px, int(H * 0.63)), (px + 18, int(H * 0.63))], fill=steel, width=7)
+    g.line([(px - 2, int(H * 0.48)), (px - 2, int(H * 0.62))], fill=lit, width=2)
+    g.rectangle([door1 - 6, 0, door1 + 6, H - 1], fill=(40, 42, 46))                                      # (the jamb)
+    # the shutter's guides: steel channels standing before the glass
+    for x_ in (gd0, gd1, W - 22):
+        g.rectangle([x_ - 9, 0, x_ + 9, H - 1], fill=steel)
+        g.line([(x_ - 4, 0), (x_ - 4, H)], fill=lit, width=3)
+        g.line([(x_ + 8, 0), (x_ + 8, H)], fill=(120, 124, 128), width=2)
+    g.rectangle([0, 0, W - 1, 9], fill=(60, 62, 66))
     img.paste(f.resize((768, 384), Image.LANCZOS), (0, 344))
     # ---- the striped shutter
     W, H = 256 * K, 224 * K

@@ -454,13 +454,16 @@ LANE13 = dict(
                        # over the sea, a bright strip along it), its foot on the wall not read (2.2 - 3.5 m); colour not known)
                        canopy=(3.9, 9.83, 1.4, 2.2, 2.9, 'canvas_cream'))),
         # 한성: granite on the front, brick on the sides, a band of blue glass a floor (the roadview of 2010); the door
-        # with the house's name at the east end, then the pier the pink board 「MIDDY」 stood out from (MBC 1996-11-19),
-        # then 오늘의 책's bay
+        # with the house's name at the east end, then a pier, then 오늘의 책's bay.  (The pink board 「MIDDY」 that stood
+        # out from that pier on 1996-11-19 (MBC), a month before the shop opened, is not hung: the house's only shop
+        # floors are this ground floor and the basement (the building register: flats from the first floor up), so
+        # it was the bar that had them before the bookshop; no board on the pier under 3.3 m in KBS 1997-03-04.)  Its board (KBS 뉴스 9 1997-03-04, the shop open and the board lit: the same words as in
+        # 2010) is not over the bay's door: from 0.7 m west of the opening's east end to 0.16 m onto the west pier,
+        # 3.66 m x 1.21 m (the ends read against the opening's along the frame, the board's 0.2 m off the wall allowed for)
         dict(name='한성', a=(-134.1, -523.3), b=(-142.4, -523.75), depth=6.7, lv=5,
              spec=dict(_G13, top=17.8, win=('band', 1.7, 1.0, 0, 0.5), head=(0.56, 0.22),
-                       segs=[(0.0, 0.35, 'wall'), (0.35, 3.05, 'door', '한성'), (3.05, 3.5, 'wall'), (3.5, 7.95, 'onul'),
-                             (7.95, 8.31, 'wall')],
-                       out_signs=[(3.27, 3.05, 4.3, 'MIDDY')])),
+                       segs=[(0.0, 0.35, 'wall'), (0.35, 3.05, 'door', '한성'), (3.05, 3.5, 'wall'), (3.5, 7.95, 'onul', (4.33, 7.99)),
+                             (7.95, 8.31, 'wall')])),
         # 상아빌딩: the glazed stair at the east end of its front rising over the roof (the scans' stair head), its door
         # under it, striped shutters west of it (the roadview of 2010)
         dict(name='상아빌딩', a=(-144.07, -527.68), b=(-153.75, -527.72), depth=11.15, lv=5,
