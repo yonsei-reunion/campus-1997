@@ -16,15 +16,22 @@
 <meta property="og:image:alt" content="게임 화면: 5월, 언더우드 동상 앞 정원에 선 학생, 뒤로 언더우드관" />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23143c8c'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3E97%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/src/book.css" />
 <style>
   /* the page round the viewer; the viewer's own look: src/people.css (the first page's 캐릭터 탭 shares it) */
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
-  body { margin:0; background:#f6f2e7; color:#1b2a4a; font:16px/1.6 "Noto Sans KR", system-ui, sans-serif; overflow-x:hidden; word-break:keep-all; overflow-wrap:break-word; }
-  header { background:#143c8c; color:#fff; padding:28px 16px 22px; text-align:center; }
-  header h1 { margin:0 0 4px; font-size:26px; }
-  header p { margin:0; opacity:.85; font-size:14px; }
-  .play { display:inline-block; margin-top:12px; background:#fff; color:#143c8c; padding:6px 16px; border-radius:20px; text-decoration:none; font-weight:700; }
+  /* (흰 쪽과 장 머리: 2026년 문집의 판짜기, src/book.css) */
+  :root { --ink:#16202e; --ac:var(--bk-leaf); --ac-ink:var(--bk-leaf-ink); }
+  body { margin:0; background:#fff; color:var(--ink); font:16px/1.6 "Noto Sans KR", system-ui, sans-serif; overflow-x:hidden; word-break:keep-all; overflow-wrap:break-word; }
+  header { max-width:1120px; margin:0 auto; padding:34px 16px 8px 24px; }
+  header .site { margin:0 0 4px; font:800 14.5px/1.4 var(--head); color:var(--ink); }
+  header h1 { margin:0; font:800 34px/1.15 var(--head); letter-spacing:-.01em; color:var(--ac-ink); }
+  header .what { margin:6px 0 0; font:400 15.5px/1.6 'Jua', sans-serif; color:var(--ac-ink); }
+  header nav { margin:14px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
+  .play { display:inline-flex; align-items:center; min-height:32px; padding:0 14px; border:1px solid #c9c6bc; border-radius:999px; background:#fff; color:var(--ink); font-size:13.5px; font-weight:700; text-decoration:none; }
+  .play:hover { border-color:var(--ac-ink); color:var(--ac-ink); }
+  .play.go { border-color:#143c8c; background:#143c8c; color:#fff; }
   main { max-width:1120px; margin:0 auto; padding:16px 16px 60px; }
   footer { max-width:1120px; margin:0 auto; padding:0 16px 40px; font-size:13px; color:#6b7280; }
   footer a { color:inherit; }
@@ -33,9 +40,12 @@
 </head>
 <body>
 <header>
-  <h1>캠퍼스 사람들</h1>
-  <p>신촌 캠퍼스 1997 · 1997년 옷차림의 학생 · 교수님 · 교직원</p>
-  <a class="play" href="./">홈</a> <a class="play" href="play.html">게임 하러 가기</a>
+  <div class="bk-head">
+    <p class="site">신촌 캠퍼스 1997</p>
+    <h1>캠퍼스 사람들</h1>
+    <p class="what">1997년 옷차림의 학생 · 교수님 · 교직원</p>
+  </div>
+  <nav><a class="play" href="./">홈</a> <a class="play go" href="play.html">게임 하러 가기</a></nav>
 </header>
 <main id="people"></main>
 <footer>
@@ -43,6 +53,8 @@
   <a href="news.html">새 소식</a>
 </footer>
 <script type="module">
+import '@fontsource/jua/400.css';
+import '@fontsource/hahmlet/800.css';
 import { mountPeople } from './src/people.js';
 mountPeople(document.querySelector('#people'));
 </script>

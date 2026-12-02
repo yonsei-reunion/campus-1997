@@ -30,7 +30,7 @@ html.touch #bdayact kbd { display: none; }
 #bdayresult[hidden] { display: none; }
 #bdayresult > div { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 22px 24px; border-radius: 8px; width: min(440px, 100%);
   max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); text-align: center; transform: rotate(-0.6deg); }
-#bdayresult h2 { font: 400 24px var(--title, sans-serif); margin: 0 0 4px; color: var(--mint-ink, #0e6f6b); }
+#bdayresult h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--mint-ink, #0e6f6b); }
 #bdayresult .big { margin: 4px 0 8px; font: 400 58px/1 var(--title, sans-serif); color: var(--blue, #143c8c); font-variant-numeric: tabular-nums; }
 #bdayresult .big.fail { font-size: 44px; color: #c0392b; }
 #bdayresult .best { margin: 0 0 10px; font-weight: 700; font-size: 15px; }

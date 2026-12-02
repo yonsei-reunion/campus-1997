@@ -39,8 +39,10 @@
   <header class="top">
     <div class="top-bg"></div>
     <div class="top-card">
-      <p class="eyebrow">1997년 연세대학교 신촌 캠퍼스 · 웹 3D 게임</p>
-      <h1>신촌 캠퍼스 1997<span>그 시절 우리 학교는</span></h1>
+      <div class="title bk-head">
+        <p class="eyebrow">1997년 연세대학교 신촌 캠퍼스 · 웹 3D 게임</p>
+        <h1>신촌 캠퍼스 1997<span>그 시절 우리 학교는</span></h1>
+      </div>
       <p class="lead">1997년 봄 · 가을의 신촌 캠퍼스를 3D로 만들었어요. 정문에서 백양로를 따라 중앙도서관, 학생회관, 옛 노천극장, 언더우드관까지 1997년 모습으로 걸어 볼 수 있어요.</p>
       <a class="start" href="play.html">게임 시작</a>
       <p class="start-note">캐릭터 · 계절 · 출발할 곳은 시작한 뒤에 골라요 · 설치 없이 PC · 폰 브라우저에서</p>
@@ -63,7 +65,7 @@
   <main>
     <!-- 최근 쪽지: DoltHub notes 를 새것부터. 붙이기 · 떼기는 게임 안에서만 -->
     <section id="notes" class="panel" role="tabpanel" aria-labelledby="tab-notes" hidden>
-      <div class="panel-head">
+      <div class="panel-head bk-head">
         <h2>최근 쪽지 <small id="note-count"></small></h2>
         <p>캠퍼스 곳곳에 붙은 쪽지예요. 쪽지는 게임 안에서 그 자리에 붙이고, 뗄 수 있어요.</p>
       </div>
@@ -73,7 +75,7 @@
 
     <!-- 새 소식: DoltHub releases 의 날짜 목록, 한 줄을 누르면 그 날짜의 내용이 펼쳐짐(#news/<날짜>) -->
     <section id="news" class="panel" role="tabpanel" aria-labelledby="tab-news" hidden>
-      <div class="panel-head">
+      <div class="panel-head bk-head">
         <h2>새 소식</h2>
         <p>날짜별 게임 업데이트 내역이에요. 날짜를 누르면 자세한 내용과 화면 캡처가 보여요.</p>
       </div>
@@ -84,7 +86,7 @@
 
     <!-- 미니 게임: 하나를 누르면 게임이 그 미니 게임으로 열림(play.html?game=<key>) -->
     <section id="games" class="panel" role="tabpanel" aria-labelledby="tab-games" hidden>
-      <div class="panel-head">
+      <div class="panel-head bk-head">
         <h2>미니 게임 <small>7</small></h2>
         <p>골라서 누르면 캠퍼스가 열리고 바로 그 게임을 할 수 있어요. 주소를 보내면 친구도 같은 게임으로 바로 들어와요.</p>
       </div>
@@ -94,7 +96,7 @@
 
     <!-- 게임 소개 · 소개 영상(YouTube @yonsei-1997) · 조작법 · 자료 출처(#credits) -->
     <section id="about" class="panel" role="tabpanel" aria-labelledby="tab-about" hidden>
-      <div class="panel-head">
+      <div class="panel-head bk-head">
         <h2>게임 소개</h2>
       </div>
       <figure class="wide-shot"><img src="assets/home/underwood.jpg" alt="게임 화면: 5월, 언더우드 동상 앞 정원에 선 학생, 뒤로 언더우드관" width="800" height="450" loading="lazy" /></figure>
@@ -157,7 +159,7 @@
 
     <!-- 캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople, 이 탭을 처음 열 때 읽음). 한 사람: #people/<id> -->
     <section id="people" class="panel" role="tabpanel" aria-labelledby="tab-people" hidden>
-      <div class="panel-head">
+      <div class="panel-head bk-head">
         <h2>캐릭터 <small>17</small></h2>
         <p>1997년 옷차림의 학생 · 교수님 · 교직원. 주인공 열세 명은 누르면 그 친구로 걸으러 갈 수 있어요.</p>
       </div>

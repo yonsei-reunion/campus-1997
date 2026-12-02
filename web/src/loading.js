@@ -144,7 +144,7 @@ export const loading = {
     els.bar?.classList.add('done');
     // the card's top kept where it is while the bar and the quiz fold away under it (centred, the whole card jumped up
     // as it got shorter); let go again when the window changes size
-    const intro = $('#intro'), card = intro?.querySelector('.intro-card');
+    const intro = $('#intro'), card = intro?.querySelector('.intro-frame');
     if (card && !intro.hidden) {
       const top = Math.max(10, card.offsetTop);        // (read before the change of layout; offsetTop: the tilt aside)
       intro.style.alignItems = 'start';

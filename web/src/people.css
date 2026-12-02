@@ -1,30 +1,31 @@
 /* 캠퍼스 사람들(src/people.js mountPeople): people.html 의 판과 첫 페이지(index.html)의 캐릭터 탭이 같이 쓴다.
    --pv-top: 동작 막대가 붙는 높이(첫 페이지는 탭 막대 아래) */
-.people-view { --pv-ink: #1b2a4a; --pv-card: #fffdf6; --pv-accent: #143c8c; --pv-mute: #6b7280; --pv-line: #ddd6c4; --pv-bar: rgba(246, 242, 231, .94); }
+/* (흰 쪽 · 가는 선: book.css. 색은 그 페이지의 --ac-ink) */
+.people-view { --pv-ink: #16202e; --pv-card: #fff; --pv-accent: var(--ac-ink, #143c8c); --pv-mute: #6b7280; --pv-line: #dddbd3; --pv-bar: rgba(255, 255, 255, .95); }
 .people-gl { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; }
 .people-view .bar { position: sticky; top: var(--pv-top, 0px); z-index: 20; margin: 0 -16px 14px; padding: 10px 16px; background: var(--pv-bar);
   backdrop-filter: blur(6px); border-bottom: 1px solid var(--pv-line); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .people-view .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .people-view .chips button, .people-view .opt { font: inherit; font-size: 14px; line-height: 1.4; padding: 4px 12px; border-radius: 999px;
-  border: 1.5px solid var(--pv-accent); background: #fff; color: var(--pv-accent); cursor: pointer; }
+  border: 1px solid var(--pv-accent); background: #fff; color: var(--pv-accent); cursor: pointer; }
 .people-view .chips button.on { background: var(--pv-accent); color: #fff; }
 .people-view .opt { border-color: var(--pv-line); color: var(--pv-ink); display: inline-flex; gap: 6px; align-items: center; }
 .people-view .opt input { margin: 0; accent-color: var(--pv-accent); }
 .people-view .hint { margin: 0 0 14px; font-size: 13px; color: var(--pv-mute); }
 .people-view #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 @media (min-width: 700px) { .people-view #grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } }
-.people-view .card { margin: 0; background: var(--pv-card); border-radius: 14px; box-shadow: 0 1px 4px rgba(0, 0, 0, .08); overflow: hidden; }
+.people-view .card { margin: 0; background: var(--pv-card); border: 1px solid var(--pv-line); overflow: hidden; }
 .people-view .stage { position: relative; aspect-ratio: 3 / 4; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
   background: linear-gradient(#e9eef5 0%, #f3f1ea 62%, #e2dccb 62.2%, #ece6d6 100%); }
 .people-view .stage:active { cursor: grabbing; }
 .people-view .card figcaption { padding: 8px 12px 10px; }
-.people-view .card b { display: block; font-size: 15px; line-height: 1.35; color: var(--pv-ink); }
+.people-view .card b { display: block; font: 800 15.5px/1.4 var(--head, inherit); color: var(--pv-ink); }
 .people-view .card small { color: var(--pv-mute); font-size: 12px; }
 .people-view .card em { font-style: normal; font-weight: 400; display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px;
   background: #ffe27a; color: var(--pv-ink); font-size: 11px; vertical-align: 2px; }
 .people-view #zoom { position: fixed; inset: 0; z-index: 25; background: rgba(10, 18, 28, .6); display: grid; place-items: center; padding: 12px; }
 .people-view #zoom[hidden] { display: none; }
-.people-view #zoom article { width: min(1080px, 100%); max-height: 100%; background: var(--pv-card); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.people-view #zoom article { width: min(1080px, 100%); max-height: 100%; background: var(--pv-card); border-radius: 3px; overflow: hidden; display: flex; flex-direction: column; }
 .people-view #zoom .views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--pv-line); min-height: 0; }
 .people-view #zoom .stage { aspect-ratio: auto; height: min(68vh, 620px); }
 .people-view #zoom .stage.one { grid-column: 1 / -1; }
@@ -33,7 +34,7 @@
 @media (max-width: 640px) { .people-view #zoom .views { grid-template-columns: repeat(2, 1fr); } .people-view #zoom .stage.q { height: min(34vh, 300px); } }
 .people-view #zoom .cap { padding: 10px 14px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .people-view #zoom .cap div:first-child { min-width: 0; }
-.people-view #zoom b { font-size: 17px; color: var(--pv-ink); }
+.people-view #zoom b { font: 800 18px/1.4 var(--head, inherit); color: var(--pv-ink); }
 .people-view #zoom small { display: block; color: var(--pv-mute); font-size: 13px; }
 .people-view #zoom .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .people-view #zoom button, .people-view #zoom .walk { font: inherit; font-size: 14px; line-height: 1.5; padding: 5px 12px; border-radius: 999px;

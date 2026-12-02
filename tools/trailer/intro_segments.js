@@ -587,7 +587,7 @@
     n: Math.round((PICK_T + HEROES.length * HERO_T) * FPS),
     async init(arg) {
       // (제목 화면의 카드는 CSS 화면 720 보다 길다: 줄여서 다 보이게)
-      hud(`#hud > *, #toast, #birdpins, #tourbar, #birdbar { display: none !important; } #intro .intro-card { zoom: .76; margin-bottom: 60px; }`);
+      hud(`#hud > *, #toast, #birdpins, #tourbar, #birdbar { display: none !important; } #intro .intro-frame { zoom: .76; margin-bottom: 60px; }`);
       this.k = -1;
       this.list = arg?.only ? HEROES.filter((h) => arg.only.includes(h.id)).map((h) => ({ ...h, ...(arg.set || {}) })) : HEROES;
       this.n = Math.round((PICK_T + this.list.length * HERO_T) * FPS);

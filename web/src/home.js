@@ -6,6 +6,7 @@
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
 //   캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople)
 import '@fontsource/jua/400.css';
+import '@fontsource/hahmlet/800.css';
 import './home.css';
 import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';

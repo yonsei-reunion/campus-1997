@@ -63,7 +63,7 @@ body.classing:not(.class-easy) #minimap, body.classing:not(.class-easy) #blabels
 #classpick[hidden], #classresult[hidden] { display: none; }
 #classpick > div, #classresult > div { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 22px 24px; border-radius: 8px; width: min(480px, 100%);
   max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); text-align: center; transform: rotate(-0.6deg); }
-#classpick h2, #classresult h2 { font: 400 24px var(--title, sans-serif); margin: 0 0 4px; color: var(--mint-ink, #0e6f6b); }
+#classpick h2, #classresult h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--mint-ink, #0e6f6b); }
 #classpick .lead, #classpick .how, #classpick .modehow { margin: 0 0 10px; font-size: 13px; color: #5c6572; line-height: 1.6; }
 #classpick .how { margin: 10px 0; }
 #classpick .mode { display: inline-grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink, #16202e); border-radius: 10px; overflow: hidden; margin-bottom: 6px; }

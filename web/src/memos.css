@@ -3,8 +3,8 @@
 .memo-modal[hidden] { display: none; }
 .memo-card { position: relative; background: var(--paper); border-radius: 10px; width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto;
   padding: 20px 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
-.memo-card h2 { font-family: var(--title); font-weight: 400; color: var(--mint-ink); margin: 0 0 12px; font-size: 24px; }
-.memo-card h2 small { display: block; font-family: var(--font); font-size: 13px; color: #5c6572; margin-top: 2px; }
+.memo-card h2 { font-family: var(--head); font-weight: 800; letter-spacing: -.01em; color: var(--mint-ink); margin: 0 0 12px; font-size: 23px; }
+.memo-card h2 small { display: block; font-family: var(--font); font-weight: 400; letter-spacing: 0; font-size: 13px; color: #5c6572; margin-top: 2px; }
 .memo-wind { font-size: 13px; line-height: 1.55; color: #4f5a68; margin: 10px 0 0; }
 .memo-wind.small { font-size: 12.5px; text-align: center; margin-top: 6px; }
 .memo-row { display: flex; gap: 8px; margin-top: 14px; }

@@ -3,6 +3,7 @@
 // 기록의 모양은 게임과 같은 src/rankrules.js 가 정한다(three 를 읽지 않음). 게임의 메뉴 · 첫 페이지가 새 탭으로 연다.
 // 주소: ranks.html#<게임>(shoot · run · photo · pager · cheer · class · bday).
 import '@fontsource/jua/400.css';
+import '@fontsource/hahmlet/800.css';
 import './home.css';
 import './ranks.css';
 import { READ } from './dolt.js';

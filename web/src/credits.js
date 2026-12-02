@@ -60,7 +60,7 @@ export const CREDITS_HTML = `
     <li>걸음 · 대화 · 두리번: Open Motion Project, ACCAD / The Ohio State University (CC BY 3.0)</li>
     <li>걸음 · 뛰기: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, NSF EIA-0196217)</li>
     <li>분수 물결: Ultra Water (MIT)</li>
-    <li>글꼴: Noto Sans KR · Jua · Do Hyeon (SIL OFL)</li>
+    <li>글꼴: Noto Sans KR · Jua · Do Hyeon · Hahmlet (SIL OFL)</li>
     <li>3D 엔진: three.js (MIT)</li>
     <li>캠퍼스 쪽지 저장소: DoltHub benelog/yonsei-1997</li>
   </ul>

@@ -1,0 +1,28 @@
+/* 2026년 재상봉 25주년 기념문집의 판짜기에서 가져온 것. 첫 페이지 · 새 소식 · 순위 · 캐릭터 · 게임이
+   함께 쓴다(home.css · style.css 가 @import).
+   - 제목 글꼴: 문집의 「처음처럼」 자리에 굵은 Hahmlet (--head)
+   - 색: 문집이 단과대마다 준 색(--bk-*). 밝은 값은 선 · 별 · 테이프에, -ink 는 글자와 글자가 얹히는 바탕에
+   - 제목 틀(.bk-head): 네 갈래 별(--bk-star)에서 내려와 제목 밑에서 꺾이는 가는 선
+   - 글상자: 가는 테두리와 모서리에 비스듬히 붙인 마스킹 테이프(끝이 찢긴 모양: --bk-torn). 쓰는 곳마다 ::before 로 그린다
+   - 사진 설명: 사진 쪽을 가리키는 화살표(「↑ 연희관 계단」)
+   한 판의 색은 --ac(밝은 값) · --ac-ink(글자) 두 변수로 정한다 */
+:root {
+  --head: 'Hahmlet', 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif;
+  --bk-orange: #f1471d; --bk-orange-ink: #d23a12;
+  --bk-teal: #00abbc; --bk-teal-ink: #007e8b;
+  --bk-red: #ed192e; --bk-red-ink: #d51528;
+  --bk-green: #2a691c; --bk-green-ink: #2a691c;
+  --bk-leaf: #33b887; --bk-leaf-ink: #17805b;
+  --bk-plum: #b5195c; --bk-plum-ink: #b5195c;
+  --bk-blue: #143c8c;
+  --ac: var(--bk-blue); --ac-ink: var(--bk-blue);
+  --bk-torn: polygon(0 0, 100% 0, 96% 30%, 100% 62%, 97% 100%, 0 100%, 4% 66%, 0 34%);
+  --bk-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0c.7 7.4 4.6 11.3 12 12-7.4.7-11.3 4.6-12 12-.7-7.4-4.6-11.3-12-12 7.4-.7 11.3-4.6 12-12z'/%3E%3C/svg%3E");
+}
+/* 제목 틀: 별 아래로 내려온 선이 제목 밑에서 오른쪽으로 꺾인다 */
+.bk-head { position: relative; padding: 0 0 14px 22px; border-bottom: 1px solid var(--ac); }
+.bk-head::before {
+  content: ''; position: absolute; left: -8px; top: 3px; width: 17px; height: 17px; background: var(--ac);
+  -webkit-mask: var(--bk-star) center / contain no-repeat; mask: var(--bk-star) center / contain no-repeat;
+}
+.bk-head::after { content: ''; position: absolute; left: 0; top: 26px; bottom: 0; width: 1px; background: var(--ac); }
