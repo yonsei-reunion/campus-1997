@@ -64,6 +64,7 @@ import allen97
 import dongmungil97
 import jk97
 import kli97
+import alumni97
 import datum
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -7954,6 +7955,30 @@ _dmg_keep = shapely.contains_xy(unary_union(
 _dmg_took, DMG97_GRADE = dongmungil97.grade(Hn, X, Y, FIXED, _dmg_keep)
 FIXED[_dmg_took] = True
 print('연대동문길 노면:', DMG97_GRADE)
+# 동문회관 (1993) as the 1996 - 1999 scans and the roadview of 2008 - 2010 have it (tools/alumni97.py, reference/고증/3.28):
+# a hall of its own (blender/landmarks.py alumni), no longer OSM's white box of five storeys, which took the paving and
+# the planted strips before the front for the hall.  The ground round it as the scans have it (alumni97.grade): the
+# front yard and the drive before it a storey over 성산로, the road behind the block a storey up behind a wall, the
+# ground round the hall behind another storey up.  Late as 한국어학당 above: the planting ran with OSM's outline, the
+# trees in what the hall gained step aside (SITES_NEW_1997), the box's roof clutter is a ghost's (RND_GHOSTS)
+_alm_old = {k_: v_ for k_, v_ in next(b_ for b_ in buildings if b_['id'] == alumni97.ID).items() if k_ != 'entry'}
+_alm_box = alumni97.REGION.buffer(alumni97.RING + 10.0)
+_alm_keep = shapely.contains_xy(unary_union(
+    [Polygon(b_['footprint']).buffer(alumni97.HALL_PAD) for b_ in buildings
+     if b_['id'] != alumni97.ID and b_['id'] not in LATE_FOOTPRINT_1997 and Polygon(b_['footprint']).intersects(_alm_box)] +
+    [Polygon(v_).buffer(alumni97.HALL_PAD) for k_, v_ in LATE_FOOTPRINT_1997.items() if Polygon(v_).intersects(_alm_box)] +
+    [p_.buffer(alumni97.HALL_PAD) for _, _, _, _, p_ in OLD_HALLS if p_.intersects(_alm_box)] +
+    [Point(0, 0).buffer(0.1)]), X, Y) | med97.on_road(X, Y, TOWN_PLAN['road'].ls, gate_town.HW, TOWN_PLAN['road'])
+# (the stall row north-west of the hall, med97.lots_grade above, is the far edge of the level round the hall behind:
+# its nodes are read again with that level)
+_alm_took, ALUMNI_LOW, ALUMNI97_GRADE = alumni97.grade(Hn, X, Y, FIXED & ~_lt_took, _alm_keep, harmonic_fill)
+FIXED[_alm_took] = True
+print('동문회관 둘레 땅:', ALUMNI97_GRADE)
+LATE_FOOTPRINT_1997[alumni97.ID] = alumni97.outline()
+LATE_NO_SIMPLIFY.add(alumni97.ID)
+SITES_NEW_1997.add(alumni97.ID)
+ALUMNI_PLAN = alumni97.plan()
+BASE_1997[alumni97.ID] = ALUMNI_PLAN['floor']
 LATE_FOOTPRINT_1997[kli97.KLI] = kli97.outline()
 LATE_NO_SIMPLIFY.add(kli97.KLI)
 SITES_NEW_1997.add(kli97.KLI)
@@ -7979,6 +8004,8 @@ for b in buildings:
         b['height'] = round(b['plan']['tower'] - b['base'], 2)
     if b['id'] == kli97.KLI:           # (blender/landmarks.py kli: its own walls, roofs and porch; no generic door)
         b.update(style='lm:kli', plan=KLI_PLAN, height=round(KLI_PLAN['floor'] + KLI_PLAN['z_ridge'] - b['base'], 2))
+    if b['id'] == alumni97.ID:         # (blender/landmarks.py alumni: its own walls, roofs and porch; no generic door)
+        b.update(style='lm:alumni', plan=ALUMNI_PLAN, height=round(ALUMNI_PLAN['cross']['apex'], 2))
     if b['id'] == chapel97.CHAPEL:     # (blender/landmarks.py chapel: the hall's flat roof over its floor; out['chapel97'])
         b['height'] = round(chapel97.PARTS['hall'][1] - chapel97.FLOOR, 2)
     if b['id'] == BILL:                # (blender/generic.py billingsley_roof: the blocks and their roofs)
@@ -10175,6 +10202,15 @@ for x_, y_, h_, s_, w_ in cars97.LIB_W_CARS:           # (중앙도서관 남쪽
     c97_new(x_, y_, math.radians(h_), s_, w_)
 for x_, y_, h_, s_, w_ in cars97.LANE13_CARS:          # (연세로13길 상아빌딩 앞마당, 고증 4.10.12: after them)
     c97_new(x_, y_, math.radians(h_), s_, w_)
+# 동문회관 (alumni97.parking, 고증 3.28): the stall rows at the block's two ends and their cars, after them
+_alm_lots, _alm_cars = alumni97.parking()
+for name_, paint_, st_, ln_ in _alm_lots:
+    _l = c97_lot(name_, paint_)
+    _l['lines'] = ln_
+    for x_, y_, h_ in st_:
+        c97_stall(_l, x_, y_, h_)
+for x_, y_, h_, s_, w_ in _alm_cars:
+    c97_new(x_, y_, h_, s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
 # a car in a hall's footprint is only told)
@@ -10384,6 +10420,9 @@ print('빌링슬리관 동쪽 찻길: moved off the new asphalt (trees, shrubs, 
 DMG_OLD, DMG_NEW, DMG_WALK = dongmungil97.strips()
 print('연대동문길: moved off the 1997 carriageway (trees, shrubs, props, cars)',
       [dongmungil97.clear(l_) for l_ in (trees, shrubs, props)] + [_dmg_cars], 'paths', dongmungil97.repath(paths_out), dongmungil97.repath(out['paths']))
+_alm_paths = alumni97.repath(paths_out)
+out['paths'] += [p_ for p_ in _alm_paths if not any(p_ is q_ for q_ in out['paths'])]
+print('동문회관 둘레 길: OSM\'s loop on the 1997 drive, ramps and road', len(_alm_paths), len(alumni97.repath(out['paths'])))
 _yz, _yg, _yp = (Image.new('L', (SW, SH), 0) for _ in range(3))
 _YN = {id(_yz): '_yz', id(_yg): '_yg', id(_yp): '_yp'}
 MUAK_OLD = muak.takeup(paths_out)              # (무악학사 길: OSM's road north of the corner and its walk taken up)
@@ -10442,6 +10481,10 @@ _ypaint([BILL_LAWN], _yg)                    # (빌링슬리관: OSM's box and a
 _ypaint([footprint(ways[kli97.KLI]).buffer(3.6, join_style=2).union(kli97.hall().buffer(4.0))
          .difference(kli97.LOT_POLY).difference(kli97.WALK_POLY)], _yg)
 _ypaint([kli97.WALK_POLY], _yp)
+# (동문회관 둘레, alumni97.paint: OSM's loop round the block, its apron and the footway's paving taken up; the 1997
+# asphalt and paving go on below, _ga · _gp)
+_alm_lawn, _alm_asph, _alm_pav = alumni97.paint()
+_ypaint(_alm_lawn, _yg)
 _ypaint([bill97.OLD_STRIP], _yg)             # (빌링슬리관 동쪽 면 곁: OSM's asphalt west of the 1997 kerb, the planted strip; bill97)
 _ypaint([bill97.TRI_LAWN], _yg)              # (and the planted triangle north of the yard's bent kerb at the corner; bill97)
 _ypaint([DMG_OLD], _yg)                      # (연대동문길: OSM's asphalt west of the 1997 carriageway; dongmungil97)
@@ -10554,7 +10597,8 @@ _bll = BILL_UV['landing']
 _ypaint([p_.buffer(3.5, join_style=2).difference(unary_union(jonghap97.GRASS)).difference(chapel97.front_lawn())
          .difference(unary_union(jk97.paint()[0])) for p_ in LATE_SITES if not BILL_POLY.buffer(0.5).contains(p_)
          and not kwangbok97.hall().buffer(0.5).contains(p_)       # (광복관: the scans' asphalt runs up to its walls, cars against them)
-         and not kli97.hall().buffer(0.5).contains(p_)]           # (한국어학당: planted strips under its walls, its terrace a slab)
+         and not kli97.hall().buffer(0.5).contains(p_)            # (한국어학당: planted strips under its walls, its terrace a slab)
+         and not alumni97.hall().buffer(0.5).contains(p_)]        # (동문회관: its own paving, alumni97.paint)
         + [Polygon([bill_xy(u_, v_) for u_, v_ in ((_bll[0], _bll[2]), (_bll[1], _bll[2]), (_bll[1], _bll[3]), (_bll[0], _bll[3]))])]
         + [Polygon([tuple(_bkc + BK_T * u + BK_N * v) for u, v in ((-4.5, 0.0), (4.5, 0.0), (4.5, 7.1), (-4.5, 7.1))])]
         + [Polygon([tuple(_gyc + _gyt * u + _gyn * v) for u, v in ((-2.6, 8.4), (2.6, 8.4), (2.6, 12.6), (-2.6, 12.6))])], _gp)
@@ -10738,6 +10782,10 @@ _kl_yp, _kl_bp = kli97.deck_polys(gx, NEAR_STEP, _kl_lc, _kl_pc)
 _kl_h = lambda x_, y_: kli97.deck_z(x_, y_, lambda a_, b_: sample(KLI_HPRE, NEAR_HALF, NEAR_STEP, a_, b_))
 out['kli97'] = dict(yard=dwb_deck(_kl_lc, _kl_yp, _kl_h), back=dwb_deck(_kl_pc, _kl_bp, _kl_h))
 print('한국어학당 덱: yard %d cells %.0f m2, back %d cells %.0f m2' % (len(_kl_lc), _kl_yp.area, len(_kl_pc), _kl_bp.area))
+# 동문회관 (alumni97.grade): decks over the cells whose nodes went down at the walls, each level's own
+_alm_decks = alumni97.decks(gx, NEAR_STEP, ALUMNI_LOW)
+out['alumni97'] = {k_: dwb_deck(c_, p_, h_) for k_, (c_, p_, h_) in _alm_decks.items()}
+print('동문회관 덱:', {k_: (len(c_), round(p_.area)) for k_, (c_, p_, h_) in _alm_decks.items()})
 print('광복관 서쪽 찻길 둑의 발치: %d nodes behind the cars, the deck %.0f m2 (%d triangles)' % (
     _kb_n, _kb_area.area, len(out['kb_bank']['deck']['f'])))
 # 의료원: the two sites left out without a name are the car parks round the old halls (asphalt, their aprons paved)
@@ -11409,6 +11457,8 @@ _ypaint([KB97_ASPH], _ga)                    # (광복관 안마당 · 서쪽 �
 _ypaint([kli97.LOT_POLY], _ga)                # (한국어학당 앞 주차장: the paved lot of the 1997 scans; kli97)
 _ypaint(kli97.paved(), _ga)                   # (its south-east edge, the lane and the row behind, the north-west car park: #233)
 _ypaint([DMG_NEW], _ga)                      # (연대동문길: the 1997 carriageway; dongmungil97)
+_ypaint(_alm_asph, _ga)                       # (동문회관 둘레: the 1997 drive, ramps, yards, roads and stalls; alumni97.paint)
+_ypaint(_alm_pav, _gp)
 _ypaint([DMG_WALK], _gp)                     # (... the walk behind its east row, s 77 - 104)
 _ypaint([KB97_FORE], _gd)                    # (광복관 앞마당: the gravel at the foot of the front flight)
 _ypaint(annex97.trail_polys(), _gd)          # (상대별관 북동쪽 세모 숲의 오솔길 두 갈래: bare earth; annex97)
@@ -12121,6 +12171,7 @@ def curb_runs(F3):
                            [jk97.bank_flight_poly()] +                       # (장기원 기념관 동쪽 길 -> 도서관 서쪽 길 돌계단: no kerb across it)
                            [bill97.WALL.buffer(0.5), bill97.STAIR_POLY.buffer(0.3)] +   # (빌링슬리관 남동 귀퉁이: the wall and the flight are the edge)
                            [appen97.EDGE_LINE.buffer(0.35)] +                # (아펜젤러관 곁 동쪽 찻길: the band west of the asphalt flush)
+                           [l_.buffer(0.7) for l_ in alumni97.wall_lines()] +   # (동문회관 둘레의 옹벽: the wall is the edge)
                            [LineString(xy(q) for q in w_['geometry']).buffer(WID[w_['tags']['highway']] / 2 + 1.5)
                             for w_ in ways.values() if w_.get('tags', {}).get('highway') in ('primary', 'secondary')])
     area = unary_union([Polygon(b_['footprint']).buffer(45.0) for b_ in out['buildings'] if b_['style'] != 'city'] +
@@ -12377,6 +12428,9 @@ print('중앙도서관 북쪽 찻길: trees moved aside %d, shrubs taken out %d,
 # 한국어학당 (kli97): the same on the hall of the scans, its terrace, the walk and the car park
 _kli_n = kli97.move_off(trees, shrubs, props)
 print('한국어학당: shrubs taken out %d, props %d, trees moved aside %d' % (_kli_n[0], _kli_n[1], len(_kli_n[2])), _kli_n[2])
+# 동문회관 (alumni97): the same on the hall of the scans, the paving before it and the roads round it
+_alm_n = alumni97.move_off(trees, shrubs, props)
+print('동문회관: shrubs taken out %d, props %d, trees moved aside %d' % (_alm_n[0], _alm_n[1], len(_alm_n[2])), _alm_n[2])
 _kb_w = kwangbok97.walks(out['paths'])
 # (서쪽 화단 섬: OSM's road round the island's south on the 1997 line, for the map)
 for p_ in out['paths']:
@@ -13154,6 +13208,7 @@ if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, 
 # 난수와 상관없고, 2D 라 높이 기준과도 상관없음)
 out['colliders'] += walkguard97.colliders()
 out['colliders'] += kli97.guards()           # (한국어학당: the wall on to the yard's end, the rear flight's walls)
+out['colliders'] += alumni97.guards()        # (동문회관: the walls behind the block, before the hall behind, along the east ramp)
 # 북문의 두 틀 (tools/muak.py GATE_FRAMES): drawn by blender/landmarks.py north_gate_frame as ㄇ frames (style 'lm:'); the
 # colour draws the plain white halls made in their places are made by ghosts there, so the halls after them keep their looks
 for i_, b_ in enumerate(out['buildings']):
@@ -13162,6 +13217,8 @@ for i_, b_ in enumerate(out['buildings']):
                            'at': i_})       # (as the boxes they were: one 3.3 m storey)
 # 한국어학당 (tools/kli97.py): the roof clutter the plain brick hall drew in its place is drawn by a ghost there
 RND_GHOSTS.append({**_kli_old, 'at': next(i_ for i_, b_ in enumerate(out['buildings']) if b_['id'] == kli97.KLI)})
+# 동문회관 (tools/alumni97.py): the same for the white box it was
+RND_GHOSTS.append({**_alm_old, 'at': next(i_ for i_, b_ in enumerate(out['buildings']) if b_['id'] == alumni97.ID)})
 # the far ring as it was where 동네 땅 changed it (town97.far_ring): web/src/terrain.js's far forest and city decide on
 # these, so that their draws stay as they were; 해발 as terrain_far.bin is written below (float32, shortest decimals)
 _fx = -tf['half'] + np.arange(tf['n']) * tf['step']
@@ -13865,7 +13922,7 @@ datum.to_sea(out, DATUM)
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;
 # tools that need one of these read data/campus.json
 BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzeller_front', 'road_paint', 'daewoo_back',
-                'daewoo_front', 'kb_bank', 'kli97', 'aud_bank', 'yeonhui', 'rnd_ghosts', 'centennial_terrace', 'datum',
+                'daewoo_front', 'kb_bank', 'kli97', 'alumni97', 'aud_bank', 'yeonhui', 'rnd_ghosts', 'centennial_terrace', 'datum',
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',

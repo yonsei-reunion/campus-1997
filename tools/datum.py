@@ -233,7 +233,8 @@ def heights(c):
             A(sf, 'zr', *xy(sf['s'], sf['d']))
             A(sf, 'zg', *xy(sf['s'] - (sf['n'] - 1) * sf['T'], sf['d']))
     for key, dk in (('stimson_front', 'deck'), ('appenzeller_front', 'deck'), ('daewoo_front', 'deck'), ('daewoo_back', 'deck'),
-                    ('daewoo_back', 'deck_nw'), ('kb_bank', 'deck'), ('kli97', 'yard'), ('kli97', 'back')):
+                    ('daewoo_back', 'deck_nw'), ('kb_bank', 'deck'), ('kli97', 'yard'), ('kli97', 'back'),
+                    *(('alumni97', k) for k in ('ramp_w', 'ramp_e', 'bank', 'mid', 'up'))):
         d = c.get(key, {}).get(dk)
         if d:
             for v in d['v']:

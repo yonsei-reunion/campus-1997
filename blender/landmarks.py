@@ -9793,10 +9793,599 @@ def kli():
     return out_
 
 
+def alumni():
+    """동문회관 (1993.5; tools/alumni97.py, reference/고증/3.28)."""
+    b = bld(473014385)
+    pl = b.get('plan')
+    if not pl:
+        return []
+    L, W = pl['L'], pl['W']
+    mb = MeshBuilder('lm_alumni')
+    XF = local_frame(pl['o'][0], pl['o'][1], math.radians(pl['ang']), pl['floor'])
+    mb.xf = XF
+    gl = local_ground(mb)
+    WH, TR, RF, GL, GT, FR, CAN = 'stone_panel_white', 'stone_trim', 'roof_tile_red', 'glass', 'glass_bronze', 'frame_dark', 'metal_dark'
+    F2, F3, ZC, ZP, ZR = pl['f2'], pl['f3'], pl['z_cornice'], pl['z_parapet'], pl['z_ridge']
+    zbot = -1.5
+    zback = pl['z_back'] - 1.2                            # (the walls' feet where the ground behind stands a storey up)
+    SILL, WHT = 0.95, 1.85
+    Pf = lambda s, z, d=0.0: (s, -d, z)
+    Pb = lambda s, z, d=0.0: (L - s, W + d, z)
+    Pe = lambda s, z, d=0.0: (L + d, s, z)
+    Pw = lambda s, z, d=0.0: (-d, W - s, z)
+
+    def along(P):
+        return tuple(Vector(P(1, 0, 0)) - Vector(P(0, 0, 0)))
+
+    def sface(P, s, d0, d1, z0, z1, mat, sg):
+        """a face across the wall P at s, from depth d0 to d1, facing sg along the wall"""
+        t = along(P)
+        oface(mb, [P(s, z0, d0), P(s, z0, d1), P(s, z1, d1), P(s, z1, d0)], mat, (t[0] * sg, t[1] * sg, 0))
+
+    def hface(P, s0, s1, d0, d1, z, mat, up=1):
+        oface(mb, [P(s0, z, d0), P(s1, z, d0), P(s1, z, d1), P(s0, z, d1)], mat, (0, 0, up))
+
+    def course(P, s0, s1, z0, z1, out, mat=TR, ends=(True, True)):
+        """a band standing `out` off the wall P over [z0, z1]"""
+        flat_wall(mb, P, s0, s1, z0, z1, mat, d=out)
+        hface(P, s0, s1, 0.0, out, z0, mat, up=-1)
+        hface(P, s0, s1, 0.0, out, z1, mat)
+        for s, on, sg in ((s0, ends[0], -1), (s1, ends[1], 1)):
+            if on:
+                sface(P, s, 0.0, out, z0, z1, mat, sg)
+
+    def window(P, sc, w, zs, zh, cols=1, rows=2, d=0.22, wall=WH, glass=GL):
+        a, c = sc - w / 2, sc + w / 2
+        reveal(mb, P, a, c, zs, zh, d, wall)
+        glazing(mb, P, a, c, zs, zh, -d, cols, rows, FR, glass=glass, fw=0.06)
+        course(P, a - 0.1, c + 0.1, zs - 0.12, zs, 0.07)
+
+    def arch_at(pts, s):
+        for (s0, z0), (s1, z1) in zip(pts, pts[1:]):
+            if s0 - 1e-9 <= s <= s1 + 1e-9:
+                return z0 + (z1 - z0) * (s - s0) / max(1e-9, s1 - s0)
+        return pts[0][1]
+
+    def arch_glass(P, a, c, z0, zs, kind, d, cols, rows, glass, wall, fw=0.07):
+        """the jambs, sill, glass and bars of an arched opening [a, c] from z0, its arch springing at zs"""
+        pts = arch_points(a, c, zs, kind, 12)
+        top = max(z for _, z in pts)
+        mb.quad(P(a, z0, 0), P(a, z0, -d), P(c, z0, -d), P(c, z0, 0), wall)
+        mb.quad(P(a, zs, 0), P(a, zs, -d), P(a, z0, -d), P(a, z0, 0), wall)
+        mb.quad(P(c, z0, 0), P(c, z0, -d), P(c, zs, -d), P(c, zs, 0), wall)
+        mb.face([P(a, z0, -d), P(c, z0, -d)] + [P(s, z, -d) for s, z in reversed(pts)], glass,
+                panes=(max(1, round((c - a) / 3.0)), max(1, round((top - z0) / 3.6))))
+        f0, f1 = -d, -d + 0.06
+        for k in range(cols + 1):
+            s = a + (c - a) * k / cols
+            bar(mb, P, s, z0, s, max(z0 + 0.05, arch_at(pts, s) - 0.01), fw if 0 < k < cols else fw * 1.4, f0, f1, FR)
+        for z in rows:
+            sa, sb = a, c
+            if z > zs:
+                ins = [s for s, zz in ((a + (c - a) * i / 80, arch_at(pts, a + (c - a) * i / 80)) for i in range(81)) if zz >= z]
+                if len(ins) < 2:
+                    continue
+                sa, sb = ins[0], ins[-1]
+            bar(mb, P, sa, z, sb, z, fw, f0, f1, FR)
+        bar(mb, P, a, z0 + fw * 0.7, c, z0 + fw * 0.7, fw * 1.4, f0, f1, FR)
+        for (s0, za), (s1, zb_) in zip(pts, pts[1:]):
+            bar(mb, P, s0, za - 0.03, s1, zb_ - 0.03, fw * 1.3, f0, f1, FR)
+        return pts, top
+
+    def arch_spandrel(P, pts, ztop, d, mat):
+        for (sa, za), (sb, zb_) in zip(pts, pts[1:]):
+            mb.quad(P(sa, za, 0), P(sb, zb_, 0), P(sb, ztop, 0), P(sa, ztop, 0), mat)
+            mb.quad(P(sb, zb_, 0), P(sa, za, 0), P(sa, za, -d), P(sb, zb_, -d), mat)
+
+    def gable_face(P, sc, hw, zb, zsh, zpk, ww, z0, zs, kind='round', d=0.25, cols=1, rows=(), glass=GL, wall=WH):
+        """a gabled wall on P: sc its middle, hw its half width, from zb, its shoulders at zsh, its peak at zpk; in it
+        an arched opening ww wide from z0, springing at zs"""
+        a, c = sc - ww / 2, sc + ww / 2
+        pts, top = arch_glass(P, a, c, z0, zs, kind, d, cols, rows, glass, wall)
+        zc = top + 0.02
+        ge = lambda z: hw if z <= zsh else hw * (zpk - z) / (zpk - zsh)        # the gable's half width at z
+        if z0 > zb:
+            flat_wall(mb, P, sc - hw, sc + hw, zb, z0, wall)
+        zw = max(z0, zb)
+        for sg in (-1, 1):
+            e, i = sc + sg * hw, sc + sg * ww / 2
+            poly = [P(e, zw), P(i, zw), P(i, zc)]
+            poly += [P(sc + sg * ge(zc), zc), P(e, zsh)] if zc > zsh else [P(e, zc)]
+            oface(mb, poly, wall, tuple(Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))))
+        arch_spandrel(P, pts, zc, d, wall)
+        if zc > zsh:
+            mb.face([P(sc - ge(zc), zc), P(sc + ge(zc), zc), P(sc, zpk)], wall)
+        else:
+            mb.face([P(sc - hw, zc), P(sc + hw, zc), P(sc + hw, zsh), P(sc, zpk), P(sc - hw, zsh)], wall)
+
+    def arch_window(P, sc, w, z0, zs, ztop, kind='segment', d=0.3, cols=3, rows=(), glass=GL, wall=WH):
+        """an arched opening in a wall whose hole runs to ztop (wall_holes): the wall over the arch"""
+        pts, top = arch_glass(P, sc - w / 2, sc + w / 2, z0, zs, kind, d, cols, rows, glass, wall)
+        arch_spandrel(P, pts, ztop, d, wall)
+
+    # ----- the roof: two slopes between the gabled ends, behind the parapets
+    PT = 0.35                                              # the parapet's thickness
+    ZE = ZP - 0.3
+    sl = (ZR - ZE) / (W / 2 - PT)
+    roof_z = lambda v: ZE + (min(v, W - v) - PT) * sl
+
+    def roof_v(z, sg):
+        """where the slope facing sg (-1 the front) stands at the height z"""
+        t = PT + max(0.0, min(W / 2 - PT, (z - ZE) / sl))
+        return t if sg < 0 else W - t
+
+    oface(mb, [(PT, PT, ZE), (L - PT, PT, ZE), (L - PT, W / 2, ZR), (PT, W / 2, ZR)], RF, (0, -0.5, 1))
+    oface(mb, [(PT, W - PT, ZE), (L - PT, W - PT, ZE), (L - PT, W / 2, ZR), (PT, W / 2, ZR)], RF, (0, 0.5, 1))
+    for u in pl['firewalls']:                              # the walls standing through the roof inside the two ends
+        for sg in (-1, 1):
+            oface(mb, [(u + sg * 0.15, PT, ZE - 0.1), (u + sg * 0.15, W - PT, ZE - 0.1), (u + sg * 0.15, W - PT, ZE + 0.45),
+                       (u + sg * 0.15, W / 2, ZR + 0.45), (u + sg * 0.15, PT, ZE + 0.45)], WH, (sg, 0, 0))
+        oface(mb, [(u - 0.15, PT, ZE + 0.45), (u + 0.15, PT, ZE + 0.45), (u + 0.15, W / 2, ZR + 0.45), (u - 0.15, W / 2, ZR + 0.45)], TR, (0, -0.5, 1))
+        oface(mb, [(u - 0.15, W - PT, ZE + 0.45), (u + 0.15, W - PT, ZE + 0.45), (u + 0.15, W / 2, ZR + 0.45), (u - 0.15, W / 2, ZR + 0.45)], TR, (0, 0.5, 1))
+
+    def parapet(P, s0, s1):
+        hface(P, s0, s1, 0.0, -PT, ZP, TR)
+        t = Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))
+        oface(mb, [P(s0, ZE - 0.1, -PT), P(s1, ZE - 0.1, -PT), P(s1, ZP, -PT), P(s0, ZP, -PT)], WH, tuple(-t))
+
+    D = pl['dormer']
+
+    def dormer(P, sc, sg):
+        """a wall dormer standing on the parapet: a gabled front with an arched window, its roof running back"""
+        hw, zsh, zpk = D['w'] / 2, ZP + D['sh'], ZP + D['pk']
+        gable_face(P, sc, hw, ZP, zsh, zpk, D['ww'], ZP + D['sill'], ZP + D['spring'], d=0.18, rows=(ZP + D['spring'],))
+        bar(mb, P, sc - hw - 0.04, zsh - 0.03, sc, zpk + 0.03, 0.14, -0.2, 0.08, TR)               # the copings
+        bar(mb, P, sc, zpk + 0.03, sc + hw + 0.04, zsh - 0.03, 0.14, -0.2, 0.08, TR)
+        course(P, sc - hw - 0.06, sc - hw + 0.3, zsh - 0.28, zsh, 0.08)                            # the kneelers
+        course(P, sc + hw - 0.3, sc + hw + 0.06, zsh - 0.28, zsh, 0.08)
+        # (a shallow house on the eaves, D['depth'] deep in the scans: its back a gabled wall over the roof)
+        vf = 0.0 if sg < 0 else W
+        v0 = PT if sg < 0 else W - PT
+        vd = vf - sg * D['depth']
+        zd = roof_z(vd)
+        o, t = Vector(P(sc, 0, 0)), Vector(along(P))
+        ea, eb = o - t * hw, o + t * hw
+        for s, e in ((-1, ea), (1, eb)):
+            oface(mb, [(e.x, vf, ZE), (e.x, vf, zsh), (e.x, vd, zsh), (e.x, vd, zd), (e.x, v0, ZE)], WH, tuple(t * s))
+            oface(mb, [(e.x, vf, zsh), (o.x, vf, zpk), (o.x, vd, zpk), (e.x, vd, zsh)], RF, (t.x * s * 0.5, 0, 1))
+        oface(mb, [(ea.x, vd, zd), (eb.x, vd, zd), (eb.x, vd, zsh), (o.x, vd, zpk), (ea.x, vd, zsh)], WH, (0, -sg, 0))
+
+    def storeys(P, s0, s1, wins, arches=(), zlow=0.0, ends=(False, False), sg=-1, dormers=(), blocks=True):
+        """a run of wall over [s0, s1]: arched openings in the ground storey, the windows of the two storeys over it
+        (wins: (middle, width)), the string courses, the cornice and the parapet with its wall dormers"""
+        A = pl['arch']
+        holes = [(sc - w / 2, sc + w / 2, A['z0'], A['top']) for sc, w in arches]
+        holes += [(sc - w / 2, sc + w / 2, f + SILL, f + SILL + WHT) for f in (F2, F3) for sc, w in wins]
+        holes += [(sc - D['ww'] / 2, sc + D['ww'] / 2, ZP + D['sill'], ZP) for sc in dormers]
+        wall_holes(mb, P, s0, s1, zlow, ZP, WH, holes)
+        for sc, w in arches:
+            arch_window(P, sc, w, A['z0'], A['spring'], A['top'], cols=3, rows=(A['spring'] - 0.3,))
+            course(P, sc - w / 2 - 0.25, sc + w / 2 + 0.25, A['top'] + 0.12, A['top'] + 0.34, 0.3)       # the brow over it
+        for f in (F2, F3):
+            for sc, w in wins:
+                window(P, sc, w, f + SILL, f + SILL + WHT, cols=2 if w > 1.6 else 1)
+        course(P, s0, s1, F2 - 0.3, F2, 0.12, ends=ends)
+        course(P, s0, s1, F3 - 0.16, F3, 0.06, ends=ends)
+        course(P, s0, s1, ZC, ZC + 0.4, 0.3, ends=ends)                                          # the cornice
+        if blocks:
+            n = max(1, int(round((s1 - s0) / 0.9)))
+            for k in range(n):                                                                 # (its blocks)
+                s = s0 + (k + 0.5) * (s1 - s0) / n
+                course(P, s - 0.16, s + 0.16, ZC - 0.22, ZC, 0.18)
+        parapet(P, s0, s1)
+        for sc in dormers:
+            dormer(P, sc, sg)
+
+    # ----- the front: the cross block's gabled end (the stair tower) in the middle, a wing either side
+    T = pl['cross']
+    ta, tb, tp, fw, fp = T['u0'], T['u1'], T['p'], T['fw'], T['fp']
+    tc, tw = (ta + tb) / 2, T['u1'] - T['u0']
+    WN, WW = pl['win'], pl['wide']
+    zft = T['flank_top']
+    for sgn in (-1, 1):
+        mid = lambda u: tc + sgn * (tc - u)                    # (the north-east wing mirrors the south-west one)
+        end = 0.0 if sgn < 0 else L
+        ds = sorted(d for d in pl['dormers'] if (d - tc) * sgn > 0)
+        s0, s1 = sorted((end, mid(ta - fw)))
+        wide = end - sgn * pl['wide_c']
+        wins = [(c + o, WN) for c in ds for o in (-pl['pair_d'], pl['pair_d'])] + [(wide, WW)]
+        arches = [(c, pl['arch']['w']) for c in ds + [wide]]
+        storeys(Pf, s0, s1, wins, arches, dormers=ds)
+        # the pier at the end, a little over the parapet
+        e0, e1 = sorted((end, end - sgn * pl['pier']))
+        flat_wall(mb, Pf, e0, e1, 0.0, ZP + 0.5, WH, d=0.2)
+        sface(Pf, end - sgn * pl['pier'], 0.0, 0.2, 0.0, ZP + 0.5, WH, -sgn)
+        sface(Pf, end, 0.0, 0.2, 0.0, ZP + 0.5, WH, sgn)
+        hface(Pf, e0, e1, 0.2, -PT, ZP + 0.5, TR)
+        oface(mb, [(e0, PT, ZP - 0.4), (e1, PT, ZP - 0.4), (e1, PT, ZP + 0.5), (e0, PT, ZP + 0.5)], WH, (0, 1, 0))
+        sface(Pf, end - sgn * pl['pier'], 0.0, -PT, ZP, ZP + 0.5, WH, -sgn)
+        course(Pf, e0, e1, ZC, ZC + 0.4, 0.5)
+        # the tower's flank: a storey higher than the wings, flat-topped
+        f0, f1 = sorted((mid(ta - fw), mid(ta)))
+        Pq = lambda s, z, d=0.0: Pf(s, z, d + fp)
+        fc = (f0 + f1) / 2
+        fwin = [(fc - 0.55, fc + 0.55, f + SILL, f + SILL + WHT) for f in (F2, F3)] + [(fc - 0.55, fc + 0.55, ZC + 1.0, ZC + 2.7),
+                                                                                       (fc - 0.55, fc + 0.55, 1.0, 3.0)]
+        wall_holes(mb, Pq, f0, f1, 0.0, zft, WH, fwin)
+        for h in fwin:
+            window(Pq, fc, 1.1, h[2], h[3], wall=WH)
+        en = (sgn < 0, sgn > 0)
+        course(Pq, f0, f1, F2 - 0.3, F2, 0.12, ends=en)
+        course(Pq, f0, f1, ZC, ZC + 0.4, 0.3, ends=en)
+        course(Pq, f0, f1, zft - 0.3, zft, 0.1, ends=en)
+        so = mid(ta - fw)
+        sface(Pq, so, 0.0, -fp, 0.0, ZP, WH, -sgn)
+        sface(Pq, so, 0.0, -fp - T['fd'], ZP - 0.4, zft, WH, -sgn)
+        hface(Pq, f0, f1, 0.0, -fp - T['fd'], zft, TR)
+        oface(mb, [(f0, T['fd'], ZP), (f1, T['fd'], ZP), (f1, T['fd'], zft), (f0, T['fd'], zft)], WH, (0, 1, 0))
+
+    # the tower's front: a gabled wall, in it an arched recess of dark glass over a canted bay
+    Pt = lambda s, z, d=0.0: Pf(s, z, d + tp)
+    zsh, zap = T['sh'], T['apex']
+    gw, gz0 = T['gw'], T['g0']
+    zsp = zsh - 0.4 - gw / 2
+    zbay = T['bay_top']
+    a, c = tc - gw / 2, tc + gw / 2
+    rows = [gz0 + k * 1.08 for k in range(1, int((zsp + gw / 2 - gz0) / 1.08) + 1)]
+    pts = arch_points(a, c, zsp, 'round', 16)
+    rd = T['rd']                                             # the recess's depth
+    flat_wall(mb, Pt, ta, a, 0.0, zsh, WH)
+    flat_wall(mb, Pt, c, tb, 0.0, zsh, WH)
+    dw_, dh_ = T['door_w'], T['door_h']
+    wall_holes(mb, Pt, a, c, 0.0, gz0, WH, [(tc - dw_ / 2, tc + dw_ / 2, 0.0, dh_)])
+    reveal(mb, Pt, tc - dw_ / 2, tc + dw_ / 2, 0.0, dh_, 0.5, WH)
+    glazing(mb, Pt, tc - dw_ / 2, tc + dw_ / 2, 0.0, dh_, -0.5, 4, 2, 'door_frame', glass='glass_door', fw=0.07)
+    for (sa, za), (sb, zb_) in zip(pts, pts[1:]):
+        mb.quad(Pt(sa, za, 0), Pt(sb, zb_, 0), Pt(sb, zsh, 0), Pt(sa, zsh, 0), WH)
+        mb.quad(Pt(sb, zb_, 0), Pt(sa, za, 0), Pt(sa, za, -rd), Pt(sb, zb_, -rd), WH)
+    # (the gable in rows of small faces: one triangle's three corners all lie under the copings, and the baked light
+    # read there would darken the whole of it)
+    gh_ = lambda z: (tb - ta) / 2 * (zap - z) / (zap - zsh)
+    for k in range(4):
+        z0_, z1_ = zsh + (zap - zsh) * k / 5, zsh + (zap - zsh) * (k + 1) / 5
+        for i in range(4):
+            f0_, f1_ = -1 + i / 2, -1 + (i + 1) / 2
+            mb.face([Pt(tc + gh_(z0_) * f0_, z0_), Pt(tc + gh_(z0_) * f1_, z0_), Pt(tc + gh_(z1_) * f1_, z1_), Pt(tc + gh_(z1_) * f0_, z1_)], WH)
+    z0_ = zsh + (zap - zsh) * 0.8
+    mb.face([Pt(tc - gh_(z0_), z0_), Pt(tc + gh_(z0_), z0_), Pt(tc, zap)], WH)
+    mb.quad(Pt(a, zsp, 0), Pt(a, zsp, -rd), Pt(a, gz0, -rd), Pt(a, gz0, 0), WH)
+    mb.quad(Pt(c, gz0, 0), Pt(c, gz0, -rd), Pt(c, zsp, -rd), Pt(c, zsp, 0), WH)
+    mb.quad(Pt(a, gz0, 0), Pt(a, gz0, -rd), Pt(c, gz0, -rd), Pt(c, gz0, 0), WH)
+    mb.face([Pt(a, zbay, -rd), Pt(c, zbay, -rd)] + [Pt(s, z, -rd) for s, z in reversed(pts)], GT, panes=(2, 2))
+    mb.quad(Pt(a, gz0, -rd), Pt(c, gz0, -rd), Pt(c, zbay, -rd), Pt(a, zbay, -rd), 'void_black')
+    f0, f1 = -rd, -rd + 0.07
+    nc = T['cols']
+    for k in range(nc + 1):
+        s = a + (c - a) * k / nc
+        bar(mb, Pt, s, zbay, s, max(zbay + 0.05, arch_at(pts, s) - 0.01), 0.08 if 0 < k < nc else 0.12, f0, f1, FR)
+    for z in rows:
+        if z <= zbay + 0.2:
+            continue
+        ins = [s for s in (a + (c - a) * i / 100 for i in range(101)) if arch_at(pts, s) >= z or z <= zsp]
+        if len(ins) > 1:
+            bar(mb, Pt, ins[0], z, ins[-1], z, 0.08, f0, f1, FR)
+    for (s0, za), (s1, zb_) in zip(pts, pts[1:]):
+        bar(mb, Pt, s0, za - 0.04, s1, zb_ - 0.04, 0.11, f0, f1, FR)
+    bp, bi = T['bay_p'], T['bay_in']
+    bay = [(a + 0.12, -tp + rd * 0.5), (a + bi, -tp - bp), (c - bi, -tp - bp), (c - 0.12, -tp + rd * 0.5)]
+    for (p, q) in zip(bay, bay[1:]):
+        Pg, Lg, tg, ng = edge_P(p, q)
+        ncol = max(1, round(Lg / 1.2))
+        mb.quad(Pg(0, gz0), Pg(Lg, gz0), Pg(Lg, zbay), Pg(0, zbay), GT, panes=(1, max(1, round((zbay - gz0) / 3.7))))
+        for k in range(ncol + 1):
+            bar(mb, Pg, Lg * k / ncol, gz0, Lg * k / ncol, zbay, 0.08, 0.0, 0.06, FR)
+        for z in [gz0 + 0.05] + [r for r in rows if r < zbay - 0.3] + [zbay - 0.05]:
+            bar(mb, Pg, 0, z, Lg, z, 0.09, 0.0, 0.07, FR)
+        for z0_, z1_ in ((F2 - 0.45, F2 + 0.1), (F3 - 0.45, F3 + 0.1), (ZC - 0.25, ZC + 0.3)):          # the spandrels at the floors
+            mb.quad(Pg(0, z0_, 0.02), Pg(Lg, z0_, 0.02), Pg(Lg, z1_, 0.02), Pg(0, z1_, 0.02), 'trim_black')
+    mb.face([(p[0], p[1], zbay) for p in bay], CAN)
+    mb.face([(p[0], p[1], gz0) for p in reversed(bay)], CAN)
+    ez, er = zap - T['emblem'][0], T['emblem'][1]
+    ring = [(tc + er * math.cos(2 * math.pi * k / 20), ez + er * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+    mb.face([Pt(s, z, 0.06) for s, z in ring], TR)
+    for (s0, z0_), (s1, z1_) in zip(ring, ring[1:] + ring[:1]):
+        mb.quad(Pt(s0, z0_, 0.0), Pt(s1, z1_, 0.0), Pt(s1, z1_, 0.06), Pt(s0, z0_, 0.06), TR)
+    # (the cross block: its sides over the wings' roof, its roof, its gable to the back, the copings)
+    vb = W + T['back']
+    for s, sg in ((ta, -1), (tb, 1)):
+        oface(mb, [(s, -tp, 0.0), (s, 0.0, 0.0), (s, 0.0, zsh), (s, -tp, zsh)], WH, (sg, 0, 0))
+        oface(mb, [(s, 0.0, ZP - 0.4), (s, W, ZP - 0.4), (s, W, zsh), (s, 0.0, zsh)], WH, (sg, 0, 0))
+        oface(mb, [(s, W, zback), (s, vb, zback), (s, vb, zsh), (s, W, zsh)], WH, (sg, 0, 0))
+        oface(mb, [(s - sg * 0.0, -tp - 0.25, zsh), (tc, -tp - 0.25, zap), (tc, vb + 0.25, zap), (s, vb + 0.25, zsh)], RF, (sg * 0.5, 0, 1))
+        course(lambda s_, z, d=0.0, x=s, g=sg: (x + g * d, (-tp + s_) if g > 0 else (vb - s_), z), 0.0, vb + tp, zsh - 0.3, zsh, 0.12, ends=(False, False))
+    Pr = lambda s, z, d=0.0: (tb - s, vb + d, z)
+    gable_face(Pr, tw / 2, tw / 2, zback, zsh, zap, 2.2, zsh - 3.6, zsh - 1.6, d=0.25, cols=2, rows=(zsh - 1.6,), glass=GT)
+    for P_ in (Pt, lambda s, z, d=0.0: (tb + ta - s, vb + d, z)):
+        bar(mb, P_, ta - 0.1, zsh - 0.06, tc, zap + 0.06, 0.26, -0.5, 0.14, TR)
+        bar(mb, P_, tc, zap + 0.06, tb + 0.1, zsh - 0.06, 0.26, -0.5, 0.14, TR)
+        for s0, s1 in ((ta - 0.14, ta + T['knee']), (tb - T['knee'], tb + 0.14)):                # the kneelers
+            course(P_, s0, s1, zsh - 0.45, zsh + 0.1, 0.14)
+    course(Pt, ta, a - 0.3, ZC, ZC + 0.4, 0.3)
+    course(Pt, c + 0.3, tb, ZC, ZC + 0.4, 0.3)
+    course(Pt, ta, a - 0.3, F2 - 0.3, F2, 0.12)
+    course(Pt, c + 0.3, tb, F2 - 0.3, F2, 0.12)
+
+    def zigzag(s0, s1, yw, proj, z, h, n, mat=CAN, fascia=0.25):
+        """a canopy of n small gables side by side over [s0, s1], standing proj out of the plane y = yw: ridges at z"""
+        y1_ = yw - proj
+        for k in range(n):
+            sa, sb = s0 + (s1 - s0) * k / n, s0 + (s1 - s0) * (k + 1) / n
+            sm = (sa + sb) / 2
+            mb.face([(sa, y1_, z - h), (sb, y1_, z - h), (sm, y1_, z)], mat)
+            oface(mb, [(sa, y1_, z - h), (sm, y1_, z), (sm, yw, z), (sa, yw, z - h)], mat, (-0.5, 0, 1))
+            oface(mb, [(sb, y1_, z - h), (sm, y1_, z), (sm, yw, z), (sb, yw, z - h)], mat, (0.5, 0, 1))
+        oface(mb, [(s0, y1_, z - h), (s1, y1_, z - h), (s1, yw, z - h), (s0, yw, z - h)], 'trim_black', (0, 0, -1))
+        oface(mb, [(s0, y1_, z - h - fascia), (s1, y1_, z - h - fascia), (s1, y1_, z - h), (s0, y1_, z - h)], mat, (0, -1, 0))
+        for s, sg in ((s0, -1), (s1, 1)):
+            oface(mb, [(s, y1_, z - h - fascia), (s, yw, z - h - fascia), (s, yw, z - h), (s, y1_, z - h)], mat, (sg, 0, 0))
+
+    cw, cd, ct = T['canopy']
+    zigzag(tc - cw / 2, tc + cw / 2, -tp, cd, ct, 0.9, 3)
+    for s in (tc - cw / 2 + 0.2, tc + cw / 2 - 0.2):                                          # (its two posts)
+        mb.box((s, -tp - cd + 0.2, (ct - 1.1) / 2), (0.16, 0.16, ct - 1.1), CAN)
+
+    # ----- the gabled ends: a tall arched window of dark glass in each, three arched openings in the ground storey
+    G = pl['gable']
+    zg = ZR + G['over']
+    A = pl['arch']
+    for P in (Pw, Pe):
+        zsp_ = G['crown'] - G['w'] / 2
+        grows = [G['sill'] + k * 1.1 for k in range(1, int((G['crown'] - G['sill']) / 1.1) + 1)]
+        ar = [(W / 2 + o, A['w']) for o in G['arches']]
+        wall_holes(mb, P, 0.0, W, zbot, G['sill'], WH, [(sc - w / 2, sc + w / 2, A['z0'], A['top']) for sc, w in ar])
+        for sc, w in ar:
+            arch_window(P, sc, w, A['z0'], A['spring'], A['top'], cols=3, rows=(A['spring'] - 0.3,))
+            course(P, sc - w / 2 - 0.25, sc + w / 2 + 0.25, A['top'] + 0.12, A['top'] + 0.34, 0.3)
+        gable_face(P, W / 2, W / 2, G['sill'], ZP + 0.35, zg, G['w'], G['sill'], zsp_, d=0.3, cols=G['cols'], rows=grows, glass=GT)
+        bar(mb, P, -0.1, ZP + 0.3, W / 2, zg + 0.05, 0.26, -0.45, 0.14, TR)
+        bar(mb, P, W / 2, zg + 0.05, W + 0.1, ZP + 0.3, 0.26, -0.45, 0.14, TR)
+        for s0, s1 in ((0.0, W / 2 - G['w'] / 2 - 0.4), (W / 2 + G['w'] / 2 + 0.4, W)):
+            course(P, s0, s1, F2 - 0.3, F2, 0.12, ends=(True, True))
+            course(P, s0, s1, ZC, ZC + 0.4, 0.3, ends=(True, True))
+        course(P, W / 2 - G['w'] / 2 - 0.3, W / 2 + G['w'] / 2 + 0.3, G['sill'] - 0.25, G['sill'], 0.15)
+        t = Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))
+        oface(mb, [P(0, ZE, -PT), P(W, ZE, -PT), P(W, ZP + 0.35, -PT), P(W / 2, zg, -PT), P(0, ZP + 0.35, -PT)], WH, tuple(-t))
+
+    # ----- the back: the two storeys over the ground behind, no dormers; two half-round stairs on the wall, two
+    # flat-roofed boxes on the slope
+    hr = pl['half_rounds']
+    for s0, s1 in ((0.0, L - tb), (L - ta, L)):
+        cs = [L - d for d in pl['dormers'] if s0 < L - d < s1]
+        wins = [(c_ + o, WN) for c_ in cs for o in (-pl['pair_d'], pl['pair_d'])
+                if all(abs((L - (c_ + o)) - h[0]) > 2.6 for h in hr)]
+        storeys(Pb, s0, s1, wins, zlow=zback, sg=1, blocks=False)
+    zrb = pl['roof_box_z']
+    for hu, hv in hr:
+        n = 12
+        arc = [(hu + 1.9 * math.cos(math.pi * k / n), W + 1.9 * math.sin(math.pi * k / n)) for k in range(n + 1)]
+        for k, (p, q) in enumerate(zip(arc, arc[1:])):
+            mb.face([(p[0], p[1], zback), (p[0], p[1], zrb), (q[0], q[1], zrb), (q[0], q[1], zback)], WH, smooth='dmhr%d' % round(hu))
+            if k in (3, 5, 8):
+                Pg, Lg, tg, ng = edge_P(q, p)
+                for f in (F2, F3):
+                    mb.quad(Pg(0.1, f + 0.6, 0.02), Pg(Lg - 0.1, f + 0.6, 0.02), Pg(Lg - 0.1, f + 2.6, 0.02), Pg(0.1, f + 2.6, 0.02), GL)
+        mb.face([(p[0], p[1], zrb) for p in arc], 'roof_flat')
+        mb.face([(hu - 1.9, W - 3.2, zrb), (hu + 1.9, W - 3.2, zrb), (hu + 1.9, W, zrb), (hu - 1.9, W, zrb)], 'roof_flat')
+        for x, sg in ((hu - 1.9, -1), (hu + 1.9, 1)):
+            oface(mb, [(x, W - 3.2, ZE), (x, W, ZE), (x, W, zrb), (x, W - 3.2, zrb)], WH, (sg, 0, 0))
+        oface(mb, [(hu - 1.9, W - 3.2, ZE + 1.0), (hu + 1.9, W - 3.2, ZE + 1.0), (hu + 1.9, W - 3.2, zrb), (hu - 1.9, W - 3.2, zrb)], WH, (0, -1, 0))
+    for u0, v0, u1, v1 in pl['roof_boxes']:
+        u0, u1, v0, v1 = min(u0, u1), max(u0, u1), min(v0, v1), max(v0, v1)
+        mb.box(((u0 + u1) / 2, (v0 + v1) / 2, (ZE + zrb) / 2), (u1 - u0, v1 - v0, zrb - ZE), WH, mats=dict(top='roof_flat'), skip=('bottom',))
+
+    # ----- the low roofs between the block and the hall behind, the drum on them
+    def prism(poly, z0, z1, wall=WH, top='roof_flat', cope=True):
+        if poly_area(poly) < 0:
+            poly = poly[::-1]
+        for q, r in zip(poly, poly[1:] + poly[:1]):
+            Ph, Lh, th, nh = edge_P(q, r)
+            flat_wall(mb, Ph, 0.0, Lh, z0, z1, wall)
+            if cope:
+                course(Ph, 0.0, Lh, z1 - 0.25, z1, 0.06, ends=(False, False))
+                oface(mb, [Ph(0, z1 - 0.35, -0.3), Ph(Lh, z1 - 0.35, -0.3), Ph(Lh, z1, -0.3), Ph(0, z1, -0.3)], wall, tuple(-nh))
+                hface(Ph, 0.0, Lh, 0.0, -0.3, z1, TR)
+        mb.face([(p[0], p[1], z1 - (0.35 if cope else 0.0)) for p in poly], top)
+        return poly
+
+    for q in pl['link']:
+        prism([tuple(p) for p in q['poly']], zback, q['top'])
+    du, dv, dr, dz = pl['drum']
+    mb.cylinder((du, dv), dr, min(q['top'] for q in pl['link'][:1]) - 0.5, dz, WH, seg=20, mat_cap='roof_flat')
+
+    # ----- the hall behind: white tile banded with cream, sloped tile bands round a flat roof on three sides
+    Hh = pl['hall']
+    E, Fl = [tuple(p) for p in Hh['eaves']], [tuple(p) for p in Hh['flat']]
+    hg, ze_, zt_ = Hh['ground'], Hh['eave_z'], Hh['top']
+    zs_ = [min(hg - 1.5, zback)]                           # (its south-east end stands on the road under the wall)
+    nb = 4
+    wh = (ze_ - 0.35 - hg - nb * 0.8) / (nb + 1)
+    for k in range(nb):
+        zs_ += [hg + wh * (k + 1) + 0.8 * k, hg + wh * (k + 1) + 0.8 * (k + 1)]
+    zs_.append(ze_ - 0.35)
+    for i, (q, r) in enumerate(zip(E, E[1:] + E[:1])):
+        Ph, Lh, th, nh = edge_P(q, r)
+        wins = [(Lh * f, 0.8, hg + 2.6, hg + 6.2) for f in ((0.42, 0.5, 0.58) if i in (1, 3) else ())]
+        for k, (za, zb_) in enumerate(zip(zs_, zs_[1:])):
+            holes = [(c_ - w / 2, c_ + w / 2, max(za, z0_), min(zb_, z1_)) for c_, w, z0_, z1_ in wins if z0_ < zb_ and z1_ > za]
+            wall_holes(mb, Ph, 0.0, Lh, za, zb_, 'tile_cream' if k % 2 else 'tile_white', holes)
+        for c_, w, z0_, z1_ in wins:
+            reveal(mb, Ph, c_ - w / 2, c_ + w / 2, z0_, z1_, 0.2, 'tile_white')
+            glazing(mb, Ph, c_ - w / 2, c_ + w / 2, z0_, z1_, -0.2, 1, 3, FR, glass=GL)
+        course(Ph, -0.2, Lh + 0.2, ze_ - 0.35, ze_, 0.2, ends=(False, False))
+        if i == 0:                                         # (no slope to the south-east: a wall up to the flat roof)
+            oface(mb, [(*E[0], ze_), (*E[1], ze_), (*Fl[1], zt_), (*Fl[0], zt_)], 'tile_white', tuple(nh))
+        else:
+            j = (i + 1) % 4
+            oface(mb, [(*E[i], ze_), (*E[j], ze_), (*Fl[j], zt_), (*Fl[i], zt_)], RF, (nh.x * 0.7, nh.y * 0.7, 0.7))
+    mb.face([(*p, zt_) for p in Fl], 'roof_flat')
+
+    # ----- round the hall (tools/alumni97.py plan_round, grade): the paved podium the block stands on with the flight
+    # on the porch's axis and its planted beds, the walls between the levels, the decks over the cells whose nodes
+    # went down at the walls.  A vertex farther than the datum's pad from the hall goes down to sea level by the
+    # datum at its own place (common.to_sea), the hall by its one value: such a vertex is lifted by the difference
+    import datum
+    import numpy as np
+    R = pl['round']
+    fp = np.asarray(b['footprint'], float)
+
+    def lean(u, v):
+        w = XF @ Vector((u, v, 0.0))
+        return float(DATUM.at(w.x, w.y)) - b.get('tilt', 0.0)
+
+    def G(u, v, z):
+        w = XF @ Vector((u, v, 0.0))
+        far_ = float(np.ravel(datum.poly_dist(np.array([w.x]), np.array([w.y]), fp))[0]) > datum.PAD
+        return (u, v, z + (lean(u, v) if far_ else 0.0))
+
+    def Wk(u, v, z):
+        w = XF @ Vector((u, v, z))
+        return (w.x, w.y, w.z + lean(u, v))
+
+    PV, KB = 'pavers', 'stone_granite'
+    pz = R['pod_z']
+    St = R['steps']
+    su0, su1, sv0, sn, stp, sft = St['u0'], St['u1'], St['v0'], St['n'], St['tread'], St['foot']
+    sv1 = sv0 + sn * stp
+
+    def slab(u0, u1, v0, v1):
+        nu, nv = max(1, int(math.ceil((u1 - u0) / 6.0))), max(1, int(math.ceil((v1 - v0) / 6.0)))
+        for a in range(nu):
+            for c in range(nv):
+                ua, ub = u0 + (u1 - u0) * a / nu, u0 + (u1 - u0) * (a + 1) / nu
+                va, vb = v0 + (v1 - v0) * c / nv, v0 + (v1 - v0) * (c + 1) / nv
+                oface(mb, [(ua, va, pz), (ub, va, pz), (ub, vb, pz), (ua, vb, pz)], PV, (0, 0, 1))
+                WALK_FACES.append([Wk(ua, va, pz), Wk(ub, va, pz), Wk(ub, vb, pz), Wk(ua, vb, pz)])
+
+    def kerb(ua, va, ub, vb, nrm):
+        n = max(1, int(math.ceil(math.hypot(ub - ua, vb - va) / 4.0)))
+        for k in range(n):
+            a = (ua + (ub - ua) * k / n, va + (vb - va) * k / n)
+            c = (ua + (ub - ua) * (k + 1) / n, va + (vb - va) * (k + 1) / n)
+            oface(mb, [(*a, min(gl(*a), pz) - 0.6), (*c, min(gl(*c), pz) - 0.6), (*c, pz), (*a, pz)], KB, nrm)
+
+    for u0, u1, v0, v1 in R['pod']:
+        if u0 < su0 < su1 < u1:                             # (the piece before the porch: the flight cut into it)
+            slab(u0, su0, v0, v1)
+            slab(su1, u1, v0, v1)
+            slab(su0, su1, sv1, v1)
+            kerb(u0, v0, su0, v0, (0, -1, 0))
+            kerb(su1, v0, u1, v0, (0, -1, 0))
+        else:
+            slab(u0, u1, v0, v1)
+            if v1 <= 0.01:
+                kerb(u0, v0, u1, v0, (0, -1, 0))
+    pe = R['pod']
+    kerb(pe[0][0], pe[3][3], pe[0][0], pe[0][2], (-1, 0, 0))
+    kerb(pe[2][1], pe[2][2], pe[2][1], pe[4][3], (1, 0, 0))
+    rise = (pz - sft) / sn
+    for k in range(sn):
+        va, vb, zt = sv0 + k * stp, sv0 + (k + 1) * stp, sft + (k + 1) * rise
+        oface(mb, [(su0, va, zt - rise - (0.5 if k == 0 else 0.0)), (su1, va, zt - rise - (0.5 if k == 0 else 0.0)), (su1, va, zt), (su0, va, zt)],
+              'stone_step', (0, -1, 0))
+        oface(mb, [(su0, va, zt), (su1, va, zt), (su1, vb, zt), (su0, vb, zt)], 'stone_step', (0, 0, 1))
+    for s, sg in ((su0, 1), (su1, -1)):                      # (the flight's cheeks: the podium's cut faces)
+        oface(mb, [(s, sv0, sft - 0.5), (s, sv1, sft - 0.5), (s, sv1, pz), (s, sv0, pz)], KB, (sg, 0, 0))
+    WALK_FACES.append([Wk(su0, sv0 - stp, sft), Wk(su1, sv0 - stp, sft), Wk(su1, sv1 - stp, pz), Wk(su0, sv1 - stp, pz)])
+    WALK_FACES.append([Wk(su0, sv1 - stp - 0.05, pz), Wk(su1, sv1 - stp - 0.05, pz), Wk(su1, sv1 + 0.05, pz), Wk(su0, sv1 + 0.05, pz)])
+    for u0, u1, v0, v1 in R['beds']:                        # (kerbed beds of clipped shrubs)
+        cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+        mb.box((cu, cv, pz + 0.16), (u1 - u0, v1 - v0, 0.32), TR, skip=('bottom',))
+        mb.box((cu, cv, pz + 0.36), (u1 - u0 - 0.36, v1 - v0 - 0.36, 0.1), 'dirt', skip=('bottom',))
+        mb.box((cu, cv, pz + 0.75), (u1 - u0 - 0.7, v1 - v0 - 0.7, 0.7), 'hedge_boxwood', skip=('bottom',))
+    # the walls: concrete under a coping, the top following the level over it
+    for wl in R['walls']:
+        ps, tops, feet = wl['pts'], wl['top'], wl['foot']
+        for i in range(len(ps) - 1):
+            (ua, va), (ub, vb) = ps[i], ps[i + 1]
+            t = Vector((ub - ua, vb - va, 0.0)).normalized()
+            n = Vector((-t.y, t.x, 0.0))
+            ea = 0.2 if i == 0 or (Vector((ua - ps[i - 1][0], va - ps[i - 1][1], 0.0)).normalized() - t).length > 0.1 else 0.0
+            eb = 0.2 if i == len(ps) - 2 or (Vector((ps[i + 2][0] - ub, ps[i + 2][1] - vb, 0.0)).normalized() - t).length > 0.1 else 0.0
+            a, c = Vector((ua, va, 0.0)) - t * ea, Vector((ub, vb, 0.0)) + t * eb
+            za, zc, fa, fc = tops[i], tops[i + 1], feet[i], feet[i + 1]
+            for sg in (-1, 1):
+                p, q = a + n * (0.2 * sg), c + n * (0.2 * sg)
+                oface(mb, [G(p.x, p.y, fa), G(q.x, q.y, fc), G(q.x, q.y, zc - 0.14), G(p.x, p.y, za - 0.14)], 'concrete', tuple(n * sg))
+                p2, q2 = a + n * (0.27 * sg), c + n * (0.27 * sg)
+                oface(mb, [G(p2.x, p2.y, za - 0.14), G(q2.x, q2.y, zc - 0.14), G(q2.x, q2.y, zc), G(p2.x, p2.y, za)], TR, tuple(n * sg))
+            pl_, ql_, pr_, qr_ = a - n * 0.27, c - n * 0.27, a + n * 0.27, c + n * 0.27
+            oface(mb, [G(pl_.x, pl_.y, za), G(ql_.x, ql_.y, zc), G(qr_.x, qr_.y, zc), G(pr_.x, pr_.y, za)], TR, (0, 0, 1))
+            oface(mb, [G(pl_.x, pl_.y, za - 0.14), G(ql_.x, ql_.y, zc - 0.14), G(qr_.x, qr_.y, zc - 0.14), G(pr_.x, pr_.y, za - 0.14)], TR, (0, 0, -1))
+            for e, z, f, sg in ((a, za, fa, -1), (c, zc, fc, 1)):
+                oface(mb, [G(*(e - n * 0.27)[:2], f), G(*(e + n * 0.27)[:2], f), G(*(e + n * 0.27)[:2], z), G(*(e - n * 0.27)[:2], z)],
+                      'concrete', tuple(t * sg))
+    out_ = [mb]
+    XFi = XF.inverted()
+
+    def seg_dist(p, a_, c_):
+        dx, dy = c_[0] - a_[0], c_[1] - a_[1]
+        t_ = max(0.0, min(1.0, ((p[0] - a_[0]) * dx + (p[1] - a_[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        return math.hypot(p[0] - a_[0] - dx * t_, p[1] - a_[1] - dy * t_)
+
+    # the decks (campus.json alumni97): the ground's own look, walked on; their rims closed down to the ground
+    for key, kd in CAMPUS.get('alumni97', {}).items():
+        dk = MeshBuilder('lm_alumni_' + key)
+        for f in kd['f']:
+            q = [tuple(kd['v'][i]) for i in f]
+            dk.face(q, 'terrain_drape')
+            WALK_FACES.append(q)
+        tris = [[kd['v'][i][:2] for i in f] for f in kd['f']]
+
+        def inside(x, y):
+            for (ax, ay), (bx, by), (cx, cy) in tris:
+                d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by)
+                d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy)
+                d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay)
+                if not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0)):
+                    return True
+            return False
+
+        def foot(p, nx, ny):
+            """where a bank of 1 in 1.5 from the rim's point p meets the ground"""
+            h = 0.5
+            for _ in range(6):
+                h = max(0.3, p[2] - ground_top(p[0] + nx * 1.5 * h, p[1] + ny * 1.5 * h) + 0.25)
+            return (p[0] + nx * 1.5 * h, p[1] + ny * 1.5 * h, p[2] - h)
+
+        for r in kd.get('rim', []):
+            last = None
+            for p, q in zip(r, r[1:]):
+                if abs(p[2] - ground_top(p[0], p[1])) < 0.08 and abs(q[2] - ground_top(q[0], q[1])) < 0.08:
+                    last = None
+                    continue
+                w = XFi @ Vector(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.0))
+                if key != 'bank' or any(seg_dist((w.x, w.y), a_, c_) < 0.3 for wl in R['walls'] for a_, c_ in zip(wl['pts'], wl['pts'][1:])):
+                    # (along a wall, or under the hall: closed straight down)
+                    dk.face([(p[0], p[1], p[2] - 6.0), (q[0], q[1], q[2] - 6.0), (q[0], q[1], q[2]), (p[0], p[1], p[2])], 'concrete')
+                    dk.face([(q[0], q[1], q[2] - 6.0), (p[0], p[1], p[2] - 6.0), (p[0], p[1], p[2]), (q[0], q[1], q[2])], 'concrete')
+                    last = None
+                    continue
+                # (the high ground's open sides: a planted bank down to the ground, the ground's own look)
+                L_ = math.hypot(q[0] - p[0], q[1] - p[1]) or 1.0
+                nx, ny = (q[1] - p[1]) / L_, -(q[0] - p[0]) / L_
+                if inside((p[0] + q[0]) / 2 + nx * 0.2, (p[1] + q[1]) / 2 + ny * 0.2):
+                    nx, ny = -nx, -ny
+                pa, qa = foot(p, nx, ny), foot(q, nx, ny)
+                quad = [tuple(p), pa, qa, tuple(q)]
+                if (qa[0] - pa[0]) * (p[1] - pa[1]) - (qa[1] - pa[1]) * (p[0] - pa[0]) < 0:
+                    quad = quad[::-1]
+                dk.face(quad, 'terrain_drape')
+                WALK_FACES.append(quad)
+                if last is not None and math.dist(last[0], pa) > 0.05:      # (round a corner)
+                    tri = [tuple(p), last[0], pa]
+                    if (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]) < 0:
+                        tri = tri[::-1]
+                    dk.face(tri, 'terrain_drape')
+                    WALK_FACES.append(tri)
+                last = (qa,)
+        out_.append(dk)
+    return out_
+
+
 BUILDERS = {'library': library, 'union': union, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,
             'stimson': stimson, 'appenzeller': appenzeller, 'auditorium': auditorium, 'chapel': chapel,
             'engineering': engineering, 'hanok': hanok, 'yongjae': yongjae, 'none': lambda: [],
             'daewoo': daewoo, 'daewoo_annex': daewoo_annex, 'yeonhui': yeonhui, 'kwangbok': kwangbok,
             'seongam': seongam, 'gyoyuk': gyoyuk,
             'north_gate_n': lambda: north_gate_frame(991041), 'north_gate_s': lambda: north_gate_frame(991042),
-            'north_gate_lodge': north_gate_lodge, 'kli': kli}
+            'north_gate_lodge': north_gate_lodge, 'kli': kli, 'alumni': alumni}
