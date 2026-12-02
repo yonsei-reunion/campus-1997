@@ -77,6 +77,9 @@
  "assets/textures/leaf_oak_autumn.png": "96f4d7749673b6383c15f32801a3808fd83c6b7f",
  "assets/textures/leaf_oak_spring.png": "d2028409f42ae0d3ff34e7ccdade1e603fac3072",
  "assets/textures/leaf_pansy.png": "24eac8f173296045e6aa6540a023b5dae8b819b2",
+ "assets/textures/leaf_peach.png": "7aa81d8341a0b2065ed49e0d81d94e690fe6d075",
+ "assets/textures/leaf_peach_autumn.png": "b8e28d2f065cdebe4d018de0fa38b4a3045e8b46",
+ "assets/textures/leaf_peach_spring.png": "58887e4408e30f669ccd9a5ecd795c652c40aca0",
  "assets/textures/leaf_pine.png": "f6bbcdb306bc19268baa49f648b146a0a3df7b45",
  "assets/textures/leaf_poplar.png": "6c133e1e8d11be94f4ccf4bb91d403b9e17d2e0d",
  "assets/textures/leaf_poplar_autumn.png": "ac7c5ff60cd0faa0b7ddcf13a7ff099b91fe5cd5",
@@ -241,5 +244,5 @@
  "assets/textures/statues/yongjae_nor.jpg": "029c483fd110f00a22e56833edf0f6f3111253fe",
  "assets/textures/statues/yongjae_orm.jpg": "67a2db961971d7631958d739ec70f0d4e5665c4c",
  "assets/textures/sun_ground.png": "25096a3132d8b345a794c4f0596f570ae9e6dd81",
- "assets/textures/sun_shadow.png": "e5c154c4a672919c32ed108e142307aba2e8a5b5"
+ "assets/textures/sun_shadow.png": "ec9ab1078a31efd6caf7d83e0fb397561821e72e"
 }
