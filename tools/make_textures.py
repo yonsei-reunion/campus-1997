@@ -203,11 +203,12 @@ def cluster_cell(kind, palette, rnd, flowers=None):
     shapes = {'ginkgo': shape_ginkgo, 'zelkova': lambda r: shape_ovate(r, 0.08, 0.36), 'cherry': lambda r: shape_ovate(r, 0.05, 0.4),
               'maple': shape_maple, 'oak': shape_oak, 'ivy': shape_ivy, 'boxwood': lambda r: shape_ovate(r, 0.0, 0.55, 0.9),
               'azalea': lambda r: shape_ovate(r, 0.0, 0.33), 'magnolia': shape_obovate, 'poplar': shape_poplar, 'tulip': shape_tulip,
-              'pansy': lambda r: shape_ovate(r, 0.0, 0.5, 0.8)}
+              'pansy': lambda r: shape_ovate(r, 0.0, 0.5, 0.8), 'peach': lambda r: shape_ovate(r, 0.04, 0.17)}
     size_rng = {'ginkgo': (0.055, 0.075), 'zelkova': (0.05, 0.075), 'cherry': (0.06, 0.085), 'maple': (0.06, 0.085),
                 'oak': (0.07, 0.095), 'ivy': (0.06, 0.09), 'boxwood': (0.022, 0.03), 'azalea': (0.04, 0.055),
-                'magnolia': (0.085, 0.115), 'poplar': (0.06, 0.085), 'tulip': (0.075, 0.1), 'pansy': (0.03, 0.042)}[kind]
-    n = {'boxwood': 1500, 'azalea': 420, 'ivy': 330, 'magnolia': 150, 'tulip': 170, 'pansy': 900}.get(kind, 230)
+                'magnolia': (0.085, 0.115), 'poplar': (0.06, 0.085), 'tulip': (0.075, 0.1), 'pansy': (0.03, 0.042),
+                'peach': (0.12, 0.16)}[kind]
+    n = {'boxwood': 1500, 'azalea': 420, 'ivy': 330, 'magnolia': 150, 'tulip': 170, 'pansy': 900, 'peach': 170}.get(kind, 230)
     for k in range(n):
         # leaves concentrate in an ellipse (cluster), denser in the middle; ivy: a flatter mat filling the card
         r = (rnd.random() ** (0.45 if kind == 'ivy' else 0.6)) * (0.47 if kind == 'ivy' else 0.45)
@@ -346,12 +347,15 @@ def blossom_cell(palette, rnd, flowers):
     blossom in clusters (송이) of a few flowers on long stalks, crowded into one mass in the middle of the card and
     breaking up into separate clusters toward its edge, so a card has no round outline and the twigs show between the
     clusters; a few small bronze-green leaves just opening.  palette: the leaves; flowers: (colour, number of
-    flowers, size range[, centre colour])."""
+    flowers, size range[, centre colour[, double]]).  The colour may be a list of (colour, share): each cluster in one
+    of them (겹복사나무, white, pink and deep pink on one tree); double: 겹꽃, two rings of petals."""
     S = CELL * SS
     img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     fcol, fn, fs = flowers[:3]
-    centre = flowers[3] if len(flowers) > 3 else (226, 150, 120)
+    centre = flowers[3] if len(flowers) > 3 and flowers[3] else (226, 150, 120)
+    mix = fcol if isinstance(fcol, list) else None
+    double = len(flowers) > 4 and flowers[4]
     cx, cy = S / 2, S / 2
     # clusters: a few overlapping in the middle, the rest spread out, smaller toward the edge
     clusters = []
@@ -380,6 +384,7 @@ def blossom_cell(palette, rnd, flowers):
     area = sum(rc * rc for (_, _, rc) in clusters)
     blooms = []
     for (x, y, rc) in clusters:
+        ccol = rnd.choices([c_ for c_, _ in mix], weights=[w_ for _, w_ in mix])[0] if mix else fcol
         for m in range(max(3, round(fn * rc * rc / area))):
             a = rnd.uniform(0, 2 * math.pi)
             r = rc * rnd.random() ** 0.6
@@ -387,16 +392,27 @@ def blossom_cell(palette, rnd, flowers):
             d.line([(x, y), (fx, fy)], fill=jitter((96, 104, 60), rnd, 0.1) + (255,), width=max(2, int(S * 0.003)))
             # a cluster's underside in shade, its top in the sky light
             shade = 0.93 + 0.07 * max(-1, min(1, (y - fy) / rc))
-            blooms.append((rnd.random(), fx, fy, shade))
+            blooms.append((rnd.random(), fx, fy, shade, ccol))
         for m in range(rnd.randint(0, 2)):                     # an unopened bud on the rim
             a = rnd.uniform(0, 2 * math.pi)
             bx, by, br = x + math.cos(a) * rc * 1.05, y + math.sin(a) * rc * 1.05, S * 0.006
             d.line([(x, y), (bx, by)], fill=(96, 104, 60, 255), width=max(2, int(S * 0.003)))
             d.ellipse([bx - br, by - br * 1.3, bx + br, by + br * 1.3], fill=jitter((236, 160, 182), rnd, 0.06) + (255,))
-    for (_, x, y, shade) in sorted(blooms):
+    for (_, x, y, shade, fc) in sorted(blooms):
         sz = rnd.uniform(*fs) * S
-        c = tuple(int(min(255, v * shade)) for v in jitter(fcol, rnd, 0.05))
+        c = tuple(int(min(255, v * shade)) for v in jitter(fc, rnd, 0.05))
         a0 = rnd.uniform(0, 2 * math.pi)
+        if double:
+            # 겹꽃: a ring of seven petals, a tighter ring of five over it a shade deeper, a small heart
+            for n_, at, pr, k in ((7, 0.46, 0.34, 1.0), (5, 0.22, 0.3, 0.95)):
+                cc = tuple(int(v * k) for v in c)
+                for p in range(n_):
+                    pa = a0 + (p + 0.5 * (n_ == 5)) * 2 * math.pi / n_
+                    px, py = x + math.cos(pa) * sz * at, y + math.sin(pa) * sz * at
+                    d.ellipse([px - sz * pr, py - sz * pr, px + sz * pr, py + sz * pr], fill=cc + (255,))
+            r = sz * 0.1
+            d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * 0.86) for v in c) + (255,))
+            continue
         for p in range(5):
             pa = a0 + p * 2 * math.pi / 5
             px, py = x + math.cos(pa) * sz * 0.5, y + math.sin(pa) * sz * 0.5
@@ -412,7 +428,9 @@ def atlas(name, kind, palette, flowers=None, seed=0):
     rnd = random.Random(hash(name) & 0xffff ^ seed)
     out = Image.new('RGBA', (CELL * 2, CELL * 2))
     for i in range(4):
-        out.paste(cluster_cell(kind, palette, rnd, flowers), ((i % 2) * CELL, (i // 2) * CELL))
+        # (flowers as a list of four: each cell its own, the tree choosing among them, blender/vegetation.py `cells`)
+        out.paste(cluster_cell(kind, palette, rnd, flowers[i] if isinstance(flowers, list) else flowers),
+                  ((i % 2) * CELL, (i // 2) * CELL))
     out.save(os.path.join(OUT, f'leaf_{name}.png'), optimize=True)
     to_webp(os.path.join(OUT, f'leaf_{name}.png'))      # the copy the game downloads (tools/webp_textures.py)
     print('leaf', name)
@@ -454,6 +472,18 @@ atlas('poplar_autumn', 'poplar', [(222, 190, 70), (204, 170, 60), (186, 152, 58)
 atlas('tulip', 'tulip', [(84, 132, 44), (98, 146, 50), (72, 118, 40), (108, 152, 58)])
 atlas('tulip_spring', 'twigs', [(150, 176, 70), (170, 190, 84), (132, 160, 62)])
 atlas('tulip_autumn', 'tulip', [(232, 196, 70), (218, 176, 52), (240, 210, 96), (196, 160, 60), (170, 160, 70)])
+# 겹복사나무, 「미친나무」 by 한글탑 (reference/고증/4.14; the photographs of 18 April 2009 and 연세춘추 2017-08-04): double
+# flowers 4 - 5 cm across crowded along the bare twigs, most of the tree white, clusters of pale pink through it and
+# a bough or two in deep pink, a few flowers crimson.  The four cells: white; white with some pale pink; pale pink
+# with white; deep pink (blender/vegetation.py `cells` · `patch`).  Long narrow leaves in May, yellow in late October
+_PW, _PP, _PM, _PD, _PR = (253, 250, 247), (250, 212, 224), (244, 166, 192), (232, 88, 130), (212, 52, 86)
+atlas('peach', 'peach', [(76, 124, 42), (90, 138, 48), (66, 110, 38), (102, 146, 56)])
+atlas('peach_spring', 'cherry_bloom', [(122, 156, 62), (140, 164, 72), (108, 146, 56)],
+      flowers=[([(_PW, 1.0)], 300, (0.045, 0.058), None, True),
+               ([(_PW, 0.8), (_PP, 0.2)], 300, (0.045, 0.058), None, True),
+               ([(_PP, 0.55), (_PW, 0.3), (_PM, 0.15)], 300, (0.045, 0.058), None, True),
+               ([(_PD, 0.72), (_PR, 0.13), (_PM, 0.15)], 300, (0.045, 0.058), None, True)])
+atlas('peach_autumn', 'peach', [(214, 180, 60), (196, 160, 52), (226, 196, 84), (180, 150, 60), (150, 150, 62)])
 # 담쟁이 (Boston ivy) on the stone halls: fresh glossy green in late May (2023_봄_연희관.jpg), crimson / orange /
 # wine in late October with a few leaves still green-yellow, the vines showing with their new leaves in mid-April
 atlas('ivy', 'ivy', [(54, 98, 30), (70, 116, 36), (44, 82, 26), (86, 130, 42)])

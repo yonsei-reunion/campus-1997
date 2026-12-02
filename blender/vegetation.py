@@ -45,6 +45,14 @@ SPECIES = {
     # the road.  Big four-lobed leaves cut square at the tip (leaf_tulip); in mid-April only the new leaves opening on
     # the twigs (leaf_tulip_spring), butter-yellow in late October
     'tulip': dict(h=15.0, th=5.0, cz=10.0, rx=3.6, rz=5.0, n=190, card=1.9, groups=8, exc=True, bark='bark', taper=0.45),
+    # 겹복사나무, 「미친나무」 (한글탑 화단: reference/고증/4.14 「미친나무」, the April 2009 photographs): a short dark trunk
+    # forking about 1 m up into four or five limbs that climb out to a low flat-topped umbrella, wider than it is tall.
+    # Double flowers on the bare wood in mid-April, white, pale pink and deep pink on the one tree: the cells of
+    # leaf_peach_spring differ (white; white with some pink; pale pink; deep pink), `cells` their shares over the
+    # crown and `patch` (cell, how many, radius m) the one or two boughs in deep pink.  Long narrow leaves after.
+    # Its size is 1997's (the scans: top 4 - 5 m, crown radius 2.6 m)
+    'peach': dict(h=4.4, th=0.45, cz=3.15, rx=2.6, rz=1.15, n=440, card=0.66, groups=5, exc=False, bark='bark', taper=0.1,
+                  edge=(0.6, 0.6), twig=0.12, lift=0.9, cells=(0.55, 0.27, 0.18, 0.0), patch=(3, 2, 0.9)),
 }
 CONIFERS = ('pine', 'metasequoia', 'fir')          # cards laid flat like sprays (not leaves turned to the light)
 
@@ -186,6 +194,11 @@ def make_tree(species, seed=0, leaf_mat=None):
             if rng_tw.random() < sp.get('twig', 0.35):
                 q0 = end.lerp(base, rng_tw.uniform(0, 0.4))
                 tube(mb, [q0, q0.lerp(p, 0.55) + Vector((0, 0, 0.2)), p], [br * 0.3, br * 0.18, 0.012], sp['bark'], 3, rnd, col=(0.85, 0.85, 0.85, 1))
+    # (a tree whose atlas cells differ: the boughs in the `patch` cell, round cards out on the crown's lower shell)
+    patches = []
+    if sp.get('patch'):
+        rim = [p for p in cards if (p - C).length > 0.7 * sp['rx'] and p.z < sp['cz'] + 0.3 * sp['rz']] or cards
+        patches = rnd.sample(rim, min(sp['patch'][1], len(rim)))
     # --- leaf cards with canopy normals + AO in vertex colour
     for p in cards:
         d = (p - C)
@@ -211,6 +224,10 @@ def make_tree(species, seed=0, leaf_mat=None):
         h = sz / 2
         q = [p - t2 * h - b2 * h, p + t2 * h - b2 * h, p + t2 * h + b2 * h, p - t2 * h + b2 * h]
         cell = rnd.randrange(4)
+        if sp.get('cells'):
+            cell = rnd.choices(range(4), weights=sp['cells'])[0]
+            if any((p - c_).length < sp['patch'][2] for c_ in patches):
+                cell = sp['patch'][0]
         u0, v0 = (cell % 2) * 0.5, (cell // 2) * 0.5
         uv = [(u0, v0), (u0 + .5, v0), (u0 + .5, v0 + .5), (u0, v0 + .5)]
         hfac = (p.z - (sp['cz'] - sp['rz'])) / (2 * sp['rz'])

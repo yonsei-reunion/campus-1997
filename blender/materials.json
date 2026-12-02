@@ -1039,6 +1039,7 @@
  "leaf_magnolia": {"leaf": "magnolia"},
  "leaf_poplar": {"leaf": "poplar"},
  "leaf_tulip": {"leaf": "tulip"},
+ "leaf_peach": {"leaf": "peach"},
  "leaf_pansy": {"leaf": "pansy"},
  "hedge_pansy": {"leaf": "pansy", "opaque": true},
  "leaf_summerbed": {"leaf": "summerbed"},

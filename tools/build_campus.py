@@ -5036,7 +5036,8 @@ N_EAST = (n0, n0 + len(east_keep))
 # is metres there, and the ground through PHOTO_A lands them 10 - 14 m short of the block): on a line 2 m before the
 # block's front, at their columns (photo_on_line).
 SPECIES_H = {'ginkgo': 9.8, 'zelkova': 13.0, 'cherry': 7.5, 'maple': 6.5, 'oak': 12.5, 'pine': 11.0,
-             'zelkova_young': 9.0, 'cherry_young': 5.4, 'metasequoia': 13.5, 'magnolia': 8.0, 'poplar': 17.0}   # blender/vegetation.py
+             'zelkova_young': 9.0, 'cherry_young': 5.4, 'metasequoia': 13.5, 'magnolia': 8.0, 'poplar': 17.0,
+             'peach': 4.4}   # blender/vegetation.py
 _BLOCK_LINE = (np.array([round(float(v_), 2) for v_ in _c0_rv]) - np.array(CENT_BLOCK['t_side']) * 2.0,      # (the front's line
                np.array(CENT_BLOCK['t_front']))                                                            # as first read)
 _BLOCK_LINE_RNG = (_BLOCK_LINE[0] - BLD_MOVE[324328422], _BLOCK_LINE[1])          # (the hall where first read)
@@ -13755,14 +13756,16 @@ LIB_BED97_SHRUBS += [['topiary_egg', round(float(_lbe[0]), 2), round(float(_lbe[
      for a_ in np.radians([90.0, 210.0, 330.0])]
 LIB_BED97_SHRUBS.append(['topiary_cone', -66.5, -98.8, round(8.0 / 2.48, 2)])
 LIB_BED97_TREES = [('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 0.6)]
-# - the two leafless-in-winter small trees inside the bed's north-east: trunks where the 1996 winter frames' trunk
-#   shadows (turning with the sun between the two days) end, crowns' edges by frame pairs of 1997 and 1999.  a: leaves
-#   down to 0.3 - 1 m, top 3.5 - 4.5 m, crown radius 1.8 - 2.0 m (a maple's proportions); b: a bare trunk over 1.5 m,
-#   widest about 3 m up, top over 3.3 m (4 - 5 m), radius 2.6 - 2.8 m (a cherry's).  a is likely 「미친나무」, the
-#   double-flowered peach by the tower (white, pink and red in one crown in the April 2009 photographs, about 4.3 m;
-#   no camera fitted): a cherry's form; b's kind is not known
-LIB_BED97_TREES += [('cherry', -59.8, -100.57, round(4.0 / SPECIES_H['cherry'], 2), 3.9),
-                    ('cherry', -54.84, -101.77, round(4.5 / SPECIES_H['cherry'], 2), 5.1)]
+# - the two small trees inside the bed's north-east, in a row with the juniper 4.5 m inside the north edge: trunks
+#   where the 1996 winter frames' trunk shadows (turning with the sun between the two days) end, crowns' edges by
+#   frame pairs of 1997 and 1999.  a: a small pine (dark tufts in the winter frames, a dark pointed crown in May 1999;
+#   needles down to 0.3 - 1 m, top 3.5 - 4.5 m, crown radius 1.8 - 2.0 m).  b: 「미친나무」, the double-flowered peach
+#   by the tower (bare thin boughs in winter, a pale broad crown in July: a bare trunk over 1.5 m, widest about 3 m
+#   up, top 4 - 5 m, radius 2.6 - 2.8 m).  Which is which by the photographs of 18 April 2009, their cameras solved
+#   on the library's bays: the pine 6.9 m east of the juniper, the tree in white, pink and deep pink 6.3 m east of
+#   the pine (reference/고증/4.14 「미친나무의 자리」; blender/vegetation.py `peach`)
+LIB_BED97_TREES += [('pine', -59.8, -100.57, round(4.2 / SPECIES_H['pine'], 2), 3.9),
+                    ('peach', -54.84, -101.77, round(4.4 / SPECIES_H['peach'], 2), 5.1)]
 out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
 # - the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」, LIB_W97): the same round
 #   clipped shrubs about 3 m apart round all four edges (summer centres where three or more 1997 / 1999 frames read
@@ -13883,7 +13886,7 @@ for t in trees:
     x, y = tp(t[1], t[2])
     c_ = {'ginkgo': (255, 230, 0), 'pine': (0, 90, 30), 'zelkova': (40, 160, 40), 'cherry': (255, 150, 200), 'maple': (200, 60, 20), 'oak': (60, 120, 30),
           'zelkova_young': (120, 220, 90), 'cherry_young': (255, 190, 220), 'metasequoia': (150, 200, 60),
-          'magnolia': (250, 250, 235), 'poplar': (210, 220, 210), 'fir': (10, 70, 40), 'tulip': (150, 200, 40)}[t[0]]
+          'magnolia': (250, 250, 235), 'poplar': (210, 220, 210), 'fir': (10, 70, 40), 'tulip': (150, 200, 40), 'peach': (255, 110, 160)}[t[0]]
     d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=c_)
 for l in LANDMARKS:
     x, y = tp(*l['pos'])
