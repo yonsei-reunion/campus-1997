@@ -29,8 +29,8 @@ export const NORTH = ['북문', '무악학사'];
 // 가나다 order, the memory spots starred). A name in none of them goes under 그 밖, last
 export const AREAS = [
   ['정문 · 백양로', ['정문', '백양로', '독수리상', '활천대', '백주년기념관', '연세대학교 박물관']],
-  ['가운데: 도서관 · 학생회관 · 대강당', ['중앙도서관', '용재 동상', '학생회관', '루스채플', '대강당', '음대 계단', '음악대학',
-    '학생회관 앞 게시판', '농구장', '족구장']],
+  ['가운데: 도서관 · 학생회관 · 대강당', ['중앙도서관', '용재 동상', '미친나무', '학생회관', '루스채플', '대강당',
+    '음대 계단', '음악대학', '학생회관 앞 게시판', '농구장', '족구장']],
   ['북쪽: 언더우드관 둘레', ['언더우드관', '스팀슨관', '아펜젤러관', '용재관', '외솔 흉상', '노천극장', '청송대', '논지당', '핀슨관',
     '한경관', '경영학교실단', '광복관', '연합신학대학원', '언더우드가 사택', '인문관', '종합관', '청경관', '교육관',
     '제2인문관 (공사중)', '연희관', '성암관', '상대신관', '상대별관', '가정관']],
@@ -71,8 +71,9 @@ export function startPlaces(campus, zones, resolve) {
     const [x, y] = resolve(z.o[0] + z.v[0] * d, z.o[1] + z.v[1] * d, 0.6);
     return { x, y, yaw: yawTo(-z.v[0], -z.v[1]), front: true };
   };
-  // out of whatever stands at pos (a footprint) and 3 m back from it, facing it; on open ground, facing faceTo or,
-  // with nothing to face (a statue, a fountain), 8 m back down the campus axis (the way up from the gate), facing pos
+  // out of whatever stands at pos (a footprint) and 3 m back from it, facing it; on open ground, facing faceTo (a
+  // memory spot's own face, campus.json, when no hall is its) or, with nothing to face (a statue, a fountain), 8 m back
+  // down the campus axis (the way up from the gate), facing pos
   const ahead = [-Math.sin(campus.spawn.yaw), Math.cos(campus.spawn.yaw)];
   const near = (pos, faceTo) => {
     let [x, y] = resolve(pos[0], pos[1], 0.6);
@@ -89,7 +90,7 @@ export function startPlaces(campus, zones, resolve) {
   for (const l of campus.landmarks) {
     if (!l.r || l.id === 'gate') continue;         // 정문: the walker's own spawn, the picker's default
     const z = door.get(l.name), at = z && atDoor(z);
-    const p = at && Math.hypot(at.x - l.pos[0], at.y - l.pos[1]) < l.r ? at : near(l.pos, z ? z.o : centre.get(l.name));
+    const p = at && Math.hypot(at.x - l.pos[0], at.y - l.pos[1]) < l.r ? at : near(l.pos, z ? z.o : centre.get(l.name) ?? l.face);
     out.push({ name: l.name, group: areaOf.get(l.name) ?? OTHER_AREA, memory: true, ...p });
   }
   const taken = new Set(campus.landmarks.map((l) => l.name));

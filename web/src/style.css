@@ -202,6 +202,8 @@ body.film #datestamp { display: block; }
 #memory h2 { font-family: var(--title); font-weight: 400; font-size: 30px; margin: 8px 0 6px; color: var(--mint-ink); }
 #memory p { line-height: 1.75; margin: 0 0 8px; font-size: 16px; max-width: 760px; }
 #memory .credit { color: #5c6572; }
+#memory .link { display: inline-block; margin-left: 10px; font-size: 14px; font-weight: 700; color: var(--mint-ink); }
+#memory .link[hidden] { display: none; }
 #memory .close, #mapview .close { position: absolute; top: 12px; right: 12px; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 700; }
 
 /* ------------------------------------------------------------ map */

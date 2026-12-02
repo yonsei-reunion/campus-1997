@@ -413,6 +413,9 @@ export class UI {
     const credit = root.querySelector('.credit');
     credit.textContent = l.credit || '사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 동문 제공';
     credit.hidden = !(l.photo && l.photo.length);
+    const link = root.querySelector('.link');         // the article the card's photograph is from (campus.json link)
+    link.hidden = !l.link;
+    if (l.link) { link.href = l.link.href; link.textContent = `${l.link.text} ↗`; }
     root.hidden = false;
     if (!this.collected.has(l.id)) {
       this.collected.add(l.id);

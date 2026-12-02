@@ -13769,6 +13769,18 @@ LIB_BED97_TREES = [('maple', -69.4, -105.5, round(4.5 / SPECIES_H['maple'], 2), 
 LIB_BED97_TREES += [('pine', -59.8, -100.57, round(4.2 / SPECIES_H['pine'], 2), 3.9),
                     ('peach', -54.84, -101.77, round(4.4 / SPECIES_H['peach'], 2), 5.1)]
 out['trees'] += [list(t_) for t_ in LIB_BED97_TREES]
+# its memory spot on the walk at the bed's north-east corner, within reach from the north and the outer walk; the
+# start-place picker stands there facing the tree (face: places.js).  link: the article the photograph is from
+LANDMARKS.append(dict(
+    id='mad_tree', name='미친나무', pos=[round(c_, 1) for c_ in LF(-15.5, 41.0)], r=8,
+    face=list(LIB_BED97_TREES[-1][1:3]),
+    photo=['photos/mad_tree_2017.jpg'],
+    title='미친나무', year='~ 2013',
+    credit='사진: 서상규 교수 (2017년 4월), 연세춘추 2021.3.13 「[연세 옛날이야기] 美친나무, 연세의 아름다움」 (이지훈 기자)',
+    link=dict(href='https://chunchu.yonsei.ac.kr/news/articleView.html?idxno=27580', text='연세춘추 기사 읽기'),
+    text='중앙도서관과 학생회관 사이, 한글탑 화단 북동쪽에 서 있던 복사꽃 나무. 봄이면 한 나무에 흰색 · 분홍 · 빨간 꽃이 '
+         '함께 피어 「미친나무」라 불렀다. 2013년 백양로 공사 때 삼애캠퍼스로 옮겼으나 너무 늙어 돌아오지 못하고 죽었다. '
+         '씨앗을 길러 온 서상규 교수가 2017년 3월 그 자손 나무를 학교에 기증해 한글탑 옆에 심었다.'))
 # - the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」, LIB_W97): the same round
 #   clipped shrubs about 3 m apart round all four edges (summer centres where three or more 1997 / 1999 frames read
 #   them, else the 1996 winter's; each row's median width), set off the car road, the walks and the side road's
