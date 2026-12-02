@@ -142,7 +142,16 @@ export const loading = {
     shown = 100;
     if (els.pct) els.pct.textContent = '100%';
     els.bar?.classList.add('done');
-    $('#loadblock')?.classList.add('done');          // (the wait is over: the cards fold away, style.css)
+    // the card's top kept where it is while the bar and the quiz fold away under it (centred, the whole card jumped up
+    // as it got shorter); let go again when the window changes size
+    const intro = $('#intro'), card = intro?.querySelector('.intro-card');
+    if (card && !intro.hidden) {
+      const top = Math.max(10, card.offsetTop);        // (read before the change of layout; offsetTop: the tilt aside)
+      intro.style.alignItems = 'start';
+      intro.style.paddingTop = `${top}px`;
+      addEventListener('resize', () => { intro.style.alignItems = intro.style.paddingTop = ''; }, { once: true });
+    }
+    $('#loadblock')?.classList.add('done');          // (the wait is over: the bar and the cards fold away, style.css)
   },
   fail(message) {
     if (els.text) els.text.textContent = message;

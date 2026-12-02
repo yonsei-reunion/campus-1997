@@ -1384,9 +1384,10 @@ export function portraits(cast, ids, onOne, w = 150, h = 190) {
     a.holder.rotation.y = 0.45;
     sc.add(a.holder);
     const top = tallOf(id) * a.tall;
+    // head to knees (the whole figure was a third of the picker's narrow cards: the face and clothes too small to tell)
     const cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 50);
-    cam.position.set(0, top * 0.62, 5.2);
-    cam.lookAt(0, top * 0.5, 0);
+    cam.position.set(0, top * 0.72, 3.25);
+    cam.lookAt(0, top * 0.64, 0);
     // (the blink's clock as it stood before the game ran: the eyes open, as when they were drawn during the loading)
     const t = windTime.value;
     windTime.value = 0;

@@ -25,6 +25,8 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 #hud, #touch, #tourbar, #birdpins, #birdbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [hidden] { display: none !important; }
 button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+/* where the keyboard is (Tab): a ring on whatever has the focus, never on a mouse click or a tap */
+:is(button, a, select, input, canvas[title], [tabindex]):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 5px var(--blue); }
 /* keyboard help on computers, touch help on phones and tablets (html.touch: util.js) */
 html.touch .pc-only, html:not(.touch) .touch-only { display: none !important; }
 
@@ -119,6 +121,10 @@ h1 { font-family: var(--title); font-weight: 400; font-size: clamp(26px, 4.4vw, 
   transition: height .5s ease, opacity .3s, border-width .5s, margin .5s; }
 #loadblock.done #waitbox:not(.played) { height: 0; opacity: 0; border-width: 0; pointer-events: none; }
 #loadblock.done .loadline { margin-bottom: 0; }
+/* (loaded: the bar folds away too, the line under it says the campus is there) */
+.loadrow { height: 24px; transition: height .5s ease, opacity .3s; }
+#loadblock.done .loadrow { height: 0; opacity: 0; overflow: hidden; }
+#loadblock.done .loadline { margin-top: 0; font-weight: 700; color: var(--mint-ink); }
 #waitbox:hover, #waitbox:focus-within { border-color: var(--mint); }
 .pager { position: relative; flex: none; width: 104px; padding: 8px 8px 14px; border-radius: 9px; background: linear-gradient(180deg, #3a4150, #232834);
   box-shadow: 0 3px 0 #141821, inset 0 1px 0 rgba(255, 255, 255, .18); }
@@ -166,8 +172,10 @@ h1 { font-family: var(--title); font-weight: 400; font-size: clamp(26px, 4.4vw, 
 #place { position: absolute; top: calc(16px + var(--st)); left: calc(16px + var(--sl)); background: var(--hud-bg); padding: 8px 14px 9px; border-radius: 10px; backdrop-filter: blur(6px); }
 #place small, #stamps small { display: block; font-size: 11px; opacity: .7; }
 #place b { font-family: var(--title); font-weight: 400; font-size: 22px; }
-#minimap { position: absolute; top: calc(16px + var(--st)); right: calc(16px + var(--sr)); pointer-events: auto; cursor: pointer; width: 200px; height: 200px; border-radius: 50%; background: rgba(14,22,34,.5); box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 6px 20px rgba(0,0,0,.25); }
-#stamps { position: absolute; top: calc(228px + var(--st)); right: calc(16px + var(--sr)); width: 200px; text-align: center; background: var(--hud-bg); border-radius: 10px; padding: 6px; }
+/* the right column: minimap, stamps, buttons one under another (a game that hides one closes the gap) */
+#hudside { position: absolute; top: calc(16px + var(--st)); right: calc(16px + var(--sr)); width: 200px; display: flex; flex-direction: column; gap: 8px; }
+#minimap { flex: none; pointer-events: auto; cursor: pointer; width: 200px; height: 200px; border-radius: 50%; background: rgba(14,22,34,.5); box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 6px 20px rgba(0,0,0,.25); margin-top: 3px; }
+#stamps { text-align: center; background: var(--hud-bg); border-radius: 10px; padding: 5px 6px; line-height: 1.2; }
 #stamps b { font-family: var(--title); font-weight: 400; font-size: 18px; color: var(--yellow); }
 #prompt { position: absolute; left: 50%; bottom: calc(13% + var(--sb)); transform: translateX(-50%); background: var(--paper); color: var(--ink); padding: 10px 18px; border: 0; border-radius: 999px; font: 700 16px var(--font); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); pointer-events: auto; cursor: pointer; }
 #prompt:hover { background: #fff; }
@@ -209,9 +217,9 @@ body.film #datestamp { display: block; }
 /* ------------------------------------------------------------ map */
 #mapview { position: fixed; inset: 0; z-index: 20; background: rgba(10,18,28,.6); display: grid; place-items: center; padding: 16px; }
 .mapwrap { background: var(--paper); padding: 18px; border-radius: 6px; position: relative; max-width: 96vw; }
-.mapwrap h2 { margin: 0 0 10px; font-family: var(--title); font-weight: 400; color: var(--mint-ink); }
-.mapwrap h2 small { font-family: var(--font); font-size: 13px; color: #5c6572; margin-left: 8px; }
-#bigmap { width: min(84vh, 88vw); height: min(84vh, 88vw); display: block; cursor: pointer; border-radius: 4px; }
+.mapwrap h2 { margin: 0; padding-right: 90px; font-family: var(--title); font-weight: 400; color: var(--mint-ink); }
+.maphint { margin: 2px 0 8px; padding-right: 90px; font-size: 13px; color: #5c6572; }
+#bigmap { width: min(80vh, 88vw); height: min(80vh, 88vw); display: block; cursor: pointer; border-radius: 4px; touch-action: none; }
 
 /* ------------------------------------------------------------ pause: the walk's menu */
 /* mini games and the notes · news on one side, the season and the screen on the other (one column on a phone); the
@@ -228,7 +236,7 @@ body.film #datestamp { display: block; }
 .menu-tabs button { flex: none; border: 2px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; padding: 7px 14px 6px; margin-bottom: -2px;
   background: #efe9da; color: #5c6572; font: 400 15px var(--title); cursor: pointer; }
 .menu-tabs button[aria-selected='true'] { background: var(--paper); color: var(--ink); border-color: var(--ink); }
-.menu-panel { min-height: 220px; }
+.menu-panel { min-height: 330px; }     /* (the tallest tab's: the window keeps still from tab to tab) */
 .menu-note { margin: 10px 0 0; font-size: 13px; color: #c0392b; font-weight: 700; }
 #mpanel-hero .pick-label { margin-top: 12px; }
 #mpanel-hero button:disabled { opacity: .45; cursor: not-allowed; }
@@ -281,7 +289,7 @@ a.newsbtn { display: inline-block; text-decoration: none; }
 #stick.used::after { display: none; }
 
 /* ------------------------------------------------------------ bird's-eye view */
-#hudbtns { position: absolute; top: calc(272px + var(--st)); right: calc(16px + var(--sr)); width: 200px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#hudbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #hudbtns button { pointer-events: auto; border: 0; border-radius: 10px; padding: 8px 6px; white-space: nowrap;
   background: var(--paper); color: var(--ink); font-family: var(--title); font-size: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
 #hudbtns #menubtn { grid-column: 1 / -1; font-size: 17px; background: var(--yellow); }
@@ -294,6 +302,7 @@ html.touch #hudbtns kbd { display: none; }
 #hudbtns .narrow { display: none; font: inherit; }        /* (a phone's short label in place of .wide) */
 body.birds #birdbtn { background: var(--yellow); }
 body.birds #mapbtn, body.birds #menubtn, body.birds #viewbtn, body.birds #memobtn, body.birds #memolistbtn, body.birds #homebtn { display: none; }
+body.birds #birdbtn { display: none; }        /* (the tour bar's 「걷기로 돌아가기」 is the way back; it covered the pins) */
 body.birds #prompt { display: none; }
 #tourbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
 #tourbar .tour-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; background: rgba(14, 22, 34, .85); color: #fff; border-radius: 12px; padding: 7px 12px; pointer-events: auto; }
@@ -305,6 +314,13 @@ body.birds #prompt { display: none; }
 #tourbar .tour-keys kbd { display: inline-block; background: #fff; color: var(--ink); border-radius: 4px; padding: 0 5px; margin: 0 1px; font: 700 11px var(--font); }
 #tourbar .tour-touch { display: none; }
 html.touch #tourbar .tour-keys { display: none; }
+/* the key help: the first seconds of a tour, then under the bar's 「조작법」 (birdseye.js) */
+#tourbar:not(.tb-keys) .tour-keys { display: none; }
+#tourbar.tb-keys .keysbtn { background: rgba(255,255,255,.3); }
+html.touch #tourbar .keysbtn { display: none; }
+/* 설정 folds the season, the film and the auto turn on a small screen; touch has two fingers for tilt and zoom */
+#tourbar .tour-bar button.more { display: none; }
+html.touch #tourbar [data-hold] { display: none; }
 html.touch #tourbar .tour-touch { display: block; }
 body.birds #view { cursor: grab; touch-action: none; }
 body.birds #view.grabbing { cursor: grabbing; }
@@ -345,13 +361,26 @@ body.birds #stamps { display: none; }
   -webkit-user-select: all; user-select: all; }
 .mg-url select { margin: 0 0 0 6px; border: 1.5px solid #cfc6ae; border-radius: 6px; background: #fff; color: var(--ink); font: 600 12px var(--font); padding: 1px 4px; }
 #pause .mg-url { margin-top: 10px; }
-#pause .go-row { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-top: 12px; }
+#pause .go-row { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 12px; }
+/* the menu's games as cards (main.js): name, what it is, this browser's record; the title card's colours */
+#pause .go-row button:not(.quit) { display: grid; gap: 2px; align-content: start; text-align: left; padding: 8px 10px; }
+#pause .go-row button b { font: 400 16px var(--title); }
+#pause .go-row button small { font: 500 12px/1.35 var(--font); color: #34404f; }
+#pause .go-row button .rec { font: 700 11.5px var(--font); font-style: normal; color: var(--mint-ink); }
+#shoot-go { background: var(--yellow); } #run-go { background: var(--mint); } #photo-go { background: #ffe2a8; } #pager-go { background: #c9ecc0; }
+#cheer-go { background: #ffd0c8; } #class-go { background: #d6e6ff; } #bday-go { background: #f2d4f0; }
+@media (hover: hover) { #pause .go-row button:not(.quit):hover:not(:disabled) { background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)); } }
+/* the 캐릭터 tab: the picker in two rows of larger cards (the menu is wider than its share of the title card's row) */
+@media (min-width: 641px) {
+  #mpanel-hero #hero-pick { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  #mpanel-hero #hero-pick canvas { max-width: 72px; }
+}
 .newsbtn.done { background: var(--mint-ink); color: #fff; }
 /* the menu's mini games: into one (or out of the one under way: .quit, on a row of its own) */
 .go-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .go-row button { border: 2px solid var(--ink); border-radius: 8px; padding: 9px 6px; background: #fff; color: var(--ink); font-size: 15px; font-family: var(--title);
   line-height: 1.25; word-break: keep-all; }
-@media (hover: hover) { .go-row button:not(.quit):hover:not(:disabled) { background: #fff8d2; } }
+
 .go-row button.quit { grid-column: 1 / -1; order: -1; background: #e63946; border-color: #e63946; color: #fff; }
 .go-row button:disabled { opacity: .45; cursor: progress; }
 #birdpins { position: fixed; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; --pin-scale: 1; }
@@ -401,15 +430,18 @@ body.birds #stamps { display: none; }
   .intro-tabs button[aria-selected="true"] { padding-bottom: 8px; }
   #minigame .mg-url > span { display: none; }
   #minigame .mg-grid button { padding: 9px 6px; }
+  #hudside { width: 120px; gap: 6px; }
   #minimap { width: 120px; height: 120px; }
-  #stamps { top: calc(146px + var(--st)); width: 120px; }
-  #hudbtns { top: calc(196px + var(--st)); width: 120px; }
   #hudbtns button, #hudbtns #menubtn { font-size: 15px; padding: 9px 4px; }
   #hudbtns kbd, #hudbtns .wide { display: none; }
   #hudbtns .narrow { display: inline; }
   #prompt { font-size: 15px; }
   .mg-grid { grid-template-columns: 1fr 1fr; }
   #game-url-pause-text { display: none; }
+  #pause .go-row { grid-template-columns: 1fr 1fr; }
+  /* (one height for every tab, so the window keeps still; the tab's own part scrolls) */
+  #pause .menu { height: min(640px, calc(100vh - 16px)); height: min(640px, calc(100dvh - 16px)); }
+  #pause .go-row button small { display: none; }
   .menu-body { padding: 2px 18px 8px; }
   .menu-tabs { padding: 8px 18px 0; }
   .menu-tabs button { padding: 6px 10px 5px; font-size: 14px; }
@@ -429,10 +461,12 @@ body.birds #stamps { display: none; }
 }
 /* phones held sideways: little height, so a smaller minimap and the buttons beside it */
 @media (max-height: 500px) {
-  #minimap { top: calc(10px + var(--st)); width: 104px; height: 104px; }
-  #stamps { top: calc(10px + var(--st)); right: calc(128px + var(--sr)); width: auto; padding: 4px 10px; }
+  #hudside { top: calc(10px + var(--st)); width: 104px; gap: 6px; }
+  #minimap { width: 104px; height: 104px; }
+  #stamps { position: absolute; top: 0; right: calc(100% + 8px); padding: 4px 10px; white-space: nowrap; }
   #stamps small { display: none; }
-  #hudbtns { top: calc(122px + var(--st)); width: 104px; gap: 5px; }
+  #hudbtns { gap: 5px; }
+  #pause .go-row button small { display: none; }
   #hudbtns button, #hudbtns #menubtn { font-size: 14px; padding: 7px 3px; }
   #hudbtns kbd, #hudbtns .wide { display: none; }
   #hudbtns .narrow { display: inline; }
@@ -467,3 +501,21 @@ body.birds #stick { display: none; }
 #gl-lost p { margin: 0 0 14px; display: grid; gap: 6px; font-size: 14px; }
 #gl-lost p span { color: #5c6572; font-size: 13px; }
 #gl-lost button { font: inherit; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--mint); color: var(--ink); cursor: pointer; }
+
+/* phones (upright or sideways): the HUD keeps 메뉴 · 지도 · 1인칭 · 쪽지 쓰기; 쪽지 목록 and 날아가기 are in the menu.
+   The map takes the whole screen (upright like the campus, main sheet fitted to it), and the tour bar folds its
+   settings under 「설정」 */
+@media (max-width: 640px), (max-height: 500px) {
+  #hudbtns #memolistbtn, #hudbtns #birdbtn { display: none; }
+  #hudbtns #memobtn { grid-column: 1 / -1; }
+  #mapview { padding: 0; }
+  .mapwrap { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; max-width: none; border-radius: 0;
+    padding: calc(10px + var(--st)) calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl)); }
+  .mapwrap h2 { font-size: 20px; padding-left: 4px; }
+  .maphint { font-size: 12px; padding-left: 4px; margin-bottom: 6px; }
+  #bigmap { flex: 1 1 0; min-height: 0; width: 100%; height: auto; }
+  #mapview .close { top: calc(8px + var(--st)); right: calc(8px + var(--sr)); }
+  #tourbar .tour-bar button.more { display: inline-block; }
+  #tourbar:not(.tb-more) .tour-bar button.opt { display: none; }
+  #tourbar.tb-more .tour-bar button.more { background: rgba(255,255,255,.3); }
+}

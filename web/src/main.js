@@ -1116,6 +1116,8 @@ async function main() {
     $('#run-go').hidden = inGame();
     for (const g of games) g.pauseButtons?.(inGame());
     shootBest();
+    menuGameRecords();
+    $('#bird-pause').hidden = inGame();
     // the hero: the title card's picker in the 캐릭터 tab, not while a mini game is on
     heroTo(true);
     pickEl.querySelectorAll('button[data-id]').forEach((b) => { b.disabled = inGame(); });
@@ -1298,6 +1300,35 @@ async function main() {
     $('#shoot-best').textContent = best ? `내 최고 ${best}골` : '';
   };
   shootBest();
+  // the menu's mini games as cards: the icon and name, what it is (the button's title, which a phone never shows) and
+  // this browser's own record (each game's records in localStorage: src/race.js, photoquiz.js, …), the title card's
+  // colours
+  for (const [key, name, , icon] of GAME_LIST) {
+    const b = $(`#${key}-go`);
+    if (!b) continue;
+    b.innerHTML = `<b>${icon} ${name}</b><small>${b.title}</small><em class="rec"></em>`;
+    b.removeAttribute('title');
+  }
+  const menuGameRecords = () => {
+    const read = (k) => { try { return JSON.parse(safeGet(k) || 'null'); } catch { return null; } };
+    const flat = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v).flat() : []).filter((r) => r && typeof r === 'object');
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const most = (list, f) => list.reduce((m, r) => (Number.isFinite(+r[f]) ? Math.max(m, +r[f]) : m), -Infinity);
+    const least = (list, f) => list.reduce((m, r) => (Number.isFinite(+r[f]) ? Math.min(m, +r[f]) : m), Infinity);
+    const text = {
+      shoot: () => $('#shoot-best').textContent,
+      run: () => { const n = flat(read('y97-run-records')).length; return n ? `완주 ${n}번` : ''; },
+      photo: () => { const b = most(flat(read('y97-photo-records')), 'score'); return b > -Infinity ? `내 최고 ${b}점` : ''; },
+      pager: () => { const b = most(flat(read('y97-pager-records')), 'score'); return b > 0 ? `내 최고 ${b}점` : ''; },
+      cheer: () => { const b = most(flat(read('y97-cheer-records')), 'score'); return b > -Infinity ? `내 최고 ${b}점` : ''; },
+      class: () => { const n = flat(read('y97-class-records')).length; return n ? `도착 ${n}번` : ''; },
+      bday: () => { const b = least(flat(read('y97-bday-records')), 'time'); return b < Infinity ? `내 최고 ${mmss(b)}` : ''; },
+    };
+    for (const [key, f] of Object.entries(text)) {
+      const em = $(`#${key}-go .rec`);
+      if (em) em.textContent = f() || '아직 기록 없음';
+    }
+  };
   // (the whole ranking of every mini game: ranks.html in a new tab, the title card's and the menu's links)
   // 캠퍼스 달리기 (src/race.js): a course picked from the title card or the settings card, a run through its gates
   let race = null, raceLoad = null;
@@ -1648,6 +1679,7 @@ async function main() {
   $('#memolistbtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); listMemos(); });
   $('#memobtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); writeMemo(); });
   $('#memo-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); memos.openList(); });
+  $('#bird-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); enterBird(); });
   // (others' notes: the list again now and then while walking; the ones gone blow away)
   setInterval(() => { if (started && !document.hidden && !memos.open) memos.load(); }, 300_000);
 

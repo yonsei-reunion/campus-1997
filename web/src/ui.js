@@ -147,18 +147,7 @@ export class UI {
     // trees
     for (const t of this.c.trees) dot(x, ...P(t[1], t[2]), 2.2 * k * t[3], 'rgba(60,110,50,.45)');
     if (T?.island) dot(x, ...P(T.island.c[0], T.island.c[1]), T.island.r * k, '#7fa868');     // 신촌 로터리's island
-    // labels (minimap only; the big map draws its own)
-    x.font = `bold ${Math.round(13 * k / 1.6)}px "Noto Sans KR", sans-serif`;
-    x.textAlign = 'center';
-    for (const l of this.spots) {
-      const [u, v] = P(l.pos[0], l.pos[1]);
-      x.fillStyle = 'rgba(255,255,255,.85)';
-      const w = x.measureText(l.name).width + 10;
-      x.fillRect(u - w / 2, v - 26, w, 20);
-      x.fillStyle = '#143c8c';
-      x.fillText(l.name, u, v - 11);
-      dot(x, u, v, 5, '#143c8c');
-    }
+    // (no names here: the minimap turns with the walker and writes them upright over it, the big map places its own)
     return cv;
   }
 
@@ -187,6 +176,23 @@ export class UI {
       dot(x, a - u, b - v, 6, this.collected.has(l.id) ? '#f2c230' : '#ffffff', '#143c8c', 2);
     }
     x.restore();
+    // their names upright (heading-up turns the map, not the writing), each over its marker where it is in the window
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    x.save();
+    x.beginPath(); x.arc(W / 2, H / 2, W / 2, 0, 7); x.clip();
+    x.font = 'bold 14px "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const put = [];
+    for (const l of this.spots) {
+      const [a, b] = this.toMap(l.pos[0], l.pos[1]), dx = a - u, dy = b - v;
+      const X = W / 2 + dx * c - dy * sn, Y = H / 2 + dx * sn + dy * c;
+      if (Math.hypot(X - W / 2, Y - H / 2) > W / 2 + 30) continue;
+      const w = x.measureText(l.name).width + 10, r = [X - w / 2, Y - 29, X + w / 2, Y - 9];
+      if (put.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;     // (one over another: the first)
+      put.push(r);
+      x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(X - w / 2, Y - 29, w, 20);
+      x.fillStyle = '#143c8c'; x.fillText(l.name, X, Y - 14);
+    }
+    x.restore();
     // player arrow (always up)
     x.fillStyle = '#e63946'; x.strokeStyle = '#fff'; x.lineWidth = 2;
     x.beginPath(); x.moveTo(W / 2, H / 2 - 10); x.lineTo(W / 2 + 7, H / 2 + 8); x.lineTo(W / 2, H / 2 + 4); x.lineTo(W / 2 - 7, H / 2 + 8); x.closePath();
@@ -197,11 +203,41 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- big map
+  // The sheet fills its box (square on a computer; on a phone the whole screen below the head, upright like the
+  // campus). Wheel, two fingers or the + − keys zoom it (1 – 4 times), a drag moves it, a press (not a drag) on a
+  // place goes there. Names keep their size on the screen, so zooming in makes room for the ones that had none.
   _bindMap() {
     const cv = $('#bigmap');
+    const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+    const ptrs = new Map();
+    let moved = 0, pinch = null;
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); this._zoomAt(...at(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+    cv.addEventListener('pointerdown', (e) => {
+      ptrs.set(e.pointerId, at(e));
+      try { cv.setPointerCapture(e.pointerId); } catch { /* (a synthetic event) */ }
+      if (ptrs.size === 1) moved = 0;
+      if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; pinch = Math.hypot(p[0] - q[0], p[1] - q[1]); moved = 99; }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const was = ptrs.get(e.pointerId);
+      if (!was) return;
+      const now = at(e);
+      ptrs.set(e.pointerId, now);
+      if (ptrs.size >= 2) {
+        const [p, q] = [...ptrs.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (pinch) this._zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / pinch);
+        pinch = d;
+        return;
+      }
+      moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+      if (moved > 8 * (cv.width / cv.getBoundingClientRect().width)) this._panBy(now[0] - was[0], now[1] - was[1]);
+    });
+    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
     cv.addEventListener('click', (e) => {
-      const r = cv.getBoundingClientRect();
-      const mx = (e.clientX - r.left) / r.width * cv.width, my = (e.clientY - r.top) / r.height * cv.height;
+      if (moved > 8 * (cv.width / cv.getBoundingClientRect().width)) return;     // (the end of a drag or a pinch)
+      const [mx, my] = at(e);
       const { ox, oy, s } = this._bigView;
       const u = (mx - ox) / s, v = (my - oy) / s;
       const S = this.mapRect, k = this.mapScale;
@@ -218,103 +254,155 @@ export class UI {
         }
         if (near) { px = near.x; py = near.y; facing = near.yaw; }
       } else {
-        // snap to a landmark if close
-        for (const l of this.spots) if (Math.hypot(l.pos[0] - px, l.pos[1] - py) < 18) [px, py] = l.pos;
+        // snap to a landmark if close (on the screen: closer in metres when zoomed in)
+        const snap = 18 / (this._bigZ?.z || 1);
+        for (const l of this.spots) if (Math.hypot(l.pos[0] - px, l.pos[1] - py) < snap) [px, py] = l.pos;
       }
       for (const b of this.c.buildings) if (pointInPoly(px, py, b.footprint)) return;
       this.toggleMap(false);
       this.opts.onTeleport(px, py, facing);
     });
+    addEventListener('keydown', (e) => {
+      if (!this.mapOpen) return;
+      const f = { Equal: 1.4, NumpadAdd: 1.4, Minus: 1 / 1.4, NumpadSubtract: 1 / 1.4 }[e.code];
+      if (f) { e.preventDefault(); this._zoomAt(cv.width / 2, cv.height / 2, f); }
+    });
+    addEventListener('resize', () => { if (this.mapOpen) { this._sizeBig(); this._drawBig(...(this._bigAt || [])); } });
+  }
+  // the canvas's pixels to its box on the screen (up to 2 per CSS pixel), and the zoom back to the whole sheet
+  _sizeBig() {
+    const cv = $('#bigmap'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    const w = Math.max(200, Math.round(r.width * dpr)), h = Math.max(200, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    this._bigF = dpr * 0.85;               // (canvas pixels per CSS pixel of writing: the names ~13 px on any screen)
+    this._bigZ = { z: 1, px: 0, py: 0 };
+  }
+  _zoomAt(mx, my, f) {
+    const Z = this._bigZ, cv = $('#bigmap');
+    if (!Z) return;
+    const z = Math.min(4, Math.max(1, Z.z * f));
+    if (z === Z.z) return;
+    Z.px = mx - (mx - Z.px) * z / Z.z; Z.py = my - (my - Z.py) * z / Z.z; Z.z = z;
+    this._panBy(0, 0, cv);
+  }
+  _panBy(dx, dy) {
+    const Z = this._bigZ, cv = $('#bigmap');
+    if (!Z) return;
+    Z.px = Math.min(0, Math.max(cv.width - cv.width * Z.z, Z.px + dx));
+    Z.py = Math.min(0, Math.max(cv.height - cv.height * Z.z, Z.py + dy));
+    cancelAnimationFrame(this._bigRaf);
+    this._bigRaf = requestAnimationFrame(() => this._drawBig(...(this._bigAt || [])));
   }
   toggleMap(show, px, py) {
     const el = $('#mapview');
     if (show === undefined) show = el.hidden;
     el.hidden = !show;
     if (show) this._north?.();
-    if (show) this._drawBig(px, py);
+    if (show) { this._sizeBig(); this._drawBig(px, py); }
     else this.opts.onClose();
     return show;
   }
   _drawBig(px, py) {
     const cv = $('#bigmap'), x = cv.getContext('2d');
-    const W = cv.width;
+    const W = cv.width, H = cv.height, f = this._bigF || 1, Z = this._bigZ || { z: 1, px: 0, py: 0 };
     this._bigAt = [px, py];
-    // view: the core campus
-    const k = this.mapScale;
+    // view: the core campus, fitted to the box, then zoomed and moved
     const [u0, v0] = this.toMap(-360, 560), [u1, v1] = this.toMap(420, -480);
-    const s = Math.min(W / (u1 - u0), W / (v1 - v0));
-    const ox = -u0 * s + (W - (u1 - u0) * s) / 2, oy = -v0 * s + (W - (v1 - v0) * s) / 2;
+    const s0 = Math.min(W / (u1 - u0), H / (v1 - v0));
+    const ox0 = -u0 * s0 + (W - (u1 - u0) * s0) / 2, oy0 = -v0 * s0 + (H - (v1 - v0) * s0) / 2;
+    const s = s0 * Z.z, ox = Z.px + ox0 * Z.z, oy = Z.py + oy0 * Z.z;
     this._bigView = { ox, oy, s };
-    x.fillStyle = '#b5cf9a'; x.fillRect(0, 0, W, W);
+    x.fillStyle = '#b5cf9a'; x.fillRect(0, 0, W, H);
     x.drawImage(this.mapCanvas, ox, oy, this.mapCanvas.width * s, this.mapCanvas.height * s);
     x.textAlign = 'center';
-    // other buildings: small grey names under the memory spots
-    x.font = 'bold 11px "Noto Sans KR", sans-serif';
-    x.lineWidth = 3; x.strokeStyle = 'rgba(255,253,246,.9)'; x.fillStyle = '#4a5260';
+    const scr = (pos) => { const [a, b] = this.toMap(pos[0], pos[1]); return [ox + a * s, oy + b * s]; };
+    const inView = (X, Y, m = 0) => X > -m && Y > -m && X < W + m && Y < H + m;
+    // the names' boxes, so none is written over another: the memory spots first (over their marker, else under, right
+    // or left of it; with no room the marker alone until zoomed in), then the other buildings' small grey names
+    const taken = [];
+    const free = (r) => !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    const inset = Z.z === 1 && this.north.length ? this._insetBox(W, H, f) : null;
+    if (inset) taken.push([inset.x - 5 * f, inset.y - 5 * f, inset.x + inset.w + 5 * f, inset.y + inset.h + 23 * f]);
+    const big = `bold ${Math.round(15 * f)}px "Noto Sans KR", sans-serif`, small = `bold ${Math.round(11 * f)}px "Noto Sans KR", sans-serif`;
+    x.font = big;
+    const lh = 22 * f, pad = 12 * f, gap = 12 * f;
+    // (every marker first, so no name covers another place's marker)
+    const spotTags = this.spots.map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
+    for (const { X, Y } of spotTags) taken.push([X - 9 * f, Y - 9 * f, X + 9 * f, Y + 9 * f]);
+    for (const q of spotTags) {
+      const { l, X, Y } = q, w = x.measureText(l.name).width + pad;
+      const tries = [[X - w / 2, Y - gap - lh], [X - w / 2, Y + gap], [X + gap, Y - lh / 2], [X - gap - w, Y - lh / 2]];
+      q.t = tries.map(([a, b]) => [a, b, a + w, b + lh]).find(free) || null;
+      if (q.t) taken.push(q.t);
+    }
+    x.font = small;
+    x.lineWidth = 3 * f; x.strokeStyle = 'rgba(255,253,246,.9)'; x.fillStyle = '#4a5260';
     for (const m of this.c.markers || []) {
-      const [a, b] = this.toMap(m.pos[0], m.pos[1]);
-      const X = ox + a * s, Y = oy + b * s;
-      if (X < 0 || Y < 0 || X > W || Y > W) continue;
-      x.strokeText(m.name, X, Y + 4); x.fillText(m.name, X, Y + 4);
+      const [X, Y] = scr(m.pos);
+      if (!inView(X, Y)) continue;
+      const w = x.measureText(m.name).width, r = [X - w / 2 - 2 * f, Y - 8 * f, X + w / 2 + 2 * f, Y + 7 * f];
+      if (!free(r)) continue;
+      taken.push(r);
+      x.strokeText(m.name, X, Y + 4 * f); x.fillText(m.name, X, Y + 4 * f);
     }
     // 캠퍼스 쪽지 (memos.js): small sticky notes where they hang
     for (const n of this.memos?.dots() || []) {
-      const [a, b] = this.toMap(n.x, n.y);
-      const X = ox + a * s, Y = oy + b * s;
-      if (X < 0 || Y < 0 || X > W || Y > W) continue;
+      const [X, Y] = scr([n.x, n.y]);
+      if (!inView(X, Y)) continue;
       x.fillStyle = n.color; x.strokeStyle = 'rgba(40,40,40,.55)'; x.lineWidth = 1;
-      x.fillRect(X - 4, Y - 4, 8, 8); x.strokeRect(X - 4, Y - 4, 8, 8);
+      x.fillRect(X - 4 * f, Y - 4 * f, 8 * f, 8 * f); x.strokeRect(X - 4 * f, Y - 4 * f, 8 * f, 8 * f);
     }
-    x.font = 'bold 15px "Noto Sans KR", sans-serif';
-    for (const l of this.spots) {
-      const [a, b] = this.toMap(l.pos[0], l.pos[1]);
-      const X = ox + a * s, Y = oy + b * s;
-      dot(x, X, Y, 9, this.collected.has(l.id) ? '#f2c230' : '#fff', '#143c8c', 3);
-      const w = x.measureText(l.name).width + 12;
-      x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(X - w / 2, Y - 34, w, 22);
-      x.fillStyle = '#143c8c'; x.fillText(l.name, X, Y - 18);
+    x.font = big;
+    for (const { l, X, Y, t } of spotTags) {
+      dot(x, X, Y, 9 * f, this.collected.has(l.id) ? '#f2c230' : '#fff', '#143c8c', 3 * f);
+      if (!t) continue;
+      x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(t[0], t[1], t[2] - t[0], lh);
+      x.fillStyle = '#143c8c'; x.fillText(l.name, (t[0] + t[2]) / 2, t[1] + 16 * f);
     }
     if (px !== undefined) {
-      const [a, b] = this.toMap(px, py);
-      dot(x, ox + a * s, oy + b * s, 8, '#e63946', '#fff', 3);
+      const [X, Y] = scr([px, py]);
+      dot(x, X, Y, 8 * f, '#e63946', '#fff', 3 * f);
     }
-    this._inset = this.north.length ? this._drawInset(x, px, py) : null;
+    this._inset = inset ? this._drawInset(x, inset, f, px, py) : null;
   }
   // 북문 · 무악학사 lie 350 - 600 m past the sheet's top: an inset of their own in the corner the town outside the west
-  // wall fills (a smaller scale; a press in it moves there as on the sheet). → its rectangle on the canvas and its
-  // projection, for the press
-  _drawInset(x, px, py) {
-    const R = { x0: -25, x1: 232, y0: 878, y1: 1238 }, s = 0.68, m = 12, k = this.mapScale;
-    const w = (R.x1 - R.x0) * s, h = (R.y1 - R.y0) * s;
+  // wall fills (a smaller scale; a press in it moves there as on the sheet; gone while zoomed in). → its rectangle on
+  // the canvas and its projection, for the press
+  _insetBox(W, H, f) {
+    const R = { x0: -25, x1: 232, y0: 878, y1: 1238 }, s = 0.68 * Math.min(W, H) / 900, m = 12 * f;
+    return { x: m, y: m, w: (R.x1 - R.x0) * s, h: (R.y1 - R.y0) * s, s, x0: R.x0, y1: R.y1, R };
+  }
+  _drawInset(x, I, f, px, py) {
+    const { R, s, x: m, w, h } = I, k = this.mapScale;
     const at = (a, b) => [m + (a - R.x0) * s, m + (R.y1 - b) * s];
     const inside = (a, b) => a > R.x0 && a < R.x1 && b > R.y0 && b < R.y1;
-    x.fillStyle = '#fffdf6'; x.fillRect(m - 5, m - 5, w + 10, h + 28);
+    x.fillStyle = '#fffdf6'; x.fillRect(m - 5 * f, m - 5 * f, w + 10 * f, h + 28 * f);
     x.save();
     x.beginPath(); x.rect(m, m, w, h); x.clip();
     x.fillStyle = '#b5cf9a'; x.fillRect(m, m, w, h);
     x.drawImage(this.mapCanvas, ...this.toMap(R.x0, R.y1), (R.x1 - R.x0) * k, (R.y1 - R.y0) * k, m, m, w, h);
     x.textAlign = 'center';
-    x.font = 'bold 11px "Noto Sans KR", sans-serif';
-    x.lineWidth = 3; x.strokeStyle = 'rgba(255,253,246,.9)'; x.fillStyle = '#4a5260';
+    x.font = `bold ${Math.round(11 * f)}px "Noto Sans KR", sans-serif`;
+    x.lineWidth = 3 * f; x.strokeStyle = 'rgba(255,253,246,.9)'; x.fillStyle = '#4a5260';
     for (const mk of this.c.markers || []) {
       if (!inside(...mk.pos) || this.north.some((p) => p.name === mk.name)) continue;
       const [X, Y] = at(...mk.pos);
-      x.strokeText(mk.name, X, Y + 4); x.fillText(mk.name, X, Y + 4);
+      x.strokeText(mk.name, X, Y + 4 * f); x.fillText(mk.name, X, Y + 4 * f);
     }
-    x.font = 'bold 15px "Noto Sans KR", sans-serif';
+    x.font = `bold ${Math.round(15 * f)}px "Noto Sans KR", sans-serif`;
     for (const p of this.north) {
       const [X, Y] = at(...p.pos);
-      dot(x, X, Y, 9, '#fff', '#143c8c', 3);
-      const tw = x.measureText(p.name).width + 12;
-      x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(X - tw / 2, Y - 34, tw, 22);
-      x.fillStyle = '#143c8c'; x.fillText(p.name, X, Y - 18);
+      dot(x, X, Y, 9 * f, '#fff', '#143c8c', 3 * f);
+      const tw = x.measureText(p.name).width + 12 * f;
+      x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(X - tw / 2, Y - 34 * f, tw, 22 * f);
+      x.fillStyle = '#143c8c'; x.fillText(p.name, X, Y - 18 * f);
     }
-    if (px !== undefined && inside(px, py)) dot(x, ...at(px, py), 8, '#e63946', '#fff', 3);
+    if (px !== undefined && inside(px, py)) dot(x, ...at(px, py), 8 * f, '#e63946', '#fff', 3 * f);
     x.restore();
-    x.strokeStyle = '#857d70'; x.lineWidth = 1.5; x.strokeRect(m, m, w, h);
-    x.textAlign = 'center'; x.font = 'bold 12px "Noto Sans KR", sans-serif'; x.fillStyle = '#4a5260';
-    x.fillText('캠퍼스 북쪽', m + w / 2, m + h + 16);
-    return { x: m, y: m, w, h, s, x0: R.x0, y1: R.y1 };
+    x.strokeStyle = '#857d70'; x.lineWidth = 1.5 * f; x.strokeRect(m, m, w, h);
+    x.textAlign = 'center'; x.font = `bold ${Math.round(12 * f)}px "Noto Sans KR", sans-serif`; x.fillStyle = '#4a5260';
+    x.fillText('캠퍼스 북쪽', m + w / 2, m + h + 16 * f);
+    return I;
   }
 
   // ---------------------------------------------------------------- place / prompts

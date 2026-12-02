@@ -111,6 +111,7 @@
           <div><dt>Space 꾹·떼기</dt><dd>농구공 슛</dd></div>
           <div><dt>M</dt><dd>캠퍼스 지도</dd></div>
           <div><dt>N</dt><dd>쪽지 남기기</dd></div>
+          <div><dt>L</dt><dd>쪽지 목록</dd></div>
           <div><dt>B</dt><dd>캠퍼스 위로 날아가기</dd></div>
           <div><dt>F · 1 2 3 4</dt><dd>필름 · 계절</dd></div>
           <div><dt>C</dt><dd>구름 그림자 끄기</dd></div>
@@ -120,9 +121,9 @@
           <li><b>화면 왼쪽</b>을 누른 채 가고 싶은 쪽으로 밀면 걸어요 (끝까지 밀면 뛰기)</li>
           <li><b>화면 오른쪽</b>을 끌면 둘러보고(위로 끌면 하늘까지 올려다봐요), 두 손가락으로 벌리면 가까이</li>
           <li>추억 장소에 가면 나오는 <b>「추억 보기」</b>를 누르세요</li>
-          <li>오른쪽 위 <b>메뉴</b>에 미니 게임 · 캐릭터 · 계절 · 화면 설정 · 쪽지 목록이 모여 있어요</li>
-          <li>오른쪽 위 <b>지도</b>를 누르면 원하는 곳으로 바로 이동, <b>1인칭</b>을 누르면 내 눈높이로 봐요</li>
-          <li>오른쪽 위 <b>쪽지</b>를 누르면 그 자리에 쪽지를 붙이고, 붙은 쪽지를 누르면 읽어요</li>
+          <li>오른쪽 위 <b>메뉴</b>에 미니 게임 · 캐릭터 · 계절 · 화면 설정 · 쪽지 목록 · 날아가기가 모여 있어요</li>
+          <li>오른쪽 위 <b>지도</b>를 누르면 원하는 곳으로 바로 이동(두 손가락으로 벌리면 크게), <b>1인칭</b>을 누르면 내 눈높이로 봐요</li>
+          <li>오른쪽 위 <b>쪽지 쓰기</b>를 누르면 그 자리에 쪽지를 붙이고, 붙은 쪽지를 누르면 읽어요</li>
           <li>농구공을 들면 <b>「슛」</b>을 꾹 눌렀다가 막대가 초록 칸에 올 때 떼세요</li>
         </ul>
       </div>
@@ -134,19 +135,22 @@
     <div id="blabels"></div>
     <div id="bubbles"></div>
     <div id="place"><small>지금 여기</small><b>정문</b></div>
+    <!-- the right column: minimap, stamps and buttons stacked (style.css #hudside), so none sits over another -->
+    <div id="hudside">
     <canvas id="minimap" width="220" height="220" title="눌러서 캠퍼스 지도 보기 (M)"></canvas>
     <div id="stamps"><small>추억 수집</small><b>0 / 0</b></div>
-    <button id="prompt" hidden><kbd>E</kbd> <span></span></button>
-    <div id="toast" hidden></div>
-    <div id="datestamp">'97 5 21</div>
     <div id="hudbtns">
       <button id="menubtn" title="미니 게임 · 캐릭터 · 계절 · 화면 설정 · 쪽지 목록 (Esc)">메뉴 <kbd>Esc</kbd></button>
       <button id="mapbtn" title="캠퍼스 지도 · 장소를 누르면 이동 (M)">지도 <kbd>M</kbd></button>
       <button id="viewbtn" title="1인칭 · 3인칭 시점 바꾸기 (V)"><span>1인칭</span> <kbd>V</kbd></button>
-      <button id="memobtn" title="여기에 쪽지 남기기 (N)">쪽지<span class="wide"> 쓰기</span> <kbd>N</kbd></button>
+      <button id="memobtn" title="여기에 쪽지 남기기 (N)">쪽지 쓰기 <kbd>N</kbd></button>
       <button id="memolistbtn" title="캠퍼스 곳곳에 붙은 쪽지 목록 · 쪽지가 붙은 곳으로 가기 (L)"><span class="wide">쪽지 목록</span><span class="narrow">쪽지함</span> <kbd>L</kbd></button>
       <button id="birdbtn" title="캠퍼스 위로 날아가기 (B)">날아가기 <kbd>B</kbd></button>
     </div>
+    </div>
+    <button id="prompt" hidden><kbd>E</kbd> <span></span></button>
+    <div id="toast" hidden></div>
+    <div id="datestamp">'97 5 21</div>
   </div>
 
   <!-- bird's-eye view: landmark pins + selected place -->
@@ -154,9 +158,10 @@
   <div id="tourbar" hidden>
     <div class="tour-bar">
       <b>캠퍼스 위로 날아가기</b>
-      <button data-tour="season">계절: 5월 · 신록</button>
-      <button data-tour="film">필름: 끔</button>
-      <button data-tour="auto">자동 회전: 켬</button>
+      <button data-tour="more" class="more" aria-label="계절 · 필름 · 자동 회전">설정</button>
+      <button data-tour="season" class="opt">계절: 5월 · 신록</button>
+      <button data-tour="film" class="opt">필름: 끔</button>
+      <button data-tour="auto" class="opt">자동 회전: 켬</button>
       <button data-tour="street" title="눈높이로 내려가 거리를 따라 보기">거리 높이</button>
       <button data-tour="photo" title="1999년 봄 백양로 항공 사진과 같은 자리에서 보기">백양로 정면 시점</button>
       <button data-tour="overview" title="캠퍼스 전체를 높이서 보기">전체 보기</button>
@@ -164,7 +169,7 @@
       <button data-tour="down" data-hold="down" aria-label="더 낮게">▼</button>
       <button data-tour="in" data-hold="in" aria-label="가까이">＋</button>
       <button data-tour="out" data-hold="out" aria-label="멀리">－</button>
-      <button data-tour="shoot" title="대강당 앞 농구장에서 1분 동안 슛을 몇 개나 넣는지 겨뤄 봅니다">농구 1분 슛 게임</button>
+      <button data-tour="keys" class="keysbtn" title="키보드 조작법 보기 · 감추기">조작법</button>
       <button data-tour="back" class="back">걷기로 돌아가기</button>
     </div>
     <p class="tour-keys"><kbd>↑</kbd><kbd>↓</kbd>/<kbd>W</kbd><kbd>S</kbd> 앞뒤 · <kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> 회전 · <kbd>Q</kbd><kbd>E</kbd> 옆으로 · <kbd>Z</kbd><kbd>X</kbd>/휠 확대·축소 · <kbd>R</kbd><kbd>F</kbd> 높이 · <kbd>Shift</kbd> 빠르게 · <kbd>Space</kbd> 자동 회전 · <kbd>T</kbd> 계절 · <kbd>Y</kbd> 필름 · 끌기 둘러보기 · 오른쪽 끌기 밀기 · 더블클릭 그곳으로 · <kbd>Esc</kbd> 돌아가기</p>
@@ -195,7 +200,8 @@
   <!-- map -->
   <div id="mapview" hidden>
     <div class="mapwrap">
-      <h2>1997 연세 캠퍼스 지도 <small>장소를 누르면 그곳으로 이동합니다</small></h2>
+      <h2>1997 연세 캠퍼스 지도</h2>
+      <p class="maphint"><span class="pc-only">장소를 누르면 그곳으로 이동 · 휠로 확대, 끌어서 옮기기</span><span class="touch-only">장소를 누르면 그곳으로 · 두 손가락으로 확대</span></p>
       <canvas id="bigmap" width="900" height="900"></canvas>
       <button class="close">닫기<span class="pc-only"> (M)</span></button>
     </div>
@@ -256,7 +262,7 @@
         <section id="mpanel-keys" class="menu-panel howto" role="tabpanel" aria-labelledby="mtab-keys" hidden></section>
       </div>
       <div class="menu-more">
-        <div class="mm-row"><span class="mm-label">이 화면 위에</span><button type="button" id="memo-pause" class="mm-layer">캠퍼스 쪽지 목록</button></div>
+        <div class="mm-row"><span class="mm-label">이 화면 위에</span><button type="button" id="memo-pause" class="mm-layer">캠퍼스 쪽지 목록</button><button type="button" id="bird-pause" class="mm-layer">캠퍼스 위로 날아가기</button></div>
         <div class="mm-row"><span class="mm-label">새 탭으로</span><a class="mm-page" href="ranks.html" target="_blank" rel="noopener" title="미니 게임 일곱 가지의 전체 순위 (새 탭)">미니 게임 순위</a><a class="mm-page" href="./" target="_blank" rel="noopener" title="새 소식 · 캐릭터 · 자료 출처 · 제보 (새 탭)">홈 · 새 소식 · 자료 출처</a></div>
       </div>
       <div class="menu-foot">

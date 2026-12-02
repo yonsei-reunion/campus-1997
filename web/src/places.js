@@ -66,10 +66,34 @@ export function startPlaces(campus, zones, resolve) {
     const n = b.footprint.length;
     if (!centre.has(b.name)) centre.set(b.name, b.footprint.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]));
   }
-  const atDoor = (z) => {
-    const d = z.len + 4;
-    const [x, y] = resolve(z.o[0] + z.v[0] * d, z.o[1] + z.v[1] * d, 0.6);
-    return { x, y, yaw: yawTo(-z.v[0], -z.v[1]), front: true };
+  // the name the HUD gives a spot (ui.js placeName: a memory spot's ground, else the nearest named footprint's centre
+  // within 45 m)
+  const spotsR = campus.landmarks.filter((l) => l.r);
+  const centres = named.map((b) => { const n = b.footprint.length; return [b.name, ...b.footprint.reduce((a, q) => [a[0] + q[0] / n, a[1] + q[1] / n], [0, 0])]; });
+  const hudName = (x, y) => {
+    let best = null, bd = 1e9;
+    for (const l of spotsR) { const d = Math.hypot(l.pos[0] - x, l.pos[1] - y); if (d < l.r && d < bd) { bd = d; best = l.name; } }
+    if (best) return best;
+    bd = 45;
+    for (const [n, cx, cy] of centres) { const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = n; } }
+    return best;
+  };
+  // 10 m out from the steps, where the walk's first view takes in the hall's front (4 m out, under a porch or between
+  // pilotis, it was the door alone); 4 m when something stands in the way out there, or when out there the HUD would
+  // name a neighbour (아펜젤러관's walk inside 언더우드관's memory ground) and 4 m out it names the hall itself
+  const atDoor = (z, fars = [10, 4], name = null) => {
+    const spot = (far) => {
+      const d = z.len + far, gx = z.o[0] + z.v[0] * d, gy = z.o[1] + z.v[1] * d;
+      const [x, y] = resolve(gx, gy, 0.6);
+      return { x, y, yaw: yawTo(-z.v[0], -z.v[1]), front: true, off: Math.hypot(x - gx, y - gy) };
+    };
+    for (const far of fars) {
+      const p = spot(far);
+      if (far > 4 && p.off > 0.5) continue;
+      if (far > 4 && name && hudName(p.x, p.y) !== name) { const q = spot(4); if (hudName(q.x, q.y) === name) continue; }
+      delete p.off;
+      return p;
+    }
   };
   // out of whatever stands at pos (a footprint) and 3 m back from it, facing it; on open ground, facing faceTo (a
   // memory spot's own face, campus.json, when no hall is its) or, with nothing to face (a statue, a fountain), 8 m back
@@ -89,15 +113,16 @@ export function startPlaces(campus, zones, resolve) {
   const out = [];
   for (const l of campus.landmarks) {
     if (!l.r || l.id === 'gate') continue;         // 정문: the walker's own spawn, the picker's default
-    const z = door.get(l.name), at = z && atDoor(z);
-    const p = at && Math.hypot(at.x - l.pos[0], at.y - l.pos[1]) < l.r ? at : near(l.pos, z ? z.o : centre.get(l.name) ?? l.face);
+    const z = door.get(l.name), within = (q) => q && Math.hypot(q.x - l.pos[0], q.y - l.pos[1]) < l.r ? q : null;
+    const at = z && (within(atDoor(z, [10, 4], l.name)) || within(atDoor(z, [4])));
+    const p = at || near(l.pos, z ? z.o : centre.get(l.name) ?? l.face);
     out.push({ name: l.name, group: areaOf.get(l.name) ?? OTHER_AREA, memory: true, ...p });
   }
   const taken = new Set(campus.landmarks.map((l) => l.name));
   const bld = (campus.markers || []).filter((m) => !taken.has(m.name)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   for (const m of bld) {
     const z = door.get(m.name), s = STAND[m.name];
-    const p = s ? { x: s.at[0], y: s.at[1], yaw: yawTo(s.face[0] - s.at[0], s.face[1] - s.at[1]), front: false } : z ? atDoor(z) : near(m.pos, null);
+    const p = s ? { x: s.at[0], y: s.at[1], yaw: yawTo(s.face[0] - s.at[0], s.face[1] - s.at[1]), front: false } : z ? atDoor(z, [10, 4], m.name) : near(m.pos, null);
     out.push({ name: m.name, group: areaOf.get(m.name) ?? OTHER_AREA, memory: false, ...p });
   }
   return out;

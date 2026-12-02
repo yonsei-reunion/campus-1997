@@ -169,6 +169,8 @@ export class BirdsEye {
     const g = this.goal;
     // (out of the tour: back to the walk or the title card, the 1-minute game, the title card: main.js)
     if (what === 'back' || what === 'shoot') { this.onAction(what); return; }
+    // the bar's own folds: 설정 (season · film · auto turn, folded on a phone) and the computer's key help
+    if (what === 'more' || what === 'keys') { this.tourbar.classList.toggle(`tb-${what}`); clearTimeout(this._keysT); return; }
     if (what !== 'photo') this.release();
     if (what === 'auto') this.auto = !this.auto;
     else if (what === 'season' || what === 'film') this.onAction(what);
@@ -226,6 +228,11 @@ export class BirdsEye {
     }
     this.layer.hidden = false;
     this.tourbar.hidden = false;
+    // the key help shown for the first seconds, then folded under its 「조작법」 button
+    this.tourbar.classList.remove('tb-more');
+    this.tourbar.classList.add('tb-keys');
+    clearTimeout(this._keysT);
+    this._keysT = setTimeout(() => this.tourbar.classList.remove('tb-keys'), 8000);
     document.body.classList.add('birds');
     this.select(null);
     this.labels();
