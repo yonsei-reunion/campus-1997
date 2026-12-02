@@ -127,6 +127,14 @@ def house(mb, b, rnd):
     q = [P(-L / 2, -W / 2), P(L / 2, -W / 2), P(L / 2, W / 2), P(-L / 2, W / 2)]        # counter-clockwise
     z = base
     yro = wk >= YRO_WALL                           # (연세로's rows: their own atlas, the same draws)
+    if yro and len(b) > 12:
+        # (연세로11길's and 명물길's houses: the floor is the walk before the front, tools/sinchon_rotary.py _front_base;
+        # where the ground falls away behind it, a concrete plinth under the walls down to the lowest corner)
+        foot = min(ground(*p) for p in q) - 0.3
+        if foot < base - 0.02:
+            for i in range(4):
+                a_, b_ = q[i], q[(i + 1) % 4]
+                flat(mb, [(a_[0], a_[1], foot), (b_[0], b_[1], foot), (b_[0], b_[1], base), (a_[0], a_[1], base)], Y_PLAIN, 7, 8, YRO_ATLAS)
     for f in range(lv):
         z1 = base + 0.3 + sh * (f + 1)
         if yro:

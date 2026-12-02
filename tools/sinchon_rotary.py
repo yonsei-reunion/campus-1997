@@ -934,6 +934,23 @@ def _storey(b):
     return b[12] if len(b) > 12 else 3.0
 
 
+def _front_base(b, ground):
+    """b[5] of a house drawn with a front of its own (연세로's rows, 연세로11길 · 13길, 명물길's houses: L runs away from
+    the front): the ground before the front's middle, 0.6 m out, less 0.3; the lowest corner's where that is higher.
+    Until 2026-12-03 it was the lowest corner's for all, and a deep house on ground falling away from its street had its
+    doors, shutters and shop fronts that much under the walk.  The walls go down to the lowest corner all the same
+    (blender/yrofront.py house(), blender/lane13.py, blender/town.py house(): the foot from the ground there)"""
+    cx, cy, L, W, ang = b[:5]
+    lo = min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4])
+    fz = ground(cx - math.cos(ang) * (L / 2 + 0.6), cy - math.sin(ang) * (L / 2 + 0.6))
+    return round(max(lo, fz) - 0.3, 2)
+
+
+def _low_foot(b, ground):
+    """block b's lowest corner's ground less 0.3 (what b[5] is for the town's other houses)"""
+    return round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+
+
 def layout(geo, town, extras, ground, taken_z):
     """What campus.json gains (into gate_town's town dict and its extras, in place):
     - the shop rows along 연세로 from y -640 to the junction and the junction's corner blocks, the town south of the
@@ -2420,7 +2437,7 @@ def yro_rows(geo, blocks, ground):
         ang = math.atan2(-n[1] * side, -n[0] * side)
         b = [round(float(c[0]), 2), round(float(c[1]), 2), round(dep, 2), round(wdt - 0.15, 2), round(ang, 4), 0.0, int(lv),
              YRO_WALL + int(wall), (3 if rnd.random() < 0.6 else 2) if draw else 3, 0, 2, int(rnd.random() < 0.7) if draw else 0]
-        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        b[5] = _front_base(b, ground)
         return b
 
     fronts, named = {1: [], -1: []}, []
@@ -2463,7 +2480,7 @@ def yro_rows(geo, blocks, ground):
     c_ = p_ - n_ * (face((s_n + s_s) / 2, 1) + back + dep / 2)
     dk_b = [round(float(c_[0]), 2), round(float(c_[1]), 2), round(dep, 2), round(s_n - s_s - 0.15, 2),
             round(math.atan2(-n_[1], -n_[0]), 4), 0.0, int(lv), YRO_WALL + int(wall), 2, 0, 2, 1]
-    dk_b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(dk_b).exterior.coords)[:4]) - 0.3, 2)
+    dk_b[5] = _front_base(dk_b, ground)
     named.append((dk_b, shops))
     rp = unary_union([_box(b).buffer(-0.2) for b in rows] + [Polygon(yro97.LOT).buffer(1.0)])
     shapely.prepare(rp)
@@ -2560,7 +2577,7 @@ def lane97(blocks, ground):
         b = [round(cx, 2), round(cy, 2), round(L, 2), round(W, 2), round(ang, 4), 0.0, int(lv), YRO_WALL + int(wall), 3,
              int(roof == 2), int(bool(shop)), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1, 3 if shop == 3 else 1]
         # (the 16th field: its ground floor blender/town.py _lane_front's; shop 3: shop fronts on every face, a corner)
-        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        b[5] = _front_base(b, ground)
         out.append(b)
         u = np.array([math.cos(ang), math.sin(ang)])
         t = np.array([-u[1], u[0]])
@@ -2639,7 +2656,7 @@ def more97(blocks, ground):
              int(bool(style)), int(roof == 1 and lv >= 3), sh, int(roof != 1), 1]
         if style:                                             # (the 16th field: its ground floor _lane_front's)
             b.append(int(style))
-        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        b[5] = _front_base(b, ground)
         if sh >= 10.0:                                        # (the roof's top over the sea: metres a storey to reach it)
             sh = b[12] = round((datum.up(cx, cy, sh) - b[5] - 0.3) / lv, 3)
         out.append(b)
@@ -2686,7 +2703,7 @@ def more97(blocks, ground):
     t = np.array([-u[1], u[0]])
     o = [np.array([cx, cy]) + u * a_ * L / 2 + t * b_ * W / 2 for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     floor = ab[5] + 0.3
-    site = dict(kind='annex97', name='그레이스백화점 별관', base=round(floor, 2), top=round(floor + ab[6] * ab[12], 2), foot=ab[5],
+    site = dict(kind='annex97', name='그레이스백화점 별관', base=round(floor, 2), top=round(floor + ab[6] * ab[12], 2), foot=min(ab[5], _low_foot(ab, ground)),
                 outline=R2([(float(p[0]), float(p[1])) for p in o]), blue=list(an['blue']), head=list(an['head']),
                 letters=[yro97.VS_MORE[an['letters'][0]]] + list(an['letters'][1:]),
                 lattice=dict(o=R2(an['lattice']['o']), h=an['lattice']['h'], bays=list(an['lattice']['bays'])))
@@ -2708,7 +2725,7 @@ def lane13(blocks, ground):
         lv, sp = int(h['lv']), h['spec']
         top = sp.get('top', sp.get('eave', 2.5) + sp.get('rise', 1.0))
         b = [cx, cy, L, W, ang, 0.0, lv, YRO_WALL + 3, 3, 0, 0, 0, round(top / lv, 3), 1, 1, 0]
-        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        b[5] = _front_base(b, ground)
         out.append(b)
     all_ = unary_union([_box(b) for b in out])
     shapely.prepare(all_)
@@ -2757,7 +2774,7 @@ def champ97(blocks, ground):
         # (the front on the north, along 연세로11길: L runs south, away from the lane, as yro_rows' rows from 연세로)
         b = [round((x0 + x1) / 2, 2), round((y0 + y1) / 2, 2), round(y1 - y0, 2), round(x1 - x0, 2),
              round(-math.pi / 2, 4), 0.0, int(lv), YRO_WALL + int(wall), 3, 0, int(shop), 0, sh, 1]      # (1: a bare roof, no stair head)
-        b[5] = round(min(ground(x_, y_) for x_, y_ in list(_box(b).exterior.coords)[:4]) - 0.3, 2)
+        b[5] = _front_base(b, ground)
         out.append(b)
         named.append((b, shops))
     blocks += rest + out
@@ -2773,7 +2790,7 @@ def champ97(blocks, ground):
                            round(w, 2), h, yro97.CELL[name]])
     x0, x1, y0, y1 = ch['house'][:4]
     site = dict(kind='champ97', name='챔프2 오락실', base=round(floor, 2), top=round(floor + hb[6] * hb[12], 2),
-                foot=hb[5], outline=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ledge=list(ch['ledge']),
+                foot=min(hb[5], _low_foot(hb, ground)), outline=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ledge=list(ch['ledge']),
                 door=list(ch['door']), board=list(ch['board']), cells=list(yro97.MEMO_CELLS))
     print('챔프2 오락실: %d box(es) gone, %d trimmed back' % (n_gone, len(rest)))
     return boards, site

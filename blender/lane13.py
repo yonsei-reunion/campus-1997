@@ -48,7 +48,7 @@ def ground(mb, F, g, wall, sp):
       'shutter'  rolled shutters down, the row's red, blue and yellow stripes across them
       'gate'     a dark steel gate between brick piers under a lintel (a house's own way in)
       'wall'     the wall, a small window in it if wide enough"""
-    Y.rect(mb, F, 0.0, F.L, -0.9, 0.0, 'concrete')            # (the plinth down to the block's foot)
+    Y.rect(mb, F, 0.0, F.L, sp.get('_foot', -0.9), 0.0, 'concrete')        # (the plinth down to the house's foot)
     for seg in sp['segs']:
         s0, s1, kind = seg[:3]
         if kind == 'onul':
@@ -136,14 +136,15 @@ def cottage(mb, b, sp):
     c, s = math.cos(ang), math.sin(ang)
     Pb = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
     q = [Pb(-L / 2, -W / 2), Pb(L / 2, -W / 2), Pb(L / 2, W / 2), Pb(-L / 2, W / 2)]
-    zw = base + 0.3
+    zw = base + 0.3                                           # (the alley before the front: as blender/yrofront.py house())
+    foot = min(-0.9, min(land(*p) for p in q) - 0.6 - zw)
     eave, rise = sp.get('eave', 2.5), sp.get('rise', 1.0)
     wall = sp['wall']
     rnd = random.Random(int(round(cx * 100)) * 100003 + int(round(cy * 100)) * 7)
     F = Y.Face(q[3], q[0], zw)
     sp = dict(sp, glass=sp.get('glass', 'glass'), frame=sp.get('frame', 'frame_dark'))
     # the front: a door and a window or two, by the house's own draw
-    Y.rect(mb, F, 0.0, F.L, -0.9, 0.0, 'concrete')
+    Y.rect(mb, F, 0.0, F.L, foot, 0.0, 'concrete')
     n = max(2, round(F.L / 3.0))
     door = rnd.randrange(n)
     wins = []
@@ -172,7 +173,7 @@ def cottage(mb, b, sp):
     Y.rect(mb, F, s_, F.L, 0.0, eave, wall)
     for i in (0, 1, 2):                                       # the sides (gables) and the back
         G = Y.Face(q[i], q[i + 1], zw)
-        Y.rect(mb, G, 0.0, G.L, -0.9, eave, wall)
+        Y.rect(mb, G, 0.0, G.L, foot, eave, wall)
         if i != 1:
             mb.face([G.P(0, eave), G.P(G.L, eave), G.P(G.L / 2, eave + rise)], wall)
     # the roof: two slopes from the ridge along the front, the eaves standing out

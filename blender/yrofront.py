@@ -20,7 +20,7 @@ import sys
 
 from mathutils import Vector
 
-from common import MeshBuilder, ROOT
+from common import MeshBuilder, ROOT, ground as land
 import windows
 
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -230,9 +230,9 @@ def storey(mb, F, sa, sb, z0, z1, pat, sp, aircon=None, rnd=None):
                 aircon(mb, F.xy(w1 - 0.55), (F.n.x, F.n.y), F.zw + zs - 0.78, rnd)
 
 
-def bays(mb, F, sa, sb, wall, role, seed, plinth=0.3):
+def bays(mb, F, sa, sb, wall, role, seed, foot=-0.9):
     """the ground floor's shop bays over [sa, sb] (lane97.png's, as blender/town.py _lane_front lays them: the same
-    bays for the same seed), the plinth under them down to the block's foot"""
+    bays for the same seed), the plinth under them down to the house's foot (foot: z under the walk)"""
     span = sb - sa
     if span < 0.3:
         return
@@ -248,7 +248,7 @@ def bays(mb, F, sa, sb, wall, role, seed, plinth=0.3):
         bs = [(1, 3) if rr.random() < 0.45 else (3, 3) for _ in range(n)]
     else:
         bs = [(3, 3)] * n
-    rect(mb, F, sa, sb, -plinth - 0.6, 0.0, 'concrete')
+    rect(mb, F, sa, sb, foot, 0.0, 'concrete')
     for k, (mk, kind) in enumerate(bs):
         u0, u1 = kind / 4 + 0.002, (kind + 1) / 4 - 0.002
         v1 = 1 - (1024 + mk * 224 + 1) / 2048
@@ -318,10 +318,13 @@ def house(mb, b, sp, aircon=None):
     c, s = math.cos(ang), math.sin(ang)
     Pb = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
     q = [Pb(-L / 2, -W / 2), Pb(L / 2, -W / 2), Pb(L / 2, W / 2), Pb(-L / 2, W / 2)]        # counter-clockwise
-    zw = base + 0.3
+    zw = base + 0.3                                           # (the walk before the front: tools/sinchon_rotary.py _front_base)
+    # (the walls' foot under it: 0.6 m under the lowest corner's ground, where a house deeper than its street's ground
+    # is high falls away behind it)
+    foot = min(-0.9, min(land(*p) for p in q) - 0.6 - zw)
     top = sp['top']
     lev = levels(sp, lv, top)
-    sp = dict(sp, _lev=lev)
+    sp = dict(sp, _lev=lev, _foot=foot)
     zr = lev[-1]                                              # (the roof's slab)
     wall = sp['wall']
     rnd = random.Random(int(round(cx * 100)) * 100003 + int(round(cy * 100)) * 7)
@@ -377,11 +380,11 @@ def house(mb, b, sp, aircon=None):
     if sp.get('ground'):                                      # (a ground floor of its own: blender/lane13.py)
         sp['ground'](mb, F, g, wall, sp)
     elif lv > 1:
-        bays(mb, F, 0.0, F.L, wall, 'front', seed(3))
+        bays(mb, F, 0.0, F.L, wall, 'front', seed(3), foot)
         rect(mb, F, 0.0, F.L, SHOP_H, g, sp.get('fascia', wall))
         box(mb, F, 0.0, F.L, g - 0.1, g + 0.06, 0.0, 0.07, sp.get('trim', TRIM))        # (the first slab's edge)
     else:                                                     # (a low shop: its bays under a tall board wall)
-        bays(mb, F, 0.0, F.L, wall, 'front', seed(3))
+        bays(mb, F, 0.0, F.L, wall, 'front', seed(3), foot)
         rect(mb, F, 0.0, F.L, SHOP_H, top, sp.get('fascia', wall))
     # ---- the storeys over it
     back_n = sp.get('setback', (0, 0.0))[0]                   # (the top storeys set back)
@@ -501,14 +504,14 @@ def house(mb, b, sp, aircon=None):
     for i in (0, 1, 2):
         G = Face(q[i], q[i + 1], zw)
         if i == 1:                                            # the back
-            rect(mb, G, 0, G.L, -0.9, g, wall)
+            rect(mb, G, 0, G.L, foot, g, wall)
             for f in range(2, lv + 1):
                 storey(mb, G, 0, G.L, lev[f - 1], lev[f], ('punch', max(1, round(G.L / 3.6)), 1.3, 1.2), sp)
             rect(mb, G, 0, G.L, zr, top, wall)
             continue
         north = (q[i][1] + q[i + 1][1]) / 2 > cy
         if openv[0 if north else 1]:
-            bays(mb, G, 0.0, G.L, wall, 'side', seed(i))
+            bays(mb, G, 0.0, G.L, wall, 'side', seed(i), foot)
             rect(mb, G, 0, G.L, SHOP_H, g, wall)
             for f in range(2, lv + 1):
                 # (the set-back storeys' side walls stand on to the front: the wings of the terrace)
@@ -517,7 +520,7 @@ def house(mb, b, sp, aircon=None):
                 rect(mb, G, G.L - 0.8, G.L, lev[f - 1], lev[f], wall)
             rect(mb, G, 0, G.L, zr, top, wall)
         else:
-            rect(mb, G, 0, G.L, -0.9, top, wall)
+            rect(mb, G, 0, G.L, foot, top, wall)
     wall = wall_front
     # ---- the roof inside the parapet: the coping, the stair head, the tank
     ins = 0.2
