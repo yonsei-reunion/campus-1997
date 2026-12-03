@@ -2217,7 +2217,7 @@ LIP_SIDE = (0.012, 0.046)
 # comes forward (`chin`) and is a little broader (`square`), and the skin behind it under the jaw is lifted
 # (`under`).  A face's own `gonial` and `chin_out` scale `wide` and `chin`, its `chin_wide` is added to `square`.
 JAW = {'umc': dict(rise=0.024, back=0.004, ramus=72, wide=0.085, chin=0.005, square=0.10, under=0.005),
-       'women': dict(rise=0.022, back=0.004, ramus=72, wide=0.06, chin=0.0095, square=0.0, under=0.004)}
+       'women': dict(rise=0.028, back=0.004, ramus=72, wide=0.06, chin=0.0060, square=0.0, under=0.004)}
 # The cheekbones (reference/고증 4.9.10).  The packs' head is a doll's: widest at the temples, and from there the
 # face narrows evenly down to the jaw, in faces 17 mm across.  Turned half way to the side, the far cheek's outline was
 # one straight line from the brow to the jaw.  On a grown face the outline comes in beside the eye (the temple, over

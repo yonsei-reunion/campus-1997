@@ -53,7 +53,7 @@ FACE = {
                 lip=.0054, chin=.87, chin0=.74, cheek=1.18),
     'women': dict(eye=(.0174, .0048), lid=dict(mono=.0074, inner=.0085, double=.0096), iris=.0068, gap=.0376, slant=.09,
                   brow=(.0242, .0056, .0028, .0040), mouth=(.0195, .0015), mouth_dz=-.0793, nose_dz=-.0595, lash=.0036,
-                  lip=.0052, chin=1.05, chin0=.78, cheek=1.16),
+                  lip=.0052, chin=1.01, chin0=.78, cheek=1.16),
 }
 # what the lines do to the skin's (linear) light
 INK = (.030, .022, .022)           # the upper lid and the pupil
