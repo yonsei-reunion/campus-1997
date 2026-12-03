@@ -202,7 +202,8 @@ export class UI {
 
   // ---------------------------------------------------------------- big map
   // The sheet fills its box (square on a computer; on a phone the whole screen below the head, upright like the
-  // campus). Wheel, two fingers or the + − keys zoom it (1 – 4 times), a drag moves it, a press (not a drag) on a
+  // campus). A box much wider than tall (a phone held sideways) opens at twice the size on where the walker stands,
+  // since the whole campus fitted to its height would leave a small strip in the middle. Wheel, two fingers or the + − keys zoom it (1 – 4 times), a drag moves it, a press (not a drag) on a
   // place goes there. Names keep their size on the screen, so zooming in makes room for the ones that had none.
   _bindMap() {
     const cv = $('#bigmap');
@@ -265,15 +266,27 @@ export class UI {
       const f = { Equal: 1.4, NumpadAdd: 1.4, Minus: 1 / 1.4, NumpadSubtract: 1 / 1.4 }[e.code];
       if (f) { e.preventDefault(); this._zoomAt(cv.width / 2, cv.height / 2, f); }
     });
-    addEventListener('resize', () => { if (this.mapOpen) { this._sizeBig(); this._drawBig(...(this._bigAt || [])); } });
+    addEventListener('resize', () => { if (this.mapOpen) { this._sizeBig(...(this._bigAt || [])); this._drawBig(...(this._bigAt || [])); } });
   }
-  // the canvas's pixels to its box on the screen (up to 2 per CSS pixel), and the zoom back to the whole sheet
-  _sizeBig() {
+  // the canvas's pixels to its box on the screen (up to 2 per CSS pixel), and the zoom back to the whole sheet, or
+  // in a wide box to twice that on (px, py)
+  _sizeBig(px, py) {
     const cv = $('#bigmap'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     const w = Math.max(200, Math.round(r.width * dpr)), h = Math.max(200, Math.round(r.height * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     this._bigF = dpr * 0.85;               // (canvas pixels per CSS pixel of writing: the names ~13 px on any screen)
     this._bigZ = { z: 1, px: 0, py: 0 };
+    if (w < 1.6 * h) return;
+    const z = 2, { s0, ox0, oy0 } = this._bigFit(w, h);
+    const [a, b] = px === undefined ? this.toMap(30, 40) : this.toMap(px, py);
+    Object.assign(this._bigZ, { z, px: w / 2 - (ox0 + a * s0) * z, py: h / 2 - (oy0 + b * s0) * z });
+    this._panBy(0, 0);                     // (kept inside the zoomed sheet)
+  }
+  // the core campus fitted to a W x H box: canvas pixels per sheet pixel, and the sheet's corner
+  _bigFit(W, H) {
+    const [u0, v0] = this.toMap(-360, 560), [u1, v1] = this.toMap(420, -480);
+    const s0 = Math.min(W / (u1 - u0), H / (v1 - v0));
+    return { s0, ox0: -u0 * s0 + (W - (u1 - u0) * s0) / 2, oy0: -v0 * s0 + (H - (v1 - v0) * s0) / 2 };
   }
   _zoomAt(mx, my, f) {
     const Z = this._bigZ, cv = $('#bigmap');
@@ -296,7 +309,7 @@ export class UI {
     if (show === undefined) show = el.hidden;
     el.hidden = !show;
     if (show) this._north?.();
-    if (show) { this._sizeBig(); this._drawBig(px, py); }
+    if (show) { this._sizeBig(px, py); this._drawBig(px, py); }
     else this.opts.onClose();
     return show;
   }
@@ -305,9 +318,7 @@ export class UI {
     const W = cv.width, H = cv.height, f = this._bigF || 1, Z = this._bigZ || { z: 1, px: 0, py: 0 };
     this._bigAt = [px, py];
     // view: the core campus, fitted to the box, then zoomed and moved
-    const [u0, v0] = this.toMap(-360, 560), [u1, v1] = this.toMap(420, -480);
-    const s0 = Math.min(W / (u1 - u0), H / (v1 - v0));
-    const ox0 = -u0 * s0 + (W - (u1 - u0) * s0) / 2, oy0 = -v0 * s0 + (H - (v1 - v0) * s0) / 2;
+    const { s0, ox0, oy0 } = this._bigFit(W, H);
     const s = s0 * Z.z, ox = Z.px + ox0 * Z.z, oy = Z.py + oy0 * Z.z;
     this._bigView = { ox, oy, s };
     x.fillStyle = '#b5cf9a'; x.fillRect(0, 0, W, H);
