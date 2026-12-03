@@ -396,16 +396,23 @@ class Line:
 # -250), u along 43 deg, v to its left); v here is the kerb's line, 0.1 m north of the band's middle.  Before 의과대학
 # 신관 (u -82.6 .. -1.9) the kerb runs on straight (-130.0 under the street trees, the frames' readings 27/18 · 1996
 # 27/17 · 27/18 within 0.5 m): the game's within 0.2 m from u -60 to -20, its bend towards the junction west of the hall
-# 0.4 - 5 m north of it.  Eased in over KN97_IN, where the 1997 kerb too turns north into the junction (its islands
-# and the eastbound way's split are not in the game: 4.8).  The south kerb stays (1997: 0.5 -
+# 0.4 - 5 m north of it (the 1997 kerb turns north into the junction there: its islands and the eastbound way's split
+# are not in the game, 4.8).  The south kerb stays (1997: 0.5 -
 # 2.4 m north of the game's); the section between the two kerbs is drawn in to the new width (sec_off): the ten lanes
 # 2.2 - 2.6 m (the scans have seven or eight of 3.0 - 3.4 m), the middle strip and the gutters with them.  What the
 # town's streams decide by the road's edge (bound, zone, the campus's things cleared off the road) stays on the old one
 KN97_O, KN97_ANG = (150.0, -250.0), 43.0
-KN97_UV = [(-95.0, -129.95), (-60.0, -129.95), (-35.0, -129.9), (-30.0, -129.85), (-15.0, -129.5), (-5.0, -129.45), (5.0, -129.3), (15.0, -129.1),
+# West of 의과대학 신관, from the crossing before the gate (reference/고증/4.8.6 「연석」; the same scans, each reading on the
+# road's height, five to eight frames of 1997 and the 1996 winter fitted within 0.07 - 0.24 m): the 1997 kerb 1.7 - 4.5 m
+# south of the game's (ten lanes of HW) all the way, turning north into the junction west of the hall (u -105) and on to
+# the line before it; the game's eased in over KN97_IN west of the crossing's east side (no kerb is drawn in the mouth)
+KN97_UV = [(-290.0, 35.1), (-274.6, 20.84), (-259.7, 7.52), (-244.6, -5.66), (-229.6, -18.96), (-214.5, -32.10),
+           (-199.7, -45.54), (-184.6, -58.68), (-169.6, -71.97), (-154.8, -85.31), (-139.7, -98.42), (-123.9, -110.84),
+           (-105.2, -119.99), (-86.4, -127.01), (-60.0, -129.95), (-35.0, -129.9), (-30.0, -129.85), (-15.0, -129.5),
+           (-5.0, -129.45), (5.0, -129.3), (15.0, -129.1),
            (25.0, -128.95), (35.0, -128.7), (45.0, -128.45), (55.0, -128.05), (65.0, -127.65), (70.0, -127.35),
            (80.0, -127.0), (85.0, -126.95), (100.0, -126.85), (160.0, -126.85)]
-KN97_IN = (-85.0, -75.0)
+KN97_IN = (-290.0, -276.0)
 KN97_WALK = 3.6            # (the sidewalk behind that kerb, at the road's level: 3.3 m before the east car park's bank)
 
 

@@ -20,6 +20,7 @@ import shapely.validation
 from PIL import Image, ImageDraw
 import gate_town
 import ssr97
+import sswalk97
 import sinchon_rotary
 import muak
 import north97
@@ -11506,6 +11507,13 @@ for g_ in med97.strip_paint():
     for k_, v_ in (('clear', 255), ('asphalt', 0), ('pavers', 0)):
         ImageDraw.Draw(_tl[k_]).polygon([to_px(x_, y_) for x_, y_ in g_.exterior.coords], fill=v_)
         SPLAT_OPS.append(('poly', '_t' + k_[0], list(g_.exterior.coords), v_))
+# (성산로 북쪽 보도, sswalk97.back_paint: behind the 1997 sidewalk's back edge the hedge strips and banks, not the town's
+# paving laid out to its old kerb's line)
+SSWALK_KERB = sswalk97.kerb_line(TOWN_PLAN['road'], gate_town.HW, ssr97)
+for g_ in sswalk97.back_paint(SSWALK_KERB, sswalk97.kerb_line(TOWN_PLAN['road'], gate_town.HW, ssr97, old=True)):
+    for k_, v_ in (('clear', 255), ('asphalt', 0), ('pavers', 0)):
+        ImageDraw.Draw(_tl[k_]).polygon([to_px(x_, y_) for x_, y_ in g_.exterior.coords], fill=v_)
+        SPLAT_OPS.append(('poly', '_t' + k_[0], list(g_.exterior.coords), v_))
 
 
 def town_splat(S, c, a, p, d):
@@ -13497,6 +13505,40 @@ for _lp in LIBBEDS97['plates']:
     out['med_west']['plates'].append(dict(name=_lp['name'], poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in _lp['poly']], holes=[],
                                           us=_pus, vs=_pvs, z=[[round(float(_lp['hfun'](*medwest97.xy(u_, v_))), 3) for u_ in _pus] for v_ in _pvs]))
 print('중앙도서관 앞마당 돋운 화단:', LIBBEDS97['info'], 'triangles %d, quads %d' % (len(LIBBEDS97['top']['f']), len(LIBBEDS97['quads'])))
+# 성산로 북쪽 보도 (tools/sswalk97.py, reference/고증/4.8.6): the sidewalk behind the north kerb level at the road's height,
+# the bank behind it eased back; a deck over the cells it touches, the nodes inside them down under it.  Not over the
+# cells of the decks laid before it (their shared edges read the ground as it was) nor at the halls' feet.  After
+# everything that read the ground (the planting, the paint, the kerbs); with 의료원 서쪽's surfaces (terrain_drape, walked)
+
+
+def _decks_in(o_):
+    if isinstance(o_, dict):
+        if 'v' in o_ and 'f' in o_ and o_['v'] and isinstance(o_['v'][0], list) and len(o_['v'][0]) == 3:
+            yield o_['v']
+        for w_ in o_.values():
+            yield from _decks_in(w_)
+    elif isinstance(o_, list) and o_ and isinstance(o_[0], dict):
+        for w_ in o_:
+            yield from _decks_in(w_)
+
+
+_sw_prot = np.zeros(X.shape, bool)
+_sw_strip = {(x_, y_) for x_, y_, _ in MED_STRIP_DECK['v']}    # (not med97's: north of its wall's face; the runs end in it)
+for _vs in _decks_in(out):
+    for x_, y_, _ in _vs:
+        if (x_, y_) in _sw_strip:
+            continue
+        i_, j_ = int(math.floor((x_ + NEAR_HALF) / NEAR_STEP)), int(math.floor((y_ + NEAR_HALF) / NEAR_STEP))
+        if 0 <= j_ < X.shape[0] - 1 and 0 <= i_ < X.shape[1] - 1:
+            _sw_prot[j_:j_ + 2, i_:i_ + 2] = True
+SSWALK = sswalk97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, SSWALK_KERB, sample, _sw_prot, near_buildings(1.0),
+                        [Polygon(b_['footprint']) for b_ in out['buildings']])
+_sw_d = dwb_deck(SSWALK['cells'], SSWALK['poly'], SSWALK['h'])
+_sw_n0 = len(out['med_west']['top']['v'])
+out['med_west']['top']['v'] += _sw_d['v']
+out['med_west']['top']['f'] += [[i_ + _sw_n0 for i_ in f_] for f_ in _sw_d['f']]
+print('성산로 북쪽 보도:', SSWALK['info'], 'deck %d triangles; the ground over it by at most %.3f m' % (
+    len(_sw_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _sw_d['v'])))
 # (독수리상 안쪽, EAGLE97 above: the azaleas of the round beds as first laid out, r 9.5, go; the beds of 1997 are planted
 # on the same 1.1 m staggered grid with their own draws, clear of the trunks and of the groups' wedges on the diagonals)
 _n_old = len(out['shrubs'])
