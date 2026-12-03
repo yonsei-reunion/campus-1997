@@ -43,6 +43,7 @@ import * as nav from './nav.js';
 import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
 import { GAME_LIST, GAME_SEASON } from './games.js';
 import { ago } from './dolt.js';
+import { myRecords } from './myrecords.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
@@ -1187,6 +1188,7 @@ async function main() {
     heroTo(false);
     $('#intro').hidden = false;
     shootBest();
+    menuGameRecords();
     forest.update(camera.position, true);
   };
   $('#resume').addEventListener('click', resume);
@@ -1310,26 +1312,22 @@ async function main() {
     b.innerHTML = `<b>${icon} ${name}</b><small>${b.title}</small><em class="rec"></em>`;
     b.removeAttribute('title');
   }
+  // (the title card's buttons too: the record in a line under the name, none while there is none)
+  for (const [key] of GAME_LIST) {
+    const b = key !== 'shoot' && $(`#${key}-start`);
+    if (b) b.append(Object.assign(document.createElement('small'), { className: 'rec' }));
+  }
+  // the records in a line (src/myrecords.js: the course · timetable · song named where each has its own)
   const menuGameRecords = () => {
-    const read = (k) => { try { return JSON.parse(safeGet(k) || 'null'); } catch { return null; } };
-    const flat = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v).flat() : []).filter((r) => r && typeof r === 'object');
-    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    const most = (list, f) => list.reduce((m, r) => (Number.isFinite(+r[f]) ? Math.max(m, +r[f]) : m), -Infinity);
-    const least = (list, f) => list.reduce((m, r) => (Number.isFinite(+r[f]) ? Math.min(m, +r[f]) : m), Infinity);
-    const text = {
-      shoot: () => $('#shoot-best').textContent,
-      run: () => { const n = flat(read('y97-run-records')).length; return n ? `완주 ${n}번` : ''; },
-      photo: () => { const b = most(flat(read('y97-photo-records')), 'score'); return b > -Infinity ? `내 최고 ${b}점` : ''; },
-      pager: () => { const b = most(flat(read('y97-pager-records')), 'score'); return b > 0 ? `내 최고 ${b}점` : ''; },
-      cheer: () => { const b = most(flat(read('y97-cheer-records')), 'score'); return b > -Infinity ? `내 최고 ${b}점` : ''; },
-      class: () => { const n = flat(read('y97-class-records')).length; return n ? `도착 ${n}번` : ''; },
-      bday: () => { const b = least(flat(read('y97-bday-records')), 'time'); return b < Infinity ? `내 최고 ${mmss(b)}` : ''; },
-    };
-    for (const [key, f] of Object.entries(text)) {
+    const text = { shoot: $('#shoot-best').textContent, ...myRecords() };
+    for (const [key, t] of Object.entries(text)) {
       const em = $(`#${key}-go .rec`);
-      if (em) em.textContent = f() || '아직 기록 없음';
+      if (em) em.textContent = t || '아직 기록 없음';
+      const s = $(`#${key}-start .rec`);
+      if (s) s.textContent = t;
     }
   };
+  menuGameRecords();
   // (the whole ranking of every mini game: ranks.html in a new tab, the title card's and the menu's links)
   // 캠퍼스 달리기 (src/race.js): a course picked from the title card or the settings card, a run through its gates
   let race = null, raceLoad = null;
