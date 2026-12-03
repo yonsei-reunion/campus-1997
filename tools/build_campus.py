@@ -13209,6 +13209,17 @@ if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, 
 out['colliders'] += walkguard97.colliders()
 out['colliders'] += kli97.guards()           # (한국어학당: the wall on to the yard's end, the rear flight's walls)
 out['colliders'] += alumni97.guards()        # (동문회관: the walls behind the block, before the hall behind, along the east ramp)
+# 동문회관's memory spot: on the drive before the porch's flight, on its axis (alumni97 TOWER, the drive's middle), its
+# ground reaching the sidewalk below the break in the planted strip (appended here, after everything that reads the
+# list's places).  The photo: the school's site of 1997 (reference/학교홈페이지/dong1.jpg, 고증 1.1.2 자료 R)
+LANDMARKS.append(dict(
+    id='alumni', name='동문회관', pos=[round(c_, 1) for c_ in alumni97.XY((alumni97.TOWER['u0'] + alumni97.TOWER['u1']) / 2, -11.5)],
+    r=12, photo=['photos/alumni_1997.jpg'],
+    title='동문회관', year='1993',
+    credit='사진: 연세대학교 홈페이지 「캠퍼스 구경」 (1997년)',
+    text='1993년 5월, 캠퍼스 남동쪽 끝 성산로 가에 지은 동문회관. 흰 타일 벽에 붉은 기와 맞배지붕을 얹고 지붕창을 줄지어 냈다. '
+         '가운데 계단탑의 높은 아치 유리 아래가 현관이고, 성산로 보도에서 화단 사이 길로 오르면 그 앞 찻길에 닿는다. '
+         '연회장과 회의실이 있어 동문들의 모임과 행사가 열리던 곳.'))
 # 북문의 두 틀 (tools/muak.py GATE_FRAMES): drawn by blender/landmarks.py north_gate_frame as ㄇ frames (style 'lm:'); the
 # colour draws the plain white halls made in their places are made by ghosts there, so the halls after them keep their looks
 for i_, b_ in enumerate(out['buildings']):
