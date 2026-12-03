@@ -2082,6 +2082,73 @@ def skirt_sit(arm, parts, s):
         bm.free()
 
 
+# ---------- a skirt that walks ----------
+# Each half of the skirt all its own thigh's is a pair of shorts: walking, a half goes forward and back with its
+# leg, the cloth lies round each thigh, and between the two the hem opens to the dark inside.  A straight skirt is one
+# tube round both legs: the leg that is forward pushes its front out, the leg that is behind its back, and the cloth
+# is drawn straight from one to the other.  No blend of the two thighs does that (the front must follow whichever
+# is further forward, or a thigh comes through it), so the skirt gets four bones of its own, each where a thigh
+# bone is and as it lies: Skirt.FL and Skirt.BL at the left thigh, Skirt.FR and Skirt.BR at the right.  The game
+# sets them every frame (web/src/characters.js skirtTube; no clip moves them): each as its thigh, and turned on
+# about the line through the hip joints, an F bone forward to where the thigh that is further forward is, a B bone
+# back to where the one further back is.  Under the leg that leads, the front is that thigh's own (nothing comes
+# through it), and its back stays behind with the other leg; and the other way round.
+# Of a point's share of the thighs: its side's F bone's in front, its B bone's behind (`turn`: over that share of
+# the depth, from the front, the one eases into the other: the side seams, the dark face inside the hem); and within
+# `mid` of the middle (of the half width there) the two sides' bones share it, half and half on the middle line, so
+# the cloth is one piece across the front and the back.  What skirt_sit gave to the hips stays theirs.
+SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30)
+SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR'}
+
+
+def skirt_tube(arm, ob):
+    T = SKIRT_TUBE
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    for (_, side), name in sorted(SKIRT_BONES.items(), key=lambda kv: kv[1]):
+        leg = eb['UpperLeg.L' if side > 0 else 'UpperLeg.R']
+        b = eb.new(name)
+        b.head, b.tail, b.roll = leg.head.copy(), leg.tail.copy(), leg.roll
+        b.parent = leg.parent
+        b.use_connect = False
+        b.use_deform = True
+    bpy.ops.object.mode_set(mode='OBJECT')
+    me, mw = ob.data, ob.matrix_world
+    names = [m.name if m else '' for m in me.materials]
+    mats = {i for i, n in enumerate(names) if n in ('Skirt~new', 'SkirtIn~new')}
+    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices})
+    co = {i: mw @ me.vertices[i].co for i in vs}
+    # (the skirt's half width and its front and back by height, in 1 cm steps, each with its neighbours)
+    rows = {}
+    for c in co.values():
+        rows.setdefault(round(c.z * 100), []).append(c)
+    box = {}
+    for k in rows:
+        cs = [c for j in (k - 1, k, k + 1) for c in rows.get(j, ())]
+        box[k] = (max(abs(c.x) for c in cs), min(c.y for c in cs), max(c.y for c in cs))
+    gl, gr = ob.vertex_groups['UpperLeg.L'], ob.vertex_groups['UpperLeg.R']
+    gs = {k: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for k, n in SKIRT_BONES.items()}
+    for i, c in co.items():
+        ws = {g.group: g.weight for g in me.vertices[i].groups}
+        tot = ws.get(gl.index, 0.0) + ws.get(gr.index, 0.0)
+        if tot < 1e-6:
+            continue
+        wide, front, back = box[round(c.z * 100)]
+        f = 1 - _smooth(T['turn'][0], T['turn'][1], (c.y - front) / max(back - front, 1e-4))
+        left = 0.5 + 0.5 * math.copysign(_smooth(0.0, T['mid'], abs(c.x) / max(wide, 1e-4)), c.x)
+        for g in (gl, gr):
+            if g.index in ws:
+                g.remove([i])
+        for (fb, side), g in gs.items():
+            w = tot * (f if fb == 'F' else 1 - f) * (left if side > 0 else 1 - left)
+            if w > 1e-5:
+                g.add([i], w, 'REPLACE')
+    me.update()
+
+
 # ---------- 1997 heads: a softened face, calm features, hair grown here ----------
 # The packs' heads are the same face under clumped anime hair (a pony tail and a beard among the men), with block
 # eyes under scowling brows and no mouth.  Each person takes the pack's one head with a whole skull (men: Worker,
@@ -2189,14 +2256,27 @@ CHEEK = {'umc': dict(out=0.0042, at=0.020, up=0.014, down=0.024, a=(26, 46, 60, 
 #   - then eased `turns` times without shrinking (a step toward the neighbours' mean, `lam`, then one away from it,
 #     `mu`: what is a few faces across goes, the jaw's own round stays); all of it on the line, none of it from
 #     `ease` before the band's border.
-#   head_chin (after the sheets: the mouth's lower rim lies near the chin's corner and is eased with it)
-#   - the chin's foot is rounded: `round` steps toward the neighbours' mean alone, within `foot`[0] of the line, all
-#     of it within `foot`[1] of the middle and none from `foot`[2], nothing `foot`[3] behind where the edge sets out,
-#   - and the chin is brought forward again by as much as that drew its foremost point in.
+#   head_chin (after the sheets: the mouth's lower rim lies on the chin's front and moves with it)
+#   The women's chin was a knob: under its foremost point the front fell straight back to the underside, 15 mm back
+#   in 9 mm of height (a chamfer, its foremost point a corner), where a chin goes on down and rounds.
+#   - `ball` (a, drop, x0, x1, more, cut): seen from the side, a quarter of an oval from the chin's foremost point
+#     down to its underside: its middle `a` behind that point and `drop` under it, its foot the lowest of the
+#     underside there (`more` lower).  The skin that lies inside the oval is moved out to it, straight away from the
+#     oval's middle: all of it on the face's middle line, none `x1` to either side (from `x0`); the faces there are
+#     cut first until no edge is longer than `cut`.  The foremost point and the underside's height stay.
+#   head_throat (on the head as shape_body left it: the neck's width is its doing)
+#   From the chin's underside the skin ran down to the neck's front as a ramp 2 cm long (the neck made wider came
+#   forward under the jaw): no corner where the jaw ends and the neck begins.
+#   - `throat` (r, far, x0, x1, cut): seen from the side, the underside level back to a round of radius `r` into
+#     the neck's front (as it stands `far` under the underside); the skin before that line is moved to it, straight
+#     away from an axis `far` before the neck and under the chin, all of it within `x0` of the middle and none at
+#     `x1`; the faces there are cut first until no edge is longer than `cut` (the shade of a tight corner on faces
+#     7 mm across was a row of teeth).
+#   - `settle`: what the two moved, and its neighbours, eased so many times without shrinking (`lam`, `mu`).
 # Only the women's for now (None: the head is left as it is).
 JAWLINE = {'umc': None,
            'women': dict(over=0.024, under=0.028, back=0.028, ease=0.011, cut=0.0085, turns=12, lam=0.55, mu=-0.58,
-                         foot=(0.014, 0.024, 0.042, 0.012), round=10)}
+                         ball=(0.0115, 0.001, 0.0, 0.032, 0.0, 0.005), throat=(0.015, 0.028, 0.010, 0.052, 0.006), settle=5)}
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2759,46 +2839,186 @@ def head_jawline(ob, L, face, rig):
     bm.free()
 
 
+def _mid_ray(tree, y, z, dy, dz):
+    """How far the skin is from (y, z) toward (dy, dz) in the middle plane of the face (None: nothing that way); the
+    nearest of three rays a little off the middle: one through a vertex slips between the faces."""
+    best = None
+    for x in (0.0004, 0.0009, 0.0015):
+        hit = tree.ray_cast(Vector((x, y, z)), Vector((0, dy, dz)))
+        if hit[0] is not None and (best is None or hit[3] < best):
+            best = hit[3]
+    return best
+
+
+def _eased(vals, n=1):
+    """A list of numbers, each the mean of itself and its `n` neighbours either side (the ends repeat)."""
+    out = []
+    for i in range(len(vals)):
+        w = [vals[min(len(vals) - 1, max(0, j))] for j in range(i - n, i + n + 1)]
+        out.append(sum(w) / len(w))
+    return out
+
+
+def _redraw(P, cy, cz, degs, way, gain, x0, x1, r0, r1):
+    """The points P ({key: Vector}, moved in place) within x1 of the face's middle plane pushed straight away from
+    the axis (cy, cz), which lies across the face: by gain[k] in the direction way(degs[k]) = (dy, dz), by the two
+    nearest directions' between them; all of it within x0 of the middle; only what lies r0[k] .. r1[k] from the
+    axis.  Returns the keys of what moved."""
+    step = math.radians(abs(degs[1] - degs[0]))
+    ways = [way(d) for d in degs]
+    moved = []
+    for key, q in P.items():
+        ax = abs(q.x)
+        if ax >= x1:
+            continue
+        dy, dz = q.y - cy, q.z - cz
+        r = math.hypot(dy, dz)
+        if r < 1e-6:
+            continue
+        cs = [(dy * wy + dz * wz) / r for wy, wz in ways]
+        k = max(range(len(cs)), key=cs.__getitem__)
+        if cs[k] < math.cos(step) or not r0[k] <= r <= r1[k]:
+            continue
+        near = [j for j in (k - 1, k + 1) if 0 <= j < len(cs)]
+        j = max(near, key=cs.__getitem__)
+        t = min(1.0, math.acos(max(-1.0, min(1.0, cs[k]))) / step)
+        g = (gain[k] * (1 - t) + gain[j] * t) * (1 - _smooth(x0, x1, ax))
+        if g > 1e-6:
+            q.y += dy / r * g
+            q.z += dz / r * g
+            moved.append(key)
+    return moved
+
+
+def _settle(bm_verts, P, moved, turns, lam, mu):
+    """What moved and its neighbours eased `turns` times without shrinking (a step toward the neighbours' mean, then
+    one away from it)."""
+    live = sorted({u for v in moved for u in [v] + [e.other_vert(v) for e in v.link_edges] if u in P and not u.is_boundary},
+                  key=lambda v: v.index)
+    ring = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in P] for v in live}
+    for _ in range(turns):
+        for k in (lam, mu):
+            new = {}
+            for v in live:
+                m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
+                new[v] = P[v] + (m - P[v]) * k
+            P.update(new)
+    return live
+
+
 def head_chin(ob, L, face, rig):
-    """The chin's foot, the corner between the chin's front and its underside, a round (see JAWLINE `foot`, `round`).
-    After the mouth's sheet is let in: its lower rim lies near that corner, so the rim and the triangles that fill
-    the ring round it are eased with it."""
+    """The chin's lower front seen from the side, filled to a round (see JAWLINE `ball`).  After the mouth's sheet is
+    let in: its lower rim lies on the chin's front, and moves with it."""
     S = JAWLINE[rig]
     if not S:
         return
     import bmesh
+    from mathutils.bvhtree import BVHTree
     mw = ob.matrix_world
     inv = mw.inverted()
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    edge, line, zc, y0, yc, yg = _jaw_edge(bm, mw, L, rig)
-    reach, x0, x1, behind = S['foot']
     skull = max(head_islands(bm), key=len)
     vs = sorted({v for f in skull for v in f.verts}, key=lambda v: v.index)
     P = {v: mw @ v.co for v in vs}
-    R = {v: (1 - _smooth(0.4 * reach, reach, min(math.hypot(P[v].y - y, P[v].z - z) for y, z in line)))
-         * (1 - _smooth(x0, x1, abs(P[v].x))) * (1 - _smooth(yc, yc + behind, P[v].y)) for v in vs}
-    live = [v for v in vs if R[v] > 0 and not v.is_boundary]
-    ring = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in P] for v in live}
-    tip = [v for v in live if abs(P[v].x) < 0.008]          # (the middle of what is rounded)
-    y_was = min(P[v].y for v in tip)
-    for _ in range(S['round']):
-        new = {}
-        for v in live:
-            m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
-            new[v] = P[v] + (m - P[v]) * (S['lam'] * R[v])
-        P.update(new)
-    # (rounding draws the chin in: it is brought forward again so that its foremost point stands where it stood; the
-    # round as one piece, its front and its underside alike, dying away up to the lip's hollow, back under the jaw
-    # and to the sides as head_jaw's chin does)
-    back = min(P[v].y for v in tip) - y_was
-    for v in vs:
-        q = P[v]
-        g = (_smooth(zc - 0.030, zc - 0.012, q.z) * (1 - _smooth(zc + 0.010, zc + 0.022, q.z))
-             * (1 - _smooth(y0 + 0.020, y0 + 0.045, q.y)) * (1 - _smooth(0.016, 0.040, abs(q.x))))
-        if g > 0 or v in ring:
-            q.y -= back * g
-            v.co = inv @ q
+    at = {v: i for i, v in enumerate(vs)}
+    tree = BVHTree.FromPolygons([P[v] for v in vs], [[at[v] for v in f.verts] for f in skull])
+    zc = _chin_foot(tree, L['nose'][0].z)
+    a, drop, x0, x1, more, cut = S['ball']
+    # finer faces on the chin's front and foot
+    y_chin = tree.ray_cast(Vector((0.0007, -0.6, zc + 0.008)), Vector((0, 1, 0)))[0].y
+    edges = set()
+    for f in skull:
+        c = mw @ f.calc_center_median()
+        if abs(c.x) < 0.8 * x1 and zc - 0.006 < c.z < zc + 0.017 and c.y < y_chin + 0.028:
+            edges |= {e for e in f.edges if (P[e.verts[0]] - P[e.verts[1]]).length > cut}
+    if edges:
+        bm.normal_update()
+        bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.0, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.verts.ensure_lookup_table()
+        skull = max(head_islands(bm), key=len)
+        vs = sorted({v for f in skull for v in f.verts}, key=lambda v: v.index)
+        P = {v: mw @ v.co for v in vs}
+    # the chin's foremost point; the oval's middle `a` behind it, its foot the lowest of the underside there
+    front = [(tree.ray_cast(Vector((0.0007, -0.6, zc + 0.004 + 0.001 * i)), Vector((0, 1, 0)))[0], zc + 0.004 + 0.001 * i) for i in range(15)]
+    yp, zp = min((h.y, z) for h, z in front if h is not None)
+    cy, cz = yp + a, zp - drop
+    b = max(_mid_ray(tree, cy + 0.001 * i, cz, 0, -1) for i in range(9)) + more
+    degs = list(range(-24, 140, 4))                           # (0 forward, 90 down)
+
+    def way(d):
+        return -math.cos(math.radians(d)), -math.sin(math.radians(d))
+    now = [_mid_ray(tree, cy, cz, *way(d)) for d in degs]
+    oval = [a * b / math.hypot(b * math.cos(math.radians(d)), a * math.sin(math.radians(d))) for d in degs]
+    gain = _eased([max(0.0, o - n) * _smooth(-24, -4, d) * (1 - _smooth(112, 136, d)) if n is not None else 0.0
+                   for o, n, d in zip(oval, now, degs)])
+    moved = _redraw(P, cy, cz, degs, way, gain, x0, x1, [0.35 * n if n else 0 for n in now], [n + 0.006 if n else 0 for n in now])
+    for v in _settle(bm.verts, P, moved, S['settle'], S['lam'], S['mu']) + moved:
+        v.co = inv @ P[v]
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob['chin_front'] = (yp, zp)                               # (for head_throat)
+
+
+def head_throat(ob, rig):
+    """Under the chin, the corner between its underside and the neck's front drawn tighter (see JAWLINE `throat`);
+    on the head as shape_body left it (the neck's width is its doing)."""
+    S = JAWLINE[rig]
+    if not S or not S.get('throat'):
+        return
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    skin = [i for i, m in enumerate(ob.data.materials) if m and m.name.startswith('Skin')]
+    faces_ = [f for f in bm.faces if f.material_index in skin]
+    vs = sorted({v for f in faces_ for v in f.verts}, key=lambda v: v.index)
+    P = {v: mw @ v.co for v in vs}
+    at = {v: i for i, v in enumerate(vs)}
+    tree = BVHTree.FromPolygons([P[v] for v in vs], [[at[v] for v in f.verts] for f in faces_])
+    rf, far, x0, x1, cut = S['throat']
+    zlow = min(q.z for q in P.values())
+    yp, zp = ob['chin_front']                                 # (head_chin's: the chin's foremost point)
+    zu = zp - _mid_ray(tree, yp + 0.026, zp, 0, -1)
+    yn = yp + _mid_ray(tree, yp, zu - far, 1, 0)
+    ty, tz = yn - far, zu - far                               # (the axis: in the air before the neck, under the chin)
+    fy, fz = yn - rf, zu - rf                                 # (the round's middle)
+    # finer faces where the corner will be
+    edges = set()
+    for f in faces_:
+        c = mw @ f.calc_center_median()
+        if abs(c.x) < 0.8 * x1 and abs(c.y - fy) < 1.4 * rf + 0.004 and abs(c.z - fz) < 1.4 * rf + 0.004:
+            edges |= {e for e in f.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > cut}
+    if edges:
+        bm.normal_update()
+        bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.0, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.verts.ensure_lookup_table()
+        faces_ = [f for f in bm.faces if f.material_index in skin]
+        vs = sorted({v for f in faces_ for v in f.verts}, key=lambda v: v.index)
+        P = {v: mw @ v.co for v in vs}
+    degs = list(range(-32, 108, 4))                           # (0 up, 90 back)
+
+    def way(d):
+        return math.sin(math.radians(d)), math.cos(math.radians(d))
+
+    def want(d):
+        wy, wz = way(d)
+        if wz > 1e-6 and ty + wy * far / wz <= fy:
+            return far / wz                                   # (the underside, level)
+        if wy > 1e-6 and tz + wz * far / wy <= fz:
+            return far / wy                                   # (the neck's front, upright)
+        ey, ez = ty - fy, tz - fz
+        h = ey * wy + ez * wz
+        return -h + math.sqrt(max(0.0, h * h - (ey * ey + ez * ez - rf * rf)))
+    now = [_mid_ray(tree, ty, tz, *way(d)) for d in degs]
+    gain = _eased([max(0.0, want(d) - n) * _smooth(-32, -12, d) * (1 - _smooth(84, 102, d)) if n is not None else 0.0 for n, d in zip(now, degs)])
+    moved = _redraw(P, ty, tz, degs, way, gain, x0, x1, [n - 0.012 if n else 0 for n in now], [n + 0.016 if n else 0 for n in now])
+    for v in _settle(bm.verts, P, moved, S['settle'], S['lam'], S['mu']) + moved:
+        v.co = inv @ P[v]
     bm.to_mesh(ob.data)
     bm.free()
 
@@ -4196,6 +4416,8 @@ def build_person(pid, spec):
         # (the neck is the head's, the waist the body's and the legs'; a person's own `neck`: how much of the
         # rig's widening of it, for a narrow jaw over which the neck stood as wide as the face)
         shape_body(ob, arm, rig, spec.get('neck', 1.0))
+        if part == 'head':
+            head_throat(ob, rig)
         loosen(ob, part, outfit, arm, spec.get('roomy'))
         if part == 'body' and rig == 'umc':
             lay_collar(ob, outfit, arm)
@@ -4220,6 +4442,8 @@ def build_person(pid, spec):
         cut_skirt(next(o for o in parts if o.name.endswith('-legs')), arm, SKIRTS[spec['skirt']])
     if any(m and m.name == 'Skirt~new' for o in parts for m in o.data.materials):         # (recolour's names)
         skirt_sit(arm, [o for o in parts if o.name.endswith(('-body', '-legs'))], s)
+    if spec.get('skirt'):
+        skirt_tube(arm, next(o for o in parts if o.name.endswith('-legs')))
     keep = set(parts) | {arm}
     for o in list(bpy.data.objects):
         if o not in keep:

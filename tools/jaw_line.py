@@ -9,6 +9,11 @@
   edge   턱의 띠에 든 피부 삼각형의 변 길이: 평균과 가장 긴 것, mm
   fold   그 띠에서 이웃한 두 삼각형이 꺾인 각: 평균과 95 % 값, 도(면이 굵을수록, 면이 울퉁불퉁할수록 크다)
   tris   그 띠의 삼각형 수
+  chin   턱 끝 아래 앞이 깎인 정도: 턱 끝의 가장 나온 점과 턱 밑의 가장 낮은 점(그 점 뒤 8 ~ 28 mm)이 이루는 네모의
+         모서리에서 옆선까지의 거리, mm. 반지름 R 인 둥근 선은 0.41 R(R 10 mm 면 4.1), 곧게 깎인 선은 그보다 큼
+  throat 턱 밑과 목이 만나는 모서리가 무딘 정도: 턱 밑의 높이와 목 앞선(턱 밑 20 mm 아래의 자리)이 이루는 모서리에서
+         옆선까지의 거리, mm
+  neck   턱 끝의 가장 나온 점에서 그 목 앞선까지 뒤로의 거리, mm
 턱의 띠: 가운데에서 옆으로 12 ~ 75 mm, 턱 끝 밑에서 뒤로 75 mm 까지, 높이는 턱 끝 밑 아래 6 mm 에서 위 26 mm 까지(입꼬리 아래).
 길이는 게임 안의 값(모델의 m)이다.
 """
@@ -65,9 +70,35 @@ def chin_line(tris, eye):
     return line, foot
 
 
+def _reach(S, c):
+    """The distance from the point c to the segments S."""
+    a, d = S[:, 0], S[:, 1] - S[:, 0]
+    u = np.clip(((c - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0, 1)
+    return float(np.linalg.norm(a + d * u[:, None] - c, axis=1).min())
+
+
+def corners(tris, eye):
+    """(chin, throat, neck) of the middle line, m: see the top of the file."""
+    S = middle(tris)
+    P = S.reshape(-1, 2)
+    m = (P[:, 1] > eye - 0.110) & (P[:, 1] < eye - 0.084)
+    pz, py = P[np.argmax(np.where(m, P[:, 0], -1e9))]
+    m = (P[:, 0] > pz - 0.028) & (P[:, 0] < pz - 0.008) & (P[:, 1] > py - 0.03) & (P[:, 1] < py)
+    low = P[m][:, 1].min()
+    y = low - 0.020
+    nz = -1e9
+    for a, b in S:
+        if (a[1] > y) != (b[1] > y):
+            z = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])
+            if pz - 0.09 < z < pz - 0.03:
+                nz = max(nz, z)
+    return _reach(S, np.array([pz, low])), _reach(S, np.array([nz, low])), pz - nz
+
+
 def measure(path):
     tris, eye = load(path)
     line, foot = chin_line(tris, eye)
+    chin, throat, neck = corners(tris, eye)
     n = int(CHORD / 0.001)
     turn = 0.0
     for i in range(max(n, foot - 14), min(len(line) - n, foot + 15)):
@@ -92,7 +123,8 @@ def measure(path):
             edges.setdefault(e, []).append(f)
     folds = [math.degrees(math.acos(max(-1.0, min(1.0, float(N[fs[0]] @ N[fs[1]]))))) for fs in edges.values() if len(fs) == 2]
     return dict(turn=turn, edge=1000 * float(np.mean(lens)), edge_max=1000 * float(np.max(lens)),
-                fold=float(np.mean(folds)), fold95=float(np.percentile(folds, 95)), tris=int(band.sum()))
+                fold=float(np.mean(folds)), fold95=float(np.percentile(folds, 95)), tris=int(band.sum()),
+                chin=1000 * chin, throat=1000 * throat, neck=1000 * neck)
 
 
 if __name__ == '__main__':
@@ -105,7 +137,7 @@ if __name__ == '__main__':
         DIR, args = args[1], args[2:]
     ids = args or MEN + WOMEN
     res = {i: measure(os.path.join(DIR, i + '.glb')) for i in ids}
-    KEYS = ('turn', 'edge', 'edge_max', 'fold', 'fold95', 'tris')
+    KEYS = ('turn', 'edge', 'edge_max', 'fold', 'fold95', 'tris', 'chin', 'throat', 'neck')
     for i, m in res.items():
         print(i, ' '.join(f'{k} {m[k]:5.1f}' for k in KEYS))
     for name, group in (('men', MEN), ('women', WOMEN)):

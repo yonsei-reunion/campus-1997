@@ -1044,6 +1044,49 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
   return g;
 }
 
+// ---------------------------------------------------------------- a skirt: one tube round both legs
+// A skirt (blender/characters.py skirt_tube) is one tube round both legs. It hangs on four bones of its own, which no
+// clip moves: Skirt.FL and Skirt.BL lie where the left thigh's bone lies, Skirt.FR and Skirt.BR where the right's.
+// Every frame, before the skeleton's matrices are read, each is set as its thigh and turned on about the line
+// through the hip joints: an F bone forward to where the thigh that is further forward is, a B bone back to where
+// the one further back is (SKIRT_EASE: radians more, each its way, where the two thighs are level, so neither turns
+// at a corner as the legs pass). Whatever moves the thighs (a clip, a pose of the ball game, sitting down) moves
+// the skirt.
+const SKIRT_EASE = 0.03;
+const _sd = new THREE.Vector3(), _sq = new THREE.Quaternion();
+function skirtTube(root, meshes) {
+  const bone = (n) => root.getObjectByName(n);
+  if (!bone('SkirtFL')) return;
+  const legs = ['L', 'R'].map((S) => ({ up: bone('UpperLeg' + S), knee: bone('LowerLeg' + S).position.clone(), F: bone('SkirtF' + S), B: bone('SkirtB' + S) }));
+  // in the frame of the bone the thighs hang from: the line through the joints (toward the left), down the thighs
+  // as they stand, and forward
+  const axis = legs[0].up.position.clone().sub(legs[1].up.position).normalize();
+  const down = new THREE.Vector3();
+  for (const l of legs) down.add(_sd.copy(l.knee).applyQuaternion(l.up.quaternion).normalize());
+  down.addScaledVector(axis, -down.dot(axis)).normalize();
+  const fore = new THREE.Vector3().crossVectors(down, axis);
+  const turn = (l) => { _sd.copy(l.knee).applyQuaternion(l.up.quaternion); return Math.atan2(_sd.dot(fore), _sd.dot(down)); };
+  for (const l of legs) l.rest = turn(l);
+  const set = (b, up, more) => {
+    b.quaternion.copy(up.quaternion).premultiply(_sq.setFromAxisAngle(axis, -more));
+    b.updateMatrix();
+    b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
+  };
+  for (const m of meshes) {
+    const sk = m.skeleton, update = sk.update;
+    sk.update = function () {
+      const a = turn(legs[0]) - legs[0].rest, b = turn(legs[1]) - legs[1].rest;
+      const mid = (a + b) / 2, half = Math.hypot((a - b) / 2, SKIRT_EASE);
+      legs.forEach((l, i) => {
+        const at = i ? b : a;
+        set(l.F, l.up, mid + half - at);
+        set(l.B, l.up, mid - half - at);
+      });
+      update.call(this);
+    };
+  }
+}
+
 // ---------------------------------------------------------------- from some way off: fewer triangles
 // A person is about ten thousand triangles; past FAR_AT metres from the view they are drawn from the same corners with
 // about a third of them (meshoptimizer's simplify, run on each model once as it loads): a second index over the very
@@ -1168,6 +1211,7 @@ export class Cast {
       o.onBeforeRender = faceLod;
       if (src.far && full.index) withFar(o, full, src.far);
     }
+    skirtTube(root, meshes);
     const [wide, tall] = scale || look?.scale || [1, 1];
     holder.scale.set(wide, tall, wide);
     // frustum culled by the posed bounds above (off-screen people cost nothing, in the shadow pass too)
