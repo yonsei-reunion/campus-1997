@@ -10,7 +10,7 @@ import '@fontsource/hahmlet/800.css';
 import './home.css';
 import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';
-import { renderItems, dateLabel } from './notes.js';
+import { renderItems, dateLabel, summaryList } from './notes.js';
 import { mountCredits } from './credits.js';
 import { GAME_LIST } from './games.js';
 
@@ -119,7 +119,7 @@ async function loadNotes() {
   await moreNotes();
 }
 
-// ------------------------------------------------------------------ 새 소식 (목록 → 한 줄을 누르면 펼침)
+// ------------------------------------------------------------------ 새 소식 (목록 → 날짜를 누르면 펼침)
 const NEWS_PAGE = 10;
 let newsRows = [];
 function newsRow(n) {
@@ -129,7 +129,7 @@ function newsRow(n) {
   a.href = `#news/${n.date}`;
   a.setAttribute('aria-expanded', 'false');
   a.appendChild(el('time', '', dateLabel(n.date)));
-  a.appendChild(el('span', 'sum', [].concat(n.summary || []).join(' · ')));
+  if (n.summary?.length) a.appendChild(summaryList(n.summary)).classList.add('sum');   // one point a line
   const cats = a.appendChild(el('span', 'cats'));
   for (const c of n.categories || []) cats.appendChild(el('i', '', c));
   a.addEventListener('click', (e) => {         // (the open one again: shut, the address back to the list's)
