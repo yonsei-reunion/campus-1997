@@ -1153,6 +1153,7 @@ async function main() {
       arriving = false;
     }
     if (p) { player.teleport(...walkOut(p.x, p.y), p.yaw); forest.update(camera.position, true); }
+    ui.setStart(p && !p.memory ? p.name : null, player.x, player.y);      // (the HUD names the hall set out from)
     startWalk(p ? (p.front ? `${p.name} 앞` : p.name) : null);
   });
   // the title card again without loading the page anew (the browser's back from a mini game started there, the tour's
@@ -1167,6 +1168,7 @@ async function main() {
     stopGames();
     started = false;
     paused = false;
+    ui.setStart(null);
     if (ui.memoryOpen) ui.closeMemory();
     if (ui.mapOpen) ui.toggleMap(false);
     memos.closeAll();

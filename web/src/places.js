@@ -12,14 +12,38 @@ const segDist = ([x, y], [ax, ay], [bx, by]) => {
 };
 const polyDist = (p, poly) => (pointInPoly(p[0], p[1], poly) ? 0 : Math.min(...poly.map((a, i) => segDist(p, poly[i ? i - 1 : poly.length - 1], a))));
 const yawTo = (dx, dy) => Math.atan2(-dx, dy);          // Player.teleport's yaw: the walker then faces (-sin yaw, cos yaw)
+
+// the HUD's hall name off the memory spots (ui.js placeName, and startPlaces below): the hall whose wall is nearest,
+// of those whose footprint's centre is within 45 m or whose wall is within 20 m. By the centre alone a long hall lost
+// its own front to a small neighbour's (인문관's east door, 33 m from 한경관's centre, 41 m from its own).
+// halls: [{ name, footprint, cx, cy }], one per footprint
+export const hallsOf = (campus) => campus.buildings.filter((b) => b.name).map((b) => {
+  const n = b.footprint.length;
+  const [cx, cy] = b.footprint.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+  return { name: b.name, footprint: b.footprint, cx, cy };
+});
+export function hallAt(halls, x, y) {
+  let best = null, bd = 1e9;
+  for (const h of halls) {
+    if (Math.abs(h.cx - x) > 150 || Math.abs(h.cy - y) > 150) continue;
+    const e = polyDist([x, y], h.footprint);
+    if (e < bd && (e < 20 || Math.hypot(h.cx - x, h.cy - y) < 45)) { bd = e; best = h.name; }
+  }
+  return best;
+}
+// how far x, y is from the nearest wall of the hall called name (Infinity: no such hall)
+export const hallDist = (halls, name, x, y) => Math.min(...halls.filter((h) => h.name === name).map((h) => polyDist([x, y], h.footprint)));
 // a building whose flights give on a court too narrow to stand back in (의과대학: between its two halls, a wall 6 m
-// before the door): where to stand instead, and the point of its wall to face (the long hall's open north-west side)
+// before the door): where to stand instead, and the point of its wall to face. 의과대학: on the lawn across the road
+// from the long hall's north-west side, 16 m out, looking down its front (7.6 m out, the wall filled the view).
+// 용재관 (a memory spot without a flight of its own): on the walk south-west of its west front, inside the spot,
+// facing the porch with the notice board (from the spot's own middle the walker stood by the road, back to the hall)
 // 북문 is no hall but two frames the loop road runs between (고증 3.21: the gap's middle (15, 915), the road in from
 // the east): on that road 10 m inside them, facing the gap. 무악학사's name stands in the middle of its first hall,
 // between wings the walker could not get out from: on the bend of the road before the two halls (its 1997 line,
 // 고증 3.21 「1학사 남쪽 굽은 길」), facing the court
 // between them
-const STAND = { 의과대학: { at: [128.9, -321.9], face: [134.5, -327.5] },
+const STAND = { 의과대학: { at: [146.8, -291.9], face: [133.5, -328.0] }, 용재관: { at: [66.0, 112.0], face: [84.0, 118.0] },
   북문: { at: [25.5, 918.0], face: [15.0, 915.0] }, 무악학사: { at: [141.0, 1156.6], face: [133.5, 1176.0] } };
 // the places 350 - 600 m north of the campus map's sheet (campus.json markers): the map shows them in an inset
 // (ui.js) and the tour pins them as it does the memory spots (main.js)
@@ -66,21 +90,17 @@ export function startPlaces(campus, zones, resolve) {
     const n = b.footprint.length;
     if (!centre.has(b.name)) centre.set(b.name, b.footprint.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]));
   }
-  // the name the HUD gives a spot (ui.js placeName: a memory spot's ground, else the nearest named footprint's centre
-  // within 45 m)
-  const spotsR = campus.landmarks.filter((l) => l.r);
-  const centres = named.map((b) => { const n = b.footprint.length; return [b.name, ...b.footprint.reduce((a, q) => [a[0] + q[0] / n, a[1] + q[1] / n], [0, 0])]; });
+  // the name the HUD gives a spot (ui.js placeName: a memory spot's ground, else hallAt)
+  const spotsR = campus.landmarks.filter((l) => l.r), halls = hallsOf(campus);
   const hudName = (x, y) => {
     let best = null, bd = 1e9;
     for (const l of spotsR) { const d = Math.hypot(l.pos[0] - x, l.pos[1] - y); if (d < l.r && d < bd) { bd = d; best = l.name; } }
-    if (best) return best;
-    bd = 45;
-    for (const [n, cx, cy] of centres) { const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = n; } }
-    return best;
+    return best || hallAt(halls, x, y);
   };
   // 10 m out from the steps, where the walk's first view takes in the hall's front (4 m out, under a porch or between
-  // pilotis, it was the door alone); 4 m when something stands in the way out there, or when out there the HUD would
-  // name a neighbour (아펜젤러관's walk inside 언더우드관's memory ground) and 4 m out it names the hall itself
+  // pilotis, it was the door alone); 4 m when something stands in the way out there, or (a memory spot's door, name)
+  // when out there the HUD would name a neighbour and 4 m out the spot itself. A hall's own name needs no such step
+  // back: the HUD holds it while the walker stays by the hall (ui.js setStart)
   const atDoor = (z, fars = [10, 4], name = null) => {
     const spot = (far) => {
       const d = z.len + far, gx = z.o[0] + z.v[0] * d, gy = z.o[1] + z.v[1] * d;
@@ -110,19 +130,21 @@ export function startPlaces(campus, zones, resolve) {
     }
     return { x, y, yaw: d > 0.5 ? yawTo(dx, dy) : campus.spawn.yaw, front: false };
   };
+  const stand = (s) => ({ x: s.at[0], y: s.at[1], yaw: yawTo(s.face[0] - s.at[0], s.face[1] - s.at[1]), front: false });
   const out = [];
   for (const l of campus.landmarks) {
     if (!l.r || l.id === 'gate') continue;         // 정문: the walker's own spawn, the picker's default
     const z = door.get(l.name), within = (q) => q && Math.hypot(q.x - l.pos[0], q.y - l.pos[1]) < l.r ? q : null;
     const at = z && (within(atDoor(z, [10, 4], l.name)) || within(atDoor(z, [4])));
-    const p = at || near(l.pos, z ? z.o : centre.get(l.name) ?? l.face);
+    const s = STAND[l.name];
+    const p = s ? stand(s) : at || near(l.pos, z ? z.o : centre.get(l.name) ?? l.face);
     out.push({ name: l.name, group: areaOf.get(l.name) ?? OTHER_AREA, memory: true, ...p });
   }
   const taken = new Set(campus.landmarks.map((l) => l.name));
   const bld = (campus.markers || []).filter((m) => !taken.has(m.name)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   for (const m of bld) {
     const z = door.get(m.name), s = STAND[m.name];
-    const p = s ? { x: s.at[0], y: s.at[1], yaw: yawTo(s.face[0] - s.at[0], s.face[1] - s.at[1]), front: false } : z ? atDoor(z, [10, 4], m.name) : near(m.pos, null);
+    const p = s ? stand(s) : z ? atDoor(z) : near(m.pos, null);
     out.push({ name: m.name, group: areaOf.get(m.name) ?? OTHER_AREA, memory: false, ...p });
   }
   return out;

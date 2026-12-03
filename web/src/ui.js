@@ -1,5 +1,6 @@
 // HUD, minimap, campus map with teleport, memory cards and the stamp collection.
 import { pointInPoly } from './player.js';
+import { hallsOf, hallAt, hallDist } from './places.js';
 import { $, safeGet, safeSet, versioned, sharedBlob } from './util.js';
 
 const FOOT = new Set(['footway', 'path', 'steps', 'pedestrian']);
@@ -25,12 +26,9 @@ export class UI {
     this.cards = campus.landmarks;
     this.current = null;
     this.spots = campus.landmarks.filter((l) => l.r);          // landmarks with a memory spot on the ground
-    // building centres for the place names (named buildings only)
-    this.named = campus.buildings.filter((b) => b.name).map((b) => {
-      const n = b.footprint.length;
-      const [cx, cy] = b.footprint.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
-      return { name: b.name, cx, cy };
-    });
+    // the named footprints, for the place names (places.js hallAt)
+    this.halls = hallsOf(campus);
+    this.start = null;          // { name, d }: the hall the walk set out from (setStart)
     this.minimap = $('#minimap');
     this.minimapCtx = this.minimap.getContext('2d');
     this.north = [];            // [{ name, pos, x, y, yaw }]: the places of the big map's inset (main.js, places.js NORTH)
@@ -406,15 +404,30 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- place / prompts
+  // The hall the walk set out from (main.js, the title card's 출발할 곳; null: none, or a memory spot): till the walker
+  // is 3 m further from its walls than at the start, the HUD names its front and no other memory spot is offered
+  // (아펜젤러관's front is inside 언더우드관's memory ground). A place with no hall of that name holds nothing
+  setStart(name, x, y) {
+    const d = name ? hallDist(this.halls, name, x, y) : Infinity;
+    this.start = Number.isFinite(d) ? { name, d: d + 3 } : null;
+  }
+  fromStart(px, py) {
+    const s = this.start;
+    if (s && !(hallDist(this.halls, s.name, px, py) <= s.d)) this.start = null;
+    return this.start?.name ?? null;
+  }
   nearestLandmark(px, py) {
     let best = null, bd = 1e9;
     for (const l of this.spots) {
       const d = Math.hypot(l.pos[0] - px, l.pos[1] - py);
       if (d < l.r && d < bd) { bd = d; best = l; }
     }
-    return best;
+    const from = best && this.fromStart(px, py);
+    return from && from !== best.name ? null : best;
   }
   placeName(px, py, onRoad) {
+    const from = this.fromStart(px, py);
+    if (from) return `${from} 앞`;
     const l = this.nearestLandmark(px, py);
     if (l) return l.name;
     if (this.c.walk_open && py < -470) {           // past the gate's crossing: 연세로 and 신촌 로터리 (its buildings' fronts)
@@ -428,12 +441,8 @@ export class UI {
       return py > -925 ? '연세로' : '신촌 로터리';
     }
     if (onRoad) return '백양로';
-    let best = null, bd = 45;
-    for (const b of this.named) {
-      const d = Math.hypot(b.cx - px, b.cy - py);
-      if (d < bd) { bd = d; best = b; }
-    }
-    return best ? `${best.name} 앞` : '신촌 캠퍼스';
+    const hall = hallAt(this.halls, px, py);
+    return hall ? `${hall} 앞` : '신촌 캠퍼스';
   }
   setPlace(name) {
     const el = $('#place b');
