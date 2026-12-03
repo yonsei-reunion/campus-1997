@@ -850,6 +850,50 @@ const solidEdit = (sh) => {
       metalnessFactor *= mod( slRM, 256.0 ) / 255.0;`);
 };
 
+// The tiled materials of one texture set (white_square_tiles: yro_tile, tile_white, tile_grand …) differ in their
+// tint, their tile and `sat`, and in their baked copies' weathering and streaks: the attribute `tone` carries the tint
+// (/ TONE_MAX) and sat, `wear` the weathering (/ 2) and the streaks, each corner its own, and the UVs are scaled to the
+// family's tile (world.js mergeStatic `families`). What else a definition may change (`nor`, whether it has `weather`:
+// the walls' tone) is in the family's key; the ones whose shader does more (recolor, contrast, joints, litter, bark)
+// stay as they are. Only the town's for now: farlod.js's stand-ins of the campus cells read a material's own colour.
+const TONE_MAX = 4;
+const FAMILY_SKIP = ['recolor', 'contrast', 'joints', 'at'];
+export function toneAttr(f, count) {
+  const out = new Uint16Array(count * 4);
+  const q = (v) => Math.round(Math.min(Math.max(v, 0), 1) * 65535);
+  const r = q(f.tint.r / TONE_MAX), g = q(f.tint.g / TONE_MAX), b = q(f.tint.b / TONE_MAX), s = q(f.sat);
+  for (let i = 0; i < count; i++) { out[i * 4] = r; out[i * 4 + 1] = g; out[i * 4 + 2] = b; out[i * 4 + 3] = s; }
+  return new THREE.BufferAttribute(out, 4, true);
+}
+export function wearAttr(f, count) {
+  const out = new Uint8Array(count * 2);
+  const w = Math.round(Math.min(f.weather / 2, 1) * 255), s = Math.round(Math.min(f.streak, 1) * 255);
+  for (let i = 0; i < count; i++) { out[i * 2] = w; out[i * 2 + 1] = s; }
+  return new THREE.BufferAttribute(out, 2, true);
+}
+const toneEdit = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec4 tone;\nvarying vec4 vTone;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTone = tone;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec4 vTone;')
+    .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse * vTone.rgb * ${TONE_MAX.toFixed(1)}, opacity );`)
+    .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+      float lumT = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      sampledDiffuseColor.rgb = mix(vec3(lumT), sampledDiffuseColor.rgb, vTone.a);
+      diffuseColor *= sampledDiffuseColor;`);
+};
+// (the baked copy's weathering and streaks from the corner, and none of the weathering's work where it has none: the
+// family's unbaked members, the landmarks)
+const wearEdit = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 wear;\nvarying vec2 vWear;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('uniform float uWeather, uStreak;', 'varying vec2 vWear;\n#define uWeather (vWear.x * 2.0)\n#define uStreak vWear.y')
+    .replace('#endif\n{\n  vec3 wN', '#endif\nif (uWeather > 0.0) {\n  vec3 wN');
+};
+
 export class MaterialLibrary {
   constructor(defs) {
     this.defs = defs;
@@ -900,18 +944,20 @@ export class MaterialLibrary {
   // there were some seven. The library's own copies differ by those three values only (get() gives the plain ones
   // no shader edit of their own; the scene-wide ones, the baked sun shadow's, reach this one alike), so the frame
   // comes out the same. baked: the halls' copy, with the baked shade (no weathering: none of these has any).
-  solidOf(m) {
+  // double: the two-sided ones too (the town's awnings and banners), drawn with a two-sided copy
+  solidOf(m, double = false) {
     const d = this.defs[m.name], orig = this.mats.get(m.name);
-    if (!d || !orig || m.name.startsWith('glass') || Object.keys(d).some((k) => !SOLID_KEYS.has(k))) return null;
+    if (!d || !orig || m.name.startsWith('glass') || Object.keys(d).some((k) => !SOLID_KEYS.has(k) && !(double && k === 'side'))) return null;
     if (m !== orig && !(m.userData.baked && !m.userData.wallLeaf && !(m.userData.uWeather?.value > 0))) return null;
-    if (orig.transparent || orig.side !== THREE.FrontSide || orig.vertexColors || orig.isMeshPhysicalMaterial) return null;
+    if (orig.side !== THREE.FrontSide && !(double && orig.side === THREE.DoubleSide)) return null;
+    if (orig.transparent || orig.vertexColors || orig.isMeshPhysicalMaterial) return null;
     return orig;
   }
-  solid(baked) {
-    const key = baked ? 'solid|baked' : 'solid';
+  solid(baked, double = false) {
+    const key = (baked ? 'solid|baked' : 'solid') + (double ? '|double' : '');
     let v = this.bakedMats.get(key);
     if (!v) {
-      const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
+      const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: double ? THREE.DoubleSide : THREE.FrontSide });
       m.name = 'solid';
       v = globalPatch(pcss(m));
       patchShader(v, 'solid', solidEdit);
@@ -921,6 +967,48 @@ export class MaterialLibrary {
         const { uBakeAO, uTerrain, uTerrainGrid } = this.uniforms;
         bakeShade(v, { uBakeAO, uTerrain, uTerrainGrid, uWeather: v.userData.uWeather, uStreak: { value: 1 } }, false);
       }
+      this.bakedMats.set(key, v);
+    }
+    return v;
+  }
+
+  // A tiled material's family (see toneAttr above): its key and what its corners carry, or null. m: the library
+  // material or its baked copy (the halls' and the town's)
+  familyOf(m) {
+    const d = this.defs[m.name], orig = this.mats.get(m.name);
+    if (!d || !d.tex || !orig || !orig.map || FAMILY_SKIP.some((k) => k in d) || m.name.startsWith('bark') || LITTER_MATS.has(m.name)) return null;
+    if (orig.transparent || orig.vertexColors || orig.isMeshPhysicalMaterial) return null;
+    const baked = m !== orig;
+    if (baked && (!m.userData.baked || m.userData.wallLeaf || !m.userData.uWeather)) return null;
+    return {
+      key: `${d.tex}|${d.weather !== undefined ? 'w' : ''}|${d.nor ?? 0.9}`, def: d,
+      tint: orig.color, sat: d.sat ?? 1, repeat: orig.map.repeat.x, baked,
+      weather: baked ? m.userData.uWeather.value : 0, streak: baked ? d.streak ?? 1 : 1,
+      edge: baked && d.weather > 0,          // (the worn arrises: walltone.js edgeWear)
+    };
+  }
+  // the one material of a family: f, a member's familyOf; baked if any member is, with the worn arrises if any has them
+  family(f, baked, edge) {
+    const name = `family_${f.key}`;
+    if (!this.defs[name]) {
+      const d = { ...f.def, tint: [1, 1, 1] };
+      delete d.sat; delete d.streak; delete d._doc;
+      this.defs[name] = d;
+    }
+    let m = this.mats.get(name);
+    if (!m) { m = this.make(name); patchShader(m, 'tone', toneEdit); }
+    if (!baked) return m;
+    const key = `${name}|${edge ? 'e' : ''}`;
+    let v = this.bakedMats.get(key);
+    if (!v) {
+      // (as baked() makes one, the weathering and the streaks from the corner: wearEdit)
+      v = bakedCopy(m);
+      v.userData.uWeather = { value: edge ? 1 : 0 };
+      const { uBakeAO, uTerrain, uTerrainGrid } = this.uniforms;
+      bakeShade(v, { uBakeAO, uTerrain, uTerrainGrid, uWeather: v.userData.uWeather, uStreak: { value: 1 } }, edge);
+      const e = edge && edgeWear({ tex: f.def.tex, weather: 1 });
+      if (e) { patchShader(v, e.key, e.edit); v.defaultAttributeValues.edge = e.none; }
+      patchShader(v, 'wear', wearEdit);
       this.bakedMats.set(key, v);
     }
     return v;

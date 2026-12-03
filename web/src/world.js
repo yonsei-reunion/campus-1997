@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry, placeMatrix, countBy, versioned } from './util.js';
 import { Impostor, renderImpostors, nearTreeMaterial, LOD, FADE } from './impostors.js';
 import { fetchCounted } from './loading.js';
-import { solidAttr, modelComing } from './materials.js';
+import { solidAttr, toneAttr, wearAttr, modelComing } from './materials.js';
 
 const draco = new DRACOLoader().setDecoderPath('draco/').preload();     // (the decoder comes down with the first files)
 export const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
@@ -146,23 +146,49 @@ function placedGeometry(o) {
   return g;
 }
 
-export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShadow = true, name = 'static', split = false, lib = null } = {}) {
+// families: the tiled materials of one texture set drawn as one (materials.js familyOf), baked if any of them is,
+// and the two-sided plain colours with the plain ones (materials.js solidOf)
+export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShadow = true, name = 'static', split = false, lib = null, families = false } = {}) {
   root.updateMatrixWorld(true);
   const buckets = new Map();
   const box = new THREE.Box3(), c = new THREE.Vector3();
+  const famOf = new Map(), fams = new Map();      // material -> its family; key -> { baked, edge, mat }
+  if (families && lib) {
+    root.traverse((o) => {
+      if (!o.isMesh || famOf.has(o.material) || lib.solidOf(o.material, true)) return;
+      const f = lib.familyOf(o.material);
+      famOf.set(o.material, f);
+      if (!f) return;
+      const F = fams.get(f.key) ?? fams.set(f.key, { baked: false, edge: false, f }).get(f.key);
+      F.baked ||= f.baked; F.edge ||= f.edge;
+    });
+    for (const F of fams.values()) F.mat = lib.family(F.f, F.baked, F.edge);
+  }
   root.traverse((o) => {
     if (!o.isMesh) return;
     const g = placedGeometry(o);
     for (const k of Object.keys(g.attributes)) {
       if (!['position', 'normal', 'uv', 'color', 'bake', 'edge'].includes(k)) g.deleteAttribute(k);
     }
-    const plain = lib?.solidOf(o.material);
-    const mat = plain ? lib.solid(!!o.material.userData.baked) : o.material;
-    if (plain) g.setAttribute('solid', solidAttr(plain, g.attributes.position.count));
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    if (o.material.userData.baked) g.setAttribute('bake', bakeU16(g.attributes.bake, g.attributes.position.count));
+    const n = g.attributes.position.count;
+    const plain = lib?.solidOf(o.material, families);
+    const fm = !plain && famOf.get(o.material), F = fm && fams.get(fm.key);
+    const mat = plain ? lib.solid(!!o.material.userData.baked, plain.side === THREE.DoubleSide) : F ? F.mat : o.material;
+    const baked = F ? F.baked : !!o.material.userData.baked;
+    if (plain) g.setAttribute('solid', solidAttr(plain, n));
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+    if (F) {
+      // (the UVs to the family's tile: its texture repeats 1 / tile a unit of UV)
+      const k = fm.repeat / F.f.repeat, uv = g.attributes.uv, out = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { out[i * 2] = uv.getX(i) * k; out[i * 2 + 1] = uv.getY(i) * k; }
+      g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+      g.setAttribute('tone', toneAttr(fm, n));
+      if (baked) g.setAttribute('wear', wearAttr(fm, n));
+    }
+    const bakedHere = F ? fm.baked : baked;    // (an unbaked member of a baked family: open, under no ledge, unworn)
+    if (baked) g.setAttribute('bake', bakeU16(bakedHere ? g.attributes.bake : null, n));
     else if (g.attributes.bake) g.deleteAttribute('bake');
-    if (o.material.userData.baked) g.setAttribute('edge', edgeU16(g.attributes.edge, g.attributes.position.count));
+    if (baked) g.setAttribute('edge', edgeU16(!F || fm.edge ? g.attributes.edge : null, n));
     else if (g.attributes.edge) g.deleteAttribute('edge');
     if (o.material.vertexColors) {
       if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));

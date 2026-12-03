@@ -36,7 +36,7 @@ export function addTown(scene, gltf, lib, terrainMat) {
   }
   scene.add(group);
   group.updateMatrixWorld(true);
-  scene.add(mergeStatic(root, { name: 'town', chunk: 320, split: true, lib }));
+  scene.add(mergeStatic(root, { name: 'town', chunk: 320, split: true, lib, families: true }));
   return banks;
 }
 
@@ -337,8 +337,9 @@ class PedHeads {
 // lamps, the head's m along the arm (else 0.8 of the reach)]): a grey pole at the kerb, a mast arm over the lanes, a box of three lamps (red, amber, green, the Korean
 // order left to right) lit as the cycle goes; the junction's (lamps 4: 서울연구원 52007 · 52111 · 52139, 1996) a box
 // of four, the left arrow between amber and green, always dark (the game's cycle has no turn of its own). One merged
-// mesh for the poles and boxes, the lamps a mesh each colour whose instances turn on and off.
+// mesh for the poles and boxes, the lamps one mesh (four instances a head: LAMPS) whose instances turn on and off.
 const LAMP_ON = { r: new THREE.Color(1.0, 0.08, 0.05), a: new THREE.Color(1.0, 0.55, 0.05), g: new THREE.Color(0.1, 0.95, 0.55) };
+const LAMPS = ['r', 'a', 'g', 'l'];
 class SignalHeads {
   constructor(scene, heads, groundAt) {
     const geos = [];
@@ -346,18 +347,14 @@ class SignalHeads {
     pcss(grey);
     globalPatch(grey);
     this.heads = heads;
-    this.lamps = { r: [], a: [], g: [] };
     const lampGeo = new THREE.CircleGeometry(0.13, 12);
     const m4 = new THREE.Matrix4();
-    this.mats = {};
-    this.meshes = {};
-    for (const k of ['r', 'a', 'g', 'l']) {
-      this.mats[k] = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      this.meshes[k] = new THREE.InstancedMesh(lampGeo, this.mats[k], heads.length);
-      this.meshes[k].instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(heads.length * 3), 3);
-    }
+    const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), heads.length * LAMPS.length);
+    lamps.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(heads.length * LAMPS.length * 3), 3);
+    const slot = (i, k) => i * LAMPS.length + LAMPS.indexOf(k);
+    this.slot = slot;
     const q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
-    const none = new THREE.Matrix4().makeScale(0, 0, 0);
+    const zero = new THREE.Vector3(0, 0, 0);
     const dark = new THREE.Color(0.06, 0.06, 0.06);
     heads.forEach(([x, y, face, , , reach, nl, at], i) => {
       const z = groundAt(x, y);
@@ -378,18 +375,21 @@ class SignalHeads {
         e.set(0, Math.atan2(fx, -fy), 0);
         q.setFromEuler(e);
         m4.compose(v, q, sc);
-        this.meshes[k].setMatrixAt(i, m4);
+        lamps.setMatrixAt(slot(i, k), m4);
       });
-      if (!four) this.meshes.l.setMatrixAt(i, none);
-      this.meshes.l.setColorAt(i, dark);
+      if (!four) { lamps.getMatrixAt(slot(i, 'g'), m4); lamps.setMatrixAt(slot(i, 'l'), m4.scale(zero)); }   // (where the green is: the bounds)
+      lamps.setColorAt(slot(i, 'l'), dark);
     });
-    cullAsOne(this.meshes);
+    lamps.computeBoundingSphere();
+    lamps.boundingSphere.radius += 1;
     const g = mergeGeometries(geos.map((x) => { x.deleteAttribute('uv'); return x; }), false);
     const frame = new THREE.Mesh(g, grey);
     frame.castShadow = frame.receiveShadow = true;
     frame.name = 'town_signals';
     scene.add(frame);
-    for (const k in this.meshes) { this.meshes[k].name = 'town_signal_' + k; scene.add(this.meshes[k]); }
+    lamps.name = 'town_signal_lamps';
+    scene.add(lamps);
+    this.lamps = lamps;
     this.off = new THREE.Color(0.06, 0.06, 0.06);
     // (where the heads stand, for the update's distance test)
     this.frame = frame;
@@ -402,19 +402,19 @@ class SignalHeads {
   // drawn and the lamps keep their colours; in sight a lamp's colour goes up only when its light has changed.
   update(street, camPos) {
     const near = !camPos || (this.cx - camPos.x) ** 2 + (this.cy + camPos.z) ** 2 < this.reach * this.reach;
-    this.frame.visible = near;
-    for (const k in this.meshes) this.meshes[k].visible = near;
+    this.frame.visible = this.lamps.visible = near;
     if (!near) return;
     let changed = false;
+    const lamps = this.lamps, slot = this.slot;
     this.heads.forEach(([, , , g, ph], i) => {
       const l = street.light(g, ph);
       if (l === this.last[i]) return;
       this.last[i] = l;
       changed = true;
-      this.meshes.r.setColorAt(i, l === 0 ? LAMP_ON.r : this.off);
-      this.meshes.a.setColorAt(i, l === 1 ? LAMP_ON.a : this.off);
-      this.meshes.g.setColorAt(i, l === 2 ? LAMP_ON.g : this.off);
+      lamps.setColorAt(slot(i, 'r'), l === 0 ? LAMP_ON.r : this.off);
+      lamps.setColorAt(slot(i, 'a'), l === 1 ? LAMP_ON.a : this.off);
+      lamps.setColorAt(slot(i, 'g'), l === 2 ? LAMP_ON.g : this.off);
     });
-    if (changed) for (const k in this.meshes) this.meshes[k].instanceColor.needsUpdate = true;
+    if (changed) lamps.instanceColor.needsUpdate = true;
   }
 }
