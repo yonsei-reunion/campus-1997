@@ -6,6 +6,7 @@ import '@fontsource/do-hyeon/400.css';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
+import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
@@ -19,7 +20,7 @@ import { UI } from './ui.js';
 import { Post } from './post.js';
 import { Path, makeBanners, Crowd, Traffic, BoothGates, CAR_COLORS } from './life.js';
 import { makeGatePosters } from './posters.js';
-import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, play } from './characters.js';
+import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, askFaces, play } from './characters.js';
 import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { TouchControls } from './touch.js';
@@ -131,7 +132,8 @@ const SHRUB_FAR = 25;   // shrubs, hedges and flower beds farther than this: the
 const SHRUB_FAR2 = MOBILE ? 50 : 80;    // and farther than this: that without its sprig cards, the body simplified (hedges.js)
 // the vegetation campus.json plants: two models of each tree species, one of each shrub (and its lighter one, _far)
 const treeFile = (sp, v) => `veg/${sp}_${v}.glb`, shrubFile = (k) => `veg/${k}.glb`;
-const vegFiles = (campus) => [...new Set(campus.trees.map((t) => t[0]))].flatMap((sp) => [treeFile(sp, 0), treeFile(sp, 1)])
+const treeFiles = (campus) => [...new Set(campus.trees.map((t) => t[0]))].flatMap((sp) => [treeFile(sp, 0), treeFile(sp, 1)]);
+const vegFiles = (campus) => treeFiles(campus)
   .concat([...new Set(campus.shrubs.map((s) => s[0]))].flatMap((k) => [shrubFile(k), shrubFile(k + '_far')]));
 const bin = (u) => fetchCounted(u).then((b) => new Float32Array(b));
 
@@ -215,7 +217,9 @@ async function main() {
   texCount.onChange = () => loading.textures(texCount.asked, texCount.done);
   // every model of the loading screen asked for at once (world.js prefetch), the vegetation once campus.json names it;
   // the halls first (the cells of them round the gate, src/chunks.js), the rest at low priority. The environment map
-  // comes down with the data.
+  // comes down with the data. The textures come after the models, those a step below waits for first (materials.js
+  // orderDownloads).
+  orderDownloads(true);
   const halls = ['baekyangro.glb', 'campus_town_ground.glb'].map((f) => MODELS + f);
   prefetch(halls);
   prefetch([...PROPS.map((n) => `${MODELS}props/${n}.glb`), ...castFiles(Object.keys(PEOPLE))], 'low');
@@ -256,6 +260,12 @@ async function main() {
   lib.setSeason(season);
   // the halls' textures asked for as soon as their files are in, not once they are parsed and merged
   for (const u of halls) glbMaterials(u).then((names) => { for (const n of names) if (lib.defs[n]) lib.get(n); });
+  // ... and the trees' (their impostors are drawn from them) and the people's faces before every other texture: the
+  // steps from the trees to the shadows wait for these, and can then work while the rest still comes down
+  texturesFirst(askFaces).catch(() => {});      // (Cast.load reports it)
+  for (const f of treeFiles(campus)) {
+    glbMaterials(MODELS + f).then((names) => texturesFirst(() => { for (const n of names) if (lib.defs[n]) lib.get(n); }));
+  }
   const chunks = new CampusChunks(cells, { lib, scene });
   const nearCells = chunks.near([campus.spawn.pos]);
   chunks.ask(nearCells);
@@ -1892,13 +1902,15 @@ async function main() {
     if (shotR > r0 + 0.01) sizeR(r0);
   };
   let dryRun = false;               // (frame() without its drawing: the first frame's view set up ahead, below)
-  // The first frame's work done ahead while the page still answers: every texture in (each went up to the GPU as it
-  // came, materials.js upload), the scene's shaders compiled for the target post.js draws the scene into (no tone
-  // mapping there), in the background where the browser can (KHR_parallel_shader_compile). Held a desktop's first
-  // frame for 3 s, after the start button had come on.
-  await stage('햇살을 고르는 중…', 8);
-  await texturesReady();
-  progress('필름을 끼우는 중…');
+  // The first frame's work done ahead while the page still answers: the scene's shaders compiled for the target
+  // post.js draws the scene into (no tone mapping there), in the background where the browser can
+  // (KHR_parallel_shader_compile), then every texture in (each went up to the GPU as it came, materials.js upload).
+  // Held a desktop's first frame for 3 s, after the start button had come on.
+  // The shaders first: a program is made from what maps a material has, not from their pictures, so on a slow line
+  // they are compiled while the last textures still come down (they waited for the textures before: the same
+  // programs, 1.3 s later).
+  orderDownloads(false);            // (every model is parsed by now: nothing left to put before a texture)
+  await stage('필름을 끼우는 중…', 8);
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
   // (what the sun's shadow pass draws: its depth programs as well, warmup.js)
@@ -1919,6 +1931,11 @@ async function main() {
   }
   // the full-screen passes' programs, and the lawn's light measured (grass.js), out of the first frame too
   await compilePasses(renderer, post.composer.passes, warm, { budget: SLICE, rest });
+  // (the title card's portraits in the page's idle moments while the textures come, as before)
+  heroPics.hold(false);
+  progress('햇살을 고르는 중…');
+  await texturesReady();
+  heroPics.hold(true);
   grass.calibrate();
   await rest();
   // ... and what it sends up to the GPU (the meshes' buffers, the textures they draw with) for the view it will show:

@@ -197,6 +197,31 @@ function decode(url, share, opts, max) {
   });
 }
 
+// The order the loading screen's files come down in (main.js orderDownloads): the models, then the textures a step
+// of the loading waits for (texturesFirst: the trees' leaves and bark, which their impostors are drawn from, and the
+// people's faces), then the other textures, which only the first scene needs. All asked for at once, those last ones
+// came down among the rest and the steps from the trees on (0.7 s of the main thread, then the shaders' 1.3 s) could
+// not start before the last byte of the 35 MB was in. The others wait here, on the page, till no model and no first
+// texture is on its way: a wait that hangs on downloads alone, never on a step of main.js. Maps that are read on the
+// CPU too (share) are not held.
+let ordered = false, modelsLeft = 0, firstsLeft = 0, firstDepth = 0;
+const heldBack = [];                    // the other textures' turns: () => void
+function letGo() {
+  if (ordered && (modelsLeft || firstsLeft)) return;
+  for (const go of heldBack.splice(0)) go();
+}
+export function orderDownloads(on) { ordered = on; letGo(); }
+// ask(): the textures it asks for (in its own turn, not after an await) come before the others
+export function texturesFirst(ask) { firstDepth++; try { return ask(); } finally { firstDepth--; } }
+// p: a model's download (it never rejects: world.js prefetch). Counted from now till it is in; what its end asks for
+// first (main.js: a tree's materials, read from the file before it is parsed) is asked before the others are let go
+export function modelComing(p) {
+  if (!ordered) return p;
+  modelsLeft++;
+  p.then(() => { modelsLeft--; setTimeout(letGo); });
+  return p;
+}
+
 // A texture whose image comes from url (already versioned), at most `max` on its longest side (else full size).
 // An ImageBitmap carries its own orientation and colour handling (WebGL's unpack flags do not apply to it): flipped
 // and colour-managed here as three would have the <img> uploaded, the alpha never premultiplied.
@@ -211,11 +236,17 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   t.flipY = false;
   const opts = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
     colorSpaceConversion: srgb ? 'default' : 'none' };
-  decode(url, share, opts, max).then((img) => {
+  // (its turn among the loading screen's downloads: above)
+  const first = ordered && !share && firstDepth > 0;
+  if (first) firstsLeft++;
+  const wait = ordered && !share && !first && (modelsLeft || firstsLeft) ? new Promise((go) => heldBack.push(go)) : null;
+  const image = wait ? wait.then(() => decode(url, share, opts, max)) : decode(url, share, opts, max);
+  image.then((img) => {
     t.image = img;
     t.needsUpdate = true;
     onLoad?.(t);
-  }).catch((e) => { console.warn('texture not loaded:', e?.message ?? e); onError?.(e); });
+  }).catch((e) => { console.warn('texture not loaded:', e?.message ?? e); onError?.(e); })
+    .finally(() => { if (first) { firstsLeft--; letGo(); } });
   return t;
 }
 

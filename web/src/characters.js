@@ -152,6 +152,10 @@ async function loadFaces() {
   RIMS_TEX.value = rims;
   PERSON_MAT.needsUpdate = true;
 }
+// the faces asked for once, by whoever asks first (main.js asks ahead of Cast.load, among the loading screen's first
+// textures: materials.js texturesFirst)
+let facesAsked = null;
+export const askFaces = () => (facesAsked ||= loadFaces());
 const GRID_F = '5.0';                  // (faces.py GRID)
 // the face from near: blended in while the atlas' cell is px0 .. px1 pixels across on the screen, asked for from `ask`
 // pixels; the pictures of `keep` models are kept at a time (phones: fewer, at half the size)
@@ -1160,7 +1164,7 @@ export class Cast {
 
   async load(ids, onEach) {
     const base = PEOPLE_DIR;
-    const drawn = loadFaces();
+    const drawn = askFaces();
     const simplifier = MeshoptSimplifier.ready.then(() => true, (e) => { console.warn('people: no far models', e); return false; });
     await Promise.all(RIGS.map(async (r) => {
       const g = await loadGLB(base + r + '.glb');

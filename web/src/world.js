@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry, placeMatrix, countBy, versioned } from './util.js';
 import { Impostor, renderImpostors, nearTreeMaterial, LOD, FADE } from './impostors.js';
 import { fetchCounted } from './loading.js';
-import { solidAttr } from './materials.js';
+import { solidAttr, modelComing } from './materials.js';
 
 const draco = new DRACOLoader().setDecoderPath('draco/').preload();     // (the decoder comes down with the first files)
 export const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
@@ -17,7 +17,8 @@ export const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 const ahead = new Map();
 export function prefetch(urls, priority = 'auto') {
   for (const u of urls) {
-    if (!ahead.has(u)) ahead.set(u, fetchCounted(u, { priority }).catch(() => null));      // (its bytes into the loading bar)
+    // (its bytes into the loading bar; on the loading screen the textures wait for it: materials.js orderDownloads)
+    if (!ahead.has(u)) ahead.set(u, modelComing(fetchCounted(u, { priority }).catch(() => null)));
   }
 }
 // the material names in a prefetched GLB's JSON chunk: their textures can be asked for before it is parsed
