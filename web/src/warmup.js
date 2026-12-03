@@ -94,6 +94,21 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
   onSlice?.((objs.length - done) / objs.length);
 }
 
+// What is set in after the loading screen (a campus cell: chunks.js, the town: main.js), compiled before it is drawn:
+// with KHR_parallel_shader_compile in the background, else a few links at a time between the frames (compileInSlices),
+// not all in the frame that first shows it. `root` need not be in `scene` yet: drawn with the scene's lights and fog.
+let lateTarget = null;
+export async function compileLate(renderer, root, camera, scene) {
+  const warm = lateTarget ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(warm);
+    const c = renderer.compileAsync(root, camera, scene);
+    renderer.setRenderTarget(prev);
+    await c;
+  } else await compileInSlices(renderer, root, camera, warm, null, { budget: 8, scene });
+}
+
 // The material three's shadow pass draws a mesh with (WebGLShadowMap getDepthMaterial, three r170), for its program:
 // the mesh's own depth material, or a packed-depth one with the material's map when it cuts out (alphaTest), drawn
 // from the side facing away from the light. A program is found by its key, so a stand-in with the same settings

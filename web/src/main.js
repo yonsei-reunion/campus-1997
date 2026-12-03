@@ -41,7 +41,7 @@ import { Verge } from './verge.js';
 import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
-import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
+import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
 import { GAME_LIST, GAME_SEASON } from './games.js';
 import { DigiCam } from './digicam.js';
 import { ago } from './dolt.js';
@@ -136,6 +136,25 @@ const treeFiles = (campus) => [...new Set(campus.trees.map((t) => t[0]))].flatMa
 const vegFiles = (campus) => treeFiles(campus)
   .concat([...new Set(campus.shrubs.map((s) => s[0]))].flatMap((k) => [shrubFile(k), shrubFile(k + '_far')]));
 const bin = (u) => fetchCounted(u).then((b) => new Float32Array(b));
+// What stands only farther than this from the start (campus.json spawn) takes its textures after the start button
+// (materials.js texturesLate): 2026-12-04 the tulip trees and magnolias (500 m and more), the pansy and summer beds
+// and the violet azaleas, 용재 좌상 (368 m: materials.json `at`). Its own textures only: a material that something
+// nearer shows too comes as before.
+const LATE_R = 300;
+// the vegetation's models with what each plants: [file, 'tree' | 'shrub', key]
+const vegModels = (campus) => [...new Set(campus.trees.map((t) => t[0]))].flatMap((sp) => [0, 1].map((v) => [treeFile(sp, v), 'tree', sp]))
+  .concat([...new Set(campus.shrubs.map((s) => s[0]))].flatMap((k) => [k, k + '_far'].map((f) => [shrubFile(f), 'shrub', k])));
+// the material names of those models (list: [[file, kind, key, names]]) that only models standing farther than r
+// from (x, y) show
+function farOnlyMaterials(list, campus, [x, y], r) {
+  const near = {};
+  for (const [kind, rows] of [['tree', campus.trees], ['shrub', campus.shrubs]]) {
+    for (const [k, px, py] of rows) if (Math.hypot(px - x, py - y) <= r) near[kind + k] = true;
+  }
+  const far = new Set(), keep = new Set();
+  for (const [, kind, key, names] of list) for (const n of names) (near[kind + key] ? keep : far).add(n);
+  return new Set([...far].filter((n) => !keep.has(n)));
+}
 
 function seasonButtons(v) {
   document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('on', b.dataset.season === v));
@@ -258,14 +277,19 @@ async function main() {
 
   const lib = new MaterialLibrary(matDefs);
   lib.setSeason(season);
+  lib.setLate(new Set(), campus.spawn.pos, LATE_R);       // (the statues' bronze by where it stands: materials.json at)
   // the halls' textures asked for as soon as their files are in, not once they are parsed and merged
   for (const u of halls) glbMaterials(u).then((names) => { for (const n of names) if (lib.defs[n]) lib.get(n); });
   // ... and the trees' (their impostors are drawn from them) and the people's faces before every other texture: the
-  // steps from the trees to the shadows wait for these, and can then work while the rest still comes down
+  // steps from the trees to the shadows wait for these, and can then work while the rest still comes down. Once every
+  // vegetation model is in, so that what only far ones show is known first (LATE_R)
   texturesFirst(askFaces).catch(() => {});      // (Cast.load reports it)
-  for (const f of treeFiles(campus)) {
-    glbMaterials(MODELS + f).then((names) => texturesFirst(() => { for (const n of names) if (lib.defs[n]) lib.get(n); }));
-  }
+  const vegNames = Promise.all(vegModels(campus).map(([f, kind, key]) => glbMaterials(MODELS + f).then((names) => [f, kind, key, names])))
+    .then((list) => {
+      lib.setLate(farOnlyMaterials(list, campus, campus.spawn.pos, LATE_R));
+      texturesFirst(() => { for (const [, kind, , names] of list) if (kind === 'tree') for (const n of names) if (lib.defs[n]) lib.get(n); });
+      return list;
+    });
   const chunks = new CampusChunks(cells, { lib, scene });
   const nearCells = chunks.near([campus.spawn.pos]);
   chunks.ask(nearCells);
@@ -472,11 +496,13 @@ async function main() {
   await Promise.all([
     ...species.flatMap((sp) => [0, 1].map(async (v) => {
       const g = await load(treeFile(sp, v), '나무를 심는 중…');
+      await vegNames;                       // (what only far models show: late, above)
       bindMaterials(g.scene, lib);
       kits[`${sp}_${v}`] = g.scene;
     })),
     ...Object.keys(shrubCounts).flatMap((k) => [k, k + '_far']).map(async (k) => {
       const g = await load(shrubFile(k), '회양목을 다듬는 중…');
+      await vegNames;
       bindMaterials(g.scene, lib);
       shrubScenes[k] = g.scene;
     }),
@@ -2063,16 +2089,27 @@ async function main() {
   for (const g of Object.values(chunks.groups)) holdStill(g);
   for (const st of kitCull.sets) for (const d of [st.near, st.far, st.far2, st.far3]) if (d) for (const m of d.parts) if (m.parent === scene) holdStill(m);
   // then the big textures at full size, where the loading screen had their smaller copies (materials.js laterFull)
-  chunks.allIn.then(() => upgradeTextures());
+  // (and the late textures: the far trees' impostors drawn again with their leaves, the shadows with them)
+  chunks.allIn.then(() => upgradeTextures()).then(() => {
+    const shows = (root, names) => { let y = false; root.traverse((o) => { if (o.isMesh && names.has(o.material?.name)) y = true; }); return y; };
+    const late = Object.keys(forest.impostors).filter((k) => shows(forest.kits[k], lib.lateNames));
+    if (late.length) forest.renderImpostorsOf(renderer, late);
+    shadows.invalidate();
+  });
   // the town beyond the gate: its houses, 신촌 로터리's landmarks and signs, the bridge (campus_town.glb, 1.3 MB), down
   // while the title card is up rather than on the loading screen (2026-11-16). __y97.townLoaded: for the tools that
   // shoot or bake (tools/snapshots.mjs, tools/bake_sun_shadows.mjs)
   window.__y97.townLoaded = !campus.town;
   if (campus.town) {
-    window.__y97.townReady = loadGLB(MODELS + 'campus_town.glb').then((g) => {
-      const had = new Set(scene.children);
-      addTown(scene, g, lib, terrain.material);
-      for (const o of scene.children) if (!had.has(o)) sunMap.patchScene(o, farScenery);
+    // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
+    // look south linked its seven programs in one frame, a 90 - 120 ms gap)
+    window.__y97.townReady = loadGLB(MODELS + 'campus_town.glb').then(async (g) => {
+      const hold = new THREE.Group();
+      addTown(hold, g, lib, terrain.material);
+      for (const o of hold.children) sunMap.patchScene(o, farScenery);
+      await texturesReady([hold]);
+      await compileLate(renderer, hold, camera, scene);
+      for (const o of [...hold.children]) scene.add(o);
       festivalBanner();
     }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; });
   }

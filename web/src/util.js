@@ -66,11 +66,15 @@ export function phoneCopy(url, max) {
   const c = MOBILE && PHONE[url.replace(/^\.\//, '')]?.at(-1);
   return c && c[1] <= max ? c[0] : url;
 }
-// the largest copy on any device (null when there is none): what a desktop shows first while the full image still
-// comes (a source with only a 512 copy: none, the full image straight away)
+// what a desktop shows first while the full image still comes (null: the full image straight away): the largest copy
+// of a colour map or the sky (a source with only a 512 copy: none); of a normal or roughness map its smallest copy, as
+// a phone's (512: 3.3 MB less for the loading screen, 2026-12-04; the title card's view is too far off to tell)
+const RELIEF = /\/(nor|rough)\.jpg$/;
 export function smallCopy(url) {
-  const c = PHONE[url.replace(/^\.\//, '')]?.[0];
-  return c && c[1] >= 1024 ? c[0] : null;
+  const cs = PHONE[url.replace(/^\.\//, '')];
+  if (!cs) return null;
+  if (RELIEF.test(url)) return cs.at(-1)[0];
+  return cs[0][1] >= 1024 ? cs[0][0] : null;
 }
 document.documentElement.classList.toggle('touch', MOBILE);
 

@@ -13,6 +13,7 @@ its WebP falls back to the PNG by itself.
   python tools/webp_textures.py a.png b.png  these files
 
 The texture tools (make_textures.py, make_shrub_textures.py) call to_webp() after each save.
+The town's sign atlases (SIGNS) go as lossless WebP: 40 % fewer bytes, the same pixels.
 A data map (ground_*) must stay exact: lossy colour would change it. The baked sun maps (sun_shadow.png,
 sun_ground.png: LOSSLESS) go as lossless WebP, the same values in 10 % fewer bytes (tools/bake_sun_shadows.mjs runs
 this after a bake).
@@ -45,6 +46,10 @@ RECORD = os.path.join(ROOT, 'tools/webp_sources.json')
 PATTERNS = ('leaf_*.png', 'litter_*.png')
 FACES = os.path.join(ROOT, 'web/public/assets/models/people/faces/*.png')     # (a face's colour under its alpha 0 is the eye: exact)
 LOSSLESS = ('sun_shadow.png', 'sun_ground.png')
+# the town's sign atlases and shop fronts (tools/make_textures.py): lettering, so lossless (lossy colour blurs the
+# strokes' edges and halves the colour's resolution), 2.73 → 1.70 MB of what comes after the start button
+SIGNS = ('lane97.png', 'lane13.png', 'sign_yonseiro.png', 'sign_yro97.png', 'sign_roof.png', 'sign_sinchon2.png',
+         'sign_rotary.png', 'sign_station.png', 'sign_mouth.png')
 PBR = os.path.join(TEX, 'pbr/*/*.jpg')
 SRC = os.path.join(ROOT, 'assets_src/textures')
 STATUES = os.path.join(TEX, 'statues/*.jpg')
@@ -82,7 +87,7 @@ def to_webp(png, rec=None):
     im = Image.open(png)
     im.load()
     relief = os.path.basename(os.path.dirname(png)) == 'faces' and png.endswith('_n.png')
-    if os.path.basename(png) in LOSSLESS or relief:
+    if os.path.basename(png) in LOSSLESS + SIGNS or relief:
         im.save(png[:-4] + '.webp', 'WEBP', lossless=True, quality=100, method=4, exact=True)
     else:
         # exact: keep the colour under transparent pixels (the atlases bleed their edge colour there for the mip maps)
@@ -163,7 +168,7 @@ def main(args):
     else:
         files = sorted(glob.glob(PBR))
         if '--pbr' not in args:
-            files = (sorted(p for pat in PATTERNS + LOSSLESS for p in glob.glob(os.path.join(TEX, pat))) + sorted(glob.glob(FACES))
+            files = (sorted(p for pat in PATTERNS + LOSSLESS + SIGNS for p in glob.glob(os.path.join(TEX, pat))) + sorted(glob.glob(FACES))
                      + sorted(glob.glob(STATUES)) + files)
         if '--all' not in args:
             stale = lambda p: rec.get(_key(p)) != 'jpg:' + _sha1(p) and (

@@ -557,6 +557,10 @@ export class Forest {
   renderImpostors(renderer) {
     renderImpostors(renderer, Object.values(this.impostors));
   }
+  // ... of these kits only (keys: species_variant), e.g. once their late textures are in (main.js)
+  renderImpostorsOf(renderer, keys) {
+    renderImpostors(renderer, keys.map((k) => this.impostors[k]).filter(Boolean));
+  }
 
   update(camPos, force = false) {
     if (!force && this.nearDist === this.lastNear && camPos.distanceToSquared(this.lastUpdate) < 64) return;

@@ -1,5 +1,5 @@
 {
- "_doc": "Shared material library. Blender builds preview materials from it; the web app rebuilds MeshStandardMaterials by name. tile = metres per texture repeat (UVs are in metres).",
+ "_doc": "Shared material library. Blender builds preview materials from it; the web app rebuilds MeshStandardMaterials by name. tile = metres per texture repeat (UVs are in metres). at = [x, y] where the one thing that wears it stands (a statue): the web takes its textures after the start button when that is far from the start (web/src/main.js LATE_R).",
  "stone_rubble": {
   "weather": 0.3,
   "streak": 0.2,
@@ -1575,12 +1575,20 @@
    0.2,
    0.25,
    0.135
+  ],
+  "at": [
+   -39.4,
+   -31.7
   ]
  },
  "yongjae_plaque": {
   "_doc": "용재 좌상 받침 앞면의 검은 명판: 「용재 백낙준 박사상」과 비문 (tools/make_textures.py yongjae_plaque, 2005 · 2007년 사진)",
   "image": "yongjae_plaque.png",
-  "rough": 0.35
+  "rough": 0.35,
+  "at": [
+   -39.4,
+   -31.7
+  ]
  },
  "roof_patina": {
   "_doc": "한국어학당의 연한 청록 금속 지붕 (2004년 사진, blender/landmarks.py kli; 고증 3.27)",

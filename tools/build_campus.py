@@ -13928,8 +13928,16 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzelle
                 'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
                 'seongam_floor'}
 json.dump(out, open(os.path.join(ROOT, 'data/campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-json.dump({k_: v_ for k_, v_ in out.items() if k_ not in BLENDER_ONLY},
-          open(os.path.join(ROOT, 'web/public/data/campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+# and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
+# (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)
+BLENDER_ONLY_TOWN = {'paint', 'kerbs', 'rail', 'zebra'}
+def web_copy(c):
+    w = {k: v for k, v in c.items() if k not in BLENDER_ONLY}
+    if 'town' in w:
+        w['town'] = {k: v for k, v in w['town'].items() if k not in BLENDER_ONLY_TOWN}
+    return w
+json.dump(web_copy(out), open(os.path.join(ROOT, 'web/public/data/campus.json'), 'w'), ensure_ascii=False,
+          separators=(',', ':'))
 _fx = -tf['half'] + np.arange(tf['n']) * tf['step']
 for k_, h_ in (('near', Hn - DATUM.D['near']), ('south', HS - DATUM.D['south']), ('north', HN - DATUM.D['north']),
                ('far', Hf - datum.tilt(*np.meshgrid(_fx, _fx)))):

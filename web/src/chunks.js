@@ -10,7 +10,7 @@ import { loadGLB, prefetch, glbMaterials, bindMaterials, mergeStatic } from './w
 import { drapeTerrain } from './terrain.js';
 import { texturesReady } from './materials.js';
 import { cellStandIn, FAR_IN, FAR_OUT } from './farlod.js';
-import { compileInSlices } from './warmup.js';
+import { compileLate } from './warmup.js';
 
 export const NEAR_R = 250;                // m from the gate (and from wherever the walk is set down) to the cell's box
 const AHEAD = 3;                          // files coming down at once behind the loading screen
@@ -198,19 +198,7 @@ export class CampusChunks {
     if (this.late) {
       this.onPrepare?.(merged);
       await texturesReady([merged]);
-      const r = this.renderer;
-      if (r) {
-        const warm = this.warm ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-        // (the scene's lights and fog: the programs the frame will ask for; without the parallel compile, the links a
-        // few at a time between the frames, warmup.js, not all in the frame that first draws the cell)
-        if (r.extensions.has('KHR_parallel_shader_compile')) {
-          const prev = r.getRenderTarget();
-          r.setRenderTarget(warm);
-          const c = r.compileAsync(merged, this.camera, this.scene);
-          r.setRenderTarget(prev);
-          await c;
-        } else await compileInSlices(r, merged, this.camera, warm, null, { budget: 8, scene: this.scene });
-      }
+      if (this.renderer) await compileLate(this.renderer, merged, this.camera, this.scene);
     }
     for (const m of meshes) this.groups[f.kind].add(m);
     f.in = true;

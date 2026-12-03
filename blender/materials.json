@@ -1,5 +1,5 @@
 {
- "_doc": "Shared material library. Blender builds preview materials from it; the web app rebuilds MeshStandardMaterials by name. tile = metres per texture repeat (UVs are in metres).",
+ "_doc": "Shared material library. Blender builds preview materials from it; the web app rebuilds MeshStandardMaterials by name. tile = metres per texture repeat (UVs are in metres). at = [x, y] where the one thing that wears it stands (a statue): the web takes its textures after the start button when that is far from the start (web/src/main.js LATE_R).",
  "stone_rubble": {
   "weather": 0.3,
   "streak": 0.2,
@@ -1084,8 +1084,8 @@
  "wagon_brown": {"_doc": "신촌역 구내 북쪽 옆선에 선 유개화차의 짙은 갈색 몸 (서울연구원 52044 · 52045, 1996)", "color": [0.16, 0.07, 0.05], "rough": 0.6, "metal": 0.3},
  "wood_soffit": {"_doc": "루스채플 처마 밑 경사면의 짙은 갈색 판 (학교 홈페이지 chapel.jpg, 학교연혁_루스채플.jpg, reference/고증/3.25)", "tex": "wood_planks_dirt", "tile": 3.0, "tint": [0.3, 0.21, 0.15], "rough": 0.75},
  "tarp_orange": {"_doc": "신촌역 구내 북쪽 마당의 덮개를 씌운 더미 (서울연구원 52044 · 52045 · 52074 · 52090, 1996; 1997년 7월 원본 스캔의 흰 윗면과 타이어: 고증 4.8.4)", "color": [0.78, 0.36, 0.12], "rough": 0.85},
- "bronze_yongjae": {"_doc": "용재 좌상(1987)의 청동: 2005 · 2007년 사진처럼 녹이 슨 흐린 초록. 정밀 원형을 구운 맵 (blender/statues.py yongjae_sculpt, 고증 3.2-3.3)", "maps": "statues/yongjae", "color": [0.2, 0.25, 0.135]},
- "yongjae_plaque": {"_doc": "용재 좌상 받침 앞면의 검은 명판: 「용재 백낙준 박사상」과 비문 (tools/make_textures.py yongjae_plaque, 2005 · 2007년 사진)", "image": "yongjae_plaque.png", "rough": 0.35},
+ "bronze_yongjae": {"_doc": "용재 좌상(1987)의 청동: 2005 · 2007년 사진처럼 녹이 슨 흐린 초록. 정밀 원형을 구운 맵 (blender/statues.py yongjae_sculpt, 고증 3.2-3.3)", "maps": "statues/yongjae", "color": [0.2, 0.25, 0.135], "at": [-39.4, -31.7]},
+ "yongjae_plaque": {"_doc": "용재 좌상 받침 앞면의 검은 명판: 「용재 백낙준 박사상」과 비문 (tools/make_textures.py yongjae_plaque, 2005 · 2007년 사진)", "image": "yongjae_plaque.png", "rough": 0.35, "at": [-39.4, -31.7]},
  "roof_patina": {"_doc": "한국어학당의 연한 청록 금속 지붕 (2004년 사진, blender/landmarks.py kli; 고증 3.27)", "color": [0.2, 0.42, 0.33], "rough": 0.55, "metal": 0.35},
  "roof_seam_grey": {"_doc": "대우관 날개의 회색 금속판 지붕 (2004년 사진의 무딘 중간 회색, 고증 3.6 「날개 뒤 끝 박공과 지붕」): 하늘을 덜 비추게 metal 을 낮춤", "color": [0.17, 0.18, 0.19], "rough": 0.85, "metal": 0.1},
  "stone_verde": {"_doc": "중앙도서관 1층 칸 뒷벽의 짙은 초록 돌 (2004년 사진, blender/landmarks.py library; 고증 3.2-3.3 「1층 칸」)", "color": [0.07, 0.1, 0.09], "rough": 0.6},

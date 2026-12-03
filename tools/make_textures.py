@@ -869,6 +869,7 @@ def sinchon2_signs():
             size -= 4
         d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm')
     img.save(os.path.join(OUT, 'sign_sinchon2.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_sinchon2.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_sinchon2')
 
 
@@ -965,6 +966,7 @@ def yro97_signs():
     d.rectangle([0, 0, 511, H - 1], outline=(110, 80, 50), width=3)
     img.paste(memo, (X0, Y0))
     img.save(os.path.join(OUT, 'sign_yro97.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_yro97.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_yro97')
 
 
@@ -1120,6 +1122,7 @@ def lane97_tex():
         for kind in range(4):
             img.paste(bay(make, kind), (kind * 256, 1024 + make * 224))
     img.save(os.path.join(OUT, 'lane97.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'lane97.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('lane97')
 
 
@@ -1381,6 +1384,7 @@ def lane13_tex():
     g.rectangle([0, 0, W - 1, H - 1], outline=(240, 232, 236), width=3 * K)
     img.paste(m_.resize((128, 292), Image.LANCZOS), (512, 732))
     img.save(os.path.join(OUT, 'lane13.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'lane13.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('lane13')
 
 
@@ -1596,6 +1600,7 @@ def roof_signs():
     d.text((x0 + 380, y0 + 20), 'ENTERPRISE COMMUNICATION INC.', font=fnt(14), fill=(40, 50, 90), anchor='mm')
     d.text((x0 + 380, y0 + 72), 'INDIS', font=fnt(70), fill=(30, 40, 110), anchor='mm')
     img.save(os.path.join(OUT, 'sign_roof.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_roof.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_roof')
 
 
@@ -1685,6 +1690,7 @@ def yro_signs():
     d.text((560, y0 + 66), '일시: 96.5.4 16:00 ~ 17:00    T. 325-6282', font=f3, fill=(200, 40, 40), anchor='lm')
     img.paste(ban.resize((2048, H - yro97.VS_ROWS * CH), Image.LANCZOS), (0, yro97.VS_ROWS * CH))
     img.save(os.path.join(OUT, 'sign_yonseiro.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_yonseiro.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_yonseiro')
 
 
@@ -1781,6 +1787,7 @@ def rot_signs():
         w = d.textlength(txt, font=f)
         d.text((239 - w / 2, yy), txt, font=f, fill=white, anchor='lm')
     img.save(os.path.join(OUT, 'sign_rotary.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_rotary.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_rotary')
 
 
@@ -2044,6 +2051,7 @@ def mouth_signs():
     text_c(x0 + w / 2, y0 + h / 2 + 2, 'GRAND MART   그랜드마트', 66, w - 80, (240, 240, 230, 255), path=fbo)
     # (drawn at twice, kept at 1024 in a palette of 128 colours: about 80 KB)
     img.resize((W // 2, W // 2), Image.LANCZOS).quantize(128, method=Image.FASTOCTREE).save(os.path.join(OUT, 'sign_mouth.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_mouth.png'))           # (lossless: tools/webp_textures.py SIGNS)
     with open(os.path.join(ROOT, 'data/sign_mouth_uv.json'), 'w') as fp:
         json.dump(uv, fp, indent=1, ensure_ascii=False)
         fp.write('\n')
@@ -2197,6 +2205,7 @@ def station_sign():
         w = d.textlength(txt, font=f)
         d.text((W_ / 2 - w / 2, y), txt, font=f, fill=(22, 22, 22), anchor='lm')
     img.resize((1024, 512), Image.LANCZOS).save(os.path.join(OUT, 'sign_station.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_station.png'))           # (lossless: tools/webp_textures.py SIGNS)
     print('sign_station')
 
 

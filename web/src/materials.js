@@ -27,10 +27,14 @@ export function upload(t) { gpu?.initTexture(t); }
 // come as that copy first, so the loading screen waits for 6 MB of them instead of 17 MB, and the full images come
 // after it, once every cell of the halls is in (main.js upgradeTextures): each texture's image is swapped in place,
 // its tiled copies (tiled) and the packs drawn from it (packTextures) with it.
-const later = [];                       // { t, url (versioned), srgb, flipY }
+const later = [];                       // { t, url (versioned), srgb, flipY, max, done }
 const copiesOf = new WeakMap();         // texture -> its tiled copies
 const packsOf = new WeakMap();          // texture -> the packs to draw again when its full image is in
-export function laterFull(t, url, { srgb = true, flipY = false } = {}) { later.push({ t, url, srgb, flipY }); }
+export function laterFull(t, url, { srgb = true, flipY = false, max = Infinity } = {}) {
+  const e = { t, url, srgb, flipY, max, done: false };
+  later.push(e);
+  return e;
+}
 export function firstUrl(url, mobileMax) {
   if (MOBILE) return { first: phoneCopy(url, mobileMax), full: null };
   const c = smallCopy(url);
@@ -44,8 +48,11 @@ export function upgradeTextures() {
   if (upgraded) return upgraded;
   upgraded = (async () => {
     const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    for (const { t, url, srgb, flipY } of later) {
-      const img = await new Promise((r) => imageTexture(url, { srgb, flipY }, (nt) => r(nt.image), () => r(null)));
+    for (const e of later) {
+      if (e.done) continue;                     // (a late texture asked for since by what does wait: loadTex)
+      e.done = true;
+      const { t, url, srgb, flipY, max } = e;
+      const img = await new Promise((r) => imageTexture(url, { srgb, flipY, max }, (nt) => r(nt.image), () => r(null)));
       if (!img) continue;
       const old = t.image;
       // (let go on the GPU first: three keeps a texture's storage at the size it was made, and writes a new image of
@@ -60,6 +67,7 @@ export function upgradeTextures() {
       old?.close?.();
       await frame();
     }
+    lateKeys.clear();
     allFull = true;
   })();
   return upgraded;
@@ -234,6 +242,7 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   }
   const t = new THREE.Texture();
   t.flipY = false;
+  t.userData.url = url;                 // (tools/loadbudget.mjs: which files a part of the scene shows)
   const opts = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
     colorSpaceConversion: srgb ? 'default' : 'none' };
   // (its turn among the loading screen's downloads: above)
@@ -252,8 +261,37 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
 
 // NOTE: flipY=false everywhere -> matches glTF UV convention (v=0 at the top of the image)
 // share: a map that other parts also read on the CPU (util.js sharedBlob: one download for all)
-export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobileMax = MOBILE_MAX_TEX, share = false } = {}) {
+// late: a texture nothing on the loading screen waits for (texturesLate below; the clipped shrubs' normal maps)
+export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobileMax = MOBILE_MAX_TEX, share = false, late = false } = {}) {
   const key = url + srgb + flipY;
+  if ((late || lateDepth > 0) && !upgraded && !cache.has(key)) {
+    const t = new THREE.Texture(standIn(url, srgb));
+    const full = versioned(MOBILE ? phoneCopy(url, mobileMax) : url);
+    t.userData.url = full;
+    lateKeys.set(key, { e: laterFull(t, full, { srgb, flipY, max: MOBILE ? mobileMax : Infinity }), share });
+    t.flipY = false;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    cache.set(key, t);
+  } else if (!late && !lateDepth && lateKeys.has(key)) {
+    // (asked for again by something that does wait for it: its image now, as any other's)
+    const { e, share: sh } = lateKeys.get(key);
+    lateKeys.delete(key);
+    e.done = true;
+    let done;
+    const pr = new Promise((r) => (done = r));
+    pending.add(pr);
+    loading.set(e.t, pr);
+    imageTexture(e.url, { srgb, flipY, max: e.max, share: sh }, (nt) => {
+      e.t.dispose();
+      e.t.image = nt.image;
+      e.t.needsUpdate = true;
+      upload(e.t);
+      pending.delete(pr); done();
+    }, () => { pending.delete(pr); done(); });
+  }
   if (!cache.has(key)) {
     let done;
     const pr = new Promise((r) => (done = r));
@@ -277,6 +315,30 @@ export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobile
     cache.set(key, t);
   }
   return cache.get(key);
+}
+
+// Textures of what stands only far from the start (main.js LATE_R: two kinds of tree, three of shrub bed, 용재 좌상)
+// and the clipped shrubs' normal maps: the loading screen neither asks for nor waits for them (2.2 MB, 2026-12-04).
+// Each is a 1 x 1 stand-in till upgradeTextures brings its image (after the start button, once every cell is in):
+// a colour map grey and see-through (a leaf card cut away, a solid face grey under its tint), a normal map flat, any
+// other data map white. The material, and so its shader, is the same from the first frame. ask(): the materials it
+// makes (in its own turn) take their textures so. Asked for again by something that waits for it, a texture comes at
+// once (loadTex).
+let lateDepth = 0;
+const lateKeys = new Map();             // loadTex key -> { e: its entry in later, share }, till its image is asked for
+export function texturesLate(ask) { lateDepth++; try { return ask(); } finally { lateDepth--; } }
+const standIns = {};
+function standIn(url, srgb) {
+  const kind = srgb ? 'colour' : /(^|[/_])nor(_\w+)?\.\w+$/.test(url) ? 'normal' : 'data';
+  if (!standIns[kind]) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const g = c.getContext('2d');
+    g.fillStyle = { colour: 'rgba(128,128,128,0.3)', normal: 'rgb(128,128,255)', data: '#fff' }[kind];
+    g.fillRect(0, 0, 1, 1);
+    standIns[kind] = c;
+  }
+  return standIns[kind];
 }
 
 function tiled(url, tile, srgb) {
@@ -900,8 +962,25 @@ export class MaterialLibrary {
     return v;
   }
 
+  // What stands only farther than r m from (x, y) takes its textures late (texturesLate): the materials named in
+  // `names` (main.js: those of far trees' and shrubs' models only) and those whose definition says where they stand
+  // (`at`: a statue's bronze)
+  setLate(names, [x, y] = this.lateFrom ?? [0, 0], r = this.lateR ?? Infinity) {
+    this.lateNames = names;
+    this.lateFrom = [x, y];
+    this.lateR = r;
+  }
+  isLate(name) {
+    const at = this.defs[name]?.at;
+    return !!this.lateNames?.has(name) || (!!at && Math.hypot(at[0] - this.lateFrom[0], at[1] - this.lateFrom[1]) > this.lateR);
+  }
+
   get(name) {
     if (this.mats.has(name)) return this.mats.get(name);
+    return this.isLate(name) ? texturesLate(() => this.make(name)) : this.make(name);
+  }
+
+  make(name) {
     const d = this.defs[name];
     let m;
     if (!d) {
@@ -977,7 +1056,7 @@ export class MaterialLibrary {
         if (SHRUB_LEAVES.has(species)) patchShader(m, CARD_KEY, cardEdit);    // (a shrub's sprigs: hedges.js)
       } else {
         m.userData.hedge = true;
-        if (hedge.normal) m.normalMap = loadTex(hedge.normal, { srgb: false });
+        if (hedge.normal) m.normalMap = loadTex(hedge.normal, { srgb: false, late: true });
         patchShader(m, HEDGE_KEY, hedgeEdit(species));
       }
       this.leafMats.push(m);
@@ -1029,7 +1108,7 @@ export class MaterialLibrary {
       if (m.userData.hedge) {
         const h = hedgeMaps(m.userData.species, season);
         m.map = loadTex(h.map);
-        if (m.normalMap) m.normalMap = loadTex(h.normal, { srgb: false });
+        if (m.normalMap) m.normalMap = loadTex(h.normal, { srgb: false, late: true });
       } else m.map = loadTex(leafUrl(m.userData.species, season, m.userData.young), { repeat: m.userData.opaque });
       m.color.setRGB(...(season === 'autumn' ? m.userData.tintAutumn : m.userData.tint));
       if (season === 'september' && LEAF_VARIANTS[m.userData.species]?.includes('autumn')) m.color.multiply(_late);
