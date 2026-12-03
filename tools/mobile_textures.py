@@ -15,16 +15,19 @@ the walk's height a phone's screen draws them at 512 or less but within a few me
 
 Only colour / normal / roughness maps: a data map (ground_*, sun_*) is also read at full size by the page.
 A PBR map's copy gets its WebP too (tools/webp_textures.py pbr_webp), which the build serves in its place.
+The town's sign atlases over 1024 px (webp_textures.SIGNS: lettering) get a PNG copy (<stem>_1k.png, area average) and
+its lossless WebP: a phone took 1.15 MB of them at 2048 px to draw them at 1024, now 0.46 MB.
 """
 import glob, hashlib, json, os, sys
 from PIL import Image
-from webp_textures import pbr_webp
+from webp_textures import pbr_webp, to_webp, SIGNS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'web/public')
 RECORD = os.path.join(ROOT, 'tools/mobile_sources.json')
 SETS = [('assets/textures/pbr/*/*.jpg', 1024), ('assets/hdri/sky_8k.jpg', 4096),
         ('assets/textures/pbr/*/nor.jpg', 512), ('assets/textures/pbr/*/rough.jpg', 512)]
+SETS += [(f'assets/textures/{n}', 1024) for n in SIGNS]
 
 
 def _sha1(path):
@@ -33,7 +36,8 @@ def _sha1(path):
 
 
 def copy_name(key, size):
-    return f'{key[:-4]}_{size // 1024}k.jpg' if size >= 1024 else f'{key[:-4]}_{size}.jpg'
+    ext = key[-4:]
+    return f'{key[:-4]}_{size // 1024}k{ext}' if size >= 1024 else f'{key[:-4]}_{size}{ext}'
 
 
 def rec_key(key, size):
@@ -51,7 +55,7 @@ def main(args):
         for p in sorted(glob.glob(os.path.join(PUB, pat))):
             key = os.path.relpath(p, PUB).replace(os.sep, '/')
             stem, _, tail = key[:-4].rpartition('_')
-            if (tail.isdigit() or tail[:-1].isdigit() and tail.endswith('k')) and os.path.exists(os.path.join(PUB, stem + '.jpg')):
+            if (tail.isdigit() or tail[:-1].isdigit() and tail.endswith('k')) and os.path.exists(os.path.join(PUB, stem + key[-4:])):
                 continue                                    # (a copy)
             out = copy_name(key, size)
             sha = _sha1(p)
@@ -63,8 +67,15 @@ def main(args):
             if max(im.size) <= size:
                 continue
             s = size / max(im.size)
-            im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS).save(os.path.join(PUB, out),
-                                                                                       quality=90, optimize=True)
+            # (a sign's copy by the area average: LANCZOS's ringing round the strokes made a lossless 1k copy larger
+            # than its 2k source, 290 against 179 KB; the box's 96 KB)
+            png = key.endswith('.png')
+            small = im.resize((round(im.width * s), round(im.height * s)), Image.BOX if png else Image.LANCZOS)
+            if png:
+                small.save(os.path.join(PUB, out), optimize=True)
+                to_webp(os.path.join(PUB, out))             # (lossless, as its source's)
+            else:
+                small.save(os.path.join(PUB, out), quality=90, optimize=True)
             rec[rk] = [out, size, sha]
             if '/pbr/' in key:
                 pbr_webp(os.path.join(PUB, out))            # (its WebP, made from the source: webp_textures.py)

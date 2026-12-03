@@ -87,7 +87,8 @@ def to_webp(png, rec=None):
     im = Image.open(png)
     im.load()
     relief = os.path.basename(os.path.dirname(png)) == 'faces' and png.endswith('_n.png')
-    if os.path.basename(png) in LOSSLESS + SIGNS or relief:
+    base = os.path.basename(png)
+    if base in LOSSLESS + SIGNS or base.replace('_1k.png', '.png') in SIGNS or relief:     # (a sign's phone copy too)
         im.save(png[:-4] + '.webp', 'WEBP', lossless=True, quality=100, method=4, exact=True)
     else:
         # exact: keep the colour under transparent pixels (the atlases bleed their edge colour there for the mip maps)

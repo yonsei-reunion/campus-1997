@@ -715,6 +715,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 재질 · 셰이더는 처음부터 같아, 첫 장면의 프로그램 115개 · 끝의 143개가 같음. 시작 직후 걷는 화면은 전 · 후 빌드가 평균 0.85 / 255 차이(사람 · 차)
 - `campus.json`: `town` 의 Blender 만 읽는 키(`paint` · `kerbs` · `rail` · `zebra`)를 웹 사본에서 뺌(`build_campus.py` `BLENDER_ONLY_TOWN`): gzip 636 → 546 KB(town 207 → 117 KB)
 - 동네(시작 뒤): 간판 아홉 장을 무손실 WebP 로(`webp_textures.py` `SIGNS`, 픽셀 같음): 동네 텍스처 3.26 → 2.28 MB. 붙이기 전에 텍스처를 기다리고 셰이더를 컴파일해, 남쪽을 처음 볼 때 링크하던 프로그램 7 → 0개, 그 프레임의 공백 124 ~ 157 → 27 ~ 28 ms(정문에서 남쪽으로 돌아섬, 두 번씩)
+  - 폰: 1024 px 를 넘는 간판 그림 셋(`sign_yonseiro` · `sign_yro97` · `lane97`)에 1024 사본(`mobile_textures.py`, 면적 평균으로 줄인 PNG 와 그 무손실 WebP). 폰이 2048 px 로 받아 1024 로 줄이던 1.15 → 0.46 MB, `?touch` 의 동네 텍스처 1.58 MB. LANCZOS 로 줄이면 획 둘레의 물결 때문에 무손실 사본이 원본보다 컸음(`sign_yro97` 179 → 290 KB)
 - 시간: 기계가 바빠(부하 평균 13) 같은 빌드도 시작 버튼까지 3.5 ~ 8.9 s 로 흔들려, 이번에는 시간 차이를 말하지 않음
 - 동네를 칸으로(#287): 두 길을 시험하고 넣지 않음
   - 파일을 칸마다: Blender 가 내보내기 전에 메시를 160 m 칸으로 자르고(면의 가운데로) `split_glb.mjs` 로 나눔. Draco 프리미티브 169 → 512개, `campus_town.glb` gzip 1.66 → 1.93 MB, 칸 파일 합 1.99 MB(+20 %). 동네는 시작 뒤에 받는 2 MB 라 거리순으로 받는 이득보다 큼

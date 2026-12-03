@@ -4,6 +4,11 @@
   4096,
   "72ff4ef53afa957c89ea89142b65e68fc3a21516"
  ],
+ "assets/textures/lane97.png": [
+  "assets/textures/lane97_1k.png",
+  1024,
+  "dfbb03afdedb2f7fff77bdc9dedba2978ac2953c"
+ ],
  "assets/textures/pbr/asphalt_02/diff.jpg": [
   "assets/textures/pbr/asphalt_02/diff_1k.jpg",
   1024,
@@ -333,5 +338,15 @@
   "assets/textures/pbr/wood_planks_dirt/rough_512.jpg",
   512,
   "7ae06e23796458b880ef9f8b7105123e977c5a9c"
+ ],
+ "assets/textures/sign_yonseiro.png": [
+  "assets/textures/sign_yonseiro_1k.png",
+  1024,
+  "46e4e0c52e0e412b56c70bb46c9a6c09302d1477"
+ ],
+ "assets/textures/sign_yro97.png": [
+  "assets/textures/sign_yro97_1k.png",
+  1024,
+  "3b7b379266a67d12d5fabbafecabd26b4986073f"
  ]
 }
