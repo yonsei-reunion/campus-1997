@@ -475,6 +475,16 @@ export class Sound {
     } else this._tone(this.master, { at: t0, type: 'square', f: what === 'go' ? 1320 : 880, gain: 0.05, attack: 0.004, hold: what === 'go' ? 0.32 : 0.12, decay: 0.05 });
   }
 
+  // the camera's shutter (digicam.js), not placed: the blade's click and the mirror-less clack after it
+  shutter() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t0 = ctx.currentTime;
+    this._burst(this.master, { at: t0, type: 'bandpass', f: 4200, q: 1.4, gain: 0.16, attack: 0.001, decay: 0.03 });
+    this._burst(this.master, { at: t0 + 0.07, type: 'bandpass', f: 2600, q: 1.1, gain: 0.12, attack: 0.002, decay: 0.05 });
+    this._tone(this.master, { at: t0, type: 'square', f: 1900, gain: 0.015, attack: 0.002, decay: 0.03 });
+  }
+
   // somebody thrown into the fountain (birthday.js): the body's thump, the burst of water, the drops coming back
   splash(p) {
     const ctx = this.ctx;

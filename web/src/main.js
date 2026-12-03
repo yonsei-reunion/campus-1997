@@ -42,6 +42,7 @@ import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
 import { GAME_LIST, GAME_SEASON } from './games.js';
+import { DigiCam } from './digicam.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
 import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
@@ -1162,6 +1163,7 @@ async function main() {
   // birthday scene, the keys and fingers held) and the walker stands idle at the gate as when the page came up
   const toTitle = () => {
     if (!started && !bird.active) return;
+    digicam.close();
     shootout?.stop();                        // (its onQuit goes on with the walk: stopped below)
     race?.stop();
     race?.closePicker();
@@ -1677,6 +1679,20 @@ async function main() {
   const writeMemo = () => { if (memoFree()) memos.openWrite(); };
   // the list from the walk itself (L or the HUD's 「쪽지 목록」), not only from the title and settings cards
   const listMemos = () => { if (memoFree()) memos.openList(); };
+  // ---------------------------------------------------------------- 디카 (src/digicam.js)
+  // P or the HUD's 「사진 찍기」: the walker stops and looks through a camera; the photos to download. Its own keys
+  // (main.js's keydown leaves them to it), but for the seasons and the film, which change the picture
+  const digicam = new DigiCam({
+    player, camera, canvas, sound,
+    toast: (t, ms) => ui.toast(t, ms),
+    canOpen: () => memoFree() && !memos.open,
+    place: (x, y) => ui.placeName(x, y, onRoad(x, y)),
+    date: () => SEASONS[season].date,
+    onOpen: () => { player.enabled = false; touch.reset(); player.keys.clear(); player.stick.set(0, 0); ui.setPrompt(null); },
+    onClose: () => resume(),
+    keys: (e) => { if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]); else if (e.code === 'KeyF') toggleFilm(); },
+  });
+  $('#camerabtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); digicam.open(); });
   $('#memolistbtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); listMemos(); });
   $('#memobtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); writeMemo(); });
   $('#memo-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); memos.openList(); });
@@ -1692,7 +1708,7 @@ async function main() {
       else if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]);
       return;
     }
-    if (!started || memos.open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!started || memos.open || digicam.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
     // (the settings card is open: Enter is its focused button's, and no card opens behind it)
@@ -1787,6 +1803,7 @@ async function main() {
       traffic.movers(player.x, player.y, player.movers);
       birthday?.movers(player.x, player.y, player.movers);
       shootout?.movers(player.x, player.y, player.movers);
+      digicam.update(dt);
       player.update(dt);
     }
     let span = SH;
@@ -1862,7 +1879,15 @@ async function main() {
       if (MOBILE) ui.clearWalker(player.screenBox(camera));     // the prompt button off the walker (phones)
     }
     if (dryRun) return;
+    // a shot (src/digicam.js) where the walk is drawn below the screen's own pixels (phones: 1): that one frame at the
+    // screen's density, up to 2, so the photo is not the size of a CSS pixel grid. Not with TAA (a new size starts
+    // its history over: the frame would come out unsmoothed); the desktops draw at their density already
+    const shotR = digicam.want && !post.taaOn ? Math.min(devicePixelRatio, 2) : 0, r0 = renderer.getPixelRatio();
+    const sizeR = (r) => { renderer.setPixelRatio(r); post.composer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
+    if (shotR > r0 + 0.01) sizeR(shotR);
     post.draw(tAcc);
+    digicam.afterDraw();            // (a shot: the picture just drawn, before the browser lets it go)
+    if (shotR > r0 + 0.01) sizeR(r0);
   };
   let dryRun = false;               // (frame() without its drawing: the first frame's view set up ahead, below)
   // The first frame's work done ahead while the page still answers: every texture in (each went up to the GPU as it
@@ -1937,7 +1962,7 @@ async function main() {
     },
   };
   window.__y97 = { scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
-    startWalk, enterBird, leaveBird, toTitle, record, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
+    startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
     // (the kits whole for it: it draws them from above, tile by tile)

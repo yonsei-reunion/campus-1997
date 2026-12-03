@@ -284,6 +284,7 @@ export class Player {
     this.goal = null;
     // {pos, look, k?}: the camera eases to this view instead of following behind (k = 1 sets it at once)
     this.camOverride = null;
+    this.hideBody = false;            // the body not drawn whatever the view (the camera: digicam.js looks from the eyes)
     this.stick = new THREE.Vector2();
     this.movers = [];
     this.ray = new THREE.Raycaster();
@@ -643,7 +644,7 @@ export class Player {
   cameraSet() {
     const c = this.cam, p = this.pos, at = this.camera.position;
     const inHead = (this.fpv || c.fp > 0) && at.distanceToSquared(this._eye.set(p.x, c.eyeY ?? p.y + this.eyeH, p.z)) < FP_BODY * FP_BODY;
-    this.showBody(!inHead);
+    this.showBody(!inHead && !this.hideBody);
     c.set.copy(at);
   }
 

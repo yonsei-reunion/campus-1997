@@ -1,0 +1,98 @@
+/* 디카 (digicam.js): the viewfinder over the game, the buttons beside it, the photos taken */
+body.digicam #hud > :not(#toast), body.digicam #touch, body.digicam #datestamp { display: none !important; }
+/* (not in a mini game: its HUD button goes, as 쪽지 쓰기 does: memos.css) */
+body.shootout #camerabtn, body.racing #camerabtn, body.photoquiz #camerabtn, body.paging #camerabtn, body.cheering #camerabtn,
+body.classing #camerabtn, body.bdaygame #camerabtn { display: none !important; }
+
+#digicam { position: fixed; inset: 0; z-index: 14; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#digicam:active { cursor: grabbing; }
+#digicam[hidden] { display: none; }
+#digicam .dc-safe { position: fixed; visibility: hidden; pointer-events: none; padding: var(--st) var(--sr) var(--sb) var(--sl); }
+
+/* the frame: everything round it darkened */
+#digicam .dc-frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(8, 12, 18, .55); pointer-events: none; }
+#digicam .dc-c { position: absolute; width: 26px; height: 26px; border: 0 solid rgba(255, 255, 255, .9); }
+#digicam .dc-c.tl { left: 8px; top: 8px; border-width: 3px 0 0 3px; }
+#digicam .dc-c.tr { right: 8px; top: 8px; border-width: 3px 3px 0 0; }
+#digicam .dc-c.bl { left: 8px; bottom: 8px; border-width: 0 0 3px 3px; }
+#digicam .dc-c.br { right: 8px; bottom: 8px; border-width: 0 3px 3px 0; }
+#digicam .dc-focus { position: absolute; left: 50%; top: 50%; width: 54px; height: 40px; transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, .75); border-radius: 4px; }
+#digicam .dc-grid { position: absolute; inset: 0; display: none;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - .5px), rgba(255,255,255,.45) calc(33.333% - .5px), rgba(255,255,255,.45) calc(33.333% + .5px), transparent calc(33.333% + .5px),
+      transparent calc(66.667% - .5px), rgba(255,255,255,.45) calc(66.667% - .5px), rgba(255,255,255,.45) calc(66.667% + .5px), transparent calc(66.667% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - .5px), rgba(255,255,255,.45) calc(33.333% - .5px), rgba(255,255,255,.45) calc(33.333% + .5px), transparent calc(33.333% + .5px),
+      transparent calc(66.667% - .5px), rgba(255,255,255,.45) calc(66.667% - .5px), rgba(255,255,255,.45) calc(66.667% + .5px), transparent calc(66.667% + .5px)); }
+#digicam .dc-frame.grid .dc-grid { display: block; }
+#digicam .dc-top { position: absolute; left: 44px; right: 44px; top: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  color: #fff; font: 700 13px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+#digicam .dc-rec { color: #ff6b5a; letter-spacing: .5px; }
+#digicam .dc-place { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#digicam .dc-zoom { position: absolute; left: 44px; bottom: 14px; display: flex; align-items: center; gap: 8px; color: #fff;
+  font: 700 13px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
+#digicam .dc-bar { width: 70px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+#digicam .dc-bar i { display: block; height: 100%; background: #fff; }
+/* the date as the photo will have it (digicam.js drawStamp) */
+#digicam .dc-stamp { position: absolute; right: calc(var(--fs, 20px) * 1.1); bottom: calc(var(--fs, 20px) * .65); display: none;
+  font: 700 var(--fs, 20px) "Courier New", ui-monospace, monospace; color: #ffb44f; text-shadow: 0 0 calc(var(--fs, 20px) * .3) rgba(255, 120, 20, .85); white-space: pre; }
+#digicam .dc-frame.stamped .dc-stamp { display: block; }
+#digicam .dc-frame.stamped .dc-c.br { display: none; }
+#digicam .dc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+#digicam .dc-flash.go { animation: dcflash .35s ease-out; }
+@keyframes dcflash { 0% { opacity: .9; } 100% { opacity: 0; } }
+
+/* the buttons: a column on the right (a row underneath on an upright screen) */
+#digicam .dc-ctl { position: absolute; right: calc(10px + var(--sr)); top: 50%; transform: translateY(-50%); width: 80px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default; }
+#digicam .dc-ctl button { pointer-events: auto; cursor: pointer; border: 0; border-radius: 10px; width: 72px; padding: 7px 0;
+  background: rgba(255, 253, 246, .92); color: var(--ink); font: 700 14px var(--font); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+#digicam .dc-ctl button.on { background: var(--yellow); }
+#digicam .dc-ctl .dc-close { background: rgba(30, 38, 50, .85); color: #fff; }
+#digicam .dc-shutter { width: 72px !important; height: 72px; border-radius: 50% !important; padding: 0 !important; display: grid; place-items: center;
+  background: #f2f2f2 !important; box-shadow: 0 0 0 4px rgba(255,255,255,.5), 0 4px 14px rgba(0,0,0,.4) !important; }
+#digicam .dc-shutter span { width: 54px; height: 54px; border-radius: 50%; background: #e2463a; box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+#digicam .dc-shutter:active span { transform: scale(.9); }
+#digicam .dc-thumb { position: relative; height: 54px; padding: 3px !important; background: #fff !important; }
+#digicam .dc-thumb[hidden] { display: none; }
+#digicam .dc-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+#digicam .dc-thumb b { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: #e2463a; color: #fff;
+  font: 700 12px/20px var(--font); padding: 0 5px; box-sizing: border-box; }
+#digicam .dc-thumb.pop { animation: dcpop .45s ease-out; }
+@keyframes dcpop { 0% { transform: scale(1.5) rotate(-6deg); } 100% { transform: none; } }
+#digicam .dc-zoombtns { display: flex; gap: 6px; }
+#digicam .dc-zoombtns button { width: 33px; font-size: 18px; padding: 4px 0; touch-action: none; }
+#digicam .dc-keys { position: absolute; left: 50%; bottom: calc(4px + var(--sb)); transform: translateX(-50%); margin: 0; white-space: nowrap; pointer-events: none;
+  color: #fff; font: 600 12px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+#digicam .dc-keys kbd { display: inline-block; background: #fff; color: var(--ink); border-radius: 4px; padding: 0 5px; font: 700 11px var(--font); text-shadow: none; }
+
+#digicam.upright .dc-ctl { top: auto; transform: none; right: 0; left: 0; bottom: calc(26px + var(--sb)); width: auto;
+  flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 8px; padding: 0 8px; }
+#digicam.upright .dc-ctl button { width: auto; padding: 7px 10px; }
+#digicam.upright .dc-shutter { order: 3; width: 64px !important; height: 64px; }
+#digicam.upright .dc-shutter span { width: 48px; height: 48px; }
+#digicam.upright .dc-thumb { order: 4; width: 54px !important; }
+#digicam.upright .dc-zoombtns { order: 1; }
+#digicam.upright .dc-zoombtns button { width: 36px; padding: 6px 0; }
+#digicam.upright [data-act=tall], #digicam.upright [data-act=grid] { order: 2; }
+#digicam.upright [data-act=stamp] { order: 5; }
+/* (upright: 닫기 at the screen's top right, out of the row) */
+#digicam.upright .dc-close { position: fixed; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); }
+
+/* the photos taken: one at a time over the viewfinder */
+#digicam .dc-review { position: absolute; inset: 0; z-index: 2; background: rgba(8, 12, 18, .92); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; padding: calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));
+  box-sizing: border-box; cursor: default; }
+#digicam .dc-review[hidden] { display: none; }
+#digicam .dc-review figure { margin: 0; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+#digicam .dc-review img { display: block; max-width: 100%; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); object-fit: contain;
+  background: #fff; padding: 6px; border-radius: 3px; box-shadow: 0 10px 30px rgba(0,0,0,.5); box-sizing: border-box; }
+#digicam .dc-review figcaption { color: #dfe4ea; font: 600 13px var(--font); text-align: center; }
+#digicam .dc-rbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#digicam .dc-rbtns > * { cursor: pointer; border: 0; border-radius: 999px; padding: 9px 16px; font: 700 15px var(--font); text-decoration: none;
+  background: rgba(255, 253, 246, .95); color: var(--ink); }
+#digicam .dc-rbtns > :disabled { opacity: .35; cursor: default; }
+#digicam .dc-rbtns .dc-down { background: var(--yellow); }
+#digicam .dc-rbtns .dc-back { background: #e2463a; color: #fff; }
+#digicam .dc-rbtns [hidden] { display: none; }
+#digicam .dc-note { margin: 0; color: #9aa4b0; font: 600 12px var(--font); text-align: center; }
