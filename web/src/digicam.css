@@ -66,6 +66,31 @@ body.classing #camerabtn, body.bdaygame #camerabtn { display: none !important; }
   color: #fff; font: 600 12px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 #digicam .dc-keys kbd { display: inline-block; background: #fff; color: var(--ink); border-radius: 4px; padding: 0 5px; font: 700 11px var(--font); text-shadow: none; }
 
+/* the people: who holds the camera, friends, pose (a column on the left; a row over the frame on a tall screen) */
+#digicam .dc-ppl { position: absolute; left: calc(10px + var(--sl)); top: 50%; transform: translateY(-50%); width: 92px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
+#digicam .dc-ppl button { pointer-events: auto; cursor: pointer; border: 0; border-radius: 10px; padding: 7px 4px;
+  background: rgba(255, 253, 246, .92); color: var(--ink); font: 700 13px var(--font); box-shadow: 0 3px 10px rgba(0,0,0,.3); white-space: nowrap; }
+#digicam .dc-ppl button:disabled { opacity: .45; cursor: default; }
+#digicam .dc-big { display: grid; gap: 1px; padding: 6px 4px !important; }
+#digicam .dc-big small { font: 600 10px var(--font); opacity: .7; }
+#digicam .dc-big b { font: 700 14px var(--font); }
+#digicam .dc-pair { display: flex; gap: 4px; }
+#digicam .dc-pair button { flex: 1 1 auto; padding: 7px 2px; touch-action: none; }
+#digicam .dc-pair [data-act=fdel] { flex: 0 0 28px; }
+#digicam .dc-dist[hidden] { display: none; }
+#digicam .dc-dist button { font-size: 12px; }
+/* 하나 · 둘 · 셋 */
+#digicam .dc-cd { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #fff; font: 400 calc(var(--fs, 20px) * 3) var(--title);
+  text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+#digicam .dc-cd[hidden] { display: none; }
+
+#digicam.upright .dc-ppl { top: calc(10px + var(--st)); left: 0; right: 0; transform: none; width: auto; flex-direction: row; flex-wrap: wrap;
+  justify-content: center; gap: 6px; padding: 0 70px 0 8px; }
+#digicam.upright .dc-ppl button { padding: 6px 8px; }
+#digicam.upright .dc-big { display: flex; align-items: baseline; gap: 4px; }
+#digicam.upright .dc-big small { display: none; }
+
 #digicam.upright .dc-ctl { top: auto; transform: none; right: 0; left: 0; bottom: calc(26px + var(--sb)); width: auto;
   flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 8px; padding: 0 8px; }
 #digicam.upright .dc-ctl button { width: auto; padding: 7px 10px; }
@@ -96,3 +121,15 @@ body.classing #camerabtn, body.bdaygame #camerabtn { display: none !important; }
 #digicam .dc-rbtns .dc-back { background: #e2463a; color: #fff; }
 #digicam .dc-rbtns [hidden] { display: none; }
 #digicam .dc-note { margin: 0; color: #9aa4b0; font: 600 12px var(--font); text-align: center; }
+
+/* short screens (a phone held sideways): the columns tighter */
+@media (max-height: 500px) {
+  #digicam .dc-ctl, #digicam .dc-ppl { gap: 5px; }
+  #digicam .dc-ctl button, #digicam .dc-ppl button { padding: 5px 0; font-size: 12px; }
+  #digicam .dc-big { padding: 4px !important; }
+  #digicam .dc-big b { font-size: 12px; }
+  #digicam .dc-shutter { width: 60px !important; height: 60px; }
+  #digicam .dc-shutter span { width: 44px; height: 44px; }
+  #digicam .dc-thumb { height: 42px; }
+  #digicam .dc-keys { display: none; }
+}

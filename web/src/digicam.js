@@ -6,11 +6,33 @@
 // (afterDraw: the canvas keeps no copy of its picture past that task), stamped, made a JPEG. The photos of this visit
 // stay in the page (not saved anywhere): the thumbnail opens them one by one to download, share or throw away.
 // Esc or P puts the camera away; the walker then faces where the camera last looked.
+// Who holds the camera (C, 「찍는 사람」):
+//  - 내 눈: the walker's eyes, as above
+//  - 셀카: the walker holds it out at arm's length (their right hand) and faces it; a drag swings it round them, so the
+//    place behind comes into the photo
+//  - 친구가 찍기: a friend (a hero not in the photo) stands a few metres off at their own eye height and aims at the
+//    walker; a drag walks them round, Q / E or 「다가가기」 「물러서기」 bring them nearer or farther
+// Friends come to stand in the photo (N, 「친구 ＋」; Shift+N, 「－」: up to four): beside the walker, or, through the
+// walker's own eyes, a few metres ahead where they look. Everybody takes the pose (O, 「포즈」): standing as they
+// like, a V sign, a wave, both arms up, arms folded (digicampeople.js). With people in it the shutter counts
+// 「하나 · 둘 · 셋」 and they smile.
 
 import { clamp, wrapAngle } from './util.js';
+import { PhotoPeople, POSES, MAX_FRIENDS } from './digicampeople.js';
+import { HERO } from './characters.js';
 import './digicam.css';
 
-const F_MIN = 28, F_MAX = 105, F0 = 35;      // mm, a 35 mm camera's lens (a 3.75 x zoom, as the digital cameras of the day)
+// the lens per holder (mm: least, most, at first): a camera's zoom; the selfie wide, as near as an arm
+const LENS = { eye: [28, 105, 35], selfie: [22, 35, 26], friend: [28, 105, 35] };
+const MODES = ['eye', 'selfie', 'friend'];
+const MODE_NAME = { eye: '내 눈', selfie: '셀카', friend: '친구가 찍기' };
+const ARM = 0.62, ARM_TURN = 0.35;           // the selfie: m from the face to the camera; the walker turned so far (rad) off it
+const DIST = [1.5, 12, 4];                   // 친구가 찍기: m from the walker (least, most, at first)
+const FRIEND_EYE = 1.5;                      // m: the friend's eyes over the ground
+const AIM_Y = 1.1;                           // m: the friend aims at this height of the walker (the frame's middle)
+const COUNT_T = [0.45, 0.9, 1.3];            // s: 「둘」, 「셋」 and the shot after 「하나」 (the smile from the second)
+// a name with 이 / 가 after it (민수가, 준혁이)
+const iga = (n) => n + ((n.charCodeAt(n.length - 1) - 0xac00) % 28 > 0 ? '이' : '가');
 const SIDE_S = 24, SIDE_L = 36;              // mm: the 35 mm frame's short and long sides (the photo is 4:3: cut from it)
 const PITCH = 1.35;                          // rad: as far up or down as the camera tips
 const TURN = 1.0;                            // rad / s: the arrow keys at 35 mm (slower zoomed in)
@@ -26,12 +48,21 @@ const fileDate = (d) => {
 export class DigiCam {
   // canOpen(): the walk is free for it (no game, card or map); place(x, y): the place's name; date(): the season's
   // stamp; onOpen / onClose: the walk stops and goes on; keys(e): a key the camera leaves to the game (seasons, film)
-  constructor({ player, camera, canvas, sound, toast, canOpen, place, date, onOpen, onClose, keys }) {
-    Object.assign(this, { player, camera, canvas, sound, toast, canOpen, place, date, onOpen, onClose, passKey: keys });
+  // scene, cast, shadows, blobs: for the friends; groundAt(x, y): the walked ground's height, inside(x, y): in a
+  // building (campus x, y)
+  constructor({ player, camera, canvas, sound, toast, canOpen, place, date, onOpen, onClose, keys, scene, cast, shadows, blobs, groundAt, inside }) {
+    Object.assign(this, { player, camera, canvas, sound, toast, canOpen, place, date, onOpen, onClose, passKey: keys, groundAt, inside });
+    this.people = new PhotoPeople({ scene, cast, player, shadows, blobs, groundAt, inside });
+    this.mode = 'eye';
+    this.lens = { eye: LENS.eye[2], selfie: LENS.selfie[2], friend: LENS.friend[2] };
+    this.dist = DIST[2];
+    this.pitchOff = 0;               // 친구가 찍기: the aim tipped up or down off the walker
+    this.cd = -1;                    // the count before a shot with people in it (s since 「하나」; -1: none)
+    this.camPos = { x: 0, y: 0, z: 0 };
+    this.hold = { x: 0, y: 0, z: 0 };
     this.on = false;
     this.photos = [];                // { url, blob, name, w, h }
     this.shown = -1;                 // the photo open in the review (-1: none)
-    this.f = F0;
     this.tall = false;
     this.grid = false;
     this.stamp = true;
@@ -48,6 +79,9 @@ export class DigiCam {
   }
 
   get reviewing() { return this.shown >= 0; }
+  get f() { return this.lens[this.mode]; }
+  set f(v) { this.lens[this.mode] = v; }
+  get pitchMax() { return this.mode === 'selfie' ? [-0.8, 0.35] : this.mode === 'friend' ? [-0.6, 0.9] : [-PITCH, PITCH]; }
 
   // ---------------------------------------------------------------- the camera's page parts (made on first use)
   build() {
@@ -64,21 +98,34 @@ export class DigiCam {
         <div class="dc-top"><span class="dc-rec">● 디카</span><span class="dc-place"></span><span class="dc-count"></span></div>
         <div class="dc-zoom"><b></b><span class="dc-bar"><i></i></span></div>
         <div class="dc-stamp"></div>
+        <div class="dc-cd" hidden></div>
         <div class="dc-flash"></div>
+      </div>
+      <div class="dc-ppl">
+        <button type="button" data-act="mode" class="dc-big" title="누가 찍을까요: 내 눈 · 셀카 · 친구가 찍기 (C)"><small>찍는 사람</small><b class="dc-mode"></b></button>
+        <div class="dc-pair">
+          <button type="button" data-act="fadd" title="친구를 불러 세우기 (N)">친구 ＋</button>
+          <button type="button" data-act="fdel" title="친구 보내기 (Shift+N)" aria-label="친구 보내기">－</button>
+        </div>
+        <button type="button" data-act="pose" class="dc-big" title="포즈 바꾸기 (O)"><small>포즈</small><b class="dc-pose"></b></button>
+        <div class="dc-pair dc-dist">
+          <button type="button" data-hold="near" title="찍는 친구가 다가오기 (Q)">다가가기</button>
+          <button type="button" data-hold="far" title="찍는 친구가 물러서기 (E)">물러서기</button>
+        </div>
       </div>
       <div class="dc-ctl">
         <button type="button" class="dc-shutter" title="찍기 (Space · Enter)" aria-label="찍기"><span></span></button>
         <button type="button" class="dc-thumb" title="찍은 사진 보기 · 내려받기" aria-label="찍은 사진 보기" hidden><img alt="" /><b></b></button>
         <div class="dc-zoombtns">
-          <button type="button" data-act="in" title="당겨 찍기 (X · 휠)" aria-label="당겨 찍기">＋</button>
-          <button type="button" data-act="out" title="넓게 찍기 (Z · 휠)" aria-label="넓게 찍기">－</button>
+          <button type="button" data-hold="in" title="당겨 찍기 (X · 휠)" aria-label="당겨 찍기">＋</button>
+          <button type="button" data-hold="out" title="넓게 찍기 (Z · 휠)" aria-label="넓게 찍기">－</button>
         </div>
         <button type="button" data-act="tall" title="가로 · 세로 사진 (R)">세로</button>
         <button type="button" data-act="grid" title="삼분할 격자 (G)">격자</button>
         <button type="button" data-act="stamp" title="날짜 찍기 (T)">날짜</button>
         <button type="button" data-act="close" class="dc-close" title="카메라 넣기 (Esc · P)">닫기</button>
       </div>
-      <p class="dc-keys"><span class="pc-only">끌기 · 방향키로 둘러보기 · 휠 · Z X 로 줌 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기</span><span class="touch-only">끌어서 둘러보고 두 손가락으로 줌</span></p>
+      <p class="dc-keys"><span class="pc-only">끌기 · 방향키로 둘러보기 · 휠 · Z X 줌 · <kbd>C</kbd> 찍는 사람 · <kbd>N</kbd> 친구 · <kbd>O</kbd> 포즈 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기</span><span class="touch-only">끌어서 둘러보고 두 손가락으로 줌</span></p>
       <div class="dc-review" hidden>
         <figure><img alt="찍은 사진" /><figcaption></figcaption></figure>
         <div class="dc-rbtns">
@@ -98,6 +145,7 @@ export class DigiCam {
       stamp: $('.dc-stamp'), flash: $('.dc-flash'), thumb: $('.dc-thumb'), thumbImg: $('.dc-thumb img'), thumbN: $('.dc-thumb b'),
       review: $('.dc-review'), rimg: $('.dc-review img'), rcap: $('.dc-review figcaption'), down: $('.dc-down'),
       share: $('[data-act=share]'), tall: $('[data-act=tall]'), grid: $('[data-act=grid]'), stampBtn: $('[data-act=stamp]'),
+      mode: $('.dc-mode'), pose: $('.dc-pose'), fadd: $('[data-act=fadd]'), fdel: $('[data-act=fdel]'), dist: $('.dc-dist'), cd: $('.dc-cd'),
     };
     // buttons
     root.addEventListener('click', (e) => {
@@ -109,11 +157,15 @@ export class DigiCam {
       else if (b.classList.contains('dc-thumb')) this.review(this.photos.length - 1);
       else this.act(b.dataset.act);
     });
-    // the zoom buttons zoom while held
-    for (const b of root.querySelectorAll('[data-act=in], [data-act=out]')) {
-      const dir = b.dataset.act === 'in' ? 1 : -1;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.zoomHold = dir; this.zoomBy(dir > 0 ? 1.06 : 1 / 1.06); });
-      for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, () => { this.zoomHold = 0; });
+    // the zoom and the friend's steps go on while their button is held
+    this.btnHold = null;
+    for (const b of root.querySelectorAll('[data-hold]')) {
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        this.btnHold = b.dataset.hold;
+        if (this.btnHold === 'in') this.zoomBy(1.06); else if (this.btnHold === 'out') this.zoomBy(1 / 1.06);
+      });
+      for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, () => { this.btnHold = null; });
     }
     // looking round: a drag anywhere but the buttons; two fingers zoom
     root.addEventListener('pointerdown', (e) => {
@@ -134,9 +186,10 @@ export class DigiCam {
         return;
       }
       // (the finer the narrower the lens: the frame's picture moves with the finger at any zoom)
-      const k = this.radPerPx();
+      // (the selfie and the friend go round the walker: a little faster than the picture moves)
+      const k = this.radPerPx() * (this.mode === 'eye' ? 1 : 1.6);
       this.yaw -= (e.clientX - p.x) * k;
-      this.pitch = clamp(this.pitch - (e.clientY - p.y) * k, -PITCH, PITCH);
+      this.tilt(-(e.clientY - p.y) * k);
       p.x = e.clientX; p.y = e.clientY;
     });
     const up = (e) => { if (this.ptrs.delete(e.pointerId)) this.pinch = 0; };
@@ -148,6 +201,13 @@ export class DigiCam {
       this.zoomBy(e.deltaY < 0 ? 1.08 : 1 / 1.08);
     }, { passive: false });
     if (!navigator.canShare) this.el.share.remove();
+  }
+
+  // tip the view up (a > 0) or down: the eyes and the selfie their way of looking, the friend their aim
+  tilt(a) {
+    const [lo, hi] = this.pitchMax;
+    if (this.mode === 'friend') this.pitchOff = clamp(this.pitchOff + a, lo, hi);
+    else this.pitch = clamp(this.pitch + a, lo, hi);
   }
 
   spread() {
@@ -172,8 +232,8 @@ export class DigiCam {
     this.pitch = 0;
     this.fov0 = cam.fov;
     this.fpT0 = pl.cam.fpT;
-    pl.hideBody = true;
     this.root.hidden = false;
+    this.setMode(this.mode, true);
     document.body.classList.add('digicam');
     this.el.place.textContent = this.place(pl.x, pl.y);
     this.el.stamp.textContent = this.date();
@@ -190,17 +250,21 @@ export class DigiCam {
     this.want = false;
     this.ptrs.clear();
     this.held.clear();
-    this.zoomHold = 0;
+    this.btnHold = null;
+    this.cd = -1;
+    this.el.cd.hidden = true;
+    this.people.clear();
+    this.people.holderId = null;
     this.root.hidden = true;
     document.body.classList.remove('digicam');
     cam.fov = this.fov0;
     cam.updateProjectionMatrix();
     // the walker turns to where the camera looked; the view goes on from the eyes (first person) or comes back out
     // behind them
+    // (in the photo themselves: they stay facing where they faced the camera)
     pl.camOverride = null;
     pl.hideBody = false;
-    pl.heading = this.yaw;
-    pl.actor.holder.rotation.y = this.yaw;
+    if (this.mode === 'eye') { pl.heading = this.yaw; pl.actor.holder.rotation.y = this.yaw; }
     pl.cam.orbit = 0;
     pl.cam.lift = 0;
     pl.cam.eyeY = null;
@@ -219,7 +283,8 @@ export class DigiCam {
     this.root.classList.toggle('upright', upright);
     const a = this.tall ? 3 / 4 : 4 / 3, m = 14;
     let x0 = sl + m, y0 = st + m, x1 = W - sr - m, y1 = H - sb - m;
-    if (upright) y1 -= 132; else x1 -= 96;
+    // (the buttons: the camera's on the right and the people's on the left; on a tall screen rows under and over)
+    if (upright) { y1 -= 132; y0 += 58; } else { x1 -= 96; x0 += 104; }
     const aw = x1 - x0, ah = y1 - y0;
     const w = Math.min(aw, ah * a), h = w / a;
     const r = this.rect = { x: x0 + (aw - w) / 2, y: y0 + (ah - h) / 2, w, h };
@@ -236,17 +301,54 @@ export class DigiCam {
   }
   radPerPx() { return (Math.tan(this.camera.fov / DEG / 2) * 2 / innerHeight) * 1.1; }
 
-  zoomBy(k) { this.f = clamp(this.f * k, F_MIN, F_MAX); this.sync(); }
+  zoomBy(k) { const [lo, hi] = LENS[this.mode]; this.f = clamp(this.f * k, lo, hi); this.sync(); }
+
+  // who holds the camera. The view keeps the way it looked: the selfie and the friend turn the walker to it, so what
+  // was before the eyes is behind them in the photo
+  setMode(mode, quiet = false) {
+    const pl = this.player, was = this.mode;
+    this.mode = mode;
+    pl.hideBody = mode === 'eye';
+    if (mode === 'selfie') this.pitch = -0.22;
+    else if (mode === 'eye' && was !== 'eye') this.pitch = 0;
+    if (mode === 'friend') { this.pitchOff = 0; this.people.holderId = this.people.photographer(); } else this.people.holderId = null;
+    if (mode === 'eye') this.people.anchor = null;      // (the row comes before the eyes again)
+    this.people.setHero(mode !== 'eye');
+    this.el.place.textContent = this.place(pl.x, pl.y) + (mode === 'friend' && this.people.holderId ? ` · ${iga(HERO[this.people.holderId].name)} 찍는 중` : mode === 'selfie' ? ' · 셀카' : '');
+    this.sync();
+    if (quiet) return;
+    if (mode === 'friend') this.toast(`${this.people.holderId ? HERO[this.people.holderId].name : '친구'}에게 카메라를 맡겼어요 · 끌면 친구가 둘레를 돌아요`, 3200);
+    else if (mode === 'selfie') this.toast('셀카 · 끌면 카메라를 든 팔이 돌아가며 뒤 배경이 바뀌어요', 3200);
+    else this.toast('내 눈으로 찍어요', 1800);
+  }
+
+  addFriend() {
+    if (this.people.count >= MAX_FRIENDS) { this.toast(`친구는 ${MAX_FRIENDS}명까지 함께 찍을 수 있어요`); return; }
+    if (this.mode === 'eye') this.people.placeAhead(this.camPos, this.yaw);      // (the row: where the eyes look now)
+    const name = this.people.add();
+    if (!name) return;
+    this.toast(this.mode === 'eye' ? `${iga(name)} 보는 쪽 앞에 섰어요` : `${iga(name)} 옆에 섰어요`, 2200);
+    this.sync();
+  }
+
+  delFriend() { const name = this.people.remove(); if (name) this.toast(`${iga(name)} 갔어요`, 1600); this.sync(); }
 
   sync() {
     const e = this.el;
     e.zoom.textContent = `${Math.round(this.f)} mm`;
-    e.bar.style.width = `${(100 * Math.log(this.f / F_MIN)) / Math.log(F_MAX / F_MIN)}%`;
     e.frame.classList.toggle('grid', this.grid);
     e.frame.classList.toggle('stamped', this.stamp);
     e.tall.textContent = this.tall ? '가로' : '세로';
     e.grid.classList.toggle('on', this.grid);
     e.stampBtn.classList.toggle('on', this.stamp);
+    e.mode.textContent = MODE_NAME[this.mode];
+    e.pose.textContent = POSES.find((q) => q.id === this.people.pose).name;
+    e.fadd.textContent = this.people.count ? `친구 ＋ (${this.people.count})` : '친구 ＋';
+    e.fadd.disabled = this.people.count >= MAX_FRIENDS;
+    e.fdel.disabled = !this.people.count;
+    e.dist.hidden = this.mode !== 'friend';
+    const [lo, hi] = LENS[this.mode];
+    e.bar.style.width = `${(100 * Math.log(this.f / lo)) / Math.log(hi / lo)}%`;
     const n = this.photos.length;
     e.count.textContent = n ? `${n}장` : '';
     e.thumb.hidden = !n;
@@ -255,7 +357,10 @@ export class DigiCam {
 
   act(what) {
     switch (what) {
-      case 'in': case 'out': break;          // (pointerdown: zoomBy)
+      case 'mode': this.setMode(MODES[(MODES.indexOf(this.mode) + 1) % MODES.length]); break;
+      case 'fadd': this.addFriend(); break;
+      case 'fdel': this.delFriend(); break;
+      case 'pose': this.people.nextPose(); this.sync(); break;
       case 'tall': this.tall = !this.tall; this.layout(); this.sync(); break;
       case 'grid': this.grid = !this.grid; this.sync(); break;
       case 'stamp': this.stamp = !this.stamp; this.sync(); break;
@@ -294,41 +399,95 @@ export class DigiCam {
     else if (e.code === 'KeyR') this.act('tall');
     else if (e.code === 'KeyG') this.act('grid');
     else if (e.code === 'KeyT') this.act('stamp');
+    else if (e.code === 'KeyC') this.act('mode');
+    else if (e.code === 'KeyN') { if (e.shiftKey) this.delFriend(); else this.addFriend(); }
+    else if (e.code === 'KeyO') this.act('pose');
     else this.passKey?.(e);
   }
 
-  // every frame, before the walker's update: the view from the eyes, the way the camera looks
+  // every frame, before the walker's update: where the camera is and the way it looks, and the walker turned to it
   update(dt) {
     if (!this.on) return;
-    const pl = this.player, cam = this.camera, k = this.held;
+    const pl = this.player, cam = this.camera, k = this.held, mode = this.mode;
     if (!this.reviewing && dt) {
-      const turn = TURN * (this.camera.fov / 66) * dt;
+      const turn = TURN * (this.camera.fov / 66) * dt * (mode === 'eye' ? 1 : 1.6);
       const l = k.has('ArrowLeft') || k.has('KeyA'), r = k.has('ArrowRight') || k.has('KeyD');
       const u = k.has('ArrowUp') || k.has('KeyW') || k.has('PageUp'), d = k.has('ArrowDown') || k.has('KeyS') || k.has('PageDown');
       this.yaw += (l - r) * turn;
-      this.pitch = clamp(this.pitch + (u - d) * turn, -PITCH, PITCH);
-      const z = (k.has('KeyX') || k.has('Equal') || k.has('NumpadAdd') ? 1 : 0) - (k.has('KeyZ') || k.has('Minus') || k.has('NumpadSubtract') ? 1 : 0)
-        || this.zoomHold || 0;
+      if (u !== d) this.tilt((u - d) * turn);
+      const b = this.btnHold;
+      const z = (k.has('KeyX') || k.has('Equal') || k.has('NumpadAdd') || b === 'in' ? 1 : 0) - (k.has('KeyZ') || k.has('Minus') || k.has('NumpadSubtract') || b === 'out' ? 1 : 0);
       if (z) this.zoomBy(Math.exp(z * 0.9 * dt));
+      const s = (k.has('KeyE') || b === 'far' ? 1 : 0) - (k.has('KeyQ') || b === 'near' ? 1 : 0);
+      if (s && mode === 'friend') this.dist = clamp(this.dist * Math.exp(s * 0.7 * dt), DIST[0], DIST[1]);
     }
     this.yaw = wrapAngle(this.yaw);
     const date = this.date();          // (the season changed with 1 - 4: the stamp shown goes with it)
     if (this.el.stamp.textContent !== date) this.el.stamp.textContent = date;
     pl.speed = 0;
-    const p = pl.pos, eyeY = p.y + pl.eyeH;
-    const cp = Math.cos(this.pitch), dir = [Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp];
-    // (a hand's width ahead of the eyes: the hair and the face's front out of the near plane)
-    const o = pl.camOverride ||= { pos: cam.position.clone(), look: cam.position.clone(), k: 1 };
-    o.pos.set(p.x + dir[0] * 0.12, eyeY, p.z + dir[2] * 0.12);
-    o.look.set(o.pos.x + dir[0] * 10, o.pos.y + dir[1] * 10, o.pos.z + dir[2] * 10);
+    const p = pl.pos, C = this.camPos, o = pl.camOverride ||= { pos: cam.position.clone(), look: cam.position.clone(), k: 1 };
+    let pitch = this.pitch;
+    if (mode === 'eye') {
+      // (a hand's width ahead of the eyes: the hair and the face's front out of the near plane)
+      const cp = Math.cos(pitch);
+      C.x = p.x + Math.sin(this.yaw) * cp * 0.12; C.y = p.y + pl.eyeH; C.z = p.z + Math.cos(this.yaw) * cp * 0.12;
+    } else if (mode === 'selfie') {
+      // held out at arm's length before the face (a little farther with friends in it), looking back at it
+      const cp = Math.cos(pitch), R = ARM + 0.08 * Math.min(3, this.people.count);
+      const fx = p.x, fy = p.y + pl.eyeH - 0.04, fz = p.z;
+      C.x = fx - Math.sin(this.yaw) * cp * R; C.y = fy - Math.sin(pitch) * R; C.z = fz - Math.cos(this.yaw) * cp * R;
+      // the right hand just behind the camera (out of the photo), the walker turned so that it is held to their right
+      const H = this.hold;
+      H.x = C.x - Math.sin(this.yaw) * cp * 0.07; H.y = C.y - Math.sin(pitch) * 0.07; H.z = C.z - Math.cos(this.yaw) * cp * 0.07;
+      pl.heading = Math.atan2(C.x - p.x, C.z - p.z) + ARM_TURN;
+    } else {
+      // a friend this far off, at their eye height over the ground there (nearer where a wall is in the way), aiming
+      // at the walker
+      const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw);
+      let D = this.dist;
+      while (D > 1.2 && this.inside(p.x - sx * D, -(p.z - sz * D))) D -= 0.25;
+      C.x = p.x - sx * D; C.z = p.z - sz * D;
+      C.y = this.groundAt(C.x, -C.z) + FRIEND_EYE;
+      pitch = clamp(Math.atan2(p.y + AIM_Y - C.y, D) + this.pitchOff, -1.2, 1.2);
+      pl.heading = Math.atan2(C.x - p.x, C.z - p.z);
+    }
+    const cp = Math.cos(pitch);
+    o.pos.set(C.x, C.y, C.z);
+    o.look.set(C.x + Math.sin(this.yaw) * cp * 10, C.y + Math.sin(pitch) * 10, C.z + Math.cos(this.yaw) * cp * 10);
     o.k = 1;
     const fov = this.fov();
     if (Math.abs(cam.fov - fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    // the count before a shot with people in it
+    if (this.cd >= 0 && dt) {
+      const t0 = this.cd, t = this.cd += dt, e = this.el.cd;
+      if (t0 < COUNT_T[0] && t >= COUNT_T[0]) { e.textContent = '둘'; this.sound?.cue('beep'); }
+      if (t0 < COUNT_T[1] && t >= COUNT_T[1]) { e.textContent = '셋!'; this.sound?.cue('beep'); }
+      if (t0 < COUNT_T[0] && t >= COUNT_T[0] - 0.1) this.people.smile(this.mode !== 'eye');
+      if (t >= COUNT_T[2]) { this.cd = -1; e.hidden = true; this.snap(); }
+    }
+  }
+
+  // after the walker's update (their clip has run): the friends where they stand, everybody's pose
+  afterUpdate(dt) {
+    if (this.on) this.people.update(dt, this.mode, this.camPos, this.hold);
   }
 
   // ---------------------------------------------------------------- the shot
+  // with people in the photo: 「하나 · 둘 · 셋!」 first (they smile from 「둘」); else at once
   shoot() {
-    if (!this.on || this.reviewing || this.want) return;
+    if (!this.on || this.reviewing || this.want || this.cd >= 0) return;
+    if (this.mode !== 'eye' || this.people.count) {
+      this.cd = 0;
+      const e = this.el.cd;
+      e.textContent = '하나';
+      e.hidden = false;
+      this.sound?.cue('beep');
+      return;
+    }
+    this.snap();
+  }
+
+  snap() {
     this.want = true;
     this.sound?.shutter();
     const f = this.el.flash;

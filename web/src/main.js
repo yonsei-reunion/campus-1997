@@ -1683,7 +1683,8 @@ async function main() {
   // P or the HUD's 「사진 찍기」: the walker stops and looks through a camera; the photos to download. Its own keys
   // (main.js's keydown leaves them to it), but for the seasons and the film, which change the picture
   const digicam = new DigiCam({
-    player, camera, canvas, sound,
+    player, camera, canvas, sound, scene, cast, shadows, blobs, groundAt,
+    inside: (x, y) => player.col.insideBuilding(x, y),
     toast: (t, ms) => ui.toast(t, ms),
     canOpen: () => memoFree() && !memos.open,
     place: (x, y) => ui.placeName(x, y, onRoad(x, y)),
@@ -1805,6 +1806,7 @@ async function main() {
       shootout?.movers(player.x, player.y, player.movers);
       digicam.update(dt);
       player.update(dt);
+      digicam.afterUpdate(dt);       // (after the walker's clip: the friends in the photo, everybody's pose)
     }
     let span = SH;
     if (bird.active) {
