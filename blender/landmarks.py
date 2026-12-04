@@ -2,7 +2,7 @@
 world coordinates (local frames are applied through MeshBuilder.xf)."""
 import math, random
 from mathutils import Vector, Matrix
-from common import MeshBuilder, ground, ground_top, min_area_rect, local_frame, offset_poly, poly_area, CAMPUS, _odz, DATUM
+from common import MeshBuilder, ground, ground_top, ground_drawn, min_area_rect, local_frame, offset_poly, poly_area, CAMPUS, _odz, DATUM
 import generic
 
 rnd = random.Random(97)
@@ -4885,9 +4885,10 @@ def daewoo_front(mb, lv, z0):
 def sang_stone_bank(pts, name='lm_sang_stone_bank', seed=8707):
     """The bank of natural boulders along the 상뜰's west drive (tools/build_campus.py DAEWOO['bank'], Kakao roadview of
     August 2008): grey boulders 0.6 - 1.1 m long right behind the granite kerb, one course where the bank is low and a
-    second set back on it where it is higher, small clipped shrubs between them, and a grass berm behind at the top,
-    walked on, falling back to the lawn.  pts: [x, y behind the kerb (the lawn on the left going along), x, y of the
-    drive's edge there (the bank's height is over it), height]."""
+    second set back on it where it is higher, and a lawn berm behind at the top, walked on, falling back to the lawn.
+    The small clipped shrubs between the boulders are the campus's own round boxwood (build_campus.py
+    SANG_BANK_SHRUBS), standing on the berm.  pts: [x, y behind the kerb (the lawn on the left going along), x, y of
+    the drive's edge there (the bank's height is over it), height]."""
     rr = random.Random(seed)                     # (its own: the module's rnd keeps the other landmarks' draws)
     mb = MeshBuilder(name)
     P = [Vector((q[0], q[1])) for q in pts]
@@ -4895,15 +4896,29 @@ def sang_stone_bank(pts, name='lm_sang_stone_bank', seed=8707):
     L = [0.0]
     for a, b in zip(P, P[1:]):
         L.append(L[-1] + (b - a).length)
+    TAPER = 1.4
 
-    def at(s):
-        """point, left normal, top height at arc length s along the line"""
+    def ease(s):
+        """1 along the bank, down to 0 at either end over TAPER m (the bank comes down to one low course there and its
+        berm into the lawn: it ended at its full height in an open sheet of grass)"""
+        t = min(1.0, max(0.0, min(s, L[-1] - s) / TAPER))
+        return t * t * (3 - 2 * t)
+
+    def seg_at(s):
         s = min(max(s, 0.0), L[-1] - 1e-6)
         k = max(i for i in range(len(L) - 1) if L[i] <= s)
-        f = (s - L[k]) / max(L[k + 1] - L[k], 1e-9)
+        return k, (s - L[k]) / max(L[k + 1] - L[k], 1e-9)
+
+    def at(s, raw=False):
+        """point, left normal, top height at arc length s along the line (raw: the bank's full height at its ends too)"""
+        k, f = seg_at(s)
         d = (P[k + 1] - P[k]).normalized()
         top = (ref[k] + pts[k][4]) * (1 - f) + (ref[k + 1] + pts[k + 1][4]) * f
-        return P[k] + (P[k + 1] - P[k]) * f, Vector((-d.y, d.x)), top
+        p = P[k] + (P[k + 1] - P[k]) * f
+        if not raw:
+            g0 = ground_top(p.x, p.y)
+            top = g0 + (top - g0) * ease(s)
+        return p, Vector((-d.y, d.x)), top
 
     def boulder(c, nrm, ln, dp, z0, z1, key):
         """a rough, rounded grey boulder: c its foot's middle, long side along the line (across nrm), flattish on top"""
@@ -4936,62 +4951,102 @@ def sang_stone_bank(pts, name='lm_sang_stone_bank', seed=8707):
         ln = rr.uniform(0.6, 1.1)
         p, nrm, top = at(s + ln / 2)
         g = ground_top(p.x, p.y)
-        H = max(0.35, top - g)
+        H, H0 = max(0.35, top - g), max(0.35, at(s + ln / 2, raw=True)[2] - g)
         dp = rr.uniform(0.5, 0.8)
-        h1 = min(H + 0.06, rr.uniform(0.38, 0.58))               # the front course
-        boulder(p + nrm * (0.08 + dp / 2), nrm, ln, dp, g - 0.12, g + h1, 'bk%d' % n)
-        if H > h1 + 0.12:                                        # a second course, set back on it, up to the top
-            n += 1
+        h1 = min(H0 + 0.06, rr.uniform(0.38, 0.58))              # the front course
+        boulder(p + nrm * (0.08 + dp / 2), nrm, ln, dp, g - 0.12, g + min(h1, H + 0.06), 'bk%d' % n)
+        if H0 > h1 + 0.12:                                       # a second course, set back on it, up to the top
+            n += 1                                               # (at the ends a low stone behind the first)
             p2, nrm2, top2 = at(s + ln * rr.uniform(0.3, 0.9))
-            boulder(p2 + nrm2 * (0.45 + dp / 2), nrm2, rr.uniform(0.55, 0.95), dp * 0.9, g + h1 * 0.5 - 0.1,
-                    top2 + rr.uniform(-0.04, 0.05), 'bk%d' % n)
-        if rr.random() < 0.3:                                    # a small clipped shrub between the boulders
-            o_ = rr.uniform(0.6, 0.95)
-            q = p + nrm * o_ + Vector((nrm.y, -nrm.x)) * (ln / 2)
-            r = rr.uniform(0.22, 0.38)
-            zb = top - max(0.0, 0.95 - o_) * 0.9                  # (on the berm's shoulder: berm() below)
-            mb.sphere((q.x, q.y, zb - 0.05 + r * 0.3), r, 'shrub_green', seg=8, rings=5, sz=0.75)
+            z0 = g + h1 * 0.5 - 0.1
+            boulder(p2 + nrm2 * (0.45 + dp / 2), nrm2, rr.uniform(0.55, 0.95), dp * 0.9, z0,
+                    max(top2 + rr.uniform(-0.04, 0.05), z0 + 0.3), 'bk%d' % n)
+        if rr.random() < 0.3:                                    # (the shrubs between them: build_campus.py now; the
+            rr.uniform(0.6, 0.95)                                # draws kept, so that the boulders stay as they were)
+            rr.uniform(0.22, 0.38)
         n += 1
         s += ln * rr.uniform(0.8, 0.92)
-    # the berm behind: up from behind the front course to the top over the back of the second, level a little, then
-    # falling back to the lawn (and walked on).  (It started level at the top 0.1 m behind the kerb line, which laid a
-    # sheet of grass over the front course's crowns, its edge standing out in front of the second course)
-    K = max(2, int(L[-1] / 1.0))
-    offs = [0.55, 0.95, 1.3, 1.7, 2.3, 2.9, 3.5, 4.1, 4.7, 5.3]
+    # the berm behind: one surface over the lawn's side of the line, its height from the nearest point of the line (d
+    # off it at s): up from just over the ground behind the front course's faces (d 0.2) over the boulders' backs, a
+    # little under the crowns, to the top behind the second (d 1.05), level to 1.3, then down to the lawn in an S over
+    # a run that grows with the drop (no steeper than 24 degrees), ending 3 cm under the ground the game draws; at the
+    # bank's ends down into the lawn with the boulders.  (From d 0.55 at 0.36 m under the top it left the second
+    # course's feet bare, standing stones with dark slits under the berm's front between them)  In the ground's own material
+    # ('terrain_drape': the splat's lawn, its blades, the baked sun shadow), so that it meets the lawn with no seam.
+    # (It was 'grass', laid only where the lawn 1.7 m back lay 0.3 m under the top: a lighter sheet in pieces, its open
+    # ends and far edge standing 0.2 - 0.5 m over the lawn seen from the side, players' notes of 2026-11-30 and 12-01)
+    segs = list(zip(P, P[1:]))
 
-    turn = [0.0] * len(P)                                        # the radius the line bends round at each point
-    for i in range(1, len(P) - 1):
-        d0, d1 = (P[i] - P[i - 1]).normalized(), (P[i + 1] - P[i]).normalized()
-        ang = abs(math.atan2(d0.x * d1.y - d0.y * d1.x, d0.dot(d1)))
-        turn[i] = (L[i + 1] - L[i - 1]) / 2 / ang if ang > 0.02 else 1e9
-    turn = [t if t else 1e9 for t in turn]
+    def near(x, y):
+        """distance off the line, arc length of its nearest point"""
+        best = (1e9, 0.0)
+        for k, (a, b) in enumerate(segs):
+            ab = b - a
+            t = min(1.0, max(0.0, ((x - a.x) * ab.x + (y - a.y) * ab.y) / max(ab.length_squared, 1e-12)))
+            dd = math.hypot(x - a.x - ab.x * t, y - a.y - ab.y * t)
+            if dd < best[0]:
+                best = (dd, L[k] + (L[k + 1] - L[k]) * t)
+        return best
+    drop = []                                                    # the top over the lawn 1.3 m back, smoothed along
+    for k in range(len(P)):
+        d = (P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]).normalized()
+        q = P[k] + Vector((-d.y, d.x)) * 1.3
+        drop.append(ref[k] + pts[k][4] - ground_drawn(q.x, q.y))
+    drop = [sum(drop[max(0, k - 2):k + 3]) / len(drop[max(0, k - 2):k + 3]) for k in range(len(drop))]
 
-    def berm(s, o):
-        p, nrm, top = at(s)
-        room = min(turn[i] for i in range(len(P)) if abs(L[i] - s) < 2.0)
-        far = o >= offs[-1] or o > room - 0.4                    # (the far edge on the lawn; inside a bend, short)
-        q = p + nrm * min(o, max(0.6, room - 0.4))
-        z = -1e9 if far else top - max(0.0, o - 1.3) * 0.55 - max(0.0, 0.95 - o) * 0.9
-        return (q.x, q.y, max(z, ground_top(q.x, q.y) + 0.02))
-    def needed(s):
-        """the berm only where the lawn behind lies under the bank's top: along the footway the 상뜰's south bank
-        itself rises behind the boulders, and along the drive the lawn (bill97's bank) comes within 0.1 m of the top
-        1.7 m back: a sheet of grass hung 0.2 - 0.5 m over the slope there, a lighter band with a ledge (a player's
-        note of 2026-11-30).  The boulders stand against the slope instead"""
-        p, nrm, top = at(s)
-        q = p + nrm * 1.7
-        return ground_top(q.x, q.y) < top - 0.3
+    def run(s):
+        k, f = seg_at(s)
+        return min(3.8, max(0.9, (drop[k] * (1 - f) + drop[k + 1] * f) / 0.3))
+
+    def zf(x, y):
+        d, s = near(x, y)
+        p, _, top = at(s)
+        g = ground_drawn(x, y)
+        if d <= 1.05:
+            za = ground_drawn(p.x, p.y) + 0.05
+            z = za + (top - za) * (1.0 - (1.0 - max(0.0, d - 0.2) / 0.85) ** 1.5)
+        elif d <= 1.3:
+            z = top
+        else:
+            t = min(1.0, (d - 1.3) / run(s))
+            w = 1.0 - t * t * (3 - 2 * t)
+            z = g + (top - g) * w - 0.03 * (1 - w)
+        e = ease(s)
+        return g + (z - g) * e - 0.03 * (1 - e)
+
+    def vert(s, o):
+        p, nrm, _ = at(s)
+        if near(*(p + nrm * o))[0] < o - 0.02:                   # (inside a bend the normals cross: only as far as
+            lo, hi = 0.0, o                                      # where another part of the line comes nearer)
+            for _ in range(18):
+                mid = (lo + hi) / 2
+                lo, hi = (lo, mid) if near(*(p + nrm * mid))[0] < mid - 0.02 else (mid, hi)
+            o = lo
+        q = p + nrm * o
+        return (round(q.x, 4), round(q.y, 4), zf(q.x, q.y))
+
+    def ring(s):
+        r = run(s)
+        return [vert(s, o) for o in [0.2, 0.32, 0.45, 0.6, 0.8, 1.05, 1.3] + [1.3 + r * k / 8 for k in range(1, 9)] + [1.8 + r]]
+    K = max(2, int(math.ceil(L[-1] / 0.5)))
+    A = ring(0.0)
+    nf = 0
     for k in range(K):
-        sa, sb = L[-1] * k / K, L[-1] * (k + 1) / K
-        if not (needed(sa) or needed(sb)):
-            continue
-        for oa, ob in zip(offs, offs[1:]):
-            qd = [berm(sa, oa), berm(sb, oa), berm(sb, ob), berm(sa, ob)]
-            if all(z - ground_top(x, y) < 0.04 for x, y, z in qd):
-                continue                                         # (on the lawn already: the terrain does)
-            mb.face(qd, 'grass', smooth='bank_berm')
-            WALK_FACES.append([tuple(v) for v in qd])
-    print('상뜰 boulder bank: %d boulders over %.1f m' % (n, L[-1]))
+        B = ring(L[-1] * (k + 1) / K)
+        for i in range(len(A) - 1):
+            q = []
+            for v in (A[i], B[i], B[i + 1], A[i + 1]):          # (collapsed corners inside a bend: a triangle or none)
+                if not q or math.dist(q[-1], v) > 1e-4:
+                    q.append(v)
+            if len(q) > 1 and math.dist(q[0], q[-1]) < 1e-4:
+                q.pop()
+            if len(q) < 3 or all(z < ground_drawn(x, y) + 0.005 for x, y, z in q):
+                continue                                         # (under the lawn)
+            mb.face(q, 'terrain_drape', smooth='bank_berm')
+            WALK_FACES.append([tuple(v) for v in q])
+            nf += 1
+        A = B
+    print('상뜰 boulder bank: %d boulders over %.1f m, berm %d faces' % (n, L[-1], nf))
     return mb
 
 

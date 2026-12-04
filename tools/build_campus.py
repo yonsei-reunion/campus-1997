@@ -13969,6 +13969,30 @@ out['trees'].pop()
 print('화단 앞 마당 1997: shrubs off %d, ginkgo dropped 1' % (_lp_n - len(out['shrubs'])))
 print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
     len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
+
+
+# 상뜰 서쪽 차로 · 남쪽 보도 가 자연석 둑의 작게 다듬은 관목 (고증 3.6.1, the August 2008 roadview's shrubs between the
+# boulders): round clipped boxwood on the berm behind the second course (blender/landmarks.py sang_stone_bank), one
+# every 1.8 - 3.4 m or two together, none in the bank's low ends.  They were green spheres in the bank's own mesh,
+# floating over the lawn where it had no berm (a player's note of 2026-12-01).  At the shrubs' very end, own draws
+def sang_bank_shrubs(pts, seed):
+    rr_ = random.Random(seed)
+    P_ = [np.array(q_[:2], float) for q_ in pts]
+    L_ = np.concatenate([[0.0], np.cumsum([np.linalg.norm(b_ - a_) for a_, b_ in zip(P_, P_[1:])])])
+    res_, s_ = [], 1.7 + rr_.uniform(0.0, 0.8)
+    while s_ < L_[-1] - 1.7:
+        k_ = int(np.searchsorted(L_, s_, side='right')) - 1
+        d_ = (P_[k_ + 1] - P_[k_]) / (L_[k_ + 1] - L_[k_])
+        p_ = P_[k_] + d_ * (s_ - L_[k_]) + np.array([-d_[1], d_[0]]) * rr_.uniform(0.9, 1.45)    # (the lawn's side)
+        res_.append(['topiary_round', round(float(p_[0]), 2), round(float(p_[1]), 2), round(rr_.uniform(0.38, 0.52), 2),
+                     round(rr_.uniform(0.0, 6.283), 3)])
+        s_ += rr_.uniform(0.9, 1.3) if rr_.random() < 0.2 else rr_.uniform(1.8, 3.4)     # (now and then two together)
+    return res_
+
+
+SANG_BANK_SHRUBS = sang_bank_shrubs(DAEWOO['bank'], 8707) + sang_bank_shrubs(DAEWOO['bank_east'], 8708)
+out['shrubs'] += SANG_BANK_SHRUBS
+print('상뜰 자연석 둑의 관목: %d' % len(SANG_BANK_SHRUBS))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
 # 기둥에 맴. 현수막 목록의 맨 끝에, 뽑기 없음
 out['banners'] += yongo97.banners(out['trees'], out['props'], ground_t)
