@@ -238,6 +238,7 @@
  "assets/textures/sign_roof.png": "e1e8f5f98c1f23d25e03897c09a523dc5acf7329",
  "assets/textures/sign_rotary.png": "fcf39f7690f5886e7dea58583bf003dfbff0e248",
  "assets/textures/sign_sinchon2.png": "250f9818ccaf4e4cbb34cca7600e898460a52e56",
+ "assets/textures/sign_ssnorth97.png": "ac84ae0798cda21f9dc4a9c0de915cc890e094ae",
  "assets/textures/sign_station.png": "6a239683fe19ed934e6ff7e0f6172fcf4593873d",
  "assets/textures/sign_yonseiro.png": "c5d82e65eab09d17ba95a6426123dd90864a1828",
  "assets/textures/sign_yonseiro_1k.png": "5e2d7f2d4a5140c3efee55b78b1b47f6e7e83dc7",
@@ -256,5 +257,5 @@
  "assets/textures/statues/yongjae_nor.jpg": "029c483fd110f00a22e56833edf0f6f3111253fe",
  "assets/textures/statues/yongjae_orm.jpg": "67a2db961971d7631958d739ec70f0d4e5665c4c",
  "assets/textures/sun_ground.png": "e1459b1486e897751ac46f1e029282ee0a04acc8",
- "assets/textures/sun_shadow.png": "8d193efe6570494b3142f2b473fc425ed80933ca"
+ "assets/textures/sun_shadow.png": "51e12d1e6f5d92ba929e7f10b53c2fc97582aa5e"
 }
