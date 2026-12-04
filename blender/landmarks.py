@@ -6378,8 +6378,10 @@ def aud_bank():
         mb.face([a['P'](BATTER, a['top']), b['P'](BATTER, b['top']), b['P'](0.0, b['zb'] - 0.35), a['P'](0.0, a['zb'] - 0.35)],
                 'stone_rubble_warm')
         mb.face([a['P'](BATTER, a['top']), a['P'](cap, a['top']), b['P'](cap, b['top']), b['P'](BATTER, b['top'])], 'curb')
-        for (o0, z0a), (o1, z1a), (_, z0b), (_, z1b) in zip(a['prof'][:-1], a['prof'][1:], b['prof'][:-1], b['prof'][1:]):
-            q = [a['P'](o0, z0a), a['P'](o1, z1a), b['P'](o1, z1b), b['P'](o0, z0b)]
+        # (each section at its own offsets: in the wedge the bank's depth grows 0.44 m a metre, and b's points laid at
+        # a's offsets made its kerb-side edge a saw of 1 m teeth)
+        for (o0a, z0a), (o1a, z1a), (o0b, z0b), (o1b, z1b) in zip(a['prof'][:-1], a['prof'][1:], b['prof'][:-1], b['prof'][1:]):
+            q = [a['P'](o0a, z0a), a['P'](o1a, z1a), b['P'](o1b, z1b), b['P'](o0b, z0b)]
             mb.face(q, 'terrain_drape')
             WALK_FACES.append(q)
     # its two ends: the wall's end in rubble; the bank runs out 3 m beyond it down to the ground, its toe 3 cm over it
