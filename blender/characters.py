@@ -276,8 +276,8 @@ PEOPLE = {
                                          dict(of=('LimeGreen',), to='Yoke', x=(.553, .570))],
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
-                         skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, chin_round=1.0, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
+                         skirt='denim', shoulders=dict(square=1.1), neck=.6,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, chin_round=1.0, underjaw=1.0, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
                                    arch=1.0, brow_peak=.45, brow_tilt=.02, brow_len=.93, brow_gap=.002, brow_taper=1.4, brow_soft=2.0, brow_up=-.0034, brow_ink=.95,
                                    smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.23, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
@@ -2290,6 +2290,17 @@ JAWLINE = {'umc': None,
 # person's own `chin_round` (0 .. 1: of the way), the skin over it less and less up to the mouth's line; nothing more than `back` (m) behind the front at
 # that place (the neck under the jaw, which the body's neck meets).
 CHIN_ROUND = dict(step=0.001, jump=0.008, back=(0.012, 0.028), ease=4)
+# Under the jaw, seen turned half way (reference/고증 4.9.12): a woman's neck is cut off level just over the highest
+# point of the body's rim of skin (neck_cut, at the nape) and joined to it (neck_seam), and that join is eased only a
+# little way up, the jaw being close over it.  On a long lower face the jaw's underside comes down onto that level:
+# the cut ran through it, and where it meets the neck the corner ran in scallops (the neck's wide faces, 1 - 1.5 cm,
+# beside the underside's fine ones, lifted in front by head_chin_round and not behind): lumps in the shade under the
+# jaw.  underjaw, on the one mesh after neck_seam (a person's own `underjaw`: 0 .. 1), cuts the faces there finer
+# (`cut`) and eases them (`turns` without shrinking, `lam` / `mu`): all the skin under the jaw's edge seen from the side
+# (head_jaw's line; `over` above it fading out) from `low` under the cut up, out to `x` from the middle and up to `back`
+# behind the jaw's corner.
+UNDERJAW = dict(cut=0.007, turns=14, lam=0.55, mu=-0.58, over=(0.0, 0.004), low=(0.030, 0.015), x=(0.055, 0.070),
+                back=(0.020, 0.032))
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2979,6 +2990,12 @@ def head_chin(ob, L, face, rig):
     bm.free()
     ob['chin_front'] = (yp, zp)                               # (for head_throat)
     ob['chin_band'] = (zc, eye_line(L, face) + FACE[rig]['mouth_dz'])     # (for head_chin_round: the chin's foot, the mouth's line)
+    if face.get('underjaw'):                                  # (for underjaw: the jaw's edge line seen from the side)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        _, _, zc2, _, yc, yg = _jaw_edge(bm, mw, L, rig)
+        bm.free()
+        ob['jaw_line'] = (zc2, yc, yg, JAW[rig]['rise'], math.tan(math.radians(JAW[rig]['ramus'])))
 
 
 def head_throat(ob, rig):
@@ -3103,6 +3120,53 @@ def head_chin_round(ob, face):
         if w > 0.0:
             p.z += k * dz * w
             me.vertices[i].co = inv @ p
+
+
+def underjaw(mesh, face, line, z1):
+    """The skin under the jaw, from where the neck is joined to the body (neck_seam, at z1) up to the jaw's edge, cut
+    finer and eased (see UNDERJAW); on the person's one mesh."""
+    k = face.get('underjaw', 0.0)
+    if not k or not line or z1 is None:
+        return
+    import bmesh
+    U = UNDERJAW
+    zc, yc, yg, rise, up = line
+    zg = zc + rise
+
+    def edge(y):
+        return zc + rise * max(0.0, (y - yc) / (yg - yc)) ** 1.15 if y <= yg else zg + (y - yg) * up
+
+    def weight(p):
+        return (k * (1 - _smooth(U['over'][0], U['over'][1], p.z - edge(p.y))) * _smooth(z1 - U['low'][0], z1 - U['low'][1], p.z)
+                * (1 - _smooth(U['x'][0], U['x'][1], abs(p.x))) * (1 - _smooth(yg + U['back'][0], yg + U['back'][1], p.y)))
+    me = mesh.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    skin = {i for i, m in enumerate(me.materials) if m and m.name.split('~')[0].split('.')[0] == 'Skin'}
+    edges = set()
+    for f in bm.faces:
+        if f.material_index in skin and max(weight(v.co) for v in f.verts) > 0.02:
+            edges |= {e for e in f.edges if e.calc_length() > U['cut'] and all(g.material_index in skin for g in e.link_faces)}
+    if edges:
+        bm.normal_update()
+        bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.0, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.verts.ensure_lookup_table()
+    W = {v: weight(v.co) for v in bm.verts if v.link_faces and all(f.material_index in skin for f in v.link_faces) and not v.is_boundary}
+    live = [v for v in sorted(W, key=lambda v: v.index) if W[v] > 0]
+    P = {v: v.co.copy() for v in bm.verts}
+    ring = {v: [e.other_vert(v) for e in v.link_edges] for v in live}
+    for _ in range(U['turns']):
+        for lam in (U['lam'], U['mu']):
+            new = {}
+            for v in live:
+                m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
+                new[v] = P[v] + (m - P[v]) * (lam * W[v])
+            P.update(new)
+    for v in live:
+        v.co = P[v]
+    bm.to_mesh(me)
+    bm.free()
 
 
 def _inside(poly, x, z):
@@ -4670,6 +4734,8 @@ def weld_skin(mesh):
 def finish_person(pid, arm, parts, s, rig, glasses, face):
     tidy_materials()
     cut = None
+    head = next((o for o in parts if o.name.endswith('-head')), None)
+    line = tuple(head['jaw_line']) if head is not None and 'jaw_line' in head else None
     if rig == 'rig-women':
         cut = neck_cut(next(o for o in parts if o.name.endswith('-head')), next(o for o in parts if o.name.endswith('-body')), arm)
     # one mesh, smooth shaded, scale baked in
@@ -4687,6 +4753,7 @@ def finish_person(pid, arm, parts, s, rig, glasses, face):
     weld_skin(mesh)
     if cut is not None:
         neck_seam(mesh, arm, cut)
+    underjaw(mesh, face, line, cut)
     atlas_layer(mesh)
     for a in list(me.color_attributes):
         me.color_attributes.remove(a)
