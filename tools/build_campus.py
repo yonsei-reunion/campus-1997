@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 import gate_town
 import ssr97
 import sswalk97
+import audramp97
 import sinchon_rotary
 import muak
 import north97
@@ -8220,22 +8221,22 @@ CROSS = [c_ for c_ in CROSS if c_ < BY_END_S - 20.0] + [round(BY_END_S - 14.0, 1
 CROSS_RNG = [c_ for c_ in CROSS_RNG if c_ < BY_END_S - 20.0] + [round(BY_END_S - 14.0, 1)]
 CROSS_PAINT = sorted(c_ for c_ in CROSS if c_ not in CROSS_UNPAINTED)      # (what road.py paints)
 GAPS = [g_ for g_ in GAPS if g_[0] < BY_END_S - 3.0]
-def dwb_deck(cells=None, poly=None, hfun=None):
+def dwb_deck(cells=None, poly=None, hfun=None, sub=4):
     """DAEWOO_BACK's upper level over the cells whose nodes the walls pulled down (above): triangles on a 1.25 m
     lattice cut to the level's outline, on its surface (dwb_h, 2.5 cm over it against the ground's own triangles under
     it), but along the edges it shares with whole cells of the ground exactly as the ground runs; its rim, for a skirt.
-    (cells, poly, hfun: another level's, the terrace before the hall.)"""
+    (cells, poly, hfun: another level's, the terrace before the hall; sub: lattice squares a cell's side)"""
     DWB_DECK_CELLS, DWB_DECK_POLY, dwb_h = (globals()['DWB_DECK_CELLS'], globals()['DWB_DECK_POLY'], globals()['dwb_h']) \
         if cells is None else (cells, poly, hfun)
-    sub_ = NEAR_STEP / 4
+    sub_ = NEAR_STEP / sub
     V_, F_ = {}, []
 
     def vid(x_, y_):
         return V_.setdefault((round(x_, 3), round(y_, 3)), len(V_))
 
     for j_, i_ in sorted(DWB_DECK_CELLS):
-        for a_ in range(4):
-            for b_ in range(4):
+        for a_ in range(sub):
+            for b_ in range(sub):
                 sq_ = shapely.geometry.box(gx[i_] + b_ * sub_, gx[j_] + a_ * sub_, gx[i_] + (b_ + 1) * sub_, gx[j_] + (a_ + 1) * sub_)
                 pc_ = sq_.intersection(DWB_DECK_POLY)
                 for g_ in (pc_.geoms if hasattr(pc_, 'geoms') else [pc_]):
@@ -13592,6 +13593,24 @@ out['med_west']['top']['v'] += _sw_d['v']
 out['med_west']['top']['f'] += [[i_ + _sw_n0 for i_ in f_] for f_ in _sw_d['f']]
 print('성산로 북쪽 보도:', SSWALK['info'], 'deck %d triangles; the ground over it by at most %.3f m' % (
     len(_sw_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _sw_d['v'])))
+# 대강당 앞 진입로 머리와 관목 띠 (tools/audramp97.py, reference/고증/4.5 「진입로」): the drive's upper half, its walk and
+# the strip of shrubs down to 학생회관 별관's yard as a deck over the grid (the drive level across, the strip eased down
+# to the yard), the nodes inside its cells down under it; 대강당's bank (aud_bank) drawn only 0.7 m over the drive's
+# west kerb.  After everything that read the ground; with 의료원 서쪽's surfaces (terrain_drape, walked)
+_ar_R = audramp97.ramp(AUD_RAMP)
+_ar_H0 = Hn.copy()
+_ar_cut = audramp97.trim_bank(AUD_BANK['sections'], _ar_R,
+                              audramp97.surface(_ar_R, lambda x_, y_: sample(_ar_H0, NEAR_HALF, NEAR_STEP, x_, y_)))
+_ar_halls = [Polygon(b_['footprint']).buffer(0.3) for b_ in out['buildings']
+             if Polygon(b_['footprint']).distance(Point(_ar_R['f'])) < 60]
+AUDRAMP = audramp97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, _ar_R, sample, AUD_BANK['sections'], AUD_BANK['gap'],
+                          bline.buffer(E_WALK + 0.05), _ar_halls, lambda H_, x_, y_: sswalk97.top(H_, NEAR_HALF, NEAR_STEP, x_, y_))
+_ar_d = dwb_deck(AUDRAMP['cells'], AUDRAMP['poly'], AUDRAMP['h'], sub=8)
+_ar_n0 = len(out['med_west']['top']['v'])
+out['med_west']['top']['v'] += _ar_d['v']
+out['med_west']['top']['f'] += [[i_ + _ar_n0 for i_ in f_] for f_ in _ar_d['f']]
+print('대강당 앞 진입로 머리:', AUDRAMP['info'], '; bank sections shortened %d; deck %d triangles; the ground over it by at most %.3f m' % (
+    _ar_cut, len(_ar_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _ar_d['v'])))
 # (독수리상 안쪽, EAGLE97 above: the azaleas of the round beds as first laid out, r 9.5, go; the beds of 1997 are planted
 # on the same 1.1 m staggered grid with their own draws, clear of the trunks and of the groups' wedges on the diagonals)
 _n_old = len(out['shrubs'])
