@@ -9,20 +9,16 @@
 //     서버는 영수증으로 기록이 판을 하는 동안 실시간으로 쌓였는지 보고, 점수는 기록에서 다시 셈한다.
 // 열쇠를 못 받았거나 박동이 끊긴 판은 이 브라우저의 기록에만 남는다.
 import { judge, parseBoard, boardTitle, showValue, showDetail, rng, TOP, NAME_MAX } from './rankrules.js';
+import { ticketBody, chainStart, chainNext, seal, topQuery } from './rankwire.js';
+import { doltQuery } from './dolt.js';
 import { safeGet, safeSet } from './util.js';
 import './rank.css';
 
 const API = (new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev').replace(/\/+$/, '');
-const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 const NAME = 'y97-rank-name';
 const BEAT = 8;          // s of the round's clock between beats (the server allows 12.5)
 const EVERY = 0.25;      // s between points of the way
-const enc = new TextEncoder();
 
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -35,20 +31,6 @@ async function post(path, body, ms = 15000) {
     if (!res.ok) { const e = new Error(out.error || `HTTP ${res.status}`); e.status = res.status; throw e; }
     return out;
   } finally { clearTimeout(timer); }
-}
-
-// the sealed envelope: an ECDH key of this moment with the server's, through HKDF, to AES-GCM
-async function seal(obj, pub) {
-  const info = enc.encode('y97-rank-v1');
-  const theirs = await crypto.subtle.importKey('raw', unb64(pub), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-  const mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, mine.privateKey, 256);
-  const epub = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey));
-  const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: epub, info }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: info }, key, enc.encode(JSON.stringify(obj)));
-  return { e: b64(epub), iv: b64(iv), c: b64(c) };
 }
 
 // ---------------------------------------------------------------- one round
@@ -83,8 +65,7 @@ export class Run {
         if (this.state !== 'opening') return;
         this.ticket = r.ticket; this.pub = r.pub; this.seed = r.seed;
         this.rnd = rng(r.seed);
-        const sid = JSON.parse(new TextDecoder().decode(unb64(r.ticket.split('.')[0]))).sid;
-        this.sent.h = await sha(sid);
+        this.sent.h = await chainStart(ticketBody(r.ticket).sid);
         this.state = 'on';
         this.onHide = () => { if (document.hidden && this.state === 'on' && !this.paused) { this.paused = true; this.beat(1); } };
         document.addEventListener('visibilitychange', this.onHide);
@@ -131,10 +112,10 @@ export class Run {
     const k = ++this.k, n = this.log.length, g = r3(this.g), from = this.sent.n;
     this.sent.n = n;
     this.lastBeat = this.g;
-    const chunk = JSON.stringify(this.log.slice(from, n));
+    const lines = this.log.slice(from, n);
     this.queue = this.queue.then(async () => {
       if (this.state === 'off') return;
-      const h = this.sent.h = await sha(`${this.sent.h}|${chunk}`);
+      const h = this.sent.h = await chainNext(this.sent.h, lines);
       for (let tries = 0; ; tries++) {
         try {
           const r = await post('beat', { ticket: this.ticket, k, n, g, h, f }, 8000);
@@ -175,15 +156,7 @@ export class Run {
 }
 
 // ---------------------------------------------------------------- the board, read straight from DoltHub
-const lit = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
-export async function fetchTop(board) {
-  const q = `SELECT sid, name, sort, value, detail, hero, created_at FROM scores WHERE board = ${lit(board)} ORDER BY sort, created_at LIMIT ${TOP}`;
-  const res = await fetch(`${READ}?q=${encodeURIComponent(q)}`);
-  if (!res.ok) throw new Error(`DoltHub ${res.status}`);
-  const j = await res.json();
-  if (j.query_execution_status !== 'Success' && j.query_execution_status !== 'RowLimit') throw new Error(j.query_execution_message || 'DoltHub');
-  return j.rows || [];
-}
+export const fetchTop = (board) => doltQuery(topQuery(board));
 
 export const lastName = () => safeGet(NAME) || safeGet('y97-shoot-name') || '';
 

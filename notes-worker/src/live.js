@@ -6,9 +6,9 @@
 // secret: GA_SA (GA 속성의 「뷰어」인 서비스 계정의 JSON 키 통째로), METAMOA_KEY (공간 키 mm_live_)
 // vars:   GA_PROPERTY (GA4 속성 번호), METAMOA_SPACE (공간 id)
 
+import { b64url as b64u, b64urlJSON as b64uJSON } from '../../web/src/bytes.js';
+
 const enc = new TextEncoder();
-const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const b64uJSON = (o) => b64u(enc.encode(JSON.stringify(o)));
 
 // 서비스 계정 키로 서명한 JWT 를 접근 토큰으로 바꾼다(한 시간짜리지만 한 번 쓰고 버림)
 async function googleToken(sa) {

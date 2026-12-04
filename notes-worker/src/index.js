@@ -11,17 +11,14 @@
 // 순위의 키는 secret RANK_KEY(P-256 개인 키 JWK: node keygen.mjs 가 만듦).
 import * as Rank from './rank.js';
 import * as Live from './live.js';
+import { write, sqlString as lit } from './dolthub.js';
+import { noteRow, insertNote } from './notes.js';
 
-const API = 'https://www.dolthub.com/api/v1alpha1';
 const ORIGINS = [
   /^https:\/\/yonsei-1997\.benelog\.net$/,
   /^https:\/\/yonsei-reunion\.github\.io$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
-const COLORS = new Set(['yellow', 'pink', 'mint', 'blue', 'orange']);
-const KINDS = new Set(['wall', 'stake']);
-const SEASONS = new Set(['spring', 'summer', 'september', 'autumn']);
-const MAX_TEXT = 100, MAX_NAME = 12, MAX_PLACE = 40;
 // 한 isolate 안에서만 세는 느슨한 제한: 한 IP 가 1분에 쓰기 8번(순위: 판 열기 20번, 박동 40번, 올리기 6번)
 const RATE = 8, WINDOW = 60_000;
 const RATES = { note: RATE, start: 20, beat: 40, submit: 6 };
@@ -40,44 +37,6 @@ function cors(origin) {
 
 const json = (body, status, head) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...head } });
 
-// 글: 앞뒤 공백을 떼고, 줄바꿈 말고 제어 문자는 빼고, 빈 줄은 하나까지. 길이는 글자(코드 포인트)로
-function clean(s, max, lines = false) {
-  if (typeof s !== 'string') return '';
-  s = s.normalize('NFC').replace(lines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, '');
-  if (lines) s = s.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n');
-  s = s.trim();
-  const cps = [...s];
-  return cps.length > max ? null : s;
-}
-
-const lit = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
-const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
-
-async function doltJSON(url, init) {
-  const res = await fetch(url, init);
-  const text = await res.text();
-  if (!res.ok) throw new Error(`DoltHub ${res.status}: ${text.slice(0, 160)}`);
-  try { return JSON.parse(text); } catch { throw new Error(`DoltHub: ${text.slice(0, 160)}`); }
-}
-
-// 한 문장 쓰기: 작업을 걸고, 끝날 때까지 묻는다(보통 1.5 ~ 2초)
-async function write(env, stmt) {
-  const base = `${API}/${env.DOLT_DB}`, auth = { authorization: `token ${env.DOLT_TOKEN}` };
-  const start = await doltJSON(`${base}/write/main/main?q=${encodeURIComponent(stmt)}`, { method: 'POST', headers: auth });
-  if (!start.operation_name) throw new Error(start.query_execution_message || 'no operation');
-  const until = Date.now() + 20_000;
-  for (let wait = 400; Date.now() < until; wait = Math.min(wait * 1.4, 1500)) {
-    await new Promise((ok) => setTimeout(ok, wait));
-    const r = await doltJSON(`${base}/write?operationName=${encodeURIComponent(start.operation_name)}`, { headers: auth });
-    if (r.done) {
-      const d = r.res_details || {};
-      if (d.query_execution_status && d.query_execution_status !== 'Success') throw new Error(d.query_execution_message || d.query_execution_status);
-      return;
-    }
-  }
-  throw new Error('DoltHub 작업이 20초 안에 끝나지 않았어요');
-}
-
 function limited(ip, what = 'note') {
   const key = `${what}|${ip}`, now = Date.now(), list = (hits.get(key) || []).filter((t) => now - t < WINDOW);
   if (list.length >= RATES[what]) { hits.set(key, list); return true; }
@@ -88,18 +47,11 @@ function limited(ip, what = 'note') {
 }
 
 async function add(env, body) {
-  const text = clean(body.text, MAX_TEXT, true), name = clean(body.name ?? '', MAX_NAME), place = clean(body.place ?? '', MAX_PLACE);
-  if (!text) return [400, { error: text === null ? `쪽지는 ${MAX_TEXT}자까지 쓸 수 있어요` : '빈 쪽지예요' }];
-  if (name === null) return [400, { error: `이름은 ${MAX_NAME}자까지예요` }];
-  const color = COLORS.has(body.color) ? body.color : 'yellow';
-  const kind = KINDS.has(body.kind) ? body.kind : 'wall';
-  const season = SEASONS.has(body.season) ? body.season : '';
-  const x = num(body.x, -3000, 3000), y = num(body.y, -3000, 3000), z = num(body.z, -100, 400), yaw = num(body.yaw, -10, 10);
-  if (x === null || y === null || z === null || yaw === null) return [400, { error: '붙일 자리가 이상해요' }];
+  const row = noteRow(body);
+  if (row.error) return [400, row];
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   const at = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  await write(env, 'INSERT INTO notes (id, text, name, color, x, y, z, yaw, kind, place, season, created_at) VALUES ('
-    + [lit(id), lit(text), lit(name), lit(color), x.toFixed(3), y.toFixed(3), z.toFixed(3), yaw.toFixed(4), lit(kind), lit(place || ''), lit(season), lit(at)].join(', ') + ')');
+  await write(env, insertNote(id, row, at));
   return [200, { id, created_at: at }];
 }
 

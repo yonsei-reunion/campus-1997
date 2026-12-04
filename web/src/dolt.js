@@ -2,11 +2,18 @@
 // news.html 이 게임 없이 읽을 수 있게 가져오는 것이 없다. 쓰기는 notes-worker(쪽지) · tools/news_db.mjs(새 소식, 로컬에서).
 export const READ = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
 
+// SQL 의 글 값: 작은따옴표로 싸고, 역슬래시와 작은따옴표를 겹쳐 씀(MySQL 방식). 쪽지 · 순위의 Worker 와
+// tools/news_db.mjs 도 이것을 쓴다
+export const sqlString = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+
+// DoltHub 읽기 API 의 답이 줄을 담았는지(RowLimit: 한도까지 자른 줄도 줄이다)
+export const rowsOk = (j) => j?.query_execution_status === 'Success' || j?.query_execution_status === 'RowLimit';
+
 // SQL 한 문장 → 줄들. 실패하면 던진다
 export async function doltQuery(sql, init = {}) {
   const r = await fetch(`${READ}?q=${encodeURIComponent(sql)}`, { cache: 'no-store', ...init });
-  const j = await r.json();
-  if (j.query_execution_status !== 'Success') throw new Error(j.query_execution_message || `DoltHub ${r.status}`);
+  const j = await r.json().catch(() => null);
+  if (!rowsOk(j)) throw new Error(j?.query_execution_message || `DoltHub ${r.status}`);
   return j.rows || [];
 }
 

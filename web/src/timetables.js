@@ -1,6 +1,7 @@
 // 강의실 찾기의 시간표와 건물 사이 길이(timetable.js). three.js 를 읽지 않는 자료라 전체 순위의 Worker
 // (notes-worker/src/rank.js)도 같은 것을 읽어 기록을 검사한다.
 import { RUN } from './pace.js';
+import { mulberry32 } from './prng.js';
 
 // the halls with lecture rooms in 1997 (their 1997 names: 고증 3.1; halls built later are not in the game) and the
 // way between their doors in metres: the walker's colliders, A* over a 1 m grid from door to door (places.js: where
@@ -50,8 +51,7 @@ export const SUBJECTS = ['철학개론', '글과 삶', '말과 삶', '통계학(
 export const START_ONLY = ['상대신관'];
 export const dayKey = (d = new Date()) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 export function todaySet(key = dayKey()) {
-  let s = +key >>> 0;
-  const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rnd = mulberry32(+key);
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   for (let tries = 0; tries < 200; tries++) {
     const halls = [pick(HALLS)];

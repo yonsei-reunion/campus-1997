@@ -12,6 +12,7 @@ import { Run, mountRankBox } from './rank.js';
 import { raceBoard, RACE } from './rankrules.js';
 
 import { COURSES, courseOf, lineOf, lengthOf } from './courses.js';
+import { lapTime } from './clock.js';
 export { COURSES, courseOf, lengthOf };
 
 const COUNT = 3;
@@ -40,10 +41,7 @@ function addRecord(id, rec) {
   safeSet(KEY, JSON.stringify(all));
   return { rank: list.indexOf(rec) + 1, total: list.length };
 }
-export const fmt = (s) => {
-  const m = Math.floor(s / 60), r = s - m * 60;
-  return `${m}:${r.toFixed(2).padStart(5, '0')}`;
-};
+const fmt = (s) => lapTime(s, 2);
 const fmtGap = (d) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
 const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 

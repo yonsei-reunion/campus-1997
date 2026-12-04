@@ -9,17 +9,11 @@
 //  - 앞마당의 울림: 대강당 벽에서 돌아오는 소리와 짧은 잔향(ConvolverNode 의 임펄스)
 // three.js 도 Web Audio 도 읽지 않는 계산이라 node 에서도 돌린다.
 
+import { mulberry32 as rng } from './prng.js';
+
 const TAU = 2 * Math.PI;
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-function rng(a) {
-  return () => {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
 
 // a biquad over x in place (the Audio EQ Cookbook's): lp · hp · bp · pk (peak, dB) · hs · ls (shelves, dB)
 function biquad(x, sr, type, f, q = 0.707, db = 0) {

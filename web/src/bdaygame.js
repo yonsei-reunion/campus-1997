@@ -15,6 +15,7 @@ import { safeGet, safeSet, wrapAngle } from './util.js';
 import './bdaygame.css';
 import { Run, mountRankBox } from './rank.js';
 import { BDAY, pickHalls } from './rankrules.js';
+import { elapsed } from './clock.js';
 
 // (rankrules.js, which the ranking's server judges by) N friends to bring within LIMIT s; one within NEAR m can be
 // asked along; HALLS: where they wait, halls round 활천대 within about 250 m (places.js startPlaces: in front of the
@@ -57,7 +58,7 @@ function addRecord(rec) {
   safeSet(KEY, JSON.stringify(list.slice(0, MAX)));
   return { rank: list.indexOf(rec) + 1, total: list.length };
 }
-const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s - m * 60); return `${m}:${String(r).padStart(2, '0')}`; };
+const fmt = elapsed;
 const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 // ---------------------------------------------------------------- the walker's trail

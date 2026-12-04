@@ -11,6 +11,7 @@ import { safeGet, safeSet, wrapAngle, versioned, copyButton } from './util.js';
 import './photoquiz.css';
 import { Run, mountRankBox } from './rank.js';
 import { PHOTO, photoScore, pickPhotos } from './rankrules.js';
+import { countdown } from './clock.js';
 
 // (rankrules.js, which the ranking's server judges by) ROUND photos a round, LIMIT s for one (then the answer is taken
 // where the walker stands), starts NEAR m from the answer, no two answers closer than SEP m; the score: POS for the
@@ -38,7 +39,7 @@ function addRecord(rec) {
   return { rank: list.indexOf(rec) + 1, total: list.length };
 }
 const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const mmss = countdown;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 // the answer's mark: a column of light and an arrow on the ground the way the photo looks

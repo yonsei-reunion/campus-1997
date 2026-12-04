@@ -6,7 +6,7 @@ import '@fontsource/jua/400.css';
 import '@fontsource/hahmlet/800.css';
 import './home.css';
 import './ranks.css';
-import { READ } from './dolt.js';
+import { doltQuery } from './dolt.js';
 import { GAME_LIST } from './games.js';
 import { parseBoard, boardTitle, showValue, showDetail, TOP } from './rankrules.js';
 import { COURSES } from './courses.js';
@@ -22,13 +22,7 @@ const GAME_OF = { race: 'run' };         // (rankrules 의 게임 이름 → gam
 // 판의 순서: 달리기는 코스, 응원은 빠르기의 순서, 강의실 찾기는 가장 최근 기록부터
 const ORDER = { race: (b) => COURSES.findIndex((c) => c.id === b.course), cheer: (b) => CHARTS.findIndex((c) => c.id === b.chart) };
 
-async function readAll() {
-  const q = 'SELECT board, sid, name, sort, value, detail, created_at FROM scores ORDER BY board, sort, created_at';
-  const res = await fetch(`${READ}?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
-  const j = await res.json();
-  if (j.query_execution_status !== 'Success' && j.query_execution_status !== 'RowLimit') throw new Error(j.query_execution_message || `DoltHub ${res.status}`);
-  return j.rows || [];
-}
+const readAll = () => doltQuery('SELECT board, sid, name, sort, value, detail, created_at FROM scores ORDER BY board, sort, created_at');
 
 function boardCard(board, game, rows) {
   const card = el('div', 'rk-board');

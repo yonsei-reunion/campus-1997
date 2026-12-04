@@ -8,6 +8,7 @@
 import { COURSES } from './courses.js';
 import { CHARTS } from './cheercharts.js';
 import { SETS, dayKey } from './timetables.js';
+import { lapTime, elapsed } from './clock.js';
 
 // (util.js safeGet, not imported: util.js reads three)
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -20,10 +21,10 @@ const lastAt = (list) => most(list, 'at');
 const num = (n) => n.toLocaleString('ko-KR');
 const NB = '\u00a0';      // (내 최고 and its value kept on one line in a narrow button)
 const mine = (v) => `내${NB}최고${NB}${v}`;
-const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-// (the games' own: race.js fmt, timetable.js fmt)
-const runFmt = (s) => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
-const classFmt = (s) => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
+// (as the games show them: race.js, timetable.js, bdaygame.js)
+const runFmt = (s) => lapTime(s, 2);
+const classFmt = (s) => lapTime(s, 1);
+const mmss = elapsed;
 
 // 캠퍼스 달리기: { course id: [{ time, at, … }] }
 function run() {

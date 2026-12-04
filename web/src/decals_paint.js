@@ -5,6 +5,8 @@
 //  - mul (a factor per channel, 1 = the ground as it is, white round every shape so the mip levels fade them cleanly):
 //    oil, asphalt patches, cracks, stains, the zebra stripes' worn paint, grime
 
+import { mulberry32 as rng } from './prng.js';
+
 // size: along x across (m) at scale 1; cells: [x, y, w, h] of the atlas (0..1), one per variant; thin: halved on phones;
 // stretch: the scale is the length only (a zebra stripe's showing part)
 const q = (i, j) => [i / 4, j / 4, 1 / 4, 1 / 4];
@@ -37,14 +39,6 @@ function fbm(x, y, s, oct = 3) {
   let sum = 0, amp = 0.5, norm = 0;
   for (let i = 0; i < oct; i++) { sum += amp * vnoise(x, y, s + i * 31); norm += amp; x *= 2.03; y *= 2.03; amp *= 0.5; }
   return sum / norm;
-}
-function rng(a) {            // (util.js mulberry, here so the worker imports nothing)
-  return () => {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
 }
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;

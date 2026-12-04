@@ -18,12 +18,12 @@
 // 끊어서 큰 날짜는 groups 를 나눠 덧붙인다. 한글이 든 값은 base64 로 보낸다(쓰기의 커밋 설명이 문장을 잘라, 한글 가운데서
 // 끊기면 실패함). JSON 칸은 키 순서를 바꿔 돌려주므로 get 이 다시 늘어놓는다. DoltHub 커밋이 곧 고친 이력이다.
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { DATE, tidy, show, parts, checkEntry } from './news_rules.mjs';
+import { sqlString as lit } from '../web/src/dolt.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const API = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997';
 const NEWS = ROOT + 'web/public/assets/news/';
-const ORDER = ['사람', '건물', '땅 · 정원', '백양로', '시설', '추억 카드', '화면 · 조작', '걷기 · 충돌', '성능', '자료'];
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const [cmd, ...rest] = process.argv.slice(2);
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
 const args = rest.filter((a) => !a.startsWith('--'));
@@ -36,7 +36,6 @@ function token() {
   if (!m) throw new Error('DOLT_TOKEN 이 없음 (환경 변수나 notes-worker/.dev.vars)');
   return m[1].trim();
 }
-const lit = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 const val = (s) => (/^[\x20-\x7e]*$/.test(String(s)) ? lit(s) : `CONVERT(FROM_BASE64('${Buffer.from(String(s), 'utf8').toString('base64')}') USING utf8mb4)`);
 const parse = (v, d) => { if (v == null || v === '') return d; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return d; } };
 
@@ -68,80 +67,15 @@ async function one(date) {
   return r ? { date: String(r.date), summary: parse(r.summary, []), groups: parse(r.content, []), updated_at: String(r.updated_at) } : null;
 }
 
-// ------------------------------------------------------------------ the file's shape
-// keys back in the file's order (DoltHub's JSON comes back with its keys sorted)
-const item = (it) => (typeof it === 'string' ? it : { text: it.text ?? '', items: (it.items || []).map(item) });
-const tidy = (e) => ({
-  ...(e._base !== undefined ? { _base: e._base } : {}),
-  date: e.date,
-  summary: [].concat(e.summary || []),
-  groups: (e.groups || []).map((g) => ({
-    category: g.category, items: (g.items || []).map(item),
-    ...(g.images?.length ? { images: g.images.map((im) => ({ src: im.src, alt: im.alt ?? '' })) } : {}),
-  })),
-});
-// two-space JSON, the summary and each picture on one line (as the old releases.json was written)
-function show(e) {
-  const keep = [];
-  const mark = (v) => `@@keep${keep.push(v) - 1}@@`;
-  const t = tidy(e);
-  t.summary = mark(t.summary);
-  for (const g of t.groups) if (g.images) g.images = g.images.map(mark);
-  return JSON.stringify(t, null, 2).replace(/"@@keep(\d+)@@"/g, (_, i) => {
-    const v = keep[+i];
-    return Array.isArray(v) ? JSON.stringify(v).replace(/","/g, '", "') : `{ "src": ${JSON.stringify(v.src)}, "alt": ${JSON.stringify(v.alt)} }`;
-  }) + '\n';
-}
 const nextPicture = () => {
   const nums = readdirSync(NEWS).map((f) => +(f.match(/^(\d+)_/)?.[1] ?? 0));
   return Math.max(0, ...nums) + 1;
 };
 
-// ------------------------------------------------------------------ rules (CLAUDE.md 「새 소식」)
+// ------------------------------------------------------------------ rules (CLAUDE.md 「새 소식」: news_rules.mjs)
 function check(e) {
-  const bad = [], note = [];
-  const d = e.date || '?';
-  if (!DATE.test(e.date || '')) bad.push(`날짜가 YYYY-MM-DD 가 아님: ${e.date}`);
-  for (const k of Object.keys(e)) if (!['_base', 'date', 'summary', 'groups'].includes(k)) bad.push(`모르는 키 ${k}${k === 'title' ? ' (title 은 쓰지 않음)' : ''}`);
-  const s = e.summary;
-  if (!Array.isArray(s) || !s.length) bad.push('summary 가 목록이 아님');
-  else {
-    const n = s.reduce((a, x) => a + [...String(x)].length, 0);
-    console.log(`${d} 요약 ${s.length}항목 ${n}자: ${s.join(' / ')}`);
-    if (n > 100) bad.push(`요약 ${n}자 (100자 안쪽으로)`);
-    if (s.length < 2 || s.length > 5) note.push(`요약 항목 ${s.length}개 (두세 개, 많아야 다섯)`);
-  }
-  const groups = Array.isArray(e.groups) ? e.groups : (bad.push('groups 가 목록이 아님'), []);
-  const cats = groups.map((g) => g.category);
-  for (const c of cats) if (!ORDER.includes(c)) bad.push(`없는 카테고리 「${c}」`);
-  const known = cats.filter((c) => ORDER.includes(c));
-  if (new Set(known).size !== known.length) bad.push('같은 카테고리가 두 번');
-  if (known.join() !== [...known].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).join()) bad.push(`카테고리 순서 ${known.join(' → ')}`);
-  const items = (tag, list, depth = 1) => {
-    if (depth > 3) bad.push(`${tag}: 하위 목록이 세 단계를 넘음`);
-    for (const it of list || []) {
-      const text = typeof it === 'string' ? it : String(it.text ?? '');
-      if (typeof it !== 'string') {
-        if (Object.keys(it).some((k) => k !== 'text' && k !== 'items') || !it.items?.length) bad.push(`${tag}: 묶는 항목은 text 와 items 만: ${text.slice(0, 30)}`);
-        items(tag, it.items, depth + 1);
-      }
-      if (/(다|요)\.?$/.test(text.trim()) || text.trim().endsWith('.')) note.push(`${tag}: 명사형으로 끝나지 않음: …${text.trim().slice(-24)}`);
-      if ((text.match(/,/g) || []).length > 3) note.push(`${tag}: 쉼표 ${(text.match(/,/g) || []).length}개 (하위 목록으로 나눌지): ${text.slice(0, 30)}…`);
-      if (/#\d/.test(text)) note.push(`${tag}: 이슈 번호: ${text.slice(0, 40)}…`);
-    }
-  };
-  for (const g of groups) {
-    const tag = `「${g.category}」`;
-    for (const k of Object.keys(g)) if (!['category', 'items', 'images'].includes(k)) bad.push(`${tag}: 모르는 키 ${k}`);
-    if (!g.items?.length) bad.push(`${tag}: 항목이 없음`);
-    items(tag, g.items);
-    for (const im of g.images || []) {
-      const src = String(im.src || '');
-      if (!src.startsWith('assets/news/')) bad.push(`${tag}: 그림이 assets/news/ 밖: ${src}`);
-      else if (!existsSync(ROOT + 'web/public/' + src)) bad.push(`${tag}: 그림 파일 없음: ${src}`);
-      if (!String(im.alt || '').trim()) bad.push(`${tag}: 캡션(alt) 없음: ${src}`);
-    }
-  }
+  const { bad, note, summary } = checkEntry(e, { exists: (src) => existsSync(ROOT + 'web/public/' + src) });
+  if (summary) console.log(`${e.date || '?'} 요약 ${summary.items}항목 ${summary.chars}자: ${summary.text}`);
   for (const b of bad) console.log('틀림:', b);
   for (const n of note) console.log('볼 것:', n);
   return bad.length === 0;
@@ -150,19 +84,6 @@ const load = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch 
 
 // ------------------------------------------------------------------ commands
 const now = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
-const PART = 30_000;           // (base64 bytes of groups per statement)
-const parts = (groups) => {
-  const out = [[]];
-  let size = 0;
-  for (const g of groups) {
-    const n = Buffer.byteLength(JSON.stringify(g)) * 4 / 3;
-    if (size + n > PART && out.at(-1).length) { out.push([]); size = 0; }
-    out.at(-1).push(g);
-    size += n;
-  }
-  return out;
-};
-
 const usage = () => { console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(0, 10).join('\n')); process.exit(1); };
 
 if (cmd === 'list') {
@@ -180,7 +101,8 @@ if (cmd === 'list') {
   if (!what) usage();
   const e = DATE.test(what) ? await one(what) : load(what);
   if (!e) { console.log(`틀림: ${what} 이 DB 에 없음`); process.exit(1); }
-  process.exit(check(e) ? 0 : 1);
+  const { updated_at, ...entry } = e;          // (the DB's own column, not the entry's)
+  process.exit(check(entry) ? 0 : 1);
 } else if (cmd === 'put') {
   const [file] = args;
   if (!file) usage();

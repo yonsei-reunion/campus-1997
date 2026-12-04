@@ -8,6 +8,8 @@
 //  - 박자표(cheercharts.js)는 그대로라 순위 서버의 검사와 지난 기록은 바뀌지 않는다
 // three.js 를 읽지 않는 자료라 node 에서도 돌린다.
 
+import { mulberry32 as rng } from './prng.js';     // (the players' small unevenness, the same every time)
+
 // note names → MIDI (내림가장조라 B · E · A · D 는 늘 내림)
 const PC = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 const midi = (n) => { const [, p, o] = n.match(/^([A-G]b?)(\d)$/); return PC[p] + 12 * (+o + 1); };
@@ -50,14 +52,6 @@ const CHORD = {
   Bbm: { root: 34, keys: [53, 58, 61] },
 };
 const UNDER = { 32: 31, 34: 32, 37: 36, 39: 37 };      // the bass's step up into a root: the scale's note under it
-function rng(a) {       // (util.js's mulberry: the players' small unevenness, the same every time)
-  return () => {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
 
 // 아카라카 구호(학교 홈페이지 「구호」의 첫 구호): the words as the page gives them, the beat is the game's (no source
 // writes it down): six bars on sixteenths, the leader's call alone, then the block. Bar by bar:

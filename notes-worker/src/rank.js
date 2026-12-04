@@ -19,18 +19,16 @@
 //      기록에서 서버가 다시 셈
 // 그다음 그 순위표의 30위와 견주어 들면 넣고, 31위부터는 지운다.
 import { judge, parseBoard, TOP, NAME_MAX } from '../../web/src/rankrules.js';
-import photoquiz from '../../web/public/data/photoquiz.json';
-import places from './places.json';
+import { ticketBody, chainStart, chainNext, unseal, topQuery } from '../../web/src/rankwire.js';
+import { b64url as b64, unb64url as unb64, b64urlJSON, hex } from '../../web/src/bytes.js';
+import { read, sqlString as lit } from './dolthub.js';
+import { cleanName } from './text.js';
+import photoquiz from '../../web/public/data/photoquiz.json' with { type: 'json' };
+import places from './places.json' with { type: 'json' };
 
-const API = 'https://www.dolthub.com/api/v1alpha1';
 const TICKET_AGE = 3 * 3600_000;
-const AAD = new TextEncoder().encode('y97-rank-v1');
-const enc = new TextEncoder(), dec = new TextDecoder();
-
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const BEAT_MAX_GAP = 12.5;          // s of the round's clock between two beats (rank.js beats every 8)
+const enc = new TextEncoder();
 
 // ---------------------------------------------------------------- keys (secret RANK_KEY: the P-256 private JWK)
 let keys = null;
@@ -54,33 +52,9 @@ async function readTicket(k, ticket) {
   if (typeof ticket !== 'string' || ticket.length > 400) return null;
   const [body, sig] = ticket.split('.');
   if (!body || !sig || !(await verify(k, body, sig))) return null;
-  let t;
-  try { t = JSON.parse(dec.decode(unb64(body))); } catch { return null; }
-  if (t.v !== 1 || Date.now() - t.t0 > TICKET_AGE) return null;
+  const t = ticketBody(ticket);
+  if (!t || t.v !== 1 || Date.now() - t.t0 > TICKET_AGE) return null;
   return t;
-}
-
-// ---------------------------------------------------------------- DoltHub
-const lit = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
-async function doltJSON(url, init) {
-  const res = await fetch(url, init);
-  const text = await res.text();
-  if (!res.ok) throw new Error(`DoltHub ${res.status}: ${text.slice(0, 160)}`);
-  try { return JSON.parse(text); } catch { throw new Error(`DoltHub: ${text.slice(0, 160)}`); }
-}
-async function read(env, q) {
-  const r = await doltJSON(`${API}/${env.DOLT_DB}/main?q=${encodeURIComponent(q)}`);
-  if (r.query_execution_status !== 'Success' && r.query_execution_status !== 'RowLimit') throw new Error(r.query_execution_message || 'DoltHub 읽기');
-  return r.rows || [];
-}
-const topQuery = (board) => `SELECT sid, name, sort, value, detail, hero, created_at FROM scores WHERE board = ${lit(board)} ORDER BY sort, created_at LIMIT ${TOP}`;
-
-// ---------------------------------------------------------------- the clean name (as the notes' clean)
-function cleanName(s) {
-  if (typeof s !== 'string') return null;
-  s = s.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim();
-  const n = [...s].length;
-  return n >= 1 && n <= NAME_MAX ? s : null;
 }
 
 // ---------------------------------------------------------------- the routes
@@ -90,7 +64,7 @@ export async function start(env, body) {
   const k = await keysOf(env);
   const rnd = crypto.getRandomValues(new Uint8Array(16));
   const t = { v: 1, sid: hex(rnd.slice(0, 12)), b: body.board, t0: Date.now(), seed: hex(rnd.slice(12)) };
-  const bodyS = b64(enc.encode(JSON.stringify(t)));
+  const bodyS = b64urlJSON(t);
   return [200, { ticket: `${bodyS}.${await sign(k, bodyS)}`, seed: t.seed, pub: k.pub }];
 }
 
@@ -107,33 +81,21 @@ export async function beat(env, body) {
   return [200, { ts: x.ts, r: await sign(k, beatText(t.sid, x)) }];
 }
 
-async function unseal(k, body) {
-  const { e, iv, c } = body || {};
-  if (typeof e !== 'string' || typeof iv !== 'string' || typeof c !== 'string' || c.length > 1_500_000) throw new Error('봉투 형식');
-  const epub = unb64(e);
-  const their = await crypto.subtle.importKey('raw', epub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-  const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: their }, k.priv, 256);
-  const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
-  const aes = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: epub, info: AAD }, hk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv), additionalData: AAD }, aes, unb64(c));
-  return JSON.parse(dec.decode(plain));
-}
-
 // the receipts against the log (see the top)
 async function checkBeats(k, t, beats, log) {
   if (!Array.isArray(beats) || !beats.length || beats.length > 2000) return '심장 박동이 없어요';
-  let h = await sha(t.sid), prev = { n: 0, g: 0, ts: t.t0, f: 0 }, run = 0, real = 0;
+  let h = await chainStart(t.sid), prev = { n: 0, g: 0, ts: t.t0, f: 0 }, run = 0, real = 0;
   for (let i = 0; i < beats.length; i++) {
     const x = beats[i];
     if (!x || x.k !== i + 1) return '박동 번호';
     if (!(await verify(k, beatText(t.sid, x), x.r))) return '영수증이 맞지 않아요';
     if (x.n < prev.n || x.n > log.length || x.g < prev.g || x.ts < prev.ts) return '박동 순서';
-    h = await sha(`${h}|${JSON.stringify(log.slice(prev.n, x.n))}`);
+    h = await chainNext(h, log.slice(prev.n, x.n));
     if (h !== x.h) return '기록이 맡긴 것과 달라요';
     if (x.n && log[x.n - 1][0] > x.g + 0.001) return '맡기기 전의 기록이 아니에요';
     if (x.g > (x.ts - t.t0) / 1000 + 1) return '판의 시계가 빨라요';
     const dg = x.g - prev.g, ds = (x.ts - prev.ts) / 1000;
-    if (dg > 12.5) return '박동 사이가 길어요';
+    if (dg > BEAT_MAX_GAP) return '박동 사이가 길어요';
     if (prev.f === 1) { if (dg > 0.3) return '멈춘 동안 시계가 갔어요'; } else { run += dg; real += ds; }
     prev = x;
   }
@@ -145,10 +107,10 @@ async function checkBeats(k, t, beats, log) {
 export async function submit(env, body, ctx) {
   const k = await keysOf(env);
   let p;
-  try { p = await unseal(k, body); } catch { return [400, { error: '기록을 열 수 없어요' }]; }
+  try { p = await unseal(k.priv, body); } catch { return [400, { error: '기록을 열 수 없어요' }]; }
   const t = await readTicket(k, p.ticket);
   if (!t) return [400, { error: '판 열쇠가 맞지 않거나 너무 오래됐어요' }];
-  const name = cleanName(p.name);
+  const name = cleanName(p.name, NAME_MAX);
   if (!name) return [400, { error: `이름은 1 ~ ${NAME_MAX}자로 적어 주세요` }];
   const log = p.log;
   if (!Array.isArray(log)) return [400, { error: '기록이 없어요' }];

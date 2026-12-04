@@ -12,6 +12,7 @@ import { Run, mountRankBox } from './rank.js';
 import { classBoard, CLASS } from './rankrules.js';
 
 import { wayOf, breakOf, SETS, dayKey, setOf, legsOf, todaySet } from './timetables.js';
+import { lapTime, countdown } from './clock.js';
 export { wayOf, breakOf, SETS };
 
 const COUNT = 3;
@@ -43,11 +44,8 @@ function addRecord(id, easy, rec) {
   safeSet(KEY, JSON.stringify(all));
   return { rank: list.indexOf(rec) + 1, total: list.length };
 }
-export const fmt = (s) => {
-  const m = Math.floor(s / 60), r = s - m * 60;
-  return `${m}:${r.toFixed(1).padStart(4, '0')}`;
-};
-const fmtS = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmt = (s) => lapTime(s, 1);
+const fmtS = countdown;
 const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 // the campus clock: class k (0-based) is at (9 + k):00; the break before it runs from (8 + k):50
 const clockAt = (k, u) => {

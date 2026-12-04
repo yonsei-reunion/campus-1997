@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { $, safeGet, safeSet, MOBILE, copyButton } from './util.js';
 import * as nav from './nav.js';
-import { READ, COLORS, ago } from './dolt.js';
+import { doltQuery, COLORS, ago } from './dolt.js';
 import './memos.css';
 
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
@@ -180,12 +180,9 @@ export class Memos {
     return this._loading;
   }
   async _query(tail) {
-    const q = `SELECT id, text, name, color, x, y, z, yaw, kind, place, season, created_at FROM notes ${tail}`;
-    const r = await fetch(`${READ}?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
-    const j = await r.json();
-    if (j.query_execution_status !== 'Success') throw new Error(j.query_execution_message || 'DoltHub');
-    const out = (j.rows || []).map(row).filter((n) => Number.isFinite(n.x + n.y + n.z + n.yaw));
-    out.raw = (j.rows || []).length;  // (before the filter: a full page tells there are more)
+    const rows = await doltQuery(`SELECT id, text, name, color, x, y, z, yaw, kind, place, season, created_at FROM notes ${tail}`);
+    const out = rows.map(row).filter((n) => Number.isFinite(n.x + n.y + n.z + n.yaw));
+    out.raw = rows.length;  // (before the filter: a full page tells there are more)
     return out;
   }
   // the next SHOW older notes too: the whole newest limit read again, so the ones gone meanwhile still blow away

@@ -12,6 +12,7 @@ import { safeGet, safeSet, wrapAngle } from './util.js';
 import './pager.css';
 import { Run, mountRankBox } from './rank.js';
 import { PAGER, callLimit, meetLimit, pickMeet } from './rankrules.js';
+import { countdown } from './clock.js';
 
 const { PAGES } = PAGER;           // (rankrules.js: the ranking's server judges by the same)
 const KEY = 'y97-pager-records', MAX = 50;
@@ -47,7 +48,7 @@ function addRecord(rec) {
   safeSet(KEY, JSON.stringify(list.slice(0, MAX)));
   return { rank: list.indexOf(rec) + 1, total: list.length };
 }
-const fmt = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmt = countdown;
 const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

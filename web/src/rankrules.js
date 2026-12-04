@@ -18,6 +18,8 @@ import { COURSES, courseOf, lineOf } from './courses.js';
 import { CHARTS, chartOf, notesOf, lengthOf, JUDGE as CHEER_JUDGE, LATE as CHEER_LATE } from './cheercharts.js';
 import { setOf, todaySet, legsOf, wayOf, dayKey, SETS } from './timetables.js';
 import { RUN } from './pace.js';
+import { mulberry32, hexSeed } from './prng.js';
+import { lapTime } from './clock.js';
 
 export const TOP = 30;                 // 판마다 남기는 순위
 export const NAME_MAX = 12;
@@ -44,10 +46,7 @@ export function photoScore(d, a) {
 
 // ---------------------------------------------------------------- the seeded draw (the ticket's seed)
 // the server's seed decides what a round deals (the photos, the friends' halls), so a client cannot pick easy ones
-export function rng(seed) {
-  let s = (typeof seed === 'string' ? parseInt(seed.slice(0, 8), 16) : seed) >>> 0;
-  return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export const rng = (seed) => mulberry32(typeof seed === 'string' ? hexSeed(seed) : seed);
 export function shuffle(a, rnd = Math.random) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
@@ -122,14 +121,13 @@ export function boardTitle(board) {
   return `강의실 찾기 · ${set.name}${b.easy ? ' · 쉬운 판' : ''}`;
 }
 
-const mmss = (s, d = 1) => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(d).padStart(d ? 3 + d : 2, '0')}`; };
 // the ranking's main column: what `value` is in that game
 export function showValue(game, value, detail = {}) {
   if (game === 'shoot') return `${value}골`;
   if (game === 'photo' || game === 'pager' || game === 'cheer') return `${value.toLocaleString('ko-KR')}점`;
-  if (game === 'race') return mmss(value, 2);
-  if (game === 'class') return detail.late ? `${mmss(value)} · 지각 ${detail.late}` : mmss(value);
-  return mmss(value, 1);
+  if (game === 'race') return lapTime(value, 2);
+  if (game === 'class') return detail.late ? `${lapTime(value)} · 지각 ${detail.late}` : lapTime(value);
+  return lapTime(value, 1);
 }
 // and its small print
 export function showDetail(game, d = {}) {
