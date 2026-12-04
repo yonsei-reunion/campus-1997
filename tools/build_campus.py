@@ -10212,6 +10212,8 @@ for name_, paint_, st_, ln_ in _alm_lots:
         c97_stall(_l, x_, y_, h_)
 for x_, y_, h_, s_, w_ in _alm_cars:
     c97_new(x_, y_, h_, s_, w_)
+for x_, y_, h_, s_, w_ in cars97.TB_ROAD_CARS:        # (특별병동 앞 찻길 가, 고증 2.10: after them, at the very end)
+    c97_new(x_, y_, math.radians(h_), s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
 # a car in a hall's footprint is only told)

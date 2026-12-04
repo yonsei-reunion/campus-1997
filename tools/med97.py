@@ -323,6 +323,13 @@ DM_RING, DM_PAD = 8.0, None                  # (raised only: the halls' feet, �
 # the paving the scans have under the rows (the game: lawn), asphalt on the game's map
 MU = fr((278.59, -99.86), 42.0)          # (음악대학 남쪽 · 재활병원 동쪽: the south-east row's first stall, along the row)
 WC = fr((274.0, -31.0), 75.0)            # (음악대학 동쪽 큰 주차장 서쪽 빈 칸 줄: along the row)
+# 특별병동 앞 찻길 (reference/고증/2.10 「특별병동 앞 찻길 가」): the 1997 scans (27/17 · 27/18 · 27/16) have, from the
+# car park's north row (stalls v -2.36 .. 2.34) to the hall, a lane of cars parked along the road (its outer white line
+# at v 4.74), the carriageway, a second such lane (v 8.6 .. 10.4) and the walk along the hall (v 10.4 .. 12).  The game
+# had a 3 m paver band over the stalls' heads (the 3.5 m apron of today's 세브란스병원 본관, built 2005, and OSM's
+# sidewalk beside it) and a lawn strip under the second lane.  Frame: o the north row's first car, u along the row
+# (40 deg), v to its left (north-west)
+TB = fr((185.61, -170.85), 40.0)
 
 
 def _carbox(x, y, h, pad=0.0, L=4.7, W=1.8):
@@ -349,6 +356,10 @@ PAVE_MORE = {
     '특별병동 남동 주차장 차 밑': unary_union([_carbox(193.23, -152.39, 40.0, 0.5), _carbox(213.67, -128.06, 130.0, 0.5),
                                        _carbox(219.53, -123.14, 130.0, 0.5)]),
     '음악대학 남쪽 서북서 줄 둘째 차 밑': _carbox(247.7, -60.5, 160.0, 0.5),
+    # (특별병동 앞 찻길, TB above) the band over the stalls' heads, from the road's bend to the north-east group's end
+    # (past it trees and lawn), and the lawn strip under the lane along the hall, from the low wing's corner
+    '특별병동 앞 찻길 남동쪽 가': _rect(TB, -11.0, 47.5, -1.2, 4.2),
+    '특별병동 앞 찻길 북서쪽 가': _rect(TB, -3.5, 21.5, 8.2, 10.4),
 }
 # 의학도서관 (OSM 324328456): its roof in four frames (27/17 · 26/16 · 27/18 · 26/15, on the roof's plane 49.3 m) ends at
 # u 28.6 (28.4 - 28.7), 8.6 m short of OSM's north-east face; the ground beyond is the yard's (38.3 - 38.5 m, five
