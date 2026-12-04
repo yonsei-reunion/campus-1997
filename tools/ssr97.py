@@ -14,7 +14,7 @@ aerial_resect.py) and the winter ones of 1996 (27/17 · 27/18, tools/aerial_more
 
 - 성산로 past the game's end (x 346): straight on north-east at 44.6 deg, its middle line (EXT_C0, EXT_D) a continuous
   bright line in both frames (within 0.2 m, 33 windows of 10 m), dashed lines 3.0 and 6.2 m either side of it, the
-  north kerb 12.4 m out (13.2 m within 25 m of the game's end, where it meets the kerb of 2.10's KN97_UV), the south one
+  north kerb 12.4 m out (13.2 m within 25 m of the game's end, where it meets the kerb of 2.10.7's KN97_UV), the south one
   11.5 m (under the street trees: 10.5 - 12.5 m).  Outside the second dashed line on either side a wide band without a
   line (north 6.4 m, south 5 m): the buses stand and run in it.  The road's surface every 10 m on six points across
   (EXT_Z: up to seven pairs of frames, spread 0.02 - 0.16 m): 29.3 m at the game's end, 2.7 % up to 37.8 m at s 340.
@@ -113,7 +113,7 @@ def ext_bed(Hn, X, Y, keep):
 
 
 # ----------------------------------------------------------------------------- 육교 (footbridges)
-# the first over the game's road (along 의료원 종합관's car park: u 27 - 33 of 2.10's frame), the second over the run
+# the first over the game's road (along 의료원 종합관's car park: u 27 - 33 of 2.10.7's frame), the second over the run
 # on north-east (s 292.8 - 298.5); per bridge: the deck's two ends (its middle line), its width, the deck's top (해발),
 # and the flights: along the sidewalk from each end, [foot (x, y), head (x, y)] with the head at the deck's top
 _FB1_A, _FB1_B = (258.7, -323.6), (280.2, -345.1)
@@ -131,7 +131,7 @@ def _fb2():
 
 
 def _fb1():
-    # (2.10's frame: o (150, -250), u along 43 deg; the north flights on the sidewalk v -125.2, from the landing at
+    # (2.10.7's frame: o (150, -250), u along 43 deg; the north flights on the sidewalk v -125.2, from the landing at
     # u 27.5 / 31.1 down to u 17 and u 41.5; the south ones v -160, u 28.3 -> 17.7 and 32.5 -> 41)
     a_ = math.radians(43.0)
     uv = lambda u, v: (round(150.0 + u * math.cos(a_) - v * math.sin(a_), 2), round(-250.0 + u * math.sin(a_) + v * math.cos(a_), 2))
@@ -491,8 +491,8 @@ def clear_blocks(blocks, n_skip, polys):
 
 
 # ----------------------------------------------------------------------------- the small flat-roofed hut
-# at the head of 의료원 종합관 남동쪽 주차장's far row, by the first footbridge's north landing (2.10's frame: u 24.5 -
-# 35.5, v -120.5 .. -116): its roof 33.8 - 34.15 m in three pairs of 1997 and one of 1996, the car park 31.1 m (2.10)
+# at the head of 의료원 종합관 남동쪽 주차장's far row, by the first footbridge's north landing (2.10.7's frame: u 24.5 -
+# 35.5, v -120.5 .. -116): its roof 33.8 - 34.15 m in three pairs of 1997 and one of 1996, the car park 31.1 m (2.10.7)
 HUT_ID = 990090
 HUT_UV = (24.5, 35.5, -120.5, -116.0)
 HUT_ROOF, HUT_FLOOR, HUT_COPING = 34.0, 31.1, 0.3
@@ -512,7 +512,7 @@ def hut():
 
 
 # ----------------------------------------------------------------------------- 외래진료소's roof
-# (고증 3.1.2 「외래진료소의 덩어리」; 2.10's / 3.1.2's frame: o (150, -250), u along 43 deg, v north-west of it.)  Five
+# (고증 3.1.2 「외래진료소의 덩어리」; 2.10.7's / 3.1.2's frame: o (150, -250), u along 43 deg, v north-west of it.)  Five
 # low hipped wings ridged along u side by side across v, each 12 m wide with a flat strip of 3 m at the eaves between
 # them (the 1997 scans: the ridges at v -20.3, -5.2, 10.0, 25.4, 40.6, 46.4 - 46.9 m; the eaves and the strips 45.4 - 46.0 m,
 # four pairs of frames on two lines across).  Wings 1 - 2 run on north-east to u -55.5 (a 2.5 m grid of heights over the

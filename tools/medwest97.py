@@ -354,7 +354,7 @@ def grade(Hn, X, Y, FIXED, halls_keep, fill, road_ls, road_hw, step=5.0, half=80
     return ctrl | free, info
 
 
-# 정문 동쪽 주차장 (the lined car park south-west of 백주년기념관, build_campus.py LOT_C_LOT; reference/고증/2.10 「정문 동쪽
+# 정문 동쪽 주차장 (the lined car park south-west of 백주년기념관, build_campus.py LOT_C_LOT; reference/고증/2.10.3 「정문 동쪽
 # (백주년기념관 남서쪽) 주차장」, 3.1.2): in the rows' frame (LOT_O, LOT_U along the rows' stalls east-south-east, LOT_V
 # north-north-east) the 1997 scans' heights over its three aisles and two cross profiles (26 points, each two pairs or
 # more within 0.7 m, five frames) fit z = c0 + c1 u + c2 v + c3 u^2 (해발) with rms 0.26 m: 27.1 m at the west aisle,

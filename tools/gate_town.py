@@ -388,7 +388,7 @@ class Line:
         return self.P + self.N * (o if hn is None else sec_off(o, hn))[:, None]
 
 
-# 성산로's north kerb along 의료원 (#152; 고증 2.10 「의료원 종합관 남동쪽 주차장의 먼 줄과 성산로 북쪽 가」, 3.1.2): from the
+# 성산로's north kerb along 의료원 (#152; 고증 2.10.7 「성산로 북쪽 가 · 간호대학 북쪽 주차장」, 3.1.2): from the
 # 종합관's car park to the road's east end the game had it 6 - 10 m north of the 1997 kerb (OSM's middle, ten lanes), the
 # road's asphalt over the planted strip and the sidewalk before the car park's far row.  The 1997-07-28 scans 27/17 ·
 # 27/18 (26/16 east of u 100) on the road's own height: the kerb's bright band (kerb and gutter) along the road, the two

@@ -1,4 +1,4 @@
-"""의료원 둘레 주차장 셋의 1997년 땅 (#189; reference/고증/2.10_세운_차.md 「의료원 주차장 셋의 땅」, 3.1.2).
+"""의료원 둘레 주차장 셋의 1997년 땅 (#189; reference/고증/2.10.7_의료원.md 「의료원 주차장 셋의 땅」, 3.1.2).
 tools/build_campus.py 가 부른다.
 
     took, info = med97.grade(Hn, X, Y, FIXED, halls, harmonic_fill, road_ls, road_hw)   # 심기가 끝난 뒤, 저장 바로 앞
@@ -276,7 +276,7 @@ def trees_aside(trees, halls, pad=1.5):
 
 
 # =====================================================================================================================
-# 의료원의 남은 줄 (#152, 2026-11-17; reference/고증/2.10_세운_차.md 「의료원의 남은 줄」, 3.1.2): the rows of the 1997 scans
+# 의료원의 남은 줄 (#152, 2026-11-17; reference/고증/2.10.7_의료원.md 「의료원의 남은 줄」, 3.1.2): the rows of the 1997 scans
 # the game could not take, on the ground and paving those scans give.  Late, after med97.grade (the planting and the
 # halls' first floors have read the ground as it was); the 종합관's floor and storeys and 의학도서관's outline go with
 # it in build_campus.py (BASE_1997, LATE_FOOTPRINT_1997).
@@ -323,7 +323,7 @@ DM_RING, DM_PAD = 8.0, None                  # (raised only: the halls' feet, �
 # the paving the scans have under the rows (the game: lawn), asphalt on the game's map
 MU = fr((278.59, -99.86), 42.0)          # (음악대학 남쪽 · 재활병원 동쪽: the south-east row's first stall, along the row)
 WC = fr((274.0, -31.0), 75.0)            # (음악대학 동쪽 큰 주차장 서쪽 빈 칸 줄: along the row)
-# 특별병동 앞 찻길 (reference/고증/2.10 「특별병동 앞 찻길 가」): the 1997 scans (27/17 · 27/18 · 27/16) have, from the
+# 특별병동 앞 찻길 (reference/고증/2.10.1 「특별병동 앞 찻길 가」): the 1997 scans (27/17 · 27/18 · 27/16) have, from the
 # car park's north row (stalls v -2.36 .. 2.34) to the hall, a lane of cars parked along the road (its outer white line
 # at v 4.74), the carriageway, a second such lane (v 8.6 .. 10.4) and the walk along the hall (v 10.4 .. 12).  The game
 # had a 3 m paver band over the stalls' heads (the 3.5 m apron of today's 세브란스병원 본관, built 2005, and OSM's
@@ -428,8 +428,8 @@ def lots_aside(items, halls, pad=1.2):
 
 
 # =====================================================================================================================
-# 성산로 북쪽 가 (#152, 2026-11-17 다섯째; reference/고증/2.10_세운_차.md 「의료원 종합관 남동쪽 주차장의 먼 줄과 성산로
-# 북쪽 가」, 3.1.2): between the 종합관's car park and 성산로 the 1997-07-28 scans (27/17 · 27/18 · 26/16, the leaf-off
+# 성산로 북쪽 가 (#152, 2026-11-17 다섯째; reference/고증/2.10.7_의료원.md 「성산로 북쪽 가 ·
+# 간호대학 북쪽 주차장」, 3.1.2): between the 종합관's car park and 성산로 the 1997-07-28 scans (27/17 · 27/18 · 26/16, the leaf-off
 # 1996 27/17 · 27/18 · 27/16) have, south of the car park's far row (its stalls' back ends at v -120.4): a planted
 # strip on the car park's own level (v -120.8 .. -124.0; its tops 31.3 - 31.5 m, three 1996 pairs), a wall down to the
 # sidewalk (the strip's south edge, a bright coping with posts in the 1996 frames), the sidewalk at the road's level
@@ -592,7 +592,7 @@ def strip_plants(seed=15297):
 
 
 # =====================================================================================================================
-# 간호대학 북쪽 주차장 (#152, 2026-11-17 다섯째; reference/고증/2.10_세운_차.md 「간호대학 북쪽 주차장」): between 간호대학
+# 간호대학 북쪽 주차장 (#152, 2026-11-17 다섯째; reference/고증/2.10.7_의료원.md 「간호대학 북쪽 주차장」): between 간호대학
 # and 알렌관 the 1997-07-28 scans (course 27 only: 27/16 · 27/17 · 27/18; the leaf-off 1996 27/15 · 27/16 · 27/17 and
 # 1999 27/15 · 27/16 · 27/17) have a lined car park on a platform: its aisle at 56.0 m (nine pairs of the three
 # flights within 55.8 - 56.1 m at u 0, 55.9 - 56.1 at u 18), the forecourt south of it (간호대학's north side) and the

@@ -34,7 +34,7 @@ up to the ridge's ground (tools/ridge97.py), where the game had a shelf eased be
 BENCH_EAST, BEND96: the bench out to its east edge and the bank north of the road's bend, on the leafless scans of 1996
 (고증 3.9 「단의 동쪽 끝: 1996년 겨울 사진」 · 「서쪽 찻길 둑의 북쪽 굽이」).
 SW_PROFILE, SW_PAVE: the bench's south-west end, where the road comes up from the yard west of 연구관, and the cars along
-both its edges (고증 2.10 「광복관 단 남서쪽 끝 · 서쪽 길 숲 가」).
+both its edges (고증 2.10.6 「광복관 단 남서쪽 끝 · 서쪽 길 숲 가」).
 """
 import math
 
@@ -208,7 +208,7 @@ REGION = Polygon([(-178.0, 52.0), (-176.0, 62.0), (-171.0, 71.0), (-166.0, 80.0)
                   (-57.0, 131.0), (-62.5, 127.5), (-66.0, 123.0), (-68.0, 117.0), (-69.5, 110.0), (-74.0, 100.0), (-77.5, 90.0),
                   (-81.0, 80.0), (-84.0, 71.0), (-86.0, 62.0), kb_xy(52.0, -1.0), kb_xy(34.5, -14.5), kb_xy(-5.5, -14.5),
                   kb_xy(-5.5, -1.0), (-156.0, 66.0), (-163.0, 60.0), (-168.0, 52.0)])
-# --- the bench's south-west end (고증 2.10 「광복관 단 남서쪽 끝 · 서쪽 길 숲 가」, 2026-11-17): where the road west of the
+# --- the bench's south-west end (고증 2.10.6 「광복관 단 남서쪽 끝 · 서쪽 길 숲 가」, 2026-11-17): where the road west of the
 # hall comes up from the yard west of 연구관 (tools/scinorth97.py) past the north end of 연구관's north block.  The scans
 # (1997 26/15 · 26/16 with 1996-12 · 1998-10 · 1999-05 pairs, each by itself, 1.5 m windows, corr 0.8 or more, aligned
 # and lifted as scinorth97: 411 points on the road between the two rows of cars, 260 kept, rms 0.17 m) have the road

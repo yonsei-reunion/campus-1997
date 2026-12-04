@@ -6902,7 +6902,7 @@ _af_z = np.array([sample(Hn, NEAR_HALF, NEAR_STEP, *(_af_o + _af_t * u_ + _af_f 
 Hn[_af_m] = _af_z
 print('대우관 별관 앞: nodes %d between the wall and the drive to the drive\'s height, %+.2f .. %+.2f m' % (
     int(_af_m.sum()), (_af_z - _af_h0).min(), (_af_z - _af_h0).max()))
-# 의료원 주차장 셋 (tools/med97.py, reference/고증/2.10 「의료원 주차장 셋의 땅」; #189, te): 동쪽 큰 주차장 on its 1997
+# 의료원 주차장 셋 (tools/med97.py, reference/고증/2.10.7 「의료원 주차장 셋의 땅」; #189, te): 동쪽 큰 주차장 on its 1997
 # platform (8 - 12 m over the game's ground at its south end) and the road down to 성산로 beside it, 심장혈관병원 북쪽 and
 # 치과대학병원 서쪽 on the photos' planes; late, here: the planting has read the ground as it was.  The halls' feet
 # (the 1997 old halls too) and 성산로's bed stay
@@ -6912,7 +6912,7 @@ _md_took, MED97_GRADE = med97.grade(Hn, X, Y, FIXED, _md_halls, harmonic_fill, T
                                     road=TOWN_PLAN['road'])
 FIXED[_md_took] = True
 print('의료원 주차장 셋:', MED97_GRADE)
-# 의료원의 남은 줄 (tools/med97.py lots_grade, reference/고증/2.10 「의료원의 남은 줄」; #152, md): 의료원 종합관's south-east
+# 의료원의 남은 줄 (tools/med97.py lots_grade, reference/고증/2.10.7 「의료원의 남은 줄」; #152, md): 의료원 종합관's south-east
 # car park on its 1997 level (2 - 3.5 m under the game's ground by the hall, its far row on today's lawn bank) and
 # the 동문회관 stall row with the road beside it; late, here.  종합관's floor comes down to the car park (JH_BASE,
 # LATE_HALLS below); 의과대학 신관's, at the car park's south-west end, stays where it was
@@ -6925,7 +6925,7 @@ _lt_took, MED97_LOTS = med97.lots_grade(Hn, X, Y, FIXED, [p_ for p_, (pid_, _, _
     harmonic_fill, TOWN_PLAN['road'].ls, gate_town.HW, road=TOWN_PLAN['road'])
 FIXED[_lt_took] = True
 print('의료원의 남은 줄:', MED97_LOTS, '- 의과대학 신관 floor', BASE_1997[990037])
-# 성산로 북쪽 가 (tools/med97.py strip_*, reference/고증/2.10 「의료원 종합관 남동쪽 주차장의 먼 줄과 성산로 북쪽 가」; #152,
+# 성산로 북쪽 가 (tools/med97.py strip_*, reference/고증/2.10.7 「성산로 북쪽 가 · 간호대학 북쪽 주차장」; #152,
 # md): 성산로's north kerb along 의료원 where the 1997 scans have it (gate_town KN97_UV), and between it and the 종합관's
 # car park the sidewalk at the road's level under a wall and the planted strip on the car park's (a deck over the cells
 # the sidewalk pulls down: MED_STRIP_DECK below); late, here
@@ -6933,7 +6933,7 @@ _ms_took, MED_STRIP_CELLS, MED_STRIP_POLY, MED_STRIP = med97.strip_grade(Hn, X, 
                                                                         _md_halls)
 FIXED[_ms_took] = True
 print('성산로 북쪽 가 (의료원):', MED_STRIP)
-# 간호대학 북쪽 주차장 (tools/med97.py nurse_*, reference/고증/2.10 「간호대학 북쪽 주차장」; #152, md): the lined car park
+# 간호대학 북쪽 주차장 (tools/med97.py nurse_*, reference/고증/2.10.7 「간호대학 북쪽 주차장」; #152, md): the lined car park
 # on its platform 4 - 4.8 m over the game's lawn, walls on its south and east faces (a deck over their cells:
 # NURSE_DECK below); late, here
 _nl_took, NURSE_CELLS, NURSE_POLY, NURSE_LOT = med97.nurse_grade(Hn, X, Y, FIXED, _md_halls, harmonic_fill)
@@ -6943,7 +6943,7 @@ print('간호대학 북쪽 주차장:', NURSE_LOT)
 # forecourt, its ramps and 안 · 이비인후과병원's terrace on the 1997 photos' heights (today's lawn ran one slope 2 - 5 m
 # under them); the raised surfaces themselves are meshes over it (out['med_west'] below).  Late, here: the planting
 # has read the ground as it was
-# (정문 동쪽 주차장 first, on the 1997 scans' surface: 2.10 「정문 동쪽 주차장」, its bank down from the drive eased to it)
+# (정문 동쪽 주차장 first, on the 1997 scans' surface: 2.10.3 「정문 동쪽 주차장」, its bank down from the drive eased to it)
 _lc_took, LOT_C_GRADE = medwest97.lot_grade(Hn, X, Y, FIXED, _md_halls, harmonic_fill, bline, ROAD_HALF)
 FIXED[_lc_took] = True
 print('정문 동쪽 주차장:', LOT_C_GRADE)
@@ -7072,7 +7072,7 @@ _aud97 = Polygon([(42.0, 1.95), (66.2, -4.2), (68.0, 7.1), (54.8, 10.6), (58.9, 
 _aud97 = _aud97.union(Polygon([(54.8, 10.6), (67.6, 7.2), (71.6, 22.3), (58.9, 26.2)]))       # (and under the wing itself)
 late_level(shapely.contains_xy(_aud97, X, Y),
            shapely.contains_xy(_aud97.buffer(10.0), X, Y) & ~near_buildings(0.5), AUD97['z'], '대강당 남쪽 날개 앞')
-# 한경길 남쪽 줄 (reference/고증/2.10 「한경길」): the row nose to 언더우드관's back wall stood level (the cars' tops in four
+# 한경길 남쪽 줄 (reference/고증/2.10.4 「한경길」): the row nose to 언더우드관's back wall stood level (the cars' tops in four
 # frames as high over the game's ground at the row's ends as along the north rows), where the grid sagged 0.7 - 1.7 m
 # between x 76 and 90 and the cars leaned 15 - 28 degrees.  The wall from OSM 246156115 (west -> east), w out of it.
 # Only what lies under the level comes up (the lane's edge north of the row stays), and the ring stops short of the
@@ -7134,7 +7134,7 @@ print('중앙도서관 남쪽 화단:', LIBSOUTH97)
 _lb_took, LIBBELT97 = libsouth97.belt(Hn, X, Y, FIXED, near_buildings(3.0), harmonic_fill, LIBSOUTH97['dz'], west_ground.lot())
 FIXED[_lb_took] = True
 print('중앙도서관 화단 남쪽 ~ 독수리상 둘레:', LIBBELT97)
-# 중앙도서관 서쪽 길 · 북서쪽 굽은 길 (tools/libwest97.py, reference/고증/2.10 「중앙도서관 서쪽 길 · 북서쪽 굽은 길」): the
+# 중앙도서관 서쪽 길 · 북서쪽 굽은 길 (tools/libwest97.py, reference/고증/2.10.5 「중앙도서관 서쪽 길 · 북서쪽 굽은 길」): the
 # road between the hall's west face and the trees, the yard at its north-west corner and the strip before its north face
 # level on the 1997 scans' 33.15 - 33.35 m (the grid ran round the hall at its floor, 34.24 m, and up the slope west and
 # north, 1 - 2 m over them); the curved drive round that yard to the north road a level higher (36.05 -> 34.96 m), its
@@ -7226,7 +7226,7 @@ ISLE_LAWN, ISLE_PAVE, ISLE_ROAD = audnorth97.isle_geom(_isn)
 _is_old, _is_oldw = audnorth97.isle_old_street(paths_out)
 ISLE_OLD = _is_old.buffer(_is_oldw / 2 + 0.4, cap_style='flat') if _is_old is not None and not _is_old.is_empty else Polygon()
 assert ISLE97['flight']['n'] == _isn, (ISLE97['flight']['n'], _isn)
-# 루스채플 남쪽 마당 (tools/chapel97.py, reference/고증/2.10 「루스채플 남쪽 마당의 땅」): one sheet of asphalt between the two
+# 루스채플 남쪽 마당 (tools/chapel97.py, reference/고증/2.10.5 「루스채플 남쪽 마당의 땅」): one sheet of asphalt between the two
 # round lawns before the chapel and the belt of trees south of it in the 1997 scans, cars parked in a fan along the
 # lawns' kerbs and in a slanting row before the trees, all but level (해발 36.5 m in the west, 36.9 m at the east end);
 # the game had lawn on one slope there (35.1 m in the west, 39.4 m in the east) and OSM's 6 m road across it.  The
@@ -7235,7 +7235,7 @@ assert ISLE97['flight']['n'] == _isn, (ISLE97['flight']['n'], _isn)
 _ch_took, CHAPEL97_GRADE = chapel97.grade(Hn, X, Y, FIXED, near_buildings(2.0), harmonic_fill)
 FIXED[_ch_took] = True
 print('루스채플 남쪽 마당:', CHAPEL97_GRADE)
-# ... its east end (chapel97.east_grade, reference/고증/2.10 「루스채플 남쪽 마당 동쪽 끝과 의료원 쪽 찻길」): the drive up from
+# ... its east end (chapel97.east_grade, reference/고증/2.10.5 「학생회관 둘레 · 루스채플 남쪽 마당 동쪽 끝 · 대강당 앞마당」): the drive up from
 # the yard's east end to 심장혈관병원's north car park climbed 14 - 15 % in the 1997 scans, 0.6 - 1.8 m under the grid's
 # slope (nodes 의료원 주차장 셋's easing had fixed at the old heights), and the yard's south-east end ran on at the yard's
 # level where the grid stood at the foot of OSM's later wing of 심장혈관병원 (a car park in 1997), 2.1 - 2.6 m higher.
@@ -7606,7 +7606,7 @@ print('체육교육관 · 체육관 둘레:', GYM_AROUND)
 _gw_took, GYM_WEST = gymnorth97.west_half(Hn, X, Y, FIXED, harmonic_fill)
 FIXED[_gw_took] = True
 print('과학관 남쪽 공터 서쪽 반:', GYM_WEST)
-# 과학관 북쪽 길 · 연구관 서쪽 마당 (tools/scinorth97.py, reference/고증/2.10 「과학관 북쪽 길 · 연구관 서쪽 마당」; #152), late: the
+# 과학관 북쪽 길 · 연구관 서쪽 마당 (tools/scinorth97.py, reference/고증/2.10.6 「과학관 북쪽 길 · 연구관 서쪽 마당」; #152), late: the
 # planting has read the ground as it was.  The road along the east wing's north face (lined bays both sides) on the 1997
 # scans' profile, 4 - 4.5 m under the game's in its middle; the yard west of 연구관 on their plane (rising north-north-
 # east and west, where the game had it flat at 48.3 m) and the road on north-north-east to 광복관's bench (which stays);
@@ -10212,7 +10212,7 @@ for name_, paint_, st_, ln_ in _alm_lots:
         c97_stall(_l, x_, y_, h_)
 for x_, y_, h_, s_, w_ in _alm_cars:
     c97_new(x_, y_, h_, s_, w_)
-for x_, y_, h_, s_, w_ in cars97.TB_ROAD_CARS:        # (특별병동 앞 찻길 가, 고증 2.10: after them, at the very end)
+for x_, y_, h_, s_, w_ in cars97.TB_ROAD_CARS:        # (특별병동 앞 찻길 가, 고증 2.10.1: after them, at the very end)
     c97_new(x_, y_, math.radians(h_), s_, w_)
 cars += CARS97_NEW
 # (what stood in a car moved or put in: a tree steps aside out of it in its place in the list, a shrub or a prop goes;
@@ -11388,7 +11388,7 @@ LOT_C_LOT = Polygon([tuple(_lco + _lcu * u_ + _lcv * v_) for u_, v_ in ((-3.6, 1
     unary_union([Polygon(b_['footprint']).buffer(1.0) for b_ in buildings if abs(b_['footprint'][0][0] + 30) < 80 and abs(b_['footprint'][0][1] + 285) < 80]))
 _ypaint([LOT_C_LOT], _ga)
 print('정문 동쪽 잔디 주차: asphalt %.0f m2 (the pad %.0f m2)' % (LOT_C_LOT.area, LOT_C_PAD.area))
-# 백주년기념관 둘레 (tools/cent97.py, reference/고증/2.10 「백주년기념관 둘레」): the car park's north drive round the round
+# 백주년기념관 둘레 (tools/cent97.py, reference/고증/2.10.3 「백주년기념관 둘레」): the car park's north drive round the round
 # forecourt's south and west and along the low block's paved band, and the car park north of the hall, asphalt in the
 # July 1997 scans where the game had lawn (cars stand on both in 1996 - 1999).  Painted after the planting: no draw
 # moves; the shrubs on it go (shrubs draw nothing by their place in the list), a tree on it moves to the nearest lawn
