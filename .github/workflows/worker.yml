@@ -43,12 +43,16 @@ jobs:
             notes-worker
             tools/deploy_worker.sh
             tools/worker_deps.mjs
+            tools/news_rules.mjs
             web/src
             web/public/data
+            web/test
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: 시험 (판정 규칙 · 순위 서버)
+        run: node --test web/test/*.test.js
       - name: 배포할지 정하기
         id: need
         env:

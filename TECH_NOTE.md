@@ -10,9 +10,11 @@ cd web
 npm install
 npm run dev          # http://localhost:5197
 npm run build        # web/dist 정적 사이트
+npm test             # web/test: 순위 판정 · 순위 서버 · 판정 자료의 짜임 · 새 소식 규칙 (node --test, 1초 안쪽)
 ```
 
-- `main` 에 올리면 `.github/workflows/pages.yml` 이 GitHub Pages(http://yonsei-1997.benelog.net/)에 다시 배포합니다.
+- `main` 에 올리면 `.github/workflows/pages.yml` 이 GitHub Pages(http://yonsei-1997.benelog.net/)에 다시 배포합니다. 배포 전에 `npm test` 를 돌려, 실패하면 게임도 Worker(`worker.yml`)도 올리지 않습니다.
+- 시험은 three.js · DOM 이 없는 모듈만 node 에서 직접 읽습니다. 판정 · 형식 · 자료(`rankrules.js` · `rankwire.js` · `courses.js` · `timetables.js` · `cheercharts.js` · `clock.js` · `prng.js` · `notes-worker/` · `tools/news_rules.mjs`)를 고친 뒤 돌립니다. 판의 기록은 `web/test/helpers/walker.js` 로 만들고, Worker 의 순위 경로는 가짜 DoltHub · 시계로 열쇠부터 제출까지 끝까지 돕니다.
 - PC 브라우저에서 모바일 화면을 시험하려면 주소 끝에 `?touch` 를 붙입니다.
 - 조작과 카메라는 sim-office 와 같은 방식(3인칭 걷기, 「마을 둘러보기」식 날아가기)입니다.
 
@@ -114,6 +116,9 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `memos.js` · `memos.css` | 캠퍼스 쪽지: 벽 · 말뚝의 포스트잇, 쓰기 · 읽기 · 목록 창, DoltHub 읽기와 Worker 쓰기 |
 | `rank.js` · `rank.css` · `rankrules.js` | 미니 게임 전체 순위: 판의 기록 · 심장 박동 · 봉한 제출(`Run`), 결과 창의 순위 칸(`RankBox`), 브라우저와 Worker 가 함께 쓰는 판정(`judge`) |
 | `courses.js` · `timetables.js` · `cheercharts.js` · `pace.js` | three.js 없는 게임 자료(달리기 코스, 시간표와 건물 사이 길이, 응원 박자표, 걷는 빠르기). Worker 도 읽음 |
+| `rankwire.js` · `bytes.js` | 전체 순위에서 브라우저와 Worker 가 주고받는 형식(판 열쇠의 몸, 기록의 해시 사슬, 봉투 암호화, 순위표 쿼리)과 base64url · SHA-256. 두 쪽이 한 파일을 읽음 |
+| `dolt.js` | DoltHub 공개 읽기(`doltQuery`), SQL 글 값(`sqlString`), 쪽지의 색 · 「3분 전」. Worker · `tools/news_db.mjs` 도 읽음 |
+| `prng.js` · `clock.js` | 씨앗 난수(mulberry32: 캠퍼스 배치 · 응원 소리 · 땅 무늬 · 순위의 문제 · 오늘의 시간표), 「분:초」 표시(기록 · 남은 시간 · 지난 시간) |
 
 ## 구현 방식
 
@@ -457,7 +462,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   2. 씨앗: 그 판이 내는 것(사진 다섯 장, 친구가 선 건물, 삐삐의 만날 곳)을 정합니다(`rankrules.js` `rng`). 쉬운 판을 골라 올 수 없고, 서버가 같은 것을 다시 뽑아 견줍니다.
   3. 기록: 줄마다 `[판의 시계, 사건, x, y, …]`. 걷는 사람의 자리를 0.25 s 마다, 문 · 도착 · 슛 · 동작 같은 사건을 그때의 자리와 함께 적습니다.
   4. 심장 박동: 판의 시계로 8 s 마다, 멈출 때 · 다시 할 때 · 끝날 때 기록의 해시 사슬(앞 박동의 해시 + 그사이 줄)을 Worker 에 맡기고, 서버 시각을 적은 영수증(HMAC)을 받습니다. Worker 는 아무것도 저장하지 않습니다.
-  5. 봉한 제출: 기록 · 영수증 · 이름을 브라우저의 일회용 ECDH(P-256) 키와 서버 키(secret `RANK_KEY`)로 맞춘 AES-GCM 키로 암호화해 보냅니다(HKDF-SHA256, 덧붙인 자료 `y97-rank-v1`). 서버의 공개 키는 판 열쇠와 함께 옵니다.
+  5. 봉한 제출: 기록 · 영수증 · 이름을 브라우저의 일회용 ECDH(P-256) 키와 서버 키(secret `RANK_KEY`)로 맞춘 AES-GCM 키로 암호화해 보냅니다(HKDF-SHA256, 덧붙인 자료 `y97-rank-v1`). 서버의 공개 키는 판 열쇠와 함께 옵니다. 해시 사슬과 봉투는 브라우저와 Worker 가 같은 `src/rankwire.js` 로 만들고 엽니다.
   6. 검사(`checkBeats` · `judge`)
      - 영수증의 서명, 박동 번호가 빠짐없는지, 해시 사슬이 보낸 기록의 앞부분과 같은지: 기록은 판을 하는 동안 조금씩 맡겨진 것이라, 끝난 뒤 지어낸 기록을 한 번에 낼 수 없습니다.
      - 판의 시계가 서버 시계보다 빨리 가지 않는지(열쇠를 받은 뒤 흐른 시간 + 1 s), 멈추지 않은 동안 그 반보다 느리지 않은지(dt 를 0.05 s 로 자르는 느린 폰을 생각한 값), 박동 사이가 12.5 s 를 넘지 않는지.
