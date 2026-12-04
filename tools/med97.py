@@ -332,6 +332,42 @@ WC = fr((274.0, -31.0), 75.0)            # (음악대학 동쪽 큰 주차장 �
 TB = fr((185.61, -170.85), 40.0)
 
 
+# ... and its ground (reference/고증/2.10.1 「땅의 높이」): the car park, the road and the walk to the hall's face are one
+# plane in the 1997 scans (five frames, ten pairs, 85 points: rms 0.14 m), 41.6 m at the road's bend rising 0.5 % to
+# the north-east end (u 48: 41.9 m), level across; the game rose 3 % that way and 1.2 % towards the hall (0.2 m over
+# it at u -12, 1.7 m at u 46).  Late (tb_grade): the zone on the plane, a ring eased round it; 특별병동's and
+# 선우학사's floors stay (BASE_1997 pinned before, both under the plane), the other halls' feet (TB_PAD) stay.  재활병원
+# and the gabled L past the north-east end stand on the game's ground (their floors 42.8 · 43.8 m, 1 - 2 m over the
+# plane there; their 1997 floors not read), so from u 24 (TB_BLEND) the zone goes over from the plane to the game's
+# ground by the north-east end (u 50): the cars of the rows' last stalls lean 4 degrees at most, not 12 - 16 over a
+# 2 m step in one cell
+TB_ZONE = _rect(TB, -14.0, 46.0, -33.0, 18.0)
+TB_Z = datum.up_plane((41.669, 0.0036, 0.0039), 185.61, -170.85, nd=(3, 4))
+TB_RING, TB_PAD, TB_BLEND = 10.0, 7.5, (24.0, 50.0)
+
+
+def tb_grade(Hn, X, Y, FIXED, own, others, fill):
+    """특별병동 남동 주차장 · 앞 찻길 on the 1997 plane (own: the two halls whose floors are pinned, others: every other
+    hall, its feet kept).  Returns the nodes set and a summary"""
+    H0 = Hn.copy()
+    keep = shapely.contains_xy(unary_union([h.buffer(TB_PAD) for h in others]), X, Y) | FIXED
+    inside = shapely.contains_xy(unary_union([h.buffer(0.3) for h in own]), X, Y)
+    inz = shapely.contains_xy(TB_ZONE, X, Y)
+    m = inz & ~keep & ~inside
+    c0, cx, cy = TB_Z
+    u = (X[m] - 185.61) * math.cos(math.radians(40.0)) + (Y[m] + 170.85) * math.sin(math.radians(40.0))
+    w = np.clip((u - TB_BLEND[0]) / (TB_BLEND[1] - TB_BLEND[0]), 0.0, 1.0)
+    z = c0 + cx * (X[m] - 185.61) + cy * (Y[m] + 170.85)
+    Hn[m] = z + w * (H0[m] - z)
+    free = shapely.contains_xy(TB_ZONE.buffer(TB_RING), X, Y) & ~inz & ~keep & ~inside
+    if free.any():
+        fill(free)
+    d = Hn - H0
+    took = m | free
+    return took, dict(nodes=int(m.sum()), kept=int((inz & keep).sum()), moved=(round(float(d[m].min()), 2), round(float(d[m].max()), 2)),
+                      eased=(int(free.sum()), round(float(d[free].min()), 2), round(float(d[free].max()), 2)))
+
+
 def _carbox(x, y, h, pad=0.0, L=4.7, W=1.8):
     t, n = np.array([math.cos(math.radians(h)), math.sin(math.radians(h))]), np.array([-math.sin(math.radians(h)), math.cos(math.radians(h))])
     c = np.array([x, y])

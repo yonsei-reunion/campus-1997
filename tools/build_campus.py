@@ -7470,6 +7470,19 @@ _wd_pit, WD_PIT_CELLS, WD_PIT_POLY, WD_PIT_TOP, WIDANG97_PIT = widang97.pit_grad
     Hn, X, Y, lambda H_, x_, y_: sample(H_, NEAR_HALF, NEAR_STEP, x_, y_))
 FIXED[_wd_pit] = True
 print('교육관 서쪽 구덩이:', WIDANG97_PIT)
+# 특별병동 남동 주차장 · 앞 찻길 · 보도의 땅 (med97.tb_grade, reference/고증/2.10.1 「땅의 높이」): the 1997 scans' plane,
+# 0.2 - 1.7 m under the game's.  Late, here: the planting has read the ground as it was.  특별병동's and 선우학사's
+# floors stay where they were (LATE_HALLS below reads its outlines' corners: pinned now, both under the plane)
+_tb_own = {pid_: shapely.geometry.polygon.orient(p_.simplify(0.05), 1.0) for pid_, _, _, _, p_ in OLD_HALLS if pid_ in (990033, 990036)}
+for pid_, p_ in _tb_own.items():
+    BASE_1997.setdefault(pid_, round(min(ground_h(x_, y_) for x_, y_ in p_.exterior.coords), 2))
+_tb_others = [q_ for q_ in [Polygon(b_['footprint']).buffer(0) for b_ in buildings if b_['id'] not in GONE_1997] +
+              [p_.buffer(0) for pid_, _, _, _, p_ in OLD_HALLS if pid_ not in _tb_own] +
+              [Polygon(v_).buffer(0) for v_ in LATE_FOOTPRINT_1997.values()]
+              if not any(q_.intersection(o_).area > 0.5 * min(q_.area, o_.area) for o_ in _tb_own.values())]
+_tb_took, TB97_GRADE = med97.tb_grade(Hn, X, Y, FIXED, list(_tb_own.values()), _tb_others, harmonic_fill)
+FIXED[_tb_took] = True
+print('특별병동 남동 주차장 · 앞 찻길:', TB97_GRADE, '- floors', {k_: BASE_1997[k_] for k_ in _tb_own})
 # ---------------------------------------------------------------------------
 # Save
 # ---------------------------------------------------------------------------
@@ -10859,6 +10872,36 @@ _ypaint([gymnorth97.SQ_PAVE.difference(gymnorth97.GYM_POLY.buffer(0.3))], _ga)  
 _md_asph, _md_bank = med97.paint()
 _ypaint(_md_asph, _ga)
 _ypaint(med97.lots_paint(), _ga)               # (의료원의 남은 줄: the paving under the 1997 rows, med97.PAVE_MORE; md)
+# 1997년에 없던 건물의 둘레 포장 (reference/고증/2.10.1 「1997년에 없던 건물의 둘레 포장」): the 3.5 m apron strip of
+# `aprons` above was drawn round the halls before GONE_1997 took them out; where no later paint covered it, it stayed a paver band
+# round today's 세브란스병원 · 의료원 종합관 (OSM) and 제2인문관's west wing.  Each stretch takes what the 1997-07-28
+# scans have there (1996 winter · 1998 · 1999 where July's shade hides it); late, so the planting stays (the fine
+# map's strokes only, as the banks below; the lawn clears the first asphalt, not the late _ga such as med97.PAVE_MORE).
+# GONE_APRON97: (ghost id, the box the stretch is in, what it becomes)
+GONE_APRON97 = [
+    (472648570, (172.0, -250.0, 236.0, -174.0), 'asphalt'),   # (south-west side: the road down from 특별병동 앞 찻길)
+    (472648570, (276.0, -192.0, 332.0, -108.0), 'asphalt'),   # (north-east side: the bright yard along the road)
+    (472648570, (300.0, -254.0, 350.0, -190.0), 'asphalt'),   # (south-east side: across the lined car park)
+    (472648570, (209.0, -279.0, 229.0, -251.0), 'asphalt'),   # (south side, west: the car park by 의료원 종합관)
+    (429249489, (209.0, -279.0, 229.0, -251.0), 'asphalt'),
+    (472648570, (219.0, -142.0, 276.0, -95.0), 'lawn'),       # (north side, east half: under the trees by 특별병동)
+    (472648570, (256.0, -262.0, 300.0, -238.0), 'lawn'),      # (south side, east: the wood (1996 winter), the drive is 1998's)
+    (429249489, (256.0, -262.0, 300.0, -238.0), 'lawn'),
+    (246156119, (-56.0, 330.0, -33.0, 358.0), 'bare'),        # (제2인문관's west wing: the hill's slope west of the shelf)
+]
+_gap_halls = unary_union([Polygon(b_['footprint']).buffer(3.5) for b_ in buildings if b_['style'] != 'city'])
+GONE_APRON = {'asphalt': [], 'lawn': [], 'bare': []}
+for gid_, bx_, kind_ in GONE_APRON97:
+    fp_ = Polygon(next(g_['footprint'] for g_ in RND_GHOSTS if g_['id'] == gid_)).buffer(0)
+    q_ = fp_.buffer(3.6).difference(fp_).difference(_gap_halls).intersection(shapely.geometry.box(*bx_))
+    GONE_APRON[kind_] += [p_ for p_ in getattr(q_, 'geoms', [q_]) if p_.geom_type == 'Polygon' and p_.area > 0.05]
+assert not any(p_.interiors for v_ in GONE_APRON.values() for p_ in v_)
+for kind_, gs_ in GONE_APRON.items():
+    for g_ in gs_:
+        for l_, v_ in {'asphalt': (('_ga', 255), ('_gp', 0), ('_yp', 0)), 'lawn': (('_yg', 255), ('_gp', 0), ('_yp', 0)),
+                       'bare': (('_gd', 255), ('_gp', 0), ('_yp', 0))}[kind_]:
+            SPLAT_OPS.append(('poly', l_, list(g_.exterior.coords), v_))
+print('1997년에 없던 건물의 둘레 포장:', {k_: round(sum(g_.area for g_ in v_)) for k_, v_ in GONE_APRON.items()})
 _nl_asph, _nl_lawn = med97.nurse_paint()         # (간호대학 북쪽 주차장: the platform's asphalt, its island's lawn; md)
 for g_ in _nl_asph + _nl_lawn:
     for l_, v_ in (('_yg', 255), ('_gp', 0), ('_yp', 0)):
@@ -12064,6 +12107,10 @@ def _still_paved(x, y):
 
 out['decals'] = [d_ for d_ in out['decals'] if not shapely.contains_xy(_pg, d_[1], d_[2]) or _still_paved(d_[1], d_[2])]
 print('섬처럼 놓인 포장: decals taken off with the paving', _nd - len(out['decals']))
+_gap_soft = unary_union(GONE_APRON['lawn'] + GONE_APRON['bare']).buffer(0.3)    # (1997년에 없던 건물의 둘레 포장, above)
+_nd = len(out['decals'])
+out['decals'] = [d_ for d_ in out['decals'] if not _gap_soft.contains(Point(d_[1], d_[2]))]
+print('1997년에 없던 건물의 둘레 포장: decals off the lawn and the bare ground', _nd - len(out['decals']))
 Image.fromarray(np.clip(np.round(spl_aa), 0, 255).astype(np.uint8), 'RGB').save(
     os.path.join(ROOT, 'web/public/assets/textures/ground_splat.png'), optimize=True)
 
