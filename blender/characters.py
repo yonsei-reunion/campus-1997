@@ -277,7 +277,7 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
                          skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7, taper=.06, gonial=.4, chin_wide=.08, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
                                    arch=.25, brow_len=1.0, brow_soft=2.0, brow_up=-.0018, smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.23, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
                                    crease=.62, aegyo=1.0, bow=1.35, flush=3.0, lip_tint=(.80, .34, .38), iris_tone=.7)),
@@ -2364,12 +2364,10 @@ HAIR_STYLES = {
     #      the neck (m per m).  curl: the hem turns in.  sheet: thickness of hanging hair.  rough, ragged: how uneven
     #      the volume and the hem are from lock to lock.  rows: at least so many down a column (HAIR_ROW asks for
     #      more).  wisp: how far up from the hem single strands end, m or [(azimuth, m)] (WISP).  gloss: 0 .. 1.
-    #      hug: hair worn down beside the face lies on the cheek and along the jaw instead of hanging straight from
-    #      the temple: dict(az: (all, none) by azimuth, ease: m under the centre to come down onto the cheek, jaw: dz
-    #      where it leaves the jaw and hangs again, t: its thickness there, fall: how fast it may close in (as
-    #      `fall`), sweep: dict(deg, az, z: (from, to) dz): how far the hanging columns come round toward the front
-    #      as they go down (a column of the shell hangs from one azimuth: without that, hair covering the lower cheek
-    #      would cover the eye's corner too)).
+    #      hug: hair worn down beside the face lies on the cheek instead of standing out at the temple's width:
+    #      dict(az: (all, none) by azimuth, ease: m under the centre to come down onto the cheek, jaw: dz where it
+    #      leaves the face and hangs again, beside the jaw, t: its thickness there, fall: how fast it may close in
+    #      (as `fall`)).
     #      The cuts and what they were taken from: reference/고증 4.9; how the game draws the hair: 4.9.2.
     # the top swept up and back; the sides and the back clipped (바리캉으로 올려 친 머리): the top hair ends 2.5 cm
     # over the ear and level with its top behind, and under it a second shell lies close on the scalp (`under`) in two
@@ -2416,15 +2414,15 @@ HAIR_STYLES = {
                  vol=[(-180, .007), (-90, .005), (-30, .010), (25, .008), (60, .005), (180, .007)], top=.017, edge=.003,
                  part=(34, .006, 8), rows=6, rough=.12),
     # long straight hair worn down from a parting a little to the person's right of the middle: from the parting it
-    # falls down either side of the forehead to the brows' tails (the film's still) and on over the outer cheeks,
-    # coming in along the jaw, so that the face shows as an oval between the two curtains (the film's poster)
-    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-74, -.215), (-64, -.215), (-58, -.140),
-                      (-52, -.060), (-46, -.016), (-38, .002), (-28, .018), (-18, .036), (-8, .056), (6, .046), (18, .028),
-                      (30, .012), (40, -.002), (47, -.024), (53, -.075), (59, -.145), (64, -.215), (74, -.215), (90, -.180),
-                      (108, -.215), (135, -.330), (180, -.350)],
+    # falls down either side of the forehead to the brows' tails (the film's still), lies over the temples and the
+    # outer cheekbones down to the mouth's height and falls on beside the jaw, which shows (the film's poster)
+    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-74, -.215), (-62, -.215), (-58, -.150), (-54, -.110),
+                      (-50, -.050), (-46, -.016), (-38, .002), (-28, .018), (-18, .036), (-8, .056), (6, .046), (18, .028),
+                      (30, .012), (40, -.002), (46, -.020), (50, -.050), (54, -.110), (58, -.150), (62, -.215), (74, -.215),
+                      (90, -.180), (108, -.215), (135, -.330), (180, -.350)],
                  vol=[(-180, .016), (-90, .015), (-45, .013), (6, .011), (45, .013), (90, .015), (180, .016)], top=.017, edge=.010,
                  part=(-8, .007, 7),
-                 hug=dict(az=(70, 88), ease=.03, jaw=-.14, t=.005, fall=1.0, sweep=dict(deg=16, az=(72, 100), z=(-.03, -.14))),
+                 hug=dict(az=(70, 88), ease=.03, jaw=-.115, t=.006, fall=1.0),
                  fall=.10, sheet=.014, rows=12, rough=.08, ragged=.004, ears=False),
     # hair to the shoulders with a straight fringe to just over the brows, no parting (일자 앞머리)
     'bang': dict(tip=[(-180, -.205), (-135, -.20), (-90, -.175), (-60, -.185), (-53, -.10), (-47, -.020), (-41, .007), (-20, .005),
@@ -3417,7 +3415,7 @@ def hair_grow(pid, surf, st):
         part = st.get('part')
         prev = None
         hang = dz_tip < -0.08
-        # hair beside the face lies on the cheek and along the jaw (`hug`), not out at the temple's width
+        # hair beside the face lies on the cheek (`hug`), not out at the temple's width
         hug_w = 1 - _smooth(hug['az'][0], hug['az'][1], abs(ap)) if hug else 0.0
         wisp = st.get('wisp', WISP['clip' if clip else 'hang' if hang else 'cut'])
         wisp = (wisp if isinstance(wisp, float) else _by_azimuth(wisp, ap)) * keep[j]
@@ -3435,7 +3433,6 @@ def hair_grow(pid, surf, st):
             if part:
                 t -= part[1] * math.exp(-((ap - part[0]) / part[2]) ** 2) * _smooth(0.1, 0.3, u)
             t = max(0.0015, t + (edge - t) * u ** st.get('hem', 4))
-            aa = a
             if s <= s_eq:
                 e = math.pi / 2 - s / Rn
                 d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
@@ -3444,11 +3441,7 @@ def hair_grow(pid, surf, st):
                 rs = rho - t * math.cos(e)
             else:
                 z = C.z - (s - s_eq)
-                if hug_w and hug.get('sweep'):          # and comes forward round the cheek, as hair combed down does
-                    sw = hug['sweep']
-                    d = math.radians(sw['deg']) * (1 - _smooth(sw['az'][0], sw['az'][1], abs(ap))) * _smooth(C.z + sw['z'][0], C.z + sw['z'][1], z)
-                    aa = a - d if a <= math.pi else a + d
-                rs = surf.cyl(aa, z)
+                rs = surf.cyl(a, z)
                 if rs is None:
                     rs = prev[2] if prev else 0.0
                 w = hug_w * _smooth(C.z, C.z - hug['ease'], z) * (1 - _smooth(C.z + hug['jaw'], C.z + hug['jaw'] - 0.012, z)) if hug_w else 0.0
@@ -3465,14 +3458,14 @@ def hair_grow(pid, surf, st):
                 rho = max(rs + 0.003, rho - curl * _smooth(0.62, 1.0, u) ** 2)
             prev = (rho, z, rs)
             grid[j, i] = len(pts)
-            pts.append(Vector((C.x + rho * math.sin(aa), C.y - rho * math.cos(aa), z)))
+            pts.append(Vector((C.x + rho * math.sin(a), C.y - rho * math.cos(a), z)))
             tips.append(tip(s))
             if i == 1:
                 top_r.append((rho, z))
             if hang and z < C.z - 0.03 or i == NR - 1:
                 ri = min(rho - 0.002, max(rs + (0.0008 if z > C.z - 0.12 else 0.003), rho - sheet))
                 inner[j, i] = len(pts)
-                pts.append(Vector((C.x + ri * math.sin(aa), C.y - ri * math.cos(aa), z + (0.0 if i < NR - 1 else 0.0005))))
+                pts.append(Vector((C.x + ri * math.sin(a), C.y - ri * math.cos(a), z + (0.0 if i < NR - 1 else 0.0005))))
                 tips.append(tip(s))
     pts[0] = Vector((C.x, C.y, max(z for _, z in top_r) + 0.0045))             # the crown: a little over the first ring
 
