@@ -254,11 +254,11 @@ PEOPLE = {
                                   lip_ink=1.3, bow=1.35, lip_tint=(.84, .34, .42), lash=1.15, aegyo=1.0, flush=2.0, brow=1.25, arch=.4, brow_len=.88, brow_taper=1.5,
                                   nose=.76, nose_curve=.85, tip_up=1.45, tip_round=1.25, bridge=.17, nose_w=1.02, nose_up=.002)),
     # 서연 (the film 건축학개론, 2012: a first-year of the college of music in 1996): a round, soft face, large eyes with
-    # double lids, straight soft brows, a small nose, a ready smile; long straight dark brown hair worn down round the
-    # face (the poster: reference/고증 4.9.12)
+    # double lids, soft brown brows (fullest over the inner half, a low arch, a short tail), a small nose, a ready
+    # smile; long straight dark brown hair worn down round the face (the poster: reference/고증 4.9.12)
     'p11': woman('long', 'Formal', 'Formal', 'Formal',
                          {'LimeGreen': '#a3202c', 'Yoke': '#eadfc8', 'Tee': '#f3f0e8', 'Skirt': JEANS['mid'], 'feet:Red': '#1c1c1f',
-                          'Skin': '#f5d5c2', 'Hair': HAIR['dark'], 'Band': '#e3c443'},
+                          'Skin': '#f5d5c2', 'Hair': HAIR['dark'], 'Band': '#e3c443', 'Brow': '#5e4436'},
                          'red knit with a cream band across the chest and the sleeves over a white tee, denim skirt to above '
                          'the knee, black shoes; long straight dark brown hair under a yellow hairband',
                          paint={'body': [dict(of=('Skin',), to='LimeGreen', x=(0, .585)),       # (the sleeves, and a round neck)
@@ -277,8 +277,9 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
                          skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, chin_round=1.0, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
-                                   arch=.25, brow_len=1.0, brow_soft=2.0, brow_up=-.0018, smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, chin_round=1.0, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
+                                   arch=1.0, brow_peak=.45, brow_tilt=.02, brow_len=.93, brow_gap=.002, brow_taper=1.4, brow_soft=2.0, brow_up=-.0034, brow_ink=.95,
+                                   smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.23, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
                                    crease=.62, aegyo=1.0, bow=1.35, flush=3.0, lip_tint=(.80, .34, .38), iris_tone=.7)),
     'p12': woman('shoulder', 'Formal', 'Casual', 'Casual',
