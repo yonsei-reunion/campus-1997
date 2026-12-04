@@ -703,6 +703,7 @@ VSIGNS = [
     ('남여헬스크럽', (22, 30, 62), (240, 214, 60), '연세'),
 ]
 VS_COLS, VS_ROWS = 24, 4
+VS_LASPIGA = 82                                # (La Spiga's cell, the last: appended after VS_MORE's)
 VS_UP = {'영당구장': 20, '복지다방': 21, '장미당구장': 22, '상아탑다방': 23, '상아탑당구장': 24, '가든당구장': 25,
          '연세만화랑': 26, '독수리만화방': 27, '기원': 30, '독수리당구장': 31}
 # names on a house's upright signs that have no board of their own on its wall: (side, y north, y south, names).
@@ -712,16 +713,21 @@ VS_HOUSE = [(1, -798.5, -808.6, [('복지당구장', (250, 250, 246), (30, 60, 1
             # carries the green letters 「일 심 약 국」; the roadview of 2009 has the same house and letters)
             (1, -520.0, -531.0, [('일심약국', (26, 40, 96), (255, 255, 255))]),
             # DUNKIN' DONUTS (52106, 1600 px: a white upright with red letters turned down the board, in the west row
-            # north of the seven storeys).  Which house it hung on the photo does not tell (the row seen end on); the
-            # roadview of 2009 has the shop in the cream-tiled five (y -669 .. -680.6): hung there
-            (-1, -669.0, -680.6, [("DUNKIN' DONUTS", (250, 250, 248), (214, 50, 60))]),
+            # north of the seven storeys); the roadview of 2009 has the shop in the cream-tiled five (y -669 .. -680.6):
+            # hung there.  52106 has the navy 「연세 남여 헬스크럽」 just north of it and both just south of 재유빌딩's
+            # column (VS_OWN): the gym's on the five's north sign, DUNKIN' on its south one (2026-12-04; cell 36 is the
+            # gym's own, not a new one: bg None)
+            (-1, -669.0, -680.6, [('남여헬스크럽', None, None), ("DUNKIN' DONUTS", (250, 250, 248), (214, 50, 60))]),
             # the optician's yellow board standing out of the red brick house south of 오늘의 책's old house (MBC 1996-11-19)
             (-1, -620.0, -631.0, [('안경', (244, 214, 64), (200, 44, 34))])]
 # (side, y north, y south, cells): M 비디오 on the brick house north of 명물길, 안과 · 동화은행 on the corner house
 # (51979's order from the north: 여인숙 · 스크린 비디오 감상실 · M 비디오 · 안과 · 동화은행 · 허리우드 비디오; 52173 ·
 # 52009 have the three names on those two houses' walls)
 # (M 비디오 감상실 · 김안과의원 are those houses' shops upstairs in ROWS and 동화은행 the corner's: no pin is needed)
-VS_PIN = []
+# West (2026-12-04): 51979's yellow 「연세 비디오 감상」 stands on a red brick wall north of the eight storeys (VS_OWN),
+# about y -627 by the photo's spacing from PISA; the one red brick front on that stretch in 1996 is the house of
+# y -620 .. -631 (MBC 1996-11-19)
+VS_PIN = [(-1, -620.0, -631.0, [4])]
 # (side, y north, y south of the house; then its boards: y along the front, foot and top as shares of the front's height
 # over the walk, cell).  The seven storeys in 52106 (1600 px; its front from the north end leftwards, 7 px a metre along
 # it at the top, 661 - 690 px from the walk to the roof): 디스코 하이크라스 from the roof down and the night club 개런티
@@ -734,11 +740,27 @@ VS_OWN = [(-1, -777.0, -816.5, [(-777.9, 0.64, 0.99, 10), (-777.9, 0.31, 0.58, 3
 # fourth floor's sill to just over the board on the south face (2.4 m), standing out 0.85 m.  Its range takes only the
 # drawn sign at the house's south end (the one at its north end keeps 51979's run)
 VS_OWN.append((-1, -879.0, -883.5, [(-882.5, 0.723, 0.897, 28)]))
-# (east: 도연 under 이발관, 52106.  West: 51979 sees no house south of about y -660 on that side (its camera, 고증 4.10.2:
-# the left edge of the frame meets the west front near y -680), so its west signs are near there and north of it,
-# not where the run puts them; 「노래…」 under the green 하이크라스 is not hung: reference/고증/4.10.2 「세로 간판」)
+# 51979 · 52106 (1600 px, 2026-12-04), the west row north of 연세로7길 in three columns of uprights, south to north
+# (reference/고증/4.10.2 「세로 간판」 「두 장에서 견준 서쪽 간판」):
+# - the eight storeys of grey stone (y -634.5 .. -645.5, 30.3 m over the walk in the 1997 scans): 52106 has its south
+#   face 5.5 m over 재유빌딩's roof, 「PISA」 on its roof and the column PISA coffee · a horse's Modern Pub Bar · GAME ·
+#   VIVA BAR · ITALIAN RESTAURANT La Spiga 라스피가 3F · a yellow cafe's down its front at the south end; 51979 the
+#   same column by the frame's left edge.  Hung: PISA · VIVA · La Spiga, just north of the stair's slit (FRONTS)
+# - 재유빌딩, the grey seven south of it (24.7 m): 포켓전용 오원당구클럽 6F at the top, 五園 5F, 게임프라자, 제니스 HOF,
+#   a 「… Live Club」, a green 하이크라스 and 「노래…」 down to the second floor.  Hung: 오원당구클럽 · 게임프라자 · 제니스,
+#   off its glazed drum's face at the south end (the drum stands 1.9 m out of the front: north of it the boards would be
+#   behind it seen from the south, where both photos have them in the clear)
+# Heights over the walk off 51979 by its camera (cam 4.10.2 「51979를 1997년 땅에서 다시 풂」, near its horizon so
+# hardly hanging on the depth), as shares of 3 m a storey (blender/town.py's signs stand on that) that give them.  A
+# board's fifth value: m it stands off before the wall
+VS_OWN.append((-1, -639.5, -645.5, [(-642.6, 0.979, 1.175, 6), (-642.6, 0.600, 0.717, 5), (-642.6, 0.488, 0.600, VS_LASPIGA)]))
+VS_OWN.append((-1, -652.0, -659.6, [(-657.7, 0.995, 1.148, 7, 1.9), (-657.7, 0.710, 0.814, 8, 1.9), (-657.7, 0.562, 0.705, 9, 1.9)]))
+# (east: 도연 under 이발관, 52106.  West (2026-12-04): what 51979 has north of the eight storeys, in its order from the
+# north: 독수리 비디오방 · TJ 포켓 당구장 · Y 당구장 · 연세 비디오방 4F, from y -530 south (the row's north end is at the
+# frame's u 270); which house each is on the photo does not tell (± 20 m).  Till 2026-12-04 the run went from y -700
+# south, with the columns of VS_OWN in it: 51979 sees nothing of the west row south of y -660)
 # (east: 여인숙 · 스크린 비디오 감상실 north of M 비디오's house, on the free signs from y -656 south; the rest south of 명물길)
-VS_RUN = {-1: [(-700.0, [0, 1, 2, 3, 4, 5, 36, 6, 7, 8, 9])], 1: [(-656.0, [13, 14]), (-740.0, [16, 17, 18, 29, 19])]}
+VS_RUN = {-1: [(-530.0, [0, 1, 2, 3])], 1: [(-656.0, [13, 14]), (-740.0, [16, 17, 18, 29, 19])]}
 
 
 def _vs_shops():
@@ -757,8 +779,11 @@ def _vs_shops():
             bg, fg = (SIGNS[k] if k < len(SIGNS) else SIGNS_AT[k])[1:3]
             cell[n] = len(VSIGNS)
             VSIGNS.append((n.replace(' ', ''), bg, fg, None))
+    cell['남여헬스크럽'] = 36
     for s, yn, ys, names in VS_HOUSE:
         for n, bg, fg in names:
+            if bg is None:                                       # (a cell of VSIGNS' own)
+                continue
             cell[n] = len(VSIGNS)
             VSIGNS.append((n, bg, fg, None))
     assert len(VSIGNS) <= VS_COLS * VS_ROWS, len(VSIGNS)
@@ -771,6 +796,10 @@ VS_MORE = {}
 for _n, _bg, _fg in (('그레이스별관', (226, 228, 226), (40, 70, 150)), ('형제갈비', (246, 206, 40), (60, 30, 20))):
     VS_MORE[_n] = len(VSIGNS)
     VSIGNS.append((_n, _bg, _fg, None))
+# 51979 · 52106 (1600 px, 2026-12-04): the white upright with a navy oval round 「La Spiga」, 「ITALIAN RESTAURANT」 over
+# it and 「라스피가 3F」 under it, on the eight storeys (VS_OWN)
+assert len(VSIGNS) == VS_LASPIGA
+VSIGNS.append(('La Spiga', (250, 250, 248), (28, 40, 110), 'ITALIAN'))
 assert len(VSIGNS) <= VS_COLS * VS_ROWS, len(VSIGNS)
 
 
@@ -786,12 +815,14 @@ def vsign_cells(signs, blocks=None):
         hh = 3.0 * lv                                            # (the front over the walk, as blender/town.py draws it)
         u = (math.cos(ang), math.sin(ang))                       # (L: away from the street)
         signs = [q for q in signs if not ((q[0] > -95) == (s > 0) and ys <= q[1] <= yn)]
-        for y, z0, z1, c in boards:
+        for bd in boards:
+            y, z0, z1, c = bd[:4]
+            off = bd[4] if len(bd) > 4 else 0.0                  # (standing off something before the wall)
             w = 0.85
             k = (y - cy) / u[0] if abs(u[0]) > 0.5 else 0.0      # (along the front: the row runs north - south)
             t = (-u[1], u[0])
-            x = cx - u[0] * (L / 2 + 0.12 + w / 2) + t[0] * k
-            yy = cy - u[1] * (L / 2 + 0.12 + w / 2) + t[1] * k
+            x = cx - u[0] * (L / 2 + 0.12 + off + w / 2) + t[0] * k
+            yy = cy - u[1] * (L / 2 + 0.12 + off + w / 2) + t[1] * k
             own.append([round(x, 2), round(yy, 2), round(base + 0.3 + hh * (z0 + z1) / 2, 2), round(math.atan2(-u[1], -u[0]), 4),
                         w, round(hh * (z1 - z0), 2), c])
     side = [1 if math.cos(q[3]) < 0 else -1 for q in signs]       # (the wall faces west: an east house)
