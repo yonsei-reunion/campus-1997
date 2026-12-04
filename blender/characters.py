@@ -254,15 +254,15 @@ PEOPLE = {
                                   lip_ink=1.3, bow=1.35, lip_tint=(.84, .34, .42), lash=1.15, aegyo=1.0, flush=2.0, brow=1.25, arch=.4, brow_len=.88, brow_taper=1.5,
                                   nose=.76, nose_curve=.85, tip_up=1.45, tip_round=1.25, bridge=.17, nose_w=1.02, nose_up=.002)),
     # 서연 (the film 건축학개론, 2012: a first-year of the college of music in 1996): a round, full face (its outline
-    # from the cheeks down to a small round chin one curve: `oval`), large eyes with double lids and large irises,
+    # from the cheekbones down to a small round chin one curve: `oval`), large eyes with double lids and large irises,
     # soft brown brows (fullest over the inner half, a low arch, a short tail), a small nose, a ready smile; long
-    # straight dark brown hair parted on her right, the fringe swept across to the left brow's tail, a thin yellow
+    # straight dark brown hair parted on her right, the fringe swept across to the left brow's tail, a yellow
     # hairband (the film's stills: reference/고증 4.9.16; the poster: 4.9.12)
     'p11': woman('long', 'Formal', 'Formal', 'Formal',
                          {'LimeGreen': '#a3202c', 'Yoke': '#eadfc8', 'Tee': '#f3f0e8', 'Skirt': JEANS['mid'], 'feet:Red': '#1c1c1f',
                           'Skin': '#f5d5c2', 'Hair': HAIR['dark'], 'Band': '#e3c443', 'Brow': '#5e4436'},
                          'red knit with a cream band across the chest and the sleeves over a white tee, denim skirt to above '
-                         'the knee, black shoes; long straight dark brown hair, a side-swept fringe, a thin yellow hairband',
+                         'the knee, black shoes; long straight dark brown hair, a side-swept fringe, a yellow hairband',
                          paint={'body': [dict(of=('Skin',), to='LimeGreen', x=(0, .585)),       # (the sleeves, and a round neck)
                                          # the tee's collar in it: behind the neck a band, in front a round neck
                                          # under the knit's, and skin in that
@@ -277,9 +277,9 @@ PEOPLE = {
                                          dict(of=('LimeGreen',), to='Yoke', x=(.246, .259)),
                                          dict(of=('LimeGreen',), to='Yoke', x=(.553, .570))],
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')]},
-                         hairband=dict(y=.012, back=.038, to=104, w=.008, t=.003),
+                         hairband=dict(y=.012, back=.038, to=104, w=.013, t=.003),
                          skirt='denim', shoulders=dict(square=1.1), neck=.6,
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.97, iris=1.15, lash=1.25, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7, oval=dict(w=.072, p=.50), underjaw=1.0, taper=.5, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.97, iris=1.15, lash=1.25, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7, oval=dict(n=2.4, m=2.0), underjaw=1.0, taper=.5, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
                                    arch=1.0, brow_peak=.45, brow_tilt=.02, brow_len=.93, brow_gap=.002, brow_taper=1.4, brow_soft=2.0, brow_up=-.0034, brow_ink=.95,
                                    smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.19, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
@@ -2303,17 +2303,23 @@ CHIN_ROUND = dict(step=0.001, jump=0.008, back=(0.012, 0.028), ease=4)
 # behind the jaw's corner.
 UNDERJAW = dict(cut=0.007, turns=14, lam=0.55, mu=-0.58, over=(0.0, 0.004), low=(0.030, 0.015), x=(0.055, 0.070),
                 back=(0.020, 0.032))
-# A round face seen from the front (reference/고증 4.9.16).  The packs' lower face is a V: from the cheeks the outline
-# runs in a nearly straight line to a small chin, and the levers there are (jaw, gonial, chin_wide) widen a band of
-# it: jowls over a pointed chin, or a box.  The film's stills show one round from the cheeks to the chin: the
-# outline's half width at a height d over the chin's foot is about W (d / D) ^ p (W at the mouth's line, D from there
-# down to the foot; p 0.3 on the stills, 0.5 a parabola).  head_oval (a person's own `oval`: dict(w, p), m as built)
-# reads the outline as it is (by height, every `step`: the widest of the skin on or over the jaw's edge and not
-# behind its corner) and moves the skin sideways by the ratio of the two (never in, at most `most`): all of it at
-# the outline, none within `mid` of the way out from the middle (the nose, the mouth, the chin's own ball), the skin
-# under the jaw's edge with the edge over it and less down to `under` below it (the neck stays), nothing behind the
-# jaw's corner.  Over the mouth's line the gain dies away up to `top` (m from the eye line: the cheekbones stay).
-OVAL = dict(w=0.070, p=0.50, top=-0.022, step=0.002, most=2.0, under=0.028, mid=(0.25, 0.80))
+# A round face seen from the front (reference/고증 4.9.16).  The packs' lower face is a V: from the cheekbones the
+# outline runs in a nearly straight line to a small chin, and the levers there are (jaw, gonial, chin_wide) widen a
+# band of it: jowls over a pointed chin, or a box.  The film's stills show one round from the cheekbones to the
+# chin: the outline's half width at the part u of the way down from the cheekbones (`top`, m from the eye line) to
+# the chin's foot is about wt (1 - u^n)^(1/m) (wt over the cheekbones; n 3, m 2 on the stills).  head_oval (a
+# person's own `oval`: a dict of what differs from OVAL) reads the outline as it is (by height, every `step`: the
+# widest of all the skin before the jaw's corner, the skin under the jaw and the neck with it, as the eye sees it)
+# and moves the skin sideways by the ratio of the two (never in, at most `most`).  That gain goes by a point's
+# height alone and changes slowly with it (eased `even` times: w0, the gain): the jaw, the skin under it and the
+# top of the neck move as one, so the round stays a round seen from any side.  (Going by the jaw's own edge, with
+# the skin under it carried along, it made a shelf under the jaw and a pouch beside the mouth.)  Under `low` over
+# the chin's foot the gain is kept and dies away down the neck over `under`; of it a point takes all at the
+# outline and none within `mid` of the way out from the middle (the nose, the mouth, the chin's own ball), none
+# behind the jaw's corner (`back`) and none over the cheekbones (`fade`).  What moved is cut finer (`cut`) and eased
+# without shrinking (`turns`, `lam`, `mu`).
+OVAL = dict(w=1.0, n=2.4, m=2.0, top=-0.022, fade=0.016, step=0.002, most=1.5, even=(6, 30), low=0.010, under=0.040,
+            back=(0.004, 0.024), mid=(0.25, 0.80), cut=0.0075, turns=10, lam=0.55, mu=-0.58)
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2450,20 +2456,25 @@ HAIR_STYLES = {
                            _ear(burn=-.030, back=(-.048, -.090, -.100))),
                  vol=[(-180, .007), (-90, .005), (-30, .010), (25, .008), (60, .005), (180, .007)], top=.017, edge=.003,
                  part=(34, .006, 8), rows=6, rough=.12),
-    # long straight hair worn down from a parting over the person's right eye (the film's stills): on that side it
-    # goes down over the temple and hangs beside the face from the cheekbone's outer end; on the other the fringe is
-    # swept across the forehead, down to the left brow's tail and the eye's outer corner, and from there the hair
-    # hangs beside the cheek.  The face shows out to its own outline, cheeks and jaw (the hair lies on it there:
-    # `hug`).  A hem that leaves the head for the hanging hair does it in a few columns (HAIR_AZ's: 62 .. 78): a
-    # column that ends on the open cheek shows its end face from the front, the less the thinner the hair lies (`t`)
-    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-78, -.215), (-74, -.175), (-70, -.120), (-66, -.060),
-                      (-62, -.006), (-58, -.004), (-50, .000), (-41.5, .006), (-31.5, .025), (-16, .048), (-8, .044), (1.5, .035),
-                      (9, .020), (17, .008), (23, -.004), (31.5, -.020), (40, -.038), (46, -.056), (52, -.075), (58, -.090),
-                      (63, -.105), (68, -.130), (72, -.170), (76, -.215), (90, -.180), (108, -.215), (135, -.330), (180, -.350)],
-                 vol=[(-180, .017), (-90, .017), (-45, .014), (-16, .012), (10, .015), (45, .015), (90, .017), (180, .017)], top=.019,
-                 edge=[(0, .005), (56, .005), (72, .010), (180, .010)], part=(-16, .007, 7),
+    # long straight hair worn down from a parting over the person's right eye, under a hairband (the film's stills):
+    # on that side it goes down over the temple to the face's outline at the brow and hangs beside the face from
+    # there; on the other the fringe is swept across the forehead, down to the left brow's tail and the eye's outer
+    # corner, and from there the hair hangs beside the cheek.  The face shows out to its own outline, cheeks and jaw
+    # (the hair lies on it there: `hug`).  The hem is drawn as on the stills (seen from the front a point of it stands
+    # sin(azimuth) x the hair's radius there from the middle: 1.4 pupil distances on the temples, 1.2 on the
+    # cheeks) and is a clean line all the way (`ragged`, `wisp`: it runs along the strands); beside the face the
+    # hair lies close on the temples (`vol`, `edge`: the hairband holds it down; standing off, it let the air show
+    # between it and the temple seen from the other side).
+    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-84, -.215), (-80, -.175), (-76, -.120), (-72, -.070),
+                      (-68, -.038), (-62, -.017), (-49, .003), (-34.5, .025), (-25, .037), (-16, .048), (-8, .042), (1.5, .035),
+                      (9, .020), (17, .008), (23, -.004), (34, -.020), (45, -.038), (51, -.056), (56, -.075), (61, -.090),
+                      (65, -.105), (69, -.135), (73, -.175), (77, -.215), (90, -.180), (108, -.215), (135, -.330), (180, -.350)],
+                 vol=[(-180, .017), (-90, .017), (-78, .012), (-62, .007), (-45, .008), (-16, .012), (10, .015), (36, .012),
+                      (50, .008), (62, .007), (78, .012), (90, .017), (180, .017)], top=.019,
+                 edge=[(0, .005), (30, .005), (40, .003), (66, .003), (76, .010), (180, .010)], part=(-16, .004, 7),
                  hug=dict(az=(82, 94), ease=.012, jaw=-.115, t=.003, fall=1.0),
-                 fall=.10, sheet=.014, rows=12, rough=.08, ragged=.004, ears=False),
+                 wisp=[(0, .0025), (66, .0025), (80, .022), (180, .022)],
+                 fall=.10, sheet=.014, rows=12, rough=.08, ragged=.001, ears=False),
     # hair to the shoulders with a straight fringe to just over the brows, no parting (일자 앞머리)
     'bang': dict(tip=[(-180, -.205), (-135, -.20), (-90, -.175), (-60, -.185), (-53, -.10), (-47, -.020), (-41, .007), (-20, .005),
                       (0, .006), (20, .005), (41, .007), (47, -.020), (53, -.10), (60, -.185), (90, -.175), (135, -.20), (180, -.205)],
@@ -2820,11 +2831,11 @@ def head_cheek(ob, L, face, rig):
 
 
 def head_oval(ob, L, face, rig):
-    """The lower face's outline seen from the front drawn out to one round from the cheeks down to the chin (see
-    OVAL; a person's own `oval`): the skin on and over the jaw's edge moved sideways, most at the outline, nothing in
-    the middle of the face (the nose, the mouth, the chin's own ball)."""
+    """The face's outline seen from the front drawn out to one round from the cheekbones down to the chin (see OVAL; a
+    person's own `oval`): the skin moved sideways by a gain that goes by its height alone, most at the outline,
+    nothing in the middle of the face; what moved is cut finer and eased."""
     O = face.get('oval')
-    if not O:
+    if O is None:
         return
     import bmesh
     O = {**OVAL, **O}
@@ -2833,22 +2844,26 @@ def head_oval(ob, L, face, rig):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     edge, _, zc, y0, yc, yg = _jaw_edge(bm, mw, L, rig)
-    ez = eye_line(L, face)
-    zm, zt = ez + FACE[rig]['mouth_dz'], ez + O['top']
+    zt = eye_line(L, face) + O['top']
     skin = {i for i, m in enumerate(ob.data.materials) if m and m.name.split('.')[0] == 'Skin'}
-    verts = sorted({v for f in bm.faces if f.material_index in skin for v in f.verts}, key=lambda v: v.index)
+    skull = max(head_islands(bm), key=len)
+    verts = sorted({v for f in skull if f.material_index in skin for v in f.verts}, key=lambda v: v.index)
     P = [mw @ v.co for v in verts]
     # the outline as it is: by height, the widest of the skin on or over the jaw's edge and not behind its corner
     step = O['step']
     n = int((zt - zc) / step) + 2
     w0 = [0.0] * n
-    for p in P:
-        i = int(round((p.z - zc) / step))
-        if 0 <= i < n and p.y < yg + 0.004 and p.z > edge(p.y) - 0.003:
-            w0[i] = max(w0[i], abs(p.x))
+    at_ = {v: p for v, p in zip(verts, P)}
+    for e in {e for f in skull if f.material_index in skin for e in f.edges}:
+        a, b = at_[e.verts[0]], at_[e.verts[1]]
+        for k in range(5):
+            p = a.lerp(b, k / 4)
+            i = int(round((p.z - zc) / step))
+            if 0 <= i < n and p.y < yg + 0.004:
+                w0[i] = max(w0[i], abs(p.x))
     for i in range(1, n):                                   # (a height without a point: as the one under it)
         w0[i] = w0[i] or w0[i - 1]
-    for _ in range(4):
+    for _ in range(O['even'][0]):
         w0 = [w0[0]] + [(w0[i - 1] + 2 * w0[i] + w0[i + 1]) / 4 for i in range(1, n - 1)] + [w0[-1]]
     w0 = [max(w, 0.006) for w in w0]
 
@@ -2856,26 +2871,60 @@ def head_oval(ob, L, face, rig):
         u = min(max((z - zc) / step, 0.0), n - 1.001)
         i = int(u)
         return seq[i] + (seq[i + 1] - seq[i]) * (u - i)
-    wm = at(w0, zm)
+    wt = max(w0[i] for i in range(n) if zc + i * step > zt - 0.02) * O['w']        # (over the cheekbones)
 
     def want(z):
-        if z <= zm:
-            return O['w'] * max(0.0, (z - zc) / (zm - zc)) ** O['p']
-        return at(w0, z) * (1 + (O['w'] / wm - 1) * (1 - _smooth(zm, zt, z)))
+        u = min(1.0, max(0.0, (zt - z) / (zt - zc)))
+        return wt * (1 - u ** O['n']) ** (1 / O['m'])
     gain = [min(O['most'], max(1.0, want(zc + i * step) / w0[i])) for i in range(n)]
-    for _ in range(3):
+    for _ in range(O['even'][1]):
         gain = [gain[0]] + [(gain[i - 1] + 2 * gain[i] + gain[i + 1]) / 4 for i in range(1, n - 1)] + [gain[-1]]
+    low = zc + O['low']
+
+    def g(z):
+        """The gain by height: the outline's own down to `low` over the chin's foot, that kept to the foot, and away
+        again down the neck over `under`."""
+        return 1 + (at(gain, max(z, low)) - 1) * (1 - _smooth(0.0, O['under'], zc - z))
+
+    def weight(p, w_at):
+        """How much of its height's gain a point takes: all of it at the outline (w_at: its half width by height),
+        none in the middle of the face, behind the jaw's corner or over the cheekbones."""
+        if p.z > zt or p.z < zc - O['under']:
+            return 0.0
+        w = (1 - _smooth(yg + O['back'][0], yg + O['back'][1], p.y)) * (1 - _smooth(zt - O['fade'], zt, p.z))
+        return w * _smooth(O['mid'][0], O['mid'][1], abs(p.x) / w_at(max(p.z, low))) if w else 0.0
     for v, p in zip(verts, P):
-        if p.z > zt or p.z < zc - 0.035:
-            continue
-        t = p.z - edge(p.y)
-        w = (1 - _smooth(yg + 0.004, yg + 0.024, p.y)) * _smooth(-O['under'], -0.004, t)
-        if w <= 0.0:
-            continue
-        z = max(zc, min(zt, p.z if t >= 0 else edge(p.y)))      # (the skin under the edge goes with the edge over it)
-        w *= _smooth(O['mid'][0], O['mid'][1], abs(p.x) / at(w0, z))
-        p.x *= 1 + (at(gain, z) - 1) * w
-        v.co = inv @ p
+        w = weight(p, lambda z: at(w0, z))
+        if w:
+            p.x *= 1 + (g(p.z) - 1) * w
+            v.co = inv @ p
+    # what moved: finer faces, eased without shrinking (lumps a few faces across go, the round stays)
+    if O['turns']:
+        def held(p):
+            return weight(p, lambda z: at(w0, z) * g(z))
+        edges = set()
+        for f in skull:
+            if f.material_index in skin and max(held(mw @ v.co) for v in f.verts) > 0.05:
+                edges |= {e for e in f.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > O['cut']}
+        bm.normal_update()
+        bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.6, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.verts.ensure_lookup_table()
+        skull = max(head_islands(bm), key=len)
+        vs = sorted({v for f in skull if f.material_index in skin for v in f.verts}, key=lambda v: v.index)
+        Q = {v: mw @ v.co for v in vs}
+        W = {v: held(Q[v]) for v in vs}
+        live = [v for v in vs if W[v] > 0 and not v.is_boundary]
+        ring = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in Q] for v in live}
+        for _ in range(O['turns']):
+            for k in (O['lam'], O['mu']):
+                new = {}
+                for v in live:
+                    m = sum((Q[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
+                    new[v] = Q[v] + (m - Q[v]) * (k * W[v])
+                Q.update(new)
+        for v in live:
+            v.co = inv @ Q[v]
     bm.to_mesh(ob.data)
     bm.free()
 
