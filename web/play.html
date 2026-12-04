@@ -215,6 +215,13 @@
 
   <!-- pause: the walk's menu. Tabs (main.js menuTab): season and screen · the hero (#hero-pick moved in from the title
        card) · mini games · keys. Under them what opens over the game (a layer) apart from what opens in a new tab -->
+  <div id="subway-ask" hidden>
+    <div class="ask" role="dialog" aria-labelledby="subway-q">
+      <p id="subway-q">신촌역 안으로 들어가시겠습니까?</p>
+      <div class="ask-row"><button id="subway-yes" type="button">들어가기</button><button id="subway-no" type="button">아니요</button></div>
+    </div>
+  </div>
+  <div id="fade" aria-hidden="true"></div>
   <div id="pause" hidden>
     <div class="menu" role="dialog" aria-labelledby="menu-title">
       <h2 id="menu-title">메뉴 <small>잠시 멈춤<span class="pc-only"> · Esc를 누르면 다시 걸어요</span></small></h2>

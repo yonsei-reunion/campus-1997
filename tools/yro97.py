@@ -283,6 +283,15 @@ CHAMP_LANE = [
     [(-167.0, -551.0), (-167.0, -565.4), (-104.5, -565.4), (-104.5, -551.0)],
     [(-150.2, -563.0), (-150.2, -574.0), (-141.6, -574.0), (-141.6, -563.0)],
 ]
+# 명물길 open to the walker (2026-12-05, user's request): from 연세로's east walk in along OSM's two ways of 명물길 (the
+# pedestrian one north-east to the fork at (-47.6, -705.7), the residential one on south-east), MYEONGMUL_HALF m either
+# side of their lines; the houses standing in that strip are cut out of it (as CHAMP_LANE).  The game draws no
+# carriageway or kerb for the street: 연세로's kerb runs on across its mouth (고증 4.10.8 「남은 한계」) and is stepped over
+MYEONGMUL_LINES = [
+    [(-92.1, -741.7), (-86.6, -741.8), (-50.9, -709.0), (-47.6, -705.7)],
+    [(-47.6, -705.7), (-42.1, -712.0), (-9.6, -748.4)],
+]
+MYEONGMUL_HALF = 5.0
 # 연세로11길 house by house (reference/고증/4.10.10_연세로11길.md; 2026-11-29).  The 1997-07-28 scans (26/16 · 27/17 ·
 # 27/18 · 27/19 in six pairs): each roof's edges on its own plane (three frames within 0.45 m) and its height over the
 # lane's floor (19.7 m over the sea).  The wall towards the lane is the flat roof's edge: the foot is in shade in every

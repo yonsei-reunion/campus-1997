@@ -1199,6 +1199,7 @@ async function main() {
   // birthday scene, the keys and fingers held) and the walker stands idle at the gate as when the page came up
   const toTitle = () => {
     if (!started && !bird.active) return;
+    if (subway) leaveSubway(true);
     digicam.close();
     shootout?.stop();                        // (its onQuit goes on with the walk: stopped below)
     race?.stop();
@@ -1259,18 +1260,132 @@ async function main() {
     b.classList.toggle('on', (b.dataset.view === 'first') === player.fpv);
     b.addEventListener('click', (e) => { e.stopPropagation(); player.setFpv(b.dataset.view === 'first'); });
   });
+  // ---------------------------------------------------------------- 2호선 신촌역 안 (src/subway.js)
+  // At the open end of a stairwell at the junction (campus.json town.entrances) the prompt offers the way down; on the
+  // yes the station's code comes (a dynamic import: nothing of it before) and is built, the streets round the stairwell
+  // are drawn once into its sky, and the walker goes down the flights. Inside, frame() draws only the station and
+  // updates nothing of the campus or the streets (they stand as they were left)
+  const ENTS = (campus.town?.entrances ?? []).map((e) => {
+    const u = e[3] / 2 + 0.9;
+    return { e, x: e[0] + u * Math.cos(e[2]), y: e[1] + u * Math.sin(e[2]), z: e[6] };
+  });
+  const entranceNear = () => {
+    let best = null, bd = 2.2;
+    for (const m of ENTS) {
+      const d = Math.hypot(player.x - m.x, player.y - m.y);
+      if (d < bd && Math.abs(player.pos.y - m.z) < 1.5) { best = m; bd = d; }
+    }
+    return best;
+  };
+  let subway = null, subwayBusy = false, subwaySaved = null;
+  const fadeTo = (on, wait = false) => new Promise((r) => {
+    const f = $('#fade');
+    f.classList.toggle('wait', wait);
+    f.style.opacity = on ? 1 : 0;
+    setTimeout(r, 430);
+  });
+  const askSubway = (m) => {
+    if (subwayBusy) return;
+    player.enabled = false;
+    player.keys.clear();
+    touch.reset();
+    ui.setPrompt(null);
+    $('#subway-ask').hidden = false;
+    $('#subway-yes').focus();
+    const done = (yes) => {
+      $('#subway-ask').hidden = true;
+      $('#subway-yes').onclick = $('#subway-no').onclick = null;
+      if (yes) enterSubway(m); else player.enabled = true;
+    };
+    $('#subway-yes').onclick = (e) => { e.stopPropagation(); done(true); };
+    $('#subway-no').onclick = (e) => { e.stopPropagation(); done(false); };
+  };
+  const enterSubway = async (m) => {
+    subwayBusy = true;
+    player.enabled = false;
+    player.speed = 0;
+    const fading = fadeTo(true, true);
+    let s;
+    try {
+      const { Subway } = await import('./subway.js');
+      await fading;
+      s = new Subway(m.e, { renderer, camera, player, mobile: MOBILE, cast, audio: sound });
+      s.backdrop(scene);
+      await s.populate();
+    } catch (err) {
+      console.error(err);
+      ui.toast('역 안을 열지 못했어요', 2500);
+      await fadeTo(false);
+      player.enabled = true;
+      subwayBusy = false;
+      return;
+    }
+    // the walker into the station's world: its walls, its walked faces, no lawn lift or walls of the halls
+    subwaySaved = { col: player.col, walk: player.walk, hf: player.hf, walls: player.walls, lift: player.lift, deckWalk: player.deckWalk,
+      movers: player.movers, fpv: player.fpv, gain: sound.master?.gain.value };
+    Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => m.z }, walls: [], lift: null, deckWalk: null, movers: [] });
+    s.scene.add(player.actor.holder);
+    post.ao.scene = post.render.scene = s.scene;
+    if (post.taa) post.taa.reset = true;
+    if (post.eye) post.eye.reset = true;
+    const top = s.topSpot();
+    player.teleport(top.x, top.y, s.yawAlong(-1));
+    player.setFpv(true);                    // (the way down seen from the eyes; V gives the view behind again)
+    for (const id of ['#minimap', '#blabels']) $(id).style.visibility = 'hidden';
+    ui.setPlace('신촌역 (2호선)');
+    ui.setPrompt(null);
+    if (sound.master && sound.ctx) sound.master.gain.setTargetAtTime(subwaySaved.gain * 0.25, sound.ctx.currentTime, 1.5);   // (the street heard from below)
+    s.onLeave = () => leaveSubway();
+    subway = s;
+    s.active = true;
+    await new Promise((r) => requestAnimationFrame(r));
+    await fadeTo(false);
+    // down the flights by itself, slowly as on stairs; then the keys again
+    s.goals = [s.goalAt(s.spots.landing, 0), s.goalAt(s.spots.foot, 0)];
+    player.goal = s.goals.shift();
+    player.cam.lift = 0.32;                 // (eyes on the steps going down)
+    subwayBusy = false;
+  };
+  const leaveSubway = async (now = false) => {
+    const s = subway;
+    if (!s || (subwayBusy && !now)) return;
+    subwayBusy = true;
+    player.enabled = false;
+    player.goal = null;
+    if (!now) await fadeTo(true);
+    s.active = false;
+    subway = null;
+    const sv = subwaySaved;
+    Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers });
+    scene.add(player.actor.holder);
+    post.ao.scene = post.render.scene = scene;
+    if (post.taa) post.taa.reset = true;
+    if (post.eye) post.eye.reset = true;
+    if (sound.master && sound.ctx) sound.master.gain.setTargetAtTime(sv.gain, sound.ctx.currentTime, 0.5);
+    for (const id of ['#minimap', '#blabels']) $(id).style.visibility = '';
+    const p = s.streetSpot();
+    player.teleport(p.x, p.y, s.yawAlong(1));
+    player.setFpv(sv.fpv);
+    s.dispose();
+    if (!now) await fadeTo(false);
+    player.enabled = started && !paused;
+    subwayBusy = false;
+  };
   const openNearby = () => {
+    if (subway || subwayBusy) return;
     if (ui.memoryOpen) { ui.closeMemory(); return; }
     if (inGame()) return;     // (the game: the key is the shot, shotDown)
     if (ball && !bird.active && ball.action()) { ui.setPrompt(ball.prompt()); return; }
     if (birthday && !bird.active && birthday.action()) { ui.setPrompt(null); return; }
     const m = !bird.active && memos.nearest(player.x, player.y, player.pos.y);      // (a note within reach first)
     if (m) { memos.read(m); return; }
+    const en = !bird.active && entranceNear();
+    if (en) { askSubway(en); return; }
     const l = ui.nearestLandmark(player.x, player.y);
     if (l) { player.enabled = false; ui.openMemory(l); }
   };
   const toggleMap = () => {
-    if (!started || inGame()) return;
+    if (!started || inGame() || subway || subwayBusy) return;
     if (ui.mapOpen) { ui.toggleMap(false); return; }
     player.enabled = false;
     ui.toggleMap(true, player.x, player.y);
@@ -1635,7 +1750,7 @@ async function main() {
     },
   });
   const enterBird = () => {
-    if (bird.active || inGame()) return;
+    if (bird.active || inGame() || subway || subwayBusy) return;
     if (ui.memoryOpen) ui.closeMemory();
     if (ui.mapOpen) ui.toggleMap(false);
     paused = false;
@@ -1680,7 +1795,7 @@ async function main() {
   // ---------------------------------------------------------------- 캠퍼스 쪽지 (src/memos.js)
   // N or the HUD's 「쪽지」: a note where the walker stands; E (or a tap on it) reads one; the title and settings cards'
   // 「캠퍼스 쪽지」: the list, and from it a note's place. Its cards stop the walker; the settings card stays under them
-  const memoFree = () => started && !paused && !bird.active && !inGame() && !gameBusy() && !ui.memoryOpen && !ui.mapOpen;
+  const memoFree = () => started && !paused && !bird.active && !inGame() && !gameBusy() && !ui.memoryOpen && !ui.mapOpen && !subway && !subwayBusy;
   memos.attach({
     scene, camera, player, canvas, walls: player.walls, patch: globalPatch,
     boards: siteBoards(campus.town?.sites),          // (챔프2 오락실's board for notes: a note there is pinned on it)
@@ -1835,6 +1950,19 @@ async function main() {
     if (!recording && (innerWidth !== viewW || innerHeight !== viewH)) { viewW = innerWidth; viewH = innerHeight; dispatchEvent(new Event('resize')); }
     const dt = fixedDt || Math.min(0.05, clock.getDelta());
     tAcc += dt;
+    // inside 신촌역 (subway.js): the walker, the trains and the station's scene, nothing of the campus or the streets
+    if (subway?.active) {
+      if (started) {
+        player.update(dt);
+        if (player.goal?.there) {
+          player.goal = subway.goals.shift() ?? null;
+          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; }
+        }
+        subway.update(dt, player);
+      }
+      if (!dryRun) post.draw(tAcc);
+      return;
+    }
     if (started) {
       crowd.movers(player.x, player.y, player.movers);
       traffic.movers(player.x, player.y, player.movers);
@@ -1912,7 +2040,9 @@ async function main() {
         const game = inGame(), busy = game || !!ball?.pick;      // (picking up the ball: no other prompt meanwhile)
         const bp = game && !shootout?.on ? null : busy ? ball.prompt() : ball?.prompt() || birthday?.prompt();
         const m = !game && !busy && !memos.open && memos.nearest(player.x, player.y, player.pos.y);
-        ui.setPrompt(bp ? bp : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : l && !busy && !ui.memoryOpen ? `${l.name} · ${MOBILE ? '눌러서 ' : ''}추억 보기` : null);
+        const en = !game && !busy && !m && !subwayBusy && entranceNear();
+        ui.setPrompt(bp ? bp : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : en ? `신촌역 · ${MOBILE ? '눌러서 ' : ''}들어가기`
+          : l && !busy && !ui.memoryOpen ? `${l.name} · ${MOBILE ? '눌러서 ' : ''}추억 보기` : null);
       }
       if (MOBILE) ui.clearWalker(player.screenBox(camera));     // the prompt button off the walker (phones)
     }
@@ -2006,7 +2136,7 @@ async function main() {
       renderer.setAnimationLoop(frame);
     },
   };
-  window.__y97 = { scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
+  window.__y97 = { get subway() { return subway; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)

@@ -454,11 +454,9 @@ def layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2):
     walks = ext_walk_poly(EXT_S0 + 4.0, EXT_S1, 1).union(ext_walk_poly(EXT_S0 + 30.0, EXT_S1, -1)).difference(road_poly)
     extra['paints']['asphalt'].append(road_poly)
     extra['paints']['pavers'].append(walks)
-    # the walker's barrier along the north kerb (the carriageway's side), the limit with it
-    bl = [ext_xy(s, o - 0.9) for s, o in zip(ss, kn)]
+    # the north kerb's line goes on as the limit (no barrier along it since 2026-12-05: the carriageway and the south
+    # walk are walk_open, walled round by tools/sinchon_rotary.py as west of x 340)
     bh = [ext_xy(s, o - 0.1) for s, o in zip(ss, kn)]
-    for k in range(0, len(ss) - 2, 2):
-        extra['colliders'].append(R2([bl[k], bl[k + 2], bh[k + 2], bh[k]]))
     x_last = max(q[0] for q in town['limit'])
     town['limit'] += R2([q for q in bh[::3] if q[0] > x_last + 1.0])
     extra['paths'].append(dict(kind='primary', w=24.0, pts=[[round(float(v), 1) for v in ext_xy(s, 0.0)] for s in ss[::6]]))

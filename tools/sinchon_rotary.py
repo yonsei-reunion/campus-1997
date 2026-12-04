@@ -32,6 +32,7 @@ from shapely.ops import unary_union
 import shapely
 from PIL import Image, ImageDraw
 import gate_town as gt
+import ssr97
 import yro97
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -1735,11 +1736,25 @@ def layout(geo, town, extras, ground, taken_z):
     l13_open = unary_union([Polygon(p_) for p_ in yro97.LANE13['open']])
     W_parts.append(l13_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
                                                     if b[6] > 0 and _box(b).intersects(l13_open.buffer(0.4))])))
+    # 명물길 (yro97.MYEONGMUL_LINES; 2026-12-05, user's request): from 연세로's east walk in along the street, every house
+    # standing in it cut out
+    mm_open = unary_union([LineString(l_).buffer(yro97.MYEONGMUL_HALF, cap_style='flat') for l_ in yro97.MYEONGMUL_LINES])
+    W_parts.append(mm_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
+                                                   if b[6] > 0 and _box(b).intersects(mm_open.buffer(0.4))])))
+    # 성산로 on past the game's end (ssr97.layout ext_poly, x 330 .. 621; 2026-12-05, user's request): its carriageway and
+    # both walks, open along the north kerb (the campus's side) as west of x 340, walled at its east end and along the
+    # south walk's back (the footbridges' flights stay walls)
+    W_parts.append(extras['ext_poly'])
     Wk = unary_union(W_parts).buffer(0.05).buffer(-0.05)
     walk_open, walk_holes, barrier = [], [], []
     kn_ = extras['kerb_n'][np.argsort(extras['kerb_n'][:, 0])]
     # (no wall on 성산로's north kerb or north of it: the campus's side)
-    campus_side = lambda q_: -480.5 < q_[0] < 340.5 and q_[1] > float(np.interp(q_[0], kn_[:, 0], kn_[:, 1])) - 0.4
+    ext_kn = lambda s_: float(np.interp(s_, *zip(*ssr97.KERB_N)))
+    def campus_side(q_):
+        if -480.5 < q_[0] < 340.5 and q_[1] > float(np.interp(q_[0], kn_[:, 0], kn_[:, 1])) - 0.4:
+            return True
+        s_, o_ = ssr97.ext_so(*q_)                    # (past the game's end: north of 1997's north kerb, the campus's side)
+        return q_[0] >= 330.0 and ssr97.EXT_S0 - 1.0 < s_ < ssr97.EXT_S1 - 0.5 and o_ > ext_kn(s_) - 0.4
     for pg in (Wk.geoms if hasattr(Wk, 'geoms') else [Wk]):
         if pg.geom_type != 'Polygon' or pg.area < 4.0:
             continue
