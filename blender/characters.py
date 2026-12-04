@@ -254,7 +254,7 @@ PEOPLE = {
                                   lip_ink=1.3, bow=1.35, lip_tint=(.84, .34, .42), lash=1.15, aegyo=1.0, flush=2.0, brow=1.25, arch=.4, brow_len=.88, brow_taper=1.5,
                                   nose=.76, nose_curve=.85, tip_up=1.45, tip_round=1.25, bridge=.17, nose_w=1.02, nose_up=.002)),
     # 서연 (the film 건축학개론, 2012: a first-year of the college of music in 1996): a round, full face (its outline
-    # from the cheekbones down to a small round chin one curve: `oval`), large eyes with double lids and large irises,
+    # from the cheekbones down to a small round chin one curve: `oval`), eyes with double lids of a face's own size (the stills'),
     # soft brown brows (fullest over the inner half, a low arch, a short tail), a small nose, a ready smile; long
     # straight dark brown hair parted on her right, the fringe swept across to the left brow's tail, a yellow
     # hairband (the film's stills: reference/고증 4.9.16; the poster: 4.9.12)
@@ -279,7 +279,7 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')]},
                          hairband=dict(y=.012, back=.038, to=104, w=.013, t=.003),
                          skirt='denim', shoulders=dict(square=1.1), neck=.6,
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.97, iris=1.15, lash=1.25, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7, oval=dict(n=2.4, m=2.0), underjaw=1.0, taper=.5, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.0, eye_open=.97, iris=1.10, lash=1.25, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7, oval=dict(n=2.4, m=2.0), underjaw=1.0, taper=.5, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.35,
                                    arch=1.0, brow_peak=.45, brow_tilt=.02, brow_len=.93, brow_gap=.002, brow_taper=1.4, brow_soft=2.0, brow_up=-.0034, brow_ink=.95,
                                    smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.19, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
