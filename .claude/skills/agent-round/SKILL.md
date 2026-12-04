@@ -65,7 +65,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
   git -C $S/integ grep -nIE '^(<{7}|>{7}|\|{7})( |$)'       # 충돌 표시가 커밋되지 않았는지(아무것도 안 나와야 함)
   python3 .claude/skills/shared-commit/check_msg.py -C $S/integ origin/main..HEAD
   ```
-  - 충돌은 거의 언제나 같은 표의 줄(「남은 한계」 표, `reference/고증.md` 목록, `reference/출처.txt`)이다: 양쪽 줄을 다 살린다. 푼 파일은 **이름으로** `git add` 하고, 표시가 0 개인지 따로 확인한 뒤 `cherry-pick --continue`. 풀이 스크립트가 실패했는데 `&&` 뒤가 이어져 표시가 커밋된 적이 있다.
+  - 충돌은 거의 언제나 같은 표의 줄(「남은 한계」 표, `reference/고증.md` 목차 표, `reference/출처.txt`)이다: 양쪽 줄을 다 살린다. `reference/고증/남은_한계.md` 는 풀지 말고 `python tools/gojeung_index.py` 로 다시 쓴다. 푼 파일은 **이름으로** `git add` 하고, 표시가 0 개인지 따로 확인한 뒤 `cherry-pick --continue`. 풀이 스크립트가 실패했는데 `&&` 뒤가 이어져 표시가 커밋된 적이 있다.
   - 두 에이전트가 키를 더한 json(`tools/cars97_new.json`)은 `git show :1:<파일>` · `:2:` · `:3:` 을 읽어 키로 합친다.
   - 얹은 뒤 본다: 같은 이름의 `def` / `function` 이 둘 생기지 않았는지, 새 건물 id(99xxxx)가 겹치지 않는지, 한 에이전트가 만든 새 생성 에셋(새 GLB · 텍스처)이 다른 worktree 에 없어 로딩이 깨지지 않는지(`$S/shared/` 에 두고 모두에게 알림).
 - **얹을 때마다 알린다.** 같은 파일을 만지는 도는 에이전트에게 `SendMessage`: 「마지막 커밋 전에 `git rebase integ-<이름>`, 충돌은 스스로」. 그러면 뒤의 것들이 대부분 fast-forward 다.
