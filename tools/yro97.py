@@ -604,6 +604,25 @@ CELL.update({'김안과의원': 59, 'M 비디오 감상실': 60, 'CYBER': 63})
 # not read off a photo of the shop
 SIGNS_AT.update({64: ('요시노야', (238, 120, 20), (60, 30, 16))})
 CELL.update({'요시노야': 64})
+# boards on a house's side-street face (SIDE_BOARDS), read in the 1996 photos (2026-12-04).  Their cells are drawn at
+# the board's own proportions and squeezed into the 4 : 1 cell (tools/make_textures.py yro97_signs SIDE_CELLS)
+# - 로타리기원: the navy board with white letters on the south face of the white five of INDIS, in the band over the
+#   fourth floor's windows (「바둑」 on their glass) and under the fifth's, from 0.15 m to 4.0 m in from the street end,
+#   0.55 m high (서울연구원 51992, 1996.5, and 52006, 1996.8: the same board in both)
+# - 노래연습장: the navy box sign with a pale gabled rim over the ground floor of the red brick house north of
+#   연세로2길, on its south face from 2.1 m to 7.2 m in from the street end, 2.05 - 3.3 m over the walk under its peak
+#   (51992 at 1600 px, its camera in reference/고증/4.10.8.1 「홍익문고 북쪽 집」)
+# - 모심만화: under 로타리기원 on the white five, in the band over the third floor's windows (「모심 만화 소설」 on their
+#   glass), a pale board with 「모심」 in navy and 「만화」 in red, as wide, 0.6 m high (51992 · 52006)
+# (the atlas is full with these: cells 0 - 67)
+SIGNS_AT.update({65: ('로타리기원', (26, 40, 100), (250, 250, 248)), 66: ('노래연습장', (28, 40, 104), (250, 250, 248)),
+                 67: ('모심만화', (234, 234, 230), (28, 44, 120))})
+CELL.update({'로타리기원': 65, '노래연습장': 66, '모심만화': 67})
+# ((x, y) a point in the house, the cell's name, the slab it stands by (blender/yrofront.py levels), m from it to the
+# board's middle, height, width, m in from the street end to its middle): on the house's south face, standing off it
+SIDE_BOARDS = [((-112.0, -880.0), '로타리기원', 4, -0.15, 0.55, 3.85, 2.08),
+               ((-112.0, -880.0), '모심만화', 3, -0.15, 0.6, 3.9, 2.15),
+               ((-81.0, -880.0), '노래연습장', 1, -1.0, 1.2, 5.1, 4.65)]
 # a second 기원, upstairs in 쟈뎅's house (MBC 1997-09-02; the maps' 기원 is 오늘의 책's house's): the same board, no
 # upright sign of its own (VS_NONE)
 CELL['기원 '] = CELL['기원']
@@ -671,10 +690,10 @@ VSIGNS = [
     ('당구장', (30, 100, 60), (255, 255, 230), '상아탑'), ('가든당구장', (30, 100, 60), (255, 255, 230), None),
     ('연세만화랑', (255, 236, 120), (30, 60, 150), None), ('독수리만화방', (250, 226, 90), (40, 40, 110), None),
     # (28 · 29 · 31 were the 「any」 signs 당구장 · 다방 · 노래방: gone 2026-11-29.  In their cells:)
-    # 51979 (1600 px): a white board with red letters under the green 하이크라스 on the west, 「노래…」 and three more
-    # letters behind the leaves (52106 has 「노래연습장」 on a roof further back); 52106: the black 「SALON 도연」 under
-    # 이발관 on the east
-    ('노래연습장', (246, 244, 238), (206, 40, 30), None), ('도연', (24, 24, 26), (244, 244, 240), 'SALON'),
+    # 52006 · 51992 (1600 px): the red upright 「로타리기원」 with a white rim at the south end of the white five's front
+    # (VS_OWN); 52106: the black 「SALON 도연」 under 이발관 on the east.  (Cell 28 was 51979's 「노래…」 under the green
+    # 하이크라스 till 2026-12-04, hung here by the photo's order: that sign is on a house near y -675, see VS_RUN)
+    ('로타리기원', (176, 34, 42), (255, 255, 255), None), ('도연', (24, 24, 26), (244, 244, 240), 'SALON'),
     ('기원', (250, 250, 244), (20, 20, 20), None), ('독수리당구장', (30, 90, 50), (255, 255, 236), None),
     # the seven storeys (52106, 1600 px)
     ('동양생명', (206, 34, 40), (255, 255, 255), None), ('개런티', (246, 246, 240), (30, 40, 110), 'NIGHT CLUB'),
@@ -711,9 +730,15 @@ VS_PIN = []
 # (2026-11-29: the house's north end is y -777, the scans' roof; the boards moved with the corner)
 VS_OWN = [(-1, -777.0, -816.5, [(-777.9, 0.64, 0.99, 10), (-777.9, 0.31, 0.58, 33),
                                 (-785.0, 0.68, 0.86, 11), (-785.0, 0.49, 0.66, 32), (-785.0, 0.31, 0.46, 12)])]
-# (west: 노래연습장 last, the sign nearest the seven storeys' 하이크라스 in 51979; east: 도연 under 이발관, 52106)
+# The white five of INDIS (2026-12-04, 52006 · 51992): the red 「로타리기원」 0.3 m in from its south corner, from the
+# fourth floor's sill to just over the board on the south face (2.4 m), standing out 0.85 m.  Its range takes only the
+# drawn sign at the house's south end (the one at its north end keeps 51979's run)
+VS_OWN.append((-1, -879.0, -883.5, [(-882.5, 0.723, 0.897, 28)]))
+# (east: 도연 under 이발관, 52106.  West: 51979 sees no house south of about y -660 on that side (its camera, 고증 4.10.2:
+# the left edge of the frame meets the west front near y -680), so its west signs are near there and north of it,
+# not where the run puts them; 「노래…」 under the green 하이크라스 is not hung: reference/고증/4.10.2 「세로 간판」)
 # (east: 여인숙 · 스크린 비디오 감상실 north of M 비디오's house, on the free signs from y -656 south; the rest south of 명물길)
-VS_RUN = {-1: [(-700.0, [0, 1, 2, 3, 4, 5, 36, 6, 7, 8, 9, 28])], 1: [(-656.0, [13, 14]), (-740.0, [16, 17, 18, 29, 19])]}
+VS_RUN = {-1: [(-700.0, [0, 1, 2, 3, 4, 5, 36, 6, 7, 8, 9])], 1: [(-656.0, [13, 14]), (-740.0, [16, 17, 18, 29, 19])]}
 
 
 def _vs_shops():

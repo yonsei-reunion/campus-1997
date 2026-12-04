@@ -907,6 +907,41 @@ def yro97_signs():
                 break
             size -= 4
         d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm')
+    # the side-street boards (yro97.SIDE_BOARDS; 51992 · 52006): drawn at the board's own width : height on a canvas of
+    # 2048 across and squeezed into the 4 : 1 cell, so that the letters stand right on the board.  로타리기원: white
+    # letters spaced along a navy strip in a thin pale frame; 노래연습장: a navy face whose pale pink rim rises to a peak
+    # over its middle (the box sign's gabled top, drawn on the board: the board itself is cut square, the two corners
+    # over the slopes in the red brick wall's mean colour, red_bricks_02 x yro_brick_red's tint); 모심만화: 「만화」 in red
+    for name, gable in (('로타리기원', False), ('노래연습장', True), ('모심만화', False)):
+        k = yro97.CELL[name]
+        txt, bg, fg = yro97.SIGNS_AT[k]
+        bw, bh = next((w_, h_) for _, n_, _, _, h_, w_, _ in yro97.SIDE_BOARDS if n_ == name)
+        CW_, CH_ = 2048, round(2048 * bh / bw)
+        cell = Image.new('RGB', (CW_, CH_), bg)
+        dc = ImageDraw.Draw(cell)
+        if gable:
+            rim, e = (236, 212, 214), round(CH_ * 0.07)
+            ya = round(CH_ * 0.38)                                    # (where the rim's slopes meet the sides)
+            dc.polygon([(0, 0), (CW_, 0), (CW_, ya - e), (CW_ // 2, 0), (0, ya - e)], fill=(128, 82, 68))
+            dc.polygon([(0, ya - e), (CW_ // 2, 0), (CW_, ya - e), (CW_, ya + e), (CW_ // 2, 2 * e), (0, ya + e)], fill=rim)
+            dc.line([(0, ya + e), (CW_ // 2, 2 * e), (CW_, ya + e)], fill=(200, 60, 70), width=max(4, e // 3))
+            for r_ in ([0, ya, e, CH_], [CW_ - e, ya, CW_, CH_], [0, CH_ - e, CW_, CH_]):
+                dc.rectangle(r_, fill=rim)
+            ty, room = (ya + CH_ - e) / 2 + e * 0.6, CH_ - ya - 2.4 * e
+        else:
+            e = max(6, round(CH_ * 0.06))
+            dc.rectangle([e, e, CW_ - 1 - e, CH_ - 1 - e], outline=(176, 184, 196), width=e)
+            ty, room = CH_ / 2, CH_ - 6 * e
+        size = int(room)
+        while size > 20 and dc.textlength(txt, font=fnt(size)) > CW_ * 0.82:
+            size -= 4
+        f = fnt(size)
+        gap = (CW_ * 0.84 - sum(dc.textlength(ch, font=f) for ch in txt)) / max(1, len(txt) - 1)
+        xx = CW_ * 0.08
+        for i_, ch in enumerate(txt):                                   # (the letters spaced across the board)
+            dc.text((xx, ty), ch, font=f, fill=(196, 36, 40) if name == '모심만화' and i_ >= 2 else fg, anchor='lm')
+            xx += dc.textlength(ch, font=f) + gap
+        img.paste(cell.resize((512, 128), Image.LANCZOS), ((k % yro97.COLS) * 512, (k // yro97.COLS) * 128))
     # 옛 독수리다방's own cells (yro97.DOK_CELLS; the 2019 anthology's photo, 26쪽; blender/town.py _dok97): the white
     # letters on the slates of its mansard, and the coloured glass of its wide windows (four panes, a blue and a red
     # roundel by turns; the face it is laid on is 3.2 x 1.4 m, so a round one is drawn 72 x 42)
@@ -2497,6 +2532,7 @@ def font(path, size, idx=1):
             continue
     return ImageFont.load_default()
 
+# (cells 0 독수리다방 and 11 노래방 are drawn but no board shows them since 2026-12-04: blender/generic.py SHOP_SIGNS_OFF)
 SIGNS = [('독수리다방', (180, 30, 30), (255, 240, 200)), ('연세문구', (20, 60, 150), (255, 255, 255)),
          ('서점', (30, 110, 60), (255, 255, 230)), ('만화방', (250, 200, 30), (40, 30, 20)),
          ('복사·제본', (255, 255, 255), (30, 60, 160)), ('호프 · 생맥주', (120, 30, 20), (255, 220, 120)),

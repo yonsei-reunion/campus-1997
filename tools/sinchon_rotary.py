@@ -2532,6 +2532,26 @@ def yro_rows(geo, blocks, ground):
                 q = np.array([cx, cy]) - u * (L / 2 + 0.1)
                 boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(base + 0.3 + lev[k] + dz, 2), round(fa, 4),
                                round(4.0 * h, 2), h, yro97.CELL[name]])
+    # boards on a house's south face over a side street (yro97.SIDE_BOARDS, the 1996 photos): any standing house of the
+    # rows or the corners' (YRO_FIXED) with a front of its own (its levels)
+    for (px, py), name, k, dz, h, w, mid in yro97.SIDE_BOARDS:
+        for b in blocks:
+            if b[6] <= 0 or len(b) < 12:
+                continue
+            cx, cy, L, W, ang, base = b[:6]
+            u = np.array([math.cos(ang), math.sin(ang)])          # (L: away from the street)
+            t = np.array([-u[1], u[0]])
+            d_ = np.array([px - cx, py - cy])
+            lev = yro97.front_levels(b)
+            if abs(d_ @ u) > L / 2 or abs(d_ @ t) > W / 2 or lev is None:
+                continue
+            ns = t if t[1] < 0 else -t                             # (the south face's outward way)
+            q = np.array([cx, cy]) - u * (L / 2 - mid) + ns * (W / 2 + 0.14)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(base + 0.3 + lev[k] + dz, 2),
+                           round(math.atan2(ns[1], ns[0]), 4), w, h, yro97.CELL[name]])
+            break
+        else:
+            raise SystemExit('yro97.SIDE_BOARDS: no house at %r' % ((px, py),))
     return fronts, n_gone, boards
 
 

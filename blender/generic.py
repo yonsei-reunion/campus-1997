@@ -22,6 +22,9 @@ STYLE = {
     'city':   dict(wall='brick_red', alt='plaster_cream', glass='glass', frame='frame_silver', bay=3.0, ww=0.5, sill=0.95, head=0.6, band=False, depth=0.15, mull=1),
 }
 FH = {'modern': 3.8, 'white': 3.6, 'stone': 4.2, 'house': 3.4, 'gym': 6.5, 'city': 3.0, 'brick': 3.6, 'tile': 3.4, 'stone_pale': 4.0}
+# sign_shops' cells a town house's board no longer shows (its draw is still taken): 0 독수리다방 (its own house stands
+# on 연세로: tools/yro97.py DOK97) and 11 노래방, words with nothing to place them on these houses (2026-12-04)
+SHOP_SIGNS_OFF = {0, 11}
 
 
 def wall_edge(mb, a, b, z0, z1, nfloors, fh, st, rnd, skip_windows=False, ground_floor_shop=False, door=None,
@@ -1091,7 +1094,7 @@ def build_generic(b, rnd):
                 k = rnd.randrange(16)
                 u0, v0 = (k % 2) / 2, 1 - (k // 2 + 1) / 8
                 sw = min(Lb - 0.6, 4.4)
-                if sw > 1.5:
+                if sw > 1.5 and k not in SHOP_SIGNS_OFF:
                     mid = (a + bb) / 2
                     p0 = mid - t * sw / 2 + nn * 0.12
                     p1 = mid + t * sw / 2 + nn * 0.12
