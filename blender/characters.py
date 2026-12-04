@@ -277,7 +277,7 @@ PEOPLE = {
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')],
                                 'head': [dict(of=('Hair',), to='Band', y=(-.090, -.062), z=(1.690, None))]},
                          skirt='denim', shoulders=dict(square=1.1),
-                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
+                         face=dict(cheer=.60, eye_smile=1.0, lid='double', slant=.03, eye=1.08, eye_open=.90, lash=1.25, jaw=.92, cheek=.99, chin=1.14, chin_out=.7, chin_round=1.0, taper=.6, gonial=0.0, chin_wide=0.0, malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0, brow=1.3,
                                    arch=.25, brow_len=1.0, brow_soft=2.0, brow_up=-.0018, smile=.0026, mouth=1.32, mouth_line=1.3, lip=2.3,
                                    lip_up=.92, lip_ink=1.35, nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.23, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
                                    crease=.62, aegyo=1.0, bow=1.35, flush=3.0, lip_tint=(.80, .34, .38), iris_tone=.7)),
@@ -2278,6 +2278,17 @@ CHEEK = {'umc': dict(out=0.0042, at=0.020, up=0.014, down=0.024, a=(26, 46, 60, 
 JAWLINE = {'umc': None,
            'women': dict(over=0.024, under=0.028, back=0.028, ease=0.011, cut=0.0085, turns=12, lam=0.55, mu=-0.58,
                          ball=(0.0115, 0.001, 0.0, 0.032, 0.0, 0.005), throat=(0.015, 0.028, 0.010, 0.052, 0.006), settle=5)}
+# The chin seen from the front (reference/고증 4.9.12): the pack's chin, rounded from the side by head_chin, has a
+# nearly level foot seen from the front: from the chin's lowest point the jaw's lower outline runs out almost flat to
+# where it meets the neck, so the lower face reads as a box with round corners.  A face seen from the front draws
+# one U from the mouth's corners down to the chin: the outline's half width at a height d over the chin's foot is
+# about W sqrt(d / D) (W at the mouth's line, D from there down to the foot; the film's poster), that is, at a
+# distance x from the middle the lower outline stands D (x / W)^2 over the foot.  head_chin_round finds the lower
+# outline seen from the front (rays from the front every `step` across: the lowest point before they pass the
+# jaw and meet the neck, `jump` further back) and lifts it toward that U (the lift eased `ease` times across) by a
+# person's own `chin_round` (0 .. 1: of the way), the skin over it less and less up to the mouth's line; nothing more than `back` (m) behind the front at
+# that place (the neck under the jaw, which the body's neck meets).
+CHIN_ROUND = dict(step=0.001, jump=0.008, back=(0.012, 0.028), ease=4)
 NOSE_RADIX = 0.4
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
@@ -2966,6 +2977,7 @@ def head_chin(ob, L, face, rig):
     bm.to_mesh(ob.data)
     bm.free()
     ob['chin_front'] = (yp, zp)                               # (for head_throat)
+    ob['chin_band'] = (zc, eye_line(L, face) + FACE[rig]['mouth_dz'])     # (for head_chin_round: the chin's foot, the mouth's line)
 
 
 def head_throat(ob, rig):
@@ -3028,6 +3040,68 @@ def head_throat(ob, rig):
         v.co = inv @ P[v]
     bm.to_mesh(ob.data)
     bm.free()
+
+
+def head_chin_round(ob, face):
+    """The jaw's lower outline seen from the front lifted toward one U from the mouth down to the chin (see
+    CHIN_ROUND).  The skin only (the hair beside the jaw stays where it hangs)."""
+    k = face.get('chin_round', 0.0)
+    if not k or 'chin_band' not in ob:
+        return
+    from mathutils.bvhtree import BVHTree
+    R = CHIN_ROUND
+    zc, zm = ob['chin_band']
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    me = ob.data
+    skin = {i for i, m in enumerate(me.materials) if m and m.name.startswith('Skin')}
+    polys = [p for p in me.polygons if p.material_index in skin]
+    vs = sorted({i for p in polys for i in p.vertices})
+    P = {i: mw @ me.vertices[i].co for i in vs}
+    at = {i: n for n, i in enumerate(vs)}
+    tree = BVHTree.FromPolygons([P[i] for i in vs], [[at[i] for i in p.vertices] for p in polys])
+
+    def front(x, z):                                           # (the skin's front at x, z: its y, or None)
+        hit = tree.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)))[0]
+        return hit.y if hit is not None else None
+
+    def low(x):                                                # (the lower outline at x: its height and its front)
+        z, last = zm, front(x, zm)
+        while last is not None and z > zc - 0.03:
+            y = front(x, z - R['step'])
+            if y is None or y > last + R['jump']:
+                return z, last
+            z, last = z - R['step'], y
+        return z, last
+    W = 0.0
+    while front(W + R['step'], zm) is not None and W < 0.09 and abs(front(W + R['step'], zm) - front(W, zm)) < R['jump']:
+        W += R['step']
+    xs = [R['step'] * n for n in range(int(W / R['step']))]
+    outline = [low(x) for x in xs]
+    lift = [max(0.0, zc + (zm - zc) * (x / W) ** 2 - z) for x, (z, _) in zip(xs, outline)]
+    for _ in range(R['ease']):
+        lift = [lift[0]] + [(lift[n - 1] + 2 * lift[n] + lift[n + 1]) / 4 for n in range(1, len(lift) - 1)] + [lift[-1]]
+
+    lows, fronts = [z for z, _ in outline], [y for _, y in outline]
+
+    def by_x(ax, seq):
+        u = min(ax / R['step'], len(seq) - 1.001)
+        n = int(u)
+        return seq[n] + (seq[n + 1] - seq[n]) * (u - n)
+    for i, p in P.items():
+        ax = abs(p.x)
+        if ax >= xs[-1] or p.z >= zm:
+            continue
+        dz = by_x(ax, lift)
+        if dz <= 0.0:
+            continue
+        z0, y0 = by_x(ax, lows), by_x(ax, fronts)
+        # all of it at the outline and under it, none at the mouth's line; none behind the front there (the neck)
+        w = 1.0 if p.z <= z0 else max(0.0, (zm - p.z) / max(zm - z0, 1e-4))
+        w *= 1 - _smooth(R['back'][0], R['back'][1], p.y - y0)
+        if w > 0.0:
+            p.z += k * dz * w
+            me.vertices[i].co = inv @ p
 
 
 def _inside(poly, x, z):
@@ -4432,6 +4506,7 @@ def build_person(pid, spec):
         shape_body(ob, arm, rig, spec.get('neck', 1.0))
         if part == 'head':
             head_throat(ob, rig)
+            head_chin_round(ob, spec.get('face', {}))
         loosen(ob, part, outfit, arm, spec.get('roomy'))
         if part == 'body' and rig == 'umc':
             lay_collar(ob, outfit, arm)
