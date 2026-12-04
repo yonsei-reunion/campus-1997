@@ -412,6 +412,8 @@ def heights(c):
         for l in T.get('sites', []):            # (연세로의 옛 독수리다방: tools/yro97.py DOK97)
             for k in ('base', 'top', 'foot'):
                 A(l, k, sum(p[0] for p in l['outline']) / len(l['outline']), sum(p[1] for p in l['outline']) / len(l['outline']))
+        for h in T.get('ssnorth97', {}).get('houses', []):     # (성산로 북쪽 집 줄의 바닥: tools/ssnorth97.py)
+            A(h['b'], 5, h['b'][0], h['b'][1])
         ra = T['rail']
         for s in ra['sections']:
             for k in (6, 7, 9, 10, 11):

@@ -49,7 +49,7 @@ LOSSLESS = ('sun_shadow.png', 'sun_ground.png')
 # the town's sign atlases and shop fronts (tools/make_textures.py): lettering, so lossless (lossy colour blurs the
 # strokes' edges and halves the colour's resolution), 2.73 → 1.70 MB of what comes after the start button
 SIGNS = ('lane97.png', 'lane13.png', 'sign_yonseiro.png', 'sign_yro97.png', 'sign_roof.png', 'sign_sinchon2.png',
-         'sign_rotary.png', 'sign_station.png', 'sign_mouth.png')
+         'sign_rotary.png', 'sign_station.png', 'sign_mouth.png', 'sign_ssnorth97.png')
 PBR = os.path.join(TEX, 'pbr/*/*.jpg')
 SRC = os.path.join(ROOT, 'assets_src/textures')
 STATUES = os.path.join(TEX, 'statues/*.jpg')

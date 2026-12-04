@@ -135,6 +135,12 @@ export class UI {
       trace(x, b.footprint, P);
       x.closePath(); x.fill(); x.stroke();
     }
+    for (const h of T?.ssnorth97?.houses || []) {             // (성산로 북쪽, 동문회관 동쪽의 집 줄: tools/ssnorth97.py)
+      const [cx, cy, L, Wd, a] = h.b, c = Math.cos(a), sn = Math.sin(a);
+      x.fillStyle = '#b9b2a6'; x.strokeStyle = '#857d70';
+      trace(x, [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]].map(([u, v]) => [cx + u * c - v * sn, cy + u * sn + v * c]), P);
+      x.closePath(); x.fill(); x.stroke();
+    }
     // amphitheater
     const A = this.c.amphitheater;
     const [ax, ay] = P(A.cx, A.cy);

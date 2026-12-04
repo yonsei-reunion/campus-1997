@@ -1052,6 +1052,7 @@
  "lane97_sign": {"_doc": "연세로11길의 가게 간판 (tools/yro97.py LANE_SIGNS, blender/town.py lane97): lane97.png 의 위 반, 2 x 8 칸", "image": "lane97.png", "rough": 0.5, "emissiveMap": true},
  "lane13": {"_doc": "연세로13길 오늘의 책의 열린 앞면 · 줄무늬 셔터 · 유리문 · 건물 이름 글자 (tools/make_textures.py lane13_tex, blender/lane13.py): lane13.png", "image": "lane13.png", "rough": 0.6},
  "lane13_sign": {"_doc": "오늘의 책의 파란 간판과 옆 기둥의 분홍 돌출 간판 (lane13.png)", "image": "lane13.png", "rough": 0.5, "emissiveMap": true},
+ "sign_ssnorth97": {"_doc": "성산로 북쪽, 동문회관 동쪽 집 줄의 간판: 石蘭 · 방비원 · 하늬솔빌딩의 층별 가게 (tools/ssnorth97.py SIGNS, tools/make_textures.py ssnorth97_signs, blender/ssnorth.py): 2 x 8 칸", "image": "sign_ssnorth97.png", "rough": 0.5, "emissiveMap": true},
  "paint_black": {"color": [0.03, 0.03, 0.03], "rough": 0.6},
  "notice_posters": {"image": "notice_posters.png", "rough": 0.85},
  "stone_white_old": {"_doc": "활천대's carved column gone grey with dark streaks, as in a snapshot of about late 1999 - the early 2000s (reference/활천대_단체사진_기둥.jpg)", "weather": 0.55, "streak": 0.45, "tex": "concrete_slab_wall", "tile": 2.2, "tint": [1.52, 1.5, 1.43], "sat": 0.25, "rough": 0.8},

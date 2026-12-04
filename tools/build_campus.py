@@ -66,6 +66,7 @@ import dongmungil97
 import jk97
 import kli97
 import alumni97
+import ssnorth97
 import datum
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -11505,6 +11506,9 @@ _ypaint(kli97.paved(), _ga)                   # (its south-east edge, the lane a
 _ypaint([DMG_NEW], _ga)                      # (연대동문길: the 1997 carriageway; dongmungil97)
 _ypaint(_alm_asph, _ga)                       # (동문회관 둘레: the 1997 drive, ramps, yards, roads and stalls; alumni97.paint)
 _ypaint(_alm_pav, _gp)
+_ssn_asph, _ssn_pav = ssnorth97.paint()      # (성산로 북쪽 집 줄: the two side streets, the forecourts and yards between the houses)
+_ypaint(_ssn_asph, _ga)
+_ypaint(_ssn_pav, _gp)
 _ypaint([DMG_WALK], _gp)                     # (... the walk behind its east row, s 77 - 104)
 _ypaint([KB97_FORE], _gd)                    # (광복관 앞마당: the gravel at the foot of the front flight)
 _ypaint(annex97.trail_polys(), _gd)          # (상대별관 북동쪽 세모 숲의 오솔길 두 갈래: bare earth; annex97)
@@ -14043,6 +14047,14 @@ print('상뜰 자연석 둑의 관목: %d' % len(SANG_BANK_SHRUBS))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
 # 기둥에 맴. 현수막 목록의 맨 끝에, 뽑기 없음
 out['banners'] += yongo97.banners(out['trees'], out['props'], ground_t)
+# 성산로 북쪽, 동문회관 동쪽에서 게임의 성산로 끝까지의 집 줄 (tools/ssnorth97.py, reference/고증/3.28): 1997년 스캔의
+# 집과 서울연구원 1996년 사진의 앞면 · 간판(blender/ssnorth.py 가 동네 GLB 에). 맨 끝에: 집 자리의 나무는 곁으로
+# (목록의 제자리), 관목 · 소품 · 세운 차는 뺌. 뽑기 없음
+out['town']['ssnorth97'], _ssn_walls = ssnorth97.layout(ground_t)
+out['colliders'] += _ssn_walls
+_ssn_n = ssnorth97.move_off(out['trees'], out['shrubs'], out['props'], out['cars'])
+print('성산로 북쪽 집 줄: houses %d, trees moved %d, shrubs out %d, props %d, cars %d, map points moved %d'
+      % (len(_ssn_walls), len(_ssn_n[0]), _ssn_n[1], _ssn_n[2], _ssn_n[3], ssnorth97.repath(out['paths'])), _ssn_n[0])
 datum.to_sea(out, DATUM)
 # what only Blender reads (meshes and decks it builds into the GLBs, the planting's ghosts, the datum): left out of the
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;

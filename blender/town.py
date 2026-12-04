@@ -11,6 +11,7 @@ import math, random
 from mathutils import Vector
 from common import MeshBuilder, CAMPUS, ground, ground_top
 import church
+import ssnorth
 import yrofront
 
 T = CAMPUS.get('town')
@@ -2269,7 +2270,8 @@ def island():
 def build():
     if not T:
         return []
-    return houses() + [landmarks(), lane97(), lane13(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0]]
+    # (성산로 북쪽, 동문회관 동쪽의 집 줄: blender/ssnorth.py, baked with 연세로's fronts)
+    return houses() + [landmarks(), lane97(), lane13(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)]
 
 
 # ----------------------------------------------------------------------------- the city bus

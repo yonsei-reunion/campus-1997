@@ -2516,6 +2516,71 @@ def church97_tex():
 
 church97_tex()
 
+
+# sign_ssnorth97.png (material sign_ssnorth97; tools/ssnorth97.py SIGNS, blender/ssnorth.py): the boards of the houses
+# on 성산로's north side east of 동문회관 (reference/고증/3.28), 2 x 8 cells of 512 x 128.  An upright board is drawn
+# 128 x 512 (the letters stacked) and turned a quarter anticlockwise into its cell, its top to the cell's left.
+def ssnorth97_signs():
+    if ONLY and 'ssnorth97' not in ONLY:
+        return
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ssnorth97
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+    fs = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc'
+
+    def fnt(path, size):
+        for i in (1, 0, 2, 3):
+            try:
+                return ImageFont.truetype(path, size, index=i)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    K = 2
+    img = Image.new('RGB', (1024, 1024), (200, 200, 200))
+    for i, (name, txt, kind, bg, fg, fr) in enumerate(ssnorth97.SIGNS):
+        han = any('一' <= ch <= '鿿' for ch in txt)
+        path = fs if han else fb
+        if kind == 'h':
+            W, H = 512 * K, 128 * K
+            c = Image.new('RGB', (W, H), bg)
+            d = ImageDraw.Draw(c)
+            if fr:
+                d.rectangle([7 * K, 7 * K, W - 8 * K, H - 8 * K], outline=fr, width=4 * K)
+            size = 100 * K
+            while True:
+                f = fnt(path, size)
+                w = d.textlength(txt, font=f)
+                if w < (430 if not han else 300) * K or size < 30 * K:
+                    break
+                size -= 4 * K
+            if han:                                       # (two characters spaced out, as on the photo's boards)
+                f = fnt(path, 92 * K)
+                for k, ch in enumerate(txt):
+                    d.text((W / 2 + (k - (len(txt) - 1) / 2) * 150 * K, H / 2), ch, font=f, fill=fg, anchor='mm')
+            else:
+                d.text((W / 2, H / 2), txt, font=f, fill=fg, anchor='mm')
+        else:
+            W, H = 128 * K, 512 * K
+            c = Image.new('RGB', (W, H), bg)
+            d = ImageDraw.Draw(c)
+            if fr:
+                d.rectangle([0, 0, 9 * K, H], fill=fr)
+                d.rectangle([W - 10 * K, 0, W, H], fill=fr)
+            n = len(txt)
+            step = min(100 * K, (H - 40 * K) / n)
+            f = fnt(path, int(min(92 * K, step * 0.9)))
+            for k, ch in enumerate(txt):
+                d.text((W / 2, H / 2 + (k - (n - 1) / 2) * step), ch, font=f, fill=fg, anchor='mm')
+            c = c.rotate(90, expand=True)
+        c = c.resize((512, 128), Image.LANCZOS)
+        img.paste(c, ((i % 2) * 512, (i // 2) * 128))
+    img.save(os.path.join(OUT, 'sign_ssnorth97.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'sign_ssnorth97.png'))       # (lossless: tools/webp_textures.py SIGNS)
+    print('sign_ssnorth97')
+
+
+ssnorth97_signs()
+
 if ONLY:
     raise SystemExit(0)
 

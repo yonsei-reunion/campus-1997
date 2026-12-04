@@ -1292,6 +1292,12 @@
   "rough": 0.5,
   "emissiveMap": true
  },
+ "sign_ssnorth97": {
+  "_doc": "성산로 북쪽, 동문회관 동쪽 집 줄의 간판: 石蘭 · 방비원 · 하늬솔빌딩의 층별 가게 (tools/ssnorth97.py SIGNS, tools/make_textures.py ssnorth97_signs, blender/ssnorth.py): 2 x 8 칸",
+  "image": "sign_ssnorth97.png",
+  "rough": 0.5,
+  "emissiveMap": true
+ },
  "paint_black": {
   "color": [
    0.03,
