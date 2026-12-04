@@ -260,7 +260,7 @@ def draw_face(rig, face, skin, brow):
         over = 1 - cv.below(lambda x: bot(t_of(x)))
         inside = under * over * (np.abs(t_of(cv.X)) < 1.0)
         cv.whiten(inside)
-        r = f['iris'] * k
+        r = f['iris'] * k * face.get('iris', 1.0)
         iz = (top(0.0) + bot(0.0)) / 2 + 0.0006
         cv.ink(cv.disc(ex, iz, r) * inside, IRIS)
         cv.ink(cv.disc(ex, iz, r * 0.56) * inside, INK)
@@ -561,7 +561,7 @@ def write_atlas(path, people):
 # A person's own, beyond what the far face has (the `face` of PEOPLE): aegyo (애교살: the roll under the eye, by the
 # soft line under it), bow (how deep the upper lip dips in the middle), socket (the shade beside the nose and on the
 # lid), stubble (a shaved beard's shade over the lip and on the chin), fold (a young face's faint line from the nose
-# towards the corner of the mouth), flush (the colour on the cheeks), iris_tone (a lighter or darker brown).  crease
+# towards the corner of the mouth), flush (the colour on the cheeks), iris_tone (a lighter or darker brown), iris (its size: the far face's too).  crease
 # (the height of a double eyelid's fold over the lashes) is the far face's too.
 # The colour is, as the atlas', a factor of the skin's light, but in the eye's opening a colour of its own.  Which it
 # is the gloss says: only the eye's is over EYE_GLOSS (nothing else is glossier than LIP_GLOSS), so
@@ -672,7 +672,7 @@ def forms(rig, face, X, Z):
         edge = 0.0005
         inside = np.clip((zt - Z) / edge, 0.0, 1.0) * np.clip((Z - zb) / edge, 0.0, 1.0) * (np.abs(T) < 1.0)
         v = np.clip((Z - zb) / np.maximum(zt - zb, 1e-6), 0.0, 1.0)
-        di = np.hypot(X - ex, Z - (zc + 0.0006)) / (f['iris'] * k)
+        di = np.hypot(X - ex, Z - (zc + 0.0006)) / (f['iris'] * k * face.get('iris', 1.0))
         h += inside * (-F['ball'] * (0.35 + 0.65 * v) + 0.0004 * np.maximum(0.0, 1 - di * di))
         # the lower lid's roll (애교살: more of it)
         q = zb - Z
@@ -818,7 +818,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
         ball = ball * (1 - car) + np.asarray(PINK) * 0.85 * car
         # the iris: fibres running out from the pupil, a paler ring round it, a dark rim; lighter below, where the
         # light that came in above comes out
-        r = f['iris'] * k
+        r = f['iris'] * k * face.get('iris', 1.0)
         iz = zc + 0.0006
         dx, dz = X - ex, Z - iz
         d = np.hypot(dx, dz) / r
