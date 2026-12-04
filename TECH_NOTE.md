@@ -348,6 +348,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 정문이 아닌 곳에서 출발하거나 지도에서 옮겨 갈 때는 그곳의 칸이 다 올 때까지 기다립니다(`chunks.ensure`).
   - 화면을 찍거나 굽는 도구는 모든 칸을 기다립니다(`__y97.campusLoaded`).
 - 병렬 컴파일(`KHR_parallel_shader_compile`)이 되는 브라우저에서는 건물 · 랜드마크의 셰이더(프레임 프로그램의 대부분)를 군중 · 차를 만들기 전에 백그라운드로 컴파일해 둡니다(`main.js`, 칸을 늦게 넣을 때처럼 구운 해 그림자 패치를 먼저 붙임). 헤드리스에는 그 확장이 없어 시간은 재지 못했습니다. 확장을 흉내 낸 시험에서 「햇살을 고르는 중」 전에 만든 프로그램이 16 → 40개, 헛 컴파일은 그대로(2026-11-27)
+  - 폰(Pixel 10 Pro XL, Chrome 158, ANGLE · PowerVR D-Series OpenGL ES 3.2)에도 이 확장이 없습니다(`getSupportedExtensions` 에 없음). 그래서 폰은 이 길을 타지 않고 아래의 조금씩 나눈 링크로 갑니다. 이 부분만 끈 빌드와 번갈아 잰 두 쌍(빈 캐시, USB 로 이은 `vite preview`)에서 시작 버튼까지 5.27 · 6.00 s 대 5.48 · 5.49 s, 링크 123 ~ 126개로 같았습니다(2026-12-04). 이 확장이 있는 Windows · Mac 의 Chrome 에서는 아직 재지 않았습니다
 - 병렬 컴파일이 없는 브라우저(Linux 의 Chrome 등)에서는 셰이더를 「필름을 끼우는 중」에 조금씩 나눠 링크합니다(`warmup.js` `compileInSlices`). 그런 브라우저는 링크를 GPU 프로세스의 주 스레드에서 하고, 그 스레드가 브라우저 창 · 다른 탭도 그려서, 첫 프레임의 링크 100개쯤이 한꺼번에 오면 브라우저 전체가 멈췄습니다.
   - 메시마다(재질 · 메시 종류당 하나) `compile` 한 뒤 새 프로그램의 `getUniforms`(첫 프레임이 하던 링크 확인)로 기다리고, 20 ms 마다 쉽니다(`paintTurn`: 다음 rAF 를 기다린 뒤 `MessageChannel` 로 이어, 쉴 때마다 화면을 한 번 그림. 뒤 탭에서는 rAF 가 오지 않으니 `breathe`: 타이머가 아닌 `scheduler.yield` · `MessageChannel`, 1초씩 묶이지 않음)
     - `breathe` 만으로는 쉴 때마다 화면을 그리지 않았음: Chrome 은 화면 그리기가 100 ms 넘게 밀린 뒤에야 그것을 앞세워, 40 ms 조각 서넛이 한 공백(100 ~ 150 ms)으로 이어졌음
