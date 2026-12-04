@@ -6,6 +6,9 @@ body.classing #camerabtn, body.bdaygame #camerabtn { display: none !important; }
 
 #digicam { position: fixed; inset: 0; z-index: 14; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #digicam:active { cursor: grabbing; }
+/* (over the walker in the selfie and the friend's photo: a drag moves them in the frame, the focus mark yellow) */
+#digicam.dc-over, #digicam.dc-moving { cursor: move; }
+#digicam.dc-moving .dc-focus { border-color: var(--yellow); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
 #digicam[hidden] { display: none; }
 #digicam .dc-safe { position: fixed; visibility: hidden; pointer-events: none; padding: var(--st) var(--sr) var(--sb) var(--sl); }
 

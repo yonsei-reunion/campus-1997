@@ -12,6 +12,11 @@
 //    place behind comes into the photo
 //  - 친구가 찍기: a friend (a hero not in the photo) stands a few metres off at their own eye height and aims at the
 //    walker; a drag walks them round, Q / E or 「다가가기」 「물러서기」 bring them nearer or farther
+// Where the walker comes in the frame (the selfie and the friend): a drag that starts on them (the selfie: on the face)
+// moves them there, and Shift with the arrow keys; a double tap on them, back to the middle. The place is kept as a
+// part of the frame (this.at), so it stays through a zoom, a turn of the frame and the friend walking round; the
+// camera turns to put them there (aimAt). Their face stays inside the frame (a zoom in brings them in as far as it
+// needs, a zoom out lets them back). The focus mark sits on their face.
 // Friends come to stand in the photo (N, 「친구 ＋」; Shift+N, 「－」: up to four): beside the walker, or, through the
 // walker's own eyes, a few metres ahead where they look. Everybody takes the pose (O, 「포즈」): standing as they
 // like, a V sign, a wave, both arms up, arms folded (digicampeople.js). With people in it the shutter counts
@@ -30,6 +35,13 @@ const ARM = 0.62, ARM_TURN = 0.35;           // the selfie: m from the face to t
 const DIST = [1.5, 12, 4];                   // 친구가 찍기: m from the walker (least, most, at first)
 const FRIEND_EYE = 1.5;                      // m: the friend's eyes over the ground
 const AIM_Y = 1.1;                           // m: the friend aims at this height of the walker (the frame's middle)
+// the walker's place in the frame: as far off the middle sideways (of the half frame), and down and up per holder
+// (AT_V), their face inside the frame besides (bounds). The selfie's face no higher than the middle: higher, the
+// camera tips down onto its own arm, cut open by the near plane
+const AT_MAX = 0.85, AT_V = { selfie: [-AT_MAX, 0.05], friend: [-AT_MAX, AT_MAX] };
+const AT_KEY = 0.8;                          // as far, a second of Shift + an arrow key
+const FACE = 0.12;                           // m: the face's middle under player.eyeH (markMe)
+const TAP2 = 350;                            // ms: two presses on the walker as quick as this put them back in the middle
 const COUNT_T = [0.45, 0.9, 1.3];            // s: 「둘」, 「셋」 and the shot after 「하나」 (the smile from the second)
 // a name with 이 / 가 after it (민수가, 준혁이)
 const iga = (n) => n + ((n.charCodeAt(n.length - 1) - 0xac00) % 28 > 0 ? '이' : '가');
@@ -45,6 +57,18 @@ const fileDate = (d) => {
   return `${1900 + y}${String(m).padStart(2, '0')}${String(day).padStart(2, '0')}`;
 };
 
+// the line of keys under the frame, per holder (PC; a touch screen its own words)
+const KEYS_PC = {
+  eye: '끌기 · 방향키로 둘러보기 · 휠 · Z X 줌 · <kbd>C</kbd> 찍는 사람 · <kbd>N</kbd> 친구 · <kbd>O</kbd> 포즈 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기',
+  selfie: '끌기 · 방향키로 팔 돌리기 · 얼굴을 끌거나 <kbd>Shift</kbd>+방향키로 사진 속 자리 · 휠 · Z X 줌 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기',
+  friend: '끌기 · 방향키로 둘레 돌기 · 나를 끌거나 <kbd>Shift</kbd>+방향키로 사진 속 자리 · Q E 거리 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기',
+};
+const KEYS_TOUCH = {
+  eye: '끌어서 둘러보고 두 손가락으로 줌',
+  selfie: '얼굴을 끌면 사진 속 자리가 바뀌어요 · 두 번 누르면 가운데로',
+  friend: '나를 끌면 사진 속 자리가 바뀌어요 · 두 번 누르면 가운데로',
+};
+
 export class DigiCam {
   // canOpen(): the walk is free for it (no game, card or map); place(x, y): the place's name; date(): the season's
   // stamp; onOpen / onClose: the walk stops and goes on; keys(e): a key the camera leaves to the game (seasons, film)
@@ -56,7 +80,12 @@ export class DigiCam {
     this.mode = 'eye';
     this.lens = { eye: LENS.eye[2], selfie: LENS.selfie[2], friend: LENS.friend[2] };
     this.dist = DIST[2];
-    this.pitchOff = 0;               // 친구가 찍기: the aim tipped up or down off the walker
+    // where the walker comes in the frame, per holder: u right, v up, -1 - 1 over the half frame (0, 0: the middle)
+    this.at = { selfie: { u: 0, v: 0 }, friend: { u: 0, v: 0 } };
+    this.lim = { selfie: null, friend: null };      // the place that keeps their face inside the frame (markMe)
+    this.hb = null;                  // the walker's box on the screen (client px: x0 y0 x1 y1), for a drag to take
+    this.grab = null;                // a drag that moves the walker in the frame: { id, dx, dy } (px from the pointer)
+    this.tap = 0;                    // when the walker was last pressed (ms), for the double tap
     this.cd = -1;                    // the count before a shot with people in it (s since 「하나」; -1: none)
     this.camPos = { x: 0, y: 0, z: 0 };
     this.hold = { x: 0, y: 0, z: 0 };
@@ -81,7 +110,7 @@ export class DigiCam {
   get reviewing() { return this.shown >= 0; }
   get f() { return this.lens[this.mode]; }
   set f(v) { this.lens[this.mode] = v; }
-  get pitchMax() { return this.mode === 'selfie' ? [-0.8, 0.35] : this.mode === 'friend' ? [-0.6, 0.9] : [-PITCH, PITCH]; }
+  get pitchMax() { return this.mode === 'selfie' ? [-0.8, 0.35] : [-PITCH, PITCH]; }
 
   // ---------------------------------------------------------------- the camera's page parts (made on first use)
   build() {
@@ -125,7 +154,7 @@ export class DigiCam {
         <button type="button" data-act="stamp" title="날짜 찍기 (T)">날짜</button>
         <button type="button" data-act="close" class="dc-close" title="카메라 넣기 (Esc · P)">닫기</button>
       </div>
-      <p class="dc-keys"><span class="pc-only">끌기 · 방향키로 둘러보기 · 휠 · Z X 줌 · <kbd>C</kbd> 찍는 사람 · <kbd>N</kbd> 친구 · <kbd>O</kbd> 포즈 · <kbd>Space</kbd> 찍기 · <kbd>Esc</kbd> 닫기</span><span class="touch-only">끌어서 둘러보고 두 손가락으로 줌</span></p>
+      <p class="dc-keys"><span class="pc-only"></span><span class="touch-only"></span></p>
       <div class="dc-review" hidden>
         <figure><img alt="찍은 사진" /><figcaption></figcaption></figure>
         <div class="dc-rbtns">
@@ -146,6 +175,7 @@ export class DigiCam {
       review: $('.dc-review'), rimg: $('.dc-review img'), rcap: $('.dc-review figcaption'), down: $('.dc-down'),
       share: $('[data-act=share]'), tall: $('[data-act=tall]'), grid: $('[data-act=grid]'), stampBtn: $('[data-act=stamp]'),
       mode: $('.dc-mode'), pose: $('.dc-pose'), fadd: $('[data-act=fadd]'), fdel: $('[data-act=fdel]'), dist: $('.dc-dist'), cd: $('.dc-cd'),
+      focus: $('.dc-focus'), keysPc: $('.dc-keys .pc-only'), keysTouch: $('.dc-keys .touch-only'),
     };
     // buttons
     root.addEventListener('click', (e) => {
@@ -168,21 +198,41 @@ export class DigiCam {
       for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, () => { this.btnHold = null; });
     }
     // looking round: a drag anywhere but the buttons; two fingers zoom
+    // (a drag that starts on the walker, the selfie and the friend: moves them in the frame)
     root.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button, a, .dc-review')) return;
       e.preventDefault();
       this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.pinch = this.ptrs.size === 2 ? this.spread() : 0;
+      this.grab = null;
+      if (this.ptrs.size === 1 && this.overMe(e.clientX, e.clientY)) {
+        const now = performance.now(), at = this.at[this.mode];
+        if (now - this.tap < TAP2) { at.u = 0; at.v = 0; this.tap = 0; }
+        else {
+          const [x, y] = this.framePx(...this.placed(this.mode));
+          this.grab = { id: e.pointerId, dx: x - e.clientX, dy: y - e.clientY };
+          this.tap = now;
+        }
+      }
+      root.classList.toggle('dc-moving', !!this.grab);
       try { root.setPointerCapture(e.pointerId); } catch { /* gone already */ }
     });
     root.addEventListener('pointermove', (e) => {
       const p = this.ptrs.get(e.pointerId);
-      if (!p) return;
+      if (!p) { if (e.pointerType === 'mouse') root.classList.toggle('dc-over', this.overMe(e.clientX, e.clientY)); return; }
       if (this.ptrs.size === 2) {
+        this.grab = null;
+        root.classList.remove('dc-moving');
         p.x = e.clientX; p.y = e.clientY;
         const s = this.spread();
         if (this.pinch > 10 && s > 10) this.zoomBy(s / this.pinch);
         this.pinch = s;
+        return;
+      }
+      if (this.grab?.id === e.pointerId) {
+        // (a few px of a press is still a tap)
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) this.tap = 0;
+        this.putAt(e.clientX + this.grab.dx, e.clientY + this.grab.dy);
         return;
       }
       // (the finer the narrower the lens: the frame's picture moves with the finger at any zoom)
@@ -192,7 +242,10 @@ export class DigiCam {
       this.tilt(-(e.clientY - p.y) * k);
       p.x = e.clientX; p.y = e.clientY;
     });
-    const up = (e) => { if (this.ptrs.delete(e.pointerId)) this.pinch = 0; };
+    const up = (e) => {
+      if (this.ptrs.delete(e.pointerId)) this.pinch = 0;
+      if (this.grab?.id === e.pointerId) { this.grab = null; root.classList.remove('dc-moving'); }
+    };
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     root.addEventListener('wheel', (e) => {
@@ -203,11 +256,103 @@ export class DigiCam {
     if (!navigator.canShare) this.el.share.remove();
   }
 
-  // tip the view up (a > 0) or down: the eyes and the selfie their way of looking, the friend their aim
+  // tip the view up (a > 0) or down: the eyes and the selfie their way of looking, the friend their aim (the walker
+  // goes down in the frame as far as the view goes up)
   tilt(a) {
+    if (this.mode === 'friend') {
+      const at = this.at.friend, b = this.bounds('friend'), half = Math.atan(Math.tan(this.camera.fov / DEG / 2) * this.rect.h / innerHeight);
+      at.v = clamp(clamp(at.v, b[2], b[3]) - a / half, b[2], b[3]);
+      return;
+    }
     const [lo, hi] = this.pitchMax;
-    if (this.mode === 'friend') this.pitchOff = clamp(this.pitchOff + a, lo, hi);
-    else this.pitch = clamp(this.pitch + a, lo, hi);
+    this.pitch = clamp(this.pitch + a, lo, hi);
+  }
+
+  // ---------------------------------------------------------------- the walker's place in the frame
+  // the frame's (u, v) as a client point (px)
+  framePx(u, v) { const r = this.rect; return [r.x + (r.w / 2) * (1 + u), r.y + (r.h / 2) * (1 - v)]; }
+
+  // the walker to this client point (px), as far as the frame lets them
+  putAt(x, y) {
+    const r = this.rect, at = this.at[this.mode];
+    if (!at) return;
+    const b = this.bounds(this.mode);
+    at.u = clamp((x - r.x) / (r.w / 2) - 1, b[0], b[1]);
+    at.v = clamp(1 - (y - r.y) / (r.h / 2), b[2], b[3]);
+  }
+
+  // how far the walker may go in the frame now [u least, most, v least, most]: AT_MAX and AT_V, and their face inside
+  // the frame (this.lim, from the last frame drawn). A face too big for the frame: as near the middle as it can be
+  bounds(mode) {
+    const [v0, v1] = AT_V[mode], l = this.lim[mode], b = [-AT_MAX, AT_MAX, v0, v1];
+    if (!l) return b;
+    const o = [Math.max(b[0], l[0]), Math.min(b[1], l[1]), Math.max(b[2], l[2]), Math.min(b[3], l[3])];
+    for (const i of [0, 2]) if (o[i] > o[i + 1]) o[i] = o[i + 1] = clamp((l[i] + l[i + 1]) / 2, b[i], b[i + 1]);
+    return o;
+  }
+
+  // where the walker is drawn in the frame: where they were put, inside the bounds as they are now (a zoom in brings
+  // them in, a zoom out back where they were)
+  placed(mode) {
+    const at = this.at[mode], b = this.bounds(mode);
+    return [clamp(at.u, b[0], b[1]), clamp(at.v, b[2], b[3])];
+  }
+
+  // the client point on the walker (their box on the screen, the selfie their face)?
+  overMe(x, y) {
+    const b = this.hb;
+    return this.mode !== 'eye' && !this.reviewing && !!b && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  // the way to look from C [yaw, pitch] that brings the point A to the client point (x, y): the ray through (x, y),
+  // in the camera's own terms, turned onto the line from C to A
+  aimAt(C, A, x, y) {
+    const cam = this.camera, t = Math.tan(cam.fov / DEG / 2);
+    const rx = ((x / innerWidth) * 2 - 1) * t * cam.aspect, ry = (1 - (y / innerHeight) * 2) * t;
+    const dx = A.x - C.x, dy = A.y - C.y, dz = A.z - C.z, d = Math.hypot(dx, dy, dz) || 1;
+    // (the ray's height over the ground's plane: ry cos p + sin p = |ray| dy / d)
+    const s = clamp((Math.hypot(rx, ry, 1) * dy) / d / Math.hypot(1, ry), -1, 1);
+    const pitch = clamp(Math.asin(s) - Math.atan(ry), -1.4, 1.4);
+    // (the camera's right is its yaw less a quarter turn)
+    const yaw = Math.atan2(dx, dz) + Math.atan2(rx, Math.cos(pitch) - ry * Math.sin(pitch));
+    return [yaw, pitch];
+  }
+
+  // a world point seen from C looking (yaw, pitch), as a client point (px); null behind the camera
+  toPx(C, yaw, pitch, X, Y, Z) {
+    const cam = this.camera, t = Math.tan(cam.fov / DEG / 2);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const vx = X - C.x, vy = Y - C.y, vz = Z - C.z;
+    const z = vx * sy * cp + vy * sp + vz * cy * cp;
+    if (z < 0.05) return null;
+    const x = -vx * cy + vz * sy, y = -vx * sy * sp + vy * cp - vz * cy * sp;
+    return [((x / z / (t * cam.aspect) + 1) / 2) * innerWidth, ((1 - y / z / t) / 2) * innerHeight];
+  }
+
+  // the walker's box on the screen (a drag on it moves them) and the focus mark on their face: the selfie the head
+  // alone (the body fills the frame's foot), the friend the whole walker from the feet to the crown. (ax, ay): the
+  // point aimed at, where it is drawn (px): this.lim, the place for it that keeps the face inside the frame
+  // (the face's middle: the nose, FACE under player.eyeH, which stands over the model's eyes)
+  markMe(C, yaw, pitch, ax, ay) {
+    const p = this.player.pos, mid = p.y + this.player.eyeH - FACE, r = this.rect, H = innerHeight;
+    const t = Math.tan(this.camera.fov / DEG / 2), pxAt = (m, d) => ((m / Math.max(d, 0.1)) / t) * (H / 2);
+    const face = this.toPx(C, yaw, pitch, p.x, mid, p.z), f = this.el.focus;
+    if (!face) { this.hb = null; this.lim[this.mode] = null; f.style.cssText = ''; return; }
+    const d = Math.hypot(p.x - C.x, mid - C.y, p.z - C.z), m = (k) => pxAt(k, d);
+    if (this.mode === 'selfie') this.hb = { x0: face[0] - m(0.14), x1: face[0] + m(0.14), y0: face[1] - m(0.22), y1: face[1] + m(0.12) };
+    else {
+      const top = this.toPx(C, yaw, pitch, p.x, mid + 0.25, p.z) ?? face, foot = this.toPx(C, yaw, pitch, p.x, p.y, p.z) ?? face;
+      const w = Math.max(30, m(0.32) + 10), x = (top[0] + foot[0]) / 2;
+      this.hb = { x0: x - w, x1: x + w, y0: top[1] - 12, y1: Math.max(foot[1] + 12, top[1] + 60) };
+    }
+    // the face's box (brows to chin, a little over) from the point aimed at: how far that may go each way
+    const fw = m(0.17) / 2 + 6, fh = m(0.21) / 2 + 6, hw = r.w / 2, hh = r.h / 2;
+    const L = face[0] - fw - ax, R = face[0] + fw - ax, T = face[1] - fh - ay, B = face[1] + fh - ay;
+    this.lim[this.mode] = [-1 - L / hw, 1 - R / hw, -1 + B / hh, 1 + T / hh];
+    // (the mark as big as the face, inside the frame)
+    const w = clamp(m(0.17), 30, 210), h = clamp(m(0.21), 34, 260);
+    const x = clamp(face[0] - r.x, w / 2, r.w - w / 2), y = clamp(face[1] - r.y, h / 2, r.h - h / 2);
+    Object.assign(f.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   }
 
   spread() {
@@ -230,6 +375,8 @@ export class DigiCam {
     const d = cam.getWorldDirection(cam.position.clone());
     this.yaw = Math.atan2(d.x, d.z);
     this.pitch = 0;
+    for (const at of Object.values(this.at)) { at.u = 0; at.v = 0; }
+    this.lim = { selfie: null, friend: null };
     this.fov0 = cam.fov;
     this.fpT0 = pl.cam.fpT;
     this.root.hidden = false;
@@ -251,6 +398,9 @@ export class DigiCam {
     this.ptrs.clear();
     this.held.clear();
     this.btnHold = null;
+    this.grab = null;
+    this.hb = null;
+    this.root.classList.remove('dc-moving', 'dc-over');
     this.cd = -1;
     this.el.cd.hidden = true;
     this.people.clear();
@@ -311,14 +461,15 @@ export class DigiCam {
     pl.hideBody = mode === 'eye';
     if (mode === 'selfie') this.pitch = -0.22;
     else if (mode === 'eye' && was !== 'eye') this.pitch = 0;
-    if (mode === 'friend') { this.pitchOff = 0; this.people.holderId = this.people.photographer(); } else this.people.holderId = null;
+    if (mode === 'friend') this.people.holderId = this.people.photographer(); else this.people.holderId = null;
+    if (mode === 'eye') { this.hb = null; this.el.focus.style.cssText = ''; this.root.classList.remove('dc-over'); }
     if (mode === 'eye') this.people.anchor = null;      // (the row comes before the eyes again)
     this.people.setHero(mode !== 'eye');
     this.el.place.textContent = this.place(pl.x, pl.y) + (mode === 'friend' && this.people.holderId ? ` · ${iga(HERO[this.people.holderId].name)} 찍는 중` : mode === 'selfie' ? ' · 셀카' : '');
     this.sync();
     if (quiet) return;
-    if (mode === 'friend') this.toast(`${this.people.holderId ? HERO[this.people.holderId].name : '친구'}에게 카메라를 맡겼어요 · 끌면 친구가 둘레를 돌아요`, 3200);
-    else if (mode === 'selfie') this.toast('셀카 · 끌면 카메라를 든 팔이 돌아가며 뒤 배경이 바뀌어요', 3200);
+    if (mode === 'friend') this.toast(`${this.people.holderId ? HERO[this.people.holderId].name : '친구'}에게 카메라를 맡겼어요 · 끌면 친구가 둘레를 돌고, 나를 끌면 사진 속 내 자리가 바뀌어요`, 3800);
+    else if (mode === 'selfie') this.toast('셀카 · 끌면 카메라를 든 팔이 돌아가며 뒤 배경이 바뀌고, 얼굴을 끌면 사진 속 얼굴 자리가 바뀌어요', 3800);
     else this.toast('내 눈으로 찍어요', 1800);
   }
 
@@ -347,6 +498,11 @@ export class DigiCam {
     e.fadd.disabled = this.people.count >= MAX_FRIENDS;
     e.fdel.disabled = !this.people.count;
     e.dist.hidden = this.mode !== 'friend';
+    if (this.keysMode !== this.mode) {
+      this.keysMode = this.mode;
+      e.keysPc.innerHTML = KEYS_PC[this.mode];
+      e.keysTouch.textContent = KEYS_TOUCH[this.mode];
+    }
     const [lo, hi] = LENS[this.mode];
     e.bar.style.width = `${(100 * Math.log(this.f / lo)) / Math.log(hi / lo)}%`;
     const n = this.photos.length;
@@ -413,8 +569,16 @@ export class DigiCam {
       const turn = TURN * (this.camera.fov / 66) * dt * (mode === 'eye' ? 1 : 1.6);
       const l = k.has('ArrowLeft') || k.has('KeyA'), r = k.has('ArrowRight') || k.has('KeyD');
       const u = k.has('ArrowUp') || k.has('KeyW') || k.has('PageUp'), d = k.has('ArrowDown') || k.has('KeyS') || k.has('PageDown');
-      this.yaw += (l - r) * turn;
-      if (u !== d) this.tilt((u - d) * turn);
+      const at = this.at[mode];
+      if (at && (k.has('ShiftLeft') || k.has('ShiftRight'))) {
+        // (Shift: the walker moves in the frame instead)
+        const b = this.bounds(mode), [u0, v0] = this.placed(mode);
+        at.u = clamp(u0 + (r - l) * AT_KEY * dt, b[0], b[1]);
+        at.v = clamp(v0 + (u - d) * AT_KEY * dt, b[2], b[3]);
+      } else {
+        this.yaw += (l - r) * turn;
+        if (u !== d) this.tilt((u - d) * turn);
+      }
       const b = this.btnHold;
       const z = (k.has('KeyX') || k.has('Equal') || k.has('NumpadAdd') || b === 'in' ? 1 : 0) - (k.has('KeyZ') || k.has('Minus') || k.has('NumpadSubtract') || b === 'out' ? 1 : 0);
       if (z) this.zoomBy(Math.exp(z * 0.9 * dt));
@@ -426,7 +590,9 @@ export class DigiCam {
     if (this.el.stamp.textContent !== date) this.el.stamp.textContent = date;
     pl.speed = 0;
     const p = pl.pos, C = this.camPos, o = pl.camOverride ||= { pos: cam.position.clone(), look: cam.position.clone(), k: 1 };
-    let pitch = this.pitch;
+    const fov = this.fov();
+    if (Math.abs(cam.fov - fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    let pitch = this.pitch, yaw = this.yaw;
     if (mode === 'eye') {
       // (a hand's width ahead of the eyes: the hair and the face's front out of the near plane)
       const cp = Math.cos(pitch);
@@ -440,6 +606,8 @@ export class DigiCam {
       const H = this.hold;
       H.x = C.x - Math.sin(this.yaw) * cp * 0.07; H.y = C.y - Math.sin(pitch) * 0.07; H.z = C.z - Math.cos(this.yaw) * cp * 0.07;
       pl.heading = Math.atan2(C.x - p.x, C.z - p.z) + ARM_TURN;
+      // the camera turned in the hand so that the face comes where it was put in the frame
+      [yaw, pitch] = this.aimAt(C, { x: fx, y: fy, z: fz }, ...this.framePx(...this.placed('selfie')));
     } else {
       // a friend this far off, at their eye height over the ground there (nearer where a wall is in the way), aiming
       // at the walker
@@ -448,15 +616,15 @@ export class DigiCam {
       while (D > 1.2 && this.inside(p.x - sx * D, -(p.z - sz * D))) D -= 0.25;
       C.x = p.x - sx * D; C.z = p.z - sz * D;
       C.y = this.groundAt(C.x, -C.z) + FRIEND_EYE;
-      pitch = clamp(Math.atan2(p.y + AIM_Y - C.y, D) + this.pitchOff, -1.2, 1.2);
       pl.heading = Math.atan2(C.x - p.x, C.z - p.z);
+      // aimed so that the walker (AIM_Y up) comes where they were put in the frame
+      [yaw, pitch] = this.aimAt(C, { x: p.x, y: p.y + AIM_Y, z: p.z }, ...this.framePx(...this.placed('friend')));
     }
     const cp = Math.cos(pitch);
     o.pos.set(C.x, C.y, C.z);
-    o.look.set(C.x + Math.sin(this.yaw) * cp * 10, C.y + Math.sin(pitch) * 10, C.z + Math.cos(this.yaw) * cp * 10);
+    o.look.set(C.x + Math.sin(yaw) * cp * 10, C.y + Math.sin(pitch) * 10, C.z + Math.cos(yaw) * cp * 10);
     o.k = 1;
-    const fov = this.fov();
-    if (Math.abs(cam.fov - fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    if (mode !== 'eye') this.markMe(C, yaw, pitch, ...this.framePx(...this.placed(mode)));
     // the count before a shot with people in it
     if (this.cd >= 0 && dt) {
       const t0 = this.cd, t = this.cd += dt, e = this.el.cd;
