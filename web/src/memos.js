@@ -229,7 +229,16 @@ export class Memos {
     if (this.attached) this._mesh(o);
     return o;
   }
+  // a stake's height again from the walked ground under it now (the ground may have been reworked since it was put):
+  // looked for from 1.5 m over the ground it was put on, as _spot put it, so on a flight or a deck the face nearest
+  // the old one; kept as it was when nothing is found there or the face is far off (a note in the list, not the table)
+  _reground(n) {
+    if (n.kind !== 'stake' || !this.player?.groundAt) return;
+    const g0 = n.z - STAKE, g = this.player.groundAt(n.x, -n.y, g0 + 1.5);
+    if (g !== null && Math.abs(g - g0) < 3) n.z = g + STAKE;
+  }
   _mesh(o) {
+    this._reground(o.n);
     const n = o.n, root = new THREE.Group(), hinge = new THREE.Group();
     root.position.set(n.x, n.z, -n.y);
     root.rotation.y = Math.PI - n.yaw;                // (the paper's front, local +z, the way it faces)
