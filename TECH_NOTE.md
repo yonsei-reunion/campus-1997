@@ -775,6 +775,9 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 역 안의 프레임(`main.js` `frame` 의 앞): 걷는 이 · 전동차 · 역 장면만 갱신하고 `post.draw`. 캠퍼스 · 거리의 사람 · 차 · 나무 · 그림자는 갱신하지도 그리지도 않음
   - post 의 두 패스(`post.ao.scene` · `post.render.scene`)를 역 장면으로 바꾸고, 나올 때 되돌림
   - 걷는 이: `player.col`(역의 벽) · `walk`(보이지 않는 걷는 면: 계단마다 비탈) · `walls`(없음) · `hf` · `lift` 를 바꿔 끼우고 되돌림. 처음 내려가는 길은 `player.goal` 둘(참, 계단 끝)
+  - 벽은 두 벌: 걷는 이의 벽(`Colliders`)에는 높이가 없어, 계단 위 보도의 벽(`colTop`)과 그 밑 역의 벽(`col`)을 따로 두고 `update` 가 걷는 이의 높이(보도 아래 1.2 m)로 `player.col` 을 바꿈. 한 벌일 때는 보도 둘레의 벽이 밑의 통로를 막았음
+  - 개찰구: `GATES_OPEN = false` 면 틈마다 벽을 두고 승강장의 사람을 만들지 않음(승강장 · 전동차는 그대로 지어 소리만 들림)
+- 거리에서 본 출입구(`blender/town.py` `entrances`): 계단 · 타일 벽 · 손잡이는 `campus_town.glb` 에. 그 위의 땅은 `terrain.js` 가 구멍의 네모 여덟(`uPitA` · `uPitB`, campus.json `town.entrances` 에서)을 `discard` 로 뚫음. 로터리 둘레의 네모(`uPitBox`) 밖에서는 검사하지 않음. 땅 지도의 B(구멍 칠)는 이제 읽지 않음
 - 측정(데스크톱 헤드리스, 한 화면): 역 안 draw call 58 ~ 66 · 삼각형 2.8 ~ 3.3만, 같은 때 거리 130 · 63만. 거리를 걸을 때 더해지는 것은 0.25 초마다 출입구 여덟과의 거리 계산뿐
 - 걷는 곳(같은 날): 명물길(`yro97.MYEONGMUL_LINES`)과 성산로 동쪽 끝 너머의 찻길 · 남쪽 보도(`ssr97.layout` `ext_poly`)를 `walk_open` 에 더함. 이미 그려진 곳이라 그리는 양은 그대로이고, 늘어난 것은 campus.json 의 막(colliders 6,704 → 7,476개, 8 m 칸으로 걸러 읽음)
 

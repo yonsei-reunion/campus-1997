@@ -1410,33 +1410,97 @@ def yro_banner():
     return mb
 
 
+# the stairs down into 2호선 신촌역 as web/src/subway.js has them inside: risers and treads (m), risers a flight, the
+# landing between the two flights, the slab under the walk, the passage's ceiling over its floor
+SUB_RISE, SUB_TREAD, SUB_FLIGHT, SUB_LANDING, SUB_SLAB, SUB_CEIL = 0.165, 0.30, 20, 1.6, 0.6, 2.7
+
+
 def entrances():
-    """2호선 신촌역's stairs down at the junction's corners: a stairwell walled on three sides to the hip with a rail on
-    top, open at the end towards the street's way; the flight goes 3 m down into it; a pole with the line's green
-    sign at the open end.  [x, y, the long side's way (rad), length, width, number, ground z]
+    """2호선 신촌역's stairs down at the junction's corners: a stairwell walled on three sides to the hip (stone slabs
+    outside under a coping, small tiles inside: 서울연구원 52206 · 52204, 1996.6), open at the end towards the street's
+    way.  The ground over the hole is cut out by the web (web/src/terrain.js uPit: the same rectangle), so the flight
+    is seen from the walk: twenty steps down, a landing, and the second flight on under the walk's slab into the
+    passage (lit by its own lamps: the `subway_in_*` materials glow a little), a handrail along each wall, a dark
+    strip on each nosing.  The flights' sizes are the station's own inside (web/src/subway.js; 고증 4.10.13: the usual
+    kind, not measured).  [x, y, the long side's way (rad), length, width, number, ground z]
     Where July 1997's scans have its roof (tools/sinchon_rotary.py ENT97; 서울연구원 52206 · 52146 · 52204): three more
     fields, the roof's length, width and its top over the walk: a flat white roof on posts over the stairwell, a black
     sign box on it at the open end; no sign pole.  town.kiosks: the eight-sided kiosk before 한일은행 (52204)."""
     mb = MeshBuilder('town_subway')
+    R_, T_, NF, LD = SUB_RISE, SUB_TREAD, SUB_FLIGHT, SUB_LANDING
     for e in T.get('entrances', []):
         x, y, ang, L, W, no, z = e[:7]
         c, s_ = math.cos(ang), math.sin(ang)
         P = lambda u, v, dz: (x + u * c - v * s_, y + u * s_ + v * c, z + dz)
         t = 0.2
-        # the walls: two long sides and the closed end (u = -L/2), 1.0 m over the walk, down 3.2 m inside
-        for (u0, v0, u1, v1) in ((-L / 2, -W / 2, L / 2, -W / 2 + t), (-L / 2, W / 2 - t, L / 2, W / 2), (-L / 2, -W / 2, -L / 2 + t, W / 2)):
-            cx, cy = (u0 + u1) / 2, (v0 + v1) / 2
-            q = P(cx, cy, 0.0)
-            mb.box((q[0], q[1], z + (1.0 - 3.2) / 2), (u1 - u0, v1 - v0, 4.2), 'curb_road', rotz=ang)
-            mb.box((q[0], q[1], z + 1.06), (u1 - u0 + 0.04, max(0.08, v1 - v0) + 0.04, 0.12), 'metal_dark', rotz=ang)
-        # the flight: from the walk at the open end (u = L/2) down 3 m to the closed end, 0.3 m treads
-        n = 12
-        for i in range(n):
-            ua = L / 2 - (i + 1) * (L - t) / n
-            ub = L / 2 - i * (L - t) / n
-            zz = -3.0 * (i + 1) / n
-            mb.face([P(ub, -W / 2 + t, zz), P(ub, W / 2 - t, zz), P(ua, W / 2 - t, zz), P(ua, -W / 2 + t, zz)][::-1], 'curb_road')
-            mb.face([P(ub, -W / 2 + t, zz + 3.0 / n), P(ub, W / 2 - t, zz + 3.0 / n), P(ub, W / 2 - t, zz), P(ub, -W / 2 + t, zz)], 'curb_road')
+        Lh, hw = L / 2, W / 2 - t
+        # the top of the flight: the walk's own height at the open end (the hip walls stand level on the middle's)
+        top = min(ground(*P(Lh, v, 0.0)[:2]) for v in (-hw, 0.0, hw)) - z
+        H = lambda dz: top + dz
+        u1 = Lh - NF * T_                    # the first flight's foot
+        u2 = u1 - LD                         # the landing's far end
+        u3 = u2 - NF * T_                    # the second flight's foot (the passage's floor)
+        B1 = -2 * NF * R_
+        ue = u3 - 0.4                        # where the passage is closed (it turns, out of sight)
+        cu = -Lh + t                         # the closed end's inner face: past it the slab is overhead
+        slab = lambda u: -SUB_SLAB if u >= cu else -SUB_SLAB + (B1 + SUB_CEIL + SUB_SLAB) * min(1.0, (cu - u) / (cu - u3))
+        # ---- the hip walls round the hole: the outer faces and ends in stone slabs, the coping over them
+        lo = -0.6                            # (their feet in the ground whatever the walk's fall)
+        for sg in (-1, 1):
+            vo, vi = sg * W / 2, sg * hw
+            mb.face([P(-Lh, vo, lo), P(Lh, vo, lo), P(Lh, vo, 1.0), P(-Lh, vo, 1.0)][::-sg], 'curb_road')
+            mb.face([P(Lh, vo, lo), P(Lh, vi, lo), P(Lh, vi, 1.0), P(Lh, vo, 1.0)][::-sg], 'curb_road')
+            q = P(0.0, (vo + vi) / 2, 0.0)
+            mb.box((q[0], q[1], z + 1.05), (L + 0.06, t + 0.08, 0.1), 'stone_trim', rotz=ang)
+            # the inner face: tiles from the coping down past the flights, to the closed end
+            mb.face([P(Lh, vi, H(B1) - 0.3), P(cu, vi, H(B1) - 0.3), P(cu, vi, 1.0), P(Lh, vi, 1.0)][::-sg], 'subway_tile')
+            # ... and on under the slab: the passage's wall up to its sloping ceiling
+            mb.face([P(cu, vi, H(B1) - 0.3), P(ue, vi, H(B1) - 0.3), P(ue, vi, H(slab(u3))), P(u3, vi, H(slab(u3))), P(cu, vi, H(slab(cu)))][::-sg],
+                    'subway_in_wall')
+        mb.face([P(-Lh, W / 2, lo), P(-Lh, -W / 2, lo), P(-Lh, -W / 2, 1.0), P(-Lh, W / 2, 1.0)], 'curb_road')
+        q = P(-Lh + t / 2, 0.0, 0.0)
+        mb.box((q[0], q[1], z + 1.05), (t + 0.08, W + 0.08, 0.1), 'stone_trim', rotz=ang)
+        # the closed end over the passage's mouth: tiles from the coping down to the slab's underside
+        mb.face([P(cu, hw, H(-SUB_SLAB)), P(cu, -hw, H(-SUB_SLAB)), P(cu, -hw, 1.0), P(cu, hw, 1.0)][::-1], 'subway_tile')
+        # ---- the flights: a tread with its dark nosing strip and a riser for each step (`dim`: under the slab)
+        def flight(ua, ha):
+            for i in range(NF):
+                ub_, uc = ua - i * T_, ua - (i + 1) * T_
+                hh = ha - (i + 1) * R_
+                dim = uc < cu - 0.6
+                m_t, m_n = ('subway_in_step', 'subway_in_nosing') if dim else ('subway_step', 'subway_nosing')
+                # (the strip along the tread's own edge, where the next riser drops: uc)
+                mb.face([P(ub_, -hw, H(hh)), P(ub_, hw, H(hh)), P(uc + 0.05, hw, H(hh)), P(uc + 0.05, -hw, H(hh))], m_t)
+                mb.face([P(uc + 0.05, -hw, H(hh)), P(uc + 0.05, hw, H(hh)), P(uc, hw, H(hh)), P(uc, -hw, H(hh))], m_n)
+                mb.face([P(ub_, -hw, H(hh + R_)), P(ub_, hw, H(hh + R_)), P(ub_, hw, H(hh)), P(ub_, -hw, H(hh))], m_t)
+        flight(Lh, 0.0)
+        mb.face([P(u1, -hw, H(B1 / 2)), P(u1, hw, H(B1 / 2)), P(u2, hw, H(B1 / 2)), P(u2, -hw, H(B1 / 2))], 'subway_step')
+        flight(u2, B1 / 2)
+        mb.face([P(u3, -hw, H(B1)), P(u3, hw, H(B1)), P(ue, hw, H(B1)), P(ue, -hw, H(B1))], 'subway_in_step')
+        # the passage's sloping ceiling under the walk and its end, two lamps under the ceiling
+        mb.face([P(cu, -hw, H(slab(cu))), P(cu, hw, H(slab(cu))), P(u3, hw, H(slab(u3))), P(u3, -hw, H(slab(u3)))][::-1], 'subway_in_ceil')
+        mb.face([P(u3, -hw, H(slab(u3))), P(u3, hw, H(slab(u3))), P(ue, hw, H(slab(u3))), P(ue, -hw, H(slab(u3)))][::-1], 'subway_in_ceil')
+        mb.face([P(ue, hw, H(B1)), P(ue, -hw, H(B1)), P(ue, -hw, H(slab(u3))), P(ue, hw, H(slab(u3)))][::-1], 'subway_in_wall')
+        for k in (0.3, 0.75):
+            ul = cu + (u3 - cu) * k
+            a_, b_ = ul + 0.6, ul - 0.6
+            mb.face([P(a_, -0.09, H(slab(a_)) - 0.03), P(a_, 0.09, H(slab(a_)) - 0.03), P(b_, 0.09, H(slab(b_)) - 0.03), P(b_, -0.09, H(slab(b_)) - 0.03)][::-1],
+                    'hall_light')
+        # ---- a handrail along each wall, 0.9 m over the nosings' line (a 4 cm bar 7 cm off the tiles)
+        line = [(Lh, 0.0), (u1, B1 / 2), (u2, B1 / 2), (u3, B1)]
+        for sg in (-1, 1):
+            va, vb = sg * (hw - 0.05), sg * (hw - 0.09)
+            for (ua, ha), (ub_, hb) in zip(line[:-1], line[1:]):
+                za, zb_ = H(ha) + 0.9, H(hb) + 0.9
+                mb.face([P(ua, va, za + 0.04), P(ub_, va, zb_ + 0.04), P(ub_, vb, zb_ + 0.04), P(ua, vb, za + 0.04)][::sg], 'frame_silver')
+                mb.face([P(ua, vb, za), P(ub_, vb, zb_), P(ub_, vb, zb_ + 0.04), P(ua, vb, za + 0.04)][::-sg], 'frame_silver')
+                mb.face([P(ua, vb, za), P(ub_, vb, zb_), P(ub_, va, zb_), P(ua, va, za)][::sg], 'frame_silver')
+                # its brackets off the wall, every 1.5 m or so
+                n_ = max(2, int(round(abs(ua - ub_) / 1.5)) + 1)
+                for k in range(n_):
+                    f_ = (k + 0.5) / n_
+                    q = P(ua + (ub_ - ua) * f_, sg * (hw - 0.045), 0.0)
+                    mb.box((q[0], q[1], z + za + (zb_ - za) * f_ - 0.015), (0.025, 0.09, 0.03), 'frame_silver', rotz=ang, skip=('top',))
         if len(e) > 9 and e[9]:
             RL, RW, rh = e[7:10]
             q = P(0.0, 0.0, 0.0)
@@ -1444,7 +1508,7 @@ def entrances():
             for u in (-L / 2 + 0.1, 0.0, L / 2 - 0.1):
                 for v in (-W / 2 + 0.1, W / 2 - 0.1):
                     q = P(u, v, 0.0)
-                    mb.box((q[0], q[1], z + (1.0 + rh - 0.28) / 2), (0.16, 0.16, rh - 0.28 - 1.0), 'paint_white', rotz=ang)
+                    mb.box((q[0], q[1], z + (1.1 + rh - 0.28) / 2), (0.16, 0.16, rh - 0.28 - 1.1), 'paint_white', rotz=ang)
             q = P(RL / 2 - 1.3, 0.0, 0.0)
             mb.box((q[0], q[1], z + rh + 0.55), (1.0, 1.0, 1.1), 'paint_black', rotz=ang, skip=('bottom',))
             continue

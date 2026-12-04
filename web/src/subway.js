@@ -1,6 +1,7 @@
 // 2호선 신촌역 안 (2026-12-05): the stairs down from one of the junction's entrances (campus.json town.entrances), a
 // passage, the concourse (매표소, 승차권 자동발매기, the gates) and the stairs down to its side platform, the trains of
-// both ways coming in and going out. Loaded only when the walker says yes to 「신촌역 안으로 들어가시겠습니까?」
+// both ways coming in and going out; the walker goes as far as the gates (GATES_OPEN). Loaded only when the walker
+// says yes to 「신촌역 안으로 들어가시겠습니까?」
 // (main.js enterSubway: a dynamic import, no file of its own beyond this code: every surface is drawn here, its
 // pictures on canvases), and drawn as a scene of its own: while the walker is inside, nothing of the campus or the
 // streets is updated or drawn (main.js frame), so it costs the walk outside nothing.
@@ -28,6 +29,9 @@ const PF_FLIGHT = 19;
 const B2 = B1 - 2 * PF_FLIGHT * RISE;      // the platform's floor (-12.9 m)
 const PF_W = 5.0, PF_LEN = 200, TRACK_W = 4.2, PF_H = 1.1;   // platform width, length, a track's bed, platform over the rail
 const CAR = 19.5, CARS = 10;               // 2호선's ten cars
+// the gates stay shut to the walker (no ticket: 2026-12-05, the user's word): the concourse is walked up to them, the
+// platform and its trains stand beyond (heard, not reached). true: the gaps are open and the platform is peopled
+const GATES_OPEN = false;
 const SOUTH = new Set([5, 6, 7]);          // the stairs on the south corners (tools/sinchon_rotary.py EXITS)
 const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 
@@ -170,7 +174,11 @@ export class Subway {
     this.W = W;
     this.scene = new THREE.Scene();
     this.scene.name = 'subway';
+    // the walker's walls are flat (no height), and the passage and the concourse lie under the walk at the top: the
+    // walk's own walls (colTop: its far edges, the hole's hip walls) hold only while the walker is up there, the
+    // station's (col) only below (update swaps the walker's)
     this.col = new Colliders();
+    this.colTop = new Colliders();
     this.t = 0;
     this.trains = [];
     this.lamps = [];
@@ -180,10 +188,10 @@ export class Subway {
 
   // campus (x, y) of a point (u, v)
   cxy(u, v) { const f = this.frame; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  // a wall to the walker: a thin box along (u0, v0) - (u1, v1)
-  wall(u0, v0, u1, v1, t = 0.1) {
+  // a wall to the walker: a thin box along (u0, v0) - (u1, v1); col: the station's walls or the walk's at the top
+  wall(u0, v0, u1, v1, t = 0.1, col = this.col) {
     const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * t, nv = du / l * t;
-    this.col.addPolygon([this.cxy(u0 - nu, v0 - nv), this.cxy(u1 - nu, v1 - nv), this.cxy(u1 + nu, v1 + nv), this.cxy(u0 + nu, v0 + nv)]);
+    col.addPolygon([this.cxy(u0 - nu, v0 - nv), this.cxy(u1 - nu, v1 - nv), this.cxy(u1 + nu, v1 + nv), this.cxy(u0 + nu, v0 + nv)]);
   }
 
   materials() {
@@ -203,6 +211,7 @@ export class Subway {
     M.ceil = std({ map: tex(tiles(1, sz, [226, 226, 220], '#9a9a94', 6, 5)), roughness: 0.8 });            // 60 cm panels
     M.paver = std({ map: tex(tiles(4, sz, [150, 146, 138], '#77746e', 5, 6)), roughness: 0.85 });
     M.concrete = std({ color: 0x9a978f, roughness: 0.9 });
+    M.coping = std({ color: 0xb9b8b4, roughness: 0.8 });
     M.white = std({ color: 0xe8e8e2, roughness: 0.6 });
     M.black = std({ color: 0x181818, roughness: 0.6 });
     M.metal = std({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.8 });
@@ -230,19 +239,21 @@ export class Subway {
     b.floor('paver', -Lh - R, Lh, -this.W / 2 - R, -this.W / 2, 0, 1);
     b.floor('paver', -Lh - R, -Lh, -this.W / 2, this.W / 2, 0, 1);
     // the stairwell's walls to the hip over the walk, on down as the flights' side walls; the closed end
+    // (as the street's model, blender/town.py entrances: stone slabs outside under a coping, the tiles inside)
     for (const sg of [-1, 1]) {
       const vo = sg * this.W / 2, vi = sg * hw;
-      b.box('concrete', -Lh, Lh, Math.min(vo, vi), Math.max(vo, vi), 0, 1.0, 'ZXyY');
-      b.box('metal', -Lh, Lh, Math.min(vo, vi) + 0.05, Math.max(vo, vi) - 0.05, 1.0, 1.08, 'ZXxyY');
+      b.box('concrete', -Lh, Lh, Math.min(vo, vi), Math.max(vo, vi), 0, 1.0, sg > 0 ? 'XY' : 'Xy');
+      b.box('coping', -Lh - 0.03, Lh + 0.03, Math.min(vo, vi) - 0.04, Math.max(vo, vi) + 0.04, 1.0, 1.1);
     }
-    b.box('concrete', -Lh - 0.2, -Lh, -this.W / 2, this.W / 2, 0, 1.0, 'ZxX');
-    b.box('metal', -Lh - 0.15, -Lh - 0.05, -this.W / 2, this.W / 2, 1.0, 1.08, 'ZxX');
+    b.box('concrete', -Lh - 0.2, -Lh, -this.W / 2, this.W / 2, 0, 1.0, 'x');
+    b.wallU('wall', -hw, hw, -Lh, 0, 1.0, 1, 0.6);
+    b.box('coping', -Lh - 0.24, -Lh + 0.04, -this.W / 2 - 0.04, this.W / 2 + 0.04, 1.0, 1.1);
     // the canopy of 1997 (where the scans have one) or the sign pole
     const e = this.ent;
     if (e.length > 9 && e[9]) {
       const [RL, RW, rh] = e.slice(7, 10);
       b.box('white', -RL / 2, RL / 2, -RW / 2, RW / 2, rh - 0.28, rh);
-      for (const u of [-Lh + 0.1, 0, Lh - 0.1]) for (const v of [-this.W / 2 + 0.1, this.W / 2 - 0.1]) b.box('white', u - 0.08, u + 0.08, v - 0.08, v + 0.08, 1.0, rh - 0.28, 'xXyY');
+      for (const u of [-Lh + 0.1, 0, Lh - 0.1]) for (const v of [-this.W / 2 + 0.1, this.W / 2 - 0.1]) b.box('white', u - 0.08, u + 0.08, v - 0.08, v + 0.08, 1.1, rh - 0.28, 'xXyY');
       b.box('black', RL / 2 - 1.8, RL / 2 - 0.8, -0.5, 0.5, rh, rh + 1.1, 'ZxXyY');
     } else {
       b.box('metal', Lh - 0.24, Lh - 0.16, this.W / 2 + 0.31, this.W / 2 + 0.39, 0, 2.8, 'xXyY');
@@ -250,14 +261,15 @@ export class Subway {
       M.green = new THREE.MeshStandardMaterial({ color: 0x2f9a48, roughness: 0.5 });
     }
     // walls at the top: the walk ends at its picture's distance
-    this.wall(Lh + R, -this.W / 2 - R, Lh + R, this.W / 2 + R);
-    this.wall(-Lh - R, -this.W / 2 - R, -Lh - R, this.W / 2 + R);
-    this.wall(-Lh - R, this.W / 2 + R, Lh + R, this.W / 2 + R);
-    this.wall(-Lh - R, -this.W / 2 - R, Lh + R, -this.W / 2 - R);
-    // (round the hole on the walk: its long walls. Not its closed end: a wall to the walker stands from top to bottom,
-    // and the flight goes on under it; the walk ends at that end instead, so none gets round to it)
-    this.wall(-Lh, this.W / 2, Lh, this.W / 2, 0.25);
-    this.wall(-Lh, -this.W / 2, Lh, -this.W / 2, 0.25);
+    const T_ = this.colTop;
+    this.wall(Lh + R, -this.W / 2 - R, Lh + R, this.W / 2 + R, 0.1, T_);
+    this.wall(-Lh - R, -this.W / 2 - R, -Lh - R, this.W / 2 + R, 0.1, T_);
+    this.wall(-Lh - R, this.W / 2 + R, Lh + R, this.W / 2 + R, 0.1, T_);
+    this.wall(-Lh - R, -this.W / 2 - R, Lh + R, -this.W / 2 - R, 0.1, T_);
+    // (round the hole on the walk: its long walls and its closed end)
+    this.wall(-Lh, this.W / 2, Lh, this.W / 2, 0.25, T_);
+    this.wall(-Lh, -this.W / 2, Lh, -this.W / 2, 0.25, T_);
+    this.wall(-Lh - 0.1, -this.W / 2, -Lh - 0.1, this.W / 2, 0.25, T_);
     // ---- the flights: from the open end towards -u, a landing between
     const walk = [];                                   // the walked faces (a ramp over each flight: smooth on the feet)
     const W_ = (u0, u1, h0, h1, v0 = -hw, v1 = hw) => walk.push([u0, u1, h0, h1, v0, v1]);
@@ -280,17 +292,18 @@ export class Subway {
     const slab = -0.6, cTop = slab, cFoot = B1 + CEIL;
     // (under the walk the ceiling slopes down with the flights, from the slab at the hole's closed end to the passage's)
     const ceilAt = (uu) => (uu >= -Lh ? 0 : cTop + (cFoot - cTop) * Math.min(1, (-Lh - uu) / (-Lh - ub)));
+    const wallTop = (uu) => (uu >= -Lh ? 1.0 : ceilAt(uu));        // (in the open hole: up to the hip wall's coping)
     for (const sg of [-1, 1]) {
       // (in strips along u: the floor under the wall steps down with the flights)
       for (let uu = top; uu > ub + 0.01; uu -= 0.6) {
         const u1 = Math.max(ub, uu - 0.6), fa = this.stairH(u1, top, ub), fb = this.stairH(uu, top, ub);
-        b.strip('wall', u1, uu, sg * hw, fa - 0.3, ceilAt(u1), fb - 0.3, ceilAt(uu), -sg, 0.6);
-        b.strip('wallLow', u1, uu, sg * (hw - 0.01), fa - 0.3, fa + 1.0, fb - 0.3, fb + 1.0, -sg, 0.6);
+        b.strip('wall', u1, uu, sg * hw, fa - 0.3, wallTop(u1), fb - 0.3, wallTop(uu), -sg, 0.6);
+        if (u1 < -Lh) b.strip('wallLow', u1, uu, sg * (hw - 0.01), fa - 0.3, fa + 1.0, fb - 0.3, fb + 1.0, -sg, 0.6);
       }
       this.wall(ub, sg * hw, Lh, sg * hw);
     }
     b.slope('ceil', -Lh, cTop, ub, cFoot, -hw, hw, 0.6);
-    b.wallU('concrete', -hw, hw, -Lh, slab, 0, 1);        // (the slab's edge seen from the flight)
+    b.wallU('wall', -hw, hw, -Lh, slab, 0, 1, 0.6);       // (the slab's edge seen from the flight: tiled as the wall over it)
     // handrails along both side walls
     for (const sg of [-1, 1]) {
       const v = sg * (hw - 0.06);
@@ -356,6 +369,7 @@ export class Subway {
       if (k < gates - 1) {                               // the tripod's one arm across the gap, the other two down
         const vb = v0 + cab;
         b.box('metal', GU - 0.02, GU + 0.02, vb, vb + 0.5, B1 + 0.86, B1 + 0.9);
+        if (!GATES_OPEN) this.wall(GU, vb, GU, vb + gap, 0.06);          // (the arm does not turn: no ticket)
       }
     }
     for (const sg of [-1, 1]) {                         // rails from the end gates to the walls
@@ -493,8 +507,10 @@ export class Subway {
     key.position.set(...b.w(5, 3, 30));
     key.target.position.set(...b.w(0, 0, 0));
     this.scene.add(key, key.target);
-    this.day = new THREE.PointLight(0xfff4e0, 160, 14, 1.6);          // (the daylight down the open stairwell)
-    this.day.position.set(...b.w(this.Lh - 2.5, 0, 0.3));
+    // (the daylight down the open stairwell: from under the canopy, weak enough for the pale tiles beside it to keep
+    // their joints: 160 at the walk's height washed the walls white, 2026-12-05)
+    this.day = new THREE.PointLight(0xfff4e0, 30, 14, 1.6);
+    this.day.position.set(...b.w(this.Lh - 2.5, 0, 2.0));
     this.scene.add(this.day);
     // ---- where things are, for the walker and the trains
     this.top = { u: Lh + 0.9 };
@@ -630,6 +646,7 @@ export class Subway {
     this.updateTrains(dt);
     const f = this.frame, dx = player.pos.x - f.x, dy = -player.pos.z - f.y;
     const u = dx * f.c + dy * f.s, h = player.pos.y - f.z;
+    player.col = h > -1.2 ? this.colTop : this.col;      // (the walk's walls at the top, the station's below)
     if (h < -1.5) this.armed = true;
     if (this.armed && h > -0.3 && u > this.Lh + 0.2) { this.armed = false; this.onLeave?.(); }
     // the daylight down the stairwell fades as one goes down (and the street's picture with it: the eye adapts)
@@ -642,7 +659,7 @@ export class Subway {
   // per frame (a model takes some milliseconds)
   async populate() {
     const { cast } = this.o;
-    if (!cast) return;
+    if (!cast || !GATES_OPEN) return;                   // (none is seen from this side of the gates)
     const r = rnd(97 + this.no), { PU, PB, PVh } = this.pf, n = this.o.mobile ? 6 : 10;
     const { c, s } = this.frame, face = Math.atan2(-c, s);
     for (let k = 0; k < n; k++) {

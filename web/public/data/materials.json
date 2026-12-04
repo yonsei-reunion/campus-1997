@@ -1870,5 +1870,94 @@
    0.44
   ],
   "f0": 0.12
+ },
+ "subway_tile": {
+  "_doc": "2호선 신촌역 출입구의 계단 벽 안쪽 작은 타일 (서울연구원 52206 · 52204, 1996.6; blender/town.py entrances)",
+  "weather": 0.3,
+  "streak": 0.4,
+  "tex": "white_square_tiles",
+  "tile": 1.0,
+  "tint": [
+   0.72,
+   0.69,
+   0.6
+  ],
+  "rough": 0.45
+ },
+ "subway_nosing": {
+  "_doc": "신촌역 출입구 계단코의 어두운 미끄럼막이 띠",
+  "color": [
+   0.07,
+   0.07,
+   0.065
+  ],
+  "rough": 0.9
+ },
+ "subway_in_wall": {
+  "_doc": "신촌역 출입구에서 보도 밑으로 들어간 계단의 벽: 통로의 형광등 빛을 받은 타일(조금 스스로 빛남: 그림자 지도가 없는 폰에서도 같은 밝기)",
+  "color": [
+   0.17,
+   0.16,
+   0.14
+  ],
+  "rough": 0.6,
+  "emissive": [
+   0.8,
+   0.78,
+   0.66
+  ],
+  "emissiveIntensity": 0.035
+ },
+ "subway_in_step": {
+  "_doc": "보도 밑 계단의 디딤판 · 통로 바닥",
+  "color": [
+   0.1,
+   0.1,
+   0.095
+  ],
+  "rough": 0.8,
+  "emissive": [
+   0.6,
+   0.6,
+   0.56
+  ],
+  "emissiveIntensity": 0.02
+ },
+ "subway_in_nosing": {
+  "_doc": "보도 밑 계단의 계단코 띠",
+  "color": [
+   0.04,
+   0.04,
+   0.04
+  ],
+  "rough": 0.9
+ },
+ "subway_in_ceil": {
+  "_doc": "보도 밑 계단의 비스듬한 천장",
+  "color": [
+   0.15,
+   0.15,
+   0.14
+  ],
+  "rough": 0.9,
+  "emissive": [
+   0.8,
+   0.8,
+   0.76
+  ],
+  "emissiveIntensity": 0.03
+ },
+ "subway_step": {
+  "_doc": "신촌역 출입구 계단의 디딤판 · 참: 밝은 회색 돌 (역 안의 계단과 같은 밝기, web/src/subway.js)",
+  "weather": 0.15,
+  "tex": "granite_tile",
+  "tile": 1.1,
+  "tint": [
+   3.3,
+   3.2,
+   3.05
+  ],
+  "sat": 0.3,
+  "rough": 0.72
  }
 }

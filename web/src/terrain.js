@@ -284,6 +284,26 @@ function islandBed(bed) {
   return [bed[i - 1][0], bed[i][0], bed[i + 1]?.[1] === 'white' ? bed[i + 1][0] : bed[i][0]];
 }
 
+// the subway's stairwells as the ground's holes (makeNearTerrain uPit*): from campus.json town.entrances [x, y, the long
+// side's way, length, width, ...]: the hole runs from the open end (the top step's edge) to the middle of the wall at
+// the closed end, and to the middle of each side wall (the walls are 0.2 m, blender/town.py entrances)
+const PITS = 8;
+function pitUniforms(ents) {
+  const A = [], B = [];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < PITS; i++) {
+    const e = ents[i];
+    if (!e) { A.push(new THREE.Vector4(0, 0, 1, 0)); B.push(new THREE.Vector2(-1, -1)); continue; }
+    const [x, y, ang, L, W] = e, c = Math.cos(ang), s = Math.sin(ang);
+    A.push(new THREE.Vector4(x + 0.05 * c, y + 0.05 * s, c, s));
+    B.push(new THREE.Vector2(L / 2 - 0.05, W / 2 - 0.1));
+    const r = Math.hypot(L, W) / 2 + 0.5;
+    x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r);
+  }
+  if (ents.length > PITS) console.warn('terrain: more stairwells than uPit holds', ents.length);
+  return { uPitA: { value: A }, uPitB: { value: B }, uPitBox: { value: new THREE.Vector4(x0, y0, x1, y1) } };
+}
+
 export function makeNearTerrain(hf, campus, lib) {
   const g = gridGeometry(hf, { skirt: 40 });
   const S = campus.splat;
@@ -297,8 +317,8 @@ export function makeNearTerrain(hf, campus, lib) {
     uDry: { value: loadTex('assets/textures/ground_dry.png', { srgb: false, repeat: false , share: true }) },
     uPaveAng: { value: new THREE.Vector2(...(campus.pave?.ang ?? [0, 0])) },
     uRect: { value: new THREE.Vector4(S.x0, S.y0, S.x1, S.y1) },
-    // 신촌 로터리's own map past the campus's (tools/sinchon_rotary.py town_splat): R asphalt, G paving, B the subway's
-    // stairwells (dark), the rest of its rectangle the ground's own (the round island's lawn)
+    // 신촌 로터리's own map past the campus's (tools/sinchon_rotary.py town_splat): R asphalt, G paving (B: the subway's
+    // stairwells, not read: uPit below cuts them out), the rest of its rectangle the ground's own (the round island's lawn)
     uTSplat: { value: campus.tsplat ? loadTex('assets/textures/ground_splat_town.png', { srgb: false, repeat: false , share: true }) : null },
     uTRect: { value: campus.tsplat ? new THREE.Vector4(campus.tsplat.x0, campus.tsplat.y0, campus.tsplat.x1, campus.tsplat.y1) : new THREE.Vector4(0, 0, -1, -1) },
     // 무악학사 · 북문's map (tools/muak.py pack): beside the town's in the same texture; uTAtlas: the town's width and
@@ -310,6 +330,10 @@ export function makeNearTerrain(hf, campus, lib) {
     // and height in it (fractions)
     uERect: { value: campus.tsplat?.east ? new THREE.Vector4(...campus.tsplat.east) : new THREE.Vector4(0, 0, -1, -1) },
     uEAtlas: { value: new THREE.Vector3(...(campus.tsplat?.atlas?.slice(5, 8) ?? [0, 1, 1])) },
+    // the subway's stairwells (campus.json town.entrances; blender/town.py entrances builds the flights under them): the
+    // ground over each is cut out, the hole's rectangle in its own frame [middle x, y, cos, sin] and [half length, half
+    // width]; uPitBox: the rectangle round them all (the test is skipped outside it)
+    ...pitUniforms(campus.town?.entrances ?? []),
     // the rotary's round island (campus.json town.island, tools/sinchon_rotary.py BED): its middle, and the radii
     // its bed's dark band and white flowers lie between (inner dark, dark | white, outer white)
     uIsland: { value: new THREE.Vector2(...(campus.town?.island?.c ?? [0, 0])) },
@@ -338,6 +362,7 @@ export function makeNearTerrain(hf, campus, lib) {
         uniform sampler2D uSplat, uDry, aD, pD, dD, gdN, apN, gfD, uTSplat;
         uniform vec4 uRect, uTRect, uNRect, uERect, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
         uniform vec2 uIsland; uniform vec3 uBed;
+        uniform vec4 uPitA[${PITS}]; uniform vec2 uPitB[${PITS}]; uniform vec4 uPitBox;
         vec3 gTN; float gRough;
         float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         ${PAVE_GLSL}
@@ -351,7 +376,12 @@ export function makeNearTerrain(hf, campus, lib) {
         vec2 tuv = vec2((wp.x - uTRect.x) / (uTRect.z - uTRect.x), (uTRect.w - wp.y) / (uTRect.w - uTRect.y));
         float insideT = (1.0 - inside) * step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
         vec3 tsp = texture2D(uTSplat, tuv * uTAtlas.xy).rgb;
-        float pit = tsp.b * insideT;
+        if (wp.x > uPitBox.x && wp.x < uPitBox.z && wp.y > uPitBox.y && wp.y < uPitBox.w) {
+          for (int i = 0; i < ${PITS}; i++) {              // (the subway's stairwells: no ground over the flights)
+            vec2 pd = wp - uPitA[i].xy;
+            if (abs(dot(pd, uPitA[i].zw)) < uPitB[i].x && abs(dot(pd, vec2(-uPitA[i].w, uPitA[i].z))) < uPitB[i].y) discard;
+          }
+        }
         sp = mix(sp, vec3(tsp.rg, 0.0), insideT);
         vec2 nuv = vec2((wp.x - uNRect.x) / (uNRect.z - uNRect.x), (uNRect.w - wp.y) / (uNRect.w - uNRect.y));
         float insideN = (1.0 - inside) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
@@ -422,7 +452,6 @@ export function makeNearTerrain(hf, campus, lib) {
         float town = max(smoothstep(0.0, 1.0, (max(outD.x, wp.y - uRect.w) + (macro - 0.5) * 30.0) / 40.0), step(wp.y, uRect.y))
           * (1.0 - smoothstep(53.0, 83.0, vWPos.y + 0.052 + 0.00522 * wp.x + 0.00248 * wp.y + (macro - 0.5) * 30.0));   // (oldTilt)
         albedo = mix(albedo, vec3(0.25, 0.245, 0.24) * mix(0.92, 1.1, n2), town * (1.0 - insideT - insideN - insideE));
-        albedo *= 1.0 - 0.96 * smoothstep(0.3, 0.7, pit);      // (the stairwell's dark)
         // the island bed's dark band and white flowers (52158, May 1996; the pansies' yellow band is shrubs): rings
         // round its middle, their edges a touch uneven; dark leaves, then cream flowers over their leaves, speckled.
         // Only on the island (a branch the rest of the ground skips; its edge pixels weigh nothing)
