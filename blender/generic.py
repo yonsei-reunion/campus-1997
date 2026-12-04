@@ -22,9 +22,11 @@ STYLE = {
     'city':   dict(wall='brick_red', alt='plaster_cream', glass='glass', frame='frame_silver', bay=3.0, ww=0.5, sill=0.95, head=0.6, band=False, depth=0.15, mull=1),
 }
 FH = {'modern': 3.8, 'white': 3.6, 'stone': 4.2, 'house': 3.4, 'gym': 6.5, 'city': 3.0, 'brick': 3.6, 'tile': 3.4, 'stone_pale': 4.0}
-# sign_shops' cells a town house's board no longer shows (its draw is still taken): 0 독수리다방 (its own house stands
-# on 연세로: tools/yro97.py DOK97) and 11 노래방, words with nothing to place them on these houses (2026-12-04)
-SHOP_SIGNS_OFF = {0, 11}
+# sign_shops' cells a town house's board no longer shows (its draw is still taken).  None: the sixteen were kinds of shop
+# (복사·제본, 호프, 당구장, 하숙 …) and two names (독수리다방, 연세문구) hung on the houses at random, none of them read
+# off a house round the campus (2026-12-04: 독수리다방 · 노래방 first, the rest the same day; reference/고증/4.10.2
+# 「세로 간판」 「글」).  The houses' ground floors show their windows
+SHOP_SIGNS_OFF = set(range(16))
 
 
 def wall_edge(mb, a, b, z0, z1, nfloors, fh, st, rnd, skip_windows=False, ground_floor_shop=False, door=None,
