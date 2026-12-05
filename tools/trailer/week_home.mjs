@@ -1,9 +1,10 @@
-// 주간 새 소식 영상의 첫 장면: 첫 페이지(index.html)를 위에서 「최근 쪽지」까지 내리며 프레임으로 찍는다.
+// 주간 새 소식 영상의 첫 장면: 첫 페이지(index.html)를 위에서 「최근 쪽지」까지 내리고, 「새 소식」 탭을 눌러 날짜 목록까지 프레임으로 찍는다.
 //   node tools/trailer/week_home.mjs <출력 폴더> [--port 5231] [--every 15] [--week '2026년 11월 30일 ~ 12월 5일']
 // <출력 폴더>/w_home/%05d.jpg (1920 × 1080, 30 fps) 와 meta.json 을 쓴다(intro.mjs 의 장면과 같은 꼴: intro_video.py
 // CLIPS_WEEK 의 'w_home'). 게임 페이지가 아니라서 intro.mjs 와 따로 돈다(가볍다: 20초쯤).
 // - 쪽지는 실제 것을 싣지 않는다: DoltHub 의 쪽지 조회를 가로채 아래 NOTES(지어낸 글)를 돌려준다. 새 소식 조회는 그대로 둔다.
-// - 자막은 이 파일이 얹는다: 왼쪽에 「새 소식」과 날짜(--week)의 어두운 판, 쪽지 목록 오른쪽 여백에 큰 글씨.
+// - 자막은 이 파일이 얹는다: 왼쪽에 「새 소식」과 날짜(--week)의 어두운 판, 쪽지 목록 오른쪽 여백에 큰 글씨, 소식 목록 오른쪽에 어두운 판.
+//   탭을 누르는 때(T2)에는 탭 둘레에 노란 테를 잠깐 띄우고, 소식 목록이 뜰 때까지 프레임을 멈춘다.
 //   첫 페이지는 Do Hyeon 을 받지 않으므로 자막의 글꼴은 web/node_modules/@fontsource 의 파일을 그대로 넣는다.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -19,7 +20,8 @@ const port = arg('port', '5231');
 const every = +arg('every', '1');
 const WEEK = arg('week', '');
 const W = 1920, H = 1080, FPS = 30, DPR = 1.5;
-const SECS = 9.4;
+const SECS = 12.4;
+const T2 = 6.4;                 // 「새 소식」 탭을 누르는 때(초)
 
 // 화면에 보일 쪽지(지어낸 글). 맨 위가 가장 새 것: [글, 이름, 색, 곳, 몇 시간 전]
 const NOTES = [
@@ -70,7 +72,7 @@ const face = (family, weight, pkg, file) => `@font-face { font-family: "${family
   fs.readFileSync(path.join(root, 'web/node_modules/@fontsource', pkg, 'files', file)).toString('base64')}) format("woff2"); }\n`;
 const faces = face('Do Hyeon', 400, 'do-hyeon', 'do-hyeon-korean-400-normal.woff2')
   + face('Noto Sans KR', 500, 'noto-sans-kr', 'noto-sans-kr-korean-500-normal.woff2') + face('Noto Sans KR', 700, 'noto-sans-kr', 'noto-sans-kr-korean-700-normal.woff2');
-const info = await page.evaluate(async ([week, dpr, faces]) => {
+const info = await page.evaluate(async ([week, dpr, faces, T2]) => {
   const css = document.createElement('style');
   css.textContent = faces + `
   html { scroll-behavior: auto !important; }
@@ -87,13 +89,21 @@ const info = await page.evaluate(async ([week, dpr, faces]) => {
   #iv .side b { display: block; font: 400 80px/1.15 "Do Hyeon", sans-serif; }
   #iv .side span { display: block; margin-top: 20px; font: 500 34px/1.5 "Noto Sans KR", sans-serif; }
   #iv .side i { font-style: normal; background: linear-gradient(transparent 58%, #ffe45c 58%); }
+  #iv .news { left: 1452px; top: 300px; width: 424px; box-sizing: border-box; padding: 30px 32px 34px; border-radius: 22px; background: rgba(12,20,44,.88);
+    box-shadow: 0 12px 34px rgba(0,0,0,.35); }
+  #iv .news em { display: inline-block; padding: 8px 24px 6px; border-radius: 999px; background: #ffe45c; color: #1b2236; font: 400 44px/1.2 "Do Hyeon", sans-serif; }
+  #iv .news b { display: block; margin-top: 20px; font: 400 62px/1.15 "Do Hyeon", sans-serif; }
+  #iv .news span { display: block; margin-top: 12px; font: 500 30px/1.45 "Noto Sans KR", sans-serif; opacity: .92; }
+  #iv .ring { box-sizing: border-box; border: 7px solid #ffe45c; border-radius: 999px; box-shadow: 0 0 0 5px rgba(27,34,54,.55), 0 6px 22px rgba(0,0,0,.3); }
   `;
   document.head.appendChild(css);
   await Promise.all([document.fonts.load('40px "Do Hyeon"', '가A'), document.fonts.load('500 40px "Noto Sans KR"', '가A'), document.fonts.load('700 40px "Noto Sans KR"', '가A')]);
   const iv = document.createElement('div');
   iv.id = 'iv';
   iv.innerHTML = `<div class="tag"><em>새 소식</em><p>${week.replace(/^(\d+년) /, '$1<br>')}</p><b>새 첫 페이지</b><span>게임을 받기 전에<br>바로 열리는 가벼운 페이지</span></div>
-    <div class="side c2"><b>첫 페이지에<br>최근 쪽지</b><span>캠퍼스 곳곳에 붙은 쪽지를<br><i>게임을 열기 전에</i> 읽기</span></div>`;
+    <div class="side c2"><b>첫 페이지에<br>최근 쪽지</b><span>캠퍼스 곳곳에 붙은 쪽지를<br><i>게임을 열기 전에</i> 읽기</span></div>
+    <div class="news"><em>새 소식 탭</em><b>날짜마다<br>바뀐 것</b><span>요약으로 읽고<br>날짜를 눌러 화면 캡처까지</span></div>
+    <div class="ring"></div>`;
   document.documentElement.appendChild(iv);
   const $ = (q) => iv.querySelector(q);
   const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -101,21 +111,39 @@ const info = await page.evaluate(async ([week, dpr, faces]) => {
   const head = document.querySelector('#notes h2') || document.querySelector('#notes');
   const y1 = Math.max(0, head.getBoundingClientRect().top + scrollY - 92);
   const T0 = 2.2, T1 = 3.5;
+  // 「새 소식」 탭: 누르기 전 0.8초 동안 탭 둘레에 테, 누른 뒤에는 그 탭의 목록을 천천히 내림
+  const tab = document.querySelector('#tab-news');
+  let y2 = null;
+  window.__toNews = async () => {
+    tab.click();
+    for (let k = 0; k < 150 && !document.querySelector('#news-list li:not(.status)'); k++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 600));
+    const h2 = document.querySelector('#news h2') || document.querySelector('#news');
+    y2 = Math.max(0, h2.getBoundingClientRect().top + scrollY - 92);
+    return { y2, items: document.querySelectorAll('#news-list li:not(.status)').length };
+  };
   window.__frame = (t) => {
-    const y = y1 * smooth((t - T0) / (T1 - T0)) + Math.max(0, t - T1) * 40;
+    const y = y2 === null ? y1 * smooth((t - T0) / (T1 - T0)) + Math.max(0, t - T1) * 40 : y2 + Math.max(0, t - T2 - 0.9) * 46;
     scrollTo(0, y);
-    on($('.tag'), t, 0.15, 1e9, 0.3);
-    on($('.c2'), t, T1 - 0.3, 1e9);
+    on($('.tag'), t, 0.15, T2 - 0.1, 0.3);              // (소식 목록의 날짜 칸을 가리므로 탭을 누르기 전에 걷음)
+    on($('.c2'), t, T1 - 0.3, T2 - 0.1);
+    on($('.news'), t, T2 + 0.2, 1e9);
+    const ring = $('.ring'), r = tab.getBoundingClientRect();
+    ring.style.left = ((r.left - 7) * dpr) + 'px'; ring.style.top = ((r.top - 5) * dpr) + 'px';
+    ring.style.width = ((r.width + 14) * dpr) + 'px'; ring.style.height = ((r.height + 10) * dpr) + 'px';
+    on(ring, t, T2 - 0.8, T2 + 0.45, 0.2);
   };
   return { y1, fonts: [...document.fonts].filter((f) => f.status === 'loaded' && /Do Hyeon|Noto Sans KR/.test(f.family)).length, notes: document.querySelectorAll('#notes article, #notes li').length };
-}, [WEEK, DPR, faces]);
+}, [WEEK, DPR, faces, T2]);
 console.log('home:', JSON.stringify(info));
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const n = Math.round(SECS * FPS);
 let saved = 0;
+const iNews = Math.round(T2 * FPS);
 for (let i = 0; i < n; i++) {
+  if (i === iNews) console.log('news tab:', JSON.stringify(await page.evaluate(() => window.__toNews())));
   await page.evaluate((t) => window.__frame(t), i / FPS);
   if (i % every === 0) { await page.screenshot({ path: path.join(out, String(every === 1 ? i : saved).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 93 }); saved++; }
 }
