@@ -59,12 +59,13 @@ description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로
 8. **커밋한다.** 영상은 git 밖이다. 고친 `tools/trailer/intro*` 와 이 스킬, README(통계를 고쳤으면)만 커밋한다(`/shared-commit`).
 9. **올릴 글을 준비한다.** 제목 · 설명 · 구간 시각(6 의 출력에서)을 `trailer/intro_upload.txt`(git 밖)에 적고, 썸네일을 찍는다(5월의 언더우드관과 정원: `node tools/trailer/intro.mjs $W/take --seg thumb && cp $W/take/thumb/00000.jpg trailer/intro_thumb.jpg`. `extra: true` 인 장면이라 전체 녹화에는 들지 않는다). 치지직 스튜디오(`studio.chzzk.naver.com`)는 Chrome 확장이 막아 두었고 파일 올리기도 10 MB 까지라, 올리는 일은 사용자가 한다.
 
-## 주간 새 소식 영상 (1분 안쪽)
+## 주간 새 소식 영상 (1분 안팎)
 
-한 주의 새 소식(DoltHub 의 표 `releases`: `node tools/news_db.mjs list 7`, 내용은 `get` 이나 `dump`)을 1분 안쪽으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
+한 주의 새 소식(DoltHub 의 표 `releases`: `node tools/news_db.mjs list 7`, 내용은 `get` 이나 `dump`)을 1분 안팎으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
 
 - 주마다 고치는 곳: 날짜(`week_home.mjs --week`, 「이번 주」 대신 정확한 날짜), 장면마다의 자막, `stills(...)` 의 그림 목록. 순서는 `intro_video.py` 의 `CLIPS_WEEK`, 바람 · 새소리를 까는 장면은 그 파일의 `spans(...)`.
 - 첫 장면은 첫 페이지(`w_home`: `week_home.mjs` 가 index.html 을 위에서 「최근 쪽지」까지 내리고 「새 소식」 탭을 눌러 날짜 목록까지 찍음, 왼쪽 판에 「새 소식」과 날짜, 쪽지는 그 파일의 지어낸 `NOTES`, 소식 목록은 DoltHub 의 실제 것)이고 끝은 주소(`w_end`).
+- 새로 지은 건물은 사진 비교 카드만 두지 않고 게임의 카메라가 그 둘레를 나는 장면을 카드 앞에 둔다(`w_alumni`: 건물의 틀 `alm(긴 방향, 안쪽, 해발)` 로 앞면을 따라 날아 뒤 위로. 정면에서는 앞 벽에서 45 m쯤 물러나야 자막이 1층을 가리지 않는다). 그래서 1분을 조금 넘어도 된다.
 - 그 주에 가장 큰 변화는 게임을 직접 찍고(첫 페이지 바로 뒤), 나머지는 카드로 둔다. 직접 찍는 장면 서넛에 카드 대여섯 장이면 55초 안팎이다.
 - 자막에 「연세로」를 쓰지 않는다(「신촌 거리」 · 「신촌 로터리」).
 - 게임을 직접 찍는 장면(말하는 얼굴, 날아 들어가기, 쪽지 붙이기, 계절)과 새 소식의 전 · 후 그림을 두 장의 카드로 보이는 장면(`stills`: 그림 안의 두 칸 `a` · `b` 를 px 로, 뒤에는 그곳 하늘을 흐리게)을 섞는다. 카드 그림은 `web/public/assets/news/` 의 것만.
@@ -77,7 +78,7 @@ node tools/trailer/intro.mjs $W/take --segments intro_segments.js,week_segments.
 node tools/trailer/intro_audio.mjs $W/take
 .venv/bin/python tools/trailer/intro_video.py $W/take trailer/week_<날짜>.mp4 --week
 ```
-- 길이를 찍어 주는 줄로 60초 안인지 본다. 넘으면 카드 장면의 `t` 와 나는 장면의 빠르기부터 줄인다.
+- 길이를 찍어 주는 줄로 60 ~ 75초인지 본다. 더 길면 카드 장면의 `t` 와 나는 장면의 빠르기부터 줄인다.
 - 골목으로 날아 들어갈 때는 골목의 실제 자리(`tools/yro97.py` `CHAMP_LANE` · `LANE13`)의 가운데 선으로 꺾는다. 어귀의 나무 · 모퉁이 지붕에 붙기 쉬우니 가로수 위(땅 위 9 m)로 어귀까지 가서 꺾으며 내려간다.
 - 카드의 두 칸이 전 · 후가 아니면 `arrow: false`, 오른쪽 칸이 다른 그림이면 `file2` · `size2`. 뒤에 까는 하늘의 계절은 `stills(items, 끝, 계절)`.
 - 신촌역 안(`w_subway`): 거리에서 출입구로 걸어 들어가 「신촌역 안으로 들어가시겠습니까?」가 뜨면 「예」를 누르고, 역 안이 지어질 때까지 `step` 안에서 기다린다(그동안 프레임은 저장되지 않음). 역 안에서는 컷마다 걷는 사람을 그 자리에 놓고(`put`) 고정한 카메라로 찍는다. 발매기 · 개찰구 · 승강장의 자리는 `web/src/subway.js`, 전동차가 들어오는 때는 `trains[0].t`. 알림 글(`s.say`)은 실제 시간으로 사라지니 길게 띄우고 컷이 바뀔 때 지운다.

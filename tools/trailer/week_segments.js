@@ -1,9 +1,9 @@
-// 주간 새 소식 영상의 장면들 (1분 안쪽). intro_page.js · intro_segments.js 뒤에 넣는다:
+// 주간 새 소식 영상의 장면들 (1분 안팎). intro_page.js · intro_segments.js 뒤에 넣는다:
 //   node tools/trailer/intro.mjs <출력 폴더> --segments intro_segments.js,week_segments.js
 //   .venv/bin/python tools/trailer/intro_video.py <출력 폴더> trailer/week.mp4 --week
 // 장면 이름은 w_ 로 시작한다. 주마다 고쳐 쓰는 곳: 장면마다의 자막, stills(새 소식의 전 · 후 그림). 제목 · 날짜와 첫 페이지는
 // week_home.mjs 가 따로 찍는다(w_home: 게임 페이지가 아닌 index.html).
-// 게임을 직접 찍는 장면(신촌역 안, 신촌 거리에서 오늘의 책 골목으로, 디카로 사진 찍기)과, 새 소식의 전 · 후
+// 게임을 직접 찍는 장면(신촌역 안, 신촌 거리에서 오늘의 책 골목으로, 동문회관 둘레, 디카로 사진 찍기)과, 새 소식의 전 · 후
 // 그림(web/public/assets/news/)을 두 장의 카드로 보여 주는 장면(stills)이 섞인다. 카드 뒤에는 그곳 하늘의 게임을 흐리게 깐다.
 // 보이는 글에는 「연세로」를 쓰지 않는다(「신촌 거리」 · 「신촌 로터리」).
 (() => {
@@ -116,10 +116,51 @@
     },
   });
 
+  // ---------------------------------------------------------------- 동문회관: 성산로 위에서 앞면을 따라 날아 동쪽 끝을 돌아 뒤 강당 위로
+  // 자리는 tools/alumni97.py 의 틀: 성산로 쪽 건물의 가운데 c, 긴 방향 t(북동), 안쪽 n(북서). alm(긴 방향, 안쪽, 해발)
+  const ALM = { c: [401.9, -142.0], t: [0.713, 0.701], n: [-0.701, 0.713] };
+  const alm = (u, v, h) => [ALM.c[0] + ALM.t[0] * u + ALM.n[0] * v, ALM.c[1] + ALM.t[1] * u + ALM.n[1] * v, h];
+  seg.w_alumni = {
+    n: 0,
+    async init(arg) {
+      await y.townReady;
+      if (y.chunks.allIn) await y.chunks.allIn;
+      toBird();
+      hud('none');
+      this.fast = arg?.fast || 1;
+      const wp = arg?.wp || [
+        [alm(-66, -40, 45), 14, alm(-6, 0, 43), 46], [alm(-36, -50, 43.5), 13, alm(-4, 0, 43), 48],
+        [alm(0, -52, 43), 12, alm(0, 0, 43), 50], [alm(36, -46, 45.5), 13, alm(4, 2, 44), 50],
+        [alm(54, -14, 57), 14, alm(2, 6, 44), 50], [alm(32, 30, 77), 13, alm(-2, 8, 43), 50],
+      ];
+      Object.assign(this, tour(wp));
+      this.hold = 0.6;
+      this.n = Math.round((this.TA + this.hold) * FPS / this.fast);
+      console.log(`fly: w_alumni ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s; T ${wp.map((_, k) => this.T(k).toFixed(1)).join(' ')}`);
+      await ensure(ALM.c[0], ALM.c[1]);
+      this.at(0);
+      settle(90);
+    },
+    at(t) {
+      const q = this.pose(Math.min(t, this.TA));
+      birdCam(q.p[0], q.p[1], q.p[2], q.look[0], q.look[1], q.look[2], q.fov);
+    },
+    step(i, t) {
+      t *= this.fast;
+      this.at(t);
+      step();
+      const T = this.T;
+      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
+      show('chip', 'chip', '건물', t, 0, 999, { slide: 0 });
+      show('c1', 'cap', '<b>동문회관을 1993년에 지은 제 모양으로</b><span>흰 상자 5층 → 붉은 기와 맞배지붕, 아치 창의 1층, 가운데 동의 아치 유리</span>', t, 0.3, T(2.8));
+      show('c2', 'cap', '<b>둘레의 땅도 한 비탈에서 세 단으로</b><span>진입 찻길과 현관 계단, 뒤 옹벽 위의 윗길과 강당</span><small>1996 ~ 1999년 항공사진</small>', t, T(3.1), 999);
+    },
+  };
+
   // 건물: 동문회관(1997년 학교 홈페이지 사진과 게임), 성산로 북쪽 집 줄(1996년 서울연구원 사진과 게임)
   seg.w_build = stills([
     { file: '692_alumni_photo.jpg', size: [1200, 316], a: [0, 0, 597, 316], b: [603, 0, 597, 316], t: 2.9, chip: '건물',
-      name: '동문회관을 1993년에 지은 제 모양으로', note: '1997년 학교 홈페이지 사진과 게임', bg: [393, -133] },
+      name: '1997년 사진과 견준 동문회관', note: '1997년 학교 홈페이지 사진과 게임', bg: [393, -133] },
     { file: '720_ssnorth_photo52263.jpg', size: [1200, 399], a: [0, 0, 597, 399], b: [603, 0, 597, 399], t: 2.7, chip: '건물',
       name: '성산로 북쪽에 1997년의 집 열다섯 채', note: '1996년 사진(서울연구원 「사진으로 본 서울」)과 게임', bg: [470, -150] },
   ]);

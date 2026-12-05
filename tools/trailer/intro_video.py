@@ -74,12 +74,13 @@ CLIPS_SHORT = [
     ('games', None, None),
     ('info', ('mark', 'end', 0), None),
 ]
-# 주간 새 소식 영상(1분 안쪽): week_home.mjs 가 찍은 첫 페이지(w_home)와, intro.mjs --segments
+# 주간 새 소식 영상(1분 안팎): week_home.mjs 가 찍은 첫 페이지(w_home)와, intro.mjs --segments
 # intro_segments.js,week_segments.js 가 찍은 w_ 장면들
 CLIPS_WEEK = [
     ('w_home', None, None),
     ('w_subway', None, None),
     ('w_street', None, None),
+    ('w_alumni', None, None),
     ('w_build', None, None),
     ('w_tree', None, None),
     ('w_cam', None, None),
@@ -284,7 +285,7 @@ if not NO_AUDIO:
     walk = load('walk')
     if walk is not None:
         on = spans('posters', 'spring', 'seasons', 'shops', 'autumn', 'talk', 'film', 'heroes', 'cards', 'court', 'memo', 'phone', 'w_cam')
-        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday', 'w_street'), 1.0))[:, None]
+        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday', 'w_street', 'w_alumni'), 1.0))[:, None]
     fountain = load('fountain')
     if fountain is not None and span('birthday'):
         mix += looped(fountain, n) * (1.3 * env(n, [span('birthday')], 1.2))[:, None]
