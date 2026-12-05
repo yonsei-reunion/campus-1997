@@ -230,6 +230,10 @@ body.film #datestamp { display: block; }
 .mapwrap { background: var(--paper); padding: 18px; border-radius: 6px; position: relative; max-width: 96vw; }
 .mapwrap h2 { margin: 0; padding-right: 90px; font-family: var(--head); font-weight: 800; letter-spacing: -.01em; color: var(--mint-ink); }
 .maphint { margin: 2px 0 8px; padding-right: 90px; font-size: 13px; color: #5c6572; }
+.maptabs { display: flex; gap: 6px; margin: 8px 0 4px; }
+.maptabs button { flex: none; border: 2px solid var(--ink); border-radius: 999px; padding: 5px 14px; background: #efe9da; color: #5c6572;
+  font: 700 14px var(--title); cursor: pointer; }
+.maptabs button[aria-selected='true'] { background: var(--ink); color: #fff; }
 #bigmap { width: min(80vh, 88vw); height: min(80vh, 88vw); display: block; cursor: pointer; border-radius: 4px; touch-action: none; }
 
 /* ------------------------------------------------------------ pause: the walk's menu */
@@ -526,6 +530,8 @@ body.birds #stick { display: none; }
     padding: calc(10px + var(--st)) calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl)); }
   .mapwrap h2 { font-size: 20px; padding-left: 4px; }
   .maphint { font-size: 12px; padding-left: 4px; margin-bottom: 6px; }
+  .maptabs { margin: 6px 0 2px; padding-left: 4px; }
+  .maptabs button { padding: 4px 12px; font-size: 13px; }
   #bigmap { flex: 1 1 0; min-height: 0; width: 100%; height: auto; }
   #mapview .close { top: calc(8px + var(--st)); right: calc(8px + var(--sr)); }
   #tourbar .tour-bar button.more { display: inline-block; }

@@ -4,6 +4,13 @@ import { hallsOf, hallAt, hallDist } from './places.js';
 import { $, safeGet, safeSet, versioned, sharedBlob } from './util.js';
 
 const FOOT = new Set(['footway', 'path', 'steps', 'pedestrian']);
+// the big map's two sheets (setMapView): the campus, and 정문 밖 down 연세로 to 신촌 로터리 (campus metres, x0 y1 the
+// top left, x1 y0 the bottom right); a walker standing south of SOUTH_OF opens the map on the second
+const VIEWS = {
+  campus: { title: '1997 연세 캠퍼스 지도', x0: -360, y1: 560, x1: 420, y0: -480 },
+  town: { title: '1997 신촌 지도', x0: -330, y1: -345, x1: 140, y0: -1060 },
+};
+const SOUTH_OF = -440;
 
 // trace a campus-frame polyline through the map projection P
 function trace(x, pts, P) {
@@ -32,6 +39,8 @@ export class UI {
     this.minimap = $('#minimap');
     this.minimapCtx = this.minimap.getContext('2d');
     this.north = [];            // [{ name, pos, x, y, yaw }]: the places of the big map's inset (main.js, places.js NORTH)
+    this.town = [];             // the same for 신촌's places, pinned on the 신촌 sheet (main.js, places.js AREAS' last)
+    this.view = 'campus';       // the big map's sheet (VIEWS)
     this.mapCanvas = this._renderMap();
     // 무악학사 · 북문's roads are in no path of campus.json: drawn from the terrain's own map of the north once it is in
     // (a few seconds on, in an idle moment, or when the big map opens first: the whole map drawn again is 20 ms of 2D
@@ -49,6 +58,7 @@ export class UI {
     this._bindMap();
     $('#memory .close').onclick = () => this.closeMemory();
     $('#mapview .close').onclick = () => this.toggleMap(false);
+    document.querySelectorAll('[data-mapview]').forEach((b) => { b.onclick = () => this.setMapView(b.dataset.mapview); });
     this.updateStamps();
   }
 
@@ -259,9 +269,16 @@ export class UI {
         }
         if (near) { px = near.x; py = near.y; facing = near.yaw; }
       } else {
-        // snap to a landmark if close (on the screen: closer in metres when zoomed in)
-        const snap = 18 / (this._bigZ?.z || 1);
-        for (const l of this.spots) if (Math.hypot(l.pos[0] - px, l.pos[1] - py) < snap) [px, py] = l.pos;
+        // snap to a landmark if close (on the screen: closer in metres when zoomed in); a place of 신촌 (pinned on the
+        // building, its walker on the walk before it) is its walker's spot, facing it
+        const snap = 18 * this._bigFit(cv.width, cv.height, 'campus').s0 / s;
+        let near = null, nd = snap;
+        for (const p of this.town) {
+          const dd = Math.min(Math.hypot(p.pos[0] - px, p.pos[1] - py), Math.hypot(p.x - px, p.y - py));
+          if (dd < nd) { nd = dd; near = p; }
+        }
+        if (near) { px = near.x; py = near.y; facing = near.yaw; }
+        else for (const l of this.spots) if (Math.hypot(l.pos[0] - px, l.pos[1] - py) < snap) [px, py] = l.pos;
       }
       for (const b of this.c.buildings) if (pointInPoly(px, py, b.footprint)) return;
       this.toggleMap(false);
@@ -283,16 +300,22 @@ export class UI {
     this._bigF = dpr * 0.85;               // (canvas pixels per CSS pixel of writing: the names ~13 px on any screen)
     this._bigZ = { z: 1, px: 0, py: 0 };
     if (w < 1.6 * h) return;
-    const z = 2, { s0, ox0, oy0 } = this._bigFit(w, h);
-    const [a, b] = px === undefined ? this.toMap(30, 40) : this.toMap(px, py);
+    const z = 2, { s0, ox0, oy0 } = this._bigFit(w, h), V = VIEWS[this.view];
+    const onSheet = px !== undefined && px > V.x0 && px < V.x1 && py > V.y0 && py < V.y1;
+    const [a, b] = onSheet ? this.toMap(px, py) : this.view === 'campus' ? this.toMap(30, 40) : this.toMap((V.x0 + V.x1) / 2, (V.y0 + V.y1) / 2);
     Object.assign(this._bigZ, { z, px: w / 2 - (ox0 + a * s0) * z, py: h / 2 - (oy0 + b * s0) * z });
     this._panBy(0, 0);                     // (kept inside the zoomed sheet)
   }
-  // the core campus fitted to a W x H box: canvas pixels per sheet pixel, and the sheet's corner
-  _bigFit(W, H) {
-    const [u0, v0] = this.toMap(-360, 560), [u1, v1] = this.toMap(420, -480);
+  // the sheet (VIEWS: the core campus, or 정문 밖 to 신촌 로터리) fitted to a W x H box: canvas pixels per pixel of the
+  // base map, and its corner
+  _bigFit(W, H, view = this.view) {
+    const V = VIEWS[view], [u0, v0] = this.toMap(V.x0, V.y1), [u1, v1] = this.toMap(V.x1, V.y0);
     const s0 = Math.min(W / (u1 - u0), H / (v1 - v0));
-    return { s0, ox0: -u0 * s0 + (W - (u1 - u0) * s0) / 2, oy0: -v0 * s0 + (H - (v1 - v0) * s0) / 2 };
+    // (centred, but kept on the base map where it covers the box: on a tall box the 신촌 sheet's spare height goes
+    // up over the campus, not down past the map's southern end)
+    const keep = (o, n, B) => (n * s0 < B ? o : Math.min(0, Math.max(B - n * s0, o)));
+    return { s0, ox0: keep(-u0 * s0 + (W - (u1 - u0) * s0) / 2, this.mapCanvas.width, W),
+      oy0: keep(-v0 * s0 + (H - (v1 - v0) * s0) / 2, this.mapCanvas.height, H) };
   }
   _zoomAt(mx, my, f) {
     const Z = this._bigZ, cv = $('#bigmap');
@@ -315,9 +338,18 @@ export class UI {
     if (show === undefined) show = el.hidden;
     el.hidden = !show;
     if (show) this._north?.();
-    if (show) { this._sizeBig(px, py); this._drawBig(px, py); }
+    if (show) this.setMapView(py !== undefined && py < SOUTH_OF ? 'town' : 'campus', px, py);
     else this.opts.onClose();
     return show;
+  }
+  // the sheet the big map shows (VIEWS), back at its whole size (or, in a wide box, twice that on the walker)
+  setMapView(view, px = this._bigAt?.[0], py = this._bigAt?.[1]) {
+    if (!VIEWS[view]) return;
+    this.view = view;
+    $('#maptitle').textContent = VIEWS[view].title;
+    document.querySelectorAll('[data-mapview]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mapview === view)));
+    if (!this.mapOpen) return;
+    this._sizeBig(px, py); this._drawBig(px, py);
   }
   _drawBig(px, py) {
     const cv = $('#bigmap'), x = cv.getContext('2d');
@@ -336,13 +368,15 @@ export class UI {
     // or left of it; with no room the marker alone until zoomed in), then the other buildings' small grey names
     const taken = [];
     const free = (r) => !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
-    const inset = Z.z === 1 && this.north.length ? this._insetBox(W, H, f) : null;
+    const inset = Z.z === 1 && this.view === 'campus' && this.north.length ? this._insetBox(W, H, f) : null;
     if (inset) taken.push([inset.x - 5 * f, inset.y - 5 * f, inset.x + inset.w + 5 * f, inset.y + inset.h + 23 * f]);
     const big = `bold ${Math.round(15 * f)}px "Noto Sans KR", sans-serif`, small = `bold ${Math.round(11 * f)}px "Noto Sans KR", sans-serif`;
     x.font = big;
     const lh = 22 * f, pad = 12 * f, gap = 12 * f;
     // (every marker first, so no name covers another place's marker)
-    const spotTags = this.spots.map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
+    // (신촌's places with them, pinned in the town's grey: no card to collect there)
+    const spotTags = [...this.spots, ...this.town.map((p) => ({ ...p, town: true }))]
+      .map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
     for (const { X, Y } of spotTags) taken.push([X - 9 * f, Y - 9 * f, X + 9 * f, Y + 9 * f]);
     for (const q of spotTags) {
       const { l, X, Y } = q, w = x.measureText(l.name).width + pad;
@@ -354,7 +388,7 @@ export class UI {
     x.lineWidth = 3 * f; x.strokeStyle = 'rgba(255,253,246,.9)'; x.fillStyle = '#4a5260';
     for (const m of this.c.markers || []) {
       const [X, Y] = scr(m.pos);
-      if (!inView(X, Y)) continue;
+      if (!inView(X, Y) || this.town.some((p) => p.name === m.name)) continue;
       const w = x.measureText(m.name).width, r = [X - w / 2 - 2 * f, Y - 8 * f, X + w / 2 + 2 * f, Y + 7 * f];
       if (!free(r)) continue;
       taken.push(r);
@@ -369,10 +403,11 @@ export class UI {
     }
     x.font = big;
     for (const { l, X, Y, t } of spotTags) {
-      dot(x, X, Y, 9 * f, this.collected.has(l.id) ? '#f2c230' : '#fff', '#143c8c', 3 * f);
+      const ink = l.town ? '#4a5260' : '#143c8c';
+      dot(x, X, Y, 9 * f, this.collected.has(l.id) ? '#f2c230' : '#fff', ink, 3 * f);
       if (!t) continue;
       x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(t[0], t[1], t[2] - t[0], lh);
-      x.fillStyle = '#143c8c'; x.fillText(l.name, (t[0] + t[2]) / 2, t[1] + 16 * f);
+      x.fillStyle = ink; x.fillText(l.name, (t[0] + t[2]) / 2, t[1] + 16 * f);
     }
     if (px !== undefined) {
       const [X, Y] = scr([px, py]);

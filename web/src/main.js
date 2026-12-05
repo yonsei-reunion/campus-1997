@@ -1108,6 +1108,13 @@ async function main() {
     return m && p && { id: `north-${name}`, name, pos: m.pos, x: p.x, y: p.y, yaw: p.yaw };
   }).filter(Boolean);
   ui.north = north;
+  // 신촌's places (places.js AREAS' last): pinned on the map's 신촌 sheet at their building, a press there sets the walker
+  // down where the start list does (the walk before it, facing it)
+  const townArea = AREAS[AREAS.length - 1][0];
+  ui.town = places.filter((p) => p.group === townArea).map((p) => {
+    const m = (campus.markers || []).find((q) => q.name === p.name);
+    return { id: `town-${p.name}`, name: p.name, pos: m ? m.pos : [p.x, p.y], x: p.x, y: p.y, yaw: p.yaw };
+  });
 
   // 연세로's 신촌문화축제 banner (May 1996, campus_town.glb's banner_yonseiro) comes down in September, when 연고전's
   // blue cloths hang there (life.js makeBanners, tools/yongo97.py); its two poles stay
