@@ -63,18 +63,26 @@ description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로
 
 한 주의 새 소식(DoltHub 의 표 `releases`: `node tools/news_db.mjs list 7`, 내용은 `get` 이나 `dump`)을 1분 안쪽으로 소개한다. 장면은 `tools/trailer/week_segments.js`(이름 `w_*`)이고 소개 영상의 장면 · 도우미(`I.tour`, `seg.talk`)를 빌려 쓴다.
 
-- 주마다 고치는 곳: `WEEK`(제목의 날짜, 「이번 주」 대신 정확한 날짜), 장면마다의 자막, `stills(...)` 의 그림 목록. 순서는 `intro_video.py` 의 `CLIPS_WEEK`.
+- 주마다 고치는 곳: `WEEK`(제목의 날짜, 「이번 주」 대신 정확한 날짜), 장면마다의 자막, `stills(...)` 의 그림 목록. 순서는 `intro_video.py` 의 `CLIPS_WEEK`, 바람 · 새소리를 까는 장면은 그 파일의 `spans(...)`.
+- 그 주에 가장 큰 변화는 게임을 직접 찍고(제목 바로 뒤), 나머지는 카드로 둔다. 직접 찍는 장면 서넛에 카드 대여섯 장이면 55초 안팎이다.
+- 자막에 「연세로」를 쓰지 않는다(「신촌 거리」 · 「신촌 로터리」).
 - 게임을 직접 찍는 장면(말하는 얼굴, 날아 들어가기, 쪽지 붙이기, 계절)과 새 소식의 전 · 후 그림을 두 장의 카드로 보이는 장면(`stills`: 그림 안의 두 칸 `a` · `b` 를 px 로, 뒤에는 그곳 하늘을 흐리게)을 섞는다. 카드 그림은 `web/public/assets/news/` 의 것만.
 - 쪽지 제보를 고친 곳은 쪽지 글을 포스트잇으로 얹는다(`memo`). 글은 고증 · 새 소식에 적힌 그대로, 이름은 넣지 않는다. 끝 화면(`stills(items, 초)`)은 쪽지 제보를 부르는 주소.
 - 다른 세션이 `web/` 을 고치는 중이면 HEAD 의 worktree 를 스크래치에 만들어 빌드한다(`web/public` 의 git 밖 파일, `assets/models/campus/` 칸 GLB 를 rsync 로 옮김, `web/node_modules` 는 심볼릭 링크).
 ```bash
-node tools/trailer/intro.mjs $W/prev --segments intro_segments.js,week_segments.js --seg w_champ --every 10   # 구도
+node tools/trailer/intro.mjs $W/prev --segments intro_segments.js,week_segments.js --seg w_street --every 10   # 구도
 node tools/trailer/intro.mjs $W/take --segments intro_segments.js,week_segments.js > $W/take/log.txt 2>&1     # 약 4분
 node tools/trailer/intro_audio.mjs $W/take
 .venv/bin/python tools/trailer/intro_video.py $W/take trailer/week_<날짜>.mp4 --week
 ```
 - 길이를 찍어 주는 줄로 60초 안인지 본다. 넘으면 카드 장면의 `t` 와 나는 장면의 빠르기부터 줄인다.
-- 골목으로 날아 들어갈 때는 골목의 실제 자리(`tools/yro97.py` `CHAMP_LANE`)의 가운데 선으로 꺾는다. 어귀의 나무 · 모퉁이 지붕에 붙기 쉽다.
+- 골목으로 날아 들어갈 때는 골목의 실제 자리(`tools/yro97.py` `CHAMP_LANE` · `LANE13`)의 가운데 선으로 꺾는다. 어귀의 나무 · 모퉁이 지붕에 붙기 쉬우니 가로수 위(땅 위 9 m)로 어귀까지 가서 꺾으며 내려간다.
+- 카드의 두 칸이 전 · 후가 아니면 `arrow: false`, 오른쪽 칸이 다른 그림이면 `file2` · `size2`. 뒤에 까는 하늘의 계절은 `stills(items, 끝, 계절)`.
+- 신촌역 안(`w_subway`): 거리에서 출입구로 걸어 들어가 「신촌역 안으로 들어가시겠습니까?」가 뜨면 「예」를 누르고, 역 안이 지어질 때까지 `step` 안에서 기다린다(그동안 프레임은 저장되지 않음). 역 안에서는 컷마다 걷는 사람을 그 자리에 놓고(`put`) 고정한 카메라로 찍는다. 발매기 · 개찰구 · 승강장의 자리는 `web/src/subway.js`, 전동차가 들어오는 때는 `trains[0].t`. 알림 글(`s.say`)은 실제 시간으로 사라지니 길게 띄우고 컷이 바뀔 때 지운다.
+- 출입구 앞의 카메라는 계단 안쪽 끝의 지붕 밑에 둔다. 열린 끝 쪽 보도에는 역 표지 기둥이 서 있어 걷는 사람을 가린다.
+- 디카(`w_cam`): `y.digicam` 을 열어 `setMode('friend', true)`, `addFriend()`, `people.nextPose()`, `shoot()`(「하나 · 둘 · 셋」은 게임의 시계로 감), `review()`. 사람들과 카메라 사이에 화단이 없는 길 위에 세운다(언더우드관 앞 정원의 가운데 길 (56.65, 222)).
+- 구도를 한 장씩 볼 때 역 안은 `look` 으로 안 되니, 장면에 자리 · 카메라를 `--arg` 로 넘겨 받아 `--every 80` 으로 한두 장만 찍어 본다.
+- YouTube 에 올릴 글(제목 · 설명 · 구간 시각 · 태그)은 `trailer/week_<날짜>_upload.txt`, 썸네일은 제목 화면의 프레임(`ffmpeg -ss 2.2 … -frames:v 1`)을 `trailer/week_<날짜>_thumb.jpg` 로. 올리는 일은 사용자가 한다.
 
 ## 장면을 고칠 때
 

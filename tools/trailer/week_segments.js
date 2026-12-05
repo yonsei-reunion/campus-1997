@@ -2,13 +2,14 @@
 //   node tools/trailer/intro.mjs <출력 폴더> --segments intro_segments.js,week_segments.js
 //   .venv/bin/python tools/trailer/intro_video.py <출력 폴더> trailer/week.mp4 --week
 // 장면 이름은 w_ 로 시작한다. 주마다 고쳐 쓰는 곳: WEEK(날짜), 장면마다의 자막, STILLS(새 소식의 전 · 후 그림).
-// 게임을 직접 찍는 장면(말하는 얼굴, 챔프2 오락실 골목, 게시판에 쪽지, 연세로의 연고전 현수막)과, 새 소식의 전 · 후
+// 게임을 직접 찍는 장면(신촌역 안, 신촌 거리에서 오늘의 책 골목으로, 디카로 사진 찍기)과, 새 소식의 전 · 후
 // 그림(web/public/assets/news/)을 두 장의 카드로 보여 주는 장면(stills)이 섞인다. 카드 뒤에는 그곳 하늘의 게임을 흐리게 깐다.
+// 보이는 글에는 「연세로」를 쓰지 않는다(「신촌 거리」 · 「신촌 로터리」).
 (() => {
   const I = window.__iv, y = window.__y97, pl = y.player, cam = y.camera;
   const { seg, show, line, key, tag, hud, toWalk, toBird, birdCam, walkCam, ensure, step, settle, ground, P, G, V, sleep, smooth, lerp, clamp, FPS, DT, $ } = I;
   const tour = I.tour;
-  const WEEK = '2026년 11월 23일 ~ 29일';
+  const WEEK = '2026년 11월 30일 ~ 12월 5일';
   const g = (x, yy, dh) => [x, yy, ground(x, yy) + dh];
 
   const css = document.createElement('style');
@@ -21,6 +22,9 @@
   #iv .postit { width: 520px; padding: 24px 36px 20px; box-sizing: border-box; color: #1b2236; box-shadow: 0 14px 30px rgba(0,0,0,.45);
     font: 400 46px/1.22 "Do Hyeon", sans-serif; transform-origin: 50% 0; }
   #iv .postit small { display: block; margin-top: 8px; text-align: right; font: 500 28px/1.2 "Noto Sans KR", sans-serif; opacity: .7; }
+  #iv .capside { left: 64px; top: 330px; width: 350px; text-shadow: 0 3px 14px rgba(0,0,0,.55); }
+  #iv .capside b { display: block; font: 400 68px/1.15 "Do Hyeon", sans-serif; }
+  #iv .capside span { display: block; margin-top: 16px; font: 500 34px/1.4 "Noto Sans KR", sans-serif; }
   #iv .wtitle { left: 0; right: 0; top: 27%; text-align: center; text-shadow: 0 4px 24px rgba(0,0,0,.6); }
   #iv .wtitle b { display: block; font: 400 150px/1.1 "Do Hyeon", sans-serif; }
   #iv .wtitle span { display: block; margin-top: 22px; font: 400 76px/1.2 "Do Hyeon", sans-serif; color: #ffe45c; }
@@ -29,21 +33,20 @@
   `;
   document.head.appendChild(css);
 
-  // ---------------------------------------------------------------- 제목: 백양로 위 하늘에서
+  // ---------------------------------------------------------------- 제목: 신촌 로터리 위 하늘에서 정문 쪽으로
   seg.w_title = {
-    n: Math.round(3.6 * FPS),
-    season: 'september',
+    n: Math.round(3.4 * FPS),
     async init() {
       await y.townReady;
       toBird();
       hud('none');
-      await ensure(-70, -200);
+      await ensure(-95, -900);
       this.at(0);
       settle(90);
     },
     at(t) {
       const u = t / (this.n / FPS);
-      birdCam(lerp(-150, -138, u), lerp(-520, -470, u), lerp(120, 112, u), lerp(-40, -30, u), lerp(-110, -60, u), 30, 46);
+      birdCam(lerp(-116, -111, u), lerp(-1082, -1056, u), lerp(104, 99, u), lerp(-96, -95, u), lerp(-860, -840, u), 24, 46);
     },
     step(i, t) {
       this.at(t);
@@ -54,28 +57,14 @@
     },
   };
 
-  // ---------------------------------------------------------------- 인물: 다가가면 웃으며 인사하고, 말할 때 입이 움직임
-  // 소개 영상의 talk 장면(독수리상 서쪽 보도의 무리)을 그대로 돌리고 자막만 바꾼다
-  seg.w_people = {
-    n: 0,
-    season: 'september',
-    async init(arg) { await seg.talk.init.call(seg.talk, arg); },
-    step(i, t) {
-      const r = seg.talk.step.call(seg.talk, i, t);
-      for (const id of ['chip', 'c']) show(id, 'chip', '', -1, 0, 1);       // (talk 의 자막은 숨김)
-      show('wchip', 'chip', '인물', t, 0, 999, { slide: 0 });
-      const asked = seg.talk.st.phase === 'come' ? 1e9 : seg.talk.st.t0;
-      show('cap', 'cap', '<b>사람을 더 사람답게</b><span>다가가면 <i>웃으며 인사하고</i>, 말할 때 <i>입이 움직입니다</i></span><small>얼굴의 굴곡 · 머리카락 · 코 · 턱선 · 어깨선 · 옷의 핏</small>', t, 0.3, asked - 0.1);
-      return r;
-    },
-  };
-
   // ---------------------------------------------------------------- 새 소식의 전 · 후 그림을 두 장의 카드로
   // items: [{ file, a: [x, y, w, h], b: [x, y, w, h](그림 안의 두 칸), t 초, chip, name, note, bg: [x, y](뒤에 까는 하늘의 중심),
-  //   memo: 쪽지 글(제보) }]. 왼쪽 칸이 먼저, 오른쪽 칸이 0.7 초 뒤에 들어옴. end: 끝에 주소 화면 (초)
+  //   memo: 쪽지 글(제보), file2 · size2: 오른쪽 칸을 다른 그림에서, arrow: false 화살표 없이(전 · 후가 아닌 짝) }].
+  // 왼쪽 칸이 먼저, 오른쪽 칸이 0.7 초 뒤에 들어옴. end: 끝에 주소 화면 (초). season: 뒤에 까는 하늘의 계절
   const NEWS = 'web/public/assets/news/';
-  const stills = (items, end = 0) => ({
-    files: Object.fromEntries(items.map((c, k) => ['i' + k, NEWS + c.file])),
+  const stills = (items, end = 0, season = undefined) => ({
+    season,
+    files: Object.fromEntries(items.flatMap((c, k) => [['i' + k, NEWS + c.file], ...(c.file2 ? [['j' + k, NEWS + c.file2]] : [])])),
     async init() {
       await y.townReady;
       let t = 0;
@@ -117,16 +106,19 @@
         const on = (a) => [t, c.t0 + a, c.t0 + c.t];
         for (const [side, q, cx, a] of [['a', c.a, 500, 0.15], ['b', c.b, 1420, 0.85]]) {
           const r = this.box(c, q, cx);
-          const e = show(`${side}${j}`, 'card', `<img src="${this.data['i' + j]}">`, ...on(a), { fade: 0.35, slide: 0 });
+          const two = side === 'b' && c.file2, size = two ? c.size2 : c.size;
+          const e = show(`${side}${j}`, 'card', `<img src="${this.data[(two ? 'j' : 'i') + j]}">`, ...on(a), { fade: 0.35, slide: 0 });
           e.style.left = `${r.x - 8}px`; e.style.top = `${r.y - 8}px`; e.style.width = `${r.w}px`; e.style.height = `${r.h}px`;
           const im = e.firstChild;
-          im.style.width = `${c.size[0] * r.s}px`; im.style.left = `${-q[0] * r.s}px`; im.style.top = `${-q[1] * r.s}px`;
+          im.style.width = `${size[0] * r.s}px`; im.style.left = `${-q[0] * r.s}px`; im.style.top = `${-q[1] * r.s}px`;
           // 오른쪽 칸은 옆에서 밀려 들어옴
           const sl = side === 'b' ? (1 - smooth((t - c.t0 - a) / 0.45)) * 60 : 0;
           e.style.transform = `translateX(${sl.toFixed(1)}px)`;
         }
-        const ar = show('ar' + j, 'arrow', '', ...on(0.7), { fade: 0.3, slide: 0 });
-        ar.style.left = '940px'; ar.style.top = `${(c.memo ? 548 : 470) - 34}px`;
+        if (c.arrow !== false) {
+          const ar = show('ar' + j, 'arrow', '', ...on(0.7), { fade: 0.3, slide: 0 });
+          ar.style.left = '940px'; ar.style.top = `${(c.memo ? 548 : 470) - 34}px`;
+        }
         show('nm' + j, 'cmp-name', `${c.name}${c.note ? `<small>${c.note}</small>` : ''}`, ...on(0.1), { fade: 0.3, slide: 12 });
         if (c.memo) {
           const pm = show('pm' + j, 'postit', `${c.memo}<small>쪽지 제보</small>`, ...on(0), { fade: 0.25, slide: 0 });
@@ -148,70 +140,180 @@
     },
   });
 
-  // 공중전화: 학생회관 앞 부스의 전 · 후, 아펜젤러관 남쪽 부스의 가을 사진과 게임
-  seg.w_phone = stills([
-    { file: '577_payphone_booth.jpg', size: [1200, 597], a: [0, 0, 597, 597], b: [603, 0, 597, 597], t: 3.1, chip: '공중전화',
-      name: '하늘색 공중전화 부스', note: '학생회관 앞 · 정문 곁에 새로, 통화하는 사람은 부스 안에', bg: [-150, -60] },
-    { file: '586_payphone_appenzeller.jpg', size: [1200, 457], a: [0, 0, 597, 457], b: [603, 0, 597, 457], t: 2.7, chip: '공중전화',
-      name: '1990년대 가을 사진 속 부스 그대로', note: '아펜젤러관 남쪽 박공벽 곁', bg: [-20, 230] },
+  // 건물: 동문회관(1997년 학교 홈페이지 사진과 게임), 성산로 북쪽 집 줄(1996년 서울연구원 사진과 게임)
+  seg.w_build = stills([
+    { file: '692_alumni_photo.jpg', size: [1200, 316], a: [0, 0, 597, 316], b: [603, 0, 597, 316], t: 2.9, chip: '건물',
+      name: '동문회관을 1993년에 지은 제 모양으로', note: '1997년 학교 홈페이지 사진과 게임', bg: [393, -133] },
+    { file: '720_ssnorth_photo52263.jpg', size: [1200, 399], a: [0, 0, 597, 399], b: [603, 0, 597, 399], t: 2.7, chip: '건물',
+      name: '성산로 북쪽에 1997년의 집 열다섯 채', note: '1996년 사진(서울연구원 「사진으로 본 서울」)과 게임', bg: [470, -150] },
   ]);
-  seg.w_church = stills([
-    { file: '618_church_air.jpg', size: [1200, 426], a: [0, 0, 597, 426], b: [603, 0, 597, 426], t: 3.1, chip: '창천교회',
-      name: '창천교회를 실제 모습으로', note: '탑 · 정면 · 현관 · 장미창', bg: [-40, -534] },
-    { file: '632_church_rail_heights.jpg', size: [1024, 480], a: [0, 0, 336, 480], b: [688, 0, 336, 480], t: 2.7, chip: '창천교회',
-      name: '1996년 사진과 같은 자리에서', note: '서울연구원 「사진으로 본 서울」', bg: [-40, -534] },
+  // 쪽지 제보를 고친 곳 (쪽지의 글은 새 소식에 적힌 그대로, 이름은 넣지 않음)
+  seg.w_tree = stills([
+    { file: '672_crazy_tree.jpg', size: [1200, 355], a: [0, 0, 597, 355], b: [603, 0, 597, 355], t: 3.7, chip: '쪽지 제보를 고친 곳',
+      memo: '여기 쯤 미친 나무가<br>있었는데', color: '#f3c6d8', name: '한글탑 화단의 「미친나무」', note: '4월, 한 나무에 흰 · 연분홍 · 진분홍 겹꽃', bg: [-50, -96] },
+  ], 0, 'spring');
+  seg.w_people = stills([
+    { file: '733_seoyeon_film.jpg', size: [1200, 930], a: [0, 0, 800, 462], b: [0, 468, 800, 462], t: 2.9, chip: '인물',
+      name: '서연을 영화 장면대로', note: '가르마 · 앞머리 · 머리띠 · 둥근 얼굴형', bg: [-60, 60] },
+    { file: '735_ear_close.jpg', size: [1600, 461], a: [1, 0, 398, 461], b: [401, 0, 398, 461], t: 2.6, chip: '인물',
+      name: '굴곡 없는 판 → 실제 귀의 모양', note: '귀가 보이는 열세 명', bg: [-60, 60] },
   ]);
-  seg.w_more = stills([
-    { file: '573_underwood_hall.jpg', size: [1200, 373], a: [0, 0, 597, 373], b: [603, 0, 597, 373], t: 2.4, chip: '건물 · 동상',
-      name: '언더우드관을 두 층 맞배지붕으로', bg: [64, 262] },
-    { file: '576_oesol_bust_shape.jpg', size: [1404, 342], a: [12, 0, 440, 342], b: [940, 0, 464, 342], t: 2.3, chip: '건물 · 동상',
-      name: '외솔 흉상을 사진의 모습으로', note: '2007년 연세춘추 사진', bg: [-60, 60] },
-  ]);
-  // 쪽지 제보를 고친 곳 (쪽지의 글은 고증 4.10.11 · 새 소식에 적힌 그대로, 이름은 넣지 않음)
-  seg.w_notes = stills([
-    { file: '614_yeonhui_west_ground.jpg', size: [900, 1252], a: [0, 0, 900, 623], b: [0, 629, 900, 623], t: 3.4, chip: '쪽지 제보를 고친 곳',
-      memo: '여기 지형이 부자연스러워', color: '#f3c6d8', name: '연희관 서쪽 날개 곁 땅', note: '벽 곁에만 남은 옛 높이 → 옆 찻길 높이', bg: [60, 360] },
-    { file: '649_grace_annex.jpg', size: [1200, 336], a: [0, 0, 597, 336], b: [603, 0, 597, 336], t: 3.4, chip: '쪽지 제보를 고친 곳',
-      memo: '이곳은 빈터가 어색한데<br>뭐가 있었을까?', color: '#bfe8d4', name: '연세로5길 모퉁이에 그레이스백화점 별관', note: '1995 · 96년 그레이스백화점 옥상 사진', bg: [-110, -770] },
-    { file: '650_myeongmulgil_brothers.jpg', size: [1200, 336], a: [0, 0, 597, 336], b: [603, 0, 597, 336], t: 3.6, chip: '쪽지 제보를 고친 곳',
-      memo: '수정과를 주는 고깃집<br>이름이 뭐였죠?', color: '#ffe45c', name: '명물길 어귀의 형제갈비회관', note: '재상봉 문집의 신촌 지도', bg: [-70, -740] },
+  // 화면: 새 첫 페이지와 지도의 신촌 탭(전 · 후가 아닌 두 그림), 끝에 주소
+  seg.w_ui = stills([
+    { file: '651_first_page.jpg', size: [960, 975], a: [0, 0, 960, 720], file2: '736_map_sinchon.jpg', size2: [1210, 1379], b: [0, 0, 1210, 1379], t: 3.2, chip: '화면',
+      arrow: false, name: '바로 열리는 첫 페이지, 지도의 신촌 탭', note: '로딩 화면이 받는 양 34 → 27 MB', bg: [-80, -300] },
   ], 3.0);
 
-  // ---------------------------------------------------------------- 챔프2 오락실: 연세로에서 골목으로 들어가 게시판 앞까지
-  // 게시판(web/src/memos.js siteBoards: 북쪽 면, 가운데 (-150.8, -564.53), 해발 20.91, 1.2 x 0.9 m)의 녹화용 쪽지. 글은 지어낸 것.
-  // 가운데 줄의 가운데는 비워 둔다(w_memo 가 붙이는 자리). [가운데에서 서쪽으로 m, 종이 윗변의 해발, 글, 이름, 색]
-  const BOARD = [-150.8, -564.53, 20.91];
-  const NOTES = [
-    [-0.46, 21.31, '상경 3반 6시 독다방 2층!', '반대표', 'yellow'], [-0.2, 21.33, '민수야 먼저 간다\n→ 신촌반점', '', 'pink'],
-    [0.12, 21.30, '국문 96 종강 모임\n6:30 연희식당', '', 'mint'], [0.40, 21.31, '농구 한 판 4시\n대강당 앞 코트', '공대', 'orange'],
-    [-0.42, 21.06, '영어회화 스터디\n자뎅 5시', '', 'blue'], [0.42, 21.07, '응원단 연습 끝나고\n독수리다방', '', 'mint'],
-    [-0.38, 20.84, '늦어서 미안, 먼저\n들어가 있어', '', 'orange'], [0.05, 20.86, '오늘의 책 앞에서 봐', 'J', 'yellow'], [0.38, 20.85, '오락실 안에 있음', '', 'pink'],
-  ];
-  const boardNotes = () => {
-    const now = Date.now(), stamp = (ms) => new Date(now - ms).toISOString().slice(0, 19).replace('T', ' ');
-    window.__ivMemos = NOTES.map(([u, z, text, name, color], k) => ({ id: `b0a4d${k}c0ffee`, text, name, color, x: BOARD[0] - u, y: BOARD[1], z,
-      yaw: 0, kind: 'wall', place: '챔프2 오락실 게시판', created_at: stamp((k + 1) * 7.1 * 3600e3) }));
-    y.memos._sync(window.__ivMemos.map((r) => ({ ...r })));
-    y.memos._changed();
-  };
-  seg.w_champ = {
+  // ---------------------------------------------------------------- 2호선 신촌역: 금강제화 앞 출입구로 내려가 표를 사고 승강장까지
+  // 서연(p11)으로 다섯 컷: 거리의 출입구(「신촌역 안으로 들어가시겠습니까?」) → 계단 → 자동발매기 → 개찰구 → 승강장의 전동차.
+  // 컷마다 걷는 사람을 그 자리에 놓고 고정한 카메라로 찍는다(web/src/subway.js 의 자리: 대합실 바닥 해발 14.0, 승강장 7.73)
+  const SUB_HUD = '#hud > *:not(#prompt):not(#toast), #birdpins, #tourbar, #birdbar { display: none !important; }';
+  seg.w_subway = {
     n: 0,
     async init() {
+      await y.townReady;
+      await toWalk('p11');
+      hud(SUB_HUD);
+      const m = y.entrances.find((q) => q.e[5] === 1), a = m.e[2];
+      const du = [Math.cos(a), Math.sin(a)], sd = [-du[1], du[0]];   // du: 출입구의 열린 끝 쪽, sd: 그 왼쪽(찻길 쪽)
+      await ensure(m.x, m.y);
+      const at = (u, v) => [m.x + du[0] * u + sd[0] * v, m.y + du[1] * u + sd[1] * v];
+      pl.setFpv(false);
+      pl.teleport(...at(3.8, 0), Math.atan2(du[0], -du[1]));
+      Object.assign(this, { m, at, st: { ph: 'street', t0: 0 }, T: {} });
+      this.cam(0);
+      settle(60);
+      key('KeyW', true);
+    },
+    // 거리의 컷: 계단 안쪽 끝의 지붕 밑에서, 계단 너머로 걸어오는 사람을 봄(카메라 앞에 역 표지 기둥이 없는 쪽)
+    cam(u) {
+      const m = this.m, k = smooth(u / 2.4);
+      walkCam(P(...this.at(lerp(-6.2, -5.5, k), 0.3), m.z + 1.75), P(...this.at(3.0, 0), m.z + 0.25), 48);
+    },
+    // 걷는 사람을 역 안의 한 자리에(해발 h, yaw: 0 북 · π/2 서 · π 남)
+    put(x, yy, h, yaw) {
+      pl.pos.set(x, h, -yy);
+      pl.vy = 0; pl.speed = 0;
+      pl.heading = yaw + Math.PI;
+      pl.actor.holder.rotation.y = pl.heading;
+      pl.cam.orbit = 0;
+      $('#toast').hidden = true;
+      y.ui.setPrompt(null);
+      if (y.post.taa) y.post.taa.reset = true;
+    },
+    async step(i, t) {
+      const st = this.st, T = this.T;
+      const go = (ph) => { st.ph = ph; st.t0 = t; T[ph] = t; };
+      const u = t - st.t0;
+      let cover = 0;
+      if (st.ph === 'street') {
+        this.cam(u);
+        $('#toast').hidden = true;                                   // (걷기 시작할 때의 조작 안내)
+        const asked = !$('#subway-ask').hidden;
+        if (asked && st.ask == null) { st.ask = t; key('KeyW', false); }
+        if (st.ask == null && u > 6) st.ask = t - 1;                 // (묻지 않으면 그냥 들어감)
+        if (st.ask != null) cover = smooth((t - st.ask - 1.15) / 0.25);
+        if (st.ask != null && t - st.ask > 1.4) {
+          // 「예」: 역 안을 받아 지을 때까지 기다림(그동안 프레임은 저장되지 않음)
+          key('KeyW', false);
+          if (!$('#subway-ask').hidden) $('#subway-yes').click(); else y.enterSubway(1);
+          for (let k = 0; k < 300 && !(y.subway?.active && pl.enabled); k++) await sleep(100);
+          await sleep(800);
+          const s = (this.s = y.subway), E = s.E, f = E.f;
+          s.say = (text) => y.ui.toast(text, 1e7);
+          this.w = (uu, v) => [f.x + uu * f.c - v * f.s, f.y + uu * f.s + v * f.c];
+          this.sh = (uu) => f.z + s.stairH(E, uu);
+          pl.setFpv(false);
+          pl.teleport(...this.w(E.Lh + 0.25, 0), s.yawAlong(-1));
+          this.put(pl.pos.x, -pl.pos.z, pl.pos.y, pl.heading - Math.PI);
+          key('KeyW', true);
+          go('stairs');
+          this.stairCam();
+          settle(5);
+          cover = 1;
+        }
+      } else if (st.ph === 'stairs') {
+        this.stairCam();
+        cover = 1 - smooth(u / 0.25);
+        if (u > 2.2) {
+          key('KeyW', false);
+          this.put(-125.2, -968.7, 14.0, Math.PI);
+          walkCam(P(-122.6, -966.6, 15.65), P(-125.5, -971.6, 15.35), 46);
+          key('KeyW', true);
+          go('ticket');
+          settle(4);
+        }
+      } else if (st.ph === 'ticket') {
+        if (st.stop == null && (-pl.pos.z < -970.15 || (u > 0.6 && Math.abs(pl.speed) < 0.1))) { st.stop = t; key('KeyW', false); }
+        if (st.stop != null && t - st.stop > 0.55 && !st.bought) { st.bought = true; key('KeyE', true); key('KeyE', false); }
+        if (st.stop != null && t - st.stop > 1.9) {
+          this.put(-97.57, -957.8, 14.0, 0);
+          walkCam(P(-99.6, -961.4, 15.75), P(-96.6, -955, 15.0), 55);
+          key('KeyW', true);
+          go('gate');
+          settle(4);
+        }
+      } else if (st.ph === 'gate') {
+        if (-pl.pos.z > -953.9 || u > 3.4) {
+          key('KeyW', false);
+          this.put(-112.6, -953.4, 7.73, 2.25);
+          this.s.trains[0].t = 3.2;                                   // (이대 · 시청 방면 전동차가 막 들어서는 때)
+          this.pfCam(0);
+          go('platform');
+          settle(4);
+        }
+      } else if (st.ph === 'platform') {
+        this.pfCam(u);
+      }
+      step();
+      // ---- 자막
+      const e = show('cover', 'cover', '', 0, 0, 1, { slide: 0, fade: 0.01 });
+      e.style.opacity = cover.toFixed(3);
+      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
+      show('chip', 'chip', '2호선 신촌역', t, 0, 999, { slide: 0 });
+      const cap = (id, ph, next, html) => show(id, 'cap', html, T[ph] != null || ph === 'street' ? t : -1, (T[ph] ?? 0) + 0.15, T[next] != null ? T[next] - 0.05 : 999, { fade: 0.25 });
+      cap('c1', 'street', 'ticket', '<b>신촌역 안으로</b><span>출입구 여덟 곳에서 <i>계단을 내려가</i></span><small>대합실 · 개찰구 · 승강장까지</small>');
+      cap('c2', 'ticket', 'gate', '<b>승차권을 사고</b><span>1구간 보통권 <i>450원</i></span><small>1997년 7월의 운임</small>');
+      cap('c3', 'gate', 'platform', '<b>개찰구를 지나</b><span>승차권이 없으면 막대가 돌지 않습니다</span>');
+      cap('c4', 'platform', 'none', '<b>승강장으로</b><span>이대 · 시청 방면 전동차가 들어옵니다</span>');
+      return { done: st.ph === 'platform' && u > 4.3, note: st.ph, mark: u < DT ? st.ph : undefined };
+    },
+    // 계단: 첫 계단참에서 내려오는 사람을 올려다봄(뒤로 거리의 빛)
+    stairCam() {
+      const p = pl.pos;
+      walkCam(P(...this.w(-2.1, 0.55), this.sh(-2.1) + 1.45), new V(p.x, p.y + 1.2, p.z), 50);
+    },
+    // 승강장: 서연의 어깨 너머로, 서쪽에서 들어오는 전동차
+    pfCam(u) {
+      const k = smooth(u / 4.3);
+      walkCam(P(lerp(-108.4, -109.3, k), -951.0, 9.35), P(-140, -956.3, 8.7), 52);
+    },
+  };
+
+  // ---------------------------------------------------------------- 신촌 거리의 가게 줄 위로 굴다리까지, 골목(연세로13길)의 오늘의 책 앞으로
+  // 골목의 자리는 tools/yro97.py LANE13(어귀 (-107, -519.6), 한성의 오늘의 책 칸 x -137.6 ~ -142, 앞면 y -523.6),
+  // 끝의 카메라는 tools/snapshots.json screenshots/onul97
+  seg.w_street = {
+    n: 0,
+    async init(arg) {
       await y.townReady;
       if (y.chunks.allIn) await y.chunks.allIn;
       toBird();
       hud('none');
-      boardNotes();
-      const A = null;
+      this.fast = arg?.fast || 1;
+      const A = null, hz = (x, yy, dh) => ground(x, yy) + dh;
+      // (거리 가운데 위로 굴다리 앞까지 곧게 가서, 가로수 위(땅 위 9 m)로 골목 어귀 북쪽(y -518)까지 가서 서쪽으로 꺾으며 골목 가운데로 내려감)
       const wp = [
-        [[-95, -602, 32.5], 20, A, 50], [[-95, -580, 31.5], 16, [-115, -560, 24], 50],
-        // (연세로 가운데 위에서 서쪽으로 꺾어 골목(yro97.CHAMP_LANE, 가운데 y -558) 가운데로 내려감)
-        [[-96, -561, 30], 13, [-135, -557.5, 21], 50], [[-110, -558, 25.5], 12, [-140, -558, 21], 50], [[-132, -557.4, 22.6], 10, BOARD, 48],
-        [[-145.5, -558.3, 21.6], 6.5, BOARD, 46], [[-149.9, -561.5, 21.15], 2.6, BOARD, 42], [[-150.8, -562.1, 21.05], 1.6, BOARD, 40],
+        [g(-94.5, -690, 9.6), 40, A, 48], [g(-94.2, -640, 9.4), 46, A, 48], [g(-94.2, -590, 9.2), 42, A, 48],
+        [g(-94.5, -552, 9.2), 26, [-100, -519.6, hz(-100, -519.6, 3)], 50], [g(-94.6, -534, 9.6), 15, [-112, -520, hz(-112, -520, 2)], 52],
+        [g(-95.2, -521.2, 9.4), 10, [-124, -520.6, hz(-124, -521, 2)], 54], [g(-101.5, -518, 7.6), 10, [-132, -522, hz(-132, -521, 2)], 55],
+        [g(-110.5, -519.3, 4.8), 11, [-137, -523, hz(-137, -521, 2.3)], 57], [g(-120, -520.6, 3.1), 9.5, [-138.8, -523.4, hz(-138, -521, 2.7)], 60],
+        [g(-129, -521, 2.1), 6, [-139.5, -523.6, hz(-139, -521, 2.9)], 66], [g(-135.9, -520.3, 1.6), 2.4, [-139.7, -523.6, hz(-139.6, -521, 3.0)], 70],
       ];
       Object.assign(this, tour(wp));
-      this.n = Math.round(this.TA * FPS);
-      console.log(`fly: w_champ ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s; T ${wp.map((_, k) => this.T(k).toFixed(1)).join(' ')}`);
+      this.hold = 1.0;
+      this.n = Math.round((this.TA + this.hold) * FPS / this.fast);
+      console.log(`fly: w_street ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s; T ${wp.map((_, k) => this.T(k).toFixed(1)).join(' ')}`);
       this.at(0);
       settle(90);
     },
@@ -220,100 +322,50 @@
       birdCam(q.p[0], q.p[1], q.p[2], q.look[0], q.look[1], q.look[2], q.fov);
     },
     step(i, t) {
+      t *= this.fast;
       this.at(t);
       step();
       const T = this.T;
       show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
-      show('chip', 'chip', '챔프2 오락실', t, 0, 999, { slide: 0 });
-      show('c', 'cap', '<b>챔프2 오락실까지 걸어서</b><span>연세로에서 연세로11길 골목으로, 오락실 문 앞까지</span>', t, 0.3, T(5.4));
-      tag('champ', P(-150.8, -566.5, 26.5), '챔프2 오락실', t, T(2.4), T(4.8));
+      show('chip', 'chip', '신촌 거리', t, 0, 999, { slide: 0 });
+      show('c1', 'cap', '<b>가게 줄 49채를 집마다 제 앞면으로</b><span>2008 · 2009년 로드뷰와 1995 ~ 96년 사진의 벽 · 창, 1997년 항공사진의 지붕 높이</span>', t, 0.3, T(3.6));
+      show('c2', 'cap', '<b>오늘의 책</b><span>1996년 12월에 옮겨 간 <i>굴다리 옆 골목</i>의 자리로</span><small>1997년 3월 뉴스 화면의 간판과 유리 안의 「MEMO」 판</small>', t, T(5.4), 999);
     },
   };
 
-  // ---------------------------------------------------------------- 게시판에 쪽지를 붙임
-  // 게시판 앞 1.4 m 에 선 주인공의 오른쪽 어깨 뒤에서: 쪽지를 쓰고 붙이면 판에 꽂히고, 그 쪽지로 다가감
-  const MEMO = { text: '재상봉 날 여기서 만나자!', name: '97 동기' };
-  seg.w_memo = {
+  // ---------------------------------------------------------------- 디카: 언더우드관 앞에서 친구 셋과 만세, 「하나 · 둘 · 셋!」
+  // 성구(p04)가 정원 길(언더우드 동상 북쪽)에 서고 「친구가 찍기」로: 친구를 한 명씩 세우고, 포즈를 만세로, 찍고, 찍은 사진을 봄
+  seg.w_cam = {
     n: 0,
-    async init() {
-      await toWalk('p09');
-      hud('cards');
-      boardNotes();
-      const sx = BOARD[0] + 0.1, sy = BOARD[1] + 1.4;
-      pl.teleport(sx, sy, null);
-      pl.heading = 0;                                                // 남쪽(게시판)을 봄
-      pl.actor.holder.rotation.y = 0;
-      await ensure(sx, sy);
-      this.g = ground(sx, sy);
-      this.eye = P(sx + 0.75, sy + 1.55, this.g + 1.72);
-      this.look = P(BOARD[0] - 0.05, BOARD[1], BOARD[2] + 0.02);
-      walkCam(this.eye.clone(), this.look.clone(), 46);
-      settle(60);
-      this.M = y.memos;
-      this.st = { phase: 'stand', t0: 0, typed: 0 };
+    async init(arg) {
+      await toWalk('p04');
+      hud('#toast, #birdpins, #tourbar, #birdbar { display: none !important; }');
+      const H = arg?.H || [56.65, 222];
+      await ensure(...H);
+      pl.teleport(H[0], H[1], 0);
+      settle(40);
+      const dc = (this.dc = y.digicam);
+      dc.open();
+      dc.setMode('friend', true);
+      dc.yaw = arg?.yaw ?? 2.855;                                    // (카메라가 남쪽에서 북쪽을: 뒤에 언더우드관)
+      dc.dist = arg?.dist ?? 5.6;
+      if (arg?.f) dc.f = arg.f;
+      settle(30);
+      this.did = {};
     },
     step(i, t) {
-      const M = this.M, st = this.st;
-      const go = (ph) => { st.phase = ph; st.t0 = t; };
-      const u = t - st.t0;
-      const w = $('#memo-write'), ta = w.querySelector('textarea');
-      let note = null;
-      if (st.phase === 'stand' && u > 0.7) { M.openWrite(); go('write'); }
-      else if (st.phase === 'write') {
-        const n = clamp(Math.floor((u - 0.4) / 0.08), 0, MEMO.text.length);
-        if (n !== st.typed) { st.typed = n; ta.value = MEMO.text.slice(0, n); ta.dispatchEvent(new Event('input', { bubbles: true })); }
-        const done = 0.4 + MEMO.text.length * 0.08;
-        if (u > done + 0.2) w.querySelector('.memo-name').value = MEMO.name;
-        if (u > done + 0.6) { w.querySelector('.ok').click(); go('posted'); }
-      } else if (st.phase === 'posted') {
-        note = M.list.find((q) => q.text === MEMO.text);
-        if (note) {
-          // 붙은 쪽지로 다가감
-          // (옆으로는 늦게 좁혀 주인공의 머리 곁을 비켜 감)
-          const k = smooth((u - 0.3) / 1.5), e = this.eye;
-          const to = new V(note.x + 0.1, note.z - 0.02, -(note.y + 0.55));
-          walkCam(new V(lerp(e.x, to.x, k ** 3), lerp(e.y, to.y, k), lerp(e.z, to.z, k)), this.look.clone().lerp(new V(note.x, note.z - 0.08, -note.y), k), lerp(46, 40, k));
-        }
-        if (u > 2.6) go('end');
-      }
+      const dc = this.dc, once = (k, at, fn) => { if (t >= at && !this.did[k]) { this.did[k] = true; fn(); } };
+      once('f1', 0.5, () => dc.addFriend());
+      once('f2', 0.95, () => dc.addFriend());
+      once('f3', 1.4, () => dc.addFriend());
+      once('pose', 2.1, () => { for (let k = 0; k < 6 && dc.people.pose !== 'up'; k++) dc.people.nextPose(); dc.sync(); });
+      once('shoot', 2.9, () => dc.shoot());
+      once('review', 5.0, () => dc.review(dc.photos.length - 1));
       step();
-      show('chip', 'chip', '챔프2 오락실', t, 0, 999, { slide: 0 });
-      line('l1', '게시판을 보고 쪽지를 붙이면 <i>판에 꽂힙니다</i>', t, 0.3, st.phase === 'posted' || st.phase === 'end' ? st.t0 + 0.3 : 999);
-      line('l2', '그때처럼 <i>약속을 메모지로</i>', st.phase === 'posted' || st.phase === 'end' ? t : -1, (st.phase === 'end' ? 0 : st.t0) + 0.6, 999);
-      return { done: st.phase === 'end' && u > 0.4, note: st.phase };
-    },
-  };
-
-  // ---------------------------------------------------------------- 9월 · 연고전: 연세로의 응원 현수막 위로
-  seg.w_yongo = {
-    n: 0,
-    season: 'september',
-    async init() {
-      await y.townReady;
-      if (y.chunks.allIn) await y.chunks.allIn;
-      toBird();
-      hud('none');
-      const A = null;
-      const wp = [
-        [g(-95.3, -788, 3.8), 9, [-94, -700, 22], 26], [g(-95.1, -774, 6.8), 16, [-94, -690, 18], 36], [g(-95, -756, 9.4), 24, A, 44],
-        [g(-94.5, -726, 9.6), 32, A, 46], [g(-94.2, -686, 9.4), 36, A, 48], [g(-94, -630, 9.3), 34, A, 48],
-      ];
-      Object.assign(this, tour(wp));
-      this.n = Math.round(this.TA * FPS);
-      console.log(`fly: w_yongo ${this.L.toFixed(0)} m, ${this.TA.toFixed(1)} s; T ${wp.map((_, k) => this.T(k).toFixed(1)).join(' ')}`);
-      this.at(0);
-      settle(90);
-    },
-    at(t) {
-      const q = this.pose(Math.min(t, this.TA));
-      birdCam(q.p[0], q.p[1], q.p[2], q.look[0], q.look[1], q.look[2], q.fov);
-    },
-    step(i, t) {
-      this.at(t);
-      step();
-      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
-      show('chip', 'chip', '새 계절', t, 0, 999, { slide: 0 });
-      show('c', 'cap', '<b>9월 · 연고전</b><span>연세로 · 백양로의 응원 현수막, 정문의 대자보, 푸른 은행나무</span>', t, 0.3, this.TA - 0.2);
+      show('chip', 'chip', '디카', t, 0, 999, { slide: 0 });
+      show('c', 'cap', '<b>디카로 사진 찍기</b><span>친구를 세우고 포즈를 골라 <i>「하나 · 둘 · 셋!」</i></span>', t, 0.3, 4.8);
+      show('c2', 'capside', '<b>찍은 사진은<br>내려받기</b><span>내 눈 · 셀카<br>친구가 찍기<br>줌 28 ~ 105 mm</span>', t, 5.1, 999);
+      return { done: t > 7.0 };
     },
   };
 })();
