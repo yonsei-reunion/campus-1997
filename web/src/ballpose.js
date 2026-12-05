@@ -190,6 +190,7 @@ export class BallForm {
   pose(mode, { t = 0, tr = null, w = 1, at = null, fp = 0, eyeH = 1.6 } = {}) {
     this.ball = null;
     if (!this.ok) return;
+    this.arms.release();                        // (the collars as the clip has them, before the shoulders are read)
     const a = this.actor, h = a.holder;
     h.updateMatrixWorld(true);
     let st = null, B = null, f = null, poles = null, fpB = null, carry = true, corr = 1;
@@ -352,6 +353,7 @@ export class BallForm {
     if (!this.ok) return;
     if (this.last) this.hands.grip(null, 0);
     this.stance.apply();
+    this.arms.release();
     this.last = null;
   }
 }

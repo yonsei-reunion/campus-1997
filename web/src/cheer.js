@@ -145,6 +145,7 @@ class Performer {
     for (const m of MOVES) this.last[m] = -9;
     this.a.holder.position.y = this.baseY;
     this.stance.apply();
+    this.pose.release();
     this.hands.curl(0, 0); this.hands.curl(1, 0);
     play(this.a, 'idle', { fade: 0.3 });
   }
@@ -158,6 +159,7 @@ class Performer {
   // after the mixer: the body, then the arms and the hands, for song time s; beat: 0..1 through the beat
   apply(s, beat, playing) {
     const L = this.last, a = this.a, hd = a.holder, amp = this.amp;
+    this.pose.release();                        // (the collars as the clip has them, before the shoulders are read)
     const wc = env(s - L.clap, 0.07, 0.06, 0.3), wu = env(s - L.up, 0.1, 0.2, 0.35);
     const ws = env(s - L.sway, 0.15, 0.85, 0.5), wj = env(s - L.jump, 0.1, 0.3, 0.3);
     const lean = env(s - L.sway, 0.18, 0.14, 0.4) * this.swayDir * this.north * amp;

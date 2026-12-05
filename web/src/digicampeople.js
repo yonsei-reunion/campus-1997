@@ -63,6 +63,7 @@ class Poser {
     this.t += dt;
     this.w = Math.min(1, this.w + dt / BLEND);
     const w = this.w * this.w * (3 - 2 * this.w);
+    this.arm.release();                         // (the collars as the clip has them, before the shoulders are read)
     const arms = p === 'v' || p === 'wave' || p === 'up';
     if (!this.arm.ok || (!arms && !hold)) { for (let i = 0; i < 2; i++) { this.curl(i, 0, 0); this.wrist(i, false); } return; }
     hd.updateMatrixWorld(true);

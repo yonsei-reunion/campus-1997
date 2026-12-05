@@ -32,6 +32,164 @@ export function twoBone(J, E, l1, l2, pole, out) {
   return out.copy(J).addScaledVector(v, a).addScaledVector(_d, h);
 }
 
+// The shoulder girdle goes with the arm, as a person's does (the scapulohumeral rhythm): past the first 30 degrees an
+// arm lifted from hanging takes the collarbone and the shoulder blade with it, about one degree in six of the arm's
+// (the shoulder's top then 2.5 cm higher with the arm level, 5 cm overhead, the neck looking shorter), and a reach
+// forward draws the shoulder forward, an arm behind the back draws it back. The rig's Shoulder bone (the collar) is
+// turned so, about the collarbone's inner end (`sc` from the middle line: the bone's own head lies 6 - 10 cm out, a
+// turn about it bent the shoulder's top into a notch). Without it an arm raised overhead stood out of a level
+// shoulder line, a doll's.
+//  from   degrees of the arm's lift (from hanging, against the chest) the girdle starts at; `soft` rounds the start
+//  rise   degrees of the collar's lift per degree of the arm's beyond it, up to `max`
+//  fwd    degrees the collar comes forward with the arm reaching straight forward; back: back with it straight back
+export const GIRDLE = { from: 30, soft: 12, rise: 0.17, max: 26, fwd: 9, back: 6, sc: 0.025 };
+const _gq = new THREE.Quaternion(), _gr = new THREE.Quaternion(), _gv = new THREE.Vector3(), _gw = new THREE.Vector3();
+
+// one side's turn of the collar for an upper arm along d (chest frame, unit): a quaternion in the chest's frame
+function girdleTurn(G, sd, d, out) {
+  const lift = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-d.dot(G.up), -1, 1)));
+  const x = (lift - GIRDLE.from) / GIRDLE.soft;
+  const e = Math.min(GIRDLE.max, GIRDLE.rise * GIRDLE.soft * (x > 20 ? x : Math.log1p(Math.exp(x))));
+  const f = d.dot(G.fwd), p = f > 0 ? GIRDLE.fwd * f : GIRDLE.back * f;
+  const s = sd.sign, D = THREE.MathUtils.DEG2RAD;
+  // (up about the chest's forward axis, then forward about its up)
+  out.setFromAxisAngle(G.fwd, s * e * D);
+  return out.premultiply(_gr.setFromAxisAngle(G.up, -s * p * D));
+}
+
+// The collars of a figure (`root`: a person, or a rig's scene in its rest pose): the chest's own axes and each
+// collarbone's inner end, in the chest's frame
+export class Girdle {
+  constructor(root) {
+    const f = (n) => root.getObjectByName(n);
+    this.chest = f('Chest');
+    const bones = ['L', 'R'].map((s) => f('Shoulder' + s));
+    this.ok = !!this.chest && bones.every((b) => b && b.parent === this.chest);
+    if (!this.ok) return;
+    // the chest at rest, in the figure's frame (y up, facing +z, its left +x): from the skin's bind pose, or the
+    // bones as they stand (a rig's scene)
+    let skin = null;
+    root.traverse((o) => { if (!skin && o.isSkinnedMesh && o.skeleton.bones.includes(this.chest)) skin = o; });
+    const q = new THREE.Quaternion();
+    if (skin) {
+      new THREE.Matrix4().copy(skin.skeleton.boneInverses[skin.skeleton.bones.indexOf(this.chest)]).invert().decompose(_gv, q, _gw);
+    } else {
+      root.updateMatrixWorld(true);
+      this.chest.getWorldQuaternion(q).premultiply(root.getWorldQuaternion(_gq).invert());
+    }
+    q.invert();
+    this.up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    this.fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    const lat = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+    // metres to one of the chest's units: the shoulder joints' span, measured in the world and in the chest
+    const [uL, uR] = ['L', 'R'].map((s) => f('UpperArm' + s));
+    const span = uL && uR ? uL.getWorldPosition(_gv).distanceTo(uR.getWorldPosition(_gw)) : 0;
+    const local = uL && uR ? this.chest.worldToLocal(uL.getWorldPosition(new THREE.Vector3())).distanceTo(this.chest.worldToLocal(uR.getWorldPosition(new THREE.Vector3()))) : 0;
+    const unit = span > 0 && local > 0 ? local / span : 1;
+    this.sides = bones.map((b, i) => {
+      const sign = i === 0 ? 1 : -1, at = b.position.clone();
+      const pivot = at.clone().addScaledVector(lat, sign * GIRDLE.sc * unit - at.dot(lat));
+      return { b, sign, arm: b.children.find((c) => /^UpperArm/.test(c.name)) || null, off: pivot.sub(at),
+        clip: { q: new THREE.Quaternion(), p: new THREE.Vector3() }, set: { q: new THREE.Quaternion(), p: new THREE.Vector3() }, on: false };
+    });
+  }
+
+  // the collar of side i (0 = L) as the clip has it again, if what we set is still there (the mixer writes a bone
+  // only when its track's value changes: a turn of ours left in would go on top of the next)
+  release(i) {
+    if (!this.ok) return;
+    const sd = this.sides[i];
+    // (each on its own: a clip may key the collar's turn and not its place)
+    if (sd.on) {
+      if (sd.b.quaternion.equals(sd.set.q)) sd.b.quaternion.copy(sd.clip.q);
+      if (sd.b.position.equals(sd.set.p)) sd.b.position.copy(sd.clip.p);
+      sd.b.updateWorldMatrix(false, true);
+    }
+    sd.on = false;
+  }
+
+  // the collar of side i put for an upper arm pointing along `dir` (world, unit), w of the way from the clip's.
+  // The chest's world matrix must be current
+  set(i, dir, w = 1) {
+    if (!this.ok) return;
+    this.release(i);
+    if (w <= 0.001) return;
+    const sd = this.sides[i];
+    sd.clip.q.copy(sd.b.quaternion);
+    sd.clip.p.copy(sd.b.position);
+    const d = _gv.copy(dir).applyQuaternion(this.chest.getWorldQuaternion(_gq).invert());
+    girdleTurn(this, sd, d, _gq);
+    if (w < 0.999) _gq.slerp(_gr.identity(), 1 - w);
+    // (about the collarbone's inner end: the bone's head goes round it)
+    _gw.copy(sd.off).negate().applyQuaternion(_gq).add(sd.off);
+    sd.b.position.add(_gw);
+    sd.b.quaternion.premultiply(_gq);
+    sd.set.q.copy(sd.b.quaternion);
+    sd.set.p.copy(sd.b.position);
+    sd.on = true;
+    sd.b.updateWorldMatrix(false, true);
+  }
+}
+
+// A clip made without the collars moving (the pack's wave and reach: the rest are motion capture, the actor's collars
+// in them) with them moved as Girdle does, from the rig's scene `root` in its rest pose. The upper arms keep the way
+// they point (the girdle takes a share of the lift off them): the hand goes up with the shoulder. Sampled `fps` a second
+export function girdleClip(root, clip, fps = 30) {
+  const g = new Girdle(root);
+  if (!g.ok) return clip;
+  const bones = new Map();
+  root.traverse((o) => { if (o.isBone) bones.set(o.name, { o, q: o.quaternion.clone(), p: o.position.clone(), s: o.scale.clone() }); });
+  const tracks = clip.tracks.map((t) => {
+    const [name, prop] = t.name.split('.');
+    return { t, b: bones.get(name)?.o, prop, f: t.createInterpolant() };
+  }).filter((x) => x.b && (x.prop === 'quaternion' || x.prop === 'position' || x.prop === 'scale'));
+  const n = Math.max(2, Math.round(clip.duration * fps) + 1);
+  const times = Float32Array.from({ length: n }, (_, k) => (clip.duration * k) / (n - 1));
+  const out = g.sides.map(() => ({ q: new Float32Array(n * 4), p: new Float32Array(n * 3), arm: new Float32Array(n * 4) }));
+  const dir = new THREE.Vector3(), aw = new THREE.Quaternion(), pw = new THREE.Quaternion(), last = g.sides.map(() => [new THREE.Quaternion(), new THREE.Quaternion()]);
+  for (let k = 0; k < n; k++) {
+    for (const { o, q, p, s } of bones.values()) { o.quaternion.copy(q); o.position.copy(p); o.scale.copy(s); }
+    for (const x of tracks) {
+      const v = x.f.evaluate(times[k]);
+      if (x.prop === 'quaternion') x.b.quaternion.fromArray(v).normalize(); else x.b[x.prop].fromArray(v);
+    }
+    g.sides.forEach((sd) => { sd.on = false; });
+    root.updateMatrixWorld(true);
+    g.sides.forEach((sd, i) => {
+      const arm = sd.arm, low = arm?.children.find((c) => /^LowerArm/.test(c.name));
+      if (!arm || !low) return;
+      dir.copy(low.getWorldPosition(_gw)).sub(arm.getWorldPosition(_gv)).normalize();
+      arm.getWorldQuaternion(aw);
+      g.set(i, dir);
+      // (the upper arm pointing as before: its turn in the moved collar)
+      arm.quaternion.copy(sd.b.getWorldQuaternion(pw).invert().multiply(aw));
+      const [lq, la] = last[i];
+      if (k && sd.b.quaternion.dot(lq) < 0) sd.b.quaternion.set(-sd.b.quaternion.x, -sd.b.quaternion.y, -sd.b.quaternion.z, -sd.b.quaternion.w);
+      if (k && arm.quaternion.dot(la) < 0) arm.quaternion.set(-arm.quaternion.x, -arm.quaternion.y, -arm.quaternion.z, -arm.quaternion.w);
+      lq.copy(sd.b.quaternion); la.copy(arm.quaternion);
+      sd.b.quaternion.toArray(out[i].q, k * 4);
+      sd.b.position.toArray(out[i].p, k * 3);
+      arm.quaternion.toArray(out[i].arm, k * 4);
+    });
+  }
+  for (const { o, q, p, s } of bones.values()) { o.quaternion.copy(q); o.position.copy(p); o.scale.copy(s); }
+  root.updateMatrixWorld(true);
+  const mine = new Set();
+  const made = [];
+  g.sides.forEach((sd, i) => {
+    if (!sd.arm) return;
+    for (const [prop, T, v] of [['quaternion', THREE.QuaternionKeyframeTrack, out[i].q], ['position', THREE.VectorKeyframeTrack, out[i].p]]) {
+      mine.add(`${sd.b.name}.${prop}`);
+      made.push(new T(`${sd.b.name}.${prop}`, times, v));
+    }
+    mine.add(`${sd.arm.name}.quaternion`);
+    made.push(new THREE.QuaternionKeyframeTrack(`${sd.arm.name}.quaternion`, times, out[i].arm));
+  });
+  const c = new THREE.AnimationClip(clip.name, clip.duration, [...clip.tracks.filter((t) => !mine.has(t.name)), ...made]);
+  c.optimize();
+  return c;
+}
+
 export class ArmPose {
   constructor(actor) {
     this.setActor(actor);
@@ -43,12 +201,21 @@ export class ArmPose {
     this.arms = ['L', 'R'].map((s) => ({ up: f('UpperArm' + s), low: f('LowerArm' + s), wrist: f('Wrist' + s), s }));
     this.body = f('Body');
     this.ok = this.arms.every((a) => a.up && a.low && a.wrist) && !!this.body;
+    this.girdle = new Girdle(actor.root);
+  }
+
+  // the collars back as the clip has them (when the arms are left to the clip: apply() with w = 0 does it too)
+  release(i = -1) {
+    if (!this.ok) return;
+    for (let k = 0; k < 2; k++) if (i < 0 || i === k) this.girdle.release(k);
   }
 
   // targets: [leftHandWorld, rightHandWorld]; hints: matching elbow direction hints (world vectors); w: 0..1 blend
   // bodyUp: metres to lift the hips (a hop)
   apply(targets, hints, w, bodyUp = 0) {
-    if (!this.ok || (w <= 0.001 && !bodyUp)) return;
+    if (!this.ok) return;
+    if (w <= 0.001) this.release();
+    if (w <= 0.001 && !bodyUp) return;
     this.actor.holder.updateMatrixWorld(true);
     if (bodyUp) this.body.position.y += bodyUp;
     if (w <= 0.001) return;
@@ -58,9 +225,29 @@ export class ArmPose {
   // one arm (0 = L, 1 = R): its wrist to the world point H, the elbow towards pole, w of the way from the clip's arm.
   // The holder's world matrix must be current
   applyArm(i, H, pole, w) {
-    if (!this.ok || w <= 0.001) return;
+    if (!this.ok) return;
+    if (w <= 0.001) { this.girdle.release(i); return; }
     const arm = this.arms[i];
+    // the collar first, as the arm will point (its turn moves the shoulder joint: the arm is then solved from there)
+    this.girdle.release(i);
+    arm.up.updateWorldMatrix(true, false);
+    const E0 = this.solve(arm, H, pole);
+    this.girdle.set(i, E0.sub(arm.up.getWorldPosition(_b)).normalize(), w);
     const q0 = arm.up.quaternion.clone(), q1 = arm.low.quaternion.clone();
+    const E = this.solve(arm, H, pole), S = arm.up.getWorldPosition(new THREE.Vector3());
+    const Hn = this.reach;
+    aim(arm.up, E.clone().sub(S).normalize());
+    aim(arm.low, Hn.sub(E).normalize());
+    if (w < 0.999) {                                       // blend towards the pose from the clip's own arms
+      const n0 = arm.up.quaternion.clone(), n1 = arm.low.quaternion.clone();
+      arm.up.quaternion.copy(q0).slerp(n0, w);
+      arm.low.quaternion.copy(q1).slerp(n1, w);
+      arm.up.updateWorldMatrix(false, true);
+    }
+  }
+
+  // two-bone IK of one arm from where its shoulder joint is now: the elbow's place (new), the hand's in this.reach
+  solve(arm, H, pole) {
     arm.up.getWorldPosition(_b);                           // shoulder joint
     arm.low.getWorldPosition(_c);                          // elbow
     arm.wrist.getWorldPosition(_d);
@@ -74,16 +261,8 @@ export class ArmPose {
     const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     const p = pole.clone();
     p.addScaledVector(v, -p.dot(v)).normalize();
-    const E = S.clone().addScaledVector(v, a).addScaledVector(p, h);
-    const Hn = S.clone().addScaledVector(v, d);
-    aim(arm.up, E.clone().sub(S).normalize());
-    aim(arm.low, Hn.sub(E).normalize());
-    if (w < 0.999) {                                       // blend towards the pose from the clip's own arms
-      const n0 = arm.up.quaternion.clone(), n1 = arm.low.quaternion.clone();
-      arm.up.quaternion.copy(q0).slerp(n0, w);
-      arm.low.quaternion.copy(q1).slerp(n1, w);
-      arm.up.updateWorldMatrix(false, true);
-    }
+    this.reach = S.clone().addScaledVector(v, d);
+    return S.clone().addScaledVector(v, a).addScaledVector(p, h);
   }
 }
 

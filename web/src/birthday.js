@@ -230,6 +230,7 @@ export class Birthday {
     this.p0 = null;
     Object.assign(this.fSt, REST); Object.assign(this.hSt, REST);
     this.fStance.apply(); this.hStance.apply();
+    this.bPose.release(); this.fPose.release(); this.hPose.release();
     this.bHands.grip(null, 0); this.fHands.grip(null, 0); this.hHands.grip(null, 0);
   }
 
@@ -593,6 +594,8 @@ export class Birthday {
       const q = this[c];
       if (q && t >= q.at) { play(q.a, 'emote-yes', { once: true, fade: 0.25 }); this[c] = null; }
     }
+    // (the collars as the clips have them, before the shoulders are read)
+    this.bPose.release(); this.fPose.release(); this.hPose.release();
     b.holder.updateMatrixWorld(true);
     if (this.legW > 0.001) this.legsTo();
     if (this.armsUp > 0.01) this.cheerArms(t, holding);

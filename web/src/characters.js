@@ -14,6 +14,7 @@ import { pcss, windTime, imageTexture } from './materials.js';
 import { HERO_BAGS, baggedGeometry } from './bags.js';
 import { MOBILE, mulberry, versioned } from './util.js';
 import { tallOf } from './who.js';
+import { girdleClip } from './armpose.js';
 
 export const PEOPLE = {
   'p01': '게스 긴팔 티 · 연청바지',
@@ -1168,6 +1169,8 @@ const PEOPLE_DIR = 'assets/models/people/', RIGS = ['rig-umc', 'rig-women'];
 // the files Cast.load(ids) reads (for world.js prefetch)
 export const castFiles = (ids) => [...RIGS, ...ids].map((n) => PEOPLE_DIR + n + '.glb');
 
+const GIRDLE_CLIPS = /^(emote-yes|interact-right)$/;
+
 export class Cast {
   // lateBags: make() leaves a bag's fitting for wearBag (main.js: the crowd far from the gate, after the loading screen)
   constructor() { this.models = {}; this.rigs = {}; this.near = NEAR; this.nearFaces = nearFaces; this.frames = FRAMES; this.faceTest = TEST; this.lateBags = false; }      // (near, nearFaces, frames, faceTest: for looking from a console)
@@ -1181,7 +1184,9 @@ export class Cast {
       const u = g.scene.getObjectByName(r)?.userData || {};
       let speeds = {};
       try { speeds = JSON.parse(u.speeds || '{}'); } catch { /* an older rig: the one walk */ }
-      this.rigs[r] = { clips: g.animations, walkSpeed: +u.walk_speed || 1.2, runSpeed: +u.run_speed || 2.8, speeds };
+      // (the pack's wave and reach: the collars lifted with the arm, armpose.js girdleClip)
+      const clips = g.animations.map((c) => (GIRDLE_CLIPS.test(c.name) ? girdleClip(g.scene, c) : c));
+      this.rigs[r] = { clips, walkSpeed: +u.walk_speed || 1.2, runSpeed: +u.run_speed || 2.8, speeds };
       onEach?.();
     }));
     await Promise.all(ids.map(async (id) => {
