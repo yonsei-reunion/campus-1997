@@ -482,7 +482,7 @@ export class UI {
     if (from) return `${from} 앞`;
     const l = this.nearestLandmark(px, py);
     if (l) return l.name;
-    if (this.c.walk_open && py < -470) {           // past the gate's crossing: 연세로 and 신촌 로터리 (its buildings' fronts)
+    if (this.c.walk_open && py < -470) {           // past the gate's crossing: 신촌 (연세로: no name of 1997 found) and 신촌 로터리 (its buildings' fronts)
       let tm = null, td = 35;
       for (const m of this.c.markers || []) {
         if (m.pos[1] > -470) continue;
@@ -490,7 +490,7 @@ export class UI {
         if (d < td) { td = d; tm = m; }
       }
       if (tm) return tm.name === '신촌 로터리' ? tm.name : `${tm.name} 앞`;
-      return py > -925 ? '연세로' : '신촌 로터리';
+      return py > -925 ? '신촌' : '신촌 로터리';
     }
     if (onRoad) return '백양로';
     const hall = hallAt(this.halls, px, py);
