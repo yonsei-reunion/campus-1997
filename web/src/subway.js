@@ -1054,6 +1054,19 @@ export class Subway {
     for (const m of this.machines) { const d = Math.hypot(x - m.x, y - m.y); if (d < bd) { bd = d; best = m; } }
     return best;
   }
+  // the place's name at (x, y campus, z 해발: the walker's feet), for a note put there (src/memos.js)
+  placeAt(x, y, z) {
+    if (z < HALL - 1.2) return z < B2 + 1.2 ? `신촌역 승강장 (${y > PF_YC ? '이대 · 시청' : '홍대입구 · 합정'} 방면)` : '신촌역 승강장 계단';
+    if (Math.abs(z - HALL) < 0.6 && x > HX0 && x < HX1 && y > HY0 && y < HY1) return '신촌역 대합실';
+    let best = null, bd = Infinity;
+    for (const S of this.S) { const d = Math.hypot(x - S.f.x, y - S.f.y); if (d < bd) { bd = d; best = S; } }
+    return best ? `신촌역 ${best.no}번 출구 쪽` : '신촌역';
+  }
+  // on the paid side of the gates (the platforms, their stairs, the concourse past the gates)
+  paidAt(x, y, z) {
+    if (z < HALL - 1.2) return true;
+    return Math.abs(z - HALL) < 0.6 && x > PAID_X[0] && x < PAID_X[1] && (y > GATE_N || y < GATE_S);
+  }
   // the prompt for the walker where it stands (main.js frame), and what its key does (main.js openNearby)
   prompt(player, mobile) {
     const m = this.machineNear(player);

@@ -135,9 +135,10 @@ export class Memos {
   // the scene's part: walls, the meshes a note sticks to (player.walls); placeAt(x, y): the place name; onGo(note):
   // walk to it; onOpen() / onClose(): a card of ours opened / closed (main.js stops / lets go of the walker); patch:
   // the scene's atmosphere for our materials; canPick(): a tap on a note may read it now; season(): the game's (kept with
-// a new note)
-  attach({ scene, camera, player, canvas, walls, placeAt, onGo, onOpen, onClose, patch = (m) => m, canPick = () => true, toast, boards = [], season = () => '' }) {
-    Object.assign(this, { scene, camera, player, walls, placeAt, onGo, onOpen, onClose, patch, canPick, boards, season });
+// a new note); zone(n): where a note is seen: 0 on the campus and the streets, 1 inside 신촌역 (src/subway.js) only, 2 both
+// (on the stairs between); while the walker is inside (enter · leave) only the station's are drawn and read
+  attach({ scene, camera, player, canvas, walls, placeAt, onGo, onOpen, onClose, patch = (m) => m, canPick = () => true, toast, boards = [], season = () => '', zone = () => 0 }) {
+    Object.assign(this, { scene, camera, player, walls, placeAt, onGo, onOpen, onClose, patch, canPick, boards, season, zone });
     if (toast) this.toast = toast;
     this.group = new THREE.Group();
     this.group.name = 'memos';
@@ -159,6 +160,23 @@ export class Memos {
     if (this.limit < CAMPUS) { this.limit = CAMPUS; (async () => { if (this._loading) await this._loading; this.load(); })(); }
   }
   get attached() { return !!this.scene; }
+
+  // the walker into a scene of its own (신촌역 안): the notes drawn there, stuck to its walls, placed by placeAt; leave():
+  // back to the campus's
+  enter(scene, walls, placeAt) {
+    this._saved = { walls: this.walls, placeAt: this.placeAt };
+    Object.assign(this, { walls, placeAt, inside: true });
+    scene.add(this.group);
+    this._near = -1;
+  }
+  leave() {
+    if (!this.inside) return;
+    Object.assign(this, this._saved, { inside: false });
+    this.scene.add(this.group);
+    this._near = -1;
+  }
+  // a note is seen where the walker is (the campus, or inside the station)
+  _seen(o) { return !o.off && (this.inside ? o.zone > 0 : o.zone !== 1); }
 
   // ---------------------------------------------------------------- data
   async load() {
@@ -238,7 +256,8 @@ export class Memos {
     if (g !== null && Math.abs(g - g0) < 3) n.z = g + STAKE;
   }
   _mesh(o) {
-    this._reground(o.n);
+    o.zone = this.zone(o.n);
+    if (o.zone === 0 && !this.inside) this._reground(o.n);      // (the station's floors are not the walker's then)
     const n = o.n, root = new THREE.Group(), hinge = new THREE.Group();
     root.position.set(n.x, n.z, -n.y);
     root.rotation.y = Math.PI - n.yaw;                // (the paper's front, local +z, the way it faces)
@@ -307,9 +326,10 @@ export class Memos {
     for (const o of this.notes.values()) {
       if (check) {
         const d = o.root.position.distanceTo(cam);
-        o.root.visible = !o.off && d < SEEN;
-        this._texture(o, !o.off && d < TEXTURED);
-        o.close = !o.off && d < 40;
+        const seen = this._seen(o);
+        o.root.visible = seen && d < SEEN;
+        this._texture(o, seen && d < TEXTURED);
+        o.close = seen && d < 40;
       }
       if (!o.close) continue;
       const gust = 0.55 + 0.45 * Math.sin(t * 0.43 + o.ph * 1.7);
@@ -335,7 +355,7 @@ export class Memos {
   nearest(x, y, h) {
     let best = null, bd = NEAR;
     for (const o of this.notes.values()) {
-      if (o.off) continue;
+      if (!this._seen(o)) continue;
       const n = o.n, d = Math.hypot(n.x - x, n.y - y);
       if (d < bd && Math.abs(n.z - 1.5 - h) < 2.5) { bd = d; best = n; }
     }
@@ -673,7 +693,7 @@ export class Memos {
   _around(n) {
     if (!this.attached) return [n];
     const p = this.player, x = p.pos.x, y = -p.pos.z, h = p.pos.y;
-    const all = [...this.notes.values()].map((o) => o.n);
+    const all = [...this.notes.values()].filter((o) => this._seen(o)).map((o) => o.n);
     let g = all.filter((m) => Math.hypot(m.x - x, m.y - y) < NEAR && Math.abs(m.z - 1.5 - h) < 2.5);
     if (!g.includes(n)) g = all.filter((m) => Math.hypot(m.x - n.x, m.y - n.y) < NEAR && Math.abs(m.z - n.z) < 1.5);
     if (!g.includes(n)) g.push(n);

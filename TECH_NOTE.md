@@ -785,6 +785,9 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 나가기: 들어온 계단은 보도 위로 올라서면, 다른 계단은 위쪽 2 m 안에 들면 그 출입구 앞 거리로 나감(그 계단 위의 보도는 짓지 않음)
   - 개찰구: 틈마다 막대의 벽. `Colliders.addPolygon` 이 돌려주는 것에 `off` 를 켜면 걷는 이가 지나감(`resolve` · `clear` · `insideBuilding` 이 건너뜀). 승차권(`ticket`: 없음 → 삼 → 안)이 있을 때 바깥쪽에서, 안쪽에서는 늘 열림
   - 표 사기: `prompt` · `action` 을 `main.js` 의 안내 문구 · 열기 키(`openNearby`)가 부름
+  - 쪽지(`memos.js`): 들어가면 쪽지 묶음(`memos.group`)을 역 장면으로 옮기고, 붙일 벽을 `camMeshes`, 장소 이름을 `Subway.placeAt`(대합실 · 승강장 · 승강장 계단 · N번 출구 쪽)으로 바꿈(`memos.enter` · `leave`)
+    - 쪽지마다 보이는 곳(`zone`, `main.js` `stationZone`): 역 둘레 네모(`ST_BOX`) 안에서 그 자리 땅(`hfNear`)보다 2 m 넘게 낮으면 역 안에서만, 땅 + 0.5 m 보다 낮으면 양쪽(출입구 계단), 나머지는 캠퍼스에서만 그리고 읽음. 서버 · DB 는 그대로
+    - 「그곳으로 가기」: 역 안 쪽지면 가장 가까운 출입구로 들어가 쪽지 앞 1.8 m 의 바닥(쪽지 높이에서 아래로 찾음: 승강장이 대합실 밑에 있음)에 세우고, 개찰구 안쪽이면 승차권을 「안」으로 둠
   - 3인칭 카메라: `player.camClip` 이 머리에서 카메라로 광선을 쏘아 벽 · 천장 앞 0.35 m 에 세움(`camMeshes`, BVH). 전에는 카메라가 2.7 m 천장 위로 나가 역 바깥이 보였음
 - 거리에서 본 출입구(`blender/town.py` `entrances`): 계단 · 타일 벽 · 손잡이는 `campus_town.glb` 에. 그 위의 땅은 `terrain.js` 가 구멍의 네모 여덟(`uPitA` · `uPitB`, campus.json `town.entrances` 에서)을 `discard` 로 뚫음. 로터리 둘레의 네모(`uPitBox`) 밖에서는 검사하지 않음. 땅 지도의 B(구멍 칠)는 이제 읽지 않음
 - 측정(데스크톱 헤드리스, 한 화면): 역 안 draw call 58 ~ 66 · 삼각형 2.8 ~ 3.3만, 같은 때 거리 130 · 63만. 거리를 걸을 때 더해지는 것은 0.25 초마다 출입구 여덟과의 거리 계산뿐

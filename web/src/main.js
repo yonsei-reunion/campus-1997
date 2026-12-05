@@ -1315,7 +1315,15 @@ async function main() {
     $('#subway-yes').onclick = (e) => { e.stopPropagation(); done(true); };
     $('#subway-no').onclick = (e) => { e.stopPropagation(); done(false); };
   };
-  const enterSubway = async (m) => {
+  // set down inside at a = { x, y, z (a note's top), yaw }: on the floor under z (a platform runs under the concourse),
+  // through the gates already when it is on their paid side
+  const arriveIn = (s, a) => {
+    player.teleport(a.x, a.y, a.yaw);
+    const g = player.groundAt(a.x, -a.y, a.z + 0.3);
+    if (g !== null) player.pos.y = g;
+    if (s.paidAt(a.x, a.y, player.pos.y)) s.ticket = 'in';
+  };
+  const enterSubway = async (m, at = null) => {
     subwayBusy = true;
     player.enabled = false;
     player.speed = 0;
@@ -1344,11 +1352,13 @@ async function main() {
     Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
       camClip: (head, at) => s.camClip(head, at) });
     s.scene.add(player.actor.holder);
+    memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y));      // (the station's notes, put on its walls)
     post.ao.scene = post.render.scene = s.scene;
     if (post.taa) post.taa.reset = true;
     if (post.eye) post.eye.reset = true;
     const top = s.topSpot();
     player.teleport(top.x, top.y, s.yawAlong(-1));
+    if (at) arriveIn(s, at);
     for (const id of ['#minimap', '#blabels']) $(id).style.visibility = 'hidden';
     ui.setPlace('신촌역 (2호선)');
     ui.setPrompt(null);
@@ -1377,6 +1387,7 @@ async function main() {
     const sv = subwaySaved;
     Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers, camClip: sv.camClip });
     scene.add(player.actor.holder);
+    memos.leave();                  // (before the station's things are let go of)
     post.ao.scene = post.render.scene = scene;
     if (post.taa) post.taa.reset = true;
     if (post.eye) post.eye.reset = true;
@@ -1393,7 +1404,11 @@ async function main() {
   };
   const openNearby = () => {
     if (subwayBusy) return;
-    if (subway) { subway.action(player); return; }        // (a ticket at a machine or the booth)
+    if (subway) {                                         // (a note within reach, else a ticket at a machine or the booth)
+      const m = memos.nearest(player.x, player.y, player.pos.y);
+      if (m) memos.read(m); else subway.action(player);
+      return;
+    }
     if (ui.memoryOpen) { ui.closeMemory(); return; }
     if (inGame()) return;     // (the game: the key is the shot, shotDown)
     if (ball && !bird.active && ball.action()) { ui.setPrompt(ball.prompt()); return; }
@@ -1816,8 +1831,17 @@ async function main() {
   // ---------------------------------------------------------------- 캠퍼스 쪽지 (src/memos.js)
   // N or the HUD's 「쪽지」: a note where the walker stands; E (or a tap on it) reads one; the title and settings cards'
   // 「캠퍼스 쪽지」: the list, and from it a note's place. Its cards stop the walker; the settings card stays under them
-  const memoFree = () => started && !paused && !bird.active && !inGame() && !gameBusy() && !ui.memoryOpen && !ui.mapOpen && !subway && !subwayBusy;
+  const memoFree = () => started && !paused && !bird.active && !inGame() && !gameBusy() && !ui.memoryOpen && !ui.mapOpen && !subwayBusy;
+  // a note inside 신촌역 (memos.js zone): under the junction (its stairs, halls and platforms: ST_BOX) and below the
+  // street's walk; seen from both sides on the stairs, from inside only once 2 m below the street
+  const ST_BOX = [-210, 15, -1005, -920];
+  const stationZone = (n) => {
+    if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
+    const g = hfNear.height(n.x, n.y);
+    return n.z < g - 2 ? 1 : n.z < g + 0.5 ? 2 : 0;
+  };
   memos.attach({
+    zone: stationZone,
     scene, camera, player, canvas, walls: player.walls, patch: globalPatch,
     boards: siteBoards(campus.town?.sites),          // (챔프2 오락실's board for notes: a note there is pinned on it)
     season: () => season,                            // (kept with a new note: ./?memo=<id> goes back to it)
@@ -1834,7 +1858,22 @@ async function main() {
       if (ui.mapOpen) ui.toggleMap(false);
       if (bird.active) leaveBird();
       const fx = Math.sin(n.yaw), fy = Math.cos(n.yaw), side = player.fpv ? 0 : 0.8;
-      const x = n.x + fx * 2.6 - fy * side, y = n.y + fy * 2.6 + fx * side;
+      let x = n.x + fx * 2.6 - fy * side, y = n.y + fy * 2.6 + fx * side;
+      // inside 신촌역: down the stairs nearest it (the station's code comes then), set down before it
+      if (stationZone(n) === 1) {
+        if (subwayBusy) return;
+        x = n.x + fx * 1.8; y = n.y + fy * 1.8;          // (the passages are narrow: straight before it)
+        const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
+        if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
+        else { paused = false; $('#pause').hidden = true; }
+        if (subway) { arriveIn(subway, at); player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); resume(); return; }
+        let m = ENTS[0], bd = Infinity;
+        for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
+        await enterSubway(m, at);
+        if (subway) { player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); }
+        return;
+      }
+      if (subway) await leaveSubway(true);
       const wait = chunks.ensure(x, y);
       if (wait) { ui.toast('그쪽 건물을 세우는 중이에요…', 60000); await wait; ui.toast('', 1); }
       const [lx, ly] = landAt(x, y);
@@ -1858,7 +1897,7 @@ async function main() {
     player, camera, canvas, sound, scene, cast, shadows, blobs, groundAt,
     inside: (x, y) => player.col.insideBuilding(x, y),
     toast: (t, ms) => ui.toast(t, ms),
-    canOpen: () => memoFree() && !memos.open,
+    canOpen: () => memoFree() && !memos.open && !subway,     // (not inside 신촌역)
     place: (x, y) => ui.placeName(x, y, onRoad(x, y)),
     date: () => SEASONS[season].date,
     onOpen: () => { player.enabled = false; touch.reset(); player.keys.clear(); player.stick.set(0, 0); ui.setPrompt(null); },
@@ -1980,8 +2019,13 @@ async function main() {
           if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; }
         }
         subway.update(dt, player);
-        if (subway && tAcc - lastPlace > 0.25) { lastPlace = tAcc; ui.setPrompt(subway.prompt(player, MOBILE)); }
+        if (subway && tAcc - lastPlace > 0.25) {
+          lastPlace = tAcc;
+          const m = !memos.open && memos.nearest(player.x, player.y, player.pos.y);
+          ui.setPrompt(m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : subway.prompt(player, MOBILE));
+        }
       }
+      memos.update(dt, tAcc);
       if (!dryRun) post.draw(tAcc);
       return;
     }
