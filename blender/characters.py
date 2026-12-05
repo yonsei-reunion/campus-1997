@@ -38,6 +38,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ears as ears_mod  # noqa: E402
 import faces  # noqa: E402
 import mocap  # noqa: E402
 faces_mod = faces              # (the module, inside functions that have a list of faces)
@@ -2321,14 +2322,14 @@ UNDERJAW = dict(cut=0.007, turns=14, lam=0.55, mu=-0.58, over=(0.0, 0.004), low=
 OVAL = dict(w=1.0, n=2.4, m=2.0, top=-0.022, fade=0.016, step=0.002, most=1.5, even=(6, 30), low=0.010, under=0.040,
             back=(0.004, 0.024), mid=(0.25, 0.80), cut=0.0075, turns=10, lam=0.55, mu=-0.58)
 NOSE_RADIX = 0.4
-NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # (the packs' wedges stood 0.0145, 0.0188 off the face)
+NOSE_TIP = faces.NOSE_TIP  # (the packs' wedges stood 0.0145, 0.0188 off the face; faces.py draws the nostrils by these)
 NOSE_ROOT = 0.006          # the bridge dies away this far over the eye line (and only there: it is straight up to it)
 NOSE_UNDER = 0.0085        # (a nostril is as deep as it is when the tip stands this far over the nose's foot)
 NOSE_LOW = 0.0055          # (and no lower than this: the nostrils need the room)
 NOSE_EASE = 8              # how often the profile is eased (its joins, the foot)
-NOSE_BALL = 0.0056         # the round of the tip: its radius (a tip_round of 1)
-NOSE_TILT_MIN = math.radians(2.5)
-NOSE_TILT, NOSE_TILT_UP = 8.0, 7.0      # the underside's rise from the lip, degrees; and so much more for a tip_up of 2
+NOSE_BALL = faces.NOSE_BALL                # the round of the tip: its radius (a tip_round of 1)
+NOSE_TILT, NOSE_TILT_UP = faces.NOSE_TILT[:2]     # the underside's rise from the lip, degrees; and so much more for a tip_up of 2
+NOSE_TILT_MIN = math.radians(faces.NOSE_TILT[2])
 # half the bridge's foot on the face: between the eyes, at the tip (a woman's narrower between the eyes: seen from
 # the front the lit ridge was one band of the same width from the brows to the tip)
 NOSE_RIDGE = {'umc': (0.0120, 0.0120), 'women': (0.0082, 0.0120)}
@@ -3528,6 +3529,116 @@ def head_nose(ob, L, face, rig):
     bm.free()
 
 
+# The ears (blender/ears.py; reference/고증 4.9.17).  The packs' ear is an oval plate standing straight out of the
+# head with its flat side to the front: from the front two handles, from the side a sliver.  It goes, and an ear as
+# it lies on a head is stood in its place: hinged along its front edge on the head's side (the tragus where the
+# plate's front was) and standing off the head towards the back by `out` degrees more than the head's own side turns
+# there, its long axis leaning back by `lean`, its plane `rise` over the head's side at the hinge.  The front edge,
+# from the rim's root down to the lobe, has no edge of its own: it is laid on the head's skin, `join` under it
+# (ears.py JOIN), so the ear runs into the cheek.  Its top is where the plate's was (`top` over it: the hair's lines
+# over and behind the ears were drawn to that), its length `long` (m in the source's units), `front`: its front edge
+# from the plate's.
+# The head's own skin under the ear is drawn in under it (`under`, m: no nearer the ear's face than that, within
+# `inside` of the way out to its outline): the bowl is deeper than the ear stands off the head, and the head's side
+# came through its floor.  The ear's hollows are darker than a person's occlusion finds them (EAR_SHADE: ears.py
+# shade, kept on the points for occlude).
+EAR = {'umc': dict(long=0.057, top=0.004, front=-0.004, out=23, lean=9, rise=0.002, slope=(0.004, 0.030)),
+       'women': dict(long=0.055, top=0.004, front=-0.002, out=23, lean=9, rise=0.002, slope=(0.004, 0.030))}
+EAR_UNDER = dict(under=0.0035, inside=0.86, join=0.0012)
+EAR_SHADE = 'ear_shade'
+EAR_UV = ('ear_on', 'ear_u', 'ear_v')        # (the ear's own coordinates on the points of its face, for face_map)
+
+
+def head_ears(ob, rig):
+    """The packs' ears (the islands of skin either side of the skull that head_clean left) made over: see EAR."""
+    import bmesh
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    E = EAR[rig]
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    dl = bm.verts.layers.deform.verify()
+    sh = bm.verts.layers.float.get(EAR_SHADE) or bm.verts.layers.float.new(EAR_SHADE)
+    on, lu, lv = (bm.verts.layers.float.get(n) or bm.verts.layers.float.new(n) for n in EAR_UV)
+    front = ears_mod.lateral()
+    isl = head_islands(bm)
+    main = max(isl, key=len)
+    skull = list({v for f in main for v in f.verts})
+    old = [comp for comp in isl if comp is not main
+           and abs(sum((mw @ f.calc_center_median()).x for f in comp) / len(comp)) > 0.04]
+    if not old:
+        bm.free()
+        return
+    cos = [mw @ v.co for v in bm.verts]
+    tree = BVHTree.FromPolygons(cos, [[v.index for v in f.verts] for f in main])
+    pts, faces = ears_mod.mesh()
+    Ln = E['long']
+    for comp in old:
+        vs = {v for f in comp for v in f.verts}
+        box = _bbox([mw @ v.co for v in vs])
+        side = 1 if box[0].x + box[1].x > 0 else -1
+        weights, mat = dict(next(iter(vs))[dl]), comp[0].material_index
+        z1 = box[1].z + E['top']
+        z0, yf = z1 - Ln, box[0].y + E['front']
+        tl = math.tan(math.radians(E['lean']))
+
+        def skin(y, z):
+            hit = tree.ray_cast(Vector((side * 0.3, y, z)), Vector((-side, 0, 0)))[0]
+            return None if hit is None else hit.x * side
+        # the head's side along the hinge (how it leans), and across the ear at its middle (how it turns)
+        hs = [(z0 + Ln * k / 12, skin(yf + tl * Ln * (k / 12 - 0.5), z0 + Ln * k / 12)) for k in range(3, 11)]
+        hs = [(z, x) for z, x in hs if x is not None]
+        zm, xm = sum(z for z, _ in hs) / len(hs), sum(x for _, x in hs) / len(hs)
+        lean_x = sum((z - zm) * (x - xm) for z, x in hs) / sum((z - zm) ** 2 for z, _ in hs)
+        lean_x = max(-0.3, min(0.3, lean_x))
+        a, b = (skin(yf + d, zm) for d in E['slope'])
+        turn = math.atan2(b - a, E['slope'][1] - E['slope'][0]) if a is not None and b is not None else 0.0
+        out = turn + math.radians(E['out'])
+        ev = Vector((side * lean_x, tl, 1.0)).normalized()
+        eu = Vector((side * math.sin(out), math.cos(out), 0.0))
+        eu = (eu - ev * eu.dot(ev)).normalized()
+        en = eu.cross(ev) * side
+        O = Vector((side * (xm + lean_x * (z0 - zm) + E['rise']), yf - tl * Ln * 0.5, z0))
+        # the head's skin under the ear: in, under the ear's face
+        near = []
+        for q in skull:
+            r = mw @ q.co - O
+            if -0.02 < r.dot(en) < 0.03 and -0.2 * Ln < r.dot(eu) < 0.8 * Ln and -0.2 * Ln < r.dot(ev) < 1.2 * Ln:
+                near.append((q, r.dot(eu) / Ln, r.dot(ev) / Ln, r.dot(en)))
+        if near:
+            U, V = np.array([n[1] for n in near]), np.array([n[2] for n in near])
+            keep = ears_mod.within(U, V) < EAR_UNDER['inside']
+            low = ears_mod.height(U, V) * Ln - EAR_UNDER['under']
+            for (q, _, _, w), k, t in zip(near, keep, low):
+                if k and w > t:
+                    q.co = q.co + inv.to_3x3() @ (en * float(t - w))
+        new = []
+        for i, (u, v, h, dark, join) in enumerate(pts):
+            at = O + eu * (u * Ln) + ev * (v * Ln) + en * (h * Ln)
+            if join > 0.02:                                  # (the front edge: on the head's skin, a little under it)
+                hit = tree.ray_cast(at + en * 0.03, -en, 0.06)[0]
+                if hit is not None:
+                    at = at.lerp(hit - en * EAR_UNDER['join'], join)
+            q = bm.verts.new(inv @ at)
+            for g, w in weights.items():
+                q[dl][g] = w
+            q[sh] = dark
+            if i < front:
+                q[on], q[lu], q[lv] = 1.0, u, v
+            new.append(q)
+        for f in faces:
+            ring = [new[i] for i in (f if side > 0 else reversed(f))]
+            nf = bm.faces.new(ring)
+            nf.material_index = mat
+            nf.smooth = True
+    bmesh.ops.delete(bm, geom=[f for comp in old for f in comp], context='FACES')
+    bm.normal_update()
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def head_face(ob, L, face, rig):
     """The eyes' and the mouth's relief (faces.py FORMS): two sheets let into the face before the nose is, their rows
     along the lids and the lips, every point moved in depth only (the drawn face is laid on from the front: it stays
@@ -3915,6 +4026,18 @@ def face_map(head, surf, L, face, rig, cell):
                 layer.data[li].uv = (u, 1 - v)
             else:
                 layer.data[li].uv = BLANK_UV
+    # the ears' faces on their picture (head_ears)
+    ear = [me.attributes.get(k) for k in EAR_UV]
+    if all(ear):
+        on, lu, lv = ([d.value for d in a.data] for a in ear)
+        for poly in me.polygons:
+            if all(on[v] > 0.5 for v in poly.vertices):
+                for li, v in zip(poly.loop_indices, poly.vertices):
+                    a, b = faces.ear_uv(lu[v], lv[v])
+                    layer.data[li].uv = (a, 1 - b)
+    for a in ear:
+        if a:
+            me.attributes.remove(me.attributes.get(a.name))
     if n < 60:
         raise SystemExit(f'{head.name}: only {n} faces of the mesh lie on the drawn face')
 
@@ -4144,6 +4267,7 @@ def head_1997(pid, head, body, arm, spec):
     sunk = head_face(head, L, face, rig)
     head_chin(head, L, face, rig)
     head_nose(head, L, face, rig)
+    head_ears(head, rig)
     surf = HeadSurface(head, body, L)
     if spec.get('bridge'):
         st = dict(st, bridge=spec['bridge'])
@@ -4843,6 +4967,11 @@ def occlude(mesh, scale=1.0):
             if hit[0] is not None:
                 shut += 1 - hit[3] / OCC_FAR
         vals.append(min(1.0, shut / OCC_RAYS * 1.5))
+    more = me.attributes.get(EAR_SHADE)                  # (the ears' hollows: head_ears)
+    if more:
+        vals = [min(1.0, v + more.data[i].value) for i, v in enumerate(vals)]
+        me.attributes.remove(more)
+        att = me.attributes.get(OCC)
     att.data.foreach_set('value', vals)
     if was:
         me.attributes.remove(was)

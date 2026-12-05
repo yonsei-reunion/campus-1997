@@ -102,6 +102,74 @@ def mouth_frame(rig, face, scale=1.0):
     return [round(v, 5) for v in ((TOP - mz) / c, mw / c, s2 / c, s3 / c, lip / c, hu / c, c * scale, cheer_of(face))]
 
 
+# The underside of the nose, seen from the front (reference/고증 4.9.14): the mesh has it as a strip a few
+# millimetres high between the nose's foot and the round of the tip (characters.py nose_shape), with a nostril
+# either side only 2 mm deep: lit from below it was one plain band.  So the nostrils are drawn: dark, each wider
+# towards the wing and higher there, the skin between them (the columella) left light; and a soft shade in the
+# groove round a wing.  NOSE_TIP, NOSE_BALL, NOSE_TILT: as characters.py has them (it takes them from here).
+NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # how far the tip stands off the face (a `nose` of 1)
+NOSE_BALL = 0.0056                                # the round of the tip: its radius (a tip_round of 1)
+NOSE_TILT = (8.0, 7.0, 2.5)    # the underside's rise from the lip, degrees; so much more for a tip_up of 2; the least
+NOSTRIL = dict(x=0.0056, rx=0.0033, at=0.33, rz=0.17, lean=0.30, ink=(.40, .22, .19), near=0.88, far=0.50,
+               wing=(0.0098, 0.0058, 0.0058, 0.0070), groove=0.26)
+#   x, rx: a nostril's middle from the nose's and its half width (by a face's nose_w); at, rz: its height over the
+#   nose's foot and its half height, of the height of the tip's middle (nose_under); lean: how much higher its outer
+#   end is, of its width; ink: what it does to the skin's light, near / far: how much of it; wing: the middle of a
+#   wing (x, over the foot) and the half axes of the groove round it; groove: the shade in it
+
+
+def nose_under(rig, face):
+    """How high over the nose's foot the middle of the tip's round stands (m), as characters.py nose_shape places it
+    on a face that is flat there."""
+    T = NOSE_TIP[rig] * face.get('nose', 0.92)
+    R = NOSE_BALL * (0.55 + 0.45 * face.get('tip_round', 1.0))
+    rise, more, least = NOSE_TILT
+    lo = np.radians(least)
+    tilt = max(lo, np.radians(rise + more * (face.get('tip_up', 1.0) - 1)))
+    return max(((T - R) * np.sin(tilt) + R) / np.cos(tilt) + face.get('nose_up', 0.0), ((T - R) * np.sin(lo) + R) / np.cos(lo))
+
+
+def nostrils(rig, face, X, Z):
+    """(how much of each pixel is a nostril's dark, how much the groove round a wing) at X, Z (over the eye line)."""
+    N = NOSTRIL
+    nz = FACE[rig]['nose_dz'] + face.get('nose_foot', 0.0)
+    H = nose_under(rig, face)
+    wide = face.get('nose_w', 1.0)
+    x0, rx, zc, rz = N['x'] * wide, N['rx'] * wide ** 0.5, nz + N['at'] * H, N['rz'] * H
+    t = (np.abs(X) - x0) / rx                               # -1 at the inner end .. 1 at the outer
+    v = (Z - zc - N['lean'] * rx * t) / (rz * (0.80 + 0.30 * np.clip(t, -1.0, 1.0)))
+    hole = _smooth(1.0, 0.45, np.hypot(t, v))
+    # the groove: an arc round the wing, from beside the nostril's outer end up to over the wing
+    wx, wz, ax, az = N['wing']
+    wx, ax = wx * wide, ax * wide ** 0.5
+    th = np.arctan2((Z - (nz + wz)) / az, (np.abs(X) - wx) / ax)
+    d = np.hypot((np.abs(X) - wx) / ax, (Z - (nz + wz)) / az)
+    groove = np.exp(-((d - 1.0) / 0.16) ** 2) * _smooth(np.radians(-50), np.radians(-10), th) * _smooth(np.radians(115), np.radians(60), th)
+    return hole, groove
+
+
+# The ear's shades (ears.py paint): one picture for everybody, in the blank cell beside its middle (which stays the
+# white everything else points at; that is read with no slope, so never from a smaller copy the picture is blurred
+# into).  EAR_AT: its top left corner in the cell, pixels; EAR_PER: pixels to an ear's length.
+EAR_AT = (172, 64)
+EAR_PER = 112
+
+
+def ear_uv(u, v):
+    """Where the ear's own (u, v) (ears.py) lies on the atlas: (u, v) with v down from the top."""
+    import ears
+    P = ears.PAINT
+    w, h = int(round((P['wide'] + P['pad']) * EAR_PER)), int(round((1 + 2 * P['pad']) * EAR_PER))
+    a, b = ears.paint_uv(u, v)
+    u0, v0 = cell_origin(BLANK)
+    return u0 + (EAR_AT[0] + a * w) / (GRID * CELL), v0 + (EAR_AT[1] + b * h) / (GRID * CELL)
+
+
+def draw_ear():
+    import ears
+    return ears.paint(EAR_PER)
+
+
 def cell_origin(index):
     """The top left corner of a cell, as fractions of the atlas (x right, y down)."""
     return (index % GRID) / GRID, (index // GRID) / GRID
@@ -330,11 +398,10 @@ def draw_face(rig, face, skin, brow):
     cv.ink(cv.stroke([(mw * t, curve(t)) for t in ts], half), MOUTH)
     for sx in (1, -1):
         cv.ink(cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.62), MOUTH, 0.9)
-    if woman and not age:                                   # a little colour on the cheeks
-        tint, strength = BLUSH
-        for sx in (1, -1):
-            d = np.hypot((cv.X - sx * 0.043) / 0.017, (cv.Z - (f['nose_dz'] + 0.012)) / 0.011)
-            cv.ink(_smooth(1.0, 0.25, d), tint, strength)
+    # the nostrils, and the face's soft shades and colours as the near picture has them (under the white of the eye
+    # they do not show)
+    cv.rgb *= 1 - NOSTRIL['far'] * nostrils(rig, face, cv.X, cv.Z)[0][..., None] * (1 - np.asarray(NOSTRIL['ink']))
+    cv.rgb *= skin_shade(rig, face, cv.X, cv.Z, cv.px, window=True)
     if age:                                                 # the lines from the nose to the corners of the mouth
         nz = f['nose_dz'] + face.get('nose_foot', 0.0)
         for sx in (1, -1):
@@ -536,6 +603,11 @@ def write_atlas(path, people):
     atlas = np.ones((GRID * CELL, GRID * CELL, 4))
     x, y = (PRINT % GRID) * CELL, (PRINT // GRID) * CELL
     atlas[y:y + CELL, x:x + CELL] = draw_prints()
+    ear = draw_ear()
+    x, y = (BLANK % GRID) * CELL + EAR_AT[0], (BLANK // GRID) * CELL + EAR_AT[1]
+    if EAR_AT[0] + ear.shape[1] > CELL - 4 or EAR_AT[1] + ear.shape[0] > CELL - 4 or EAR_AT[0] < CELL // 2 + 24:
+        raise SystemExit('the ear does not fit beside the middle of the blank cell')
+    atlas[y:y + ear.shape[0], x:x + ear.shape[1], :3] = ear
     for i, (rig, face, skin, brow) in enumerate(people):
         x, y = (i % GRID) * CELL, (i // GRID) * CELL
         atlas[y:y + CELL, x:x + CELL] = draw_face(rig, face, skin, brow)
@@ -588,6 +660,55 @@ def _blur(a, sigma):
     fy = np.fft.fftfreq(a.shape[0])[:, None]
     fx = np.fft.rfftfreq(a.shape[1])[None, :]
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * np.pi ** 2 * sigma ** 2 * (fx ** 2 + fy ** 2)), s=a.shape)
+
+
+def skin_shade(rig, face, X, Z, px, window=False):
+    """What the soft shades and colours of a face do to the skin's light at X, Z (factors, (..., 3)): the shade in
+    the sockets beside the nose, on the lids towards the lashes and under the eyes, at the corners of the mouth,
+    under the lower lip and under the nose, the groove round the wings of the nose, the colour on the cheeks and the
+    nose.  The face from near and the atlas' cell both have it (the atlas' had none of it but a woman's cheeks: a
+    face a few metres off was flat, and the shades came in with the near picture).  window: faded out towards the
+    cell's edge (the near picture does that for everything it holds)."""
+    f = FACE[rig]
+    woman, age = rig == 'women', face.get('age')
+    mul = np.ones(np.shape(X) + (3,))
+
+    def tint(cover, to, strength=1.0):
+        a = (np.clip(cover, 0.0, 1.0) * strength)[..., None]
+        mul[...] = mul * (1 - a + a * np.asarray(to))
+
+    for sx in (1, -1):
+        ex, hw, top, bot = eye_curves(f, face, sx)
+        T = (X - ex) / (sx * hw)
+        zt, zb = top(T), bot(T)
+        beside = _smooth(1.30, 0.92, np.abs(T))             # (over and under the eye, not beyond its corners)
+        deep = face.get('socket', 1.0)
+        tint(_gauss(X, Z, ex - sx * 0.95 * hw, 0.0045, 0.0075, 0.0120), SHADE, min(0.6, 0.34 * deep))
+        tint(np.exp(-np.maximum(Z - zt, 0.0) / 0.0034) * (Z > zt - px) * beside, SHADE, min(0.5, 0.30 * deep))
+        v = np.maximum(zb - Z, 0.0)
+        tint((1 - np.exp(-v / 0.0012)) * np.exp(-v / 0.0050) * beside, (.82, .70, .70), 0.13 if age != 'old' else 0.36)
+    mz = f['mouth_dz']
+    nz = f['nose_dz'] + face.get('nose_foot', 0.0)
+    mw, lip, _, _ = lip_edges(rig, face, [0.0])[4]
+    corner = float(lip_edges(rig, face, [mw])[1][0])
+    for sx in (1, -1):
+        tint(_gauss(X, Z, sx * mw * 1.06, corner, 0.0022, 0.0024), SHADE, 0.30 + CHEER['shade'] * cheer_of(face))
+    # the shade under the lower lip and under the nose, the groove round the wings
+    tint(_gauss(X, Z, 0.0, mz - lip - 0.0040, 0.60 * mw, 0.0030), SHADE, 0.32)
+    tint(_gauss(X, Z, 0.0, nz - 0.0030, 0.0110, 0.0040), SHADE, 0.12)
+    tint(nostrils(rig, face, X, Z)[1], SHADE, NOSTRIL['groove'])
+    # a little colour on the cheeks and the nose (a young woman's cheeks more)
+    for sx in (1, -1):
+        if woman and not age:
+            to2, s2 = BLUSH
+            dd = np.hypot((X - sx * 0.043) / 0.017, (Z - (nz + 0.012)) / 0.011)
+            tint(_smooth(1.0, 0.25, dd), to2, s2)
+        tint(_gauss(X, Z, sx * 0.040, nz + 0.012, 0.020, 0.015), (1.0, .88, .86), min(0.6, (0.20 if woman else 0.26) * face.get('flush', 1.0)))
+    tint(_gauss(X, Z, 0.0, nz + 0.009, 0.012, 0.010), (1.0, .88, .86), 0.22)
+    if window:
+        edge = np.minimum(np.minimum(X + HALF, HALF - X), np.minimum(TOP - Z, Z - (TOP - 2 * HALF)))
+        mul = 1 + (mul - 1) * _smooth(MARGIN, MARGIN + 0.005, edge)[..., None]
+    return mul
 
 
 # ---------- the face's relief as geometry ----------
@@ -774,7 +895,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     k = face.get('eye', 1.0)
     lash = f['lash'] * face.get('lash', 1.0)
     fine = n / CELL                                         # (a blur of so many of the atlas' pixels, in this one's)
-    mul = np.ones((n, n, 3))                                # the skin's light
+    mul = skin_shade(rig, face, X, Z, px)                   # the skin's light: its soft shades and colours
     ink = np.ones((n, n, 3))                                # lines over everything, the eye too
     eye = np.zeros((n, n))                                  # how much of a pixel is the eye's opening
     col = np.zeros((n, n, 3))                               # the colour there
@@ -798,16 +919,9 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
         T = (X - ex) / (sx * hw)
         zt, zb = top(T), bot(T)
         zc = (top(0.0) + bot(0.0)) / 2
-        beside = _smooth(1.30, 0.92, np.abs(T))             # (over and under the eye, not beyond its corners)
         inside = np.clip(0.5 + (zt - Z) / px, 0.0, 1.0) * np.clip(0.5 + (Z - zb) / px, 0.0, 1.0) \
             * np.clip((1.0 - np.abs(T)) * hw / px + 0.5, 0.0, 1.0)
-        # the skin round the eye: shade in the socket beside the nose and on the lid towards the lashes, and under
-        # the eye
-        deep = face.get('socket', 1.0)
-        tint(mul, _gauss(X, Z, ex - sx * 0.95 * hw, 0.0045, 0.0075, 0.0120), SHADE, min(0.6, 0.34 * deep))
-        tint(mul, np.exp(-np.maximum(Z - zt, 0.0) / 0.0034) * (Z > zt - px) * beside, SHADE, min(0.5, 0.30 * deep))
-        v = np.maximum(zb - Z, 0.0)
-        tint(mul, (1 - np.exp(-v / 0.0012)) * np.exp(-v / 0.0050) * beside, (.82, .70, .70), 0.13 if age != 'old' else 0.36)
+        # (the shade round the eye: skin_shade)
         # the white of the eye: in the upper lid's shadow, darker into the corners, pink at the inner one
         du = np.maximum(zt - Z, 0.0)
         shade = 1 - 0.50 * np.exp(-du / 0.0019) - 0.18 * np.abs(T) ** 3
@@ -967,19 +1081,9 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     tint(ink, cv.stroke(mouth, half * 0.5, soft=2.0), MOUTH, 0.9)
     for sx in (1, -1):
         tint(ink, cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.40, soft=4.0), MOUTH, 0.45)
-        tint(mul, _gauss(X, Z, sx * mw * 1.06, curve(1.0), 0.0022, 0.0024), SHADE, 0.30 + CHEER['shade'] * cheer_of(face))
-    # the shade under the lower lip and under the nose, the groove between the nose and the upper lip
+    # (the shade under the lower lip, under the nose and round its wings, the colour on the cheeks: skin_shade)
     low0 = mz - lip
-    tint(mul, _gauss(X, Z, 0.0, low0 - 0.0040, 0.60 * mw, 0.0030), SHADE, 0.32)
-    tint(mul, _gauss(X, Z, 0.0, nz - 0.0030, 0.0110, 0.0040), SHADE, 0.12)
-    # a little colour on the cheeks and the nose (a young woman's cheeks more, as on the far face)
-    for sx in (1, -1):
-        if woman and not age:
-            to2, s2 = BLUSH
-            dd = np.hypot((X - sx * 0.043) / 0.017, (Z - (nz + 0.012)) / 0.011)
-            tint(mul, _smooth(1.0, 0.25, dd), to2, s2)
-        tint(mul, _gauss(X, Z, sx * 0.040, nz + 0.012, 0.020, 0.015), (1.0, .88, .86), min(0.6, (0.20 if woman else 0.26) * face.get('flush', 1.0)))
-    tint(mul, _gauss(X, Z, 0.0, nz + 0.009, 0.012, 0.010), (1.0, .88, .86), 0.22)
+    tint(mul, nostrils(rig, face, X, Z)[0], NOSTRIL['ink'], NOSTRIL['near'])        # the nostrils
     # a shaved beard's shade: over the upper lip and on the chin, cool and a little uneven
     stubble = face.get('stubble', 0.0)
     if stubble:
