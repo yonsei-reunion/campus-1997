@@ -223,11 +223,12 @@ def top(H, half, step, x, y):
     return float(max(bil, tri))
 
 
-def grade(Hn, X, Y, gx, step, half, kerb, sample, protect, keep, halls):
+def grade(Hn, X, Y, gx, step, half, kerb, sample, protect, keep, halls, cut=None):
     """The deck's cells (those the band touches, but any with a node in protect: other decks' and walls' cells), its
     outline (north of the kerb's back, off the halls) and its height; the nodes inside it taken down under it.
     protect, keep: node masks (keep: the halls' feet).  Returns dict(cells, poly, h, nodes, info); h on the working
-    datum, as the ground was before (the deck's outer edges run as the ground does)."""
+    datum, as the ground was before (the deck's outer edges run as the ground does).  cut: a polygon another deck laid
+    after it carries (동문회관 앞 비탈: alumni97.front_cut), left out of its outline"""
     H0 = Hn.copy()
     # (the ground as it was, bilinear: along the cells' sides that is the ground as drawn; inside them the deck does not
     # copy the drawn triangles' facets, whose normals the ground smooths and a deck would show)
@@ -284,6 +285,8 @@ def grade(Hn, X, Y, gx, step, half, kerb, sample, protect, keep, halls):
              if not (any(high((j + a, i + b)) for a in (0, 1) for b in (0, 1))
                      and not box(gx[i], gx[j], gx[i] + step, gx[j] + step).intersects(walk))}
     poly = poly.intersection(unary_union([box(gx[i], gx[j], gx[i] + step, gx[j] + step) for j, i in cells]))
+    if cut is not None:
+        poly = poly.difference(cut)
     info = dict(cells=len(cells), held=len(held & all_cells), nodes=len(inner),
                 down=(round(float(d.min()), 2), round(float(d.max()), 2)), m2=round(poly.area, 1))
     return dict(cells=cells, poly=poly, h=h, nodes=inner, info=info)

@@ -13586,13 +13586,50 @@ for _vs in _decks_in(out):
         if 0 <= j_ < X.shape[0] - 1 and 0 <= i_ < X.shape[1] - 1:
             _sw_prot[j_:j_ + 2, i_:i_ + 2] = True
 SSWALK = sswalk97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, SSWALK_KERB, sample, _sw_prot, near_buildings(1.0),
-                        [Polygon(b_['footprint']) for b_ in out['buildings']])
+                        [Polygon(b_['footprint']) for b_ in out['buildings']], cut=alumni97.front_cut())
 _sw_d = dwb_deck(SSWALK['cells'], SSWALK['poly'], SSWALK['h'])
 _sw_n0 = len(out['med_west']['top']['v'])
 out['med_west']['top']['v'] += _sw_d['v']
 out['med_west']['top']['f'] += [[i_ + _sw_n0 for i_ in f_] for f_ in _sw_d['f']]
 print('성산로 북쪽 보도:', SSWALK['info'], 'deck %d triangles; the ground over it by at most %.3f m' % (
     len(_sw_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _sw_d['v'])))
+# 동문회관 앞 비탈과 세 계단 (alumni97.front_deck · flights, reference/고증/3.28): behind 성산로's sidewalk (whose deck above
+# stops at the sidewalk's back here: alumni97.front_cut) the planted bank, the bed and the drive as a deck on a 0.625 m
+# lattice, eased at its ends into the sidewalk deck's surface or the ground; its holes at the flights left without a
+# rim (the cheeks close them); the ground stays under the treads
+_alm_sw = unary_union([shapely.geometry.box(gx[i_], gx[j_], gx[i_] + NEAR_STEP, gx[j_] + NEAR_STEP) for j_, i_ in SSWALK['cells']])
+_alm_fc, _alm_fp, _alm_fh = alumni97.front_deck(
+    gx, NEAR_STEP, lambda x_, y_: sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_),
+    lambda x_, y_: SSWALK['h'](x_, y_) if _alm_sw.contains(Point(x_, y_)) else sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_))
+_alm_front = dwb_deck(_alm_fc, _alm_fp, _alm_fh, sub=8)
+_alm_holes = unary_union([alumni97.flight_rect(g_) for g_ in alumni97.GAPS]).boundary.buffer(0.05)
+_alm_front['rim'] = [r_ for r_ in _alm_front['rim'] if not _alm_holes.contains(Point(r_[0][:2]))]
+out['alumni97']['front'] = _alm_front
+out['alumni_flights'] = alumni97.flights(_alm_fh)
+_alm_clear = []
+for fl_ in out['alumni_flights']:
+    _h, _f = np.array(fl_['top']), np.array(fl_['foot'])
+    _L = float(np.linalg.norm(_f - _h))
+    _d = (_f - _h) / _L
+    c_ = 1e9
+    for t_ in np.arange(0.0, _L + 1e-6, 0.1):
+        k_ = int(np.searchsorted(fl_['nose'], t_, side='right'))
+        for s_ in np.linspace(-fl_['w'] / 2, fl_['w'] / 2, 7):
+            x_, y_ = _h + _d * t_ + np.array([-_d[1], _d[0]]) * s_
+            fx_, fy_ = (x_ + NEAR_HALF) / NEAR_STEP, (y_ + NEAR_HALF) / NEAR_STEP
+            i0_, j0_ = int(fx_), int(fy_)
+            u_, v_ = fx_ - i0_, fy_ - j0_
+            z00, z10, z01, z11 = Hn[j0_, i0_], Hn[j0_, i0_ + 1], Hn[j0_ + 1, i0_], Hn[j0_ + 1, i0_ + 1]
+            tri_ = z00 + u_ * (z10 - z00) + v_ * (z01 - z00) if u_ + v_ <= 1 else z11 + (1 - u_) * (z01 - z11) + (1 - v_) * (z10 - z11)
+            bil_ = z00 * (1 - u_) * (1 - v_) + z10 * u_ * (1 - v_) + z01 * (1 - u_) * v_ + z11 * u_ * v_
+            c_ = min(c_, fl_['z0'] - fl_['rise'] * k_ - max(tri_, bil_))
+    _alm_clear.append(round(c_, 2))
+_alm_seam = max(abs(_alm_fh(*alumni97.XY(u_, alumni97.WALK_V[1])) - SSWALK['h'](*alumni97.XY(u_, alumni97.WALK_V[1])))
+                for u_ in np.arange(alumni97.FRONT[0], alumni97.FRONT[1], 0.5))
+print('동문회관 앞 비탈 덱: %d cells, %.0f m2, %d triangles, at most %.3f m off the sidewalk deck along its back; 계단 %s; '
+      'the ground at least %s m under the treads' % (len(_alm_fc), _alm_fp.area, len(_alm_front['f']), _alm_seam,
+    ['%d x %.3f m, treads %.3f' % (len(f_['nose']), f_['rise'], f_['nose'][1] - f_['nose'][0]) for f_ in out['alumni_flights']], _alm_clear))
+assert min(_alm_clear) > -0.01, _alm_clear
 # 대강당 앞 진입로 머리와 관목 띠 (tools/audramp97.py, reference/고증/4.5 「진입로」): the drive's upper half, its walk and
 # the strip of shrubs down to 학생회관 별관's yard as a deck over the grid (the drive level across, the strip eased down
 # to the yard), the nodes inside its cells down under it; 대강당's bank (aud_bank) drawn only 0.7 m over the drive's
@@ -14083,7 +14120,7 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzelle
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
-                'seongam_floor'}
+                'seongam_floor', 'alumni_flights'}
 json.dump(out, open(os.path.join(ROOT, 'data/campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
 # (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)

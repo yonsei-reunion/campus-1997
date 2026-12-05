@@ -317,6 +317,83 @@ def decks(gx, step, low):
     return out
 
 
+# the bank before the drive (reference/고증/3.28 「앞 비탈과 세 계단」): the sidewalk to v -17.9, the planted bank up to the
+# bed's rim at v -15.2 (at the drive's level), the bed and the drive on to the podium's kerb.  On the 5 m grid the
+# sidewalk ran on to v -16.5 and the ground came up to the drive's level only at v -10.5 (its outer 3 m a slope): a deck
+# carries the section, eased into the ground at its four sides.  Where the bed breaks (GAPS) a flight of steps runs from
+# the sidewalk up to the drive between two cheeks (the deck has a hole there)
+FRONT = (WEST, RAMP_E, WALK_V[1], POD[2])              # u0, u1, v0 (the sidewalk's back), v1
+FRONT_EASE = (2.0, 3.0)                                # m: before the podium's kerb / the yards, at the two ends
+GAPS = ((5.0, 7.8), (23.0, 30.0), (39.0, 42.0))         # the bed's three breaks (u)
+FLIGHT_V = (WALK_V[1], DRIVE_V + 1.6)                    # the flights' foot (the sidewalk's back) and head (the drive's edge)
+FLIGHT = dict(kw=0.4, ck=0.45, rise=0.17, head_t=0.1, foot_t=0.05)
+
+
+def front_cut():
+    """what the sidewalk deck (sswalk97.grade) leaves to the deck before the drive"""
+    return rect(*FRONT)
+
+
+def f_front(u, v, w=None):
+    """the bank's section (해발): the sidewalk (w: its level at its back, or the table's), the bank eased at its foot and
+    at its top, the bed and the drive level"""
+    w, d = (f_walk(u, v) if w is None else w), f_drive(u, v)
+    t = np.clip((v - WALK_V[1]) / (DRIVE_V - WALK_V[1]), 0.0, 1.0)
+    e = 0.2
+    s = np.where(t < e, t * t / (2 * e * (1 - e)),
+                 np.where(t > 1 - e, 1 - (1 - t) ** 2 / (2 * e * (1 - e)), (t - e / 2) / (1 - e)))
+    return w + (d - w) * s
+
+
+def flight_rect(g):
+    return rect(g[0], g[1], FLIGHT_V[0], FLIGHT_V[1])
+
+
+def front_deck(gx, step, ground, edge):
+    """the deck over the bank and the drive before the front: (cells, outline, height (x, y) on the working datum).
+    ground(x, y): the grid's own ground (working datum), which the deck never goes under; edge(x, y): the surface its
+    ends and its side at the podium's kerb ease into (the sidewalk deck's or the ground)"""
+    poly = rect(*FRONT).difference(hall().buffer(0.02)).difference(unary_union([flight_rect(g) for g in GAPS]))
+    x0, y0, x1, y1 = poly.bounds
+    ii = range(max(0, int(np.searchsorted(gx, x0)) - 1), min(len(gx) - 1, int(np.searchsorted(gx, x1)) + 1))
+    jj = range(max(0, int(np.searchsorted(gx, y0)) - 1), min(len(gx) - 1, int(np.searchsorted(gx, y1)) + 1))
+    cells = {(j, i) for j in jj for i in ii
+             if shapely.geometry.box(gx[i], gx[j], gx[i] + step, gx[j] + step).intersection(poly).area > 1e-3}
+    eb, ec = FRONT_EASE
+
+    def hf(x, y):
+        u, v = uv(x, y)
+        k = min(1.0, max(0.0, (FRONT[3] - v) / eb), max(0.0, (u - FRONT[0]) / ec), max(0.0, (FRONT[1] - u) / ec))
+        bx, by = XY(float(u), WALK_V[1])                 # (the bank's foot: the sidewalk deck's surface at its back)
+        w = float(edge(bx, by)) - float(datum.tilt(bx, by))
+        t = float(f_front(u, v, w)) + float(datum.tilt(x, y))
+        if k < 1.0:
+            t = t * k + float(edge(x, y)) * (1.0 - k)
+        return max(t, float(ground(x, y)))
+    return cells, poly, hf
+
+
+def flights(hf):
+    """the three flights (campus.json alumni_flights, as yj_bank_stair: blender/landmarks.py bank_flight), on the deck's
+    heights hf (working datum; the deck stands 2.5 cm over them): the head at the drive's edge, the foot at the sidewalk's back,
+    the risers at `nose` (distances down the line from the head, `rise` each), and `ctop`, the bank's height along the
+    cheeks every 0.5 m down the line (over the head), which the cheeks' copings do not go under"""
+    out = []
+    L = FLIGHT_V[1] - FLIGHT_V[0]
+    for g0, g1 in GAPS:
+        uc = (g0 + g1) / 2
+        head, foot = XY(uc, FLIGHT_V[1]), XY(uc, FLIGHT_V[0])
+        z0, zf = hf(*head) + 0.025, hf(*foot) + 0.025
+        n = max(4, int(round((z0 - zf) / FLIGHT['rise'])))
+        run = L - FLIGHT['head_t'] - FLIGHT['foot_t']
+        ts = np.arange(0.0, L + 1e-6, 0.5)
+        ctop = [round(max(hf(*XY(g0, FLIGHT_V[1] - t)), hf(*XY(g1, FLIGHT_V[1] - t))) + 0.025 - z0, 3) for t in ts]
+        out.append(dict(top=[round(c, 3) for c in head], foot=[round(c, 3) for c in foot], w=round(g1 - g0 - 2 * FLIGHT['kw'], 2),
+                        kw=FLIGHT['kw'], ck=FLIGHT['ck'], z0=round(z0, 3), rise=round((z0 - zf) / n, 4),
+                        nose=[round(FLIGHT['head_t'] + run * k / (n - 1), 3) for k in range(n)], ctop=ctop))
+    return out
+
+
 def plan_round():
     """what blender/landmarks.py alumni draws round the hall: the podium (its slab's outline in pieces, its flight on the
     porch's axis, its planted beds), the walls (the line, the top and the foot along it).  Heights over the floor"""

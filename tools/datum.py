@@ -234,7 +234,7 @@ def heights(c):
             A(sf, 'zg', *xy(sf['s'] - (sf['n'] - 1) * sf['T'], sf['d']))
     for key, dk in (('stimson_front', 'deck'), ('appenzeller_front', 'deck'), ('daewoo_front', 'deck'), ('daewoo_back', 'deck'),
                     ('daewoo_back', 'deck_nw'), ('kb_bank', 'deck'), ('kli97', 'yard'), ('kli97', 'back'),
-                    *(('alumni97', k) for k in ('ramp_w', 'ramp_e', 'bank', 'mid', 'up'))):
+                    *(('alumni97', k) for k in ('ramp_w', 'ramp_e', 'bank', 'mid', 'up', 'front'))):
         d = c.get(key, {}).get(dk)
         if d:
             for v in d['v']:
@@ -247,6 +247,8 @@ def heights(c):
         A(m, 'z0', *m['top'])
     if 'yj_bank_stair' in c and 'z0' in c['yj_bank_stair']:
         m = c['yj_bank_stair']                         # (용재관 앞 둑 계단: its head tread at the top end of its line)
+        A(m, 'z0', *m['top'])
+    for m in c.get('alumni_flights', []):              # (동문회관 앞 비탈의 세 계단: their head treads, as yj_bank_stair)
         A(m, 'z0', *m['top'])
     if 'aud_bank' in c:
         b = c['aud_bank']

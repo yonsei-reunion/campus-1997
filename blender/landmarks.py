@@ -7326,10 +7326,24 @@ def yj_bank_stair():
     M = CAMPUS.get('yj_bank_stair')
     if not M:
         return []
+    return bank_flight(M, 'lm_yj_bank_stair', '용재관 앞 둑 계단')
+
+
+def alumni_flights():
+    """The three flights up the bank before 동문회관's drive from 성산로's sidewalk, where the planted bed breaks (campus.json
+    alumni_flights, tools/alumni97.py flights; reference/고증/3.28 「앞 비탈과 세 계단」): as yj_bank_stair, the cheeks'
+    copings no lower than the bank beside them (`ctop`)"""
+    return [m for k, M in enumerate(CAMPUS.get('alumni_flights', []))
+            for m in bank_flight(M, 'lm_alumni_flight_%d' % k, '동문회관 앞 계단 %d' % k)]
+
+
+def bank_flight(M, name, label):
+    """one straight flight down a bank between solid cheeks (yj_bank_stair, alumni_flights): `top` · `foot`, `w`, `kw`, `ck`,
+    `z0`, `rise`, `nose`; `ctop` (optional): the ground beside the cheeks over z0 every 0.5 m down the line"""
     (tx, ty), (fx, fy) = M['top'], M['foot']
     L = math.hypot(fx - tx, fy - ty)
     dx, dy = (fx - tx) / L, (fy - ty) / L
-    mb = MeshBuilder('lm_yj_bank_stair')
+    mb = MeshBuilder(name)
     mb.xf = local_frame(tx, ty, math.atan2(dx, -dy), M['z0'])
     gl = local_ground(mb)
     W, r, nose, kw, ck = M['w'], M['rise'], M['nose'], M['kw'], M['ck']
@@ -7366,12 +7380,21 @@ def yj_bank_stair():
             if t <= tb:
                 return za + (zb - za) * (t - ta) / max(tb - ta, 1e-6)
         return rl[-1][1]
+    ctop = M.get('ctop')
+
+    def cop(t):
+        c = at(t) + ck
+        if ctop:
+            f = min(max(t / 0.5, 0.0), len(ctop) - 1.0)
+            i = min(int(f), len(ctop) - 2)
+            c = max(c, ctop[i] + (ctop[i + 1] - ctop[i]) * (f - i) + 0.06)
+        return c
     for sg in (-1, 1):
         xi, xo = sg * hw, sg * (hw + kw)
         m = max(2, int(math.ceil(L / 0.5)))
         for j in range(m):
             sa, sb = L * j / m, L * (j + 1) / m
-            ua, ub = at(sa) + ck, at(sb) + ck
+            ua, ub = cop(sa), cop(sb)
             lo = min(gl(x_, -tt) for x_ in (xi, xo) for tt in (sa, sb)) - 0.5
             lo = min(lo, min(ua, ub) - 1.0)
             quad = (lambda p, q, u, v, mt: mb.quad(p, q, u, v, mt)) if sg > 0 else (lambda p, q, u, v, mt: mb.quad(q, p, v, u, mt))
@@ -7383,13 +7406,13 @@ def yj_bank_stair():
             p0, p1 = (xi, -t_), (xo, -t_)
             if (t_ == 0.0) == (sg > 0):
                 p0, p1 = p1, p0
-            mb.quad((p0[0], p0[1], lo), (p1[0], p1[1], lo), (p1[0], p1[1], at(t_) + ck), (p0[0], p0[1], at(t_) + ck), 'stone_granite')
+            mb.quad((p0[0], p0[1], lo), (p1[0], p1[1], lo), (p1[0], p1[1], cop(t_)), (p0[0], p0[1], cop(t_)), 'stone_granite')
         pw = kw + 0.08                                                    # the square end at the foot, over the cheek
         cx = sg * (hw + pw / 2)
         lo = min(gl(sg * hw, -L), gl(sg * (hw + pw), -L)) - 0.5
-        mb.box((cx, -(L - pw / 2), (lo + at(L) + ck + 0.15) / 2), (pw, pw, at(L) + ck + 0.15 - lo), 'stone_granite',
+        mb.box((cx, -(L - pw / 2), (lo + cop(L) + 0.15) / 2), (pw, pw, cop(L) + 0.15 - lo), 'stone_granite',
                mats={'top': 'stone_trim'})
-    print('용재관 앞 둑 계단: %d risers of %.3f m, %.2f m down, %.2f m long' % (N, r, r * N, L))
+    print('%s: %d risers of %.3f m, %.2f m down, %.2f m long' % (label, N, r, r * N, L))
     return [mb]
 
 
