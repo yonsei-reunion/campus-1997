@@ -1316,7 +1316,9 @@ async function main() {
     try {
       const { Subway } = await import('./subway.js');
       await fading;
-      s = new Subway(m.e, { renderer, camera, player, mobile: MOBILE, cast, audio: sound });
+      // (the exit map's buildings: the game's own markers round the junction)
+      const marks = (campus.markers || []).filter((q) => ['금강제화', '홍익문고', '그랜드백화점', '외환은행'].includes(q.name)).map((q) => ({ name: q.name, x: q.pos[0], y: q.pos[1] }));
+      s = new Subway(campus.town?.entrances ?? [], m.e[5], { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, map: { kerbs: campus.town?.kerbs, marks } });
       s.backdrop(scene);
       await s.populate();
     } catch (err) {
@@ -1329,8 +1331,10 @@ async function main() {
     }
     // the walker into the station's world: its walls, its walked faces, no lawn lift or walls of the halls
     subwaySaved = { col: player.col, walk: player.walk, hf: player.hf, walls: player.walls, lift: player.lift, deckWalk: player.deckWalk,
-      movers: player.movers, fpv: player.fpv, gain: sound.master?.gain.value };
-    Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => m.z }, walls: [], lift: null, deckWalk: null, movers: [] });
+      movers: player.movers, camClip: player.camClip, fpv: player.fpv, gain: sound.master?.gain.value };
+    // (no heightfield down there: the walked faces only; the camera behind kept in front of the walls and ceilings)
+    Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
+      camClip: (head, at) => s.camClip(head, at) });
     s.scene.add(player.actor.holder);
     post.ao.scene = post.render.scene = s.scene;
     if (post.taa) post.taa.reset = true;
@@ -1342,7 +1346,8 @@ async function main() {
     ui.setPlace('신촌역 (2호선)');
     ui.setPrompt(null);
     if (sound.master && sound.ctx) sound.master.gain.setTargetAtTime(subwaySaved.gain * 0.25, sound.ctx.currentTime, 1.5);   // (the street heard from below)
-    s.onLeave = () => leaveSubway();
+    s.onLeave = (no) => leaveSubway(false, no);
+    s.say = (text, ms) => ui.toast(text, ms);
     subway = s;
     s.active = true;
     await new Promise((r) => requestAnimationFrame(r));
@@ -1353,7 +1358,7 @@ async function main() {
     player.cam.lift = 0.32;                 // (eyes on the steps going down)
     subwayBusy = false;
   };
-  const leaveSubway = async (now = false) => {
+  const leaveSubway = async (now = false, no = null) => {
     const s = subway;
     if (!s || (subwayBusy && !now)) return;
     subwayBusy = true;
@@ -1363,15 +1368,16 @@ async function main() {
     s.active = false;
     subway = null;
     const sv = subwaySaved;
-    Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers });
+    Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers, camClip: sv.camClip });
     scene.add(player.actor.holder);
     post.ao.scene = post.render.scene = scene;
     if (post.taa) post.taa.reset = true;
     if (post.eye) post.eye.reset = true;
     if (sound.master && sound.ctx) sound.master.gain.setTargetAtTime(sv.gain, sound.ctx.currentTime, 0.5);
     for (const id of ['#minimap', '#blabels']) $(id).style.visibility = '';
-    const p = s.streetSpot();
-    player.teleport(p.x, p.y, s.yawAlong(1));
+    // (out by whichever stairs it went up: set on the walk at their top)
+    const p = s.streetSpot(no ?? s.no);
+    player.teleport(p.x, p.y, s.yawAlong(1, no ?? s.no));
     player.setFpv(sv.fpv);
     s.dispose();
     if (!now) await fadeTo(false);
@@ -1379,7 +1385,8 @@ async function main() {
     subwayBusy = false;
   };
   const openNearby = () => {
-    if (subway || subwayBusy) return;
+    if (subwayBusy) return;
+    if (subway) { subway.action(player); return; }        // (a ticket at a machine or the booth)
     if (ui.memoryOpen) { ui.closeMemory(); return; }
     if (inGame()) return;     // (the game: the key is the shot, shotDown)
     if (ball && !bird.active && ball.action()) { ui.setPrompt(ball.prompt()); return; }
@@ -1963,9 +1970,10 @@ async function main() {
         player.update(dt);
         if (player.goal?.there) {
           player.goal = subway.goals.shift() ?? null;
-          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; }
+          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; player.setFpv(subwaySaved.fpv); }
         }
         subway.update(dt, player);
+        if (subway && tAcc - lastPlace > 0.25) { lastPlace = tAcc; ui.setPrompt(subway.prompt(player, MOBILE)); }
       }
       if (!dryRun) post.draw(tAcc);
       return;

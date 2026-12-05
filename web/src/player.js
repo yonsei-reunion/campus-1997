@@ -132,7 +132,9 @@ export class Colliders {
   addPolygon(pts, thin = false) {   // campus frame [[x,y],...]
     let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     for (const [x, y] of pts) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }
-    this._put({ type: 'poly', pts, thin }, minx, miny, maxx, maxy);
+    const o = { type: 'poly', pts, thin };
+    this._put(o, minx, miny, maxx, maxy);
+    return o;       // (o.off = true lets the walker through it for a while: subway.js, a gate's arm turned)
   }
   addCircle(x, y, r) {
     this._put({ type: 'circle', x, y, r }, x - r, y - r, x + r, y + r);
@@ -152,11 +154,12 @@ export class Colliders {
   }
   insideBuilding(x, y) {
     const a = this.grid.get(cellKey(Math.floor(x / this.cell), Math.floor(y / this.cell)));
-    return !!a && a.some((o) => o.type === 'poly' && !o.thin && pointInPoly(x, y, o.pts));
+    return !!a && a.some((o) => o.type === 'poly' && !o.thin && !o.off && pointInPoly(x, y, o.pts));
   }
   // whether a circle (x, y, r) touches no collider
   clear(x, y, r = RADIUS) {
     for (const o of this.near(x, y, r + MARGIN)) {
+      if (o.off) continue;
       if (x + r < o.minx || x - r > o.maxx || y + r < o.miny || y - r > o.maxy) continue;
       if (o.type === 'circle') {
         if (Math.hypot(x - o.x, y - o.y) < o.r + r) return false;
@@ -222,6 +225,7 @@ export class Colliders {
     for (let it = 0; it < 3; it++) {
       if (Math.abs(x - qx) > MARGIN || Math.abs(y - qy) > MARGIN) { qx = x; qy = y; near = this.near(x, y, m); }
       for (const o of near) {
+        if (o.off) continue;
         if (x + r < o.minx || x - r > o.maxx || y + r < o.miny || y - r > o.maxy) continue;
         if (o.type === 'circle') {
           const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), m = o.r + r;
@@ -285,6 +289,7 @@ export class Player {
     // {pos, look, k?}: the camera eases to this view instead of following behind (k = 1 sets it at once)
     this.camOverride = null;
     this.hideBody = false;            // the body not drawn whatever the view (the camera: digicam.js looks from the eyes)
+    this.camClip = null;              // (head, at) => {}: pulls `at` (the camera behind) in front of what stands between (subway.js)
     this.stick = new THREE.Vector2();
     this.movers = [];
     this.ray = new THREE.Raycaster();
@@ -685,6 +690,8 @@ export class Player {
     c.look.lerp(look, k);
     c.up += (up - c.up) * k;
     this.camera.position.copy(c.pos);
+    // (in a room under a ceiling, subway.js: the camera stops short of the walls and the ceiling between it and the head)
+    if (this.camClip) this.camClip(head.set(p.x, p.y + 1.5, p.z), this.camera.position);
     this.camera.lookAt(c.look);
     // the look up: tip the view about its own level side axis, past where it looks at the walker
     if (c.up > 1e-4) this.camera.rotateX(c.up * PITCH_MAX);

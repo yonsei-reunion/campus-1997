@@ -2278,8 +2278,13 @@ CHEEK = {'umc': dict(out=0.0042, at=0.020, up=0.014, down=0.024, a=(26, 46, 60, 
 #     `x1`; the faces there are cut first until no edge is longer than `cut` (the shade of a tight corner on faces
 #     7 mm across was a row of teeth).
 #   - `settle`: what the two moved, and its neighbours, eased so many times without shrinking (`lam`, `mu`).
-# Only the women's for now (None: the head is left as it is).
-JAWLINE = {'umc': None,
+# The men's too (2026-12-05).  A man's neck is in narrow strips 3 cm long down to the collar: cut for the throat's
+# corner (6 mm), the faces under the cut ones were closed with fans that long, and the light on them was streaks
+# down the neck; and what lay just inside or outside the band that is moved (`_redraw` r0 .. r1) made a ridge from
+# strip to strip.  So theirs is not cut there (a `cut` of 1 m), and the band fades over `soft` either side.
+JAWLINE = {'umc': dict(over=0.024, under=0.028, back=0.028, ease=0.011, cut=0.0085, turns=12, lam=0.55, mu=-0.58,
+                       ball=(0.0115, 0.001, 0.0, 0.032, 0.0, 0.005), throat=(0.015, 0.028, 0.010, 0.052, 1.0), settle=5,
+                       soft=0.010),
            'women': dict(over=0.024, under=0.028, back=0.028, ease=0.011, cut=0.0085, turns=12, lam=0.55, mu=-0.58,
                          ball=(0.0115, 0.001, 0.0, 0.032, 0.0, 0.005), throat=(0.015, 0.028, 0.010, 0.052, 0.006), settle=5)}
 # The chin seen from the front (reference/고증 4.9.12): the pack's chin, rounded from the side by head_chin, has a
@@ -2366,12 +2371,22 @@ HAIR_ROW = (0.024, 0.045)  # rows of the shell: so far apart on the round of the
 GLOSS_CLIP = 0.35
 
 
-def _ear(burn=-.036, over=-.008, back=(-.052, -.094, -.104), temple=.012):
+# The ear as the hems see it (head_ears; men: by azimuth its top edge is at 78: -.045, 82: -.031, 86: -.025, 90: -.021,
+# 95: -.021, 98: -.027, its back edge at 98 from -.030 down to -.045 and at 95 at -.058, its foot at -.073; the women's
+# lies 8 mm lower).  A cut's hem goes round it as a barber cuts it: `EAR_ARCH`, heights over `over` by azimuth - up
+# from the sideburn over the ear's front, level over its top, down close behind its back edge.
+EAR_ARCH = [(78, -.021), (82, -.0105), (86, -.0045), (90, 0.0), (95, 0.0), (100, -.0075)]
+
+
+def _ear(burn=-.040, over=-.0165, back=(-.064, -.094, -.104), temple=.012):
     """The hem from the temple round the ear to the nape: down the temple (`temple`: where the fringe hands over) to a
-    sideburn close before the ear (its square end at `burn`), up and `over` the ear (its top is at -.014), down
-    behind it, `back`: behind the ear, low on the neck, the nape."""
-    return [(57, temple), (62, -.012 if temple > 0 else (temple + burn) / 2), (66, burn + .002), (76, burn),
-            (81, over - .006), (86, over), (100, over), (106, over - .018), (112, back[0]), (135, back[1]), (180, back[2])]
+    sideburn close before the ear (its square end at `burn`), round the ear `over` its top (EAR_ARCH: 4 mm clear of
+    it), down close behind it, `back`: behind the ear at the lobe's height, low on the neck, the nape.  (Till
+    2026-12-05 the hem stood level 12 mm over the ear and came down 1.5 to 2.5 cm behind it: a square notch of bare
+    skin round the ear, the sideburn a spike under it.)"""
+    return ([(57, temple), (62, -.012 if temple > 0 else (temple + burn) / 2), (66, burn + .002), (74, burn)]
+            + [(a, over + v) for a, v in EAR_ARCH]
+            + [(105, back[0]), (110, back[0] - .014), (116, back[0] - .022), (135, back[1]), (180, back[2])])
 
 
 def _both(front, ear):
@@ -2381,8 +2396,8 @@ def _both(front, ear):
 
 # a long fringe parted in the middle, by the angle from the parting; and that cut's sides (the hair over the ear's top)
 _CURTAIN = [(9, .034), (20, .006), (32, -.008), (44, -.016), (56, -.024)]
-_CURTAIN_SIDE = [(66, -.030), (76, -.030), (82, -.016), (88, -.012), (100, -.012), (106, -.030), (112, -.058), (135, -.102),
-                 (180, -.112)]
+_CURTAIN_SIDE = ([(66, -.030), (74, -.036)] + [(a, -.0165 + v) for a, v in EAR_ARCH]
+                 + [(105, -.064), (110, -.080), (116, -.090), (135, -.102), (180, -.112)])
 
 
 def _parted(p, side=_CURTAIN_SIDE, k=1.0, apex=.058):
@@ -2421,7 +2436,7 @@ HAIR_STYLES = {
                     (112, .000), (135, -.016), (180, -.026)],
                vol=[(0, .046), (26, .038), (48, .016), (75, .008), (180, .010)], top=.024,
                edge=[(0, .005), (40, .005), (55, .003), (180, .003)], hem=1.2, rows=9, rough=.5, ragged=.004,
-               under=dict(tip=[(0, .047), (44, .040), (51, .026)] + _ear(burn=-.030, back=(-.050, -.088, -.096)),
+               under=dict(tip=[(0, .047), (44, .040), (51, .026)] + _ear(burn=-.036, back=(-.062, -.088, -.096)),
                           vol=[(0, .0025), (180, .0025)], top=.0025, edge=.0015, rows=9, rough=.0,
                           fade=('HairFade', 'HairFade2', -.038))),
     'crop': dict(tip=[(0, .047), (28, .047), (44, .040), (51, .026)] + _MEN_EAR,
@@ -2448,13 +2463,13 @@ HAIR_STYLES = {
                                   k=.86),
                       vol=[(-180, .017), (-90, .014), (-25, .019), (8, .017), (30, .014), (60, .013), (90, .014), (180, .017)],
                       top=.027, edge=.010, sheet=.02, part=(23, .009, 7), rows=8, rough=.25, ragged=.004,
-                      under=dict(tip=[(0, .047), (44, .040), (51, .026)] + _ear(burn=-.030, back=(-.050, -.088, -.096)),
+                      under=dict(tip=[(0, .047), (44, .040), (51, .026)] + _ear(burn=-.036, back=(-.062, -.088, -.096)),
                                  vol=[(0, .0035), (180, .0035)], top=.0035, edge=.002, rows=9, rough=.0)),
     'part-side': dict(tip=_parted(34, _ear(temple=.0), k=.70),
                       vol=[(-180, .011), (-90, .009), (-40, .015), (0, .015), (25, .013), (45, .008), (90, .008),
                            (180, .011)], top=.026, edge=.004, part=(34, .009, 8), rows=7, rough=.15, ragged=.003),
     'thin': dict(tip=_both([(-47, .050), (-22, .056), (0, .064), (20, .072), (34, .078), (47, .068)],
-                           _ear(burn=-.030, back=(-.048, -.090, -.100))),
+                           _ear(burn=-.036, back=(-.062, -.090, -.100))),
                  vol=[(-180, .007), (-90, .005), (-30, .010), (25, .008), (60, .005), (180, .007)], top=.017, edge=.003,
                  part=(34, .006, 8), rows=6, rough=.12),
     # long straight hair worn down from a parting over the person's right eye, under a hairband (the film's stills):
@@ -2466,8 +2481,8 @@ HAIR_STYLES = {
     # cheeks) and is a clean line all the way (`ragged`, `wisp`: it runs along the strands); beside the face the
     # hair lies close on the temples (`vol`, `edge`: the hairband holds it down; standing off, it let the air show
     # between it and the temple seen from the other side).
-    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-84, -.215), (-80, -.175), (-76, -.120), (-72, -.070),
-                      (-68, -.038), (-62, -.017), (-49, .003), (-34.5, .025), (-25, .037), (-16, .048), (-8, .042), (1.5, .035),
+    'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-80, -.215), (-76, -.175), (-72, -.120), (-68, -.070),
+                      (-64, -.038), (-60, -.017), (-49, .003), (-34.5, .025), (-25, .037), (-16, .048), (-8, .042), (1.5, .035),
                       (9, .020), (17, .008), (23, -.004), (34, -.020), (45, -.038), (51, -.056), (56, -.075), (61, -.090),
                       (65, -.105), (69, -.135), (73, -.175), (77, -.215), (90, -.180), (108, -.215), (135, -.330), (180, -.350)],
                  vol=[(-180, .017), (-90, .017), (-78, .012), (-62, .007), (-45, .008), (-16, .012), (10, .015), (36, .012),
@@ -3017,11 +3032,11 @@ def _eased(vals, n=1):
     return out
 
 
-def _redraw(P, cy, cz, degs, way, gain, x0, x1, r0, r1):
+def _redraw(P, cy, cz, degs, way, gain, x0, x1, r0, r1, soft=0.0):
     """The points P ({key: Vector}, moved in place) within x1 of the face's middle plane pushed straight away from
     the axis (cy, cz), which lies across the face: by gain[k] in the direction way(degs[k]) = (dy, dz), by the two
     nearest directions' between them; all of it within x0 of the middle; only what lies r0[k] .. r1[k] from the
-    axis.  Returns the keys of what moved."""
+    axis (soft: and less and less of it over so much either side of that).  Returns the keys of what moved."""
     step = math.radians(abs(degs[1] - degs[0]))
     ways = [way(d) for d in degs]
     moved = []
@@ -3035,12 +3050,14 @@ def _redraw(P, cy, cz, degs, way, gain, x0, x1, r0, r1):
             continue
         cs = [(dy * wy + dz * wz) / r for wy, wz in ways]
         k = max(range(len(cs)), key=cs.__getitem__)
-        if cs[k] < math.cos(step) or not r0[k] <= r <= r1[k]:
+        if cs[k] < math.cos(step) or not r0[k] - soft <= r <= r1[k] + soft:
             continue
         near = [j for j in (k - 1, k + 1) if 0 <= j < len(cs)]
         j = max(near, key=cs.__getitem__)
         t = min(1.0, math.acos(max(-1.0, min(1.0, cs[k]))) / step)
         g = (gain[k] * (1 - t) + gain[j] * t) * (1 - _smooth(x0, x1, ax))
+        if soft:
+            g *= _smooth(r0[k] - soft, r0[k], r) * (1 - _smooth(r1[k], r1[k] + soft, r))
         if g > 1e-6:
             q.y += dy / r * g
             q.z += dz / r * g
@@ -3181,7 +3198,8 @@ def head_throat(ob, rig):
         return -h + math.sqrt(max(0.0, h * h - (ey * ey + ez * ez - rf * rf)))
     now = [_mid_ray(tree, ty, tz, *way(d)) for d in degs]
     gain = _eased([max(0.0, want(d) - n) * _smooth(-32, -12, d) * (1 - _smooth(84, 102, d)) if n is not None else 0.0 for n, d in zip(now, degs)])
-    moved = _redraw(P, ty, tz, degs, way, gain, x0, x1, [n - 0.012 if n else 0 for n in now], [n + 0.016 if n else 0 for n in now])
+    moved = _redraw(P, ty, tz, degs, way, gain, x0, x1, [n - 0.012 if n else 0 for n in now], [n + 0.016 if n else 0 for n in now],
+                    S.get('soft', 0.0))
     for v in _settle(bm.verts, P, moved, S['settle'], S['lam'], S['mu']) + moved:
         v.co = inv @ P[v]
     bm.to_mesh(ob.data)
@@ -3686,10 +3704,24 @@ class HeadSurface:
             self.trees.append(BVHTree.FromBMesh(bm))
             bm.free()
         self.head, self.body = self.trees
+        # the head without its ears: what a cut that goes round the ear lies on (`bare`; hair worn over the ears lies
+        # on them).  With the ear in it, a hem that passes close over the ear's top or behind it rode up onto the ear:
+        # a flap standing off the head, the dark inside of the hair under it
+        bm = bmesh.new()
+        bm.from_mesh(head.data)
+        on = bm.verts.layers.float.get(EAR_UV[0])
+        ears = [f for comp in head_islands(bm) if on and any(v[on] > 0.5 for f in comp for v in f.verts) for f in comp]
+        if ears:
+            bmesh.ops.delete(bm, geom=ears, context='FACES')
+        bm.transform(head.matrix_world)
+        self.scalp = BVHTree.FromBMesh(bm)
+        bm.free()
+        self.bare = False
         cz = L['top'] - 0.106
         f = self.head.ray_cast(Vector((0, -0.5, cz + 0.03)), Vector((0, 1, 0)))[0]
         b = self.head.ray_cast(Vector((0, 0.5, cz + 0.03)), Vector((0, -1, 0)))[0]
         self.C = Vector((0, (f.y + b.y) / 2, cz))
+        HeadSurface._c = self.C
         ear = max(L['ears'], key=lambda box: box[1].x)
         self.a_ear = math.degrees(math.atan2((ear[0].x + ear[1].x) / 2, self.C.y - (ear[0].y + ear[1].y) / 2))
 
@@ -3705,7 +3737,25 @@ class HeadSurface:
 
     def sph(self, d):
         """Distance from the centre to the outermost skin along d."""
-        hit = self.head.ray_cast(self.C + d * 0.4, -d, 0.4)
+        if self.bare:
+            return max(self._sph(self.scalp, d), *(self._sph(self.scalp, (d + w * self.NEAR).normalized()) for w in self._beside(d)))
+        return self._sph(self.head, d)
+
+    # (a cut that lies close on the head: over the highest of the scalp just round each point of it, 3 and 6 mm either way.
+    #  The head's skin is a centimetre a face, and a rise of it between two of the hair's points - the widest of the
+    #  head, over and behind the ear - came through the hair as a patch of skin)
+    NEAR = 0.035
+
+    @staticmethod
+    def _beside(d):
+        side = Vector((-d.y, d.x, 0))
+        side = side.normalized() if side.length > 1e-6 else Vector((1, 0, 0))
+        up = d.cross(side)
+        return side, -side, up, -up, side * 2, side * -2, up * 2, up * -2
+
+    @staticmethod
+    def _sph(tree, d):
+        hit = tree.ray_cast(d * 0.4 + HeadSurface._c, -d, 0.4)
         return 0.4 - hit[3] if hit[0] else HAIR_RN - 0.012
 
     def cyl(self, a, z):
@@ -3713,9 +3763,12 @@ class HeadSurface:
         d = Vector((math.sin(a), -math.cos(a), 0))
         o = Vector((self.C.x, self.C.y, z))
         best = None
-        hit = self.head.ray_cast(o + d * 0.3, -d, 0.3)
-        if hit[0]:
-            best = 0.3 - hit[3]
+        for da, dz in ((0, 0), (self.NEAR, 0), (-self.NEAR, 0), (0, 0.003), (0, -0.003), (2 * self.NEAR, 0), (-2 * self.NEAR, 0),
+                       (0, 0.006), (0, -0.006)) if self.bare else ((0, 0),):
+            d2 = Vector((math.sin(a + da), -math.cos(a + da), 0))
+            hit = (self.scalp if self.bare else self.head).ray_cast(Vector((o.x, o.y, z + dz)) + d2 * 0.3, -d2, 0.3)
+            if hit[0]:
+                best = 0.3 - hit[3] if best is None else max(best, 0.3 - hit[3])
         if z < self.C.z - 0.12:                                        # clothes: coarse and loose, so a margin and a look around
             for da, dz in ((0, 0), (0, 0.02), (0, -0.02), (0.08, 0), (-0.08, 0)):
                 d2 = Vector((math.sin(a + da), -math.cos(a + da), 0))
@@ -3784,7 +3837,10 @@ def hair_grow(pid, surf, st):
         deg = math.degrees(a if a <= math.pi else a - 2 * math.pi)
         ap = surf.style_azimuth(deg)
         aps.append(ap)
-        dz_tip = _by_azimuth(st['tip'], ap) + st.get('ragged', 0) * lock[j]
+        rag = st.get('ragged', 0) * lock[j]
+        if surf.bare and 76 <= abs(ap) <= 102:              # (round the ear a lock ends higher, never lower: on the ear)
+            rag = abs(rag)
+        dz_tip = _by_azimuth(st['tip'], ap) + rag
         s_end = Rn * (math.pi / 2 - math.asin(min(1.0, dz_tip / Rn))) if dz_tip >= 0 else s_eq - dz_tip
         ends.append(s_end)
         zone = _by_azimuth(st['vol'], ap)
@@ -4092,10 +4148,44 @@ def face_glasses(surf, L, rig, face, sunk=0.0):
     return pts, faces
 
 
-def head_trim(ob, surf, st, ends, shells=()):
+def cut_level(pts, extra, faces, z):
+    """The faces cut along the height z: (those above, those below).  The points made on the cut are added to pts and
+    to each list of `extra` (what the points carry: between the two ends' values)."""
+    made, up, down = {}, [], []
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in made:
+            t = (z - pts[a].z) / (pts[b].z - pts[a].z)
+            made[k] = len(pts)
+            pts.append(pts[a].lerp(pts[b], t))
+            for e in extra:
+                e.append(tuple(x + (y - x) * t for x, y in zip(e[a], e[b])))
+        return made[k]
+    for f in faces:
+        zs = [pts[i].z - z for i in f]
+        if min(zs) >= -1e-5 or max(zs) <= 1e-5:
+            (up if min(zs) >= -1e-5 else down).append(f)
+            continue
+        hi, lo = [], []
+        for n, i in enumerate(f):
+            (hi if zs[n] >= 0 else lo).append(i)
+            if (zs[n] >= 0) != (zs[(n + 1) % len(f)] >= 0):
+                m = mid(i, f[(n + 1) % len(f)])
+                hi.append(m)
+                lo.append(m)
+        for part, to in ((hi, up), (lo, down)):
+            if len(part) >= 3:
+                to.append(tuple(part))
+    return up, down
+
+
+def head_trim(ob, surf, st, ends, shells=(), low=-0.03, paint=None):
     """Scalp that the hair covers goes (nothing sees it); the old cap's paint is skin wherever the new hair does not
     cover it, from the forehead round to behind the ears, or all round (it ends in whole faces: a stepped hairline;
-    a man's nape keeps it as short hair).  shells: [(points, faces, tips)] of the hair grown (hair_grow)."""
+    a man's nape keeps it as short hair).  shells: [(points, faces, tips)] of the hair grown (hair_grow).
+    low: skin under the hair is painted as hair down to this height (dz).  paint: what the scalp's hair paint is
+    made at a point p, a material's name or None to leave it (clipped hair: the colour of the shell over it)."""
     import bmesh
     me = ob.data
     mw = ob.matrix_world
@@ -4204,10 +4294,19 @@ def head_trim(ob, surf, st, ends, shells=()):
         if f.material_index == hair:
             a = where(mw @ f.calc_center_median())[0]             # (a face any corner of which shows)
             if (abs(surf.style_azimuth(a)) < 104 or not st.get('nape', True)) and (
-                    any(s > here - 0.002 for _, _, s, _, here, _, _ in info[f]) or steep and not hidden(f)):
+                    any(s > here - 0.002 for _, _, s, _, here, _, _ in info[f]) or steep and low > -0.1 and not hidden(f)):
                 f.material_index = skin
-        elif all(s < here - 0.006 and dz > -0.03 for _, dz, s, _, here, _, _ in info[f]) and (not steep or hidden(f)):
+        elif all(s < here - 0.006 and dz > low for _, dz, s, _, here, _, _ in info[f]) and (not steep or low < -0.1 or hidden(f)):
             f.material_index = hair                               # (skin under the hair: if it pokes through, as hair)
+    if paint:
+        slot = {}
+        for f in bm.faces:
+            name = paint(mw @ f.calc_center_median()) if f.material_index == hair and f not in gone else None
+            if name:
+                if name not in slot:
+                    slot[name] = len(me.materials)
+                    me.materials.append(bpy.data.materials.get(name) or colour_material(name, (0, 0, 0, 1)))
+                f.material_index = slot[name]
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(me)
     bm.free()
@@ -4269,6 +4368,7 @@ def head_1997(pid, head, body, arm, spec):
     head_nose(head, L, face, rig)
     head_ears(head, rig)
     surf = HeadSurface(head, body, L)
+    surf.bare = rig == 'umc'                                 # (the men's cuts all go round the ear: _ear)
     if spec.get('bridge'):
         st = dict(st, bridge=spec['bridge'])
     if spec.get('hairband'):
@@ -4289,16 +4389,23 @@ def head_1997(pid, head, body, arm, spec):
         kept = [f for f in u_faces if any(shows(u_pts[i]) for i in f)]
         fade = st['under'].get('fade')                       # (clipped so short that the skin shows: two bands)
         bands = {'Hair': kept}
-        if fade:
-            high = lambda f: sum(u_pts[i].z for i in f) / len(f) >= C.z + fade[2]         # noqa: E731
-            bands = {fade[0]: [f for f in kept if high(f)], fade[1]: [f for f in kept if not high(f)]}
+        if fade:                                             # (cut along the height: a level line between the bands,
+            #                                                    where whole faces made it a row of teeth)
+            u_follow, u_tips = list(u_follow), list(u_tips)
+            high, lower = cut_level(u_pts, (u_follow, u_tips), kept, C.z + fade[2])
+            bands = {fade[0]: high, fade[1]: lower}
         under = []
         for name, fs in bands.items():
             ring = sorted({i for f in fs for i in f})
             at = {i: n for n, i in enumerate(ring)}
             under.append(((name, [u_pts[i] for i in ring], [tuple(at[i] for i in f) for f in fs]), [u_follow[i] for i in ring],
                           [u_tips[i] for i in ring]))
-        head_trim(head, surf, st['under'], u_ends, ((pts, faces, tips), (u_pts, u_faces, u_tips)))
+        # The clipped shell lies 2 to 4 mm over the scalp and its faces are a centimetre wide: where the hem's
+        # height changes from column to column (round the ear) they dip under the scalp, which showed there in its
+        # own paint - black hair or bare skin, a hole in the clipped hair.  So the scalp under the shell is painted
+        # all the way down, and in the shell's own colour
+        head_trim(head, surf, st['under'], u_ends, ((pts, faces, tips), (u_pts, u_faces, u_tips)), low=-0.2,
+                  paint=(lambda q: None if not shows(q) else fade[0] if q.z >= C.z + fade[2] else fade[1]) if fade else None)
     else:
         head_trim(head, surf, st, ends, ((pts, faces, tips),))
     other = set(band) | set(streak)
