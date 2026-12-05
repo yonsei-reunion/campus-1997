@@ -1,7 +1,7 @@
 // 주간 새 소식 영상의 첫 장면: 첫 페이지(index.html)를 위에서 「최근 쪽지」까지 내리고, 「새 소식」 탭을 눌러 날짜 목록까지 프레임으로 찍는다.
 //   node tools/trailer/week_home.mjs <출력 폴더> [--port 5231] [--every 15] [--week '2026년 11월 30일 ~ 12월 5일']
 // <출력 폴더>/w_home/%05d.jpg (1920 × 1080, 30 fps) 와 meta.json 을 쓴다(intro.mjs 의 장면과 같은 꼴: intro_video.py
-// CLIPS_WEEK 의 'w_home'). 게임 페이지가 아니라서 intro.mjs 와 따로 돈다(가볍다: 20초쯤).
+// CLIPS_WEEK 의 'w_home'). 게임 페이지가 아니라서 intro.mjs 와 따로 돈다(20초쯤 걸린다).
 // - 쪽지는 실제 것을 싣지 않는다: DoltHub 의 쪽지 조회를 가로채 아래 NOTES(지어낸 글)를 돌려준다. 새 소식 조회는 그대로 둔다.
 // - 자막은 이 파일이 얹는다: 왼쪽에 「새 소식」과 날짜(--week)의 어두운 판, 쪽지 목록 오른쪽 여백에 큰 글씨, 소식 목록 오른쪽에 어두운 판.
 //   탭을 누르는 때(T2)에는 탭 둘레에 노란 테를 잠깐 띄우고, 소식 목록이 뜰 때까지 프레임을 멈춘다.
@@ -100,9 +100,9 @@ const info = await page.evaluate(async ([week, dpr, faces, T2]) => {
   await Promise.all([document.fonts.load('40px "Do Hyeon"', '가A'), document.fonts.load('500 40px "Noto Sans KR"', '가A'), document.fonts.load('700 40px "Noto Sans KR"', '가A')]);
   const iv = document.createElement('div');
   iv.id = 'iv';
-  iv.innerHTML = `<div class="tag"><em>새 소식</em><p>${week.replace(/^(\d+년) /, '$1<br>')}</p><b>새 첫 페이지</b><span>게임을 받기 전에<br>바로 열리는 가벼운 페이지</span></div>
+  iv.innerHTML = `<div class="tag"><em>새 소식</em><p>${week.replace(/^(\d+년) /, '$1<br>')}</p><b>새 첫 페이지</b><span>게임 페이지에 접속하면<br>바로 보이는 화면</span></div>
     <div class="side c2"><b>첫 페이지에<br>최근 쪽지</b><span>캠퍼스 곳곳에 붙은 쪽지를<br><i>게임을 열기 전에</i> 읽기</span></div>
-    <div class="news"><em>새 소식 탭</em><b>날짜마다<br>바뀐 것</b><span>요약으로 읽고<br>날짜를 눌러 화면 캡처까지</span></div>
+    <div class="news"><em>새 소식 탭</em><b>날짜별<br>변경 이력</b><span>요약으로 읽고<br>날짜를 눌러<br>화면 캡처까지 확인</span></div>
     <div class="ring"></div>`;
   document.documentElement.appendChild(iv);
   const $ = (q) => iv.querySelector(q);
