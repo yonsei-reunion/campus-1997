@@ -694,10 +694,11 @@ export class Subway {
     for (const s of holes) this.platformStairs(s, OPEN);
   }
 
-  // the exit map (출구 안내도): the junction's kerbs, the eight exits, a few buildings, where it hangs (현위치)
+  // the exit map (출구 안내도): the junction's roads (the cars' lanes, broad), the eight exits, a few buildings, where it
+  // hangs (현위치)
   mapBoard() {
     const mp = this.o.map;
-    if (!mp?.kerbs) return null;
+    if (!mp?.lanes?.length) return null;
     const X0 = -195, X1 = -5, Y0 = -1035, Y1 = -905, k = 6, mx = 30, top = 120, Wc = 1200, Hc = top + (Y1 - Y0) * k + 30;
     const P = (x, y) => [mx + (x - X0) * k, top + (Y1 - y) * k];
     return (hx, hy) => canvas(Wc, Hc, (c) => {
@@ -707,10 +708,11 @@ export class Subway {
       c.fillText('출구 안내', 40, (top - 14) / 2);
       c.textAlign = 'right'; c.font = `500 40px ${FONT}`; c.fillText('신촌역  Sinchon', Wc - 40, (top - 14) / 2);
       c.save(); c.beginPath(); c.rect(mx, top, (X1 - X0) * k, (Y1 - Y0) * k); c.clip();
-      c.strokeStyle = '#8a8a86'; c.lineWidth = 4;
-      for (const line of mp.kerbs) {
+      c.strokeStyle = '#b9b7b0'; c.lineWidth = 6.5 * k; c.lineCap = c.lineJoin = 'round';
+      for (const ln of mp.lanes) {
+        if (ln.kind && ln.kind !== 'car') continue;
         c.beginPath();
-        line.forEach(([x, y], i) => { const [px, py] = P(x, y); if (i) c.lineTo(px, py); else c.moveTo(px, py); });
+        ln.pts.forEach(([x, y], i) => { const [px, py] = P(x, y); if (i) c.lineTo(px, py); else c.moveTo(px, py); });
         c.stroke();
       }
       c.fillStyle = '#333'; c.font = `700 34px ${FONT}`; c.textAlign = 'center';

@@ -171,6 +171,8 @@ const NO_FACE = { value: null }, NO_NEAR = { value: 0 }, NO_GAZE = { value: new 
 // ear: the model's `thin`, in the attribute `leg` of skin) shines through it red; pore: the height of the skin's
 // grain from very near, m (desktop)
 const SKIN_SUN = { scatter: 0.24, through: 0.32, pore: 0.000035 };
+// fair skin in full sun: from the light `at` (the brightest channel, linear) on, what is over it counts x / (1 + x / soft)
+const SKIN_KNEE = { at: 0.55, soft: 0.45 };
 // the eyes turn to whoever looks at the face from near (the near face only: its picture is read a little to the side
 // in the eye's opening, so the iris moves under the lids). reach: how far the iris goes to the side and up or down, m
 // on the face; turn: the angle at which it is half way there, rad; out: past this angle to the side the eyes give up
@@ -636,6 +638,14 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         float pEdge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
         vec3 pLit = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( material.diffuseColor, vec3( 0.05 ) );
         reflectedLight.indirectDiffuse += pLit * pEdge * ( pCloth * 0.085 * mix( vec3( 1.0 ), material.diffuseColor, 0.6 ) + pSkin * 0.035 * vec3( 1.0, 0.78, 0.68 ) );
+        if ( pSkin > 0.0 ) {
+          // fair skin in full sun (SKIN_KNEE): past its knee the light rises more slowly, so the brightest of a face keeps
+          // its colour and its modelling instead of going to the white of the picture's top end
+          vec3 kD = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+          float kL = max( kD.r, max( kD.g, kD.b ) ), kO = max( 0.0, kL - ${SKIN_KNEE.at.toFixed(2)} );
+          float kK = mix( 1.0, ( kL - kO + kO / ( 1.0 + kO / ${SKIN_KNEE.soft.toFixed(2)} ) ) / max( kL, 1e-4 ), pSkin );
+          reflectedLight.directDiffuse *= kK; reflectedLight.indirectDiffuse *= kK;
+        }
       }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if ( uFaceIn > 0.0 ) {

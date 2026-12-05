@@ -1317,8 +1317,8 @@ async function main() {
       const { Subway } = await import('./subway.js');
       await fading;
       // (the exit map's buildings: the game's own markers round the junction)
-      const marks = (campus.markers || []).filter((q) => ['금강제화', '홍익문고', '그랜드백화점', '외환은행'].includes(q.name)).map((q) => ({ name: q.name, x: q.pos[0], y: q.pos[1] }));
-      s = new Subway(campus.town?.entrances ?? [], m.e[5], { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, map: { kerbs: campus.town?.kerbs, marks } });
+      const marks = (campus.markers || []).filter((q) => ['금강제화', '홍익문고', '그랜드백화점'].includes(q.name)).map((q) => ({ name: q.name, x: q.pos[0], y: q.pos[1] }));
+      s = new Subway(campus.town?.entrances ?? [], m.e[5], { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, map: { lanes: campus.town?.lanes, marks } });
       s.backdrop(scene);
       await s.populate();
     } catch (err) {
