@@ -62,7 +62,7 @@ CELL = {s[0]: i for i, s in enumerate(SIGNS)}
 
 
 # ---------------------------------------------------------------------------------------------------- the houses
-# west -> east (고증 3.28 「1996 ~ 1999년 원본 스캔으로 잰 집」: B1 ...).  s (from, to) along the road and o (front,
+# west -> east (고증 3.28 「1996 ~ 1999년 원본 스캔으로 측정한 집」: B1 ...).  s (from, to) along the road and o (front,
 # back), or poly: four corners (s, o) from the front's west end round (a house turned to the road); roof: the front's
 # top (parapet or eaves, 해발); walk: the ground before the front (해발: the garden or yard a house behind the row stands
 # on), else the build's ground there (walk_at (s, o), or 1.2 m before the front's middle); lv: storeys; sp: blender/

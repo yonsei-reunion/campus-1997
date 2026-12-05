@@ -5,7 +5,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
 
 # 병렬 에이전트 라운드
 
-규칙은 `CLAUDE.md` 「여러 세션」에 있다. 에이전트 여럿은 토큰을 한꺼번에 많이 쓰니 사용자가 병렬로 하자고 했을 때만 연다. 통합자(이 세션)는 직접 재거나 고치기보다 나누고, 받고, 합치고, 확인한다.
+규칙은 `CLAUDE.md` 「여러 세션」에 있다. 에이전트 여럿은 토큰을 한꺼번에 많이 쓰니 사용자가 병렬로 하자고 했을 때만 연다. 통합자(이 세션)는 직접 측정하거나 고치기보다 나누고, 받고, 합치고, 확인한다.
 
 - `$S`: 이 세션의 스크래치 폴더(절대 경로로 brief 에 적는다)
 - 에이전트의 worktree 는 `.claude/worktrees/agent-<id>`, 브랜치는 `worktree-agent-<id>`. **다른 세션의 에이전트도 같은 폴더를 쓴다**
@@ -40,7 +40,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
    ln -s "$PWD/web/node_modules" $S/integ/web/node_modules; ln -s "$PWD/.venv" $S/integ/.venv; ln -s "$PWD/assets_src" $S/integ/assets_src
    ```
 4. **`$S/brief.md` 를 쓴다.** 지난 라운드의 brief 가 스크래치에 남아 있으면 그것에서 시작한다. 들어갈 절:
-   - **시작**: 첫 단계 `git -C <worktree> fetch -q && git -C <worktree> reset --hard integ-<이름>`. 공유 트리에서는 아무것도 고치거나 커밋하지 않는다. `cd` 대신 절대 경로 · `git -C`. worktree 에 `web/node_modules` · `.venv` · `assets_src` 심볼릭 링크. 자기 스크래치 `$S/agents/<이름>/` 와 `progress.txt`(잰 값 · 결정 · 남은 일을 계속 고쳐 씀: 다른 모델이 이어받을 수 있게).
+   - **시작**: 첫 단계 `git -C <worktree> fetch -q && git -C <worktree> reset --hard integ-<이름>`. 공유 트리에서는 아무것도 고치거나 커밋하지 않는다. `cd` 대신 절대 경로 · `git -C`. worktree 에 `web/node_modules` · `.venv` · `assets_src` 심볼릭 링크. 자기 스크래치 `$S/agents/<이름>/` 와 `progress.txt`(측정한 값 · 결정 · 남은 일을 계속 고쳐 씀: 다른 모델이 이어받을 수 있게).
    - **먼저 읽을 것**: `CLAUDE.md` 전부, `TECH_NOTE.md` 「에셋 파이프라인」, `reference/고증.md` 와 맡은 곳의 고증 파일, 맡은 이슈의 본문 · 댓글 전부, 일에 맞는 스킬(`regen` · `walk-probe` · `aerial-measure` · `news`).
    - **목표**: 줄마다 끝은 (가) 게임에 옮김 / 결론 → 고증 파일에 근거 · 잔차, 「남은 한계」 줄을 빼거나 줄임, (다) 일부 좁혀짐 → 고증에 적고 줄을 고침, (나) 새 자료가 꼭 있어야 함 → 그 줄의 「찾아본 곳」에 이번에 본 곳. 「찾았지만 게임에 안 옮김」으로 남기지 않는다.
    - **도구**: vite 는 자기 포트 · 자기 `cacheDir`(아래), 끌 때는 `ss -ltnp | grep :<포트>` 의 pid 로, rebase 뒤에는 다시 띄움. Blender 는 `flock -w 900 $S/blender.lock blender …`, 로그에서 `Traceback` 을 grep. 브라우저를 쓰면 자기 탭만.
@@ -77,7 +77,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
 
 ## 3. 통합과 끝
 
-1. **모두 들어온 뒤 한 번 다시 만든다.** `$S/integ` 에서 `regen` 스킬 그대로(Blender 는 `flock` 으로. 에이전트가 아직 도는 동안 시험 삼아 돌려도 되지만, 남은 것을 얹는 것은 그 빌드가 끝난 뒤에: Blender 가 부분마다 `blender/*.py` 를 읽는다). `origin/main` 의 `campus.json` 과 `diff_campus.py` 로 견준다.
+1. **모두 들어온 뒤 한 번 다시 만든다.** `$S/integ` 에서 `regen` 스킬 그대로(Blender 는 `flock` 으로. 에이전트가 아직 도는 동안 시험 삼아 돌려도 되지만, 남은 것을 얹는 것은 그 빌드가 끝난 뒤에: Blender 가 부분마다 `blender/*.py` 를 읽는다). `origin/main` 의 `campus.json` 과 `diff_campus.py` 로 비교한다.
 2. **합쳐서 확인한다.** 따로는 되던 것이 함께는 깨질 수 있다.
    - 빌드 로그의 `Traceback`, 게임의 `failed shader programs` · `texture units` · 콘솔 에러(`?touch` 도)
    - 고친 곳 걷기(`walk-probe` 스킬), 많이 더했으면 폰 경로의 삼각형 수

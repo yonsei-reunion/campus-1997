@@ -1,5 +1,5 @@
 // 응원 연습(cheer.js)의 밴드를 트는 곳: cheersynth.js 가 계산한 악기 소리를 Web Audio 버퍼로 두고, cheersong.js 의
-// 음표마다 하나씩 튼다(버퍼 하나와 게인 하나라, 음마다 오실레이터를 여럿 세우던 때보다 가볍다).
+// 음표마다 하나씩 튼다(버퍼 하나와 게인 하나라, 음마다 오실레이터를 여럿 세우던 때보다 계산이 적다).
 //  - 악기마다 제 크기로 모아 버스 컴프레서 하나를 거친다(큰북이 칠 때 다른 악기가 함께 눌려 한 덩어리로 들림)
 //  - 악기마다 정한 만큼을 앞마당의 울림(ConvolverNode)으로 보낸다
 import { MIX, partsOf, make, needsOf, roomIR } from './cheersynth.js';

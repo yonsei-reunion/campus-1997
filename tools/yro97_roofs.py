@@ -1,8 +1,8 @@
-"""연세로 양쪽 가게 줄의 1997년 7월 지붕 높이(reference/고증/4.10.8_연세로_가게_줄.md 「잰 법」 · 「집」의 표).
+"""연세로 양쪽 가게 줄의 1997년 7월 지붕 높이(reference/고증/4.10.8_연세로_가게_줄.md 「측정한 법」 · 「집」의 표).
 
     .venv/bin/python tools/yro97_roofs.py [out.json]
 
-양쪽 줄을 따라 2.5 m 마다, 앞벽 뒤 4 m 와 8 m 에서 2.5 m 창의 표면 높이를 사진 두 장씩으로 재고(tools/aerial97.py
+양쪽 줄을 따라 2.5 m 마다, 앞벽 뒤 4 m 와 8 m 에서 2.5 m 창의 표면 높이를 사진 두 장씩으로 측정하고(tools/aerial97.py
 surface_z), tools/yro97.py ROWS 의 집마다 그 안 점들의 중앙값을 보도 위 높이로 적는다. 상관 0.6 아래와 쌍끼리 2.5 m 넘게
 갈리는 점은 버린다. 사진은 저장소 밖(assets_src/aerial_1997, reference/고증/1.5).
 """

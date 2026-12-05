@@ -2,7 +2,7 @@
 //   node tools/trailer/intro_audio.mjs <출력 폴더> [--port 5231] [--only cheer,walk,fountain]
 // <출력 폴더>/audio/cheer.wav (연고전 응원 연습: 아카라카 구호와 응원가, 자동 연주), walk.wav (백양로의 바람 · 새소리),
 // fountain.wav (활천대 분수 곁)를 쓴다. intro_video.py 가 영상의 구간에 맞춰 섞는다.
-// - 소리는 실제 시간으로 흐르므로 프레임 녹화(intro.mjs)와 따로, 작은 창(그리는 일이 가벼워 박자가 밀리지 않게)으로 돈다.
+// - 소리는 실제 시간으로 흐르므로 프레임 녹화(intro.mjs)와 따로, 작은 창(그릴 것이 적어 박자가 밀리지 않게)으로 돈다.
 // - Sound 의 끝(리미터 뒤의 tap)을 MediaStream 으로 받아 MediaRecorder 로 녹음하고, ffmpeg 로 WAV(48 kHz)로 바꾼다.
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';

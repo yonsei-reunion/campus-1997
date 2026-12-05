@@ -1,5 +1,5 @@
 """제1공학관 안뜰과 그 남쪽 땅, 공학원 공사장의 땅을 1997년 7월 항공사진 원본 스캔의 높이로 (#189 · #151).
-tools/build_campus.py 가 부른다. 근거와 잰 값은 reference/고증/3.8_제1공학관.md 「안뜰과 남쪽 땅」 · 4.4.
+tools/build_campus.py 가 부른다. 근거와 측정한 값은 reference/고증/3.8_제1공학관.md 「안뜰과 남쪽 땅」 · 4.4.
 
     eng97.north_grade(Hn, X, Y, FIXED, halls, fill)   # 제2공학관 북쪽 길 · 공학관 사이 윗단 (grade 바로 앞)
     eng97.grade(Hn, X, Y, FIXED, halls, fill, site_o, site_rot, pit, slab)   # 땅 (저장 바로 앞, 심기가 끝난 뒤)

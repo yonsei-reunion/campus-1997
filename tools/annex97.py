@@ -1,5 +1,5 @@
 """상대별관(대우관 별관) 앞 찻길과 대우관 테라스 찻길의 동쪽 어귀의 1997년 땅 (#189; reference/고증/3.6.6 「1997년 7월 원본 스캔으로
-잰 찻길」, 3.6.3 「테라스 찻길의 동쪽 어귀」). tools/build_campus.py 가 부른다.
+측정한 찻길」, 3.6.3 「테라스 찻길의 동쪽 어귀」). tools/build_campus.py 가 부른다.
 
     took, info = annex97.grade(Hn, X, Y, FIXED, frame, dh, terrace, halls, keep, fill)   # 심기가 끝난 뒤, gyoyuk97 다음
 

@@ -17,7 +17,7 @@
 //      느리지도 않음(느린 화면으로 시간을 버는 것), 박동 사이가 12.5 s 를 넘지 않음
 //   4. web/src/rankrules.js 의 judge: 궤적이 뛰는 것보다 빠르지 않고, 사건이 그 자리 · 순서에서 일어났고, 점수는
 //      기록에서 서버가 다시 셈
-// 그다음 그 순위표의 30위와 견주어 들면 넣고, 31위부터는 지운다.
+// 그다음 그 순위표의 30위와 비교해 들면 넣고, 31위부터는 지운다.
 import { judge, parseBoard, TOP, NAME_MAX } from '../../web/src/rankrules.js';
 import { ticketBody, chainStart, chainNext, unseal, topQuery } from '../../web/src/rankwire.js';
 import { b64url as b64, unb64url as unb64, b64urlJSON, hex } from '../../web/src/bytes.js';

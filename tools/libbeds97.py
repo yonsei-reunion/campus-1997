@@ -7,7 +7,7 @@
 면으로 내린다(장기원 기념관 동쪽 띠 jk97 와 같은 꼴: build_campus.py 의 med_west top · quads · walk · plates 로 나감).
 
 틀: 도서관 정면 틀(build_campus.py _lf0 · _lfu · _lfn, libsouth97 와 같음): s 는 정면을 따라 북쪽, o 는 백양로 쪽.
-높이: 면은 사진 값(해발)이고, 게임에는 DZ(광장에서 잰 사진 − 게임)를 더해 놓는다. 작업면으로는 datum.tilt 를 더한다.
+높이: 면은 사진 값(해발)이고, 게임에는 DZ(광장에서 측정한 사진 − 게임)를 더해 놓는다. 작업면으로는 datum.tilt 를 더한다.
 
     res = libbeds97.build(ground)     # ground(x, y): 땅(작업면). 돌려주는 것: top(v, f), quads, walk, plates, info
 """

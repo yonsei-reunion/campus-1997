@@ -7,7 +7,7 @@
   .venv/bin/python tools/aerial_resect.py io <이름>       지표 여덟 개 -> 화소를 사진 좌표(mm)로 바꾸는 아핀
   PYTHONPATH=<opencv> .venv/bin/python tools/aerial_resect.py ties <이름>   이음점(SIFT, PHOTOS 의 known 과: 여섯 장 · 먼저 맞춘 것)
   .venv/bin/python tools/aerial_resect.py fit <이름>      그 사진의 자리 · 기울기 여섯 값(다른 카메라는 고정)
-  .venv/bin/python tools/aerial_resect.py check <이름>    원본 스캔이 미리보기 × 4.25 + 1.625 인지 다섯 곳에서 견줌
+  .venv/bin/python tools/aerial_resect.py check <이름>    원본 스캔이 미리보기 × 4.25 + 1.625 인지 다섯 곳에서 비교
 
 다른 도구에서: `import aerial_resect; aerial_resect.register()` 하면 aerial97.FRAMES 에 KEY 의 프레임이 더해져
 aerial97.to_px · sample · ortho 를 그대로 쓴다(1997년 것은 원본 스캔에서, 1998년 것은 미리보기에서).

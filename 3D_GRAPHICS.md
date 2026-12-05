@@ -224,7 +224,7 @@ IBL은 image-based lighting(이미지 기반 조명), HDRI는 high dynamic range
 거친 면은 흐린 단계를, 매끈한 면은 선명한 단계를 읽어 적은 계산으로 반사를 얻는다.
 
 **이 게임에서**: 환경 이미지에 태양 원반이 남아 있으면, 그림자 지도로 막을 수 없는 「환경광 속의 태양」이 그늘을 비춘다. 그래서 원반을 지운 HDRI로 환경광을 만들고,
-원반이 주던 빛의 양(`sun_E`)을 재서 `DirectionalLight` 의 세기에 더한다(`main.js` 머리의 긴 주석). 풀의 조명은 장면의 빛을 실제로 재서(흰 평면을 렌더 타깃에 그리고 읽어 옴)
+원반이 주던 빛의 양(`sun_E`)을 측정해서 `DirectionalLight` 의 세기에 더한다(`main.js` 머리의 긴 주석). 풀의 조명은 장면의 빛을 실제로 측정해서(흰 평면을 렌더 타깃에 그리고 읽어 옴)
 정점마다 적용한다(`grass.js` `calibrate`).
 
 ### 6. 재질: PBR과 텍스처
@@ -365,7 +365,7 @@ $r_y \to 0$ 이면 마지막 항이 1로 수렴하므로, 코드는 $k\,r_y$ 가
 
 | 기법 | 원리 | 비용 · 단점 |
 |---|---|---|
-| MSAA(multisample anti-aliasing) | 가장자리 픽셀만 여러 표본으로 깊이 · 커버리지를 재서 평균 | 장면을 그릴 때만 가능. 후처리로 다시 그린 것엔 안 됨 |
+| MSAA(multisample anti-aliasing) | 가장자리 픽셀만 여러 표본으로 깊이 · 커버리지를 측정해서 평균 | 장면을 그릴 때만 가능. 후처리로 다시 그린 것엔 안 됨 |
 | SMAA(subpixel morphological anti-aliasing) | 완성된 화면에서 가장자리 모양을 찾아 섞음 | 가장자리만. 깜빡임은 못 잡음 |
 | TAA(temporal anti-aliasing) | 매 프레임 카메라를 서브픽셀만큼 **지터(jitter)** 하고 이전 프레임을 **재투영(reprojection)** 해 누적 | 흐려짐(샤프닝으로 보정), 움직이는 것의 유령(history clamp로 억제) |
 

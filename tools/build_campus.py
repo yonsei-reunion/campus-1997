@@ -593,7 +593,7 @@ _band = np.array([np.mean([sample(Hn, NEAR_HALF, NEAR_STEP, *along_rng(s, o)[:2]
 _shift = ndimage.gaussian_filter1d(prof - ndimage.gaussian_filter1d(_band, 15, mode='nearest'), 10, mode='nearest')
 _shift *= np.clip(ss / 80.0, 0, 1) ** 2 * (3 - 2 * np.clip(ss / 80.0, 0, 1))     # (the town outside the gate stays)
 # The section's north end by the vertical aerial photos of 1997-07-28 (자료 Q; reference/고증/2.8 「1997년 7월
-# 항공사진으로 잰 높이」).  The carriageway's height from the overlapping frames (tools/aerial97.py z, every frame pair
+# 항공사진으로 측정한 높이」).  The carriageway's height from the overlapping frames (tools/aerial97.py z, every frame pair
 # within 0.1 - 0.4 m of the others) is B's section to s 440 (0.2 - 0.5 m over it, inside the photos' datum) and
 # leaves it from there: 1.1 m over it by 대강당's crossing, 2.6 m at the foot of the end steps (38.5 m; the 1:25000
 # map's 40 m contour crosses at s 591).  B's drawing gives the designers' round 「약 12 m」 to the 삼거리; the photos
@@ -1981,7 +1981,7 @@ print('외솔관2: car park %.2f (road %.2f), east end %.2f m, %d nodes filled' 
 # no landing) rises from the road between the wings.  West and east, the ways in from the drives along 교육관 and
 # 성암관 are a landing between low coped cheeks and one step down; along 한경길 a rubble retaining wall with boxwood
 # on it (YH_WALL below).  The 5 m grid had one 30 % slope from 한경길 to the door.  The heights are the vertical
-# aerial photos' of 1997-07-28 (자료 Q; reference/고증/3.5.1 「1997년 7월 항공사진으로 잰 높이」; tools/aerial97.py z,
+# aerial photos' of 1997-07-28 (자료 Q; reference/고증/3.5.1 「1997년 7월 항공사진으로 측정한 높이」; tools/aerial97.py z,
 # each from five to fifteen frame pairs within 0.2 m): 한경길 49.3 - 49.9 m all the way from the drive along 교육관 to
 # the one along 성암관, the garden 50.7 (the S node) .. 51.8 (the N node), the road before 연희관 54.7 - 55.2 from end
 # to end; the hall's eaves at 70.21 m put its door (12.6 m under them) at 57.6.  The risers counted in the roadview
@@ -3582,7 +3582,7 @@ AUD_T = AUD_HEAD                              # (the forecourt and the terrace a
 # apart in three; 학생회관 별관's ground floor stands 10 m beyond it, the yard between).  The foot: the middle bollard, from 190 and 192 (its distance from 188 - 191 agrees with the bollards'
 # heights in those frames to 4 %; the skyview has it 3.5 m further east).  The terrace beyond the head is level at
 # the flight's head (AUD_T): the 1997 scans have it one level from s 470 to the hall's north end (39.6 - 39.9 m 해발
-# at 40-odd points, reference/고증/4.5.1 「1997년 7월 항공사진으로 잰 높이」), and the climb from the drive's head
+# at 40-odd points, reference/고증/4.5.1 「1997년 7월 항공사진으로 측정한 높이」), and the climb from the drive's head
 # to it (1.4 m in the photos, 1.34 m here) in the terrace's south-west corner within 14 m of the head (level_r: the
 # photos' points 2 - 20 m from it within 0.3 m of that), not along 백양로 to the flight as the game first laid it.
 # (the bollards: the triangulated row, 1.22 · 1.16 · 1.75 m apart; their spacing in 2008 · 2010 frames agrees, 4.5)
@@ -7410,7 +7410,7 @@ _wd_cut, WD_CUT_CELLS, WD_CUT_POLY, WIDANG97_CUT = widang97.cut_grade(
 FIXED[_wd_cut] = True
 print('제2인문관 공사장 흙막이:', WIDANG97_CUT)
 # 교육관 북쪽 마당 · 연희관 서쪽 옆길 · 상뜰 서쪽 길 · 상뜰 남쪽 보도 (tools/gyoyuk97.py, reference/고증/3.5.1 「1997년 7월 원본
-# 스캔으로 다시 잰 띠의 서쪽」 · 「옆길 북쪽과 상뜰 남쪽 보도」, 3.18 「교육관」; #189): the yard north of 교육관 and east of
+# 스캔으로 다시 측정한 띠의 서쪽」 · 「옆길 북쪽과 상뜰 남쪽 보도」, 3.18 「교육관」; #189): the yard north of 교육관 and east of
 # the works yard to the drive west of 연희관, that drive on beside the 상뜰 to 대우관's west wing, the footway along the
 # 상뜰's south edge and its two links down to the car park behind 연희관 and on to 별관's drive, on the 1997 scans' (and
 # the leafless 1996 frames') levels, where the game kept a ridge between the works yard and 연희관's back, the hall's
@@ -7426,7 +7426,7 @@ _gy_took, GYOYUK97_GRADE = gyoyuk97.grade(Hn, X, Y, FIXED, _gy_halls, harmonic_f
                                           (DAEWOO['stair']['top'], DAEWOO['stair']['foot'], SANG_STAIR['width'] / 2 + 1.6))
 FIXED[_gy_took] = True
 print('교육관 북쪽 마당 · 연희관 서쪽 옆길:', GYOYUK97_GRADE)
-# 상대별관 앞 찻길 · 대우관 테라스 찻길의 동쪽 어귀 (tools/annex97.py, reference/고증/3.6.6 「1997년 7월 원본 스캔으로 잰 찻길」,
+# 상대별관 앞 찻길 · 대우관 테라스 찻길의 동쪽 어귀 (tools/annex97.py, reference/고증/3.6.6 「1997년 7월 원본 스캔으로 측정한 찻길」,
 # 3.6.3 「테라스 찻길의 동쪽 어귀」; #189): the drive before the annex from the footway's east end to the terrace drive
 # on the 1997 scans' profiles (it ran 0.5 - 0.95 m over them north and south of the door, 0.4 - 0.8 m under them by the
 # footway's end), the strip between it and the wall to its height, and the terrace drive's last metres eased down to
@@ -11396,7 +11396,7 @@ print('대우관 테라스 · 석축: clipped shrubs', len(DW_BEDS), {k_: sum(1 
 #    two dark masses of July 1997 at (136.3, 424.2) and (136.1, 416.8), 2.0 and 2.4 m across, lie on the lawn's own
 #    height in four frames of both courses, and again in 1999: a dome no higher than about 1.5 m, not the 2020s
 #    photo's clipped pine and egg-shaped conifer, which grew later; reference/고증/3.6.6 「1996 ~ 1999년 원본 스캔으로
-#    잰 높이」), the north one 2.8 m further from the walk than the photos have it (the game's upper walk runs over its
+#    측정한 높이」), the north one 2.8 m further from the walk than the photos have it (the game's upper walk runs over its
 #    place), a broad cushion on each lawn corner
 # (AB: lx along the front, southwards from the door's axis, d out from the wall)
 _ab_r = random.Random(1997 + 168)

@@ -1,7 +1,7 @@
 """옆에서 본 턱선이 얼마나 고른지를 사람 GLB 에서 측정한다(고증 4.9.11).
 
   .venv/bin/python tools/jaw_line.py                    # 17명 모두와 남녀 평균
-  .venv/bin/python tools/jaw_line.py --dir <폴더> p09   # 다른 폴더의 GLB(전 · 후를 견줄 때)
+  .venv/bin/python tools/jaw_line.py --dir <폴더> p09   # 다른 폴더의 GLB(전 · 후를 비교할 때)
 
 턱 끝 밑(얼굴 한가운데를 자른 선에서 앞 · 아래로 가장 나온 점)을 기준으로 삼는다.
   turn   턱 끝 밑의 꺾임: 한가운데를 자른 선을 1 mm 간격으로 다시 찍고, 이어진 4 mm 두 토막이 이루는 각의 가장 큰

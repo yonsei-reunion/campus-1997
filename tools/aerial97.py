@@ -1,4 +1,4 @@
-"""1997년 7월 28일 항공사진(서울특별시청 1997년 1차, 1:5,000) 여섯 장을 게임 좌표로 보고 재는 도구.
+"""1997년 7월 28일 항공사진(서울특별시청 1997년 1차, 1:5,000) 여섯 장을 게임 좌표로 보고 측정하는 도구.
 
 사진은 저장소에 넣지 않는다(공공누리 유형 표시가 없음, reference/고증/1_자료.md 「자료 Q」). assets_src/aerial_1997/ (git 밖)에
 두며, 없으면 reference/고증/1.5_저장소_밖_자료.md 의 순서로 국토정보플랫폼에서 다시 받는다.
@@ -6,7 +6,7 @@
   .venv/bin/python tools/aerial97.py crop <x> <y> <반쪽 m> <out.png> [frame] [zoom] [z]
       게임 좌표 (x, y) 둘레를 북쪽이 위인 정사 조각으로(땅 높이에서 다시 투영). 10 m 격자와 건물 외곽선(발치 노랑, 지붕 주황)
       frame 은 26/15 처럼, 「-」 면 카메라 바로 아래에 가장 가까운 사진. zoom 3 이면 0.18 m/화소
-      땅 높이는 게임 지형에 그 둘레에서 사진으로 잰 차이(중앙값)를 더한 것. z 를 주면 그 높이의 수평면(지붕을 잴 때)
+      땅 높이는 게임 지형에 그 둘레에서 사진으로 측정한 차이(중앙값)를 더한 것. z 를 주면 그 높이의 수평면(지붕을 측정할 때)
   .venv/bin/python tools/aerial97.py where <x> <y> [z]
       그 점이 찍힌 사진과 화소
   .venv/bin/python tools/aerial97.py z <x> <y> [창 반쪽 m] [아래 m] [위 m]
@@ -25,7 +25,7 @@ AERIAL97_SRC=preview 로 미리보기 JPG(0.54 m/화소)를 쓸 수 있다(지�
 1.4 · 0.7 m(중앙절대) 안에서 맞고, 높이는 지형(data/terrain_near.npy)에 묶여 있다. 사진은 정사영상이 아니라서 높이 h 인
 점은 카메라 바로 아래 점에서 멀어지는 쪽으로 거리 · h / 900 만큼 밀려 찍힌다. crop 은 땅 높이로 그것을 되돌리므로 땅 위의
 것(길 · 선 · 차 · 화단)은 제자리에, 지붕은 밀린 채로 보인다. 게임 지형이 실제와 다른 곳(언더우드관 둘레는 4 m 낮음)에서는
-게임 지형 높이로 되돌리면 그만큼 어긋나므로, crop 은 둘레 스물다섯 점의 높이를 사진에서 재어 지형과의 차이를 먼저 더한다.
+게임 지형 높이로 되돌리면 그만큼 어긋나므로, crop 은 둘레 스물다섯 점의 높이를 사진에서 측정해 지형과의 차이를 먼저 더한다.
 
 높이의 정밀도: 평평한 운동장에서 점마다 0.3 m(rms). 나무 밑 · 무늬 없는 지붕 · 창이 지붕과 땅에 걸친 곳은 상관이 낮거나
 봉우리가 둘이니 상관 0.7 아래는 버리고 둘레 여러 점을 함께 본다.
@@ -34,9 +34,9 @@ AERIAL97_SRC=preview 로 미리보기 JPG(0.54 m/화소)를 쓸 수 있다(지�
 잔차 rms 0.35 m, reference/고증/2.8.1_측량_표고.md).
 - 카메라 블록(aerial97_cam.json · aerial_resect.json)은 옛 게임 찻길에 묶여 해발보다 block_dz(x, y) = 0.052 + 0.522·x/100 +
   0.248·y/100 m 높은 기울어진 면 위에 있다(tools/datum.py). 블록은 그대로 두고 to_px 와 ray 에서 그 면만큼 높이를 옮긴다:
-  게임이 기울기를 뺀 것과 같은 변환이라(자리는 그대로, 높이만 제 자리의 값만큼), 전에 이 도구로 잰 평면 자리와 한 자리에서의
+  게임이 기울기를 뺀 것과 같은 변환이라(자리는 그대로, 높이만 제 자리의 값만큼), 전에 이 도구로 측정한 평면 자리와 한 자리에서의
   높이차가 그대로 다시 나온다. 블록을 통째로 0.33° 돌리면 이음점은 그대로지만 지붕 높이보다 40 m 낮은 땅의 자리가 0.2 m 옮겨진다.
-- 2026-11-15 전에 이 도구로 잰 기록(고증 문서 · 코드 주석의 사진 높이)은 옛 기준이라 해발보다 2.0 m + 그 면만큼 높다.
+- 2026-11-15 전에 이 도구로 측정한 기록(고증 문서 · 코드 주석의 사진 높이)은 옛 기준이라 해발보다 2.0 m + 그 면만큼 높다.
 - aerial97_fit.py · aerial_resect.py 는 블록의 면 위에서 맞춘다(높이 기준 = 해발 + block_dz).
 """
 import json
@@ -106,7 +106,7 @@ def scan(frame):
 
 
 def image(frame):
-    """미리보기 JPG(0.54 m/화소) 전체. 재는 데는 sample 을 쓸 것(원본 스캔에서 읽음)"""
+    """미리보기 JPG(0.54 m/화소) 전체. 측정하는 데는 sample 을 쓸 것(원본 스캔에서 읽음)"""
     if frame not in _IM:
         from PIL import Image
         _IM[frame] = np.asarray(Image.open(path(frame)).convert('L'), np.float32)
@@ -229,7 +229,7 @@ def ortho(frame, x, y, half, res, z=None, dz=0.0):
 
 
 def ground_offset(x, y, half, n=5, flight=None):
-    """(x, y) 둘레 ±half m 의 n x n 점에서 사진으로 잰 땅 높이 - 게임 지형의 중앙값(m)과 쓴 점의 수. 잴 수 없으면 (0, 0)"""
+    """(x, y) 둘레 ±half m 의 n x n 점에서 사진으로 측정한 땅 높이 - 게임 지형의 중앙값(m)과 쓴 점의 수. 측정할 수 없으면 (0, 0)"""
     d = []
     for gx in np.linspace(x - half * 0.8, x + half * 0.8, n):
         for gy in np.linspace(y - half * 0.8, y + half * 0.8, n):
@@ -262,7 +262,7 @@ def surface_z(x, y, win=4.0, lo=-8.0, hi=45.0, step=0.25, frames=None, grid=None
     frs = frames or [f[1] for f in frames_at(x, y, g, margin=40, flight=flight)]
     if len(frs) < 2:
         return [], frs
-    gr = grid or 0.5              # 창 안 점 사이(m). 원본 스캔에서 좁은 것(계단 · 연석)을 잴 때는 창을 줄이고 0.25 m 로
+    gr = grid or 0.5              # 창 안 점 사이(m). 원본 스캔에서 좁은 것(계단 · 연석)을 측정할 때는 창을 줄이고 0.25 m 로
     n = int(round(2 * win / gr)) + 1
     gx, gy = np.meshgrid(x - win + np.arange(n) * gr, y + win - np.arange(n) * gr)
     zs = np.arange(g + lo, g + hi + step / 2, step)
@@ -384,7 +384,7 @@ def main(argv):
                     d.text((p[0] + 3, p[1] + 2), '%d,%d' % (gx, gy), fill=(0, 255, 255))
         c.save(out)
         print(out, c.size, '사진 %s, %.2f m/화소, 카메라 아래 (%.0f, %.0f), 땅 높이 = %s' % (
-            label(fr), res, cam[0], cam[1], '%.1f m 수평면' % zp if zp is not None else '게임 지형 %+.1f m (사진으로 잰 %d점)' % (dz, nz)))
+            label(fr), res, cam[0], cam[1], '%.1f m 수평면' % zp if zp is not None else '게임 지형 %+.1f m (사진으로 측정한 %d점)' % (dz, nz)))
 
 
 if __name__ == '__main__':

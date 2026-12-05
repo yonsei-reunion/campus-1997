@@ -576,7 +576,7 @@ YRO_OLD_WALK = 5.0             # (the walk the rows had before: the old rows are
 YRO_WALK_W, YRO_WALK_E = 4.0, 3.0
 ARMS['yonsei']['walk'] = (YRO_WALK_W + YRO_WALK_E) / 2
 # 연세로's lanes are not painted: only the double yellow middle line between the junction and the bridge, two cars
-# abreast each way (1996: 51979 · 52006; Kakao roadview 2008-08 · 2009-03, 고증 4.10.1 「로드뷰로 잰 차도 폭」, which
+# abreast each way (1996: 51979 · 52006; Kakao roadview 2008-08 · 2009-03, 고증 4.10.1 「로드뷰로 측정한 차도 폭」, which
 # also counted the 13 m between the kerbs on a crossing's 1 m bars).  A solid white line between the two lanes only
 # on the last stretch into the junction (52006's mouth, the 2008 roadview at y -945)
 YRO_LANE_SOLID = 25.0
@@ -788,7 +788,7 @@ def _streets(pl, A, yx=None, old=False):
 # 17.58), up to a crest at y -870 .. -890 and down 0.5 m to the junction, and 양화로 · the 1997 신촌로 (south-west)
 # falling 4 - 6 m away from it.
 # YRO97: (y, z) along 연세로 from under the bridge (its north end eased into 성산로's bed at the south kerb).
-# y -500 .. -542 again on 2026-12-03 (고증 4.10.4.2 「연세로 y −500 ~ −550 다시 잼」): the carriageway's west half, both
+# y -500 .. -542 again on 2026-12-03 (고증 4.10.4.2 「연세로 y −500 ~ −550 다시 측정」): the carriageway's west half, both
 # walks and the zebra are one surface; the east half, where cars stood in a queue in the three frames of one course,
 # had read 0.7 - 1.0 m high and set the old points (22.93 · 22.82 · 22.05 at -500 · -518 · -530)
 _YRO97 = [(-470.0, 23.2), (-500.0, 22.76), (-505.0, 22.44), (-515.0, 21.9), (-520.0, 21.75), (-525.0, 21.34), (-530.0, 21.23),

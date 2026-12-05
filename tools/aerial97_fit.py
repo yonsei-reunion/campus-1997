@@ -1,6 +1,6 @@
 """1997년 7월 28일 항공사진 여섯 장(자료 Q)의 카메라를 한꺼번에 맞춘다(번들 조정).
 
-잰 값은 tools/aerial97_fit.json, 결과는 tools/aerial97_cam.json (tools/aerial97.py 가 읽음). 기록은 reference/고증/1_자료.md 「자료 Q」.
+측정한 값은 tools/aerial97_fit.json, 결과는 tools/aerial97_cam.json (tools/aerial97.py 가 읽음). 기록은 reference/고증/1_자료.md 「자료 Q」.
 
   .venv/bin/python tools/aerial97_fit.py io       사진 테두리의 지표 여덟 개 -> 화소를 사진 좌표(mm)로 바꾸는 아핀
   .venv/bin/python tools/aerial97_fit.py ties     사진 사이 이음점(SIFT, opencv 가 있어야 함: pip install --target <폴더> opencv-python-headless 뒤 PYTHONPATH)
@@ -19,7 +19,7 @@
     쓰지 않는다(써 보면 땅이 2 m쯤 낮게 나옴)
   - 블록은 해발보다 기울어진 면(tools/aerial97.py block_dz, tools/datum.py)만큼 높은 옛 게임 찻길에 묶여 있고, 지금도 그 면
     위에서 맞춘다: 높이 기준 = 지형(해발) + block_dz. aerial97_fit.json 의 ground[*].p 의 높이도 그 면 위의 값이다.
-    (게임과 도구는 블록을 그대로 두고 높이에서 그 면만 뺀다. 여기서 해발에 바로 묶으면 블록이 0.33° 돌아, 전에 잰 땅의 자리가
+    (게임과 도구는 블록을 그대로 두고 높이에서 그 면만 뺀다. 여기서 해발에 바로 묶으면 블록이 0.33° 돌아, 전에 측정한 땅의 자리가
     0.2 m 옮겨진다)
 - roofs · ground 와 fit 은 서로의 결과를 쓰므로 두세 번 번갈아 돌린다. 처음 값은 aerial97_cam.json.
   roofs 가 붙인 외곽선은 show 로 보고, 잘못 붙은 건물(1997년에 없던 건물, 모양이 다른 건물)은 CONTROL 에서 뺀다.

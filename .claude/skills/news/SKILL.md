@@ -104,7 +104,7 @@ description: 게임의 「새 소식」(DoltHub 의 표 releases, tools/news_db.
       python3 .claude/skills/news/pair.py $S/before/jk_east.png $S/after/jk_east.png web/public/assets/news/527_jk_east.jpg
       ```
       - 두 장이 같은 자리 · 방향인지, 달라진 것이 한눈에 보이는지, 나무 · 차 · 사람이 가리지 않는지. 달라진 것이 작으면 카메라를 당겨 다시 찍거나 `--crop` 으로 자른다.
-      - 세로로 긴 화면은 끝에 `v`(위아래로), 사진과 게임을 견주는 그림은 `--labels 사진,게임`.
+      - 세로로 긴 화면은 끝에 `v`(위아래로), 사진과 게임을 비교하는 그림은 `--labels 사진,게임`.
    5. 파일 이름은 `<번호>_<영문 이름>.jpg`. 번호는 폴더에서 가장 큰 번호 + 1(`news_db.mjs get` 이 알려 준다. 다른 세션의 아직 커밋 안 된 그림도 세므로 `ls` 로 센 값이다). 폭 1200 px 안팎, 100 ~ 250 KB.
    6. 그림은 **그 내용을 다룬 카테고리**의 `images` 에 넣는다. `alt` 는 캡션(「장기원 기념관 동쪽 발치를 위에서, 전 · 후」).
    7. 끝나면 「전」 vite 를 끄고(`ss -ltnp | grep :<전 포트>` 에서 pid 를 읽어 `kill <pid>`. `pkill -f` 는 쓰지 않는다) `git worktree remove $S/wt_before`.

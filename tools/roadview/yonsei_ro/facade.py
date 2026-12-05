@@ -1,5 +1,5 @@
 """연세로 양쪽 가게 줄의 앞면 띠: 로드뷰 파노라마(fetch.py 가 이은 4096 x 2048 정거원통)를 길과 나란한 세로 면에 펴서
-파노라마마다 한 칸씩 늘어놓는다(reference/고증/4.10.8_연세로_가게_줄.md 「잰 법」).
+파노라마마다 한 칸씩 늘어놓는다(reference/고증/4.10.8_연세로_가게_줄.md 「측정한 법」).
 
     YRO_WORK=<폴더> .venv/bin/python tools/roadview/yonsei_ro/facade.py <2008|2009> <E|W> <이름>
         -> $YRO_WORK/fac/<이름>_NN.jpg (다섯 칸씩)

@@ -14,4 +14,4 @@
 - 로딩이 늘었는지는 `node tools/loadbudget.mjs --json <파일>`(다음엔 `--prev`)로 봄
 - 브랜치 t191-stage1 은 main 에 없는 옛 브랜치라 그대로 둠
 - muak.road() 의 z 는 작업면 값: aerial97 에 넘길 때는 datum.tilt 를 뺄 것
-- 건물 앞 단(스팀슨관 · 아펜젤러관)의 길을 게임과 견줄 때는 지형 격자가 아니라 덱(campus.json *_front.deck · zr)을 읽을 것
+- 건물 앞 단(스팀슨관 · 아펜젤러관)의 길을 게임과 비교할 때는 지형 격자가 아니라 덱(campus.json *_front.deck · zr)을 읽을 것

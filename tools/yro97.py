@@ -759,7 +759,7 @@ VS_OWN = [(-1, -777.0, -816.5, [(-777.9, 0.64, 0.99, 10), (-777.9, 0.31, 0.58, 3
 # drawn sign at the house's south end (the one at its north end keeps 51979's run)
 VS_OWN.append((-1, -879.0, -883.5, [(-882.5, 0.723, 0.897, 28)]))
 # 51979 · 52106 (1600 px, 2026-12-04), the west row north of 연세로7길 in three columns of uprights, south to north
-# (reference/고증/4.10.2 「세로 간판」 「두 장에서 견준 서쪽 간판」):
+# (reference/고증/4.10.2 「세로 간판」 「두 장에서 비교한 서쪽 간판」):
 # - the eight storeys of grey stone (y -634.5 .. -645.5, 30.3 m over the walk in the 1997 scans): 52106 has its south
 #   face 5.5 m over 재유빌딩's roof, 「PISA」 on its roof and the column PISA coffee · a horse's Modern Pub Bar · GAME ·
 #   VIVA BAR · ITALIAN RESTAURANT La Spiga 라스피가 3F · a yellow cafe's down its front at the south end; 51979 the

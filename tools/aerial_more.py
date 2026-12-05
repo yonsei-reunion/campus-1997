@@ -34,7 +34,7 @@ assets_src/aerial_other/ngii_<사업코드>_c<코스>_n<번호>.tif(1997년 7월
 - 이음점은 assets_src/aerial_other/cache/ties_<비행>.json (git 밖. 영상에서 다시 만들 수 있음). 한 번 fit 한 뒤
   `ties <비행> guided` 로 고정된 사진과의 짝을 다시 찾으면(광선 토막을 따라: _match_guided) 계절이 다른 짝에도 이음점이 붙는다
 
-재기(aerial97.py 의 명령을 그 비행의 사진으로)
+측정하기(aerial97.py 의 명령을 그 비행의 사진으로)
   .venv/bin/python tools/aerial_more.py <비행> z <x> <y> [창 반쪽 m] [아래 m] [위 m]
   .venv/bin/python tools/aerial_more.py <비행> crop <x> <y> <반쪽 m> <out.png> [frame] [zoom] [z]
   .venv/bin/python tools/aerial_more.py <비행> where|px|xyz ...        (frame 은 26/15 처럼)
@@ -42,7 +42,7 @@ assets_src/aerial_other/ngii_<사업코드>_c<코스>_n<번호>.tif(1997년 7월
 다른 도구에서
   import aerial97 as A, aerial_more
   aerial_more.register()                       # A.FRAMES 에 (1996, 2615) 같은 키로 더함(26/13 은 (26, 13)). A.ALIAS[('1996', (26, 15))] 가 그 키
-  A.surface_z(x, y, 3.0, -8, 8, flight='1996') # 그 비행의 사진끼리 잰 표면 높이(해발). frames=[...] 로 짝을 고를 수도
+  A.surface_z(x, y, 3.0, -8, 8, flight='1996') # 그 비행의 사진끼리 측정한 표면 높이(해발). frames=[...] 로 짝을 고를 수도
   A.frames_at(x, y, z, flight='1996'), A.to_px(key, x, y, z), A.sample(key, px, py), A.ortho(key, ...)
   겨울 사진은 잎이 없어 나무 밑 땅이 보인다: 같은 코스의 이웃 장끼리(같은 날 몇 초 사이, 그림자가 같음) 짝지으면 숲 바닥의 높이가 나온다.
   코스 26 과 27 은 찍은 날이 달라(25일) 그림자가 조금 다르고, 1997년 7월 장과는 숲에서 짝지어지지 않는다(수관과 맨땅).
@@ -114,7 +114,7 @@ def frames(flight):
 
 def _only(flight):
     """AERIAL_MORE_ONLY=26/13,27/14 이면 io · fit 이 그 사진만 다룬다(fit 은 그 비행의 다른 맞춘 사진을 고정해 이음점에 씀:
-    앞서 그 사진들로 잰 값이 움직이지 않게)"""
+    앞서 그 사진들로 측정한 값이 움직이지 않게)"""
     v = os.environ.get('AERIAL_MORE_ONLY')
     return [fr for fr in frames(flight) if not v or fr in v.split(',')]
 

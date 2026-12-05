@@ -10,7 +10,7 @@
 「볼 것」
 - 「사진 A」를 링크 없이 적음(GitHub 에서 읽는 사람은 어느 사진인지 모름)
 - 통합자에게 한 말이 남음(「닫아도 됨」, 「권함」, 에이전트 이름처럼 보이는 것)
-- 숫자가 많은 표(잰 값은 고증 파일에 두고 링크로)
+- 숫자가 많은 표(측정한 값은 고증 파일에 두고 링크로)
 """
 import re
 import subprocess
@@ -54,7 +54,7 @@ def check(path, ref):
             note.append('통합자에게 한 말로 보임: 「%s」' % w)
     rows = [l for l in t.split('\n') if l.startswith('|') and len(re.findall(r'\d+\.\d+', l)) >= 3]
     if len(rows) >= 3:
-        note.append('숫자가 많은 표 %d줄(잰 값은 고증 파일에 두고 링크로)' % len(rows))
+        note.append('숫자가 많은 표 %d줄(측정한 값은 고증 파일에 두고 링크로)' % len(rows))
     print('%s  %s' % (path, 'OK' if not bad else '틀림 %d' % len(bad)))
     for b in bad:
         print('    틀림:', b)
