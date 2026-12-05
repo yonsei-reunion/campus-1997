@@ -4,11 +4,18 @@
 // of the eyes where the walker looks (the walker's own eyes). The poses are the clips the rigs have (standing,
 // arms folded) and arms laid by two-bone IK over them (armpose.js ArmPose): a V sign, a wave, both arms up. The
 // selfie's own right hand holds the camera out (the hand just behind it, out of the frame).
+// Nobody poses quite as the next one does (Poser.v: four numbers from the person's id): which hand makes the V and
+// how high, how wide and how high the arms go up - four pairs of arms straight up, all alike, were a drill, not a
+// photo of friends. 「제각각」 gives each their own pose (MIX, by their place in the row), and the row itself is not
+// ruled: each stands a few centimetres before or behind it and a few degrees off the camera (LOOSE).
+// A raised hand goes up on the side where nobody stands (Poser.open: the ends of the row) - a wave over the next
+// one's head covered their face - and between two neighbours stays narrow, before the shoulder. The hand itself is
+// stood up on the wrist (the clip's wrist left it hanging from a raised forearm).
 // update() runs after the walker's mixer and before the frame is drawn.
 
 import * as THREE from 'three';
 import { HEROES, HERO, heroScale, play, speaks, faceClock } from './characters.js';
-import { ArmPose, Hands } from './armpose.js';
+import { ArmPose, Hands, aimAxis } from './armpose.js';
 
 export const MAX_FRIENDS = 4;
 export const POSES = [
@@ -17,13 +24,16 @@ export const POSES = [
   { id: 'wave', name: '손 흔들기' },
   { id: 'up', name: '만세' },
   { id: 'fold', name: '팔짱' },
+  { id: 'mix', name: '제각각' },
 ];
+const MIX = ['wave', 'v', 'up', 'fold'];    // 「제각각」: the friends' poses by their place (the walker: a V)
+const LOOSE = { depth: 0.07, yaw: 0.10 };  // m before / behind the row, radians off the camera, at most
 const GAP = 0.62;                  // m between two in a row, shoulder to shoulder
 const AHEAD = 3.4;                 // m: the row before the walker's eyes
 const BLEND = 0.35;                // s: a pose coming in
 const NATURAL = ['idle', 'idle-shift', 'idle', 'idle-fold'];     // the friends' own way of standing, by their place
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
-const _T = new THREE.Vector3(), _H = new THREE.Vector3();
+const _T = new THREE.Vector3(), _H = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 
 // one person's pose over their clip: the clip, then the arms and the fingers
 class Poser {
@@ -37,6 +47,12 @@ class Poser {
     this.sL = Math.sign(a.holder.worldToLocal(this.bones[0].up.getWorldPosition(_v)).x) || 1;
     this.pose = null; this.w = 0; this.t = 0;
     this.curled = [false, false];      // (fingers set by hand here: back to rest once when let go)
+    this.wrists = [null, null];        // (a wrist turned here: the clip's own turn, to give back)
+    this.open = 0;                     // the side nobody stands on (holder-local x: 1, -1), 0: somebody on both
+    // (four numbers 0..1 of this person's own, the same every time)
+    let h = 2166136261;
+    for (const c of String(a.id || '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    this.v = [0, 1, 2, 3].map((k) => { h = Math.imul(h ^ (h >>> 15), 2246822519 + k * 2); h ^= h >>> 13; return (h >>> 0) / 4294967296; });
   }
 
   set(pose) { if (pose !== this.pose) { this.pose = pose; this.w = 0; } }
@@ -48,11 +64,14 @@ class Poser {
     this.w = Math.min(1, this.w + dt / BLEND);
     const w = this.w * this.w * (3 - 2 * this.w);
     const arms = p === 'v' || p === 'wave' || p === 'up';
-    if (!this.arm.ok || (!arms && !hold)) { this.curl(0, 0, 0); this.curl(1, 0, 0); return; }
+    if (!this.arm.ok || (!arms && !hold)) { for (let i = 0; i < 2; i++) { this.curl(i, 0, 0); this.wrist(i, false); } return; }
     hd.updateMatrixWorld(true);
     const hq = hd.getWorldQuaternion(_q);
-    // the hand that poses: the right one, or the left while the right holds the camera
-    const free = hold ? 0 : 1;
+    // the hand that poses: the right one (the left for one in three), or the left while the right holds the camera;
+    // one in four makes the V with both
+    const [r0, r1, r2, r3] = this.v;
+    const out = this.open ? (this.open === this.sL ? 0 : 1) : -1;       // (the arm on the open side)
+    const free = hold ? 0 : out >= 0 ? out : r0 < 0.34 ? 0 : 1, both = !hold && r3 > 0.75;
     for (let i = 0; i < 2; i++) {
       const sg = i === 0 ? this.sL : -this.sL;            // (holder-local x of this side)
       if (i === 1 && hold) {
@@ -63,17 +82,41 @@ class Poser {
       }
       const sh = hd.worldToLocal(this.bones[i].up.getWorldPosition(_v));
       let on = false;
-      if (p === 'up') { _T.set(sh.x + sg * 0.08, sh.y + 0.46, sh.z + 0.06); _H.set(sg, 0, -0.2); on = true; }
-      else if (i === free && p === 'v') { _T.set(sh.x + sg * 0.13, sh.y + 0.3, sh.z + 0.12); _H.set(sg, -0.8, -0.2); on = true; }      // (beside the face, not before it)
-      else if (i === free && p === 'wave') {
-        _T.set(sh.x + sg * (0.24 + 0.08 * Math.sin(this.t * 7)), sh.y + 0.34, sh.z + 0.08); _H.set(sg, -0.6, -0.2); on = true;
+      const wide = i === out;                             // (room to that side)
+      if (p === 'up') {
+        // (up and out, the elbows a little bent and out: one arm higher than the other)
+        const d = (i ? r1 : 1 - r1) * 0.05;
+        _T.set(sh.x + sg * ((wide ? 0.20 : 0.13) + 0.07 * r0), sh.y + 0.37 + 0.04 * r2 + d, sh.z + 0.05); _H.set(sg, -0.35, -0.3); on = true;
+      } else if ((i === free || both) && p === 'v') {
+        // (the wrist at the shoulder's height: the hand stands on it, the fingers beside the cheek, not before the face)
+        _T.set(sh.x + sg * (0.14 + 0.05 * r1), sh.y + 0.01 + 0.07 * (i ? r2 : 1 - r2), sh.z + 0.17); _H.set(sg, -0.8, -0.2); on = true;
+      } else if (i === free && p === 'wave') {
+        const sw = Math.sin(this.t * 7 + r1 * 6);
+        if (wide) _T.set(sh.x + sg * (0.25 + 0.07 * sw), sh.y + 0.15 + 0.06 * r2, sh.z + 0.12);
+        else _T.set(sh.x + sg * (0.08 + 0.05 * sw), sh.y + 0.12 + 0.05 * r2, sh.z + 0.24);
+        _H.set(sg, -0.6, -0.2); on = true;
       }
-      if (!on) { this.curl(i, 0, 0); continue; }
+      if (!on) { this.curl(i, 0, 0); this.wrist(i, false); continue; }
       hd.localToWorld(_T);
       this.arm.applyArm(i, _T, _H.normalize().applyQuaternion(hq), w);
+      this.wrist(i, true, p === 'up' ? 0.35 : 0.8, w);
       if (p === 'v') this.curl(i, 0, w);              // (index and middle up, the rest closed)
       else this.curl(i, 0, 0);
     }
+  }
+
+  // the hand of arm i stood up: its length along the forearm's way, `up` of the way on to straight up
+  wrist(i, on, up = 0, w = 1) {
+    const arm = this.arm.arms[i], b = arm.wrist;
+    if (!on) {
+      if (this.wrists[i]) { b.quaternion.copy(this.wrists[i]); this.wrists[i] = null; }
+      return;
+    }
+    if (!this.wrists[i]) this.wrists[i] = b.quaternion.clone();
+    else b.quaternion.copy(this.wrists[i]);              // (from the clip's turn each frame, not from ours of the last)
+    b.getWorldPosition(_w).sub(arm.low.getWorldPosition(_v)).normalize();
+    _w.lerp(_UP, up).normalize();
+    aimAxis(b, _UP, _w, w);
   }
 
   // the fingers of hand i: the index and middle `two` of the way shut, the ring, little finger and thumb `rest`
@@ -150,17 +193,19 @@ export class PhotoPeople {
 
   // the clips for the pose: natural (each their own), arms folded, or standing under the arms' IK
   restyle() {
+    const mix = this.pose === 'mix';
     this.ids.forEach((id, k) => {
       const { a, poser } = this.actors[id];
-      const clip = this.pose === 'fold' ? 'idle-fold' : this.pose === 'natural' ? NATURAL[(k + 1) % NATURAL.length] : 'idle';
+      const pose = mix ? MIX[k % MIX.length] : this.pose;
+      const clip = pose === 'fold' ? 'idle-fold' : pose === 'natural' ? NATURAL[(k + 1) % NATURAL.length] : 'idle';
       a.stand = clip;
       play(a, clip, { fade: 0.4 });
-      poser.set(this.pose);
+      poser.set(pose);
     });
     if (this.heroPoser) {
       const a = this.player.actor;
       a.stand = this.pose === 'fold' ? 'idle-fold' : 'idle';
-      this.heroPoser.set(this.pose);
+      this.heroPoser.set(mix ? 'v' : this.pose);
     }
   }
 
@@ -171,7 +216,7 @@ export class PhotoPeople {
       if (!this.heroPoser || this.heroPoser.a !== a) this.heroPoser = new Poser(a);
       this.restyle();
     } else if (this.heroPoser) {
-      this.heroPoser.curl(0, 0, 0); this.heroPoser.curl(1, 0, 0);
+      for (let i = 0; i < 2; i++) { this.heroPoser.curl(i, 0, 0); this.heroPoser.wrist(i, false); }
       this.heroPoser = null;
       a.stand = 'idle';
     }
@@ -204,15 +249,26 @@ export class PhotoPeople {
       back = mode === 'selfie' ? 0.32 : 0.08;
       ox -= ux * back; oz -= uz * back;
     }
+    // (places along the row, in gaps: the walker's own is 0 when in it)
+    const at = (k) => (mode === 'eye' ? k - (n - 1) / 2 : (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1));
+    const all = this.ids.map((_, k) => at(k));
+    if (mode !== 'eye') all.push(0);
+    const lo = Math.min(...all), hi = Math.max(...all);
+    // (the row runs toward the holder's own -x: facing the camera, their +x is the other way)
+    const openOf = (u) => (all.length < 2 ? 0 : u === hi ? -1 : u === lo ? 1 : 0);
+    if (this.heroPoser) this.heroPoser.open = mode === 'eye' ? 0 : openOf(0);
     this.ids.forEach((id, k) => {
       const { a, poser } = this.actors[id];
       // (the selfie: nearer together, leaning in to the one holding it)
       const gap = mode === 'selfie' ? 0.5 : GAP;
-      const s = mode === 'eye' ? (k - (n - 1) / 2) * gap : (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * gap;
-      const x = ox + rx * s, z = oz + rz * s;
+      const s = at(k) * gap;
+      poser.open = openOf(at(k));
+      // (a little before or behind the row, a little off the camera: each their own way)
+      const off = (poser.v[1] - 0.5) * 2 * LOOSE.depth;
+      const x = ox + rx * s - rz * off, z = oz + rz * s + rx * off;
       const h = this.groundAt(x, -z);
       a.holder.position.set(x, h, z);
-      a.holder.rotation.y = Math.atan2(cam.x - x, cam.z - z);
+      a.holder.rotation.y = Math.atan2(cam.x - x, cam.z - z) + (poser.v[2] - 0.5) * 2 * LOOSE.yaw;
       a.mixer.update(dt);
       poser.apply(dt);
     });

@@ -1,7 +1,8 @@
 // 주간 새 소식 영상의 장면들 (1분 안쪽). intro_page.js · intro_segments.js 뒤에 넣는다:
 //   node tools/trailer/intro.mjs <출력 폴더> --segments intro_segments.js,week_segments.js
 //   .venv/bin/python tools/trailer/intro_video.py <출력 폴더> trailer/week.mp4 --week
-// 장면 이름은 w_ 로 시작한다. 주마다 고쳐 쓰는 곳: WEEK(날짜), 장면마다의 자막, STILLS(새 소식의 전 · 후 그림).
+// 장면 이름은 w_ 로 시작한다. 주마다 고쳐 쓰는 곳: 장면마다의 자막, stills(새 소식의 전 · 후 그림). 제목 · 날짜와 첫 페이지는
+// week_home.mjs 가 따로 찍는다(w_home: 게임 페이지가 아닌 index.html).
 // 게임을 직접 찍는 장면(신촌역 안, 신촌 거리에서 오늘의 책 골목으로, 디카로 사진 찍기)과, 새 소식의 전 · 후
 // 그림(web/public/assets/news/)을 두 장의 카드로 보여 주는 장면(stills)이 섞인다. 카드 뒤에는 그곳 하늘의 게임을 흐리게 깐다.
 // 보이는 글에는 「연세로」를 쓰지 않는다(「신촌 거리」 · 「신촌 로터리」).
@@ -9,7 +10,6 @@
   const I = window.__iv, y = window.__y97, pl = y.player, cam = y.camera;
   const { seg, show, line, key, tag, hud, toWalk, toBird, birdCam, walkCam, ensure, step, settle, ground, P, G, V, sleep, smooth, lerp, clamp, FPS, DT, $ } = I;
   const tour = I.tour;
-  const WEEK = '2026년 11월 30일 ~ 12월 5일';
   const g = (x, yy, dh) => [x, yy, ground(x, yy) + dh];
 
   const css = document.createElement('style');
@@ -32,30 +32,6 @@
     font: 700 48px/1.3 "Noto Sans KR", sans-serif; text-shadow: none; }
   `;
   document.head.appendChild(css);
-
-  // ---------------------------------------------------------------- 제목: 신촌 로터리 위 하늘에서 정문 쪽으로
-  seg.w_title = {
-    n: Math.round(3.4 * FPS),
-    async init() {
-      await y.townReady;
-      toBird();
-      hud('none');
-      await ensure(-95, -900);
-      this.at(0);
-      settle(90);
-    },
-    at(t) {
-      const u = t / (this.n / FPS);
-      birdCam(lerp(-116, -111, u), lerp(-1082, -1056, u), lerp(104, 99, u), lerp(-96, -95, u), lerp(-860, -840, u), 24, 46);
-    },
-    step(i, t) {
-      this.at(t);
-      step();
-      const sh = show('shade', 'shade', '', t, 0, 99, { slide: 0, fade: 0.01 });
-      sh.style.opacity = '0.45';
-      show('t', 'wtitle', `<b>신촌 캠퍼스 1997</b><span>새 소식</span><small>${WEEK}</small>`, t, 0.3, 99, { fade: 0.5 });
-    },
-  };
 
   // ---------------------------------------------------------------- 새 소식의 전 · 후 그림을 두 장의 카드로
   // items: [{ file, a: [x, y, w, h], b: [x, y, w, h](그림 안의 두 칸), t 초, chip, name, note, bg: [x, y](뒤에 까는 하늘의 중심),
@@ -152,17 +128,28 @@
     { file: '672_crazy_tree.jpg', size: [1200, 355], a: [0, 0, 597, 355], b: [603, 0, 597, 355], t: 3.7, chip: '쪽지 제보를 고친 곳',
       memo: '여기 쯤 미친 나무가<br>있었는데', color: '#f3c6d8', name: '한글탑 화단의 「미친나무」', note: '4월, 한 나무에 흰 · 연분홍 · 진분홍 겹꽃', bg: [-50, -96] },
   ], 0, 'spring');
-  seg.w_people = stills([
-    { file: '733_seoyeon_film.jpg', size: [1200, 930], a: [0, 0, 800, 462], b: [0, 468, 800, 462], t: 2.9, chip: '인물',
-      name: '서연을 영화 장면대로', note: '가르마 · 앞머리 · 머리띠 · 둥근 얼굴형', bg: [-60, 60] },
-    { file: '735_ear_close.jpg', size: [1600, 461], a: [1, 0, 398, 461], b: [401, 0, 398, 461], t: 2.6, chip: '인물',
-      name: '굴곡 없는 판 → 실제 귀의 모양', note: '귀가 보이는 열세 명', bg: [-60, 60] },
-  ]);
-  // 화면: 새 첫 페이지와 지도의 신촌 탭(전 · 후가 아닌 두 그림), 끝에 주소
-  seg.w_ui = stills([
-    { file: '651_first_page.jpg', size: [960, 975], a: [0, 0, 960, 720], file2: '736_map_sinchon.jpg', size2: [1210, 1379], b: [0, 0, 1210, 1379], t: 3.2, chip: '화면',
-      arrow: false, name: '바로 열리는 첫 페이지, 지도의 신촌 탭', note: '로딩 화면이 받는 양 34 → 27 MB', bg: [-80, -300] },
-  ], 3.0);
+  // 끝: 주소 (제목과 첫 페이지는 week_home.mjs 가 찍는 w_home)
+  seg.w_end = {
+    n: Math.round(3.2 * FPS),
+    async init() {
+      await y.townReady;
+      toBird();
+      hud('none');
+      await ensure(-80, -300);
+      this.at(0);
+      settle(60);
+    },
+    at(t) {
+      const a = -2.2 + t * 0.05;
+      birdCam(-80 + Math.cos(a) * 160, -300 + Math.sin(a) * 160, ground(-80, -300) + 110, -80, -300, ground(-80, -300), 50);
+    },
+    step(i, t) {
+      this.at(t);
+      step();
+      show('blur', 'blur', '', t, 0, 1e9, { slide: 0, fade: 0.01 });
+      show('end', 'title end', '<b>신촌 캠퍼스 1997</b><span>1997년과 다른 곳은 그 자리에 쪽지로 알려 주세요</span><small>yonsei-1997.benelog.net</small>', t, 0.2, 1e9, { fade: 0.5 });
+    },
+  };
 
   // ---------------------------------------------------------------- 2호선 신촌역: 금강제화 앞 출입구로 내려가 표를 사고 승강장까지
   // 서연(p11)으로 다섯 컷: 거리의 출입구(「신촌역 안으로 들어가시겠습니까?」) → 계단 → 자동발매기 → 개찰구 → 승강장의 전동차.
@@ -224,7 +211,7 @@
           this.w = (uu, v) => [f.x + uu * f.c - v * f.s, f.y + uu * f.s + v * f.c];
           this.sh = (uu) => f.z + s.stairH(E, uu);
           pl.setFpv(false);
-          pl.teleport(...this.w(E.Lh + 0.25, 0), s.yawAlong(-1));
+          pl.teleport(...this.w(E.Lh - 0.5, 0), s.yawAlong(-1));
           this.put(pl.pos.x, -pl.pos.z, pl.pos.y, pl.heading - Math.PI);
           key('KeyW', true);
           go('stairs');
@@ -278,10 +265,11 @@
       cap('c4', 'platform', 'none', '<b>승강장으로</b><span>이대 · 시청 방면 전동차가 들어옵니다</span>');
       return { done: st.ph === 'platform' && u > 4.3, note: st.ph, mark: u < DT ? st.ph : undefined };
     },
-    // 계단: 첫 계단참에서 내려오는 사람을 올려다봄(뒤로 거리의 빛)
+    // 계단: 내려가는 사람을 뒤 위에서 따라감(앞으로 계단참과 대합실 쪽). 밑에서 올려다보면 치마 안쪽의 어두운 면이 넓게 보인다
     stairCam() {
-      const p = pl.pos;
-      walkCam(P(...this.w(-2.1, 0.55), this.sh(-2.1) + 1.45), new V(p.x, p.y + 1.2, p.z), 50);
+      const p = pl.pos, f = this.s.E.f;
+      const u = (p.x - f.x) * f.c + (-p.z - f.y) * f.s;
+      walkCam(P(...this.w(Math.min(u + 2.3, this.s.E.Lh + 1.1), 0.5), p.y + 2.2), P(...this.w(u - 1.7, 0), p.y + 0.45), 56);
     },
     // 승강장: 서연의 어깨 너머로, 서쪽에서 들어오는 전동차
     pfCam(u) {
@@ -328,7 +316,7 @@
       const T = this.T;
       show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
       show('chip', 'chip', '신촌 거리', t, 0, 999, { slide: 0 });
-      show('c1', 'cap', '<b>가게 줄 49채를 집마다 제 앞면으로</b><span>2008 · 2009년 로드뷰와 1995 ~ 96년 사진의 벽 · 창, 1997년 항공사진의 지붕 높이</span>', t, 0.3, T(3.6));
+      show('c1', 'cap', '<b>신촌 거리 가게 49곳을 옛 사진대로 복원</b><span>1995 ~ 96년 사진 · 2008년 로드뷰의 벽과 창, 1997년 항공사진의 지붕 높이</span>', t, 0.3, T(3.6));
       show('c2', 'cap', '<b>오늘의 책</b><span>1996년 12월에 옮겨 간 <i>굴다리 옆 골목</i>의 자리로</span><small>1997년 3월 뉴스 화면의 간판과 유리 안의 「MEMO」 판</small>', t, T(5.4), 999);
     },
   };
@@ -358,7 +346,7 @@
       once('f1', 0.5, () => dc.addFriend());
       once('f2', 0.95, () => dc.addFriend());
       once('f3', 1.4, () => dc.addFriend());
-      once('pose', 2.1, () => { for (let k = 0; k < 6 && dc.people.pose !== 'up'; k++) dc.people.nextPose(); dc.sync(); });
+      once('pose', 2.1, () => { dc.people.setPose('mix'); dc.sync(); });      // (「제각각」: 브이 · 손 흔들기 · 만세 · 팔짱)
       once('shoot', 2.9, () => dc.shoot());
       once('review', 5.0, () => dc.review(dc.photos.length - 1));
       step();

@@ -1877,7 +1877,12 @@ def print_map(ob, rules):
 # `back` is all but nothing: seated, what the hem stands off the back of the thighs hangs under them, before the bench
 # and into it.  And the hem is closed by a dark face just inside it (`inside`: its colour), looking down: from the
 # front of somebody sitting one saw up the skirt to the inside of its back and the bench through it; now a shadow.
-SKIRTS = {'denim': dict(hem=0.075, front=0.016, back=0.026, flare=0.008, top=0.60, back_turn=1.58, inside='#0e1118')}
+# With the hem shut, the thighs inside the skirt are never seen, and are taken out from `under` over the hem up (what
+# is all but a thigh's: the hips stay).  At a brisk walk the thigh that swings forward came through the cloth before
+# its outer side, where the cloth is shared with the bone that stays back with the other leg (skirt_tube `turn`) and
+# lags the thigh by more than the 1.6 cm of ease: a patch of skin in the denim, seen from before and below (walking
+# down a stair toward the view).
+SKIRTS = {'denim': dict(hem=0.075, front=0.016, back=0.026, flare=0.008, top=0.60, back_turn=1.58, inside='#0e1118', under=0.03)}
 
 
 def cut_skirt(ob, arm, C):
@@ -2034,6 +2039,16 @@ def cut_skirt(ob, arm, C):
             if uvl is not None:                          # (nothing of it on a face's cell of the atlas)
                 for lp in f.loops:
                     lp[uvl].uv = BLANK_UV
+        if C.get('under'):
+            gi = {ob.vertex_groups[n].index for n in ('UpperLeg.L', 'UpperLeg.R') if n in ob.vertex_groups}
+            thighs = lambda v: sum(w for g, w in v[dl].items() if g in gi) > 0.5
+            # (the legs are a few long faces from the knee up: cut level there first)
+            legs = [f for f in bm.faces if f.material_index not in (k, k_in) and all(thighs(v) for v in f.verts)]
+            geom = list({e for f in legs for e in f.edges}) + list({v for f in legs for v in f.verts}) + legs
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, hem + C['under'])), plane_no=up)
+            gone = [f for f in bm.faces if f.material_index not in (k, k_in)
+                    and all(world(v).z > hem + C['under'] - 1e-4 and thighs(v) for v in f.verts)]
+            bmesh.ops.delete(bm, geom=gone, context='FACES')
     bm.to_mesh(me)
     bm.free()
     me.update()
