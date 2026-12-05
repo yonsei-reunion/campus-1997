@@ -166,10 +166,11 @@ class Builder {
     if (side > 0) this.quad(m, [u1, v0, h0], [u0, v0, h0], [u0, v0, h1], [u1, v0, h1], s, s);
     else this.quad(m, [u0, v0, h0], [u1, v0, h0], [u1, v0, h1], [u0, v0, h1], s, s);
   }
-  // a wall strip along u at v from ua (heights a0 - a1) to ub (b0 - b1), ua < ub: its face towards side (+1: +v)
+  // a wall strip along u at v from ua (heights a0 - a1) to ub (b0 - b1), ua < ub: its face towards side (+1: +v); its
+  // picture laid by (u, h), so that the strips of a sloping wall carry one even grid of tiles
   strip(m, ua, ub, v, a0, a1, b0, b1, side, s = 1) {
-    if (side > 0) this.quad(m, [ub, v, b0], [ua, v, a0], [ua, v, a1], [ub, v, b1], s, s);
-    else this.quad(m, [ua, v, a0], [ub, v, b0], [ub, v, b1], [ua, v, a1], s, s);
+    if (side > 0) this.quad(m, [ub, v, b0], [ua, v, a0], [ua, v, a1], [ub, v, b1], s, s, null, [-ub / s, b0 / s, -ua / s, a0 / s, -ua / s, a1 / s, -ub / s, b1 / s]);
+    else this.quad(m, [ua, v, a0], [ub, v, b0], [ub, v, b1], [ua, v, a1], s, s, null, [ua / s, a0 / s, ub / s, b0 / s, ub / s, b1 / s, ua / s, a1 / s]);
   }
   wallU(m, v0, v1, u0, h0, h1, side, s = 1) {
     if (side > 0) this.quad(m, [u0, v0, h0], [u0, v1, h0], [u0, v1, h1], [u0, v0, h1], s, s);
@@ -759,11 +760,31 @@ export class Subway {
     };
     const ceilAt = (uu) => (uu >= -OPEN ? 0 : -0.3 + (pc + 0.3) * Math.min(1, (-OPEN - uu) / (-OPEN - pb)));
     const wallTop = (uu) => (uu >= -OPEN ? 0 : ceilAt(uu));
+    // the side towards the track (-SW): where the flight is low over the platform a parapet PAR over the nosings
+    // (green tiles on the flight's side, a coping, the platform's tiles on its outer face, PT thick), open above it to
+    // the platform's ceiling, and from there the hole's side up to the flight's ceiling; higher up a full wall
+    const PAR = 1.0, PT = 0.15;
+    const pTop = (q) => Math.min(H2(q) + PAR, pc);
     for (const sg of [-1, 1]) {
-      for (let uu = 0; uu > pb + 0.01; uu -= 0.6) {
-        const u1 = Math.max(pb, uu - 0.6), fa = H2(u1), fb = H2(uu);
-        b.strip('wall', u1, uu, sg * SW, fa - 0.3, wallTop(u1), fb - 0.3, wallTop(uu), -sg, 0.6);
-        b.strip('wallLow', u1, uu, sg * (SW - 0.01), fa - 0.3, fa + 1.0, fb - 0.3, fb + 1.0, -sg, 0.6);
+      const step = sg > 0 ? 0.6 : 0.3;
+      for (let uu = 0; uu > pb + 0.01; uu -= step) {
+        const u1 = Math.max(pb, uu - step), fa = H2(u1), fb = H2(uu);
+        const low2 = sg < 0 && H2((u1 + uu) / 2) + PAR < pc;          // (the parapet here)
+        if (!low2) {
+          b.strip('wall', u1, uu, sg * SW, fa - 0.3, wallTop(u1), fb - 0.3, wallTop(uu), -sg, 0.6);
+          b.strip('wallLow', u1, uu, sg * (SW - 0.01), fa - 0.3, fa + 1.0, fb - 0.3, fb + 1.0, -sg, 0.6);
+        } else {
+          b.strip('wallLow', u1, uu, -SW, fa - 0.3, fa + PAR, fb - 0.3, fb + PAR, 1, 0.6);
+          b.quad('coping', [u1, -SW - PT - 0.03, fa + PAR + 0.05], [uu, -SW - PT - 0.03, fb + PAR + 0.05], [uu, -SW + 0.03, fb + PAR + 0.05], [u1, -SW + 0.03, fa + PAR + 0.05]);
+          b.strip('coping', u1, uu, -SW - PT - 0.03, fa + PAR - 0.02, fa + PAR + 0.05, fb + PAR - 0.02, fb + PAR + 0.05, -1, 1);
+          b.strip('coping', u1, uu, -SW + 0.03, fa + PAR - 0.02, fa + PAR + 0.05, fb + PAR - 0.02, fb + PAR + 0.05, 1, 1);
+          b.strip('wall', u1, uu, -SW, pc, wallTop(u1), pc, wallTop(uu), 1, 0.6);
+          b.strip('wall', u1, uu, -SW, pc, wallTop(u1), pc, wallTop(uu), -1, 0.6);
+        }
+        if (sg < 0) {                                  // (the outer face, down to the platform)
+          b.strip('wall', u1, uu, -SW - PT, low, pTop(u1), low, pTop(uu), -1, 0.6);
+          b.strip('wallLow', u1, uu, -SW - PT - 0.01, low, Math.min(low + 1.2, pTop(u1)), low, Math.min(low + 1.2, pTop(uu)), -1, 0.6);
+        }
       }
       b.quad('metal', [0, sg * (SW - 0.06), 0.9], [pb, sg * (SW - 0.06), low + 0.9], [pb, sg * (SW - 0.06), low + 0.95], [0, sg * (SW - 0.06), 0.95]);
       b.quad('metal', [pb, sg * (SW - 0.06), low + 0.9], [0, sg * (SW - 0.06), 0.9], [0, sg * (SW - 0.06), 0.95], [pb, sg * (SW - 0.06), low + 0.95]);
@@ -771,7 +792,7 @@ export class Subway {
       b.box('metal', -OPEN, 0, sg * SW - 0.03, sg * SW + 0.03, 0.95, 1.0);
       b.box('glass', -OPEN, 0, sg * SW - 0.01, sg * SW + 0.01, 0.1, 0.95, 'yY');
       this.wall(-OPEN, sg * SW, 0, sg * SW, 0.05);
-      this.wall(pb, sg * SW, 0, sg * SW, 0.1, this.colPf);
+      this.wall(pb, sg * (SW + (sg < 0 ? PT / 2 : 0)), 0, sg * (SW + (sg < 0 ? PT / 2 : 0)), 0.1 + (sg < 0 ? PT / 2 : 0), this.colPf);
     }
     b.box('metal', -OPEN - 0.03, -OPEN + 0.03, -SW, SW, 0.95, 1.0);
     b.box('glass', -OPEN - 0.01, -OPEN + 0.01, -SW, SW, 0.1, 0.95, 'xX');
@@ -779,13 +800,10 @@ export class Subway {
     b.slope('ceil', -OPEN, -0.3, pb, pc, -SW, SW, 0.6);
     b.wallU('concrete', -SW, SW, -OPEN, -0.3, 0, -1, 1);           // (the hole's far edge, the floor's thickness)
     this.lampsAlong(-OPEN - 1, pb, 0, (uu) => ceilAt(uu) - 0.02);
-    // on the platform: the box round the flight (its outer side and its top end), walls to the walker there
-    const out = s.side === 'N' ? -1 : 1;                // (v of the side towards the track: south for N)
-    b.wallV('wall', pb, 0, -SW, low, pc, -1, 0.6);
-    b.wallV('wallLow', pb, 0, -SW - 0.01, low, low + 1.2, -1, 0.6);
-    b.wallU('wall', -SW, SW, 0, low, pc, 1, 0.6);
-    this.wall(0, -SW, 0, SW, 0.1, this.colPf);
-    void out;
+    // on the platform: the flight's top end closed down to the floor (its side: the parapet above), the walker's wall
+    b.wallU('wallLow', -SW - PT, -SW, pb, low, pTop(pb), -1, 0.6);   // (the parapet's end at the foot)
+    b.wallU('wall', -SW - PT, SW, 0, low, pc, 1, 0.6);
+    this.wall(0, -SW - PT, 0, SW, 0.1, this.colPf);
     this.at(this.world);
     s.foot = this.cxy(pb, 0, f);
     s.box = [Math.min(s.x, s.foot[0]), Math.max(s.x, s.foot[0]), s.y - SW, s.y + SW];

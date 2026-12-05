@@ -1285,6 +1285,14 @@ async function main() {
     return best;
   };
   let subway = null, subwayBusy = false, subwaySaved = null;
+  // walking into a stairwell's open end asks as the key does: once per approach (a no holds till the walker has left it)
+  let subwayDeclined = null;
+  const walksIn = (m) => {
+    const [ex, ey, ang, L, W] = m.e, c = Math.cos(ang), s = Math.sin(ang);
+    const dx = player.x - ex, dy = player.y - ey, u = dx * c + dy * s, v = -dx * s + dy * c;
+    const fx = Math.sin(player.heading), fy = -Math.cos(player.heading);          // (where the walker goes, campus)
+    return player.enabled && player.speed > 0.2 && Math.abs(v) < W / 2 + 0.2 && u > L / 2 - 0.4 && u < L / 2 + 1.6 && fx * -c + fy * -s > 0.6;
+  };
   const fadeTo = (on, wait = false) => new Promise((r) => {
     const f = $('#fade');
     f.classList.toggle('wait', wait);
@@ -1302,7 +1310,7 @@ async function main() {
     const done = (yes) => {
       $('#subway-ask').hidden = true;
       $('#subway-yes').onclick = $('#subway-no').onclick = null;
-      if (yes) enterSubway(m); else player.enabled = true;
+      if (yes) enterSubway(m); else { player.enabled = true; subwayDeclined = m; }
     };
     $('#subway-yes').onclick = (e) => { e.stopPropagation(); done(true); };
     $('#subway-no').onclick = (e) => { e.stopPropagation(); done(false); };
@@ -1341,7 +1349,6 @@ async function main() {
     if (post.eye) post.eye.reset = true;
     const top = s.topSpot();
     player.teleport(top.x, top.y, s.yawAlong(-1));
-    player.setFpv(true);                    // (the way down seen from the eyes; V gives the view behind again)
     for (const id of ['#minimap', '#blabels']) $(id).style.visibility = 'hidden';
     ui.setPlace('신촌역 (2호선)');
     ui.setPrompt(null);
@@ -1352,10 +1359,10 @@ async function main() {
     s.active = true;
     await new Promise((r) => requestAnimationFrame(r));
     await fadeTo(false);
-    // down the flights by itself, slowly as on stairs; then the keys again
-    s.goals = [s.goalAt(s.spots.landing, 0), s.goalAt(s.spots.foot, 0)];
-    player.goal = s.goals.shift();
-    player.cam.lift = 0.32;                 // (eyes on the steps going down)
+    // the keys at once, in the view the walker had (down the flights at a walk or a run, from behind or the eyes)
+    s.goals = [];
+    player.cam.lift = 0.15;                 // (a little down: the steps ahead)
+    player.enabled = started && !paused;
     subwayBusy = false;
   };
   const leaveSubway = async (now = false, no = null) => {
@@ -1970,7 +1977,7 @@ async function main() {
         player.update(dt);
         if (player.goal?.there) {
           player.goal = subway.goals.shift() ?? null;
-          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; player.setFpv(subwaySaved.fpv); }
+          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; }
         }
         subway.update(dt, player);
         if (subway && tAcc - lastPlace > 0.25) { lastPlace = tAcc; ui.setPrompt(subway.prompt(player, MOBILE)); }
@@ -2056,6 +2063,8 @@ async function main() {
         const bp = game && !shootout?.on ? null : busy ? ball.prompt() : ball?.prompt() || birthday?.prompt();
         const m = !game && !busy && !memos.open && memos.nearest(player.x, player.y, player.pos.y);
         const en = !game && !busy && !m && !subwayBusy && entranceNear();
+        if (!en) subwayDeclined = null;
+        else if (en !== subwayDeclined && !bird.active && walksIn(en)) askSubway(en);
         ui.setPrompt(bp ? bp : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : en ? `신촌역 · ${MOBILE ? '눌러서 ' : ''}들어가기`
           : l && !busy && !ui.memoryOpen ? `${l.name} · ${MOBILE ? '눌러서 ' : ''}추억 보기` : null);
       }
