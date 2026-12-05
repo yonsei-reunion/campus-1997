@@ -128,10 +128,50 @@ def ground(mb, F, g, wall, sp):
         Y.box(mb, F, s_ - 0.03, s_ + 0.03, z1 - 0.26, z1 - 0.2, 0.0, 0.12, 'metal_dark', skip=('back',))
 
 
+def _opening(mb, F, s0, s1, z0, z1, kind, wall, sp):
+    """one opening of an old house's front over [s0, s1] x [z0, z1]:
+      'win'   a small wooden window set 8 cm into the wall: two lights in a pale painted frame, a band of plaster
+              standing 2 cm out round it, a thin sill
+      'door'  a plank door in a painted frame
+      'way'   a dark way in (a door standing open into an unlit room)"""
+    d = 0.08 if kind != 'way' else 0.5
+    inner = sp.get('dark', 'paint_black') if kind == 'way' else wall
+    mb.quad(F.P(s0, z0, 0), F.P(s0, z0, -d), F.P(s0, z1, -d), F.P(s0, z1, 0), inner)
+    mb.quad(F.P(s1, z0, -d), F.P(s1, z0, 0), F.P(s1, z1, 0), F.P(s1, z1, -d), inner)
+    mb.quad(F.P(s0, z1, -d), F.P(s1, z1, -d), F.P(s1, z1, 0), F.P(s0, z1, 0), inner)
+    if z0 > 0.01:
+        mb.quad(F.P(s0, z0, 0), F.P(s1, z0, 0), F.P(s1, z0, -d), F.P(s0, z0, -d), inner)
+    fr = sp.get('frame', 'frame_white')
+    if kind == 'win':
+        fw = 0.05
+        Y.rect(mb, F, s0, s1, z0, z1, sp.get('glass', 'glass'), -d)
+        for a_, b_ in ((s0, s0 + fw), (s1 - fw, s1), ((s0 + s1) / 2 - fw / 2, (s0 + s1) / 2 + fw / 2)):
+            Y.rect(mb, F, a_, b_, z0, z1, fr, -d + 0.02)
+        for a_, b_ in ((z0, z0 + fw), (z1 - fw, z1)):
+            Y.rect(mb, F, s0, s1, a_, b_, fr, -d + 0.02)
+        bw, bo = 0.09, 0.02                                    # (the plaster band round it)
+        for a_, b_, c_, e_ in ((s0 - bw, s0, z0 - bw, z1 + bw), (s1, s1 + bw, z0 - bw, z1 + bw), (s0, s1, z1, z1 + bw),
+                               (s0, s1, z0 - bw, z0)):
+            Y.box(mb, F, a_, b_, c_, e_, 0.0, bo, wall)
+    elif kind == 'door':
+        fw = 0.07
+        Y.rect(mb, F, s0 + fw, s1 - fw, z0, z1 - fw, sp.get('door', 'paint_blue'), -d)
+        Y.rect(mb, F, s0, s0 + fw, z0, z1, fr, -d + 0.02)
+        Y.rect(mb, F, s1 - fw, s1, z0, z1, fr, -d + 0.02)
+        Y.rect(mb, F, s0, s1, z1 - fw, z1, fr, -d + 0.02)
+    else:
+        Y.rect(mb, F, s0, s1, z0, z1, inner, -d)
+
+
 def cottage(mb, b, sp):
     """an old low house against the bank's foot: plastered walls, a low roof of dark cement tiles with its ridge along
     the alley, a door and small windows to the alley (the roadview of 2010 has the row still: one storey, white walls
-    gone grey, a blue steel door, low eaves with a gutter)"""
+    gone grey, a blue steel door, low eaves with a gutter).
+    sp['front'], if given, is the front as read off a photo: [(from, to, kind, sill, head)] along it from its left end
+    as seen from the alley (_opening's kinds); without it a door and a window or two by the house's own draw.
+    sp['lean']: one slope from the front's eave up to the back wall (`rise` over the whole depth), no ridge;
+    sp['deep'] (at the front's left end, at its right end): how far in the back wall is at each end, if not the box's.
+    sp['gutter'] False: no gutter along the eave"""
     cx, cy, L, W, ang, base, lv = b[:7]
     c, s = math.cos(ang), math.sin(ang)
     Pb = lambda u, v: (cx + u * c - v * s, cy + u * s + v * c)
@@ -139,53 +179,89 @@ def cottage(mb, b, sp):
     zw = base + 0.3                                           # (the alley before the front: as blender/yrofront.py house())
     foot = min(-0.9, min(land(*p) for p in q) - 0.6 - zw)
     eave, rise = sp.get('eave', 2.5), sp.get('rise', 1.0)
+    lean = bool(sp.get('lean'))
     wall = sp['wall']
     rnd = random.Random(int(round(cx * 100)) * 100003 + int(round(cy * 100)) * 7)
     F = Y.Face(q[3], q[0], zw)
     sp = dict(sp, glass=sp.get('glass', 'glass'), frame=sp.get('frame', 'frame_dark'))
-    # the front: a door and a window or two, by the house's own draw
     Y.rect(mb, F, 0.0, F.L, foot, 0.0, 'concrete')
-    n = max(2, round(F.L / 3.0))
-    door = rnd.randrange(n)
-    wins = []
-    for k in range(n):
-        a_ = F.L * (k + 0.5) / n
-        if k == door:
-            dw = 0.9
-            Y.rect(mb, F, a_ - dw / 2, a_ + dw / 2, 0.0, 1.95, sp.get('door', 'paint_blue'), -0.08)
-            mb.quad(F.P(a_ - dw / 2, 0, 0), F.P(a_ - dw / 2, 0, -0.08), F.P(a_ - dw / 2, 1.95, -0.08), F.P(a_ - dw / 2, 1.95, 0), wall)
-            mb.quad(F.P(a_ + dw / 2, 0, -0.08), F.P(a_ + dw / 2, 0, 0), F.P(a_ + dw / 2, 1.95, 0), F.P(a_ + dw / 2, 1.95, -0.08), wall)
-            mb.quad(F.P(a_ - dw / 2, 1.95, -0.08), F.P(a_ + dw / 2, 1.95, -0.08), F.P(a_ + dw / 2, 1.95, 0), F.P(a_ - dw / 2, 1.95, 0), wall)
-            wins.append((a_ - dw / 2, a_ + dw / 2, None, 0))
-        elif rnd.random() < 0.8:
-            ww = rnd.choice([0.9, 1.2, 1.4])
-            wins.append((a_ - ww / 2, a_ + ww / 2, 'sash', 2))
-    s_ = 0.0
-    for w0, w1, kind, lights in sorted(wins):
-        Y.rect(mb, F, s_, w0, 0.0, eave, wall)
-        if kind is None:
-            Y.rect(mb, F, w0, w1, 1.95, eave, wall)
-        else:
-            Y.rect(mb, F, w0, w1, 0.0, 1.05, wall)
-            Y.rect(mb, F, w0, w1, 2.0, eave, wall)
-            Y.window(mb, F, w0, w1, 1.05, 2.0, sp, lights=lights, d=0.1)
-        s_ = w1
-    Y.rect(mb, F, s_, F.L, 0.0, eave, wall)
+    if sp.get('front') is not None:
+        s_ = 0.0
+        for s0, s1, kind, z0, z1 in sorted(sp['front']):
+            Y.rect(mb, F, s_, s0, 0.0, eave, wall)
+            Y.rect(mb, F, s0, s1, 0.0, z0, wall)
+            Y.rect(mb, F, s0, s1, z1, eave, wall)
+            _opening(mb, F, s0, s1, z0, z1, kind, wall, sp)
+            if kind == 'door' and z0 > 0.05:                    # (its step up from the alley)
+                Y.box(mb, F, s0 - 0.12, s1 + 0.12, 0.0, z0, 0.0, 0.32, 'concrete')
+            s_ = s1
+        Y.rect(mb, F, s_, F.L, 0.0, eave, wall)
+    else:
+        # the front: a door and a window or two, by the house's own draw
+        n = max(2, round(F.L / 3.0))
+        door = rnd.randrange(n)
+        wins = []
+        for k in range(n):
+            a_ = F.L * (k + 0.5) / n
+            if k == door:
+                dw = 0.9
+                Y.rect(mb, F, a_ - dw / 2, a_ + dw / 2, 0.0, 1.95, sp.get('door', 'paint_blue'), -0.08)
+                mb.quad(F.P(a_ - dw / 2, 0, 0), F.P(a_ - dw / 2, 0, -0.08), F.P(a_ - dw / 2, 1.95, -0.08), F.P(a_ - dw / 2, 1.95, 0), wall)
+                mb.quad(F.P(a_ + dw / 2, 0, -0.08), F.P(a_ + dw / 2, 0, 0), F.P(a_ + dw / 2, 1.95, 0), F.P(a_ + dw / 2, 1.95, -0.08), wall)
+                mb.quad(F.P(a_ - dw / 2, 1.95, -0.08), F.P(a_ + dw / 2, 1.95, -0.08), F.P(a_ + dw / 2, 1.95, 0), F.P(a_ - dw / 2, 1.95, 0), wall)
+                wins.append((a_ - dw / 2, a_ + dw / 2, None, 0))
+            elif rnd.random() < 0.8:
+                ww = rnd.choice([0.9, 1.2, 1.4])
+                wins.append((a_ - ww / 2, a_ + ww / 2, 'sash', 2))
+        s_ = 0.0
+        for w0, w1, kind, lights in sorted(wins):
+            Y.rect(mb, F, s_, w0, 0.0, eave, wall)
+            if kind is None:
+                Y.rect(mb, F, w0, w1, 1.95, eave, wall)
+            else:
+                Y.rect(mb, F, w0, w1, 0.0, 1.05, wall)
+                Y.rect(mb, F, w0, w1, 2.0, eave, wall)
+                Y.window(mb, F, w0, w1, 1.05, 2.0, sp, lights=lights, d=0.1)
+            s_ = w1
+        Y.rect(mb, F, s_, F.L, 0.0, eave, wall)
+    o = sp.get('out', 0.35)
+    roof = sp.get('roof', 'roof_cement')
+    lo = 0.07                                                 # (the roof's underside: its boards, seen under the eaves)
+    if lean:
+        # the back wall as far in as sp['deep'] says at the front's left and right ends (the bank's wall is not
+        # parallel to the alley); the sides up to the slope; one plane from the front's eave up to the back wall
+        dl, dr = sp.get('deep', (L, L))
+        q[2], q[1] = Pb(-L / 2 + dl, W / 2), Pb(-L / 2 + dr, -W / 2)
+        k = rise / max(dl, dr)
+        top = {0: eave, 3: eave, 1: eave + k * dr, 2: eave + k * dl}
+        for i in (0, 1, 2):
+            G = Y.Face(q[i], q[i + 1], zw)
+            Y.rect(mb, G, 0.0, G.L, foot, eave, wall)
+            up = [G.P(0, eave), G.P(G.L, eave)] + [G.P(G.L, top[i + 1])] * (top[i + 1] > eave) + [G.P(0, top[i])] * (top[i] > eave)
+            mb.face(up, wall)
+        e0, e1 = Pb(-L / 2 - o, -W / 2 - o), Pb(-L / 2 - o, W / 2 + o)
+        b0, b1 = Pb(-L / 2 + dr + 0.05, -W / 2 - o), Pb(-L / 2 + dl + 0.05, W / 2 + o)
+        ze = zw + eave - o * k + lo
+        z0, z1 = zw + eave + k * (dr + 0.05) + lo, zw + eave + k * (dl + 0.05) + lo
+        mb.quad((e0[0], e0[1], ze), (b0[0], b0[1], z0), (b1[0], b1[1], z1), (e1[0], e1[1], ze), roof)
+        mb.quad((e1[0], e1[1], ze - lo), (b1[0], b1[1], z1 - lo), (b0[0], b0[1], z0 - lo), (e0[0], e0[1], ze - lo), 'wood_dark')
+        for pa, za, pb_, zb_ in ((e0, ze, e1, ze), (e1, ze, b1, z1), (b1, z1, b0, z0), (b0, z0, e0, ze)):
+            mb.quad((pa[0], pa[1], za - lo), (pb_[0], pb_[1], zb_ - lo), (pb_[0], pb_[1], zb_), (pa[0], pa[1], za), 'wood_dark')
+        if sp.get('gutter', True):
+            Y.box(mb, Y.Face(e1, e0, zw), 0.0, W + 2 * o, eave - o * k - 0.12, eave - o * k, 0.0, 0.1, 'metal_dark', skip=())
+        return
     for i in (0, 1, 2):                                       # the sides (gables) and the back
         G = Y.Face(q[i], q[i + 1], zw)
         Y.rect(mb, G, 0.0, G.L, foot, eave, wall)
         if i != 1:
             mb.face([G.P(0, eave), G.P(G.L, eave), G.P(G.L / 2, eave + rise)], wall)
     # the roof: two slopes from the ridge along the front, the eaves standing out
-    o = 0.35
-    roof = sp.get('roof', 'roof_cement')
     e0, e1 = Pb(-L / 2 - o, -W / 2 - o), Pb(-L / 2 - o, W / 2 + o)             # (the front's eave)
     b0, b1 = Pb(L / 2 + o, -W / 2 - o), Pb(L / 2 + o, W / 2 + o)
     r0, r1 = Pb(0.0, -W / 2 - o), Pb(0.0, W / 2 + o)
     ze, zr = zw + eave - o * rise / (L / 2), zw + eave + rise
     mb.quad((e0[0], e0[1], ze), (r0[0], r0[1], zr), (r1[0], r1[1], zr), (e1[0], e1[1], ze), roof)
     mb.quad((r0[0], r0[1], zr), (b0[0], b0[1], ze), (b1[0], b1[1], ze), (r1[0], r1[1], zr), roof)
-    lo = 0.07                                                 # (the roof's underside: its boards, seen under the eaves)
     mb.quad((e1[0], e1[1], ze - lo), (r1[0], r1[1], zr - lo), (r0[0], r0[1], zr - lo), (e0[0], e0[1], ze - lo), 'wood_dark')
     mb.quad((r1[0], r1[1], zr - lo), (b1[0], b1[1], ze - lo), (b0[0], b0[1], ze - lo), (r0[0], r0[1], zr - lo), 'wood_dark')
     for p0, p1 in ((e0, e1), (b1, b0)):                       # (the eaves' edges, the gables' verges)
@@ -194,7 +270,8 @@ def cottage(mb, b, sp):
         za, zb_ = (ze, zr) if pe in (e1, b0) else (zr, ze)
         mb.quad((pe[0], pe[1], za - lo), (pr[0], pr[1], zb_ - lo), (pr[0], pr[1], zb_), (pe[0], pe[1], za), 'wood_dark')
     # the gutter along the front's eave
-    Y.box(mb, Y.Face(e1, e0, zw), 0.0, W + 2 * o, eave - o * rise / (L / 2) - 0.12, eave - o * rise / (L / 2), 0.0, 0.1, 'metal_dark', skip=())
+    if sp.get('gutter', True):
+        Y.box(mb, Y.Face(e1, e0, zw), 0.0, W + 2 * o, eave - o * rise / (L / 2) - 0.12, eave - o * rise / (L / 2), 0.0, 0.1, 'metal_dark', skip=())
 
 
 def canopy(mb, b, cp):

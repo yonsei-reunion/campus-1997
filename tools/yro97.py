@@ -493,7 +493,16 @@ LANE13 = dict(
              spec=dict(_B13, top=12.1, win=('punch', 3, 1.5, 1.3),
                        segs=[(0.0, 4.0, 'wall'), (4.0, 6.2, 'gate'), (6.2, 10.2, 'wall')])),
         # ---- the north row, east to west (the front's west end first: they look south over the alley)
-        dict(name='N6', a=(-144.8, -520.2), b=(-134.5, -519.7), depth=3.4, lv=1, spec=dict(_C13, eave=3.0, rise=0.25, roof='roof_flat')),
+        # N6, across the alley from 오늘의 책 (reference/고증/4.10.12 「맞은편 집」): not a flat slab but one low slope leaning on
+        # the bank's curved retaining wall, darker than the neighbours' tiles in the scans of 1996 - 1999 (eave y -519.1,
+        # 25.0 m over the sea; the back 26.1 m, 5.4 m in at the west end and 3 m at the east); its front 1.2 m behind
+        # N5's.  The front as in the roadview of 2010-10-22 (1016149815 · 1016149816: whitewashed plaster, four small
+        # windows high under the eave, the door at the east end up a step; a print shop then, its use in 1997 not known)
+        dict(name='N6', a=(-144.5, -518.8), b=(-133.7, -518.8), depth=4.2, lv=1,
+             spec=dict(_C13, eave=2.9, rise=1.1, lean=True, deep=(5.4, 3.0), out=0.3, roof='roof_tile_dark', gutter=False,
+                       frame='frame_white',
+                       front=[(0.75, 1.9, 'win', 1.95, 2.6), (3.1, 4.05, 'win', 2.0, 2.55), (5.6, 6.6, 'win', 2.0, 2.55),
+                              (7.4, 8.3, 'win', 2.0, 2.55), (9.55, 10.45, 'door', 0.3, 2.3)])),
         dict(name='N5', a=(-153.3, -520.55), b=(-145.2, -520.4), depth=5.3, lv=1, spec=dict(_C13)),
         dict(name='N4', a=(-159.3, -520.7), b=(-153.7, -520.6), depth=5.2, lv=1, spec=dict(_C13, rise=0.9)),
         dict(name='N3', a=(-168.8, -521.3), b=(-159.7, -521.2), depth=5.5, lv=1, spec=dict(_C13, rise=1.1)),
@@ -512,7 +521,7 @@ LANE13 = dict(
     ],
     # from 연세로's west walk in to G's west end: the north row's eaves, the south row's fronts and 상아빌딩's yard
     open=[[(-104.0, -517.4), (-110.0, -517.9), (-115.0, -518.4), (-120.0, -518.3), (-125.0, -517.9), (-130.0, -518.1),
-           (-134.0, -519.3), (-145.0, -520.0), (-153.5, -520.3), (-159.5, -520.5), (-169.0, -521.1), (-172.0, -521.6),
+           (-133.4, -518.4), (-144.7, -518.5), (-144.9, -520.1), (-153.5, -520.3), (-159.5, -520.5), (-169.0, -521.1), (-172.0, -521.6),
            (-172.0, -527.2), (-168.2, -527.2), (-167.6, -526.2), (-161.5, -525.5), (-161.4, -525.1), (-154.5, -524.9),
            (-154.3, -527.6), (-144.0, -527.6), (-143.9, -523.8), (-134.0, -523.2), (-123.0, -522.5), (-121.0, -521.2),
            (-113.0, -521.4), (-104.0, -521.5)]],
