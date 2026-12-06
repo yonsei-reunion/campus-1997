@@ -312,9 +312,6 @@ export function makeNearTerrain(hf, campus, lib) {
   const { gdN, apN, gfD } = groundPacks();
   const uniforms = {
     uSplat: { value: loadTex('assets/textures/ground_splat.png', { srgb: false, repeat: false, mobileMax: 2048 , share: true }) },
-    // worn, dry lawn (the east lawn and the 화단섬 of the May 1997 photo): same rectangle, 1 m texels
-    // (its G and B: where the paving is of another kind, PAVE_GLSL below)
-    uDry: { value: loadTex('assets/textures/ground_dry.png', { srgb: false, repeat: false , share: true }) },
     uPaveAng: { value: new THREE.Vector2(...(campus.pave?.ang ?? [0, 0])) },
     uRect: { value: new THREE.Vector4(S.x0, S.y0, S.x1, S.y1) },
     // 신촌 로터리's own map past the campus's (tools/sinchon_rotary.py town_splat): R asphalt, G paving (B: the subway's
@@ -359,7 +356,7 @@ export function makeNearTerrain(hf, campus, lib) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; varying vec3 vWNrm;
-        uniform sampler2D uSplat, uDry, aD, pD, dD, gdN, apN, gfD, uTSplat;
+        uniform sampler2D uSplat, aD, pD, dD, gdN, apN, gfD, uTSplat;
         uniform vec4 uRect, uTRect, uNRect, uERect, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
         uniform vec2 uIsland; uniform vec3 uBed;
         uniform vec4 uPitA[${PITS}]; uniform vec2 uPitB[${PITS}]; uniform vec4 uPitBox;
@@ -419,7 +416,9 @@ export function makeNearTerrain(hf, campus, lib) {
         vec3 asph = mix(texture2D(aD, ua, 9.0).rgb, aTex, 0.55) * 0.85;
         vec3 pav = texture2D(pD, up).rgb * vec3(1.08, 0.94, 0.92);
         vec3 pavN = vec3(texture2D(apN, up).zw * 2.0 - 1.0, 1.0);
-        vec3 dryK = texture2D(uDry, suv).rgb * inside;      // R the dry lawn, G and B the paving's kind
+        // worn, dry lawn (the east lawn and the 화단섬 of the May 1997 photo): ground_dry.png in uLeaf's upper half (litter.js
+        // MASK_GLSL), same rectangle, 1 m texels; R the dry lawn, G and B where the paving is of another kind (PAVE_GLSL)
+        vec3 dryK = texture2D(uLeaf, dryUV(suv)).rgb * inside;
         vec2 kfw = fwidth(dryK.gb);
         vec2 pfw2 = fwidth(wp);
         float pfw = max(pfw2.x, pfw2.y);

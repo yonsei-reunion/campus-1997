@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { loadTex } from './materials.js';
 import { groundPacks } from './terrain.js';
-import { MAG_GLSL } from './litter.js';
+import { MAG_GLSL, MASK_GLSL } from './litter.js';
 import { MOBILE, mulberry, versioned, sharedBlob } from './util.js';
 
 const R = MOBILE ? 18 : 25;          // radius round the camera, m
@@ -160,7 +160,6 @@ export class Grass {
       // the terrain's own textures (loadTex hands back the same objects): the clump's colour is the ground's
       // (the lawn's brightness: the alpha of the packed forest floor, terrain.js groundPacks)
       gfD: { value: groundPacks().gfD }, dD: { value: loadTex(P + 'raked_dirt/diff.jpg') },
-      uDry: { value: loadTex('assets/textures/ground_dry.png', { srgb: false, repeat: false , share: true }) },
       uGrass: lib.uniforms.uGrass,
       uLeaf: lib.uniforms.uLeaf, uLeafRect: lib.uniforms.uLeafRect, uFall: lib.uniforms.uFall,
       uMag: lib.uniforms.uMag, uMagFall: lib.uniforms.uMagFall,
@@ -336,13 +335,14 @@ export class Grass {
         attribute vec2 aBlade;
         attribute vec2 aInst;
         uniform float uTime, uShadowOn;
-        uniform sampler2D uShadow, gfD, dD, uDry, uLeaf;
+        uniform sampler2D uShadow, gfD, dD, uLeaf;
         uniform vec2 uShadowSize;
         uniform mat4 uSunMatrix;
         uniform vec4 uRect, uLeafRect;
         uniform vec3 uGrass, uFall, uAmb, uSun;
         varying vec3 vGCol;
         ${MAG_GLSL}
+        ${MASK_GLSL}
         ${KEEP_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
@@ -362,7 +362,7 @@ export class Grass {
             vec3 g = uGrass * (0.45 + 1.6 * lum) * mix(0.82, 1.15, macro) * mix(0.92, 1.06, n2);
             g = mix(g, g * vec3(1.15, 1.05, 0.7), smoothstep(0.55, 0.75, macro) * 0.5);
             float onVerge = step(1.5, aInst.y), tone = aInst.y - 2.0 * onVerge;
-            float dry = textureLod(uDry, suv, 0.0).r * (1.0 - onVerge);
+            float dry = textureLod(uLeaf, dryUV(suv), 0.0).r * (1.0 - onVerge);
             float tall = 1.0;
             if (dry > 0.003) {
               dry = clamp(dry * 1.5 - 0.25 + (macro - 0.5) * 0.9 + (n2 - 0.5) * 0.3, 0.0, 1.0);
@@ -374,7 +374,7 @@ export class Grass {
             }
             // under the month's carpet of leaves the blades barely show (April's petals are only a strew: litter.js)
             vec2 luv = vec2((wp.x - uLeafRect.x) / (uLeafRect.z - uLeafRect.x), (uLeafRect.w - wp.y) / (uLeafRect.w - uLeafRect.y));
-            tall *= 1.0 - 0.7 * clamp(dot(textureLod(uLeaf, luv, 0.0).rgb, uFall * vec3(1.0, 0.1, 1.0)) * 1.3, 0.0, 1.0);
+            tall *= 1.0 - 0.7 * clamp(dot(textureLod(uLeaf, leafUV(luv), 0.0).rgb, uFall * vec3(1.0, 0.1, 1.0)) * 1.3, 0.0, 1.0);
             tall *= 1.0 - 0.75 * clamp(magMask(wp) * 1.4, 0.0, 1.0);        // (and under April's magnolia petals)
             // a gust from the west now and then: the tips bow east (a world offset, taken into the clump's frame)
             float ph = dot(wp, vec2(0.21, 0.13)) - uTime * 1.7;

@@ -33,8 +33,13 @@ function vergeEdit(uniforms) {
     Object.assign(sh.uniforms, uniforms);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D uVergeBare; uniform vec4 uVergeF, uVergeR;')
+      // (the ground maps, all zeroed below, not read at all: a sampler fewer each, under a phone's 13)
+      .replace('vec3 sp = texture2D(uSplat, suv).rgb;', 'vec3 sp = vec3(0.0);')
+      .replace('vec3 tsp = texture2D(uTSplat, tuv * uTAtlas.xy).rgb;', 'vec3 tsp = vec3(0.0);')
+      .replace('vec3 nsp = texture2D(uTSplat, vec2(uTAtlas.z + nuv.x * uTAtlas.w, nuv.y * uNAtlasH)).rgb;', 'vec3 nsp = vec3(0.0);')
+      .replace('vec3 esp = texture2D(uTSplat, vec2(uEAtlas.x + euv.x * uEAtlas.y, euv.y * uEAtlas.z)).rgb;', 'vec3 esp = vec3(0.0);')
       .replace('sp.g = pvS * (1.0 - raS);', 'sp.g = pvS * (1.0 - raS);\n        sp = vec3(0.0); pvS = 0.0;')
-      .replace('vec3 dryK = texture2D(uDry, suv).rgb * inside;', 'vec3 dryK = vec3(0.0);')
+      .replace('vec3 dryK = texture2D(uLeaf, dryUV(suv)).rgb * inside;', 'vec3 dryK = vec3(0.0);')
       .replace('float wg = max(0.0, 1.0 - wa - wpv - wd);', `float wg;
         {
           vec2 vd = wp - uVergeF.zw;

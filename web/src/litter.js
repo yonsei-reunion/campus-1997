@@ -51,10 +51,13 @@ export function litterMagnolias(uniforms, trees) {
 }
 
 // shared by every material that lays the layer (MaterialLibrary.uniforms); the rectangle is the splat's (terrain.js)
-export function litterUniforms(loadTex) {
+export function litterUniforms(loadTex, packTextures) {
   tiles = Object.fromEntries(Object.entries(TILE).map(([s, url]) => [s, loadTex(url)]));
+  const mask = (n) => loadTex(`assets/textures/${n}.png`, { srgb: false, repeat: false, share: true });
   return {
-    uLeaf: { value: loadTex('assets/textures/ground_leaves.png', { srgb: false, repeat: false , share: true }) },
+    // ground_leaves.png and ground_dry.png in one texture (MASK_GLSL)
+    uLeaf: { value: packTextures([mask('ground_leaves'), mask('ground_dry')],
+      'return uv.y < 0.5 ? tex0(vec2(uv.x, uv.y * 2.0)) : tex1(vec2(uv.x, uv.y * 2.0 - 1.0));', { rows: 2 }) },
     uLitter: { value: tiles.summer },
     uLeafRect: { value: new THREE.Vector4(0, 0, 1, 1) },
     uFall: { value: new THREE.Vector3() },
@@ -70,11 +73,22 @@ export function litterSeason(uniforms, season) {
   uniforms.uMagFall.value = MAG_SPRING[season];
 }
 
+// uLeaf holds two maps of the splat's rectangle at 1 m, the same size: ground_leaves.png in its lower half (v 0 .. 0.5)
+// and ground_dry.png in its upper (the worn lawn and the paving's kind: terrain.js, grass.js). One sampler for both,
+// as the near terrain's shaders read 14 textures with them apart and a phone's Chrome may give only 13 (Pixel 10 Pro
+// XL, Chrome 158: MAX_TEXTURE_IMAGE_UNITS 13, 2026-12-06). Both maps are empty for 140 texels and more inside every
+// edge, so neither bleeds into the other at the seam nor round the repeat (and outside the rectangle the clamp reads
+// an empty edge, as the maps' own clamp-to-edge did).
+export const MASK_GLSL = `
+  vec2 leafUV(vec2 uv) { uv = clamp(uv, 0.0, 1.0); return vec2(uv.x, uv.y * 0.5); }
+  vec2 dryUV(vec2 uv) { uv = clamp(uv, 0.0, 1.0); return vec2(uv.x, 0.5 + uv.y * 0.5); }`;
+
 export const LITTER_GLSL = `
   uniform sampler2D uLeaf, uLitter;
   uniform vec4 uLeafRect;
   uniform vec3 uFall;
   ${MAG_GLSL}
+  ${MASK_GLSL}
   float litHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float litNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -89,7 +103,7 @@ export const LITTER_GLSL = `
     vec2 dwx = dFdx(wp), dwy = dFdy(wp);
     float px = sqrt(length(dwx) * length(dwy));                // metres per pixel on the ground
     vec2 luv = vec2((wp.x - uLeafRect.x) / (uLeafRect.z - uLeafRect.x), (uLeafRect.w - wp.y) / (uLeafRect.w - uLeafRect.y));
-    vec3 m = texture2D(uLeaf, luv).rgb * uFall * step(0.0, luv.x) * step(luv.x, 1.0) * step(0.0, luv.y) * step(luv.y, 1.0);
+    vec3 m = texture2D(uLeaf, leafUV(luv)).rgb * uFall * step(0.0, luv.x) * step(luv.x, 1.0) * step(0.0, luv.y) * step(luv.y, 1.0);
     float mg = magMask(wp);
     if (m.x + m.y + m.z + mg < 0.004) return 0.0;
     // fray the soft 1 m mask: drifts and bare patches rather than smooth discs

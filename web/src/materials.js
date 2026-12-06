@@ -77,10 +77,11 @@ export function upgradeTextures() {
 // would read more textures than a device has units: WebGL2 promises 16, and many Android phones and the browsers on
 // Windows and macOS give no more. srcs: textures (loadTex); glsl: the body of `vec4 pack(vec2 uv)`, reading source i
 // with tex<i>(uv) (GLSL 3); srgb: the RGB is colour (stored as sRGB; the alpha stays linear); scale: the size, of the
-// largest source's (each source read at the mip level that fits). The sources are let go after, but where another
+// largest source's (each source read at the mip level that fits); rows: the height times this many (sources stacked
+// one above the other, the glsl placing them). The sources are let go after, but where another
 // material shows the same image (the library's lawn, dirt, asphalt and pavers) that one stays on the GPU: the packed
 // texture is memory on top.
-export function packTextures(srcs, glsl, { srgb = false, scale = 1 } = {}) {
+export function packTextures(srcs, glsl, { srgb = false, scale = 1, rows = 1 } = {}) {
   const rt = new THREE.WebGLRenderTarget(1, 1, {
     depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8,
@@ -88,7 +89,7 @@ export function packTextures(srcs, glsl, { srgb = false, scale = 1 } = {}) {
   });
   const draw = (renderer) => {
     const w = Math.max(1, Math.round(Math.max(...srcs.map((s) => s.image?.width || 1)) * scale));
-    const h = Math.max(1, Math.round(Math.max(...srcs.map((s) => s.image?.height || 1)) * scale));
+    const h = Math.max(1, Math.round(Math.max(...srcs.map((s) => s.image?.height || 1)) * scale)) * rows;
     rt.setSize(w, h);
     const lod = (s) => Math.max(0, Math.log2((s.image?.width || 1) / w)).toFixed(3);
     const mat = new THREE.RawShaderMaterial({
@@ -904,7 +905,7 @@ export class MaterialLibrary {
     this.season = 'summer';
     this.uniforms = { uGrass: { value: new THREE.Color(...SEASONS.summer.grass) }, uWindT: windTime, uBakeAO: { value: 1.0 },
       uTerrain: { value: null }, uTerrainGrid: { value: new THREE.Vector3(0, 1, 1) } };
-    Object.assign(this.uniforms, litterUniforms(loadTex));     // the month's fallen leaves (litter.js)
+    Object.assign(this.uniforms, litterUniforms(loadTex, packTextures));     // the month's fallen leaves (litter.js)
     this.setTerrain({ data: new Float32Array(4).fill(-1e4), half: 0, step: 1, n: 2 });
   }
 
