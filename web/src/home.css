@@ -58,6 +58,11 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
 .start:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b2559; }
 .start:focus-visible, .tab-list a:focus-visible, .act:focus-visible, .news-line:focus-visible, .more:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 .start-note { margin: 12px 0 0; font-size: 13px; color: var(--mute); }
+/* 게임 시작 | 날아서 둘러보기 (play.html?tour: the guided flight) */
+.start-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.start.fly { background: var(--mint-ink, #0e6f6b); box-shadow: 0 4px 0 #0e4a43; }
+.start.fly:hover { background: #12857f; }
+.start.fly:active { box-shadow: 0 1px 0 #0e4a43; }
 
 /* ------------------------------------------------------------ 탭 막대 (붙어 다님) */
 .tabs { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }

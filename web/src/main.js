@@ -181,12 +181,13 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
 // season it was put in) or the game (games.js GAME_SEASON) says it. Its button goes once the campus is in (main);
 // 「출발할 곳 · 다른 게임 고르기」 leaves it for the whole card. Either way the address loses the parameter.
 const quick = (() => {
-  const memo = new URLSearchParams(location.search).get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null;
-  if (memo === null && !game) return null;
+  const q = new URLSearchParams(location.search);
+  const memo = q.get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null, tour = memo === null && !game && q.has('tour');
+  if (memo === null && !game && !tour) return null;
   const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
   const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
   const [kick, title, desc] = ['.quick-kicker', '.quick-title', '.quick-desc'].map((k) => card.querySelector(k));
-  const it = { memo, game, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : '그 자리로 가기' };
+  const it = { memo, game, tour, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : '그 자리로 가기' };
   const fix = (s, why) => {
     it.season = s;
     intro.classList.add('season-fixed');
@@ -194,7 +195,13 @@ const quick = (() => {
   };
   intro.classList.add('quick');
   card.hidden = row.hidden = false;
-  if (game) {
+  if (tour) {
+    kick.textContent = '캠퍼스 둘러보기';
+    title.textContent = '날아서 둘러보기';
+    desc.textContent = '정문에서 출발해 1997년 캠퍼스의 명소 스물두 곳을 하늘에서 차례로 보여 줘요. 언제든 멈추고 직접 날거나, 내려가 걸을 수 있어요.';
+    when.innerHTML = '언제 둘러볼까요? <small class="hint">계절 · 시점</small>';
+    ask.textContent = '내려가 걸을 때 누구로 걸을까요?';
+  } else if (game) {
     const [, name, text] = GAME_LIST.find(([k]) => k === game);
     kick.textContent = '미니 게임';
     title.textContent = name;
@@ -225,7 +232,7 @@ const quick = (() => {
     card.hidden = row.hidden = true;
     when.innerHTML = whenHTML;
     ask.textContent = askText;
-    dropParam(game ? 'game' : 'memo');
+    dropParam(game ? 'game' : tour ? 'tour' : 'memo');
   };
   $('#quick-full').addEventListener('click', (e) => { e.currentTarget.blur(); it.leave(); $('#intro .intro-card').scrollTop = 0; });
   return it;
@@ -1778,6 +1785,9 @@ async function main() {
       forest.update(camera.position, true);
     },
     onMemory: (l) => { player.enabled = false; ui.openMemory(l); },
+    // the guided flight: the halls round the next place first (src/chunks.js), and no flying on under the memory card
+    onGuideTo: (x, y) => chunks.ensure(x, y),
+    held: () => ui.memoryOpen,
     onAction: (what) => {
       if (what === 'back') leaveBird();
       else if (what === 'shoot') startShoot();
@@ -1785,7 +1795,8 @@ async function main() {
       else if (what === 'season') setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length]);
     },
   });
-  const enterBird = () => {
+  // guide: the guided flight (the title card's 「날아서 둘러보기」, ./play.html?tour) rather than free flight
+  const enterBird = (guide = false) => {
     if (bird.active || inGame() || subway || subwayBusy) return;
     if (ui.memoryOpen) ui.closeMemory();
     if (ui.mapOpen) ui.toggleMap(false);
@@ -1796,14 +1807,15 @@ async function main() {
     bird.labels({ seasonLabel: SEASONS[season].short, filmOn: $('#opt-film').checked });
     if (started) {
       const d = camera.getWorldDirection(new THREE.Vector3());
-      bird.enter({ x: player.x, y: player.y, yaw: Math.atan2(d.x, -d.z), player: { x: player.x, y: player.y } });
+      bird.enter({ x: player.x, y: player.y, yaw: Math.atan2(d.x, -d.z), player: { x: player.x, y: player.y }, guide });
     } else {
       $('#intro').hidden = true;
       $('#hud').hidden = false;
-      bird.enter({ player: null });
+      bird.enter({ player: null, guide });
     }
     ui.setPrompt(null);
-    ui.toast(MOBILE ? '캠퍼스 위로 날아가기 · 한 손가락으로 밀고 두 손가락으로 확대·회전, 이름표를 누르면 그곳으로 가요'
+    if (guide) ui.toast(`안내 비행 · 명소 ${bird.stops.length}곳을 차례로 날아가요. ${MOBILE ? '화면을 밀면' : '화면을 끌거나 키를 누르면'} 멈추고 직접 날 수 있어요`, 6000);
+    else ui.toast(MOBILE ? '캠퍼스 위로 날아가기 · 한 손가락으로 밀고 두 손가락으로 확대·회전, 이름표를 누르면 그곳으로 가요'
       : '캠퍼스 위로 날아가기 · 방향키(WASD)로 날고 이름표를 누르면 그곳으로 가요', 4000);
   };
   const leaveBird = () => {
@@ -1826,7 +1838,7 @@ async function main() {
   };
   const toggleBird = () => (bird.active ? leaveBird() : enterBird());
   $('#birdbtn').addEventListener('click', (e) => { e.stopPropagation(); toggleBird(); e.currentTarget.blur(); });
-  $('#tour-start').addEventListener('click', enterBird);
+  $('#tour-start').addEventListener('click', () => enterBird(true));
 
   // ---------------------------------------------------------------- 캠퍼스 쪽지 (src/memos.js)
   // N or the HUD's 「쪽지」: a note where the walker stands; E (or a tap on it) reads one; the title and settings cards'
@@ -2257,9 +2269,10 @@ async function main() {
       go.disabled = false;
       if (quick.memo !== null && !quick.note) return;
       if (quick.season && quick.season !== season) setSeason(quick.season);
-      const { note, game } = quick;
+      const { note, game, tour } = quick;
       quick.leave();
       if (note) memos.go(note);
+      else if (tour) $('#tour-start').click();
       else $(`#${game}-start`).click();
     });
   }

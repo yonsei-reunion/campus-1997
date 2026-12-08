@@ -6,6 +6,10 @@
 //   mouse: drag = look round (turn & tilt), right-drag / Ctrl-drag = slide over the ground, double-click = fly there
 //   touch: one finger slides, two fingers pinch-zoom and twist; the bar's buttons do the rest
 // Landmark pins float over the buildings; picking one flies there and offers "여기서 걷기" / "추억 보기".
+// 안내 비행 (guided flight: the title card's 「날아서 둘러보기」, ./play.html?tour, the bar's 「안내 비행」): the landmarks in
+// GUIDE's order, flown to one by one and circled slowly for DWELL seconds under a card with the place's name and the
+// first words of its memory. ◀ ▶ step; a drag, a key, the wheel or a bar button holds it there (「계속」 flies back to
+// the place it was at); a pin, 「안내 끝」, 「여기서 걷기」 end it.
 // Campus frame: x = east, y = north; three.js: (x, h, -y).
 import * as THREE from 'three';
 import { clamp, wrapAngle } from './util.js';
@@ -14,10 +18,30 @@ import { clamp, wrapAngle } from './util.js';
 // 신촌 로터리 to the south), not the walk's limits; the camera itself may hang past it
 const BOUNDS = { x0: -800, x1: 800, y0: -800, y1: 800 };
 const DIST = [6, 1400], PITCH = [0.04, 1.5];
+// the guided flight's way: 정문 up 백양로, round the halls in the middle, up to 상대신관, then east (the landmark ids of
+// campus.json; 학생회관 앞 게시판, the game's own board, left out)
+const GUIDE = ['gate', 'baekyangro', 'engineering', 'hwalcheon', 'museum', 'centennial', 'eagle', 'mad_tree', 'yongjae_statue',
+  'library', 'union', 'chapel', 'music_stair', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood', 'yeonhui', 'daewoo',
+  'kli', 'alumni'];
+// a place's view where its radius alone frames it badly: dist (m), pitch (rad), lift (m: aim above the ground), yaw
+const GUIDE_VIEW = {
+  gate: { dist: 120, pitch: 0.32, yaw: 0.24 },
+  eagle: { dist: 45, pitch: 0.22, lift: 7 },
+  kli: { dist: 110, pitch: 0.6 },
+  alumni: { dist: 110, pitch: 0.6 },
+};
+const DWELL = 9;                    // s at each place
+const smoother = (u) => u * u * u * (u * (u * 6 - 15) + 10);
+const lerp = (a, b, u) => a + (b - a) * u;
 
 export class BirdsEye {
-  constructor({ camera, dom, landmarks, markers = [], heightAt, groundAt = heightAt, surfaceAt, pickGround, bounds = BOUNDS, onWalkHere, onMemory, onAction }) {
-    Object.assign(this, { camera, dom, heightAt, groundAt, surfaceAt, pickGround, bounds, onWalkHere, onMemory, onAction });
+  // onGuideTo(x, y): a promise while the halls there are still coming (chunks.ensure), or null; held(): true while
+  // something else is open over the view (the memory card): the guided flight waits
+  constructor({ camera, dom, landmarks, markers = [], heightAt, groundAt = heightAt, surfaceAt, pickGround, bounds = BOUNDS, onWalkHere, onMemory, onAction, onGuideTo, held }) {
+    Object.assign(this, { camera, dom, heightAt, groundAt, surfaceAt, pickGround, bounds, onWalkHere, onMemory, onAction, onGuideTo, isHeld: held });
+    this.stops = GUIDE.map((id) => landmarks.find((l) => l.id === id)).filter(Boolean);
+    this.guide = null;              // the guided flight under way: { i, phase: 'fly' | 'stay', t, T, from, to, arc, ready, hold }
+    this.card = document.getElementById('guidecard');
     this.active = false;
     this.cur = { x: 0, y: -60, dist: 600, yaw: 0, pitch: 0.9, lift: 0 };    // lift: aim above the ground (statues)
     this.goal = { ...this.cur };
@@ -56,6 +80,12 @@ export class BirdsEye {
     });
     this.bar.querySelector('.memory').addEventListener('click', () => { if (this.selected) this.onMemory(this.selected); });
     this.bar.querySelector('.close').addEventListener('click', () => this.select(null));
+    this.card?.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-guide]');
+      if (!b) return;
+      this.guideDo(b.dataset.guide);
+      b.blur();
+    });
     // bar buttons: tap = one step; held (tilt / zoom on touch screens) = keep going
     this.held = null;
     this.tourbar.addEventListener('click', (e) => {
@@ -129,7 +159,7 @@ export class BirdsEye {
       this.keys.add(e.code);
       if (/Arrow|Space|PageUp|PageDown/.test(e.code)) e.preventDefault();
       if (e.repeat) return;
-      if (e.code === 'Space') this.do('auto');
+      if (e.code === 'Space') this.do(this.guide ? 'guide-hold' : 'auto');
       else if (e.code === 'KeyT') this.do('season');
       else if (e.code === 'KeyY') this.do('film');
       else if (/^(Arrow|Key[WASDQEZXRF]$)/.test(e.code)) this.stopAuto();
@@ -161,7 +191,126 @@ export class BirdsEye {
 
   stopAuto() {
     this.release();
+    if (this.guide && !this.guide.hold) { this.guide.hold = true; this.guideCard(); }
     if (this.auto) { this.auto = false; this.labels(); }
+  }
+
+  // ---------------------------------------------------------------- 안내 비행 (guided flight)
+  // from place i (default: the nearest to the view's centre, or 정문 from far off)
+  startGuide(i = null) {
+    if (!this.stops.length) return;
+    this.release();
+    this.select(null);
+    this.auto = false;
+    if (i === null) {
+      const d = this.stops.map((l) => Math.hypot(l.pos[0] - this.goal.x, l.pos[1] - this.goal.y));
+      i = Math.min(...d) < 120 ? d.indexOf(Math.min(...d)) : 0;
+    }
+    this.guide = { i, hold: false };
+    this.leg(i);
+    this.labels();
+  }
+
+  endGuide() {
+    if (!this.guide) return;
+    this.guide = null;
+    this.selected = null;
+    this._order = null;
+    for (const p of this.pins) p.el.classList.remove('on');
+    if (this.card) this.card.hidden = true;
+    this.labels();
+  }
+
+  guideDo(what) {
+    const g = this.guide;
+    if (!g) return;
+    const l = this.stops[g.i];
+    if (what === 'prev') this.leg(Math.max(0, g.i - 1));
+    else if (what === 'next') { if (g.i + 1 < this.stops.length) this.leg(g.i + 1); else this.finishGuide(); }
+    else if (what === 'hold') { if (g.hold) this.leg(g.i); else { g.hold = true; this.guideCard(); } }
+    else if (what === 'memory') { g.hold = true; this.guideCard(); this.onMemory(l); }
+    else if (what === 'walk') { this.endGuide(); this.onWalkHere(l.pos[0], l.pos[1], l); }
+    else if (what === 'end') { this.endGuide(); this.auto = true; this.labels(); }
+  }
+
+  // the view of a place, coming from `from` (the way flown sets the side it is seen from)
+  guideView(l, from) {
+    const o = GUIDE_VIEW[l.id] || {}, r = l.r || 20, small = r < 10;
+    const d = Math.hypot(l.pos[0] - from.x, l.pos[1] - from.y);
+    const yaw = o.yaw ?? (d > 30 ? Math.atan2(l.pos[0] - from.x, l.pos[1] - from.y) : from.yaw);
+    // (a statue or a tree under the crowns: from higher up; the aim a little below the place, so that it stands in the
+    // upper half of the view, clear of the card)
+    const dist = o.dist ?? (small ? 55 : clamp(r * 4.5, 40, 150));
+    return { x: l.pos[0], y: l.pos[1], dist, pitch: o.pitch ?? (small ? 0.62 : 0.5),
+      yaw: from.yaw + wrapAngle(yaw - from.yaw), lift: (o.lift ?? 0) - dist * 0.12 };
+  }
+
+  // fly to place i: eased, up and over on a long way (the halls there asked for first: onGuideTo)
+  leg(i) {
+    const g = this.guide, l = this.stops[i];
+    const from = { ...this.goal, lift: this.goal.lift || 0 };
+    const d = Math.hypot(l.pos[0] - from.x, l.pos[1] - from.y);
+    Object.assign(g, { i, phase: 'fly', t: 0, T: clamp(2.5 + d / 45, 3, 11), from, to: this.guideView(l, from), arc: Math.min(260, d * 0.4), hold: false, ready: true });
+    const wait = this.onGuideTo?.(l.pos[0], l.pos[1]);
+    if (wait) { g.ready = false; const me = g.T; wait.then(() => { if (this.guide === g && g.i === i && g.T === me) g.ready = true; }); }
+    this.release();
+    this.selected = l;
+    this._order = null;
+    this.bar.hidden = true;
+    for (const p of this.pins) p.el.classList.toggle('on', p.l === l);
+    this.guideCard();
+  }
+
+  // the last place done: out to the whole campus, circling slowly
+  finishGuide() {
+    this.endGuide();
+    this.do('overview');
+    this.auto = true;
+    this.labels();
+  }
+
+  guideCard() {
+    const g = this.guide, c = this.card;
+    if (!c) return;
+    c.hidden = !g;
+    if (!g) return;
+    const l = this.stops[g.i];
+    c.querySelector('.g-step').textContent = `안내 비행 · ${g.i + 1} / ${this.stops.length}`;
+    c.querySelector('.g-name').textContent = l.name;
+    // the memory's first sentence (the card has the rest and the photo)
+    const t = (l.text || '').match(/^.*?다\.(?=\s|$)/)?.[0] ?? l.text ?? '';
+    c.querySelector('.g-text').textContent = t;
+    c.querySelector('[data-guide="memory"]').hidden = !l.photo;
+    c.querySelector('[data-guide="hold"]').textContent = g.hold ? '계속' : '멈춤';
+    c.querySelector('[data-guide="prev"]').disabled = g.i === 0;
+    // (clear of the tour bar, however many rows it wraps to on a narrow screen)
+    const top = this.tourbar.firstElementChild.getBoundingClientRect().top;
+    if (top > 0) c.style.bottom = `${Math.round(innerHeight - top + 10)}px`;
+  }
+
+  // one frame of the guided flight: the goal moved along the leg, then circled at the place
+  guideStep(dt) {
+    const g = this.guide;
+    if (!g || g.hold || this.isHeld?.()) return;
+    g.t += dt;
+    const goal = this.goal;
+    if (g.phase === 'fly') {
+      const u = Math.min(1, g.t / g.T), e = smoother(u), up = Math.sin(Math.PI * u);
+      const { from: a, to: b } = g;
+      goal.x = lerp(a.x, b.x, e);
+      goal.y = lerp(a.y, b.y, e);
+      goal.dist = clamp(lerp(a.dist, b.dist, e) + g.arc * up, ...DIST);
+      goal.pitch = clamp(lerp(a.pitch, b.pitch, e) + (g.arc > 60 ? 0.25 * up : 0), ...PITCH);
+      goal.yaw = lerp(a.yaw, b.yaw, e);
+      goal.lift = lerp(a.lift, b.lift, e);
+      if (u >= 1 && g.ready) { g.phase = 'stay'; g.t = 0; }
+    } else {
+      goal.yaw += dt * 0.1;
+      if (g.t > DWELL) {
+        if (g.i + 1 < this.stops.length) this.leg(g.i + 1);
+        else this.finishGuide();
+      }
+    }
   }
 
   // bar buttons and their keys
@@ -172,6 +321,8 @@ export class BirdsEye {
     // the bar's own folds: 설정 (season · film · auto turn, folded on a phone) and the computer's key help
     if (what === 'more' || what === 'keys') { this.tourbar.classList.toggle(`tb-${what}`); clearTimeout(this._keysT); return; }
     if (what !== 'photo') this.release();
+    if (what === 'guide') { if (this.guide) this.endGuide(); else this.startGuide(); return; }
+    if (what === 'guide-hold') { this.guideDo('hold'); return; }
     if (what === 'auto') this.auto = !this.auto;
     else if (what === 'season' || what === 'film') this.onAction(what);
     else if (what === 'in') { g.dist = clamp(g.dist * 0.7, ...DIST); this.stopAuto(); }
@@ -183,6 +334,7 @@ export class BirdsEye {
       this.fovGoal = this.baseFov;
       this.stopAuto();
     } else if (what === 'overview') {    // the whole campus from high above: 정문 at the foot, 북문 and 무악학사 at the top
+      if (this.guide && !this.guide.hold) { this.guide.hold = true; this.guideCard(); }
       Object.assign(g, { x: -20, y: 50, dist: 1000, pitch: 0.87, lift: 0 });
       this.fovGoal = this.baseFov;
     } else if (what === 'photo') {       // the aerial photo of spring 1999 (reference/1997_백양로_항공사진.jpg; reference/고증/2.4-2.7 「찍은 때」): taken ~19 m over the gate with a
@@ -203,12 +355,13 @@ export class BirdsEye {
     Object.assign(this, extra);
     const set = (k, t) => { const b = this.tourbar.querySelector(`[data-tour="${k}"]`); if (b) b.textContent = t; };
     set('auto', this.auto ? '자동 회전: 켬' : '자동 회전: 끔');
+    set('guide', this.guide ? '안내 끝' : '안내 비행');
     if (this.seasonLabel) set('season', `계절: ${this.seasonLabel}`);
     if (this.filmOn !== undefined) set('film', this.filmOn ? '필름: 켬' : '필름: 끔');
     set('back', this.player ? '걷기로 돌아가기' : '처음 화면으로');
   }
 
-  enter({ x, y, yaw, player }) {
+  enter({ x, y, yaw, player, guide = false }) {
     this.active = true;
     this._lift = 0;
     this.player = player;
@@ -235,10 +388,14 @@ export class BirdsEye {
     this._keysT = setTimeout(() => this.tourbar.classList.remove('tb-keys'), 8000);
     document.body.classList.add('birds');
     this.select(null);
+    this.guide = null;
+    if (guide) this.startGuide(player ? null : 0);
+    else if (this.card) this.card.hidden = true;
     this.labels();
   }
 
   exit() {
+    this.endGuide();
     this.active = false;
     this.fixed = null;
     this.camera.fov = this.fovGoal = this.baseFov;
@@ -252,6 +409,7 @@ export class BirdsEye {
   }
 
   select(l) {
+    if (l) this.endGuide();
     this.selected = l;
     this._order = null;
     this.bar.hidden = !l;
@@ -296,6 +454,7 @@ export class BirdsEye {
     const zoom = (on('KeyX', 'Minus', 'NumpadSubtract', 'PageDown') || h === 'out' ? 1 : 0) - (on('KeyZ', 'Equal', 'NumpadAdd', 'PageUp') || h === 'in' ? 1 : 0);
     const tilt = (on('KeyR') || h === 'up' ? 1 : 0) - (on('KeyF') || h === 'down' ? 1 : 0);
     const fast = on('ShiftLeft', 'ShiftRight') ? 2.4 : 1;
+    this.guideStep(dt);
     if (this.auto) g.yaw += dt * 0.06;
     g.yaw += turn * 1.3 * dt;
     // forward = away from the camera, over the ground

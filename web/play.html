@@ -70,7 +70,7 @@
       <div id="hero-pick" role="radiogroup" aria-label="캐릭터"></div>
       <div id="quick-go-row" hidden>
         <button id="quick-go" type="button" disabled>캠퍼스를 불러오는 중…</button>
-        <button id="quick-full" type="button" class="ghost" title="출발할 곳 · 다른 미니 게임 · 캠퍼스 위로 날아가기도 고를 수 있어요">출발할 곳 · 다른 게임 고르기</button>
+        <button id="quick-full" type="button" class="ghost" title="출발할 곳 · 다른 미니 게임 · 날아서 둘러보기도 고를 수 있어요">출발할 곳 · 다른 게임 고르기</button>
       </div>
       <!-- what to do: one panel at a time (main.js intro tabs) -->
       <div class="intro-tabs" role="tablist" aria-label="할 일">
@@ -83,9 +83,10 @@
           <label class="pick-label" for="place-pick">어디서 출발할까요?</label>
           <select id="place-pick" disabled><option value="">정문</option></select>
         </div>
-        <button id="start" disabled>캠퍼스 산책하기</button>
-        <div class="start-more">
-          <button id="tour-start" class="ghost" disabled title="하늘에서 1997년 캠퍼스를 날아다니며 구경합니다">캠퍼스 위로 날아가기</button>
+        <!-- walk, or be flown round the landmarks (birdseye.js guided flight): side by side, the same size -->
+        <div class="start-row">
+          <button id="start" disabled>캠퍼스 산책하기<small>직접 걸어 다니기</small></button>
+          <button id="tour-start" disabled title="정문에서 출발해 명소 스물두 곳을 하늘에서 차례로 보여 줘요 (주소: ?tour)">날아서 둘러보기<small>명소 22곳 안내</small></button>
         </div>
       </div>
       <div id="minigame" class="intro-panel" role="tabpanel" aria-labelledby="tab-games" hidden>
@@ -164,6 +165,7 @@
   <div id="tourbar" hidden>
     <div class="tour-bar">
       <b>캠퍼스 위로 날아가기</b>
+      <button data-tour="guide" class="guide" title="명소를 차례로 날아가며 보여 주기 (Space: 멈춤 · 계속)">안내 비행</button>
       <button data-tour="more" class="more" aria-label="계절 · 필름 · 자동 회전">설정</button>
       <button data-tour="season" class="opt">계절: 5월 · 신록</button>
       <button data-tour="film" class="opt">필름: 끔</button>
@@ -180,6 +182,20 @@
     </div>
     <p class="tour-keys"><kbd>↑</kbd><kbd>↓</kbd>/<kbd>W</kbd><kbd>S</kbd> 앞뒤 · <kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> 회전 · <kbd>Q</kbd><kbd>E</kbd> 옆으로 · <kbd>Z</kbd><kbd>X</kbd>/휠 확대·축소 · <kbd>R</kbd><kbd>F</kbd> 높이 · <kbd>Shift</kbd> 빠르게 · <kbd>Space</kbd> 자동 회전 · <kbd>T</kbd> 계절 · <kbd>Y</kbd> 필름 · 끌기 둘러보기 · 오른쪽 끌기 밀기 · 더블클릭 그곳으로 · <kbd>Esc</kbd> 돌아가기</p>
     <p class="tour-touch">한 손가락 밀기 · 두 손가락 확대·회전 · 핀을 눌러 그곳으로</p>
+  </div>
+  <!-- 안내 비행 (birdseye.js guide): which place of how many, its name and first words, and the steps -->
+  <div id="guidecard" hidden>
+    <p class="g-step"></p>
+    <b class="g-name"></b>
+    <p class="g-text"></p>
+    <div class="g-btns">
+      <button type="button" data-guide="prev" aria-label="이전 곳">◀</button>
+      <button type="button" data-guide="hold" class="hold">멈춤</button>
+      <button type="button" data-guide="next" aria-label="다음 곳">▶</button>
+      <button type="button" data-guide="memory" class="memory">추억 보기</button>
+      <button type="button" data-guide="walk">여기서 걷기</button>
+      <button type="button" data-guide="end" class="end">안내 끝</button>
+    </div>
   </div>
   <div id="birdbar" hidden>
     <b></b>

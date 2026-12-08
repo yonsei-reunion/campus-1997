@@ -167,9 +167,13 @@ h1::before { content: ''; display: inline-block; width: .56em; height: .56em; ma
   /* in sight at the card's foot while the pickers above it scroll (a long card on a phone) */
   position: sticky; bottom: 4px; z-index: 2;
 }
+/* 캠퍼스 산책하기 | 날아서 둘러보기: the same size side by side, sticky together */
+.start-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: sticky; bottom: 4px; z-index: 2; }
+.start-row #start { position: static; }
+#start small, #tour-start small { display: block; font: 700 12px var(--font); opacity: .8; margin-top: 2px; }
+@media (max-width: 420px) { .start-row #start, #tour-start { font-size: 16px; padding: 12px 6px; } }
 #start:not(:disabled), #quick-go:not(:disabled) { box-shadow: 0 4px 0 #0b2659, 0 8px 18px rgba(14, 22, 34, .25); }
 #start:disabled, #quick-go:disabled { background: #8d9cc0; box-shadow: 0 4px 0 #6f7da0; cursor: progress; }
-.start-more { margin-top: 8px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 10px; margin: 16px 0 0; font-size: 12px; }
 .keys div { display: flex; gap: 6px; align-items: baseline; }
 .keys dt { font-weight: 800; white-space: nowrap; }
@@ -340,8 +344,23 @@ html.touch #tourbar .tour-touch { display: block; }
 body.birds #view { cursor: grab; touch-action: none; }
 body.birds #view.grabbing { cursor: grabbing; }
 body.birds #stamps { display: none; }
-#tour-start { width: 100%; border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 10px; padding: 10px; font-size: 16px; font-family: var(--title); cursor: pointer; }
-#tour-start:disabled { opacity: .45; cursor: progress; }
+#tour-start { width: 100%; border: 0; border-radius: 10px; padding: 14px; font-size: 18px; font-family: var(--title); cursor: pointer;
+  background: var(--mint-ink); color: #fff; box-shadow: 0 4px 0 #0e4a43, 0 8px 18px rgba(14, 22, 34, .25); }
+#tour-start:disabled { background: #8db7b1; box-shadow: 0 4px 0 #6f9893; cursor: progress; }
+#tourbar .tour-bar button.guide { background: var(--mint-ink); border-color: var(--mint-ink); }
+/* 안내 비행's card (birdseye.js guideCard): over the tour bar */
+#guidecard { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); z-index: 11; width: min(560px, calc(100vw - 24px));
+  background: var(--paper); padding: 10px 14px 10px 18px; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+#guidecard .g-step { margin: 0; font-size: 12px; font-weight: 800; color: var(--mint-ink); }
+#guidecard .g-name { display: block; font-family: var(--title); font-weight: 400; font-size: 22px; color: var(--ink); margin: 2px 0 4px; }
+#guidecard .g-text { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: #34404f; word-break: keep-all; }
+#guidecard .g-text:empty { display: none; }
+#guidecard .g-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+#guidecard button { border: 0; border-radius: 9px; padding: 8px 12px; font-weight: 700; background: var(--ink); color: #fff; cursor: pointer; }
+#guidecard button.memory { background: var(--yellow); color: var(--ink); }
+#guidecard button.end { margin-left: auto; background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+#guidecard button:disabled { opacity: .35; cursor: default; }
+#guidecard button[hidden] { display: none; }
 /* the 1-minute basketball game (src/shootout.js) and its view */
 /* 최고 기록 · 슛 게임 순위 under the basketball button, gone while there is neither */
 .mg-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0 0; font-size: 13px; }
@@ -506,7 +525,7 @@ body.birds #stamps { display: none; }
   .go-row button { padding: 7px 4px; font-size: 14px; }
   .menu-foot { padding: 8px 20px 10px; }
   #resume { padding: 8px; }
-  #start, #quick-go { position: static; }
+  #start, #quick-go, .start-row { position: static; }
 }
 body.birds #stick { display: none; }
 
