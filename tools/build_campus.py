@@ -22,6 +22,7 @@ import gate_town
 import ssr97
 import sswalk97
 import audramp97
+import sangeast97
 import sinchon_rotary
 import muak
 import north97
@@ -4749,6 +4750,7 @@ def _kind_cover(geoms, W_, H_, res=DRY_RES):
 
 _DW, _DH = _dry.shape[1], _dry.shape[0]
 _sang_pave = SANG_PAVE.buffer(0.6)
+_sang_pave = _sang_pave.union(sangeast97.KIND_BOX)       # (the east end's late paving: tools/sangeast97.py paint)
 _eu = EAGLE_WALK_W / 2 + 0.2
 _eband = Polygon([eagle_xy(-40.0, -_eu), eagle_xy(40.0, -_eu), eagle_xy(40.0, _eu), eagle_xy(-40.0, _eu)])
 _brick_ew = EAGLE_PAVED.intersection(_eband)
@@ -10928,6 +10930,17 @@ for g_ in _al_asph + _al_pave:
         SPLAT_OPS.append(('poly', l_, list(g_.exterior.coords), v_))
 _ypaint(_al_asph, _ga)
 _ypaint(_al_pave, _gp)
+# 상뜰 동쪽 끝 (tools/sangeast97.py, reference/고증/3.6.6 「아랫계단 둘레의 땅과 칠」 · 3.6.1 「잔디 삼각형의 끝」): the walks'
+# outer edges narrowing to the lower flight as the 1997 scans have them (the lawn to the drive's kerb either side of
+# it), the east triangles' points where the scans end them and every triangle's tip rounded (its kerbs broke off short
+# of the point and the painted lawn ran on alone); the fine map's strokes only
+SANGE_LAWN, SANGE_PAVE = sangeast97.paint((_af_o, _af_t, _af_f), SANG_PAVE, SANG_DIAMOND)
+for g_ in SANGE_LAWN:
+    for l_, v_ in (('_yg', 255), ('_ga', 0), ('_gp', 0), ('_yp', 0), ('_gd', 0)):
+        SPLAT_OPS.append(('poly', l_, list(g_.exterior.coords), v_))
+_ypaint(SANGE_PAVE, _gp)
+print('상뜰 동쪽 끝: lawn %.1f m2, paving %.1f m2 (the triangles\' tips %s)' % (
+    sum(g_.area for g_ in SANGE_LAWN), sum(g_.area for g_ in SANGE_PAVE), [round(g_.area, 2) for g_ in SANGE_PAVE[1:]]))
 for g_ in _md_bank:                            # (_yg is the 0.5 m map's by now: the fine one's strokes only)
     SPLAT_OPS.append(('poly', '_yg', list(g_.exterior.coords), 255))
     SPLAT_OPS.append(('poly', '_ga', list(g_.exterior.coords), 0))
@@ -13648,6 +13661,21 @@ out['med_west']['top']['v'] += _ar_d['v']
 out['med_west']['top']['f'] += [[i_ + _ar_n0 for i_ in f_] for f_ in _ar_d['f']]
 print('대강당 앞 진입로 머리:', AUDRAMP['info'], '; bank sections shortened %d; deck %d triangles; the ground over it by at most %.3f m' % (
     _ar_cut, len(_ar_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _ar_d['v'])))
+# 상대별관 앞 아랫계단 둘레 (tools/sangeast97.py, reference/고증/3.6.6 「아랫계단 둘레의 땅과 칠」): the grid's node column under
+# the flight's head held the drive's level, so the flight's foot stood 0.6 m up one slope to the 상뜰; its three nodes
+# go down under a deck (the drive as it was, the throat at the 상뜰's level, the lawns a bank from the kerb), the flight
+# 1.05 m down from the drive's level (campus.json annex_flight: blender/landmarks.py flat_portal), granite strips at its
+# sides.  After everything that read the ground; with 의료원 서쪽's surfaces (terrain_drape, walked)
+SANGE = sangeast97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, (_af_o, _af_t, _af_f), sample,
+                         lambda H_, x_, y_: sswalk97.top(H_, NEAR_HALF, NEAR_STEP, x_, y_))
+_se_d = dwb_deck(SANGE['cells'], SANGE['poly'], SANGE['h'], sub=8)
+_se_n0 = len(out['med_west']['top']['v'])
+out['med_west']['top']['v'] += _se_d['v']
+out['med_west']['top']['f'] += [[i_ + _se_n0 for i_ in f_] for f_ in _se_d['f']]
+out['med_west']['quads'] += SANGE['quads']
+out['annex_flight'] = SANGE['flight']
+print('상대별관 앞 아랫계단 둘레:', SANGE['info'], '; deck %d triangles; the ground over it by at most %.3f m' % (
+    len(_se_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _se_d['v'])))
 # (독수리상 안쪽, EAGLE97 above: the azaleas of the round beds as first laid out, r 9.5, go; the beds of 1997 are planted
 # on the same 1.1 m staggered grid with their own draws, clear of the trunks and of the groups' wedges on the diagonals)
 _n_old = len(out['shrubs'])
@@ -14100,6 +14128,11 @@ def sang_bank_shrubs(pts, seed):
 SANG_BANK_SHRUBS = sang_bank_shrubs(DAEWOO['bank'], 8707) + sang_bank_shrubs(DAEWOO['bank_east'], 8708)
 out['shrubs'] += SANG_BANK_SHRUBS
 print('상뜰 자연석 둑의 관목: %d' % len(SANG_BANK_SHRUBS))
+# 서쪽 화단 섬의 식재 (westisle97.bed, 고증 2.9.3 「섬의 식재」): a clipped pine, box and 철쭉 closing up over the island, as
+# the 1996 · 1997 scans have it dark from kerb to kerb (it was a bare lawn).  At the shrubs' end, own draws
+WEST_ISLE_BED = westisle97.bed()
+out['shrubs'] += WEST_ISLE_BED
+print('서쪽 화단 섬의 식재: %d' % len(WEST_ISLE_BED))
 # 연세로(「제2백양로」)의 연고전 응원 현수막 여덟 장 (tools/yongo97.py, reference/고증/4.10.9): 가을에만, 은행나무와 가로등
 # 기둥에 맴. 현수막 목록의 맨 끝에, 뽑기 없음
 out['banners'] += yongo97.banners(out['trees'], out['props'], ground_t)
@@ -14120,7 +14153,7 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzelle
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
-                'seongam_floor', 'alumni_flights'}
+                'seongam_floor', 'alumni_flights', 'annex_flight'}
 json.dump(out, open(os.path.join(ROOT, 'data/campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
 # (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)

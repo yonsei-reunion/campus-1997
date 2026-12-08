@@ -2434,10 +2434,18 @@ def flat_portal(mb, W, plinth, fh, wall, bw=7.4, gfn=None, pier=None):
         WALK_FACES.append([W_(px - 0.6, y1 - 0.4), W_(px + 0.6, y1 - 0.4), W_(px + 0.6, yf - 0.05), W_(px - 0.6, yf - 0.05)])
     # the lower flight: its head a granite edge 0.3 m into the road (the road climbs 12 % along the front, so no level
     # landing can sit on it: stair_flight's runs 1.2 m back into a doorway), seven treads down to the walk's paving
+    # (campus.json annex_flight, tools/sangeast97.py: its head at the drive's level as it was, its seven risers down to the
+    # 상뜰's level, the 1997 scans' 1.05 m; the ground's nodes there went down under a deck, so not read off the ground.
+    # Before: from the ground at its head down to the ground at its foot, 0.6 m up the slope to the 상뜰: 6 cm risers)
     yt, hw2, tr2, n2 = y0 - 11.7, 2.25, 0.31, 7
-    zt = gfn(0.0, yt + 0.15)
     yb2 = yt - n2 * tr2
-    zb2 = min(across(gfn, -hw2, hw2, yb2 - 0.1) - 0.04, zt - 0.2)
+    AF = CAMPUS.get('annex_flight')
+    if AF:
+        zt = AF['z0'] - mb.xf.translation.z
+        zb2 = zt - n2 * AF['rise']
+    else:
+        zt = gfn(0.0, yt + 0.15)
+        zb2 = min(across(gfn, -hw2, hw2, yb2 - 0.1) - 0.04, zt - 0.2)
     r2, gb = (zt - zb2) / n2, zb2 - 1.0
     mb.box((0.0, yt + 0.15, (zt + gb) / 2), (2 * hw2, 0.3, zt - gb), 'stone_granite')
     for k in range(1, n2 + 1):

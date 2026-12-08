@@ -250,6 +250,8 @@ def heights(c):
         A(m, 'z0', *m['top'])
     for m in c.get('alumni_flights', []):              # (동문회관 앞 비탈의 세 계단: their head treads, as yj_bank_stair)
         A(m, 'z0', *m['top'])
+    if 'annex_flight' in c:                            # (상대별관 앞 아랫계단: its head at the drive, tools/sangeast97.py)
+        A(c['annex_flight'], 'z0', *c['annex_flight']['top'])
     if 'aud_bank' in c:
         b = c['aud_bank']
         for s in b['sections']:

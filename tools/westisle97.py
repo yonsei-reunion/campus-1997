@@ -74,3 +74,38 @@ def check(lane, half=0.9):
     to the island and to the garden's kerb, m"""
     ls = LineString(lane)
     return round(float(ls.distance(ISLAND)) - half, 2), round(float(ls.distance(LineString(GARDEN_KERB))) - half, 2)
+
+
+# the island's planting (고증 2.9.3 「섬의 식재」, a player's note of 2026-12-08: 「여기도 실제로 잔디가 있었을까?」): in July 1997
+# (26/15 · 27/16) the island is dark from kerb to kerb, its pale rim round a black fill that stops at the kerb (a tree's
+# crown would hang over it): a bed of low clipped shrubs.  In the leafless 1996 frames its north half is as dark as the
+# conifers (evergreen), shifted between 26/15 and 27/15 as something 3 - 4 m tall stands (the two frames lean it ~3 m
+# apart: a clipped pine), its south half pale with the bare twigs' shadows.  So: a clipped pine (PINE) in the north
+# half, clipped box round it, 철쭉 over the south half, set 1.1 m apart in staggered rows to close up into one mass
+# (as round the eagle).  The ground under them stays lawn (the scans cannot tell; the kerbs are drawn where the lawn
+# meets the road).  Own draws, appended at the shrubs' end
+PINE = (-26.3, 222.0, 0.85)
+BED_SPLIT_Y = 220.3        # (north of it the evergreen half)
+
+
+def bed(seed=2931):
+    import math
+    import random
+    from shapely.geometry import Point
+    rr = random.Random(seed)
+    res = [['pine_cloud', PINE[0], PINE[1], PINE[2], round(rr.uniform(0.0, 6.283), 3)]]
+    inner = ISLAND.buffer(-0.45)
+    j, y = 0, ISLAND.bounds[1] + 0.5
+    while y < ISLAND.bounds[3]:
+        x = ISLAND.bounds[0] + 0.3 + (j % 2) * 0.55
+        while x < ISLAND.bounds[2]:
+            px, py = x + rr.uniform(-0.12, 0.12), y + rr.uniform(-0.12, 0.12)
+            sc, rot = rr.uniform(0.0, 1.0), rr.uniform(0.0, 6.283)
+            if inner.contains(Point(px, py)) and math.hypot(px - PINE[0], py - PINE[1]) > 1.3:
+                if py > BED_SPLIT_Y:
+                    res.append(['topiary_round', round(px, 2), round(py, 2), round(0.78 + 0.14 * sc, 2), round(rot, 3)])
+                else:
+                    res.append(['azalea_red', round(px, 2), round(py, 2), round(0.92 + 0.16 * sc, 2), round(rot, 3)])
+            x += 1.1
+        j, y = j + 1, y + 0.95
+    return res
