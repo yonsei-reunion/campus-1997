@@ -6388,16 +6388,29 @@ def aud_bank():
         mb.face([a['P'](BATTER, a['top']), a['P'](cap, a['top']), b['P'](cap, b['top']), b['P'](BATTER, b['top'])], 'curb')
         # (each section at its own offsets: in the wedge the bank's depth grows 0.44 m a metre, and b's points laid at
         # a's offsets made its kerb-side edge a saw of 1 m teeth)
-        for (o0a, z0a), (o1a, z1a), (o0b, z0b), (o1b, z1b) in zip(a['prof'][:-1], a['prof'][1:], b['prof'][:-1], b['prof'][1:]):
+        # In the narrow wedge by the drive's foot the top edge stays at the wall's height and the drive runs 0.3 - 0.6 m
+        # lower a quarter metre beyond it: that near-vertical step is the bank's rubble face to the drive, not the
+        # ground's paint (the sidewalk's paving and the lawn showed on it in waves, 2026-12-09 note)
+        k6 = len(a['prof']) - 4                                   # (the step from the top edge to the ground beyond)
+        for k, ((o0a, z0a), (o1a, z1a), (o0b, z0b), (o1b, z1b)) in enumerate(
+                zip(a['prof'][:-1], a['prof'][1:], b['prof'][:-1], b['prof'][1:])):
             q = [a['P'](o0a, z0a), a['P'](o1a, z1a), b['P'](o1b, z1b), b['P'](o0b, z0b)]
-            mb.face(q, 'terrain_drape')
+            step = k == k6 and max(z0a - z1a, z0b - z1b) > 0.2
+            mb.face(q, 'stone_rubble_warm' if step else 'terrain_drape')
             WALK_FACES.append(q)
-    # its two ends: the wall's end in rubble; the bank runs out 3 m beyond it down to the ground, its toe 3 cm over it
+    # its two ends: the wall's end in rubble; at the north end the bank runs out 3 m beyond it down to the ground, its toe
+    # 3 cm over it.  The south end stands in the wedge by the drive's foot: a toe there lay over the drive's asphalt
+    # and the sidewalk's paving and showed them on a slope (2026-12-09 note), so the wall and the bank end there in a
+    # rubble face down to the ground, as at the flight
     TOE = 3.0
     for sec, first in ((secs[0], True), (secs[-1], False)):
         P, lo = sec['P'], sec['zb'] - 0.35
         wall = [P(0.0, lo), P(cap, lo), P(cap, sec['top']), P(BATTER, sec['top'])]
         mb.face(wall if first else wall[::-1], 'stone_rubble_warm')
+        if first:
+            for (o0, z0), (o1, z1) in zip(sec['prof'][:-1], sec['prof'][1:]):
+                mb.face([P(o0, lo), P(o1, lo), P(o1, z1), P(o0, z0)], 'stone_rubble_warm')
+            continue
         x0, y0, _ = P(0.0, 0.0)
         nx, ny = (P(1.0, 0.0)[0] - x0), (P(1.0, 0.0)[1] - y0)
         tx, ty = (-ny, nx) if not first else (ny, -nx)            # along the road, away from the wall
