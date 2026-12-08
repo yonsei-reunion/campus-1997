@@ -13,7 +13,7 @@
 // drawn (its shadow still is); the head bobs a little with the steps of the walk clip.
 import * as THREE from 'three';
 import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
-import { locomotion } from './characters.js';
+import { locomotion, turnStep } from './characters.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
 import { tallOf } from './who.js';
 
@@ -598,7 +598,9 @@ export class Player {
     if (ny <= g + 0.02 || (this.vy <= 0 && ny < g + 0.35)) { ny = g; this.vy = 0; }
     this.pos.set(nx, ny, nz);
     this.actor.holder.rotation.y = this.heading;
-    locomotion(this.actor, this.speed, WALK + 0.5);
+    // turning on the spot: short steps round (characters.js turnStep), not a statue turned on a plate
+    if (!target && !this.speed && inp.turn) turnStep(this.actor);
+    else locomotion(this.actor, this.speed, WALK + 0.5);
     this.actor.mixer.update(dt);
     this.updateCamera(dt, inp);
   }

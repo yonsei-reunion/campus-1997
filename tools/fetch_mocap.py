@@ -36,7 +36,7 @@ ACCAD = {'Female1_bvh.zip': ['Female1_B03_Walk1', 'Female1_A01_Stand', 'Female1_
          'Male2_bvh.zip': ['Male2_A2_Sway', 'Male2_A4_LookAround']}
 
 CMU_RAW = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/'
-CMU = ['07_01', '08_01', '35_17']                 # walk, walk (fast), run/jog
+CMU = ['07_01', '08_01', '35_17', '127_07']       # walk, walk (fast), run/jog, run
 CMU_EXTRA = ['READMEFIRST.txt']
 
 UAL = {'ual1': ('https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip',

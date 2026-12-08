@@ -25,7 +25,7 @@ const sub = (id) => (!HERO[id] && NAMED[id] ? kind(id) : '');
 const kind = (id) => (STUDENTS.includes(id) ? (isWoman(id) ? '여학생' : '남학생') : kindOf(id) === 'prof' ? '교수님' : '교직원');
 // the clips to show: [label, clip, once, ball motion (over the clip)]
 const MOVES = [['서 있기', 'idle'], ['둘러보기', 'idle-look'], ['팔짱', 'idle-fold'], ['이야기', 'talk'], ['전화', 'phone'],
-  ['인사', 'emote-yes', true], ['걷기', 'walk'], ['뛰기', 'sprint'], ['앉기', 'sit'], ['슛', 'idle', false, 'shoot'], ['패스', 'idle', false, 'pass']];
+  ['인사', 'emote-yes', true], ['걷기', 'walk'], ['뛰기', 'run'], ['앉기', 'sit'], ['슛', 'idle', false, 'shoot'], ['패스', 'idle', false, 'pass']];
 let BP = null;                           // ballpose.js, once a ball motion is picked
 // the sides to look from: the person turned by this much (0: facing the view; their left is +x)
 const SIDES = [['앞', 0], ['오른쪽', Math.PI / 2], ['뒤', Math.PI], ['왼쪽', -Math.PI / 2]];
@@ -346,7 +346,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     // (the opened person only) the head and the shoulders
     const near = face && slot === zoom;
     const top = tallOf(slot.id) * slot.a.tall + slot.a.holder.position.y - (move[1] === 'sit' ? 0.42 * slot.a.tall : 0);
-    const tall = near ? 0.62 : move[3] ? 2.6 : 2.1, wide = near ? 0.5 : move[3] ? 1.4 : /^(walk|sprint|sit|emote)/.test(move[1]) ? 1.25 : 0.92;
+    const tall = near ? 0.62 : move[3] ? 2.6 : 2.1, wide = near ? 0.5 : move[3] ? 1.4 : /^(walk|sprint|run|sit|emote)/.test(move[1]) ? 1.25 : 0.92;
     const d = Math.max(tall, wide / camera.aspect) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const y = near ? top - 0.2 : move[3] ? 1.15 : 0.9;
     camera.position.set(slot.x, y + (near ? 0.02 : 0.12), d);

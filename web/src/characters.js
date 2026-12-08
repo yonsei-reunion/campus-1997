@@ -1242,10 +1242,12 @@ export class Cast {
     for (const c of bag?.type === 'shoulder' ? this.carrying(rig, root, bag.side ?? -1) : rig.clips) actions[c.name] = mixer.clipAction(c);
     // (longer legs: longer strides at the same cadence)
     const a = { id, bag, holder, root, mixer, actions, current: null, walkSpeed: rig.walkSpeed * tall, runSpeed: rig.runSpeed * tall, after: null, tall,
-      stand: 'idle', gait: null, walks: {}, bagLate: late ? { look, bare } : null };
+      stand: 'idle', gait: null, walks: {}, runs: {}, bagLate: late ? { look, bare } : null };
     // the walks, slowest first: clip -> its speed over the ground at this person's size
     for (const n of WALKS) if (actions[n] && rig.speeds[n]) a.walks[n] = rig.speeds[n] * tall;
     if (!Object.keys(a.walks).length) a.walks.walk = a.walkSpeed;
+    for (const n of RUNS) if (actions[n] && rig.speeds[n]) a.runs[n] = rig.speeds[n] * tall;
+    if (!Object.keys(a.runs).length && actions.sprint) a.runs.sprint = a.runSpeed;
     mixer.addEventListener('finished', () => { const next = a.after || a.stand; a.after = null; play(a, next, { fade: 0.3 }); });
     play(a, 'idle', { fade: 0 });
     return a;
@@ -1303,7 +1305,7 @@ export class Cast {
 // and beside the bag it comes no nearer the body than standing.  The upper arm is turned to put the elbow so, the
 // forearm goes with it.
 // carryClip: `clip` with the arm of the side S ('L' | 'R') so, or null where the elbow never goes behind there
-const CARRY = { walks: /^(walk|sprint)/, not: /^sit/, swing: 0.45, soft: 0.012 };
+const CARRY = { walks: /^(walk|sprint|run|step)/, not: /^sit/, swing: 0.45, soft: 0.012 };
 function carryClip(root, clip, idle, S) {
   const track = clip.tracks.find((t) => t.name === `UpperArm${S}.quaternion`);
   const B = (n) => root.getObjectByName(n);
@@ -1383,7 +1385,12 @@ export function play(a, name, opts = {}) {
 
 export const gesturing = (a) => a.current && a.current.loop === THREE.LoopOnce && a.current.isRunning();
 
-const WALKS = ['walk-slow', 'walk', 'walk-fast'];
+const WALKS = ['walk-slow', 'walk', 'walk-fast', 'walk-brisk'];
+// the runs: 'sprint' a jog (2.9 m/s), 'run' a run (4.6 m/s on the men's rig: the walker's 6.2 m/s at 1.4 times, not
+// the jog's 2.1 times; blender/mocap.py STRIDE_RUN)
+const RUNS = ['sprint', 'run'];
+// where in its cycle a clip has the left foot come down as the others do at their start ('run' starts on the right)
+const PHASE = { run: 0.5 };
 const STANDS = /^(idle|talk|phone)/;
 // the clip follows the ground speed: by the clip's measured foot speed, so feet do not slide.  Of the walks the one
 // whose own pace is nearest is played (kept until the speed is a quarter off it, so that it does not flicker between
@@ -1398,22 +1405,29 @@ export function locomotion(a, speed, runThreshold = 3.6) {
   }
   const v = Math.abs(speed);
   const from = a.current;
-  if (v > runThreshold && a.actions.sprint) {
-    a.gait = null;
-    inStep(from, play(a, 'sprint')).timeScale = v / a.runSpeed;
-    return;
-  }
-  let name = a.gait;
-  if (!name || v > a.walks[name] * 1.28 || v < a.walks[name] * 0.78) {
+  const gaits = v > runThreshold && Object.keys(a.runs).length ? a.runs : a.walks;
+  let name = gaits[a.gait] ? a.gait : null;
+  if (!name || v > gaits[name] * 1.28 || v < gaits[name] * 0.78) {
     name = null;
-    for (const n in a.walks) if (!name || Math.abs(Math.log(v / a.walks[n])) < Math.abs(Math.log(v / a.walks[name]))) name = n;
+    for (const n in gaits) if (!name || Math.abs(Math.log(v / gaits[n])) < Math.abs(Math.log(v / gaits[name]))) name = n;
     a.gait = name;
   }
-  inStep(from, play(a, name)).timeScale = Math.sign(speed) * v / a.walks[name];
+  inStep(from, play(a, name)).timeScale = Math.sign(speed) * v / gaits[name];
 }
-// a walk or the run coming in after another: at the same point of the stride
+// turning on the spot: short steps round ('step': the slow walk's steps at 0.4 of their length, blender/mocap.py), or
+// the slow walk slowly on a rig without it
+export function turnStep(a) {
+  if (gesturing(a)) return;
+  if (!a.actions.step) { locomotion(a, 0.45); return; }
+  a.gait = null;
+  inStep(a.current, play(a, 'step')).timeScale = 1.25;
+}
+// a walk or a run coming in after another: at the same point of the stride
 function inStep(from, act) {
-  if (from && from !== act && /^(walk|sprint)/.test(from.getClip().name)) act.time = (from.time / from.getClip().duration) * act.getClip().duration;
+  if (from && from !== act && /^(walk|sprint|run|step)/.test(from.getClip().name)) {
+    const f = from.time / from.getClip().duration - (PHASE[from.getClip().name] || 0) + (PHASE[act.getClip().name] || 0);
+    act.time = (f - Math.floor(f)) * act.getClip().duration;
+  }
   return act;
 }
 
