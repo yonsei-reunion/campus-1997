@@ -2117,7 +2117,12 @@ def skirt_sit(arm, parts, s):
 # the depth, from the front, the one eases into the other: the side seams, the dark face inside the hem); and within
 # `mid` of the middle (of the half width there) the two sides' bones share it, half and half on the middle line, so
 # the cloth is one piece across the front and the back.  What skirt_sit gave to the hips stays theirs.
-SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30)
+# The pack hangs the cloth between the thighs on the hips far below the joints (on the middle line 13 cm under them
+# still half Body's, its neighbours in the row all their thigh's): when a knee comes up in a run that one point stays
+# behind and the front shows a notch down the middle, as two panels. So a point within `mid` of the middle gets the
+# thighs' share its row has outside it (`row`: up to that share of the half width, on its own side of the depth), taken
+# from Body first.
+SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30, row=0.75)
 SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR'}
 
 
@@ -2151,6 +2156,34 @@ def skirt_tube(arm, ob):
         box[k] = (max(abs(c.x) for c in cs), min(c.y for c in cs), max(c.y for c in cs))
     gl, gr = ob.vertex_groups['UpperLeg.L'], ob.vertex_groups['UpperLeg.R']
     gs = {k: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for k, n in SKIRT_BONES.items()}
+    # (the middle line: the thighs' share of its row)
+    legs = (gl.index, gr.index)
+    share = {i: sum(g.weight for g in me.vertices[i].groups if g.group in legs) for i in vs}
+    body = ob.vertex_groups.get('Body')
+    for i in vs:
+        c, k = co[i], round(co[i].z * 100)
+        wide, front, back = box[k]
+        if abs(c.x) >= T['mid'] * wide:
+            continue
+        fore = c.y < (front + back) / 2
+        near = [share[j] for j in vs if abs(round(co[j].z * 100) - k) <= 1 and T['mid'] * wide <= abs(co[j].x) <= T['row'] * wide
+                and (co[j].y < (front + back) / 2) == fore]
+        more = (sum(near) / len(near) if near else 0.0) - share[i]
+        if more < 1e-3:
+            continue
+        ws = {g.group: g.weight for g in me.vertices[i].groups if g.group not in legs and g.weight > 0}
+        took = 0.0
+        if body is not None and body.index in ws:           # (from Body first, then from the others alike)
+            took = min(more, ws[body.index])
+            body.add([i], ws.pop(body.index) - took, 'REPLACE')
+        rest = sum(ws.values())
+        if more - took > 1e-6 and rest > 1e-6:
+            f = min(1.0, (more - took) / rest)
+            for gi, w in ws.items():
+                ob.vertex_groups[gi].add([i], w * (1 - f), 'REPLACE')
+            took += rest * f
+        for g in (gl, gr):
+            g.add([i], (share[i] + took) / 2, 'REPLACE')
     for i, c in co.items():
         ws = {g.group: g.weight for g in me.vertices[i].groups}
         tot = ws.get(gl.index, 0.0) + ws.get(gr.index, 0.0)
