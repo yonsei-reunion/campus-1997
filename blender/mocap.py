@@ -642,7 +642,7 @@ def _calm(R, seconds, fps, loop):
 
 def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, posture=None, tall=True, seat=None,
           twist=0.0, elbow=0.0, stride=1.0, sway=1.0, s=1.0, look=1.0, turn=1.0, calm=0.0, level=0.0, upright=0.0,
-          lap=None, knees=1.0, arm_down=0.0):
+          lap=None, knees=1.0, arm_down=0.0, lean=0.0):
     """The motion on the rig: {bone: (n, 4, 4) armature-space matrices} for the bones that get keys, and a report.
     arm_out: degrees the hanging arms are held further from the body; twist: degrees the forearms and hands are
     turned out (thumbs forward); hold_feet: the feet stay in one place; stance: the feet's distance from the middle
@@ -662,7 +662,9 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
     steps); lap: the hands of a seated clip laid on the thighs (see LAP: the take's arms hold them where its own
     actor's thighs were; its `sides`: 'L', 'R' or both); knees: a seated clip's knees (and feet) this much of their
     distance from the middle line; arm_down: degrees the arms are let down about the shoulders (a seated actor talking
-    with both hands held out at the chest's height)."""
+    with both hands held out at the chest's height); lean: degrees the pelvis is stood back up from a forward lean
+    about the line through the hip joints, all that is above it with it (a run taken leaning 20 degrees forward:
+    `upright` alone would leave the pelvis leaning and bend the back; the legs still reach the same footfalls)."""
     tk, j, n = mo.take, mo.j, len(mo)
     k = rig.legs / source_legs(tk, j)
     if pose is not None:
@@ -676,6 +678,10 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
     if turn != 1.0:
         yaw = np.unwrap(heading(Dp0))
         Dp = rot_z(-(1 - turn) * (yaw - yaw.mean())) @ Dp0
+    Kl = None
+    if lean:                                                # (the trunk back up, about the hips' own side to side)
+        Kl = rot_axis(np.einsum('nij,j->ni', Dp, np.array([1., 0, 0])), -np.radians(lean))
+        Dp = Kl @ Dp
     hip = hip_mid(mo) * k
     hip[:, 2] = rig.ankle[2] + (hip_mid(mo)[:, 2] - ground) * k
     # (a cycle is centred on the hips, a stand on the feet, a seated clip on the hips)
@@ -753,12 +759,14 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
     if sway != 1.0 or turn != 1.0:
         rel = m_pow(rel, np.full(n, sway))
         Dc = Dp @ rel
+    elif lean:
+        Dc = Kl @ Dc
     if upright:                                             # (the chest back up, about the hips' own side to side)
         Dc = rot_axis(np.einsum('nij,j->ni', Dp, np.array([1., 0, 0])), -np.radians(upright)) @ Dc
         rel = np.swapaxes(Dp, -1, -2) @ Dc
     # (with the hips turned less or the chest stood up, what hangs on the chest goes with the chest: K takes it from
     # where the take has it)
-    K = Dc @ np.swapaxes(Dc0, -1, -2) if turn != 1.0 or upright else None
+    K = Dc @ np.swapaxes(Dc0, -1, -2) if turn != 1.0 or upright else Kl        # (Kl: the lean's turn alone, or None)
     with_chest = (lambda M: K @ M) if K is not None else (lambda M: M)
     for bone, share in SPINE:
         turns[bone] = Dp @ m_pow(rel, np.full(n, share))
@@ -1032,6 +1040,12 @@ _F1 = dict(level=1.0, posture={'neck': 4.0})
 # steps (a longer stride lowers the hips: 5 cm at 1.08 on the men's rig), so the cadence goes up less: the run at
 # about 1.4 times, the walk at about 1.35 (locomotion: the nearest speed)
 STRIDE_RUN, STRIDE_BRISK = 1.08, 1.15
+# CMU 127_07 is run leaning 20 degrees forward from the hips (pelvis 19, chest 21) with the head held back 10 past
+# upright: a neck craned 31 degrees against the chest. `lean` stands pelvis and trunk back up to the jog's lean (chest
+# 10 degrees), and the neck and the head, which go with it, are brought forward again to a level head (posture: a
+# negative value pitches a part forward). The jog (35_17) holds its head back the same 11 degrees over a chest at 8.
+_RUN = dict(lean=11.0, posture={'neck': -19.0, 'head': -21.0})
+_JOG = dict(posture={'neck': -9.0, 'head': -11.0})
 # 'step': the slow walk in short steps, played while the walker turns on the spot (player.js; not one of the walks)
 STRIDE_STEP = 0.4
 CLIPS = {
@@ -1039,8 +1053,8 @@ CLIPS = {
         'walk': dict(take=('cmu', '07_01'), cycle=(71, 202)),
         'walk-slow': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252)),
         'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215)),
-        'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, arm_out=8),
-        'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, arm_out=8, stride=STRIDE_RUN),
+        'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, arm_out=8, **_JOG),
+        'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, arm_out=8, stride=STRIDE_RUN, **_RUN),
         'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=STRIDE_BRISK),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=STRIDE_STEP),
         'idle': dict(take=('100style', 'Neutral_ID'), stand=(600, 960), fps=15, hold_feet=True),
@@ -1057,8 +1071,9 @@ CLIPS = {
         'walk': dict(take=('accad', 'Female1_B03_Walk1'), cycle=(96, 134), **_F1),
         'walk-slow': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=0.92, sway=0.7, arm_out=9),
         'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92, sway=0.7, arm_out=10),
-        'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, stride=0.92, sway=0.7, arm_out=10),
-        'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, stride=0.92 * STRIDE_RUN, sway=0.7, arm_out=10),
+        'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, stride=0.92, sway=0.7, arm_out=10, **_JOG),
+        'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, stride=0.92 * STRIDE_RUN, sway=0.7, arm_out=10,
+                    **_RUN),
         'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92 * STRIDE_BRISK, sway=0.7, arm_out=10),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=0.92 * STRIDE_STEP, sway=0.7, arm_out=9),
         'idle': dict(take=('accad', 'Female1_A01_Stand'), stand=(5, 70), fps=15, hold_feet=True, arm_out=4, **_F1),
