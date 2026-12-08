@@ -10843,6 +10843,13 @@ AUD_YARD = unary_union([AUD_RAMP_CW, AUD_RAMP_WALK, AUD_TERRACE.buffer(-1.0), co
     .difference(AUD_RAMP_BAND).difference(unary_union(AUD_TREE_BEDS))
 _ypaint([AUD_YARD], _ga)
 _ypaint([AUD_SIDE_POLY], _ga)                 # (대강당 북쪽 곁길 어귀 · 별관 앞마당 어귀)
+# 대강당 앞 둑의 쐐기 (s 433 - 452): from the wall's face out past the drive's west kerb, asphalt.  An OSM walk (the
+# garden's of today) left its paving between the bank's floor and the drive (2026-12-09 note 「여기 굳이 보도블럭 타일이
+# 남아있을 이유가 있을까?」); the bank's own floor (_gb below) is painted over it again
+_awq = [(q_[0], q_[10]) for q_ in AUD_BANK['sections'] if q_[0] <= 452.0]       # (s, the bank's depth)
+_ypaint([Polygon([along_raw(s_, AUD_BANK['side'] * E_WALK)[:2] for s_, _ in [(_awq[0][0] - 0.5, 0)] + _awq] +
+                 [along_raw(s_, AUD_BANK['side'] * (E_WALK + to_ + 1.5))[:2] for s_, to_ in (_awq + [(_awq[0][0] - 0.5, _awq[0][1])])[::-1]])],
+        _ga)
 # 대강당 북쪽 날개 둘레 (audnorth97.PAVE, reference/고증/4.5.1 「북쪽 날개 둘레」): the terrace's paving up to the north
 # wing's west wall and along the strip north of it (the 1997 scans; the game had lawn and today's walks there)
 _ypaint([audnorth97.PAVE.difference(Polygon(next(b_['footprint'] for b_ in buildings if b_['id'] == 371403811)).buffer(0.2))], _ga)
