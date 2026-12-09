@@ -992,7 +992,7 @@ async function main() {
   });
   // 대강당 앞 농구장 (src/hoops.js): loaded when the walk or the view comes near the court, or for the 1-minute game
   // (src/shootout.js, loaded when it starts); neither comes with the page (loadBall, startShoot below)
-  let ball = null, ballLoad = null, shootout = null;
+  let ball = null, ballLoad = null, ballMiss = false, shootout = null;      // (ballMiss: hoops.js not fetched, not asked again on the way past the court)
   // 미니 게임 등록부: every mini game other than the 1-minute shootout and the race (which predate it) pushes one entry
   //   { on: () => bool,            under way (the walk's map, bird view, memory cards and prompts are its own then)
   //     busy?: () => bool,         a card of its own open (results, picker): main.js leaves the keys to it
@@ -1442,15 +1442,16 @@ async function main() {
     indoor = s;
     s.active = true;
   };
-  // a page left open over a deploy: the interior's code (named after this deploy's main script) is gone from the server.
-  // Then the new deploy is loaded at that interior's start card (the library: the floor that was asked for)
-  const reloadInto = async (m, floor) => {
+  // a page left open over a deploy: the code of an interior or a mini game (each named after this deploy's main script)
+  // is gone from the server. Then the new deploy is loaded at that one's start card (q: indoor=… / game=…)
+  const reloadFresh = async (q) => {
     if (!(await newerDeploy())) return false;
     ui.toast('게임이 새로 올라와서 다시 불러와요', 4000);
-    const key = m.kind === 'library' ? `library${floor ?? 1}` : 'subway';
-    setTimeout(() => { location.href = `play.html?indoor=${key}`; }, 1500);
+    setTimeout(() => { location.href = `play.html?${q}`; }, 1500);
     return true;
   };
+  // (the library: the floor that was asked for)
+  const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : 'subway'}`);
   const fadeWait = (m) => { $('#fade').dataset.wait = m.kind === 'library' ? '도서관 안을 준비하는 중…' : '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
@@ -1640,12 +1641,20 @@ async function main() {
   // sound (src/audio.js): synthesized, started by the first click of the title card
   const sound = new Sound({ camera, campus, hf: hfNear });
   birds.onTakeOff = (b) => sound.flap(b.x, b.h + 0.3, -b.y);
+  // a mini game's code not fetched: the new deploy at its start card when there is one, else told (null: the caller
+  // stops; its load is tried anew at the next press)
+  const gameFailed = async (key, err) => {
+    console.error(err);
+    if (!(await reloadFresh(`game=${key}`))) ui.toast(`미니 게임을 열지 못했어요 · ${GAME_LIST.find(([k]) => k === key)?.[1] ?? key}`, 2500);
+    return null;
+  };
+  // (the ball is fetched also when the walker comes near the court: a failure there is quiet, startShoot tells it)
   const loadBall = () => (ballLoad ||= !S.court ? Promise.resolve(null) : import('./hoops.js').then(({ Basketball }) => {
     ball = new Basketball({ scene, player, ui, court: S.court, hf: hfNear, shadows, mobile: MOBILE, patch: globalPatch });
     ball.onSound = (what, p, k) => sound.ball(what, p, k);
     if (blobs) blobs.ball = ball;
     return ball;
-  }));
+  }).catch((err) => { ballLoad = null; ballMiss = true; console.error(err); return null; }));
   // the shot: held down with the ball in hand and let go (hoops.js), by E, Space or the prompt button; `by` says which,
   // so only that one coming up shoots
   let shotBy = null;
@@ -1664,8 +1673,9 @@ async function main() {
     const btn = $('#shoot-start'), go = $('#shoot-go');
     shootLoading = btn.disabled = go.disabled = true;
     try {
-      const [{ Shootout }] = await Promise.all([import('./shootout.js'), loadBall()]);
-      if (!ball) return;
+      let Shootout;
+      try { [{ Shootout }] = await Promise.all([import('./shootout.js'), loadBall()]); } catch (err) { await gameFailed('shoot', err); return; }
+      if (!ball) { if (S.court) await gameFailed('shoot', new Error('hoops.js not loaded')); return; }
       shootout ||= new Shootout({ scene, cast, player, ball, ui, bubbles: crowd.bubbles, shadows, blobs, sound, mobile: MOBILE,
         onQuit: () => { document.body.classList.remove('shootout'); resume(); ui.toast('농구장에서 산책을 이어 가요'); } });
     } finally { shootLoading = btn.disabled = go.disabled = false; }
@@ -1739,10 +1749,10 @@ async function main() {
     onQuit: () => {
       for (const o of [crowd, townCrowd, traffic, street]) if (o) o.hidden = false;
       document.body.classList.remove('racing'); resume(); ui.toast('달리기를 마치고 산책을 이어 가요'); },
-  }))));
+  }))).catch((err) => { raceLoad = null; return gameFailed('run', err); }));
   const openRace = async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
-    (await loadRace()).openPicker();
+    (await loadRace())?.openPicker();
   };
   $('#run-start').addEventListener('click', openRace);
   $('#run-go').addEventListener('click', openRace);
@@ -1774,8 +1784,8 @@ async function main() {
       ui.setPrompt(null);
     },
     onQuit: () => { document.body.classList.remove('photoquiz'); resume(); ui.toast('사진 찾기를 마치고 산책을 이어 가요'); },
-  })))).then((q) => { if (window.__y97) window.__y97.quiz = q; return q; });
-  const startQuiz = async (e) => { e?.stopPropagation(); e?.currentTarget?.blur(); (await loadQuiz()).start(); };
+  })))).then((q) => { if (window.__y97) window.__y97.quiz = q; return q; }, (err) => { quizLoad = null; return gameFailed('photo', err); });
+  const startQuiz = async (e) => { e?.stopPropagation(); e?.currentTarget?.blur(); (await loadQuiz())?.start(); };
   $('#photo-start').addEventListener('click', (e) => { sound.start(); startQuiz(e); });
   $('#photo-go').addEventListener('click', startQuiz);
   $('#photo-quit').addEventListener('click', (e) => { e.stopPropagation(); quiz?.stop(); });
@@ -1802,11 +1812,11 @@ async function main() {
       ui.setPrompt(null);
     },
     onQuit: () => { document.body.classList.remove('paging'); resume(); ui.toast('삐삐를 끄고 산책을 이어 가요'); },
-  }))));
+  }))).catch((err) => { pagerLoad = null; return gameFailed('pager', err); }));
   const startPager = async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
     sound.start();
-    await loadPager();
+    if (!(await loadPager())) return;
     if (window.__y97) window.__y97.pager = pager;       // (headless checks)
     pager.start();
   };
@@ -1838,10 +1848,10 @@ async function main() {
       forest.update(camera.position, true);
     },
     onQuit: () => { document.body.classList.remove('cheering'); resume(); ui.toast('응원 연습을 마치고 산책을 이어 가요'); },
-  }))));
+  }))).catch((err) => { cheerLoad = null; return gameFailed('cheer', err); }));
   const openCheer = async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
-    (await loadCheer()).openPicker();
+    (await loadCheer())?.openPicker();
   };
   $('#cheer-start').addEventListener('click', (e) => { sound.start(); openCheer(e); });
   $('#cheer-go').addEventListener('click', openCheer);
@@ -1873,11 +1883,11 @@ async function main() {
       forest.update(camera.position, true);
     },
     onQuit: () => { document.body.classList.remove('classing'); resume(); ui.toast('강의실 찾기를 마치고 산책을 이어 가요'); },
-  }))));
+  }))).catch((err) => { lectureLoad = null; return gameFailed('class', err); }));
   const openLecture = async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
     sound.start();
-    (await loadLecture()).openPicker();
+    (await loadLecture())?.openPicker();
   };
   $('#class-start').addEventListener('click', openLecture);
   $('#class-go').addEventListener('click', openLecture);
@@ -1903,14 +1913,14 @@ async function main() {
       forest.update(camera.position, true);
     },
     onQuit: () => { document.body.classList.remove('bdaygame'); resume(); ui.toast('생일 축하를 마치고 산책을 이어 가요'); },
-  }))));
+  }))).catch((err) => { bdayLoad = null; return gameFailed('bday', err); }));
   const bdayGame = { on: () => !!bday?.on, busy: () => !!bday?.busy, stop: () => bday?.stop(), update: (dt, t, p) => bday?.update(dt, t, p),
     pauseButtons: (g) => { $('#bday-go').hidden = g || !birthday; $('#bday-quit').hidden = !bday?.on; } };
   games.push(bdayGame);
   const startBday = async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
     sound.start();
-    (await loadBday()).start();
+    (await loadBday())?.start();
   };
   $('#bday-start').hidden = !birthday;
   $('#bday-start').addEventListener('click', startBday);
@@ -2304,7 +2314,7 @@ async function main() {
     gates.update(dt, traffic);
     fountainWater?.update(dt, camera);
     lib.uniforms.uWindT.value = tAcc;     // the wind in the leaves, branches and banners (materials.js sway)
-    if (!ballLoad && S.court && (focus.x - S.court.pos[0]) ** 2 + (focus.z + S.court.pos[1]) ** 2 < 150 * 150) loadBall();
+    if (!ballLoad && !ballMiss && S.court && (focus.x - S.court.pos[0]) ** 2 + (focus.z + S.court.pos[1]) ** 2 < 150 * 150) loadBall();
     ball?.update(dt, tAcc, started && !bird.active);
     shootout?.update(dt, tAcc, paused || ui.memoryOpen || ui.mapOpen);
     race?.update(dt, tAcc, paused || ui.memoryOpen || ui.mapOpen);
