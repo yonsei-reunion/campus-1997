@@ -115,6 +115,9 @@ main { max-width: 960px; margin: 0 auto; padding: 30px 16px 40px; }
 .act:hover { border-color: var(--ac-ink); color: var(--ac-ink); }
 .act.go { border-color: var(--ac-ink); background: var(--ac-ink); color: #fff; }
 .act.go:hover { filter: brightness(1.12); color: #fff; }
+.acts.floors { margin-top: 6px; align-items: center; }
+.acts.floors .act { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.floors-k { font-size: 12px; color: #6b675e; margin-right: 2px; }
 
 /* ------------------------------------------------------------ 최근 쪽지: SNS 피드 */
 .feed { display: grid; grid-template-columns: 1fr; gap: 0; max-width: 640px; margin: 0 auto; }

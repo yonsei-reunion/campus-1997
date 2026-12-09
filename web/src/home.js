@@ -12,7 +12,7 @@ import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';
 import { renderItems, dateLabel, summaryList } from './notes.js';
 import { mountCredits } from './credits.js';
-import { GAME_LIST, INDOOR_LIST } from './games.js';
+import { GAME_LIST, INDOOR_LIST, LIB_FLOORS } from './games.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -215,6 +215,16 @@ async function loadIndoor() {
     const acts = card.appendChild(el('div', 'acts'));
     acts.appendChild(el('a', 'act go', '바로 들어가기')).href = `play.html?indoor=${key}`;
     acts.appendChild(copyBtn('주소 복사', `play.html?indoor=${key}`));
+    // the library's floors: straight to one (the ground floor inside the main door, the others at the stairs)
+    if (key === 'library') {
+      const fl = card.appendChild(el('div', 'acts floors'));
+      fl.appendChild(el('span', 'floors-k', '층으로 바로'));
+      for (const [n, fname, fdesc] of LIB_FLOORS) {
+        const a = fl.appendChild(el('a', 'act', `${n}층`));
+        a.href = `play.html?indoor=library${n}`;
+        a.title = `${fname}: ${fdesc}`;
+      }
+    }
   }
 }
 

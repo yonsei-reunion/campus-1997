@@ -164,20 +164,21 @@ export class Memos {
 
   // the walker into a scene of its own (신촌역 안, the library's reading room: zone 1 or 3): the notes drawn there, stuck
   // to its walls, placed by placeAt; leave(): back to the campus's
-  enter(scene, walls, placeAt, zone = 1) {
+  // (only: which of the zone's notes are drawn: the library's floor the walker is on)
+  enter(scene, walls, placeAt, zone = 1, only = null) {
     this._saved = { walls: this.walls, placeAt: this.placeAt };
-    Object.assign(this, { walls, placeAt, inside: zone });
+    Object.assign(this, { walls, placeAt, inside: zone, only });
     scene.add(this.group);
     this._near = -1;
   }
   leave() {
     if (!this.inside) return;
-    Object.assign(this, this._saved, { inside: false });
+    Object.assign(this, this._saved, { inside: false, only: null });
     this.scene.add(this.group);
     this._near = -1;
   }
   // a note is seen where the walker is (the campus, inside the station: its stairs too, or inside the library)
-  _seen(o) { return !o.off && (this.inside === 3 ? o.zone === 3 : this.inside ? o.zone === 1 || o.zone === 2 : o.zone === 0 || o.zone === 2); }
+  _seen(o) { return !o.off && (this.inside === 3 ? o.zone === 3 && (!this.only || this.only(o.n)) : this.inside ? o.zone === 1 || o.zone === 2 : o.zone === 0 || o.zone === 2); }
 
   // ---------------------------------------------------------------- data
   async load() {

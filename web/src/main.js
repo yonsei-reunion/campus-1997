@@ -42,7 +42,7 @@ import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
-import { GAME_LIST, GAME_SEASON, INDOOR_LIST } from './games.js';
+import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
@@ -183,7 +183,8 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
 const quick = (() => {
   const q = new URLSearchParams(location.search);
   const memo = q.get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null, tour = memo === null && !game && q.has('tour');
-  const indoor = memo === null && !game && !tour ? INDOOR_LIST.find(([k]) => k === q.get('indoor'))?.[0] ?? null : null;
+  const ik = q.get('indoor') ?? '', lf = /^library([1-6])$/.exec(ik);
+  const indoor = memo === null && !game && !tour ? (lf ? ik : INDOOR_LIST.find(([k]) => k === ik)?.[0] ?? null) : null;
   if (memo === null && !game && !tour && !indoor) return null;
   const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
   const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
@@ -203,7 +204,8 @@ const quick = (() => {
     when.innerHTML = '언제 둘러볼까요? <small class="hint">계절 · 시점</small>';
     ask.textContent = '내려가 걸을 때 누구로 걸을까요?';
   } else if (indoor) {
-    const [, name, text] = INDOOR_LIST.find(([k]) => k === indoor);
+    const fl = lf && LIB_FLOORS.find(([n]) => n === +lf[1]);
+    const [, name, text] = fl ? [indoor, `중앙도서관 ${fl[1]}`, fl[2]] : INDOOR_LIST.find(([k]) => k === indoor);
     kick.textContent = '실내';
     title.textContent = name;
     desc.textContent = text;
@@ -1362,27 +1364,92 @@ async function main() {
     if (g !== null) player.pos.y = g;
     if (s.paidAt?.(a.x, a.y, player.pos.y)) s.ticket = 'in';
   };
+  // the library's floor of a height (해발): its floors' heights as library.js floorHeight (the terrace, then 3.4 m and
+  // 3.75 m storeys)
+  const libFloor = (z) => {
+    const h = z - LIB_DOOR.z;
+    return h < 3.4 ? 1 : Math.max(2, Math.min(6, 2 + Math.floor((h - 3.4) / 3.75)));
+  };
   // the interior of a door, built (its code fetched first; the signs' font first too: a canvas drawn before the web
-  // font is in falls back to what the system has, boxes where it has no Korean)
-  const makeIndoor = async (m) => {
-    await document.fonts?.load('700 64px "Noto Sans KR"', '열람실 정숙 신촌역').catch(() => {});
+  // font is in falls back to what the system has, boxes where it has no Korean). The library: one floor (by the
+  // note's height, else the one asked for, else the ground floor from the main door)
+  const makeIndoor = async (m, at = null, floor = null, where = null) => {
+    await document.fonts?.load('700 64px "Noto Sans KR"', '열람실 정숙 신촌역 층별안내 솟을샘').catch(() => {});
     if (m.kind === 'library') {
       const { Library } = await import('./library.js');
-      return new Library(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
+      const n = at ? libFloor(at.z) : floor ?? 1;
+      return new Library(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season }, n, where);
     }
     const { Subway } = await import('./subway.js');
     // (the exit map's buildings: the game's own markers round the junction)
     const marks = (campus.markers || []).filter((q) => ['금강제화', '홍익문고', '그랜드백화점'].includes(q.name)).map((q) => ({ name: q.name, x: q.pos[0], y: q.pos[1] }));
     return new Subway(campus.town?.entrances ?? [], m.e[5], { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, map: { lanes: campus.town?.lanes, marks } });
   };
-  const enterIndoor = async (m, at = null) => {
+  // a choice of a few (the library's lift: which floor): resolves to the chosen value, or null
+  const pickIndoor = (q, opts) => new Promise((res) => {
+    player.enabled = false;
+    player.keys.clear();
+    touch.reset();
+    ui.setPrompt(null);
+    $('#pick-q').textContent = q;
+    const row = $('#pick-row');
+    row.replaceChildren();
+    const done = (v) => {
+      $('#pick-ask').hidden = true;
+      row.replaceChildren();
+      player.enabled = started && !paused && !indoorBusy;
+      res(v);
+    };
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = o.label;
+      b.onclick = (e) => { e.stopPropagation(); done(o.value); };
+      row.appendChild(b);
+    }
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'no';
+    no.textContent = '닫기';
+    no.onclick = (e) => { e.stopPropagation(); done(null); };
+    row.appendChild(no);
+    $('#pick-ask').hidden = false;
+    row.firstChild?.focus();
+  });
+  // the walker into an interior built: its walls, its walked faces, no lawn lift or walls of the halls; its notes (the
+  // library: this floor's only); set down where it comes in (or at a note)
+  const mountIndoor = (s, at) => {
+    // (no heightfield in there: the walked faces only; the camera behind kept in front of the walls and ceilings)
+    Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
+      camClip: (head, cam) => s.camClip(head, cam) });
+    s.scene.add(player.actor.holder);
+    memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y), s.zone, s.holds ? (n) => s.holds(n.z) : null);      // (its notes, put on its walls)
+    post.ao.scene = post.render.scene = s.scene;
+    if (post.taa) post.taa.reset = true;
+    if (post.eye) post.eye.reset = true;
+    const st = s.start();
+    player.teleport(st.x, st.y, st.yaw);
+    if (st.z != null) { player.pos.y = st.z; player.vy = 0; }        // (not the highest walked face under it: a stair's)
+    if (at) arriveIn(s, at);
+    ui.setPlace(s.placeAt?.(player.x, player.y, player.pos.y) ?? s.title);
+    ui.setPrompt(null);
+    s.onLeave = (no) => leaveIndoor(false, no);
+    s.onFloor = (n, where) => switchFloor(n, where);
+    s.say = (text, ms) => ui.toast(text, ms);
+    s.pick = pickIndoor;
+    indoor = s;
+    s.active = true;
+  };
+  const fadeWait = (m) => { $('#fade').dataset.wait = m.kind === 'library' ? '도서관 안을 준비하는 중…' : '역 안을 준비하는 중…'; };
+  const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
     player.enabled = false;
     player.speed = 0;
+    fadeWait(m);
     const fading = fadeTo(true, true);
     let s;
     try {
-      s = await makeIndoor(m);
+      s = await makeIndoor(m, at, floor);
       await fading;
       s.backdrop?.(scene);
       await s.populate?.();
@@ -1394,33 +1461,54 @@ async function main() {
       indoorBusy = false;
       return;
     }
-    // the walker into the interior's world: its walls, its walked faces, no lawn lift or walls of the halls
     indoorSaved = { col: player.col, walk: player.walk, hf: player.hf, walls: player.walls, lift: player.lift, deckWalk: player.deckWalk,
       movers: player.movers, camClip: player.camClip, fpv: player.fpv, gain: sound.master?.gain.value };
-    // (no heightfield in there: the walked faces only; the camera behind kept in front of the walls and ceilings)
-    Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
-      camClip: (head, cam) => s.camClip(head, cam) });
-    s.scene.add(player.actor.holder);
-    memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y), s.zone);      // (its notes, put on its walls)
-    post.ao.scene = post.render.scene = s.scene;
-    if (post.taa) post.taa.reset = true;
-    if (post.eye) post.eye.reset = true;
-    const st = s.start();
-    player.teleport(st.x, st.y, st.yaw);
-    if (at) arriveIn(s, at);
+    mountIndoor(s, at);
     for (const id of ['#minimap', '#blabels']) $(id).style.visibility = 'hidden';
-    ui.setPlace(s.title);
-    ui.setPrompt(null);
     // (the outside heard through the walls: from below the street, through the hall's windows)
     if (sound.master && sound.ctx) sound.master.gain.setTargetAtTime(indoorSaved.gain * s.hush, sound.ctx.currentTime, 1.5);
-    s.onLeave = (no) => leaveIndoor(false, no);
-    s.say = (text, ms) => ui.toast(text, ms);
-    indoor = s;
-    s.active = true;
     await new Promise((r) => requestAnimationFrame(r));
     await fadeTo(false);
     // the keys at once, in the view the walker had
     s.goals = [];
+    player.cam.lift = s.camLift ?? 0;
+    player.enabled = started && !paused;
+    indoorBusy = false;
+  };
+  // the library from one floor to another (its stairs, a lift, the menu, a note): under the black the floor is built
+  // anew, the one left let go of. where: how the walker comes ('A-up', 'B-lift', …); at: a note's spot
+  const switchFloor = async (n, where = null, at = null) => {
+    const old = indoor;
+    if (!old || old.kind !== 'library' || (indoorBusy && !old.switching)) return;
+    indoorBusy = true;
+    player.enabled = false;
+    player.speed = 0;
+    player.goal = null;
+    fadeWait(old);
+    const fading = fadeTo(true, true);
+    let s;
+    try {
+      s = await makeIndoor(LIB_DOOR, at, n, where);
+      await fading;
+      await s.populate?.();
+    } catch (err) {
+      console.error(err);
+      ui.toast('그 층을 열지 못했어요', 2500);
+      old.switching = false;
+      await fadeTo(false);
+      player.enabled = started && !paused;
+      indoorBusy = false;
+      return;
+    }
+    old.active = false;
+    memos.leave();
+    const fpv = player.fpv;
+    mountIndoor(s, at);
+    player.setFpv(fpv);
+    old.dispose();
+    s.goals = [];
+    await new Promise((r) => requestAnimationFrame(r));
+    await fadeTo(false);
     player.cam.lift = s.camLift ?? 0;
     player.enabled = started && !paused;
     indoorBusy = false;
@@ -1461,9 +1549,12 @@ async function main() {
     $('#in-busy').hidden = !game;
     $('#in-subway').hidden = game || indoor?.kind === 'subway' || !ENTS.length;
     $('#in-library').hidden = game || indoor?.kind === 'library' || !LIB_DOOR;
+    $('#in-lib-floors').hidden = game || !LIB_DOOR;
+    document.querySelectorAll('[data-lib-floor]').forEach((b) => b.classList.toggle('on', indoor?.kind === 'library' && indoor.floor === +b.dataset.libFloor));
     $('#in-out').hidden = game || !indoor;
   };
-  const goIndoor = async (m, e) => {
+  // floor: the library's (from the lift's side of the stair on that floor; the ground floor inside the main door)
+  const goIndoor = async (m, e, floor = null) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
     if (!m || indoorBusy || inGame()) return;
     paused = false;
@@ -1472,11 +1563,17 @@ async function main() {
     if (ui.memoryOpen) ui.closeMemory();
     if (ui.mapOpen) ui.toggleMap(false);
     ball?.drop();
+    if (indoor?.kind === 'library' && m.kind === 'library') {
+      if (floor && floor !== indoor.floor) { indoor.switching = true; await switchFloor(floor, floor === 1 ? 'door' : 'A-lift'); }
+      else player.enabled = started;
+      return;
+    }
     if (indoor) await leaveIndoor(true);
-    await enterIndoor(m);
+    await enterIndoor(m, null, floor);
   };
   $('#in-subway').addEventListener('click', (e) => goIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], e));
   $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
+  document.querySelectorAll('[data-lib-floor]').forEach((b) => b.addEventListener('click', (e) => goIndoor(LIB_DOOR, e, +b.dataset.libFloor)));
   $('#in-out').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); paused = false; $('#pause').hidden = true; leaveIndoor(); });
   const openNearby = () => {
     if (indoorBusy) return;
@@ -1962,7 +2059,13 @@ async function main() {
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
         else { paused = false; $('#pause').hidden = true; }
-        if (indoor?.kind === kind) { arriveIn(indoor, at); player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); resume(); return; }
+        if (indoor?.kind === kind && (kind !== 'library' || indoor.floor === libFloor(n.z))) { arriveIn(indoor, at); player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); resume(); return; }
+        if (indoor?.kind === 'library' && kind === 'library') {
+          indoor.switching = true;
+          await switchFloor(libFloor(n.z), null, at);
+          if (indoor) { player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); }
+          return;
+        }
         if (indoor) await leaveIndoor(true);
         let m = LIB_DOOR;
         if (kind === 'subway') {
@@ -2124,6 +2227,7 @@ async function main() {
           lastPlace = tAcc;
           const m = !memos.open && memos.nearest(player.x, player.y, player.pos.y);
           ui.setPrompt(m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
+          if (indoor.kind === 'library') ui.setPlace(indoor.placeAt(player.x, player.y, player.pos.y));
         }
       }
       memos.update(dt, tAcc);
@@ -2306,7 +2410,8 @@ async function main() {
     },
   };
   window.__y97 = { get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
-    get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at) => enterIndoor(LIB_DOOR, at), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
+    get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
+    libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
@@ -2363,7 +2468,11 @@ async function main() {
       quick.leave();
       if (note) memos.go(note);
       else if (tour) $('#tour-start').click();
-      else if (indoor) { sound.start(); startWalk(); goIndoor(indoor === 'library' ? LIB_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0]); }
+      else if (indoor) {
+        sound.start(); startWalk();
+        const lf = /^library(\d)?$/.exec(indoor);
+        goIndoor(lf ? LIB_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+      }
       else $(`#${game}-start`).click();
     });
   }

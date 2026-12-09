@@ -565,5 +565,17 @@ body.birds #stick { display: none; }
 #subway-ask .ask-row { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
 #subway-yes { border: 0; border-radius: 8px; padding: 10px 22px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
 #subway-no { border: 2px solid var(--ink); border-radius: 8px; padding: 8px 20px; background: transparent; color: var(--ink); font-size: 16px; cursor: pointer; }
+/* 도서관 승강기: 층 고르기 (main.js pickIndoor) */
+#pick-ask { position: fixed; inset: 0; z-index: 26; display: grid; place-items: center; background: rgba(10,18,28,.35); padding: 8px; }
+#pick-ask .ask { background: var(--paper); border-radius: 10px; padding: 20px 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.35); text-align: center; max-width: 420px; }
+#pick-ask p { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+#pick-ask .ask-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+#pick-row button { border: 0; border-radius: 8px; padding: 10px 16px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+#pick-row button.no { border: 2px solid var(--ink); padding: 8px 16px; background: transparent; color: var(--ink); font-weight: 400; }
+#in-lib-floors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; grid-column: 1 / -1; }
+#in-lib-floors[hidden] { display: none; }
+#in-lib-floors span { font-size: 13px; color: var(--ink); opacity: .75; margin-right: 2px; }
+#pause #in-lib-floors button { display: inline-block; text-align: center; font-family: var(--font); border: 1px solid var(--ink); border-radius: 999px; padding: 4px 12px; background: transparent; color: var(--ink); font-size: 14px; cursor: pointer; }
+#pause #in-lib-floors button.on { background: var(--ink); color: var(--paper); }
 #fade { position: fixed; inset: 0; z-index: 30; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; }
-#fade.wait::after { content: '역 안을 준비하는 중…'; position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); color: #ccc; font-size: 15px; }
+#fade.wait::after { content: attr(data-wait); position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); color: #ccc; font-size: 15px; }

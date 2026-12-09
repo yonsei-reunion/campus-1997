@@ -242,7 +242,14 @@
       <div class="ask-row"><button id="subway-yes" type="button">들어가기</button><button id="subway-no" type="button">아니요</button></div>
     </div>
   </div>
-  <div id="fade" aria-hidden="true"></div>
+  <!-- a choice of a few inside (main.js pickIndoor: the library's lift, which floor) -->
+  <div id="pick-ask" hidden>
+    <div class="ask" role="dialog" aria-labelledby="pick-q">
+      <p id="pick-q">몇 층으로 갈까요?</p>
+      <div class="ask-row" id="pick-row"></div>
+    </div>
+  </div>
+  <div id="fade" aria-hidden="true" data-wait="역 안을 준비하는 중…"></div>
   <div id="pause" hidden>
     <div class="menu" role="dialog" aria-labelledby="menu-title">
       <h2 id="menu-title">메뉴 <small>잠시 멈춤<span class="pc-only"> · Esc를 누르면 다시 걸어요</span></small></h2>
@@ -276,7 +283,8 @@
         <section id="mpanel-indoor" class="menu-panel" role="tabpanel" aria-labelledby="mtab-indoor" hidden>
           <div class="go-row">
             <button id="in-subway" type="button"><b>2호선 신촌역</b><small>신촌 로터리 1번 출구 계단에서 대합실 · 승강장으로</small></button>
-            <button id="in-library" type="button"><b>중앙도서관 열람실</b><small>3층 일반열람실 문 앞으로</small></button>
+            <button id="in-library" type="button"><b>중앙도서관</b><small>정문 안 1층 로비로. 계단 · 승강기로 층을 오가요</small></button>
+            <div class="floor-row" id="in-lib-floors" hidden><span>도서관 층으로 바로</span><button type="button" data-lib-floor="1">1층</button><button type="button" data-lib-floor="2">2층</button><button type="button" data-lib-floor="3">3층</button><button type="button" data-lib-floor="4">4층</button><button type="button" data-lib-floor="5">5층</button><button type="button" data-lib-floor="6">6층</button></div>
             <button id="in-out" type="button" class="quit" hidden>밖으로 나가기</button>
           </div>
           <p class="menu-note" id="in-busy" hidden>미니 게임 중에는 실내로 갈 수 없어요</p>
