@@ -2165,7 +2165,7 @@ def skirt_sit(arm, parts, s):
 # back to where the one further back is (where an F bone lies now and how it turns: `The front` below).  Under the leg that leads, the front is that thigh's own (nothing comes
 # through it), and its back stays behind with the other leg; and the other way round.
 # Of a point's share of the thighs: its side's F bone's in front, its B bone's behind (`turn`: over that share of
-# the depth, from the front, the one eases into the other: the side seams, the dark face inside the hem); and within
+# the depth, from the front, the one eases into the other: the side seams); and within
 # `mid` of the middle (of the half width there) the two sides' bones share it, half and half on the middle line, so
 # the cloth is one piece across the front and the back.  What skirt_sit gave to the hips stays theirs.
 # The pack hangs the cloth between the thighs on the hips far below the joints (on the middle line 13 cm under them
@@ -2181,18 +2181,24 @@ def skirt_sit(arm, parts, s):
 # hem is where the thigh carries it: the front is drawn straight from the waistband to the knee.  The front under
 # the waistband, which skirt_sit left to the hips, hangs from the hinge too (`hang`: over that share of the depth
 # from the front, easing out; full from that far under the waistband).
-# The sides.  The cloth round the outer side of a thigh lies 1.5 cm off it; shared between the front and the back
-# as they part it was drawn straight across the thigh's round, and the thigh came through it (the thighs were
-# taken out for that, cut_skirt `under`, till now).  It is its own thigh's instead (`own`, `own_back`: from that
-# share of the half width outward, in front and behind): the front share of it on a bone S as an F bone's, which
-# the game turns as that thigh alone (back: as the thigh itself), the rest on the thigh's own bone.  So the tube
-# is what a band drawn round both thighs is: on the leg that leads it lies on the front and the outer side, on the
-# other on the back and the outer side, and straight between.
+# The sides.  The cloth round the outer side of a thigh lies 1.5 cm off it.  Shared between the front and the back,
+# with the thighs far apart (a run: 90 degrees) it was drawn in toward the joints (a point between two bones lies
+# on their chord, not on the arc: the hem notched) and straight across the thigh's round, and the thigh came through
+# it (the thighs were taken out for that, cut_skirt `under`, till now).  So it has bones of its own (`own`,
+# `own_back`: from that share of the half width outward, in front and behind): the front share of it on a bone S
+# as an F bone, the back share on a bone O where the thigh's is.  The game turns them with the front and the back
+# while the thighs are little apart (a walk: one tube), and as their thigh alone when they are far apart
+# (web/src/characters.js SKIRT_OWN; S turned back: as the thigh itself).  `turn` puts the column in front of the
+# side seam all in front and the seam's a third: in a brisk walk, with an eighth of the back in it, that column
+# stayed behind the thigh that leads and the thigh's front came through it over the hem; with half of the front
+# in the seam's, the thigh behind came through at its back.
+# The tube is then what a band drawn round both thighs is: on the leg that leads it lies on the front and the
+# outer side, on the other on the back and the outer side, and straight between.
 # The front's share is one value down each of the cloth's columns (and `own` too): by the depth of each row a
 # column that crosses the turn - the side seam with its stitch - took a different share at each row and went zigzag.
-SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30, row=0.75, hang=(0.05, 0.40, 0.06), own=(0.80, 0.86), own_back=(0.60, 0.76))
+SKIRT_TUBE = dict(turn=(0.30, 0.74), mid=0.30, row=0.75, hang=(0.05, 0.40, 0.06), own=(0.80, 0.86), own_back=(0.60, 0.76))
 SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR',
-               ('S', 1): 'Skirt.SL', ('S', -1): 'Skirt.SR'}
+               ('S', 1): 'Skirt.SL', ('S', -1): 'Skirt.SR', ('O', 1): 'Skirt.OL', ('O', -1): 'Skirt.OR'}
 
 
 def skirt_tube(arm, ob):
@@ -2325,12 +2331,12 @@ def skirt_tube(arm, ob):
         for (fb, side), g in gs.items():
             if fb == 'S':                                   # (the front of the cloth round its own thigh)
                 w = (tot * f + hang) * own if side == mine else 0.0
+            elif fb == 'O':                                 # (and its back: a bone where the thigh's is)
+                w = tot * (1 - f) * own if side == mine else 0.0
             else:
                 w = (tot * f + hang if fb == 'F' else tot * (1 - f)) * (1 - own) * (left if side > 0 else 1 - left)
             if w > 1e-5:
                 g.add([i], w, 'REPLACE')
-        if tot * (1 - f) * own > 1e-5:                      # (and its back: the thigh's own bone)
-            (gl if mine > 0 else gr).add([i], tot * (1 - f) * own, 'REPLACE')
     me.update()
 
 

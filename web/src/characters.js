@@ -1068,18 +1068,23 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
 //    <name>.tip gives its length). Turned about the hinge and drawn in along its length so its end is where the
 //    thigh further forward carries the hem: the front is drawn straight from the waistband to the knee (about the
 //    hip joint, 13 cm lower, it stood out from the hips as a shelf when a knee came up in a run)
-//  - Skirt.SL / SR, the front of the cloth round the outer side of a thigh: as an F bone, by that thigh alone
-//    (turned back: as the thigh itself); the back of that cloth is on the thigh's own bone
-// What a thigh turns besides forward (to a side, about itself) all three take from it, about the hip joint.
+//  - Skirt.SL / SR and OL / OR, the cloth round the outer side of a thigh, its front share (as an F bone) and its
+//    back share (as a B bone). While the thighs are less than SKIRT_OWN[0] radians apart (a walk) they go with the
+//    front and the back: one tube. From SKIRT_OWN[1] on (a run) they are their thigh's alone (S turned back: as the
+//    thigh itself): shared between a front and a back that far apart, the cloth cut across the thigh's round and
+//    the thigh came through it. As their thigh alone in a walk, the whole turn between the front and the side fell
+//    into one column of the cloth, which showed as a flap
+// What a thigh turns besides forward (to a side, about itself) all of them take from it, about the hip joint.
 // SKIRT_EASE: radians more, forward and back, where the two thighs are level, so neither bone turns at a corner as
 // the legs pass. Whatever moves the thighs (a clip, a pose of the ball game, sitting down) moves the skirt.
 const SKIRT_EASE = 0.03;
+const SKIRT_OWN = [0.8, 1.2];        // (a walk parts the thighs 0.8 at most, a brisk one 0.96, a run 1.6)
 const _sd = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion();
 function skirtTube(root, meshes) {
   const bone = (n) => root.getObjectByName(n);
   if (!bone('SkirtFL')) return;
   const legs = ['L', 'R'].map((S) => ({ up: bone('UpperLeg' + S), knee: bone('LowerLeg' + S).position.clone(), F: bone('SkirtF' + S), B: bone('SkirtB' + S),
-    tip: bone('SkirtF' + S + 'tip'), S: bone('SkirtS' + S), tipS: bone('SkirtS' + S + 'tip') }));
+    tip: bone('SkirtF' + S + 'tip'), S: bone('SkirtS' + S), tipS: bone('SkirtS' + S + 'tip'), O: bone('SkirtO' + S) }));
   // in the frame of the bone the thighs hang from: the line through the joints (toward the left), down the thighs
   // as they stand, and forward
   const axis = legs[0].up.position.clone().sub(legs[1].up.position).normalize();
@@ -1136,11 +1141,14 @@ function skirtTube(root, meshes) {
     sk.update = function () {
       const a = turn(legs[0]) - legs[0].rest, b = turn(legs[1]) - legs[1].rest;
       const mid = (a + b) / 2, half = Math.hypot((a - b) / 2, SKIRT_EASE);
+      // (how far the cloth round a thigh's outer side goes with the front and the back instead of its thigh)
+      const tube = 1 - THREE.MathUtils.smoothstep(2 * half, SKIRT_OWN[0], SKIRT_OWN[1]);
       legs.forEach((l, i) => {
         const at = i ? b : a;
         if (l.tip) front(l, l.F, l.tip, mid + half, at);
         else set(l.F, l.up, mid + half - at);
-        if (l.S) front(l, l.S, l.tipS, at, at);             // (the cloth round the thigh's outer side: its own turn)
+        if (l.S) front(l, l.S, l.tipS, at + (l.O ? tube : 0) * (mid + half - at), at);
+        if (l.O) set(l.O, l.up, tube * (mid - half - at));
         set(l.B, l.up, mid - half - at);
       });
       update.call(this);
