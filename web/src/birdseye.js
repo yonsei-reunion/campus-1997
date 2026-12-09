@@ -24,11 +24,28 @@ const GUIDE = ['gate', 'baekyangro', 'engineering', 'hwalcheon', 'museum', 'cent
   'library', 'union', 'chapel', 'music_stair', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood', 'yeonhui', 'daewoo',
   'kli', 'alumni'];
 // a place's view where its radius alone frames it badly: dist (m), pitch (rad), lift (m: aim above the ground), yaw
+// (the side it is seen from: the hall's front, not the way flown, where that way would hang the camera over another
+// roof), at (the point circled, where the place's pin stands off the thing: by an entrance, in front of a statue);
+// spin (rad/s: the circling while there) and dwell (s) where a place is worth a longer, faster look round, or a slower
+// one under the crowns
 const GUIDE_VIEW = {
-  gate: { dist: 120, pitch: 0.32, yaw: 0.24 },
-  eagle: { dist: 45, pitch: 0.22, lift: 7 },
-  kli: { dist: 110, pitch: 0.6 },
-  alumni: { dist: 110, pitch: 0.6 },
+  gate: { dist: 80, pitch: 0.3, yaw: 0.24 },
+  // 독수리상: as in the trailer (tools/trailer/intro_segments.js 'eagle'): 14 m out, level with the eagle on its column
+  // (10 m up), circled half round
+  eagle: { dist: 17.2, pitch: 0.62, lift: 9.8, spin: 0.24, dwell: 13 },
+  library: { at: [-80, -32], dist: 80, pitch: 0.4, yaw: -1.2 },        // the arched front, east
+  chapel: { at: [90, -74], dist: 60, pitch: 0.45, yaw: 0 },             // the front and its stair, south
+  auditorium: { at: [72, 36], dist: 75, pitch: 0.42, yaw: 1.2 },        // the front, west
+  yongjae: { at: [88, 118], dist: 65, pitch: 0.42, yaw: 1.57 },         // the tower and the garden, west
+  kli: { at: [486, 149], dist: 80, pitch: 0.4, yaw: 0.8 },
+  underwood: { dist: 70 },
+  alumni: { dist: 70, pitch: 0.5 },
+  // statues (campus.json statues): from in front, near the ground
+  yongjae_statue: { at: [-38.26, -27.34], dist: 13, pitch: 0.3, yaw: 0.26, lift: 3 },
+  oesol: { at: [104, 170], dist: 6.5, pitch: 0.22, yaw: 1.309, lift: -1.1, spin: 0.04 },
+  // 음대 계단: from its head, down the flight (campus.json music_stair); under the crowns, so hardly turned
+  music_stair: { at: [96, -7], dist: 22, pitch: 0.6, yaw: -1.36, spin: 0.03 },
+  mad_tree: { dist: 34, pitch: 0.42, lift: 6 },
 };
 const DWELL = 9;                    // s at each place
 const smoother = (u) => u * u * u * (u * (u * 6 - 15) + 10);
@@ -238,10 +255,11 @@ export class BirdsEye {
     const o = GUIDE_VIEW[l.id] || {}, r = l.r || 20, small = r < 10;
     const d = Math.hypot(l.pos[0] - from.x, l.pos[1] - from.y);
     const yaw = o.yaw ?? (d > 30 ? Math.atan2(l.pos[0] - from.x, l.pos[1] - from.y) : from.yaw);
-    // (a statue or a tree under the crowns: from higher up; the aim a little below the place, so that it stands in the
-    // upper half of the view, clear of the card)
-    const dist = o.dist ?? (small ? 55 : clamp(r * 4.5, 40, 150));
-    return { x: l.pos[0], y: l.pos[1], dist, pitch: o.pitch ?? (small ? 0.62 : 0.5),
+    // (close: a hall about three times its radius off, a small place 30 m; the aim a little below the place, so that it
+    // stands in the upper half of the view, clear of the card)
+    const dist = o.dist ?? (small ? 30 : clamp(r * 3, 32, 95));
+    const [x, y] = o.at || l.pos;
+    return { x, y, dist, pitch: o.pitch ?? (small ? 0.5 : 0.45),
       yaw: from.yaw + wrapAngle(yaw - from.yaw), lift: (o.lift ?? 0) - dist * 0.12 };
   }
 
@@ -305,8 +323,9 @@ export class BirdsEye {
       goal.lift = lerp(a.lift, b.lift, e);
       if (u >= 1 && g.ready) { g.phase = 'stay'; g.t = 0; }
     } else {
-      goal.yaw += dt * 0.1;
-      if (g.t > DWELL) {
+      const o = GUIDE_VIEW[this.stops[g.i].id] || {};
+      goal.yaw += dt * (o.spin ?? 0.1);
+      if (g.t > (o.dwell ?? DWELL)) {
         if (g.i + 1 < this.stops.length) this.leg(g.i + 1);
         else this.finishGuide();
       }
