@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import { crowdLook, locomotion, play, STUDENTS } from './characters.js';
+import { crowdLook, locomotion, play, STUDENTS, turnStep } from './characters.js';
 import { ArmPose } from './armpose.js';
 import { Builder, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
 import { PAGES } from './papers97.js';
@@ -61,7 +61,10 @@ const V_C = colV(3) - C2, V_K = 24.5, V_B = 32.4;
 // rising away from the corridor)
 // (one lift to a core: two in all, 「1층과 6층을 연결하는 엘리베이터」 두 대, 연세춘추 1997-11-03 7면)
 const E_A = 23.2, V_WELL = 29.4, UP_A = [24.7, 26.55], DN_A = [26.65, U_K0], LIFTS = [26.6];
+// a lift's car behind its doorway (no photo: a guess): depth and width inside, height, the wall round the doorway
+const CAR_D = 1.5, CAR_W = 1.6, CAR_H = 2.4, CAR_T = 0.15;
 const mir = ([a, c]) => [L - c, L - a];
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOT = {
   FS: [IN, U_S, IN, V_C], FM: [U_S, U_N, IN, V_C], FN: [U_N, PU, IN, V_C],
   FMW: [U_S, U_W, IN, V_C], FME: [U_W, U_N, IN, V_C],
@@ -347,9 +350,9 @@ export class Library {
     this.build();
     this.setSeason(opts.season);
     this.sound97 = new LibrarySound(this);          // (its own sounds: footsteps, the room's hum, people, the lift's bell)
-    if (/-lift$/.test(this.where)) {                // (come up or down by lift: out of its open doors, which then shut)
+    if (/-lift$/.test(this.where)) {                // (come up or down by lift: in its car, out of its doors: landStep)
       const q = this.lifts.find((l) => l.k === this.where[0]);
-      if (q) { this.doorsTo(q, 1); this.arrive = 2.2; this.sound97?.chime(q.u, q.v); }
+      if (q) this.landing = { q, t: 0 };
     }
   }
 
@@ -480,6 +483,18 @@ export class Library {
       x.fillStyle = '#5a5e60'; x.fillRect(0, h * 0.58, w, 5);
       x.fillStyle = '#3a3a38'; x.fillRect(0, h * 0.9, w, h * 0.1);
     }), 1, 1), roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.25 });
+    // inside the car (no photo: a guess): a dark rubber floor, a lit ceiling panel; liftClip: the doorway to the
+    // camera behind the walker (camClip), not drawn
+    M.liftFloor = std({ map: tex(canvas(64, 64, (x, w, h) => {
+      x.fillStyle = '#45423e'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#3a3734'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) x.fillRect(i * 8 + 2, j * 8 + 2, 4, 4);
+    }), 1, 1), roughness: 0.8 });
+    M.liftLight = new THREE.MeshBasicMaterial({ map: tex(canvas(128, 128, (x, w, h) => {
+      x.fillStyle = '#8a8c88'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fbf8ee'; x.fillRect(10, 10, w - 20, h - 20);
+      x.fillStyle = 'rgba(150,150,140,0.5)'; for (const s of [w / 3, (2 * w) / 3]) { x.fillRect(s - 1, 10, 2, h - 20); x.fillRect(10, s - 1, w - 20, 2); }
+    }), 1, 1) });
+    M.liftClip = new THREE.MeshBasicMaterial({ visible: false });
     M.vinyl = std({ color: 0x3d5a4a, roughness: 0.6 });                 // benches
     M.beige = std({ color: 0xd9d0b8, roughness: 0.55 });                 // copiers, terminals, vending machines
     M.screen = std({ color: 0x0c1a10, roughness: 0.2, emissive: 0x1d4a26, emissiveIntensity: 0.8 });
@@ -657,7 +672,7 @@ export class Library {
     // ---- the walked faces as one mesh (not drawn), and the drawn ones
     this.walkMesh = new THREE.Mesh(wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
     this.walkMesh.geometry.computeBoundsTree?.();
-    const SOLID = new Set(['wall', 'wallBlue', 'column', 'ceil', 'floor', 'terrazzo', 'pink', 'sheer0', 'sheer1', 'sheer2', 'pane', 'well', 'glass']);
+    const SOLID = new Set(['wall', 'wallBlue', 'column', 'ceil', 'floor', 'terrazzo', 'pink', 'sheer0', 'sheer1', 'sheer2', 'pane', 'well', 'glass', 'liftClip']);
     const mats = { ...M };
     delete mats.things;
     M.things.forEach((m, k) => { mats['thing' + k] = m; });
@@ -703,6 +718,9 @@ export class Library {
       for (const q of this.boxes) for (const e of alongU ? [q.b[0], q.b[1]] : [q.b[2], q.b[3]]) if (e > a && e < c) cuts.add(e);
       const doors = this.doors.filter((d) => (d.ax === 'v') === alongU && Math.abs(d.at - w) < 0.01);
       for (const d of doors) for (const e of [d.c - d.w / 2, d.c + d.w / 2]) if (e > a && e < c) cuts.add(e);
+      // the lifts' wall (a core's hall, u = E_A or its mirror): open over each lift's doorway (the car behind it: core)
+      const liftWall = o.hall && !alongU && (Math.abs(w - E_A) < 0.01 || Math.abs(w - (L - E_A)) < 0.01);
+      if (liftWall) for (const lv of LIFTS) for (const e of [lv - 0.55, lv + 0.55]) if (e > a && e < c) cuts.add(e);
       const cs = [...cuts].sort((p, q) => p - q);
       // classify, then join neighbours of a kind
       const runs = [];
@@ -710,7 +728,8 @@ export class Library {
         const s0 = cs[i], s1 = cs[i + 1], m = (s0 + s1) / 2, [pu, pv] = out(m);
         const hit = this.boxes.find((q) => q !== o && inBox(q.b, pu, pv));
         let k;
-        if (!hit) k = 'out';
+        if (liftWall && LIFTS.some((lv) => Math.abs(m - lv) < 0.55)) k = 'lift';
+        else if (!hit) k = 'out';
         else if (hit.sp !== o.sp) k = doors.some((d) => m > d.c - d.w / 2 && m < d.c + d.w / 2) ? 'door' : 'part';
         else if (o.well) k = kind === 'v' && hit.hall ? 'open' : 'out';         // (a well opens onto its hall only)
         else if (hit.well) k = o.hall && kind === 'V' ? 'open' : 'out';
@@ -726,6 +745,11 @@ export class Library {
           continue;
         }
         if (k === 'door') { this.wall('wall', kind, w, s0, s1, h0 + 2.2, H); continue; }
+        if (k === 'lift') {                // (the wall over the doorway; the walker kept out by the wall's thickness still)
+          this.wall('wall', kind, w, s0, s1, h0 + 2.18, H);
+          this.block(sgn > 0 ? w - 0.15 : w, sgn > 0 ? w : w + 0.15, s0, s1);
+          continue;
+        }
         const perim = !o.well && !o.hall && (Math.abs(w - IN) < 0.01 || Math.abs(w - PU) < 0.01 || Math.abs(w - PV) < 0.01);
         const win = o.room?.win ?? this.win;
         if (perim && win !== 'plain' && this.win !== 'plain') this.windows(kind, w, s0, s1, win === 'curtain' && !['study', 'tables'].includes(o.room?.kind) ? 'sheer' : win, o.room);
@@ -1151,14 +1175,12 @@ export class Library {
       b.box('metal', fu0, fu1, lv - 0.68, lv - 0.55, h0, h0 + 2.3, 'xXyY');
       b.box('metal', fu0, fu1, lv + 0.55, lv + 0.68, h0, h0 + 2.3, 'xXyY');
       b.box('metal', fu0, fu1, lv - 0.68, lv + 0.68, h0 + 2.18, h0 + 2.3, side > 0 ? 'Xz' : 'xz');
-      // the car behind the doors (seen when they open): its back wall a picture just in front of the shaft's wall
-      const cu = uw + side * 0.006;
-      this.b.quad('liftCar', ...(side > 0 ? [[cu, lv - 0.55, h0], [cu, lv + 0.55, h0], [cu, lv + 0.55, h0 + 2.18], [cu, lv - 0.55, h0 + 2.18]]
-        : [[cu, lv + 0.55, h0], [cu, lv - 0.55, h0], [cu, lv - 0.55, h0 + 2.18], [cu, lv + 0.55, h0 + 2.18]]), 1.1, 2.18);
+      // the car behind the doorway (walked into on a ride)
+      this.car(uw, lv, side);
       // the two leaves: meshes of their own, sliding apart along the wall (liftDoors)
       const leaves = [-1, 1].map((e) => {
         const lb = new Builder(this.f), du = uw + side * 0.02, [va, vb] = e < 0 ? [lv - 0.55, lv - 0.003] : [lv + 0.003, lv + 0.55];
-        lb.box('liftDoor', Math.min(uw + side * 0.01, du), Math.max(uw + side * 0.01, du), va, vb, h0, h0 + 2.18, side > 0 ? 'XyY' : 'xyY');
+        lb.box('liftDoor', Math.min(uw + side * 0.01, du), Math.max(uw + side * 0.01, du), va, vb, h0, h0 + 2.18, 'xXyY');
         const mesh = new THREE.Mesh(lb.geometry('liftDoor'), this.M.liftDoor);
         mesh.name = 'library_liftdoor';
         this.scene.add(mesh);
@@ -1175,6 +1197,52 @@ export class Library {
     b.box('metal', Math.min(uw, bu), Math.max(uw, bu), bv - 0.06, bv + 0.06, h0 + 1.0, h0 + 1.25, side > 0 ? 'X' : 'x');
     // a directory of the floors on a stand by the lifts (the 1996 list)
     this.directory(k);
+  }
+  // a lift's car behind the doorway in the wall u = uw (side: the hall's way, +1 +u): CAR_D deep, CAR_W wide (no photo:
+  // the 1990s' usual car for about fifteen people), the wall CAR_T thick round its doorway; inside over the doors the
+  // floors' numbers again (the same picture as the hall's: one count), a panel of buttons beside them
+  car(uw, lv, side) {
+    const b = this.b, h0 = this.h0, top = h0 + CAR_H, dz = h0 + 2.18;
+    const uf = uw - side * CAR_T, ub = uw - side * (CAR_T + CAR_D), v0 = lv - CAR_W / 2, v1 = lv + CAR_W / 2;
+    const [ua, uc] = [Math.min(ub, uw), Math.max(ub, uw)], [ia, ic] = [Math.min(ub, uf), Math.max(ub, uf)];
+    b.floor('liftFloor', ua, uc, lv - 0.55, lv + 0.55, h0, 0.5);              // (the sill under the doorway too)
+    b.floor('liftFloor', ia, ic, v0, v1, h0, 0.5);
+    this.wb.floor('w', ua, uc, lv - 0.55, lv + 0.55, h0);                   // (walked: the walker stands in it on a ride)
+    this.wb.floor('w', ia, ic, v0, v1, h0);
+    b.ceil('liftLight', ia, ic, v0, v1, top, CAR_D);
+    // the back wall (facing the doorway) and the sides (facing in): the panels' picture once over each
+    b.quad('liftCar', ...(side > 0 ? [[ub, v0, h0], [ub, v1, h0], [ub, v1, top], [ub, v0, top]] : [[ub, v1, h0], [ub, v0, h0], [ub, v0, top], [ub, v1, top]]), CAR_W, CAR_H);
+    b.quad('liftCar', [ic, v0, h0], [ia, v0, h0], [ia, v0, top], [ic, v0, top], CAR_D, CAR_H);
+    b.quad('liftCar', [ia, v1, h0], [ic, v1, h0], [ic, v1, top], [ia, v1, top], CAR_D, CAR_H);
+    // the front wall inside (facing in), each side of the doorway and over it
+    for (const [a0, a1, z0] of [[v0, lv - 0.55, h0], [lv + 0.55, v1, h0], [lv - 0.55, lv + 0.55, dz]]) b.wallU('liftDoor', a0, a1, uf, z0, top, -side);
+    // the doorway's sides and head through the wall
+    const [ra, rc] = [Math.min(uf, uw), Math.max(uf, uw)];
+    b.wallV('liftDoor', ra, rc, lv - 0.55, h0, dz, 1);
+    b.wallV('liftDoor', ra, rc, lv + 0.55, h0, dz, -1);
+    b.ceil('liftDoor', ra, rc, lv - 0.55, lv + 0.55, dz);
+    // (to the camera behind the walker: a face across the doorway, so that it stays in the hall)
+    b.wallU('liftClip', lv - 0.55, lv + 0.55, uw, h0, dz, side);
+    this.plate(this.liftMat(), 'u', uf - side * 0.005, lv, h0 + 2.29, 0.13, -side);
+    this.plate(this.liftPanel(), 'u', uf - side * 0.005, lv + 0.55 + 0.12, h0 + 1.25, 0.42, -side);
+  }
+  // the buttons in the car: the floors in two columns, 열림 · 닫힘 under them
+  liftPanel() {
+    if (!this.M.liftPanel) {
+      this.M.liftPanel = new THREE.MeshStandardMaterial({ map: tex(canvas(96, 288, (x, w, h) => {
+        x.fillStyle = '#9a9e9e'; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#7e8282'; x.fillRect(4, 4, w - 8, h - 8);
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        const btn = (cx, cy, t) => {
+          x.fillStyle = '#d8dcdc'; x.beginPath(); x.arc(cx, cy, 15, 0, Math.PI * 2); x.fill();
+          x.fillStyle = '#2a2a2a'; x.font = `700 ${t.length > 1 ? 11 : 16}px ${FONT}`; x.fillText(t, cx, cy + 1);
+        };
+        for (let n = 1; n <= TOP_FLOOR; n++) btn(n % 2 ? 28 : 68, 210 - Math.floor((n - 1) / 2) * 44, String(n));
+        btn(28, 254, '열림'); btn(68, 254, '닫힘');
+      })), roughness: 0.4, metalness: 0.5 });
+      this.M.liftPanel.userData.aspect = 96 / 288;
+    }
+    return 'liftPanel';
   }
   // the indicator over the lifts' doors: the floors' numbers, the one the car is at lit (one picture for both: they
   // go together here). liftShow(n): another floor lit
@@ -1742,9 +1810,10 @@ export class Library {
       if (walk && !this.sitKeys) this.standUp(player);                        // (a key to walk: up again)
       else { this.sitKeys = walk; this.sitView(player); }
     }
-    if (this.ride?.fired && !this.switching) { this.ride = null; player.enabled = true; }    // (the switch failed: on this floor still)
+    if (this.ride?.fired && !this.switching) { this.ride = null; this.release(player); player.enabled = true; }    // (the switch failed: on this floor still)
     if (this.book) this.bookStep(dt);
     if (this.ride && !this.switching) this.rideStep(dt, player);
+    if (this.landing) this.landStep(dt, player);
     if (this.arrive != null && (this.arrive -= dt) < 1.2) {              // come by lift: its doors shut behind
       const q = this.lifts.find((l) => l.k === this.where[0]);
       if (q) this.doorsTo(q, Math.max(0, this.arrive / 1.2));
@@ -1941,14 +2010,14 @@ export class Library {
   }
   prompt(player, mobile) {
     const tap = mobile ? '눌러서 ' : '';
-    if (this.ride) return null;
+    if (this.ride || this.landing) return null;
     if (this.sitting) return mobile ? '눌러서 일어나기 · 화면 양옆을 눌러 넘기기 · 가운데를 눌러 크게 보기' : '일어나기 · ← → 책장 넘기기 · Space 크게 보기';
     if (this.liftNear(player)) return `승강기 · ${tap}층 고르기`;
     if (this.paperNear(player)) return `연세춘추 · ${tap}읽기`;
     return this.freeNear(player) ? `빈자리 · ${tap}앉기` : null;
   }
   action(player) {
-    if (this.ride) return true;
+    if (this.ride || this.landing) return true;
     if (this.sitting) { this.standUp(player); return true; }
     const p = !this.liftNear(player) && this.paperNear(player);
     if (p) { this.read?.(p); return !!this.read; }
@@ -1967,30 +2036,106 @@ export class Library {
       // floor is built anew under the black (main.js switchFloor) and the doors there open on it
       player.enabled = false;
       player.speed = 0;
-      this.ride = { q, n, t: 0, at: this.floor };
+      player.scripted = true;
+      player.keys?.clear();
+      this.ride = { q, n, t: 0, at: this.floor, phase: 'in', i: 0 };
       this.sound97?.chime(q.u, q.v);
     });
     return true;
   }
-  // the lift's ride (update): doors open 0 - 0.8 s, the walker into the doorway, shut 1.8 - 2.6 s, then a floor every
-  // 0.7 s on the indicator, then the floor switched
+  // The lift's ride. Away (ride): the doors open, the walker walks in and turns round, the view cut to the car's back
+  // corner; the doors shut, the numbers over them (in the car as in the hall: one picture) count a floor every 0.8 s,
+  // then the floor is switched (main.js switchFloor, under the black). Come (landing, on the next floor): in the car
+  // the doors open, the walker walks out and turns to the corridor, the view behind the walker again; the doors shut
+  // behind
+  liftGeo(q) {
+    const side = q.k === 'A' ? 1 : -1, uw = q.u - side * 0.9;
+    return { side, uw, stand: [uw - side * (CAR_T + CAR_D * 0.45), q.v - 0.25] };
+  }
+  // the view from the car's back corner over the walker's shoulder: the doors and the numbers over them
+  carCam(q, player) {
+    const { side, uw } = this.liftGeo(q), h0 = this.h0;
+    const [px, py] = this.cxy(uw - side * (CAR_T + CAR_D - 0.14), q.v + CAR_W / 2 - 0.16), [lx, ly] = this.cxy(uw + side * 0.3, q.v - 0.1);
+    player.camOverride = { pos: new THREE.Vector3(px, h0 + 1.95, -py), look: new THREE.Vector3(lx, h0 + 1.5, -ly), k: 1 };
+  }
+  // the walker a step on to (u, v) at a walk, facing the way; true when there
+  stepTo(player, dt, u, v, speed = 1.1) {
+    const [x, y] = this.cxy(u, v), dx = x - player.pos.x, dz = -y - player.pos.z, d = Math.hypot(dx, dz), a = player.actor;
+    if (d < 0.03) return true;
+    player.heading += wrapA(Math.atan2(dx, dz) - player.heading) * Math.min(1, dt * 8);
+    const st = Math.min(d, speed * dt);
+    player.pos.x += (dx / d) * st;
+    player.pos.z += (dz / d) * st;
+    a.holder.rotation.y = player.heading;
+    locomotion(a, speed);
+    a.mixer.update(dt);
+    return false;
+  }
+  // round on the spot to yaw (short steps); true when there
+  turnTo(player, dt, yaw) {
+    const d = wrapA(yaw - player.heading), a = player.actor;
+    player.heading += Math.abs(d) < 0.04 ? d : d * Math.min(1, dt * 5);
+    a.holder.rotation.y = player.heading;
+    if (Math.abs(d) < 0.04) locomotion(a, 0);
+    else turnStep(a);
+    a.mixer.update(dt);
+    return Math.abs(d) < 0.04;
+  }
+  stand(player, dt) { locomotion(player.actor, 0); player.actor.mixer.update(dt); }
+  // the walker's own again (the view behind it straight in its place)
+  release(player) {
+    player.scripted = false;
+    player.camOverride = null;
+    player.cam.orbit = 0;
+    player.cam.ready = false;
+  }
   rideStep(dt, player) {
-    const R = this.ride, q = R.q;
+    const R = this.ride, q = R.q, { side, uw, stand } = this.liftGeo(q);
     R.t += dt;
-    const t = R.t, open = t < 0.8 ? t / 0.8 : t < 1.8 ? 1 : Math.max(0, 1 - (t - 1.8) / 0.8);
-    this.doorsTo(q, open);
-    if (t > 0.6 && t < 1.8) {                          // (in to the doorway, facing out)
-      const [x, y] = this.cxy(q.u - (q.k === 'A' ? 1 : -1) * 0.75, q.v);
-      player.pos.x += (x - player.pos.x) * Math.min(1, dt * 4);
-      player.pos.z += (-y - player.pos.z) * Math.min(1, dt * 4);
-    }
-    if (t > 2.6) {
-      const steps = Math.abs(R.n - R.at), k = Math.min(steps, Math.floor((t - 2.6) / 0.7));
-      this.liftShow(R.at + Math.sign(R.n - R.at) * k);
-      if (k >= steps && t > 2.6 + steps * 0.7 + 0.4 && !this.switching) {
-        this.switching = R.fired = true;
-        this.onFloor?.(R.n, `${q.k}-lift`);
+    if (R.phase === 'in') {
+      this.doorsTo(q, Math.min(1, R.t / 0.8));
+      const path = [[uw + side * 0.45, q.v], stand];
+      if (R.t < 0.3) this.stand(player, dt);
+      else if (this.stepTo(player, dt, ...path[R.i]) && ++R.i === path.length) { R.phase = 'turn'; this.carCam(q, player); }
+    } else if (R.phase === 'turn') {
+      if (this.turnTo(player, dt, this.yawFor(side, 0) + Math.PI)) { R.phase = 'go'; R.t0 = R.t; }
+    } else {
+      this.stand(player, dt);
+      const t = R.t - R.t0;
+      this.doorsTo(q, Math.max(0, Math.min(1, 1 - (t - 0.2) / 0.8)));
+      if (t > 1.3) {
+        const steps = Math.abs(R.n - R.at), k = Math.min(steps, Math.floor((t - 1.3) / 0.8));
+        this.liftShow(R.at + Math.sign(R.n - R.at) * k);
+        if (k >= steps && t > 1.3 + steps * 0.8 + 0.4 && !this.switching) {
+          this.switching = R.fired = true;
+          this.onFloor?.(R.n, `${q.k}-lift`);
+        }
       }
+    }
+  }
+  landStep(dt, player) {
+    const G = this.landing, q = G.q, { side, uw, stand } = this.liftGeo(q);
+    if (G.t === 0) {
+      // (set down in the car by start(): else, a note's spot, nothing to do but have the doors shut)
+      const [x, y] = this.cxy(...stand);
+      if (Math.hypot(player.pos.x - x, player.pos.z + y) > 0.5) { this.landing = null; return; }
+      player.scripted = true;
+      player.heading = this.yawFor(side, 0) + Math.PI;           // (player.teleport's yaw + π)
+      player.actor.holder.rotation.y = player.heading;
+      this.carCam(q, player);
+      this.doorsTo(q, 0);
+      G.i = 0;
+    }
+    G.t += dt;
+    if (G.t > 0.25 && !G.chimed) { G.chimed = true; this.sound97?.chime(q.u, q.v); }
+    this.doorsTo(q, Math.max(0, Math.min(1, (G.t - 0.4) / 0.8)));
+    const path = [[uw + side * 0.5, q.v], [uw + side * 1.0, q.v - 0.5]];
+    if (G.t < 1.0) this.stand(player, dt);
+    else if (G.i < path.length) { if (this.stepTo(player, dt, ...path[G.i])) G.i++; }
+    else if (this.turnTo(player, dt, this.yawFor(0, -1) + Math.PI)) {
+      this.landing = null;
+      this.release(player);
+      this.arrive = 1.8;                               // (the doors shut behind: update)
     }
   }
   // a lift's doors w of the way open
@@ -2245,7 +2390,7 @@ export class Library {
     const [k, how] = (this.where || 'door').split('-');
     let u, v, du, dv;
     if (k === 'door' || !how) { u = L / 2; v = IN + 2.2; du = 0; dv = 1; }
-    else if (how === 'lift') { u = E_A + 1.0; v = LIFTS[0]; du = 1; dv = 0; }
+    else if (how === 'lift') { u = E_A - (CAR_T + CAR_D * 0.45); v = LIFTS[0] - 0.25; du = 1; dv = 0; }    // (in the car: landStep)
     else { u = (UP_A[1] + DN_A[0]) / 2; v = V_WELL - 1.1; du = 0; dv = -1; }
     if (k === 'B') { u = L - u; du = -du; }
     const [x, y] = this.cxy(u, v);
@@ -2260,6 +2405,7 @@ export class Library {
   dispose() {
     this.sound97?.dispose();
     if (this.sitting && this.o.player) { this.o.player.scripted = false; this.o.player.hideBody = false; this.sitting = null; }
+    if (this.landing?.t > 0 && this.o.player) this.release(this.o.player);     // (left mid-way out of a lift)
     this.bookAway(true);   // (left by the menu or a note while sitting)
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
