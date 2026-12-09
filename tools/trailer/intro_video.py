@@ -3,6 +3,7 @@
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro.mp4 [--no-audio] [--crf 18]
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/intro_short.mp4 --short     # 같은 프레임으로 60 ~ 90초 판
   .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/week.mp4 --week     # 주간 새 소식 영상(week_segments.js)
+  .venv/bin/python tools/trailer/intro_video.py <녹화 폴더> trailer/library.mp4 --library     # 중앙도서관 홍보 영상(library_segments.js)
 
 - 순서와 자르는 곳은 아래 CLIPS(짧은 판은 CLIPS_SHORT). 장면 사이는 0.4 초 겹쳐 번지게(XF) 잇는다. 자막은 프레임에 이미 들어 있다.
 - 소리:
@@ -86,12 +87,26 @@ CLIPS_WEEK = [
     ('w_cam', None, None),
     ('w_end', None, None),
 ]
+# 중앙도서관 홍보 영상(60초 안팎): intro.mjs --segments intro_segments.js,library_segments.js 가 찍은 l_ 장면들
+CLIPS_LIB = [
+    ('l_fly', None, None),
+    ('l_lobby', None, None),
+    ('l_stacks', None, None),
+    ('l_room', None, None),
+    ('l_book', None, None),
+    ('l_lift', None, None),
+    ('l_news', None, None),
+    ('l_end', None, None),
+]
 WEEK = '--week' in sys.argv
-MODE = 'short' if SHORT else 'week' if WEEK else ''
+LIB = '--library' in sys.argv
+MODE = 'short' if SHORT else 'week' if WEEK else 'library' if LIB else ''
 if SHORT:
     CLIPS = CLIPS_SHORT
 if WEEK:
     CLIPS = CLIPS_WEEK
+if LIB:
+    CLIPS = CLIPS_LIB
 FADE_IN, FADE_OUT = 0.6, 1.2    # 영상의 처음 · 끝 (s)
 
 
@@ -285,7 +300,7 @@ if not NO_AUDIO:
     walk = load('walk')
     if walk is not None:
         on = spans('posters', 'spring', 'seasons', 'shops', 'autumn', 'talk', 'film', 'heroes', 'cards', 'court', 'memo', 'phone', 'w_cam')
-        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday', 'w_street', 'w_alumni'), 1.0))[:, None]
+        mix += looped(walk, n) * (0.55 * env(n, on, 1.0) + 0.3 * env(n, spans('fly', 'birthday', 'w_street', 'w_alumni', 'l_fly'), 1.0))[:, None]
     fountain = load('fountain')
     if fountain is not None and span('birthday'):
         mix += looped(fountain, n) * (1.3 * env(n, [span('birthday')], 1.2))[:, None]
