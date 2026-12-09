@@ -2041,6 +2041,7 @@ export class Library {
       player.keys?.clear();
       this.ride = { q, n, t: 0, at: this.floor, phase: 'in', i: 0 };
       this.sound97?.chime(q.u, q.v);
+      this.hallCam(q, player);
     });
     return true;
   }
@@ -2058,6 +2059,14 @@ export class Library {
     const { side, uw } = this.liftGeo(q), h0 = this.h0;
     const [px, py] = this.cxy(uw - side * (CAR_T + CAR_D - 0.14), q.v + CAR_W / 2 - 0.16), [lx, ly] = this.cxy(uw + side * 0.3, q.v - 0.1);
     player.camOverride = { pos: new THREE.Vector3(px, h0 + 1.95, -py), look: new THREE.Vector3(lx, h0 + 1.5, -ly), k: 1 };
+  }
+  // walking in: the view glides (player.js camOverride, no k) to a still one in the hall, the doorway ahead. The camera
+  // behind the walker was clipped by the wall over the doorway as the head went under it (its top 2.18 m, the camera
+  // about 2.2 m up): pulled in and let out frame by frame, the view shook
+  hallCam(q, player) {
+    const { side, uw } = this.liftGeo(q), h0 = this.h0;
+    const [px, py] = this.cxy(uw + side * 3.0, q.v + 1.1), [lx, ly] = this.cxy(uw - side * 0.6, q.v);
+    player.camOverride = { pos: new THREE.Vector3(px, h0 + 1.85, -py), look: new THREE.Vector3(lx, h0 + 1.2, -ly) };
   }
   // the walker a step on to (u, v) at a walk, facing the way; true when there
   stepTo(player, dt, u, v, speed = 1.1) {
