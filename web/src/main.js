@@ -1144,6 +1144,7 @@ async function main() {
     if (townCrowd) townCrowd.season = v;
     safeSet('y97-season', v);
     lib.setSeason(v);
+    indoor?.setSeason?.(v);
     fall.setSeason(v);
     banners.userData.setSeason(v);
     posters.userData.setSeason(v);
@@ -1437,6 +1438,7 @@ async function main() {
     s.onFloor = (n, where) => switchFloor(n, where);
     s.say = (text, ms) => ui.toast(text, ms);
     s.pick = pickIndoor;
+    s.read = (paper) => { player.enabled = false; player.keys.clear(); touch.reset(); ui.setPrompt(null); ui.openPaper(paper); };
     indoor = s;
     s.active = true;
   };
@@ -1589,6 +1591,7 @@ async function main() {
   const openNearby = () => {
     if (indoorBusy) return;
     if (indoor) {                                         // (a note within reach, else the interior's own: a ticket at a machine)
+      if (ui.memoryOpen) { ui.closeMemory(); return; }     // (a paper being read at the library's stands)
       const m = memos.nearest(player.x, player.y, player.pos.y);
       if (m) memos.read(m); else indoor.action(player);
       return;
@@ -2237,7 +2240,7 @@ async function main() {
         if (indoor && tAcc - lastPlace > 0.25) {
           lastPlace = tAcc;
           const m = !memos.open && memos.nearest(player.x, player.y, player.pos.y);
-          ui.setPrompt(m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
+          ui.setPrompt(ui.memoryOpen || memos.open ? null : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
           if (indoor.kind === 'library') ui.setPlace(indoor.placeAt(player.x, player.y, player.pos.y));
         }
       }

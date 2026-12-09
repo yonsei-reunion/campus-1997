@@ -220,6 +220,10 @@ body.film #datestamp { display: block; }
 #memory figure img { width: 100%; display: block; max-height: 46vh; object-fit: cover; }
 #memory figure.wide { max-width: 100%; flex-basis: 100%; transform: rotate(-0.6deg); }
 #memory figure.wide img { max-height: 60vh; object-fit: contain; }
+#memory.paper figure { max-width: 100%; flex: 1 1 100%; transform: none; background: #ece7d8; }   /* (a 연세춘추 cutting: whole, not cropped) */
+#memory.paper figure::before { display: none; }
+#memory.paper figure img { width: 100%; height: auto; max-height: 62vh; object-fit: contain; }
+#memory.paper figure.tall img { width: auto; max-width: 100%; height: auto; max-height: none; margin: 0 auto; min-width: min(100%, 360px); }   /* (a tall strip: full width to read, the card scrolls) */
 #memory .caption { position: relative; margin-top: 22px; padding: 0 0 2px 18px; border-left: 1px solid var(--ac); }
 #memory .year { display: inline-block; background: var(--bk-orange-ink); color: #fff; font-family: var(--title); font-size: 17px; padding: 2px 10px; border-radius: 3px; }   /* (the anthology's orange label) */
 #memory h2 { font-family: var(--head); font-weight: 800; font-size: 29px; letter-spacing: -.01em; margin: 8px 0 6px; color: var(--ink); }

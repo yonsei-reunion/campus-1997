@@ -545,6 +545,7 @@ export class UI {
   openMemory(l) {
     this.current = l;
     const root = $('#memory');
+    root.classList.remove('paper');
     const ph = root.querySelector('.photos');
     ph.innerHTML = '';
     for (const src of l.photo || []) {
@@ -572,6 +573,28 @@ export class UI {
       this.updateStamps();
       setTimeout(() => this.toast(`추억 스탬프 획득! · ${l.name}`), 300);
     }
+  }
+  // a paper at the library's 신문열람대 (library.js PAPERS) in the memory card's frame: the cutting whole, no stamp
+  openPaper(p) {
+    this.current = null;
+    const root = $('#memory');
+    root.classList.add('paper');
+    const ph = root.querySelector('.photos');
+    ph.innerHTML = '';
+    const f = document.createElement('figure'), img = document.createElement('img');
+    img.src = versioned('assets/' + p.src);
+    img.alt = p.title;
+    img.onload = () => f.classList.toggle('tall', img.naturalHeight > img.naturalWidth * 2);
+    f.appendChild(img);
+    ph.appendChild(f);
+    root.querySelector('.year').textContent = `연세춘추 ${p.date}`;
+    root.querySelector('h2').textContent = p.title;
+    root.querySelector('p').textContent = p.text;
+    const credit = root.querySelector('.credit');
+    credit.textContent = `자료: 연세춘추 (${p.from})`;
+    credit.hidden = false;
+    root.querySelector('.link').hidden = true;
+    root.hidden = false;
   }
   closeMemory() {
     $('#memory').hidden = true;

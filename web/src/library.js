@@ -16,7 +16,8 @@
 // - 4층: 참고열람실 (참고도서 · 학위논문 · 연속간행물 · 신문)
 // - 5층: 대학원열람실 (귀중본열람실 · 교수열람실 shut)
 // - 6층: three 일반열람실, 신문열람대, 휴게실, 간이매점, 솟을샘 (식당). Behind the attic band of the front (no windows:
-//   the arches have five storeys of glass under them, 고증 3.2)
+//   the arches have five storeys of glass under them, 고증 3.2). The papers on the 신문열람대 are the 연세춘추 of the
+//   season's weeks (PAPERS), each read close up at its stand
 //
 // Coordinates: the hall's frame (indoorkit.js Builder): u along the 백양로 front from its south-east corner northwards,
 // v inwards (west) from that front, h the height above the sea. The exterior (blender/landmarks.py library): the
@@ -26,6 +27,7 @@ import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
+import { versioned } from './util.js';
 
 const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks.py library)
 const BAY_U = (L - PIER) / 11, BAY_V = (W - PIER) / 6;   // the exterior's bays
@@ -106,6 +108,45 @@ export const FLOORS = {
     { id: 'news', name: '신문열람대', kind: 'news', core: true, boxes: [SLOT.KM] },
   ] },
 };
+// 6층 신문열람대: the 연세춘추 of the season's weeks, each issue no later than the season's day (materials.js SEASONS:
+// 4.15, 5.21, 9.25, 10.28). Cuttings in the 2025 재상봉 기념문집 (26 · 29 · 37쪽: reference/문집/2025_*_연세춘추_*) and
+// two given by alumni (reference/1997_4·19마라톤_*, 1997_제2백양로_파란물결_*: printed in the paper then, shown as they are). The
+// 문집 dates the 연고전 page 9.22, but
+// it reports the match of the 27th: the issue after it (so October's, not September's). What else lay on the stands
+// (the dailies) is not known, so only these
+export const PAPERS = {
+  spring: [
+    { src: 'papers/9704_gulttari.jpg', from: '2025 재상봉 기념문집', date: '1997. 4. 14', title: '굴다리 넘어서기',
+      text: '신촌과 대학 사이의 관계를 분석한 기획 기사. 떨어져 있는 연세와 신촌 사이에 소통이 필요하다는 내용이에요.' },
+  ],
+  summer: [
+    { src: 'papers/9705_419.jpg', from: '동문 제공', date: '1997. 5. 5', title: '4 · 19 정신잇기',
+      text: '4월 18일 학생회관 앞에서 열린 4 · 19 정신 계승 마라톤(약 10 km). 학생 2백여 명이 달렸어요.' },
+  ],
+  september: [
+    { src: 'papers/9709_idcard.jpg', from: '2025 재상봉 기념문집', date: '1997. 9. 1', title: 'ID카드, 도서관 대출증으로 사용 가능',
+      text: '2학기부터 ID카드로 도서관을 드나들고 책을 빌려요. 중앙도서관은 9월 1일부터 12월 30일까지 1층과 지하 열람실을 24시간 열어요.' },
+    { src: 'papers/9709_banners.jpg', from: '동문 제공', date: '1997. 9', title: '제2백양로의 파란물결',
+      text: '연고제를 맞아 신촌 상점들이 제2백양로에 응원 현수막을 줄지어 걸었어요.' },
+  ],
+  autumn: [
+    { src: 'papers/9709_yongo_win.jpg', from: '2025 재상봉 기념문집', date: '1997. 9 (연고제 뒤)', title: '3승 1패로 고대에 압승',
+      text: '9월 27일 연고제 마지막 경기인 축구에서 2 대 1로 이겨 연고제를 승리로 마쳤어요.' },
+    { src: 'papers/9710_cartoon.jpg', from: '2025 재상봉 기념문집', date: '1997. 10. 13', title: '연돌이와 세순이 (199)',
+      text: '연세춘추의 네 칸 만화(이재용). 전산실 자리를 차지하고 채팅하는 학생 이야기예요.' },
+  ],
+};
+const PAPER_LOOKS = 3;                   // the stands' papers: three materials, stand k shows the season's (k % 3) % n-th
+const paperImgs = new Map();             // the cuttings, loaded once (floors are built anew)
+function paperImg(src) {
+  if (!paperImgs.has(src)) {
+    const img = new Image();
+    paperImgs.set(src, new Promise((res) => { img.onload = () => res(img); img.onerror = () => res(null); }));
+    img.src = versioned('assets/' + src);
+  }
+  return paperImgs.get(src);
+}
+
 export const TOP_FLOOR = 6;
 // the floor of a height (해발) inside the hall: the terrace at z0 (the ground floor's floor)
 export function floorOf(z, z0) {
@@ -138,12 +179,43 @@ export class Library {
     this.t = 0;
     this.people = [];
     this.seats = [];
+    this.paperStands = [];
     this.stands = [];
     this.gates = [];
     this.lifts = [];
     this.plates = new Map();
     this.armed = false;
     this.build();
+    this.setSeason(opts.season);
+  }
+
+  // the season's papers onto the stands' three looks (main.js setSeason, also while inside)
+  setSeason(v) {
+    this.season = PAPERS[v] ? v : 'summer';
+    const list = PAPERS[this.season], tok = (this._paperTok = (this._paperTok ?? 0) + 1);
+    for (let j = 0; j < PAPER_LOOKS; j++) {
+      const m = this.M?.['paper' + j];
+      if (!m) continue;
+      paperImg(list[j % list.length].src).then((img) => {
+        if (tok !== this._paperTok) return;
+        const c = m.map.image, x = c.getContext('2d'), w = c.width, h = c.height;
+        x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, w, h);
+        if (img) {                                       // the cutting whole on the sheet (a tall strip stands in the middle)
+          const k = Math.min((w - 16) / img.width, (h - 16) / img.height), iw = img.width * k, ih = img.height * k;
+          x.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+        }
+        m.map.needsUpdate = true;
+      });
+    }
+  }
+  // the stand whose paper the walker stands at (on its reader's side), and that paper
+  paperNear(player) {
+    if (!this.paperStands.length || Math.abs(player.pos.y - this.h0) > 0.5) return null;
+    const [u, v] = this.uv(player.pos.x, -player.pos.z);
+    const s = this.paperStands.find((q) => Math.abs(u - q.u) < 0.75 && v - q.v > 0.25 && v - q.v < 1.4);
+    if (!s) return null;
+    const list = PAPERS[this.season];
+    return list[s.look % list.length];
   }
 
   // campus (x, y) of a point (u, v) of the hall
@@ -298,7 +370,7 @@ export class Library {
         if (r() < 0.6) { x.fillStyle = cols[Math.floor(r() * cols.length)]; x.fillRect(i * 64 + 10 + r() * 6, j * 73 + 22, 40, 47); }
       }
     })), roughness: 0.6 });
-    // a newspaper on a stand: columns of grey lines (no names: what papers they were is not known)
+    // a newspaper on a stand (4층's): columns of grey lines (no names: what papers they were is not known)
     M.newspaper = std({ map: tex(canvas(256, 192, (x, w, h) => {
       const r = rnd(53);
       x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, w, h);
@@ -306,6 +378,15 @@ export class Library {
       for (let c = 0; c < 5; c++) for (let y = 34; y < h - 8; y += 6) if (r() > 0.04) { x.fillStyle = `rgba(40,40,40,${0.35 + r() * 0.2})`; x.fillRect(12 + c * 47, y, 40, 2); }
       x.fillStyle = '#777'; x.fillRect(150, 40, 90, 60);
     })), roughness: 0.9 });
+    // the 신문열람대's papers (6층): a sheet with the season's cutting on it (drawn in setSeason)
+    if (this.F.rooms.some((q) => q.kind === 'news')) {
+      for (let j = 0; j < PAPER_LOOKS; j++) {
+        const c = canvas(mob ? 384 : 768, mob ? 227 : 454, (x, w, h) => { x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, w, h); });
+        const t = tex(c);
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        M['paper' + j] = std({ map: t, roughness: 0.9 });
+      }
+    }
     // vending machines: a lit front, cups and buttons (no names)
     M.vend = std({ map: tex(canvas(128, 256, (x, w, h) => {
       x.fillStyle = '#d9d0b8'; x.fillRect(0, 0, w, h);
@@ -751,7 +832,7 @@ export class Library {
     else if (kind === 'bags') this.bags(room.boxes[0]);
     else if (kind === 'copy') this.copyRoom(room.boxes[0]);
     else if (kind === 'hangul') this.hangul(room.boxes[0], r);
-    else if (kind === 'news') { for (const c of cells) this.newsStands(c, r, 2); }
+    else if (kind === 'news') { for (const c of cells) this.newsStands(c, r, 2, true); }
     else if (kind === 'lounge') this.lounge(room.boxes[0], r);
     else if (kind === 'shop') this.shop(room.boxes[0], r);
     else if (kind === 'cafeteria') this.cafeteria(room, cells, r);
@@ -873,8 +954,9 @@ export class Library {
     this.block(a - 0.03, e + 0.03, v0, v1, true);
   }
 
-  // the newspapers: slanted stands in rows along u (a paper on each), readers standing at some
-  newsStands(c, r, rows) {
+  // the newspapers: slanted stands in rows along u (a paper on each), readers standing at some. real: the season's
+  // 연세춘추 on them (PAPERS: one of three looks each, readable at the stand), else grey columns
+  newsStands(c, r, rows, real = false) {
     const b = this.b, h0 = this.h0;
     const vs = rows === 2 && c[3] - c[2] > 4.4 ? [c[2] + (c[3] - c[2]) * 0.3, c[2] + (c[3] - c[2]) * 0.7] : [(c[2] + c[3]) / 2];
     for (const v of vs) {
@@ -885,7 +967,9 @@ export class Library {
         // the slanted top, the paper on it facing -v (a reader on that side)
         b.quad('oak', [u + 0.6, v + 0.32, h0 + 1.0], [u - 0.6, v + 0.32, h0 + 1.0], [u - 0.6, v - 0.32, h0 + 1.25], [u + 0.6, v - 0.32, h0 + 1.25]);
         b.quad('oak', [u - 0.6, v + 0.32, h0 + 0.99], [u + 0.6, v + 0.32, h0 + 0.99], [u + 0.6, v - 0.32, h0 + 1.24], [u - 0.6, v - 0.32, h0 + 1.24]);
-        b.quad('newspaper', [u + 0.55, v + 0.3, h0 + 1.015], [u - 0.55, v + 0.3, h0 + 1.015], [u - 0.55, v - 0.3, h0 + 1.26], [u + 0.55, v - 0.3, h0 + 1.26], 1.1, 0.65);
+        const look = real ? this.paperStands.length % PAPER_LOOKS : -1;
+        b.quad(real ? 'paper' + look : 'newspaper', [u + 0.55, v + 0.3, h0 + 1.015], [u - 0.55, v + 0.3, h0 + 1.015], [u - 0.55, v - 0.3, h0 + 1.26], [u + 0.55, v - 0.3, h0 + 1.26], 1.1, 0.65);
+        if (real) this.paperStands.push({ u, v, look });
         this.block(u - 0.6, u + 0.6, v - 0.33, v + 0.33, true);
         if (r() < 0.35) this.stands.push({ u, v: v + 0.75, du: 0, dv: -1 });
       }
@@ -1163,8 +1247,13 @@ export class Library {
     const what = o?.room ? (o.room.sub ? `${o.room.name} (${o.room.sub})` : o.room.name) : o?.name ?? '';
     return `중앙도서관 ${this.floor}층${what ? ' ' + what : ''}`;
   }
-  prompt(player, mobile) { return this.liftNear(player) ? `승강기 · ${mobile ? '눌러서 ' : ''}층 고르기` : null; }
+  prompt(player, mobile) {
+    if (this.liftNear(player)) return `승강기 · ${mobile ? '눌러서 ' : ''}층 고르기`;
+    return this.paperNear(player) ? `연세춘추 · ${mobile ? '눌러서 ' : ''}읽기` : null;
+  }
   action(player) {
+    const p = !this.liftNear(player) && this.paperNear(player);
+    if (p) { this.read?.(p); return !!this.read; }
     const q = this.liftNear(player);
     if (!q || !this.pick) return false;
     const opts = [];
