@@ -20,14 +20,29 @@ const BOUNDS = { x0: -800, x1: 800, y0: -800, y1: 800 };
 const DIST = [6, 1400], PITCH = [0.04, 1.5];
 // the guided flight's way: 정문 up 백양로, round the halls in the middle, up to 상대신관, then east (the landmark ids of
 // campus.json; 학생회관 앞 게시판, the game's own board, left out)
-const GUIDE = ['gate', 'baekyangro', 'engineering', 'hwalcheon', 'museum', 'centennial', 'eagle', 'mad_tree', 'yongjae_statue',
-  'library', 'union', 'chapel', 'music_stair', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood', 'underwood_statue', 'yeonhui', 'daewoo',
-  'kli', 'alumni'];
+const GUIDE = ['gate', 'baekyangro', 'engineering', 'hwalcheon', 'centennial', 'eagle', 'mad_tree', 'yongjae_statue',
+  'library', 'science', 'union', 'chapel', 'music_stair', 'music', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood',
+  'underwood_statue', 'humanities', 'yeonhui', 'daewoo', 'muak', 'kli', 'nursing', 'dental', 'alumni', 'medicine'];
 // stops that are no memory place of their own (no pin, no card): what the guided flight's card says of them
 // (언더우드 동상: campus.json statues.underwood_statue; reference/고증/4.2, 연세춘추 2022-05-08)
 const GUIDE_EXTRA = [
   { id: 'underwood_statue', name: '언더우드 동상', pos: [49.8, 198.2], r: 6,
     text: '1955년 4월 22일 언더우드관 앞 정원에 세운 세 번째 언더우드 동상. 1928년의 첫 동상은 1942년 일제가 떼어 갔고, 1948년에 다시 세운 둘째는 한국전쟁 때 부서졌다. 기단은 첫 동상 때부터 그 자리 그대로다.' },
+  // the halls (campus.json markers; years from reference/고증/3.1.1, 무악학사 3.21)
+  { id: 'science', name: '과학관', pos: [-279.2, 10.5], r: 30,
+    text: '1984년 6월 준공한 지하 1층 · 지상 6층의 과학관. 동쪽 날개 지붕 위에 천문대 돔이 있다.' },
+  { id: 'humanities', name: '인문관', pos: [-92.8, 264.0], r: 22,
+    text: '1981년 5월 착공해 1982년 3월 완공한 지하 1층 · 지상 6층의 인문관.' },
+  { id: 'music', name: '음악대학', pos: [200, 0], r: 30,
+    text: '1982년 12월의 구관과 1991년 4월의 신관, 둘 다 지하 1층 · 지상 4층인 음악대학.' },
+  { id: 'nursing', name: '간호대학', pos: [348.8, -35.0], r: 18,
+    text: '1994년 5월 기공한 간호대학. 1996년 11월에도 짓던 중이었고, 1997년 7월 항공사진에는 건물이 서 있다.' },
+  { id: 'dental', name: '치과대학', pos: [384.7, -60.7], r: 20,
+    text: '1971년 8월에 지은 치과대학. 남서쪽 곁에는 1995년 12월 봉헌한 지하 2층 · 지상 7층의 치과대학병원이 선다.' },
+  { id: 'medicine', name: '의과대학', pos: [140.5, -333.8], r: 30,
+    text: '1962년 6월 준공한 의과대학 본관과, 성산로를 따라 길게 선 1973년의 신관.' },
+  { id: 'muak', name: '무악학사', pos: [135, 1180], r: 40,
+    text: '1989년 11월의 1학사와 1993년 8월의 2학사가 있던 기숙사. 1997년 7월에는 남쪽에서 3 · 4학사를 짓고 있었다(1998년 준공).' },
 ];
 // a place's view where its radius alone frames it badly: dist (m), pitch (rad), lift (m: aim above the ground), yaw
 // (the side it is seen from: the hall's front, not the way flown, where that way would hang the camera over another
@@ -50,6 +65,15 @@ const GUIDE_VIEW = {
   yongjae_statue: { at: [-38.26, -27.34], dist: 13, pitch: 0.3, yaw: 0.26, lift: 3 },
   // 언더우드 동상 (looks south, 194°): as in the trailer ('statue'), about 9 m out and 5 m up, a quarter round
   underwood_statue: { dist: 10.3, pitch: 0.5, yaw: 0.24, lift: 2, spin: 0.15, dwell: 11 },
+  // 과학관: the observatory's dome (its rim 82 m, 31.5 m over the ground there) from the east, 35 m out and 12 m over
+  // it, the east wing's end under it
+  science: { at: [-224.7, 19.2], dist: 55.4, pitch: 0.888, yaw: -1.3, lift: 36.9 },
+  humanities: { at: [-90, 268], dist: 75, pitch: 0.42, yaw: -0.5 },
+  music: { dist: 95, pitch: 0.45, yaw: 0 },
+  nursing: { dist: 65, pitch: 0.5, yaw: 3.14 },
+  dental: { dist: 70, pitch: 0.5, yaw: -0.8 },
+  medicine: { at: [140, -334], dist: 90, pitch: 0.55, yaw: 1.9 },     // the long main block, from the west-north-west
+  muak: { dist: 95, pitch: 0.45, yaw: 0 },
   oesol: { at: [104, 170], dist: 6.5, pitch: 0.22, yaw: 1.309, lift: -1.1, spin: 0.04 },
   // 음대 계단: from its head, down the flight (campus.json music_stair); under the crowns, so hardly turned
   music_stair: { at: [96, -7], dist: 22, pitch: 0.6, yaw: -1.36, spin: 0.03 },
