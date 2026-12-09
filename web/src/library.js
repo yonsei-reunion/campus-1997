@@ -8,7 +8,8 @@
 // 「중앙도서관층별현황도」 (1997-05); where their walls go from the library's floor plans (2000-06, h1 - h6), read onto the
 // columns' lines nearest. Every floor has the same middle: a corridor along the hall from the third column line to
 // the eighth, and behind it at either end a stair and two lifts (the plans' two cores); the rooms round it.
-// - 1층: the lobby inside the main door (출입 확인: a line of gates, the card catalogue), 일반열람실 (south), 한글방
+// - 1층: the lobby inside the main door (출입조사대: staff looked at each pass, the card catalogue), 일반열람실 (south),
+//   한글방
 // - 2층: 인문과학열람실 (open stacks round the south end and the back, 대출계), 일반열람실 (tables, no partitions: the
 //   1999 연세춘추), 가방보관소, 복사실
 // - 3층: 일반열람실 in the south-east corner (the 1997 photo: reference/1997_중앙도서관_열람실.jpg), 일반열람실 beside it,
@@ -25,9 +26,13 @@
 // across the ends (six), the first floor 3.4 m high and the rest 3.75 m.
 import * as THREE from 'three';
 import { Colliders } from './player.js';
-import { crowdLook, play, STUDENTS } from './characters.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import { crowdLook, locomotion, play, STUDENTS } from './characters.js';
+import { ArmPose } from './armpose.js';
 import { Builder, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
 import { PAGES } from './papers97.js';
+import { LibrarySound } from './libsound.js';
 import { versioned } from './util.js';
 
 const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks.py library)
@@ -54,7 +59,8 @@ const U_W = colU(6) - C2;                                // the front middle spl
 const V_C = colV(3) - C2, V_K = 24.5, V_B = 32.4;
 // a core (A south, B north, its mirror): the lifts' wall, the stairs' well (a flight up and a flight down side by side,
 // rising away from the corridor)
-const E_A = 23.2, V_WELL = 29.4, UP_A = [24.7, 26.55], DN_A = [26.65, U_K0], LIFTS = [25.75, 28.05];
+// (one lift to a core: two in all, 「1층과 6층을 연결하는 엘리베이터」 두 대, 연세춘추 1997-11-03 7면)
+const E_A = 23.2, V_WELL = 29.4, UP_A = [24.7, 26.55], DN_A = [26.65, U_K0], LIFTS = [26.6];
 const mir = ([a, c]) => [L - c, L - a];
 const SLOT = {
   FS: [IN, U_S, IN, V_C], FM: [U_S, U_N, IN, V_C], FN: [U_N, PU, IN, V_C],
@@ -177,6 +183,77 @@ function paperImg(src) {
   return paperImgs.get(src);
 }
 
+// ---------------------------------------------------------------- seated postures (library.js posture)
+// lean: the back's bend forward (rad, shared down the spine), head: the neck and head bent on, tilt: the head to one
+// side; hands(at, a, fwd, left): where the two wrists go, at(u, d) a point on the desk's top u along the desk from the
+// seat's middle, d in from its edge
+const POSE = {
+  write: { lean: 0.32, head: 0.42, hands: (at) => [at(-0.16, 0.2), at(0.12, 0.16)] },
+  read: { lean: 0.22, head: 0.38, hands: (at) => [at(-0.17, 0.18), at(0.17, 0.18)] },
+  chin: { lean: 0.26, head: 0.05, tilt: 0.12, hands: (at, a, fwd) => {
+    const h = a.root.getObjectByName('Head').getWorldPosition(new THREE.Vector3());
+    return [at(-0.14, 0.2), h.addScaledVector(fwd, 0.1).add(new THREE.Vector3(0, -0.13, 0))];
+  } },
+  sleep: { lean: 0.62, head: 0.6, hands: (at) => [at(-0.1, 0.2).add(new THREE.Vector3(0, 0.05, 0)), at(0.1, 0.2).add(new THREE.Vector3(0, 0.05, 0))] },
+};
+const POSES = ['write', 'read', 'read', 'write', 'chin', 'sleep', 'upright'];
+const SPINE = ['Abdomen', 'Torso', 'Chest', 'Neck', 'Head'];
+const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion();
+// a bone turned by angle about a world axis (its parents' world matrices current; its own and its children's after)
+function bendWorld(bone, axis, angle) {
+  if (!bone || !angle) return;
+  bone.parent.getWorldQuaternion(_pq);
+  _q.setFromAxisAngle(axis, angle);
+  // parent⁻¹ · turn · parent · own
+  bone.quaternion.premultiply(_pq.clone().invert().multiply(_q).multiply(_pq));
+  bone.updateWorldMatrix(false, true);
+}
+// a posed person as one still mesh in world space: its far model's (or the full one's) triangles, skinned by the bones
+// as they are now. Returns { geo, material } (the material shared with the model)
+function bake(a) {
+  let src = null;
+  a.root.traverse((o) => { if (o.isSkinnedMesh && (!src || o.name.endsWith('_far'))) src = o; });
+  if (!src) return null;
+  src.skeleton.update();
+  const g = src.geometry, pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  const bm = src.skeleton.boneMatrices, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  const B = new THREE.Matrix4(), acc = new THREE.Matrix4(), T = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    acc.elements.fill(0);
+    for (let k = 0; k < 4; k++) {
+      const wt = sw.getComponent(i, k);
+      if (!wt) continue;
+      B.fromArray(bm, si.getComponent(i, k) * 16);
+      for (let e = 0; e < 16; e++) acc.elements[e] += B.elements[e] * wt;
+    }
+    T.multiplyMatrices(src.bindMatrixInverse, acc).multiply(src.bindMatrix).premultiply(src.matrixWorld);
+    v.fromBufferAttribute(pos, i).applyMatrix4(T);
+    P.set([v.x, v.y, v.z], i * 3);
+    if (nor) { w.fromBufferAttribute(nor, i).applyMatrix3(nm.getNormalMatrix(T)).normalize(); N.set([w.x, w.y, w.z], i * 3); }
+  }
+  // fewer triangles again (a seat at least a few metres off: about a third of the far model's), then only the
+  // vertices they use
+  let idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+  try { [idx] = MeshoptSimplifier.simplify(idx, P, 3, Math.floor(idx.length / 9) * 3, 0.02); } catch { /* as it is */ }
+  const map = new Int32Array(n).fill(-1), keep = [];
+  for (const i of idx) if (map[i] < 0) { map[i] = keep.length; keep.push(i); }
+  const pick = (A, sz) => { const O = new A.constructor(keep.length * sz); keep.forEach((i, j) => { for (let c = 0; c < sz; c++) O[j * sz + c] = A[i * sz + c]; }); return O; };
+  const out = new THREE.BufferGeometry();
+  for (const k in g.attributes) {
+    if (k === 'skinIndex' || k === 'skinWeight') continue;
+    const at = g.attributes[k], sz = at.itemSize;
+    if (k === 'position' || k === 'normal') { out.setAttribute(k, new THREE.BufferAttribute(pick(k === 'position' ? P : N, 3), 3)); continue; }
+    const O = new (at.isInterleavedBufferAttribute ? Float32Array : at.array.constructor)(keep.length * sz);   // (interleaved: read by item)
+    keep.forEach((i, j) => { for (let c = 0; c < sz; c++) O[j * sz + c] = at.getComponent(i, c); });
+    out.setAttribute(k, new THREE.BufferAttribute(O, sz, at.normalized));
+  }
+  out.setIndex(Array.from(idx, (i) => map[i]));
+  return { geo: out, material: src.material };
+}
+
 export const TOP_FLOOR = 6;
 // the floor of a height (해발) inside the hall: the terrace at z0 (the ground floor's floor)
 export function floorOf(z, z0) {
@@ -186,6 +263,34 @@ export function floorOf(z, z0) {
 export function floorHeight(n, z0) { return z0 + (n > 1 ? 3.4 + (n - 2) * 3.75 + SLAB : 0); }
 
 const inBox = (b, u, v) => u > b[0] && u < b[1] && v > b[2] && v < b[3];
+
+// the reading rooms' floor (the 1997 photo): n x n slabs of mid-grey stone a picture, each a little lighter or darker,
+// a granite's mottle of dark and pale grains, soft stains where feet and chairs go, thin dark joints
+const FLOOR_S = 2.4;                     // metres to the picture (4 slabs of 60 cm)
+function slabs(size, n, seed) {
+  return canvas(size, size, (x, w) => {
+    const r = rnd(seed), s = w / n, k = w / 1024;
+    x.fillStyle = '#5e5c58'; x.fillRect(0, 0, w, w);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const t = (r() - 0.5) * 14;
+      x.fillStyle = `rgb(${122 + t},${121 + t},${117 + t})`;
+      x.fillRect(i * s + k, j * s + k, s - 2 * k, s - 2 * k);
+    }
+    for (let i = 0; i < 26000 * k * k; i++) {                         // the grains
+      const v = r() < 0.55 ? 70 + r() * 40 : 170 + r() * 50, a = 0.25 + r() * 0.35;
+      x.fillStyle = `rgba(${v},${v},${v * 0.97},${a})`;
+      x.fillRect(r() * w, r() * w, (1 + r() * 2.2) * k, (1 + r() * 2.2) * k);
+    }
+    for (let i = 0; i < 26; i++) {                                    // stains: soft, darker
+      const cx = r() * w, cy = r() * w, rr = (30 + r() * 120) * k;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      g.addColorStop(0, `rgba(60,56,50,${0.07 + r() * 0.1})`); g.addColorStop(1, 'rgba(60,56,50,0)');
+      x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+    x.fillStyle = 'rgba(70,68,64,0.9)';                              // the joints, over the stains
+    for (let i = 0; i <= n; i++) { x.fillRect(i * s - k, 0, 2 * k, w); x.fillRect(0, i * s - k, w, 2 * k); }
+  });
+}
 
 export class Library {
   // door: main.js LIB_DOOR ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast,
@@ -208,19 +313,27 @@ export class Library {
     this.col = new Colliders();
     this.t = 0;
     this.people = [];
+    this.sitters = [];                   // the frozen people at the far seats (fillSeats)
+    this.walking = [];                   // those walking the rows (walkers)
     this.seats = [];
+    this.free = [];                      // empty seats (no books left on them): to sit at
     this.paperStands = [];
     this.stands = [];
-    this.gates = [];
     this.lifts = [];
     this.plates = new Map();
     this.armed = false;
     this.build();
     this.setSeason(opts.season);
+    this.sound97 = new LibrarySound(this);          // (its own sounds: footsteps, the room's hum, people, the lift's bell)
+    if (/-lift$/.test(this.where)) {                // (come up or down by lift: out of its open doors, which then shut)
+      const q = this.lifts.find((l) => l.k === this.where[0]);
+      if (q) { this.doorsTo(q, 1); this.arrive = 2.2; this.sound97?.chime(q.u, q.v); }
+    }
   }
 
   // the season's papers onto the stands' looks, a page each (main.js setSeason, also while inside)
   setSeason(v) {
+    if (this.backCam && v !== this.season) for (const ms of [1500, 5000]) setTimeout(() => this.active && this.renderBack(), ms);
     this.season = PAPERS[v] ? v : 'summer';
     const list = PAPERS[this.season], tok = (this._paperTok = (this._paperTok ?? 0) + 1);
     for (let j = 0; j < PAPER_LOOKS; j++) {
@@ -259,6 +372,7 @@ export class Library {
   yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
   // a box of the plan (u0..u1, v0..v1) to the walker; thin: a thing in the room, not a wall (the camera's look over it)
   block(u0, u1, v0, v1, thin = false) {
+    (this.occl ??= []).push([u0, u1, v0, v1, thin]);            // (shadePlan: their shade on the floor)
     return this.col.addPolygon([this.cxy(u0, v0), this.cxy(u1, v0), this.cxy(u1, v1), this.cxy(u0, v1)], thin);
   }
   // a note of this floor (its top's height): main.js memos.enter
@@ -289,24 +403,28 @@ export class Library {
   materials() {
     const M = {}, std = (o) => new THREE.MeshStandardMaterial(o);
     const mob = this.o.mobile, sz = mob ? 256 : 512;
-    // the floor: pale grey stone tiles 40 cm, a speckle; the lobby's terrazzo
-    M.floor = std({ map: tex(tiles(2, sz, [176, 174, 168], '#9a9892', 2, 11, 1400)), roughness: 0.5 });
-    M.terrazzo = std({ map: tex(tiles(1, sz, [196, 190, 178], '#8a8478', 3, 13, 5000)), roughness: 0.35 });
+    // the floor: mid-grey stone slabs 60 cm (the photo: about two shoes' length a slab), a granite mottle, stains, thin
+    // dark joints (FLOOR_S metres to a picture of 4 x 4); the lobby's terrazzo (no photo: a little lighter, warmer)
+    M.floor = std({ map: tex(slabs(mob ? 512 : 1024, 4, 11)), roughness: 0.42 });
+    M.terrazzo = std({ map: tex(tiles(1, sz, [168, 162, 150], '#7a7468', 3, 13, 5000)), roughness: 0.35 });
     M.stair = std({ map: tex(tiles(1, sz, [150, 146, 138], '#6a665e', 4, 17, 2000)), roughness: 0.55 });
     M.wall = std({ color: 0xdedbd2, roughness: 0.85 });                 // painted plaster
     M.wallBlue = std({ color: 0xc9d0d2, roughness: 0.85 });             // the grey-blue wall between the far windows (the photo)
     M.column = std({ color: 0xeeeeea, roughness: 0.7 });
     M.skirt = std({ color: 0x4a4844, roughness: 0.6 });
-    // the hung ceiling: 60 cm acoustic panels in a light grid
+    // the hung ceiling: 60 cm acoustic panels in a light grid; dark between the tubes (the photo), lit round them by
+    // the floor's shade map (shadePlan: its glow)
     M.ceil = std({ map: tex(canvas(sz, sz, (x, w) => {
       const r = rnd(5);
-      x.fillStyle = '#9a9c9c'; x.fillRect(0, 0, w, w);
-      for (let i = 0; i < 2600; i++) { const v = 130 + r() * 40; x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(r() * w, r() * w, 1.5, 1.5); }
-      x.fillStyle = '#b4b6b4'; x.fillRect(0, 0, w, 5); x.fillRect(0, 0, 5, w);
+      x.fillStyle = '#8a8c8c'; x.fillRect(0, 0, w, w);
+      for (let i = 0; i < 2600; i++) { const v = 112 + r() * 40; x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(r() * w, r() * w, 1.5, 1.5); }
+      x.fillStyle = '#a2a4a2'; x.fillRect(0, 0, w, 5); x.fillRect(0, 0, 5, w);
     })), roughness: 0.95 });
+    M.batten = std({ color: 0xc8cac6, roughness: 0.6 });               // the tubes' slim channel
     M.well = std({ color: 0x8a8984, roughness: 0.9 });                  // the stair well's walls and soffits
-    // the desks' dark reddish wood, its grain along u
-    M.wood = std({ map: tex(canvas(sz, sz, (x, w) => {
+    // the desks' dark reddish wood, its grain along u, varnished (the photo: the tubes and the white pages shine in the
+    // partitions and tops: a cube of the room, probe()); worn: the fronts' edges, the varnish rubbed through in patches
+    const grain = (worn) => canvas(sz, sz, (x, w) => {
       const r = rnd(7);
       x.fillStyle = '#5a2c1a'; x.fillRect(0, 0, w, w);
       for (let i = 0; i < 90; i++) {
@@ -314,30 +432,63 @@ export class Library {
         x.fillStyle = v < 0.5 ? `rgba(40,16,8,${0.15 + v * 0.3})` : `rgba(120,64,36,${(v - 0.5) * 0.35})`;
         x.fillRect(0, y, w, 1 + r() * 3);
       }
-    })), roughness: 0.45 });
-    M.woodLight = std({ color: 0x5c3020, roughness: 0.5 });             // the chairs' wood (as dark as the desks', the photo)
+      if (!worn) return;
+      for (let i = 0; i < 40; i++) {                                  // rubbed through: lighter, orange, along the edge
+        const cx = r() * w, cy = w * (0.55 + r() * 0.45), rw = w * (0.03 + r() * 0.1), rh = w * (0.02 + r() * 0.06);
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, rw);
+        g.addColorStop(0, `rgba(176,104,52,${0.35 + r() * 0.3})`); g.addColorStop(1, 'rgba(176,104,52,0)');
+        x.fillStyle = g; x.save(); x.translate(cx, cy); x.scale(1, rh / rw); x.translate(-cx, -cy);
+        x.beginPath(); x.arc(cx, cy, rw, 0, Math.PI * 2); x.fill(); x.restore();
+      }
+    });
+    M.wood = std({ map: tex(grain(false)), roughness: mob ? 0.3 : 0.24, envMapIntensity: 0.9 });
+    M.woodWorn = std({ map: tex(grain(true)), roughness: 0.4, envMapIntensity: 0.6 });
+    M.woodLight = std({ color: 0x5c3020, roughness: 0.38 });           // the chairs' wood (as dark as the desks', the photo)
     M.oak = std({ color: 0x9a6a3e, roughness: 0.55 });                  // counters, catalogue cabinets, cubbies
     M.laminate = std({ color: 0xd8d2c2, roughness: 0.5 });              // the open tables' and the canteen's tops
     M.steel = std({ color: 0x9fa4a6, roughness: 0.45, metalness: 0.4 }); // the stacks' frames
-    M.metal = std({ color: 0xb8bcbe, roughness: 0.3, metalness: 0.7 });  // handrails, gates, the lifts' frames
+    M.metal = std({ color: 0xb8bcbe, roughness: 0.3, metalness: 0.7 });  // handrails, rails, the lifts' frames
     M.liftDoor = std({ color: 0xa9aeb0, roughness: 0.25, metalness: 0.8 });
+    // the lift's car seen through its open doors (no photo: a guess): brushed steel panels, a handrail, its light
+    M.liftCar = std({ map: tex(canvas(128, 256, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#d8dcd8'); g.addColorStop(1, '#8a8e8c');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(60,60,60,0.5)'; for (const u of [w / 3, (2 * w) / 3]) x.fillRect(u - 1, 0, 2, h * 0.9);
+      x.fillStyle = '#5a5e60'; x.fillRect(0, h * 0.58, w, 5);
+      x.fillStyle = '#3a3a38'; x.fillRect(0, h * 0.9, w, h * 0.1);
+    }), 1, 1), roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.25 });
     M.vinyl = std({ color: 0x3d5a4a, roughness: 0.6 });                 // benches
     M.beige = std({ color: 0xd9d0b8, roughness: 0.55 });                 // copiers, terminals, vending machines
     M.screen = std({ color: 0x0c1a10, roughness: 0.2, emissive: 0x1d4a26, emissiveIntensity: 0.8 });
-    M.cabinet = std({ color: 0xc8ccc8, roughness: 0.4 });               // the gates' cabinets
-    // curtains: pink drapes over the top, white sheers below (folds as stripes); the sheers lit from behind by the day
-    const folds = (base, dark, alpha) => canvas(sz, 64, (x, w, h) => {
+    // curtains: pink drapes over the top, white sheers below, each width of them drawn on its own (folds of uneven
+    // width and depth); the sheers lit from behind by the day, one width brighter than the next (the photo). Behind
+    // them the dark glass and its mullions (seen in the gaps), between the drapes and the sheers the window's dark
+    // frame band
+    const folds = (base, dark, alpha, seed, n) => canvas(sz, 64, (x, w, h) => {
+      const r = rnd(seed);
       x.fillStyle = base; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 16; i++) {
-        const g = x.createLinearGradient(i * w / 16, 0, (i + 1) * w / 16, 0);
-        g.addColorStop(0, `rgba(${dark},0)`); g.addColorStop(0.5, `rgba(${dark},${alpha})`); g.addColorStop(1, `rgba(${dark},0)`);
-        x.fillStyle = g; x.fillRect(i * w / 16, 0, w / 16, h);
+      let s = 0;
+      while (s < w) {
+        const fw = (w / n) * (0.55 + r() * 0.9), a = alpha * (0.5 + r() * 0.8);
+        const g = x.createLinearGradient(s, 0, s + fw, 0);
+        g.addColorStop(0, `rgba(${dark},0)`); g.addColorStop(0.35 + r() * 0.3, `rgba(${dark},${a})`); g.addColorStop(1, `rgba(${dark},0)`);
+        x.fillStyle = g; x.fillRect(s, 0, fw, h);
+        s += fw;
       }
+      const e = x.createLinearGradient(0, 0, w, 0);                    // the width's two hems: a deeper fold
+      e.addColorStop(0, `rgba(${dark},${alpha * 1.4})`); e.addColorStop(0.04, `rgba(${dark},0)`);
+      e.addColorStop(0.96, `rgba(${dark},0)`); e.addColorStop(1, `rgba(${dark},${alpha * 1.4})`);
+      x.fillStyle = e; x.fillRect(0, 0, w, h);
     });
-    const pinkT = tex(folds('#d98a86', '120,40,40', 0.35));
+    const pinkT = tex(folds('#d98a86', '120,40,40', 0.38, 3, 12));
     M.pink = std({ map: pinkT, roughness: 0.9, emissive: 0xffffff, emissiveMap: pinkT, emissiveIntensity: 0.25 });
-    const sheerT = tex(folds('#f4f2ee', '150,150,160', 0.22));
-    M.sheer = std({ map: sheerT, roughness: 0.9, emissive: 0xffffff, emissiveMap: sheerT, emissiveIntensity: mob ? 1.1 : 1.4 });
+    for (let k = 0; k < 3; k++) {
+      const t = tex(folds('#f4f2ee', '140,140,152', 0.3, 17 + k * 6, 9));
+      M['sheer' + k] = std({ map: t, roughness: 0.9, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: (mob ? 1.1 : 1.4) * [0.82, 1.0, 1.16][k] });
+    }
+    M.pane = std({ color: 0x3a4248, roughness: 0.2, metalness: 0.3, emissive: 0x8a9aa6, emissiveIntensity: 0.18 });   // the glass, the day dim through it
+    M.frameDark = std({ color: 0x2e2a26, roughness: 0.5 });           // the windows' frames and mullions
     // the lobby's glass front: the day beyond (bright, a little blue), bronze frames
     M.glass = new THREE.MeshBasicMaterial({ color: 0xffffff });
     M.glass.color.setRGB(mob ? 1.6 : 2.0, mob ? 1.7 : 2.1, mob ? 1.8 : 2.3);
@@ -455,7 +606,7 @@ export class Library {
     const b = this.b = new Builder(this.f), wb = this.wb = new Builder(this.f);
     this.camMeshes = [];
     const h0 = this.h0, H = h0 + this.ceil;
-    this.keep = [];                      // the ways in front of doors and gates: kept clear of desks and shelves
+    this.keep = [];                      // the ways in front of doors and the check: kept clear of desks and shelves
     for (const d of this.doors) {
       const [a, c] = [d.c - d.w / 2, d.c + d.w / 2];
       this.keep.push(d.ax === 'v' ? [a, c, d.at - 1.3, d.at + 1.3] : [d.at - 1.3, d.at + 1.3, a, c]);
@@ -465,11 +616,11 @@ export class Library {
       const [u0, u1, v0, v1] = o.b;
       if (o.well) { b.ceil('well', u0, u1, v0, v1, o.well === 'up' ? h0 + 4.6 : H); continue; }
       const fm = o.room?.kind === 'lobby' || o.hall ? 'terrazzo' : 'floor';
-      b.flat(fm, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h0, fm === 'floor' ? 0.8 : 1.2);
+      b.flat(fm, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h0, fm === 'floor' ? FLOOR_S : 1.2);
       b.flat('ceil', [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], H, 0.6, false);
       wb.floor('w', u0, u1, v0, v1, h0);
-      for (let u = u0 + 1.6; u < u1 - 0.8; u += 2.4) for (let v = v0 + 1.4; v < v1 - 0.8; v += 1.9) this.lamp(u, v, H);
     }
+    this.lamps(H);
     // ---- the walls: every side of every box, cut where other boxes meet it
     for (const o of this.boxes) this.sides(o);
     this.doorFrames();
@@ -484,7 +635,7 @@ export class Library {
     // ---- the walked faces as one mesh (not drawn), and the drawn ones
     this.walkMesh = new THREE.Mesh(wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
     this.walkMesh.geometry.computeBoundsTree?.();
-    const SOLID = new Set(['wall', 'wallBlue', 'column', 'ceil', 'floor', 'terrazzo', 'pink', 'sheer', 'well', 'glass']);
+    const SOLID = new Set(['wall', 'wallBlue', 'column', 'ceil', 'floor', 'terrazzo', 'pink', 'sheer0', 'sheer1', 'sheer2', 'pane', 'well', 'glass']);
     const mats = { ...M };
     delete mats.things;
     M.things.forEach((m, k) => { mats['thing' + k] = m; });
@@ -498,12 +649,15 @@ export class Library {
       if (SOLID.has(m)) { g.computeBoundsTree?.(); this.camMeshes.push(mesh); }
     }
     this.scene.add(this.walkMesh);
-    this.makeGateArms();
-    // ---- light: the tubes' even light from above; the day through the sheers (not on the sixth floor: no windows)
-    this.scene.add(new THREE.HemisphereLight(0xf6f6f0, 0x9a948a, this.win === 'plain' ? 2.2 : 2.0));
+    // ---- light: the tubes' even light from above, the day through the sheers (not on the sixth floor: no windows);
+    // the light's falling off between the rows of tubes and the shade under the things, on a map of the floor
+    // (shadePlan: no shadow maps, no more draw calls)
+    this.scene.add(new THREE.HemisphereLight(0xf6f6f0, 0x8a847a, this.win === 'plain' ? 1.35 : 1.25));
+    this.shadePlan();
+    this.probe();
     if (this.win !== 'plain') {
       const [sx, sy] = this.cxy(-30, -20), [cx, cy] = this.cxy(L / 2, W / 2);
-      const day = new THREE.DirectionalLight(0xfff2e0, 0.7);
+      const day = new THREE.DirectionalLight(0xfff2e0, 0.45);
       day.position.set(sx, h0 + 25, -sy);
       day.target.position.set(cx, h0, -cy);
       this.scene.add(day, day.target);
@@ -595,6 +749,15 @@ export class Library {
       if (kind === 'v' || kind === 'U') b.quad(m, B, A, D, C, a1, a2);
       else b.quad(m, A, B, C, D, a1, a2);
     };
+    // a level face (facing down) of the run from s0 to s1, from depth d0 to d1, at height z
+    const flatF = (m, s0, s1, d0, d1, z) => {
+      s0 = Math.max(a, s0); s1 = Math.min(c, s1);
+      if (s1 - s0 < 0.01) return;
+      const A = P(s0, d0, z), B = P(s1, d0, z), C = P(s1, d1, z), D = P(s0, d1, z);
+      const e1 = [B[0] - A[0], B[1] - A[1]], e2 = [D[0] - A[0], D[1] - A[1]];
+      if (e1[0] * e2[1] - e1[1] * e2[0] < 0) b.quad(m, A, B, C, D);     // (wound to face down)
+      else b.quad(m, A, D, C, B);
+    };
     F('skirt', a, c, 0.01, h0, h0 + 0.1);
     if (style === 'glass') {
       // the bays between the pilasters: a bronze sill, glass to 2.8 m, the wall over; doors in the middle bay
@@ -607,7 +770,13 @@ export class Library {
     } else {
       F('wall', a, c, 0, h0 + 0.1, h0 + sill);
       F('wall', a, c, 0, H - 0.05, H);
-      F('wall', a, c, -0.05, h0 + sill, H - 0.05);                    // (behind the curtains and pilasters: unseen but in the gaps)
+      // behind the curtains (seen in their gaps): the dark glass from the spandrel's top, the exterior's mullions
+      // (landmarks.py library: the upper floors' glass split every 1.41 m along the fronts, 1.43 m across the ends)
+      F('pane', a, c, -0.05, h0 + sill, H - 0.05);
+      const n = across ? 27 : 51, st = ((across ? W : L) - 4.8) / n;
+      const mull = Array.from({ length: n }, (_, k) => 2.4 + (k + 0.5) * st).filter((m) => m > a + 0.05 && m < c - 0.05);
+      for (const m of mull) F('frameDark', m - 0.04, m + 0.04, -0.03, h0 + sill, H - 0.05);
+      const r = (this.winR ??= rnd(77 + this.floor));
       const stops = [a, ...lines.flatMap((l) => [l - C2 - 0.1, l + C2 + 0.1]), c];
       const blueAt = room?.picture && kind === 'u' ? [CV[0] + C2 + 0.1, CV[1] - C2 - 0.1] : null;
       for (let k = 0; k + 1 < stops.length; k += 2) {
@@ -620,13 +789,24 @@ export class Library {
           F('picture', m - pw / 2, m + pw / 2, 0.045, pz - ph / 2, pz + ph / 2, 1, true);
           continue;
         }
-        if (style === 'sheer') F('sheer', s0, s1, 0.13, h0 + sill - 0.08, H - 0.05, 1.6);
-        else {
-          const zp = H - (this.ceil - sill) * 0.45;
-          F('pink', s0, s1, 0.15, zp, H - 0.05, 2.4);                     // (eight folds over 2.4 m)
-          F('sheer', s0, s1, 0.13, h0 + sill - 0.08, zp + 0.02, 1.6);
+        // the sheers: a width to each light of the glass, each hung on its own (its folds, how bright the day is
+        // through it), now and then drawn a hand's width off its neighbour (the dark glass and a mullion between)
+        const zp = style === 'sheer' ? H - 0.05 : H - (this.ceil - sill) * 0.45, zs = style === 'sheer' ? H - 0.05 : zp - 0.1;
+        const cuts = [s0, ...mull.filter((m) => m > s0 + 0.3 && m < s1 - 0.3), s1];
+        for (let q = 0; q + 1 < cuts.length; q++) {
+          let p0 = cuts[q], p1 = cuts[q + 1];
+          const g = r();
+          if (g < 0.22) p1 -= 0.05 + r() * 0.1;
+          else if (g < 0.36) p0 += 0.04 + r() * 0.08;
+          F('sheer' + Math.floor(r() * 3), p0, p1, 0.13 + r() * 0.02, h0 + sill - 0.08, zs, 1.6, false);
         }
-        F('black', s0, s1, 0.16, H - 0.12, H - 0.05);                   // the curtain rail's box
+        if (style !== 'sheer') {
+          F('frameDark', s0, s1, 0.08, zs - 0.01, zp + 0.01);           // the window's frame band between the two
+          F('pink', s0, s1, 0.15, zp, H - 0.17, 2.4);                    // (eight folds over 2.4 m)
+        }
+        // the curtain box: the ceiling's step over the curtains (its face and its underside)
+        F('wall', s0, s1, 0.24, H - 0.17, H);
+        flatF('wall', s0, s1, 0, 0.24, H - 0.17);
       }
     }
     // the pilasters at the columns' lines: half a column out of the wall (cut at the run's ends)
@@ -710,16 +890,211 @@ export class Library {
     this.block(u0, u1, v0, v1);
   }
 
-  // a fluorescent fitting: a 1.2 m tube under a slim white batten on the ceiling, along v (the photo: thin bright lines)
+  // The tubes (the photo): bare fluorescent tubes, two to a fitting under a slim channel, in lines parallel to the
+  // south end's wall (along v), the lines close (four to a bay of the front, 1.71 m) and their fittings end to end
+  // with a short gap (four to a bay across, 1.73 m). One grid over the whole floor, so that the lines run on through
+  // the rooms; a box too narrow for the grid (the corridor) gets one line of its own down its middle
+  lamps(H) {
+    const rows = [], cols = [];
+    for (let k = 0; k < 11; k++) for (let j = 0; j < 4; j++) rows.push(colU(k) + BAY_U * (j + 0.5) / 4);
+    for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) cols.push(colV(k) + BAY_V * (j + 0.5) / 4);
+    this.lampAt = [];
+    for (const o of this.boxes) {
+      if (o.well) continue;
+      const [u0, u1, v0, v1] = o.b;
+      let vs = cols.filter((v) => v - 0.62 > v0 + 0.1 && v + 0.62 < v1 - 0.1);
+      if (!vs.length && v1 - v0 > 1.6) vs = [(v0 + v1) / 2];
+      for (const u of rows) {
+        if (u < u0 + 0.3 || u > u1 - 0.3) continue;
+        for (const v of vs) if (this.boxAt(u, v) === o) this.lamp(u, v, H);
+      }
+    }
+  }
+  // a fitting: a 1.24 m channel 6 cm wide on the ceiling, two bare tubes (2.6 cm) under it, along v
   lamp(u, v, H) {
-    this.b.box('lamp', u - 0.03, u + 0.03, v - 0.6, v + 0.6, H - 0.07, H - 0.04, 'z');
-    this.b.box('column', u - 0.06, u + 0.06, v - 0.64, v + 0.64, H - 0.04, H - 0.005, 'xXyYz');
+    const b = this.b;
+    b.box('batten', u - 0.03, u + 0.03, v - 0.62, v + 0.62, H - 0.045, H - 0.005, 'xXyYz');
+    for (const d of [-0.02, 0.02]) b.box('lamp', u + d - 0.013, u + d + 0.013, v - 0.6, v + 0.6, H - 0.075, H - 0.049, 'xXz');
+    this.lampAt.push([u, v]);
   }
 
-  // ---------------------------------------------------------------- the cores: two lifts and a stair
+  // ---------------------------------------------------------------- light and shade (no shadow maps)
+  // A map of the floor (u along the front, v in; 10 px a metre, 5 on a phone): r the floor's shade (the tubes' light
+  // falling off between the lines and towards the walls, the dark under and round desks, chairs, shelves and counters,
+  // the walls' and columns' feet), g the tubes' light alone (walls and things: with a darkening of their own by
+  // height), b the ceiling's glow round each fitting. Stored halved (0.5 = as lit). Every material of the room but the
+  // tubes, the glass and the signs reads it by where it is (materials: shade())
+  shadePlan() {
+    const px = this.o.mobile ? 5 : 10, nu = Math.ceil(L * px), nv = Math.ceil(W * px), N = nu * nv;
+    const open = new Float32Array(N), occ = new Float32Array(N), lit = new Float32Array(N), glow = new Float32Array(N);
+    const fill = (A, u0, u1, v0, v1, val, max = false) => {
+      const i0 = Math.max(0, Math.floor(u0 * px)), i1 = Math.min(nu, Math.ceil(u1 * px)), j0 = Math.max(0, Math.floor(v0 * px)), j1 = Math.min(nv, Math.ceil(v1 * px));
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const q = j * nu + i; A[q] = max ? Math.max(A[q], val) : val; }
+    };
+    for (const o of this.boxes) if (!o.well) fill(open, ...o.b, 1);
+    for (const cu of CU) for (const cv of CV) fill(open, cu - C2, cu + C2, cv - C2, cv + C2, 0);
+    for (const [u0, u1, v0, v1, thin] of this.occl ?? []) if (thin) fill(occ, u0, u1, v0, v1, 1, true);
+    for (const [u, v, r] of this.chairsAt ?? []) fill(occ, u - r, u + r, v - r, v + r, 0.7, true);
+    // a separable box blur, twice (near a gaussian of radius r metres)
+    const blur = (A, r) => {
+      const R = Math.max(1, Math.round(r * px)), T = new Float32Array(N), O = Float32Array.from(A), n = 2 * R + 1;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let j = 0; j < nv; j++) {
+          let acc = 0;
+          for (let i = -R; i <= R; i++) acc += O[j * nu + Math.min(nu - 1, Math.max(0, i))];
+          for (let i = 0; i < nu; i++) {
+            T[j * nu + i] = acc / n;
+            acc += O[j * nu + Math.min(nu - 1, i + R + 1)] - O[j * nu + Math.max(0, i - R)];
+          }
+        }
+        for (let i = 0; i < nu; i++) {
+          let acc = 0;
+          for (let j = -R; j <= R; j++) acc += T[Math.min(nv - 1, Math.max(0, j)) * nu + i];
+          for (let j = 0; j < nv; j++) {
+            O[j * nu + i] = acc / n;
+            acc += T[Math.min(nv - 1, j + R + 1) * nu + i] - T[Math.max(0, j - R) * nu + i];
+          }
+        }
+      }
+      return O;
+    };
+    // the tubes: each a line 1.2 m along v; its light on the floor 2.75 m under it (a soft fall-off), its glow on the
+    // ceiling (tight round it, a wider halo)
+    const R = 3.6, g2 = (d) => 1 / (1 + (d / 1.7) ** 2) ** 1.5;
+    for (const [lu, lv] of this.lampAt ?? []) {
+      const i0 = Math.max(0, Math.floor((lu - R) * px)), i1 = Math.min(nu - 1, Math.ceil((lu + R) * px));
+      const j0 = Math.max(0, Math.floor((lv - R) * px)), j1 = Math.min(nv - 1, Math.ceil((lv + R) * px));
+      for (let j = j0; j <= j1; j++) {
+        const v = (j + 0.5) / px, dv = Math.max(0, Math.abs(v - lv) - 0.6);
+        for (let i = i0; i <= i1; i++) {
+          const du = (i + 0.5) / px - lu, d = Math.hypot(du, dv), q = j * nu + i;
+          lit[q] += g2(d);
+          if (d < 1.6) glow[q] += Math.exp(-((d / 0.22) ** 2)) * 0.7 + Math.exp(-((d / 0.8) ** 2)) * 0.35;
+        }
+      }
+    }
+    // the light as a share of a full room's (the middle of a big reading room: about 3.3 tubes' worth)
+    let ref = 0;
+    { const s = lit.filter((q) => q > 0).sort(); ref = s[Math.floor(s.length * 0.9)] || 1; }
+    const near = blur(occ, 0.12), wide = blur(occ, 0.45), wall = blur(open, 0.28);
+    const out = new Uint8Array(N * 4);
+    for (let q = 0; q < N; q++) {
+      const l = Math.min(1.2, 0.22 + 0.88 * Math.pow(lit[q] / ref, 0.9));
+      const ao = (1 - 0.6 * Math.min(1, near[q])) * (1 - 0.4 * Math.min(1, wide[q])) * (1 - 0.7 * Math.max(0, 1 - wall[q] * 1.25));
+      out[q * 4] = Math.round(Math.min(1, (l * ao) / 2) * 255);
+      out[q * 4 + 1] = Math.round(Math.min(1, l / 2) * 255);
+      out[q * 4 + 2] = Math.round(Math.min(1, glow[q]) * 255);
+      out[q * 4 + 3] = 255;
+    }
+    const t = new THREE.DataTexture(out, nu, nv, THREE.RGBAFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    this.shadeTex = t;
+    this.shadeU = {
+      uShade: { value: t }, uFrame: { value: new THREE.Vector4(this.f.x, this.f.y, this.f.c, this.f.s) },
+      uSize: { value: new THREE.Vector2(nu / px, nv / px) }, uH: { value: new THREE.Vector2(this.h0, this.ceil) },
+    };
+    const FLOOR = ['floor', 'terrazzo', 'stair'], WALL = ['wall', 'wallBlue', 'column', 'skirt', 'well', 'door', 'picture', 'frame', 'pink', 'frameDark'];
+    const SKIP = /^(lamp|glass|screen|lift|dir|plate:|sheer|pane|paper\d)/;
+    for (const [k, m] of Object.entries(this.M)) {
+      if (k === 'things') { for (const q of m) this.shade(q, 'THING'); continue; }
+      if (!m?.isMeshStandardMaterial || SKIP.test(k)) continue;
+      this.shade(m, FLOOR.includes(k) ? 'FLOOR' : WALL.includes(k) ? 'WALL' : k === 'ceil' ? 'CEIL' : 'THING');
+    }
+  }
+  // ---------------------------------------------------------------- the lobby's glass front (1층)
+  // What is outside the door (the terrace, 백양로, the eagle's side) drawn into a cube from the terrace in front of the
+  // door at eye height, and read through the lobby's glass by the line of sight (main.js enterIndoor · switchFloor).
+  // Drawn again when the campus round it has come in since (the cells stream in: a walk set down far away) and after a
+  // change of season. The upper floors' curtains are drawn (the photo): no view there
+  backdrop(mainScene) {
+    if (this.floor !== 1 || !this.o.renderer) return;
+    this.main = mainScene;
+    const size = this.o.mobile ? 256 : 512;
+    this.backRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
+    this.backCam = new THREE.CubeCamera(0.3, 3000, this.backRT);
+    const { mx, my, z, front: { n } } = this.door;
+    this.backCam.position.set(mx + n[0] * 0.6, z + 1.6, -(my + n[1] * 0.6));
+    this.renderBack();
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uCube: { value: this.backRT.texture } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      // (clamped: the sun's disc is past a half float's range, and one Inf in TAA's history stays black for good;
+      // the glass a little dark and bronze)
+      fragmentShader: 'uniform samplerCube uCube; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
+        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * vec3(0.8, 0.76, 0.7); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
+    });
+    const mesh = this.scene.getObjectByName('library_glass');
+    if (mesh) { this.M.glassView = mat; mesh.material = mat; }
+  }
+  renderBack() {
+    const { renderer, player } = this.o;
+    if (!this.backCam || !this.main) return;
+    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
+    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
+    if (me) me.visible = false;
+    this.backCam.update(renderer, this.main);
+    if (me) me.visible = shown;
+    renderer.toneMapping = tm;
+    this.backN = this.mainCount();
+  }
+  // (the campus's cells come into groups of the scene: its children and theirs counted)
+  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
+
+  // the room seen once from the middle of a reading room (or the corridor), into a cube: the varnished desks and
+  // chairs and the polished floor reflect it (the tubes' lines on the tops and partitions). Not on a phone: there the
+  // lower roughness alone
+  probe() {
+    const { renderer } = this.o;
+    if (this.o.mobile || !renderer) return;
+    const room = this.boxes.find((o) => o.room?.kind === 'study') ?? this.boxes.find((o) => o.room) ?? this.boxes[0];
+    const [u0, u1, v0, v1] = room.b, [x, y] = this.cxy((u0 + u1) / 2, (v0 + v1) / 2);
+    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+    const cam = new THREE.CubeCamera(0.1, 120, rt);
+    cam.position.set(x, this.h0 + 1.5, -y);
+    const tm = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
+    cam.update(renderer, this.scene);
+    renderer.toneMapping = tm;
+    for (const [k, i] of [['wood', 0.9], ['woodWorn', 0.6], ['woodLight', 0.5], ['floor', 0.22], ['terrazzo', 0.3], ['laminate', 0.4]]) {
+      const m = this.M[k];
+      if (!m) continue;
+      m.envMap = rt.texture;
+      m.envMapIntensity = i;
+      m.needsUpdate = true;
+    }
+    this.rt = rt;
+  }
+  // a material of the room reading the shade map by where it is (mode: FLOOR, WALL, CEIL, THING)
+  shade(m, mode) {
+    const U = this.shadeU;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPW; uniform sampler2D uShade; uniform vec4 uFrame; uniform vec2 uSize, uH;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 dd = vec2(vPW.x - uFrame.x, -vPW.z - uFrame.y);
+          vec4 sh4 = texture2D(uShade, vec2(dd.x * uFrame.z + dd.y * uFrame.w, -dd.x * uFrame.w + dd.y * uFrame.z) / uSize);
+          float hh = vPW.y - uH.x;
+          float shadeK = ${{
+            FLOOR: 'sh4.r * 2.0',
+            WALL: 'sh4.g * 2.0 * (1.0 - 0.38 * exp(-max(hh, 0.0) / 0.22)) * (1.0 - 0.3 * smoothstep(uH.y - 1.0, uH.y, hh))',
+            CEIL: '0.34 + 1.5 * sh4.b',
+            THING: 'sh4.g * 2.0 * mix(0.5, 1.0, smoothstep(0.0, 0.85, hh))',
+          }[mode]};`)
+        // (on all the light, the reflections too: a shade is a shade of the polished floor's and the desks' gloss)
+        .replace('#include <opaque_fragment>', 'outgoingLight *= shadeK;\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => 'libshade' + mode;
+  }
+
+  // ---------------------------------------------------------------- the cores: a lift and a stair
   // The stair: a flight up and a flight down side by side, rising away from the corridor; walked a few steps the
   // walker is on the next floor (update: under the fade). The ground floor's flight down (지하: not built) and the top
-  // floor's flight up (옥상) are shut by a grille. The lifts: two doors in the side wall, a floor indicator over each
+  // floor's flight up (옥상) are shut by a grille. The lift: a door in the side wall, a floor indicator over it
   core(k) {
     const b = this.b, wb = this.wb, h0 = this.h0, H = h0 + this.ceil;
     const m = k === 'A' ? (u) => u : (u) => L - u, mr = k === 'A' ? (r) => r : mir;
@@ -754,30 +1129,50 @@ export class Library {
       b.box('metal', fu0, fu1, lv - 0.68, lv - 0.55, h0, h0 + 2.3, 'xXyY');
       b.box('metal', fu0, fu1, lv + 0.55, lv + 0.68, h0, h0 + 2.3, 'xXyY');
       b.box('metal', fu0, fu1, lv - 0.68, lv + 0.68, h0 + 2.18, h0 + 2.3, side > 0 ? 'Xz' : 'xz');
-      const du = uw + side * 0.02;
-      b.box('liftDoor', Math.min(uw, du), Math.max(uw, du), lv - 0.55, lv - 0.005, h0, h0 + 2.18, side > 0 ? 'X' : 'x');
-      b.box('liftDoor', Math.min(uw, du), Math.max(uw, du), lv + 0.005, lv + 0.55, h0, h0 + 2.18, side > 0 ? 'X' : 'x');
-      b.box('black', Math.min(uw, du) - 0.001, Math.max(uw, du) + 0.001, lv - 0.005, lv + 0.005, h0, h0 + 2.18, side > 0 ? 'X' : 'x');
-      // the indicator: the floors' numbers, this one lit
+      // the car behind the doors (seen when they open): its back wall a picture just in front of the shaft's wall
+      const cu = uw + side * 0.006;
+      this.b.quad('liftCar', ...(side > 0 ? [[cu, lv - 0.55, h0], [cu, lv + 0.55, h0], [cu, lv + 0.55, h0 + 2.18], [cu, lv - 0.55, h0 + 2.18]]
+        : [[cu, lv + 0.55, h0], [cu, lv - 0.55, h0], [cu, lv - 0.55, h0 + 2.18], [cu, lv + 0.55, h0 + 2.18]]), 1.1, 2.18);
+      // the two leaves: meshes of their own, sliding apart along the wall (liftDoors)
+      const leaves = [-1, 1].map((e) => {
+        const lb = new Builder(this.f), du = uw + side * 0.02, [va, vb] = e < 0 ? [lv - 0.55, lv - 0.003] : [lv + 0.003, lv + 0.55];
+        lb.box('liftDoor', Math.min(uw + side * 0.01, du), Math.max(uw + side * 0.01, du), va, vb, h0, h0 + 2.18, side > 0 ? 'XyY' : 'xyY');
+        const mesh = new THREE.Mesh(lb.geometry('liftDoor'), this.M.liftDoor);
+        mesh.name = 'library_liftdoor';
+        this.scene.add(mesh);
+        // (along +v in the world)
+        const [x0, y0] = this.cxy(0, 0), [x1, y1] = this.cxy(0, 1);
+        return { mesh, e, dir: new THREE.Vector3(x1 - x0, 0, -(y1 - y0)) };
+      });
+      // the indicator: the floors' numbers, the lift's floor lit (liftShow)
       this.plate(this.liftMat(), 'u', uw + side * 0.02, lv, h0 + 2.5, 0.16, side);
-      this.lifts.push({ k, u: uw + side * 0.9, v: lv });
+      this.lifts.push({ k, u: uw + side * 0.9, v: lv, leaves, open: 0 });
     }
-    // the call button between the doors
-    const bu = uw + side * 0.02;
-    b.box('metal', Math.min(uw, bu), Math.max(uw, bu), (LIFTS[0] + LIFTS[1]) / 2 - 0.06, (LIFTS[0] + LIFTS[1]) / 2 + 0.06, h0 + 1.0, h0 + 1.25, side > 0 ? 'X' : 'x');
+    // the call button beside the door (towards the corridor)
+    const bu = uw + side * 0.02, bv = LIFTS[0] - 1.0;
+    b.box('metal', Math.min(uw, bu), Math.max(uw, bu), bv - 0.06, bv + 0.06, h0 + 1.0, h0 + 1.25, side > 0 ? 'X' : 'x');
     // a directory of the floors on a stand by the lifts (the 1996 list)
     this.directory(k);
   }
+  // the indicator over the lifts' doors: the floors' numbers, the one the car is at lit (one picture for both: they
+  // go together here). liftShow(n): another floor lit
   liftMat() {
     if (!this.M.lift) {
-      this.M.lift = new THREE.MeshBasicMaterial({ map: tex(canvas(512, 96, (x, w, h) => {
-        x.fillStyle = '#141414'; x.fillRect(0, 0, w, h);
-        x.font = `700 56px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-        for (let n = 1; n <= TOP_FLOOR; n++) { x.fillStyle = n === this.floor ? '#ffb43a' : '#5a5040'; x.fillText(String(n), (n - 0.5) * w / TOP_FLOOR, h / 2 + 3); }
-      })) });
+      const c = canvas(512, 96, () => {});
+      this.M.lift = new THREE.MeshBasicMaterial({ map: tex(c) });
       this.M.lift.userData.aspect = 512 / 96;
+      this.liftShow(this.floor);
     }
     return 'lift';
+  }
+  liftShow(at) {
+    const t = this.M.lift?.map;
+    if (!t) return;
+    const x = t.image.getContext('2d'), w = t.image.width, h = t.image.height;
+    x.fillStyle = '#141414'; x.fillRect(0, 0, w, h);
+    x.font = `700 56px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let n = 1; n <= TOP_FLOOR; n++) { x.fillStyle = n === at ? '#ffb43a' : '#5a5040'; x.fillText(String(n), (n - 0.5) * w / TOP_FLOOR, h / 2 + 3); }
+    t.needsUpdate = true;
   }
   // the 층별 안내 board: each floor and its rooms (the school's list of 1996)
   directory(k) {
@@ -871,23 +1266,49 @@ export class Library {
     else if (kind === 'cafeteria') this.cafeteria(room, cells, r);
   }
 
-  // a desk of three seats a side along u at (cu, cv): the top, its end boards and the board down its middle, the
-  // partition over the middle and the boards between the seats; a chair at each seat; somebody sitting at some, books
-  // or a bag left at others, the rest empty. plain: an open table (no partition, no boards)
+  // a desk of three seats a side along u at (cu, cv), as the 1997 photo's: the top on four square legs, an apron under
+  // its edges (the front ones worn), a board down its middle under the top; the partition over the middle, a panel to
+  // each seat, and the boards between the seats sloping from the partition's top down towards the sitter; a chair at
+  // each seat; somebody sitting at most, books or a bag left at some (자리 잡기), a few empty. plain: an open table (no
+  // partition, no boards)
   desk(cu, cv, r, plain = false) {
-    const b = this.b, h0 = this.h0, L2 = DESK_L / 2, D = DESK_D;
-    b.box(plain ? 'laminate' : 'wood', cu - L2, cu + L2, cv - D, cv + D, h0 + TOP - 0.03, h0 + TOP);
-    for (const e of [-L2, L2 - 0.03]) b.box('wood', cu + e, cu + e + 0.03, cv - D + 0.02, cv + D - 0.02, h0, h0 + TOP - 0.03, 'xXyY');
-    b.box('wood', cu - L2 + 0.03, cu + L2 - 0.03, cv - 0.01, cv + 0.01, h0 + 0.15, h0 + TOP - 0.03, 'yY');
+    const b = this.b, h0 = this.h0, L2 = DESK_L / 2, D = DESK_D, t = h0 + TOP, wood = plain ? 'laminate' : 'wood';
+    b.box(wood, cu - L2, cu + L2, cv - D, cv + D, t - 0.03, t);
+    if (plain) b.box('steel', cu - L2, cu + L2, cv - D, cv + D, t - 0.032, t - 0.03, 'z');
+    const lg = 0.06, li = 0.03;                                           // the legs: 6 cm, 3 cm in from the corners
+    for (const a of [-1, 1]) for (const e of [-1, 1]) {
+      const lu = cu + a * (L2 - li - lg / 2), lv = cv + e * (D - li - lg / 2);
+      b.box(plain ? 'oak' : 'wood', lu - lg / 2, lu + lg / 2, lv - lg / 2, lv + lg / 2, h0, t - 0.03, 'xXyY');
+    }
+    const ap = t - 0.13;                                                  // the aprons: 10 cm under the top
+    for (const e of [-1, 1]) {
+      const v = cv + e * (D - li - 0.01);
+      b.box(plain ? 'oak' : 'woodWorn', cu - L2 + li + lg, cu + L2 - li - lg, v - 0.01, v + 0.01, ap, t - 0.03, e > 0 ? 'Yz' : 'yz');
+    }
+    for (const a of [-1, 1]) {
+      const u = cu + a * (L2 - li - 0.01);
+      b.box(plain ? 'oak' : 'wood', u - 0.01, u + 0.01, cv - D + li + lg, cv + D - li - lg, ap, t - 0.03, a > 0 ? 'Xz' : 'xz');
+    }
+    b.box(plain ? 'oak' : 'wood', cu - L2 + li + lg, cu + L2 - li - lg, cv - 0.01, cv + 0.01, h0 + 0.3, ap, 'yY');
     if (!plain) {
-      b.box('wood', cu - L2, cu + L2, cv - 0.015, cv + 0.015, h0 + TOP, h0 + TOP + 0.42);          // the partition
-      b.box('wood', cu - L2, cu + L2, cv - 0.05, cv + 0.05, h0 + TOP + 0.42, h0 + TOP + 0.44);     // its cap
-      for (let k = 0; k <= 3; k++) {                                     // the boards between the seats
-        const u = cu - L2 + k * SEAT;
-        const [u0, u1] = k === 0 ? [u, u + 0.025] : k === 3 ? [u - 0.025, u] : [u - 0.0125, u + 0.0125];
+      // the partition: a panel to each seat (a hair's gap between), 42 cm over the top, a seat number over each seat
+      // (the photo's small white tags)
+      for (let k = 0; k < 3; k++) {
+        const u0 = cu - L2 + k * SEAT + 0.004, u1 = u0 + SEAT - 0.008;
+        b.box('wood', u0, u1, cv - 0.015, cv + 0.015, t, t + 0.42, 'xXyYZ');
+      }
+      // the boards between the seats (and at the ends): from the partition's top sloping down to 30 cm over the top
+      // 45 cm out towards the sitter, then straight down
+      for (let k = 0; k <= 3; k++) {
+        const u = cu - L2 + k * SEAT, [u0, u1] = k === 0 ? [u, u + 0.02] : k === 3 ? [u - 0.02, u] : [u - 0.01, u + 0.01];
         for (const s of [-1, 1]) {
-          const [v0, v1] = s < 0 ? [cv - 0.5, cv - 0.015] : [cv + 0.015, cv + 0.5];
-          b.box('wood', u0, u1, v0, v1, h0 + TOP, h0 + TOP + 0.3, 'xXyYZ');
+          const va = cv + s * 0.015, vb = cv + s * 0.45, za = t + 0.42, zb = t + 0.3;
+          const side = (uu, f) => (f * s > 0 ? b.quad('wood', [uu, va, t], [uu, vb, t], [uu, vb, zb], [uu, va, za])
+            : b.quad('wood', [uu, vb, t], [uu, va, t], [uu, va, za], [uu, vb, zb]));
+          side(u1, 1); side(u0, -1);
+          if (s > 0) b.quad('wood', [u0, va, za], [u1, va, za], [u1, vb, zb], [u0, vb, zb]);       // the sloping edge
+          else b.quad('wood', [u1, va, za], [u0, va, za], [u0, vb, zb], [u1, vb, zb]);
+          b.box('wood', u0, u1, Math.min(vb, vb + s * 0.001), Math.max(vb, vb + s * 0.001), t, zb, s > 0 ? 'Y' : 'y');
         }
       }
     }
@@ -895,62 +1316,134 @@ export class Library {
     for (let k = 0; k < 3; k++) {
       const su = cu - L2 + (k + 0.5) * SEAT;
       for (const s of [-1, 1]) {
-        // the seat number on the partition, over the seat (the photo's small white tags)
         if (!plain) {
           const lv = cv + s * 0.017;
-          b.box('label', su - 0.04, su + 0.04, Math.min(lv, cv + s * 0.015), Math.max(lv, cv + s * 0.015), h0 + TOP + 0.33, h0 + TOP + 0.39, s > 0 ? 'Y' : 'y');
+          b.box('label', su - 0.04, su + 0.04, Math.min(lv, cv + s * 0.015), Math.max(lv, cv + s * 0.015), t + 0.33, t + 0.39, s > 0 ? 'Y' : 'y');
         }
         const who = r();
-        const sat = who < 0.32, kept = !sat && who < 0.62;
+        const sat = who < 0.66, kept = !sat && who < 0.84;
         const sv = cv + s * (D + (sat ? CHAIR_OFF : 0.24 + r() * 0.1));
         this.chair(su, sv, s, sat ? 0 : (r() - 0.5) * 0.3);
-        if (sat || kept) this.things(su, cv + s * (D * 0.55), s, r, sat);
-        if (sat) this.seats.push({ u: su, v: sv, s });
+        if (sat || kept) this.things(su, cv + s * (D * 0.55), s, r, sat, plain, sv);
+        if (sat) this.seats.push({ u: su, v: sv, s, desk: [cu, cv] });
+        else if (!kept && !plain) this.free.push({ u: su, v: cv + s * (D + CHAIR_OFF), s });
       }
     }
   }
 
-  // a wooden chair at (u, v) facing the desk (towards -s along v), turned a little (rad)
+  // a wooden chair at (u, v) facing the desk (towards -s along v), turned a little (rad), as the photo's: four legs
+  // with rails between them low down, the back legs going on up into the back, two rails across the back
   chair(u, v, s, turn, m = 'woodLight') {
-    const h0 = this.h0, w = 0.21;
+    const h0 = this.h0, w = 0.21, lw = 0.03;
     const lb = new Builder({ ...this.f });
     const [x, y] = this.cxy(u, v);
     lb.f = { x, y, z: 0, c: Math.cos(Math.atan2(this.f.s, this.f.c) + turn), s: Math.sin(Math.atan2(this.f.s, this.f.c) + turn) };
     // (in the chair's own frame: its back towards +s·v)
     lb.box(m, -w, w, -w, w, h0 + 0.42, h0 + 0.45);
-    for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lb.box(m, a * w - (a > 0 ? 0.03 : 0), a * w + (a < 0 ? 0.03 : 0), c * w - (c > 0 ? 0.03 : 0), c * w + (c < 0 ? 0.03 : 0), h0, h0 + 0.42, 'xXyY');
-    const bv = s * (w - 0.015);
-    for (const a of [-1, 1]) lb.box(m, a * w - (a > 0 ? 0.03 : 0), a * w + (a < 0 ? 0.03 : 0), bv - 0.015, bv + 0.015, h0 + 0.45, h0 + 0.86, 'xXyY');
-    lb.box(m, -w, w, bv - 0.015, bv + 0.015, h0 + 0.7, h0 + 0.86);
-    for (const k of [-0.5, 0, 0.5]) lb.box(m, k * w * 0.9 - 0.012, k * w * 0.9 + 0.012, bv - 0.01, bv + 0.01, h0 + 0.45, h0 + 0.7, 'xXyY');
+    const leg = (a, c, top) => lb.box(m, a * w - (a > 0 ? lw : 0), a * w + (a < 0 ? lw : 0), c * w - (c > 0 ? lw : 0), c * w + (c < 0 ? lw : 0), h0, top, 'xXyY');
+    for (const a of [-1, 1]) { leg(a, -s, h0 + 0.42); leg(a, s, h0 + 0.86); }
+    // the rails low down: along the sides and across the front
+    for (const a of [-1, 1]) lb.box(m, a * w - (a > 0 ? 0.02 : 0), a * w + (a < 0 ? 0.02 : 0), -w + lw, w - lw, h0 + 0.14, h0 + 0.17, 'xXZz');
+    lb.box(m, -w + lw, w - lw, -s * w - 0.01, -s * w + 0.01, h0 + 0.2, h0 + 0.23, 'yYZz');
+    // the back: two rails across between the back legs
+    const bv = s * (w - lw / 2);
+    lb.box(m, -w + lw, w - lw, bv - 0.012, bv + 0.012, h0 + 0.76, h0 + 0.85, 'yYZz');
+    lb.box(m, -w + lw, w - lw, bv - 0.012, bv + 0.012, h0 + 0.58, h0 + 0.64, 'yYZz');
     this.merge(lb);
     this.col.addCircle(x, y, 0.24);
+    (this.chairsAt ??= []).push([u, v, 0.22]);
   }
 
-  // what is left on a desk (and its chair): an open book, a stack of books, a bag or a box; with somebody sitting there
-  // the open book and maybe a pencil case
-  things(u, v, s, r, sat) {
-    const b = this.b, h0 = this.h0, z = h0 + TOP;
-    const T = (k) => 'thing' + (k % 8);
-    // an open book: two pages, a little tilted apart
-    const ob = (cu, cv) => { b.box('paper', cu - 0.21, cu - 0.005, cv - 0.14, cv + 0.14, z, z + 0.015); b.box('paper', cu + 0.005, cu + 0.21, cv - 0.14, cv + 0.14, z, z + 0.015); };
-    const n = r();
-    if (sat || n < 0.4) ob(u + (r() - 0.5) * 0.15, v);
-    if (!sat || r() < 0.5) {                                            // a stack of books at the partition
-      const k = Math.floor(r() * 3) + 1;
+  // what is on a desk and round its seat (the 1997 photo; 연세춘추 2000-03-20 · 04-17: seats kept overnight by books
+  // left open and a file stuck on the partition). (u, v): the seat's middle on the top, s: the sitter's side, cvh: the
+  // chair's line. With somebody there: an open book or one on a book stand, books stood against the partition, a
+  // pencil case, a paper cup, a bag at their feet or on the chair's back, a coat over it, a shopping bag. Kept (nobody
+  // there): books open or piled, a bag on the seat, a tall box at the partition (the photo's yellow one) or a file
+  // stuck on it. No words on covers or boxes (none readable in the photo)
+  things(u, v, s, r, sat, plain = false, cvh = v + s * (DESK_D * 0.45 + CHAIR_OFF)) {
+    const b = this.b, h0 = this.h0, z = h0 + TOP, pv = v - s * DESK_D * 0.55;            // pv: the partition's line
+    const T = (k) => 'thing' + (k % 8), pick = (ks) => T(ks[Math.floor(r() * ks.length)]);
+    const at = (dv) => pv + s * dv;                                                        // dv out from the partition
+    const box = (m, u0, u1, d0, d1, z0, z1, f) => b.box(m, u0, u1, Math.min(at(d0), at(d1)), Math.max(at(d0), at(d1)), z0, z1, f);
+    // an open book: its cover a little larger, two pages a little tilted apart
+    const ob = (cu, cv, zz = z) => {
+      box(pick([0, 1, 3, 5, 7]), cu - 0.22, cu + 0.22, cv - 0.15, cv + 0.15, zz, zz + 0.006);
+      box('paper', cu - 0.21, cu - 0.005, cv - 0.14, cv + 0.14, zz + 0.006, zz + 0.02);
+      box('paper', cu + 0.005, cu + 0.21, cv - 0.14, cv + 0.14, zz + 0.006, zz + 0.02);
+    };
+    // books stood up against the partition, spines to the sitter, from one end of the seat
+    const row = () => {
+      const n = 3 + Math.floor(r() * 6), dir = r() < 0.5 ? -1 : 1;
+      let e = u - dir * 0.4;
+      for (let q = 0; q < n; q++) {
+        const th = 0.015 + r() * 0.03, hh = 0.19 + r() * 0.08, dd = 0.13 + r() * 0.07;
+        box(pick([0, 1, 2, 3, 4, 5, 6, 7]), Math.min(e, e + dir * th), Math.max(e, e + dir * th), 0.02, 0.02 + dd, z, z + hh);
+        e += dir * (th + 0.002);
+      }
+    };
+    // a pile of books
+    const pile = () => {
       let zz = z;
-      for (let q = 0; q < k; q++) {
+      for (let q = Math.floor(r() * 3) + 1; q > 0; q--) {
         const hh = 0.025 + r() * 0.03, du = (r() - 0.5) * 0.05;
-        b.box(T(Math.floor(r() * 8)), u + 0.18 + du - 0.12, u + 0.18 + du + 0.12, v - s * 0.08 - 0.09, v - s * 0.08 + 0.09, zz, zz + hh);
+        box(T(Math.floor(r() * 8)), u + 0.18 + du - 0.12, u + 0.18 + du + 0.12, 0.04, 0.22, zz, zz + hh);
         zz += hh;
       }
+    };
+    const cs = (r() - 0.5) * 0.4;
+    if (sat) {
+      if (r() < 0.15) {                                    // a book stand: a board leaning back, its foot on a ledge
+        const c0 = u + cs * 0.3, d0 = 0.3, d1 = 0.12, z1 = z + 0.24;
+        const A = [c0 - 0.16, at(d0), z + 0.02], B = [c0 + 0.16, at(d0), z + 0.02], C = [c0 + 0.16, at(d1), z1], D = [c0 - 0.16, at(d1), z1];
+        if (s > 0) b.quad('oak', B, A, D, C); else b.quad('oak', A, B, C, D);
+        box('oak', c0 - 0.16, c0 + 0.16, d0 - 0.005, d0 + 0.03, z, z + 0.035);
+        const P2 = (p, k) => [p[0], p[1] + s * 0.006 * k, p[2] + 0.004 * k];
+        if (s > 0) b.quad('paper', P2(B, 1), P2(A, 1), P2(D, 1), P2(C, 1)); else b.quad('paper', P2(A, 1), P2(B, 1), P2(C, 1), P2(D, 1));
+      } else ob(u + cs * 0.4, 0.33);
+      if (r() < 0.6) row();
+      if (r() < 0.5) box(pick([0, 1, 5, 7, 2]), u + 0.22, u + 0.42, 0.42, 0.48, z, z + 0.045);          // a pencil case
+      if (r() < 0.25) this.cup(u - 0.3 + r() * 0.08, at(0.12), z);
+    } else {
+      if (r() < 0.4) ob(u + cs * 0.4, 0.33); else pile();
+      if (r() < 0.6) row();
+      const k = r();
+      if (!plain && k < 0.18) box(T(2), u - 0.18, u + 0.18, 0.02, 0.26, z, z + 0.5);                    // a tall box at the partition
+      else if (!plain && k < 0.34) box(pick([4, 2, 6, 1]), u - 0.12, u + 0.12, 0.015, 0.03, z + 0.08, z + 0.39, s > 0 ? 'xXYZ' : 'xXyZ');   // a file stuck on the partition
+      else if (k < 0.6) {                                  // a bag left on the seat
+        const sv = cvh;
+        b.box(pick([5, 1, 6]), u - 0.16, u + 0.16, sv - 0.1, sv + 0.1, h0 + 0.45, h0 + 0.8);
+      }
+      if (r() < 0.3) box(pick([0, 1, 5, 7, 2]), u + 0.22, u + 0.42, 0.42, 0.48, z, z + 0.045);
     }
-    if (!sat && n > 0.6) {                                              // a bag on the seat, or a box on the desk
-      if (r() < 0.6) {
-        const sv = v + s * (DESK_D * 0.45 + 0.28);
-        b.box(T(5 + Math.floor(r() * 2)), u - 0.16, u + 0.16, sv - 0.1, sv + 0.1, h0 + 0.45, h0 + 0.8);
-      } else b.box(T(2), u - 0.2, u + 0.2, v - 0.12, v + 0.12, z, z + 0.16);
+    // round the chair: a bag at the feet (under the desk's edge, not in the walk behind), one hung on the chair's back,
+    // a coat over it, a shopping bag on the floor beside it
+    const fv = v + s * (DESK_D * 0.45 - 0.12), back = cvh + s * 0.21;
+    if (sat && r() < 0.45) {
+      const bu = u + (r() < 0.5 ? -1 : 1) * 0.3;
+      b.box(pick([5, 1, 0, 7]), bu - 0.14, bu + 0.14, fv - 0.08, fv + 0.08, h0, h0 + 0.34);
+    } else if (r() < 0.25) b.box(pick([5, 1, 6, 3]), u - 0.14, u + 0.14, Math.min(back, back + s * 0.12), Math.max(back, back + s * 0.12), h0 + 0.42, h0 + 0.76);
+    if (r() < 0.18) {                                      // a coat over the back: down both its faces from the top rail
+      const m = pick([5, 1, 4, 0]);
+      b.box(m, u - 0.23, u + 0.23, Math.min(back - s * 0.04, back + s * 0.05), Math.max(back - s * 0.04, back + s * 0.05), h0 + 0.84, h0 + 0.89, 'xXyYZ');
+      b.box(m, u - 0.23, u + 0.23, Math.min(back + s * 0.035, back + s * 0.05), Math.max(back + s * 0.035, back + s * 0.05), h0 + 0.5, h0 + 0.85, 'xXyY');
+      b.box(m, u - 0.23, u + 0.23, Math.min(back - s * 0.04, back - s * 0.025), Math.max(back - s * 0.04, back - s * 0.025), h0 + 0.62, h0 + 0.85, 'xXyY');
     }
+    if (r() < 0.08) {                                      // a shopping bag (the photo's green one), its handles up
+      const bu = u + (r() < 0.5 ? -1 : 1) * 0.42, m = pick([3, 4, 0]);
+      b.box(m, bu - 0.05, bu + 0.05, fv - 0.13, fv + 0.13, h0, h0 + 0.3);
+      for (const e of [-0.06, 0.06]) b.box(m, bu - 0.004, bu + 0.004, fv + e - 0.03, fv + e + 0.03, h0 + 0.3, h0 + 0.38, 'xX');
+    }
+  }
+  // a paper cup on a top at z: a six-sided cup 9 cm high, narrower at its foot, its coffee showing
+  cup(u, v, z) {
+    const b = this.b, n = 6, r0 = 0.028, r1 = 0.036, h = 0.09;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+      b.quad('paper', [u + r0 * Math.cos(a0), v + r0 * Math.sin(a0), z], [u + r0 * Math.cos(a1), v + r0 * Math.sin(a1), z],
+        [u + r1 * Math.cos(a1), v + r1 * Math.sin(a1), z + h], [u + r1 * Math.cos(a0), v + r1 * Math.sin(a0), z + h]);
+    }
+    const top = Array.from({ length: n }, (_, k) => [u + r1 * 0.92 * Math.cos((k / n) * Math.PI * 2), v + r1 * 0.92 * Math.sin((k / n) * Math.PI * 2), z + h - 0.012]);
+    for (let k = 1; k + 1 < n; k++) b.quad('thing6', top[0], top[k], top[k + 1], top[k + 1]);
   }
 
   // rows of double-faced shelves along v in a cell (gap: middle to middle), H high: books both sides, steel ends
@@ -1091,31 +1584,32 @@ export class Library {
       this.terminal(cu + 0.9, cv, this.h0 + TOP, 1);
     }
   }
-  // the lobby: inside the main door a line of gates (출입 확인: the 출입대출증 at a gate), the card catalogue's cabinets
-  // beyond (1996: 로비에 카드목록), a desk by the gates
+  // the lobby: inside the main door the 출입조사대 (1997: staff at a desk looked at each pass -- 연세춘추 1997-09-01 8면;
+  // the ID-card gates were only to come in December, 12-01 19면): a desk either side of the way in, rails from them to
+  // the walls so that everyone goes by them; the card catalogue's cabinets beyond (1996: 로비에 카드목록). Where the
+  // desks stood and how they looked is not known: a guess
   lobby(room, r) {
     const b = this.b, h0 = this.h0, [u0, u1] = room.boxes[0];
-    const gv = this.GV = 11.0, n = 5, cab = 0.3, gap = 0.85, span = n * cab + (n - 1) * gap, g0 = L / 2 - span / 2;
-    for (let k = 0; k < n; k++) {
-      const x0 = g0 + k * (cab + gap);
-      b.box('cabinet', x0, x0 + cab, gv - 0.6, gv + 0.6, h0, h0 + 0.95);
-      b.box('black', x0 + 0.02, x0 + cab - 0.02, gv - 0.45, gv - 0.2, h0 + 0.95, h0 + 0.96, 'Z');
-      this.block(x0, x0 + cab, gv - 0.6, gv + 0.6);
-      if (k < n - 1) this.gates.push({ u: x0 + cab + gap / 2, ua: x0 + cab, gap, o: this.block(x0 + cab, x0 + cab + gap, gv - 0.03, gv + 0.03, true), open: false, t: 0 });
+    const gv = this.GV = 11.0, way = 2.4, g0 = L / 2 - way / 2, g1 = L / 2 + way / 2;
+    // the desks: a top on a front panel, facing the way (their staff behind, on the far side of the way's edge)
+    for (const [a, e, s] of [[g0 - 2.2, g0, -1], [g1, g1 + 2.2, 1]]) {
+      b.box('oak', a, e, gv - 0.35, gv + 0.35, h0, h0 + 0.74);
+      b.box('laminate', a - 0.03, e + 0.03, gv - 0.4, gv + 0.4, h0 + 0.74, h0 + 0.77);
+      this.block(a, e, gv - 0.35, gv + 0.35, true);
+      const su = s < 0 ? a + 0.7 : e - 0.7;
+      this.chair(su, gv + 0.75, 1, 0);
+      this.stands.push({ u: s < 0 ? e - 0.45 : a + 0.45, v: gv + 0.75, du: -s, dv: 0, staff: true });
+      b.box('paper', su - 0.2, su + 0.2, gv - 0.1, gv + 0.18, h0 + 0.77, h0 + 0.79);          // a register open on it
     }
-    // rails from the end gates to the walls, a desk on the inside by the south rail
     const rail = (a, e) => {
       b.box('metal', a, e, gv - 0.03, gv + 0.03, h0 + 0.95, h0 + 1.0);
       for (let u = a; u <= e; u += 1.0) b.box('metal', u - 0.025, u + 0.025, gv - 0.025, gv + 0.025, h0, h0 + 0.95, 'xXyY');
       this.block(a, e, gv - 0.05, gv + 0.05);
     };
-    rail(u0, g0);
-    rail(g0 + span, u1);
-    b.box('oak', g0 - 3.6, g0 - 1.0, gv + 0.8, gv + 1.5, h0, h0 + 0.85);
-    b.box('laminate', g0 - 3.63, g0 - 0.97, gv + 0.77, gv + 1.53, h0 + 0.85, h0 + 0.88);
-    this.block(g0 - 3.6, g0 - 1.0, gv + 0.8, gv + 1.5, true);
-    this.chair(g0 - 2.3, gv + 2.0, 1, 0);
-    this.keep.push([g0 - 0.5, g0 + span + 0.5, gv - 2.0, gv + 2.0], [L / 2 - 3, L / 2 + 3, IN, gv]);
+    rail(u0, g0 - 2.2);
+    rail(g1 + 2.2, u1);
+    this.checkWay = [g0, g1];
+    this.keep.push([g0 - 2.5, g1 + 2.5, gv - 2.0, gv + 2.0], [L / 2 - 3, L / 2 + 3, IN, gv]);
     // the card catalogue: two runs of cabinets (1.3 m, drawers all round), the walk to the corridor between them
     const cat = (a, e, v) => {
       b.quad('drawers', [a, v - 0.3, h0], [e, v - 0.3, h0], [e, v - 0.3, h0 + 1.3], [a, v - 0.3, h0 + 1.3], 0.5, 0.5);
@@ -1127,19 +1621,6 @@ export class Library {
     for (const v of [15.6, 18.4]) { cat(u0 + 1.6, CU[4] - C2 - 0.6, v); cat(CU[5] + C2 + 0.6, u1 - 1.6, v); }
     // a bench either side of the door, inside
     for (const u of [u0 + 1.5, u1 - 4.5]) { b.box('vinyl', u, u + 3, IN + 0.6, IN + 1.05, h0 + 0.3, h0 + 0.45); b.box('steel', u + 0.1, u + 2.9, IN + 0.65, IN + 1.0, h0, h0 + 0.3, 'xXyY'); this.block(u, u + 3, IN + 0.6, IN + 1.05, true); }
-  }
-  makeGateArms() {
-    if (!this.gates.length) return;
-    const g = new THREE.BoxGeometry(0.5, 0.04, 0.04).translate(0.25, 0, 0), ang = Math.atan2(this.f.s, this.f.c);
-    for (const gt of this.gates) {
-      const pivot = new THREE.Group(), [x, y] = this.cxy(gt.ua, this.GV);
-      pivot.position.set(x, this.h0 + 0.88, -y);
-      pivot.rotation.y = ang;
-      const m = new THREE.Mesh(g, this.M.metal);
-      pivot.add(m);
-      this.scene.add(pivot);
-      gt.mesh = m;
-    }
   }
   // 휴게실: vending machines against the south wall, in each bay a low table between two benches
   lounge(bx, r) {
@@ -1233,6 +1714,19 @@ export class Library {
   // ---------------------------------------------------------------- each frame
   update(dt, player) {
     this.t += dt;
+    this.sound97?.update(dt, player);
+    if (this.sitting) {
+      const walk = [...(player.keys ?? [])].some((k) => /^(Key[WASD]|Arrow(Up|Down))$/.test(k));
+      if (walk && !this.sitKeys) this.standUp(player);                        // (a key to walk: up again)
+      else { this.sitKeys = walk; this.sitView(player); }
+    }
+    if (this.ride?.fired && !this.switching) { this.ride = null; player.enabled = true; }    // (the switch failed: on this floor still)
+    if (this.ride && !this.switching) this.rideStep(dt, player);
+    if (this.arrive != null && (this.arrive -= dt) < 1.2) {              // come by lift: its doors shut behind
+      const q = this.lifts.find((l) => l.k === this.where[0]);
+      if (q) this.doorsTo(q, Math.max(0, this.arrive / 1.2));
+      if (this.arrive <= 0) this.arrive = null;
+    }
     const [u, v] = this.uv(player.pos.x, -player.pos.z), h = player.pos.y - this.h0;
     if (this.switching) return;
     // the stairs: a few steps up or down a flight and the walker is on the next floor (armed once it has been off them)
@@ -1245,27 +1739,37 @@ export class Library {
     }
     // out by the main door, once the walker has been past the bench
     if (this.floor === 1) {
+      if (this.backCam && (this.backT = (this.backT ?? 2) - dt) < 0) {      // (more of the campus come in: the view again)
+        this.backT = 2;
+        if (this.mainCount() !== this.backN) this.renderBack();
+      }
       if (v > IN + 3) this.outArmed = true;
       if (this.outArmed && v < IN + 1.1 && Math.abs(u - L / 2) < 2.6) { this.outArmed = false; this.switching = true; this.onLeave?.(); return; }
-      this.updateGates(dt, u, v, h);
+      this.updateCheck(u, v, h);
     }
-    for (const p of this.people) p.a.mixer.update(dt);
+    // a walker running by the seats: the near ones look up (and back down a few seconds later)
+    const ran = Math.abs(player.speed) > 3.4;
+    for (const p of this.people) {
+      p.a.mixer.update(dt);
+      if (!p.seat) continue;
+      if (ran && Math.hypot(p.a.holder.position.x - player.pos.x, p.a.holder.position.z - player.pos.z) < 5) p.lookT = 2.5 + Math.random();
+      p.lookT = Math.max(0, (p.lookT ?? 0) - dt);
+      p.look += ((p.lookT > 0 ? 1 : 0) - p.look) * Math.min(1, dt * 4);
+      if (p.look < 0.01) p.look = 0;
+      this.posture(p);
+    }
+    for (const w of this.walking) this.stepWalker(w, dt);
   }
-  // a gate opens as the walker comes up to it from either side; from the door's side it shows its card first
-  updateGates(dt, u, v, h) {
-    for (const g of this.gates) {
-      const rel = v - this.GV, near = Math.abs(h) < 0.6 && Math.abs(u - g.u) < 0.55 && Math.abs(rel) < 0.95;
-      if (near && !g.open) {
-        g.open = true; g.t = 0;
-        if (rel < 0 && this.t - (this.cardSaid ?? -9) > 6) { this.cardSaid = this.t; this.say?.('출입대출증(학생증)을 보이고 들어가요'); }
-      }
-      if (g.open) {
-        g.t += dt;
-        if (!near && g.t > 0.8 && (Math.abs(rel) > 1.1 || Math.abs(u - g.u) > 1.0)) g.open = false;
-      }
-      g.o.off = g.open;
-      const want = g.open ? -1.35 : 0;
-      g.mesh.rotation.z += (want - g.mesh.rotation.z) * Math.min(1, dt * 10);
+  // going in past the 출입조사대: the pass shown (the spring term's 도서출입대출증; from September the ID card that is
+  // the student card too: 연세춘추 1997-09-01 1면)
+  updateCheck(u, v, h) {
+    if (!this.checkWay || Math.abs(h) > 0.6) return;
+    const [a, e] = this.checkWay, side = v < this.GV ? -1 : 1, was = this.checkSide;
+    this.checkSide = side;
+    if (was === -1 && side === 1 && u > a - 0.3 && u < e + 0.3 && this.t - (this.cardSaid ?? -9) > 6) {
+      this.cardSaid = this.t;
+      const late = this.season === 'september' || this.season === 'autumn';
+      this.say?.(late ? '출입조사대에서 학생증(ID카드)을 보여 주고 들어가요' : '출입조사대에서 도서출입대출증을 보여 주고 들어가요');
     }
   }
   // the lift within reach, or null
@@ -1280,19 +1784,105 @@ export class Library {
     const what = o?.room ? (o.room.sub ? `${o.room.name} (${o.room.sub})` : o.room.name) : o?.name ?? '';
     return `중앙도서관 ${this.floor}층${what ? ' ' + what : ''}`;
   }
+  // an empty seat within reach (no books left on it): where the sitter's middle goes
+  freeNear(player) {
+    if (!this.free.length || Math.abs(player.pos.y - this.h0) > 0.5) return null;
+    const [u, v] = this.uv(player.pos.x, -player.pos.z);
+    let best = null, bd = 0.75;
+    for (const q of this.free) { const d = Math.hypot(u - q.u, v - q.v); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
   prompt(player, mobile) {
-    if (this.liftNear(player)) return `승강기 · ${mobile ? '눌러서 ' : ''}층 고르기`;
-    return this.paperNear(player) ? `연세춘추 · ${mobile ? '눌러서 ' : ''}읽기` : null;
+    const tap = mobile ? '눌러서 ' : '';
+    if (this.ride) return null;
+    if (this.sitting) return `${tap}일어나기`;
+    if (this.liftNear(player)) return `승강기 · ${tap}층 고르기`;
+    if (this.paperNear(player)) return `연세춘추 · ${tap}읽기`;
+    return this.freeNear(player) ? `빈자리 · ${tap}앉기` : null;
   }
   action(player) {
+    if (this.ride) return true;
+    if (this.sitting) { this.standUp(player); return true; }
     const p = !this.liftNear(player) && this.paperNear(player);
     if (p) { this.read?.(p); return !!this.read; }
     const q = this.liftNear(player);
-    if (!q || !this.pick) return false;
+    if (!q) {
+      const f = this.freeNear(player);
+      if (f) { this.sitDown(player, f); return true; }
+      return false;
+    }
+    if (!this.pick) return false;
     const opts = [];
     for (let n = 1; n <= TOP_FLOOR; n++) if (n !== this.floor) opts.push({ label: n === 1 ? '1층 (로비)' : `${n}층`, value: n });
-    this.pick('몇 층으로 갈까요?', opts).then((n) => { if (n) { this.switching = true; this.onFloor?.(n, `${q.k}-lift`); } });
+    this.pick('몇 층으로 갈까요?', opts).then((n) => {
+      if (!n) return;
+      // the ride: the doors open, the walker steps in, they shut, the numbers over them count to that floor; then the
+      // floor is built anew under the black (main.js switchFloor) and the doors there open on it
+      player.enabled = false;
+      player.speed = 0;
+      this.ride = { q, n, t: 0, at: this.floor };
+      this.sound97?.chime(q.u, q.v);
+    });
     return true;
+  }
+  // the lift's ride (update): doors open 0 - 0.8 s, the walker into the doorway, shut 1.8 - 2.6 s, then a floor every
+  // 0.7 s on the indicator, then the floor switched
+  rideStep(dt, player) {
+    const R = this.ride, q = R.q;
+    R.t += dt;
+    const t = R.t, open = t < 0.8 ? t / 0.8 : t < 1.8 ? 1 : Math.max(0, 1 - (t - 1.8) / 0.8);
+    this.doorsTo(q, open);
+    if (t > 0.6 && t < 1.8) {                          // (in to the doorway, facing out)
+      const [x, y] = this.cxy(q.u - (q.k === 'A' ? 1 : -1) * 0.75, q.v);
+      player.pos.x += (x - player.pos.x) * Math.min(1, dt * 4);
+      player.pos.z += (-y - player.pos.z) * Math.min(1, dt * 4);
+    }
+    if (t > 2.6) {
+      const steps = Math.abs(R.n - R.at), k = Math.min(steps, Math.floor((t - 2.6) / 0.7));
+      this.liftShow(R.at + Math.sign(R.n - R.at) * k);
+      if (k >= steps && t > 2.6 + steps * 0.7 + 0.4 && !this.switching) {
+        this.switching = R.fired = true;
+        this.onFloor?.(R.n, `${q.k}-lift`);
+      }
+    }
+  }
+  // a lift's doors w of the way open
+  doorsTo(q, w) {
+    q.open = w;
+    for (const l of q.leaves) l.mesh.position.copy(l.dir).multiplyScalar(l.e * 0.52 * w);
+  }
+  // sitting down at an empty seat: the view at a sitter's eyes (the walker not drawn), turned with the drag; E or a
+  // key to walk gets up
+  sitDown(player, q) {
+    this.sitting = { q, fpv: player.fpv };
+    const [x, y] = this.cxy(q.u, q.v);
+    player.scripted = true;
+    player.hideBody = true;
+    player.speed = 0;
+    player.pos.set(x, this.h0, -y);
+    player.heading = this.yawFor(0, -q.s);
+    player.cam.orbit = 0;
+    player.keys?.clear();
+    this.sitKeys = false;
+  }
+  standUp(player) {
+    const q = this.sitting.q;
+    this.sitting = null;
+    player.scripted = false;
+    player.hideBody = false;
+    const [x, y] = this.cxy(q.u, q.v + q.s * 0.35);                 // (out behind the chair)
+    player.teleport(x, y, player.heading + player.cam.orbit);
+    player.pos.y = this.h0;
+    player.cam.orbit = 0;
+    player.cam.ready = false;
+  }
+  // the view while sitting (after the walker's own update: its camera put at the eyes)
+  sitView(player) {
+    const cam = this.o.camera, q = this.sitting.q, [x, y] = this.cxy(q.u, q.v);
+    const a = player.heading + player.cam.orbit + Math.PI, pitch = -0.2 - Math.max(-0.6, Math.min(0.9, player.cam.lift ?? 0)) * 0.5;
+    cam.position.set(x, this.h0 + 1.17, -y);
+    cam.lookAt(x + Math.sin(a) * Math.cos(pitch), this.h0 + 1.17 + Math.sin(pitch), -y + Math.cos(a) * Math.cos(pitch));
+    player.cam.set?.copy(cam.position);
   }
   // the camera behind the walker (player.js camClip): in front of the walls and ceilings between it and the head
   camClip(head, cam) {
@@ -1307,38 +1897,187 @@ export class Library {
     if (hit) cam.copy(head).addScaledVector(d, Math.max(0.15, hit.distance - 0.35));
   }
 
-  // students at the desks (the game's students in crowd colours), sitting facing the desk, and a few standing at the
-  // shelves, the papers and behind the counters; four per frame (a model takes 2 - 3 ms; a frame of the campus under
-  // the fade, many more)
+  // ---------------------------------------------------------------- people
+  // The 1997 photo: the room nearly full, a student with a backpack walking down a row. The seats taken nearest where
+  // the walker comes in have a person of the game's own (moving: the sit clip, a posture of the seat's own over it --
+  // writing, reading, chin in hand, asleep on the desk; heads turned to a walker running by); the rest of the taken
+  // seats have frozen copies of a few such people (POSE baked into a mesh: one draw a look, no bones), and a few walk
+  // the rows between the desks, back and forth, a bag on their backs. The staff and the readers at shelves and papers
+  // stand as before. Clothes: the game's season (the students' own looks)
   async populate() {
     const { cast } = this.o;
     if (!cast) return;
     const r = rnd(61 + this.floor), mob = this.o.mobile;
-    const n = Math.min(this.seats.length, mob ? 10 : 28), m = Math.min(this.stands.length, mob ? 3 : 8);
-    // the seats taken nearest where the walker comes in first (seen first), then spread about the floor
+    const n = Math.min(this.seats.length, mob ? 8 : 22), m = Math.min(this.stands.length, mob ? 3 : 8);
     const [eu, ev] = this.uv(...Object.values(this.startAt()).slice(0, 2));
-    const seats = this.seats.map((s) => ({ s, key: Math.hypot(s.u - eu, s.v - ev) * 0.5 + r() * 30 })).sort((p, q) => p.key - q.key).map((q) => q.s);
-    const stands = this.stands.map((s) => ({ s, key: (s.staff ? 0 : 20) + r() * 30 })).sort((p, q) => p.key - q.key).map((q) => q.s);
-    const hip = new THREE.Vector3();
+    const seats = this.seats.map((q) => ({ s: q, key: Math.hypot(q.u - eu, q.v - ev) * 0.5 + r() * 30 })).sort((p, q) => p.key - q.key).map((q) => q.s);
+    const stands = this.stands.map((q) => ({ s: q, key: (q.staff ? 0 : 20) + r() * 30 })).sort((p, q) => p.key - q.key).map((q) => q.s);
     for (let k = 0; k < n + m; k++) {
-      const sit = k < n, s = sit ? seats[k] : stands[k - n], id = STUDENTS[(k * 7 + 3 + this.floor) % STUDENTS.length];
+      const sit = k < n, q = sit ? seats[k] : stands[k - n], id = STUDENTS[(k * 7 + 3 + this.floor) % STUDENTS.length];
       const a = cast.make(id, null, crowdLook(id, 500 + k + this.floor * 40));
-      const [x, y] = this.cxy(s.u, s.v);
+      const [x, y] = this.cxy(q.u, q.v);
       play(a, sit ? 'sit' : 'idle', { fade: 0 });
-      a.mixer.update(sit ? 0 : r() * 3);
+      a.mixer.update(sit ? r() * 2 : r() * 3);
       a.holder.position.set(x, this.h0, -y);
-      a.holder.rotation.y = sit ? this.yawFor(0, -s.s) + Math.PI : this.yawFor(s.du, s.dv) + Math.PI;
+      a.holder.rotation.y = sit ? this.yawFor(0, -q.s) + Math.PI : this.yawFor(q.du, q.dv) + Math.PI;
+      const p = { a, seat: sit ? q : null };
       if (sit) {
-        a.holder.updateMatrixWorld(true);
-        const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
-        let hy = 0.29 * a.tall;
-        if (legs.length) hy = legs.reduce((sum, q) => sum + q.getWorldPosition(hip).y, 0) / legs.length - this.h0;
-        a.holder.position.y = this.h0 + 0.45 + 0.085 - hy;
+        this.seatDown(a);
+        p.pose = POSES[Math.floor(r() * POSES.length)];
+        if (!q.desk) p.pose = 'upright';
+        p.arms = new ArmPose(a);
+        p.look = 0;
+        this.posture(p);
       } else this.col.addCircle(x, y, 0.28);
       this.scene.add(a.holder);
-      this.people.push({ a });
+      this.people.push(p);
       if (k % 4 === 3) await new Promise((res) => requestAnimationFrame(res));
     }
+    await this.fillSeats(seats.slice(n), r);
+    await this.walkers(r);
+  }
+  // a seated person's hips onto the chair (by where the sit clip has their thighs)
+  seatDown(a) {
+    a.holder.updateMatrixWorld(true);
+    const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
+    let hy = 0.29 * a.tall;
+    if (legs.length) hy = legs.reduce((sum, q) => sum + q.getWorldPosition(_v).y, 0) / legs.length - a.holder.position.y;
+    a.holder.position.y = this.h0 + 0.45 + 0.085 - hy;
+  }
+  // a seated person's posture over the sit clip (after the mixer, every frame): the back bent over the desk, the head
+  // down to the work, the hands on the top (two-bone reach, armpose.js), one turned to a walker running by (p.look)
+  posture(p) {
+    const a = p.a, q = p.seat;
+    // (the mixer writes a bone only when the clip's value changes: a bone left as this bent it last frame is put back
+    // first, or the bends would pile up frame on frame)
+    const bones = p.bones ??= SPINE.map((n) => a.root.getObjectByName(n)).filter(Boolean);
+    p.st ??= new Map();
+    for (const b of bones) { const st = p.st.get(b); if (st && b.quaternion.equals(st.out)) b.quaternion.copy(st.base); }
+    for (const b of bones) { const st = p.st.get(b) ?? { base: new THREE.Quaternion(), out: new THREE.Quaternion() }; st.base.copy(b.quaternion); p.st.set(b, st); }
+    a.root.updateMatrixWorld(true);
+    this.bend(p);
+    for (const b of bones) p.st.get(b).out.copy(b.quaternion);
+  }
+  bend(p) {
+    const a = p.a, q = p.seat;
+    if (!q || p.pose === 'upright') { if (p.look) this.turnHead(p); return; }
+    const P = POSE[p.pose], [x0, y0] = this.cxy(q.u, q.v), [x1, y1] = this.cxy(q.u, q.v - q.s);
+    const fwd = _f.set(x1 - x0, 0, -(y1 - y0)).normalize(), left = _l.set(0, 1, 0).cross(fwd).normalize();
+    for (const [bn, w] of [['Abdomen', 0.3], ['Torso', 0.35], ['Chest', 0.35]]) bendWorld(a.root.getObjectByName(bn), left, P.lean * w);
+    bendWorld(a.root.getObjectByName('Neck'), left, P.head * 0.4);
+    bendWorld(a.root.getObjectByName('Head'), left, P.head * 0.6);
+    if (P.tilt) bendWorld(a.root.getObjectByName('Head'), fwd, P.tilt);
+    a.holder.updateMatrixWorld(true);
+    // the desk's edge in front of the seat, and points on its top from there
+    // (u: towards the sitter's right)
+    const edge = this.h0 + TOP, du = (u, d) => { const [x, y] = this.cxy(q.u - u * q.s, q.v - q.s * (CHAIR_OFF + d)); return new THREE.Vector3(x, edge, -y); };
+    const side = (k) => _s.copy(left).multiplyScalar(k);
+    const down = _d.set(0, -1, 0);
+    const hands = P.hands(du, a, fwd, left);
+    p.arms.apply(hands, [side(1).add(down).normalize().clone(), side(-1).add(down).normalize().clone()], 1);
+    if (p.look) this.turnHead(p);
+  }
+  // the head turned to the walker (who ran past): w of the way, as far as the neck goes
+  turnHead(p) {
+    const a = p.a, head = a.root.getObjectByName('Head'), me = this.o.player?.pos;
+    if (!head || !me) return;
+    head.getWorldPosition(_v);
+    const want = Math.atan2(me.x - _v.x, me.z - _v.z), q2 = head.getWorldQuaternion(new THREE.Quaternion());
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q2), now = Math.atan2(f.x, f.z);
+    let d = want - now;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    d = Math.max(-1.1, Math.min(1.1, d)) * p.look;
+    bendWorld(a.root.getObjectByName('Neck'), _u.set(0, 1, 0), d * 0.45);
+    bendWorld(head, _u.set(0, 1, 0), d * 0.55);
+  }
+
+  // the taken seats beyond the moving people: a few people sat down and posed, each frozen into a mesh (their far
+  // model's: fewer triangles), then copied to the seats as one mesh a look
+  async fillSeats(rest, r) {
+    const { cast } = this.o, mob = this.o.mobile;
+    rest = rest.slice(0, mob ? 40 : 200);
+    if (!rest.length) return;
+    const nv = Math.min(rest.length, mob ? 5 : 12), looks = [];
+    for (let k = 0; k < nv; k++) {
+      const id = STUDENTS[(k * 5 + 1 + this.floor * 3) % STUDENTS.length];
+      const a = cast.make(id, null, crowdLook(id, 900 + k + this.floor * 40));
+      play(a, 'sit', { fade: 0 });
+      a.mixer.update(r() * 2);
+      a.holder.position.set(0, 0, 0);
+      a.holder.rotation.y = 0;
+      a.holder.updateMatrixWorld(true);
+      const pose = POSES[k % POSES.length], [x, y] = this.cxy(10, 10), q = { u: 10, v: 10, s: 1, desk: true };
+      // posed at a seat of the hall facing -v, then taken back to the holder's frame at the origin
+      a.holder.position.set(x, this.h0, -y);
+      a.holder.rotation.y = this.yawFor(0, -1) + Math.PI;
+      this.seatDown(a);
+      a.mixer.update(0);
+      this.posture({ a, seat: q, pose, arms: new ArmPose(a) });
+      a.holder.updateMatrixWorld(true);
+      const baked = bake(a);
+      if (baked) looks.push({ ...baked, at: a.holder.matrixWorld.clone(), seats: [] });
+      if (k % 3 === 2) await new Promise((res) => requestAnimationFrame(res));
+    }
+    if (!looks.length) return;
+    rest.forEach((q, k) => looks[k % looks.length].seats.push(q));
+    const toLocal = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
+    for (const lk of looks) {
+      toLocal.copy(lk.at).invert();
+      const geos = lk.seats.map((q) => {
+        const [x, y] = this.cxy(q.u, q.v);
+        Q.setFromAxisAngle(_u.set(0, 1, 0), this.yawFor(0, -q.s) + Math.PI);
+        M.compose(_v.set(x, lk.at.elements[13], -y), Q, S).multiply(toLocal);
+        return lk.geo.clone().applyMatrix4(M);
+      });
+      const g = mergeGeometries(geos);
+      geos.forEach((q) => q.dispose());
+      lk.geo.dispose();
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, lk.material);
+      mesh.name = 'library_sitters';
+      mesh.matrixAutoUpdate = false;
+      this.scene.add(mesh);
+      this.sitters.push(mesh);
+    }
+  }
+
+  // a few walking the rows between the desks of the reading rooms (a deep cell's two rows of desks have a walk down
+  // its middle), a bag on their backs
+  async walkers(r) {
+    const { cast } = this.o, rows = [];
+    for (const room of this.F.rooms) {
+      if (room.kind !== 'study') continue;
+      for (const bx of room.boxes) {
+        const vs = new Set();
+        for (const c of this.cells(bx)) if (c[3] - c[2] > 5.5) vs.add(((c[2] + c[3]) / 2).toFixed(2));
+        for (const v of vs) if (bx[1] - bx[0] > 8) rows.push({ v: +v, u0: bx[0] + 1.0, u1: bx[1] - 1.0 });
+      }
+    }
+    const n = Math.min(rows.length, this.o.mobile ? 1 : 3);
+    for (let k = 0; k < n; k++) {
+      const row = rows[Math.floor(r() * rows.length)], id = STUDENTS[(k * 3 + 5 + this.floor) % STUDENTS.length];
+      const a = cast.make(id, { type: 'backpack', color: ['#1b1b1e', '#2c3a5a', '#5a2a24'][k % 3], size: 1 }, crowdLook(id, 700 + k + this.floor * 40));
+      const w = { a, row, u: row.u0 + r() * (row.u1 - row.u0), dir: r() < 0.5 ? -1 : 1, wait: 0, speed: 1.15 + r() * 0.2 };
+      this.scene.add(a.holder);
+      this.walking.push(w);
+      this.stepWalker(w, 0);
+    }
+  }
+  stepWalker(w, dt) {
+    const me = this.o.player?.pos;
+    let go = w.speed;
+    if (w.wait > 0) { w.wait -= dt; go = 0; }
+    else {
+      const [x, y] = this.cxy(w.u + w.dir * 0.9, w.row.v);
+      if (me && Math.hypot(me.x - x, -me.z - y) < 0.7) go = 0;                  // (the walker in the way: waits)
+      w.u += w.dir * go * dt;
+      if (w.u > w.row.u1 || w.u < w.row.u0) { w.u = Math.max(w.row.u0, Math.min(w.row.u1, w.u)); w.dir = -w.dir; w.wait = 1 + Math.random() * 3; go = 0; }
+    }
+    const [x, y] = this.cxy(w.u, w.row.v);
+    w.a.holder.position.set(x, this.h0, -y);
+    w.a.holder.rotation.y = this.yawFor(w.dir, 0) + Math.PI;
+    locomotion(w.a, go);
+    w.a.mixer.update(dt);
   }
 
   // ---------------------------------------------------------------- the walker in and out
@@ -1361,10 +2100,15 @@ export class Library {
   }
 
   dispose() {
+    this.sound97?.dispose();
+    if (this.sitting && this.o.player) { this.o.player.scripted = false; this.o.player.hideBody = false; this.sitting = null; }   // (left by the menu or a note while sitting)
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
     });
-    for (const p of this.people) p.a.holder.parent?.remove(p.a.holder);
+    this.rt?.dispose();
+    this.backRT?.dispose();
+    this.shadeTex?.dispose();
+    for (const p of [...this.people, ...this.walking]) p.a.holder.parent?.remove(p.a.holder);
   }
 }

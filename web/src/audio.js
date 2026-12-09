@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { MOBILE, safeGet, safeSet, versioned, sharedBlob } from './util.js';
 
 const AC = window.AudioContext || window.webkitAudioContext;
-const VOLUME = 0.9;
+export const VOLUME = 0.9;
 const CAR_VOICES = MOBILE ? 2 : 4, CAR_R = 75;
 const STEP_R = 9;                    // other people's footsteps are heard this close to the walker
 const SEASON_LEAF = { spring: 0.6, summer: 1, september: 1, autumn: 0.85 };       // how much there is to rustle

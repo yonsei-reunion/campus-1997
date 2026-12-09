@@ -38,7 +38,7 @@ import { flagWind } from './flags.js';
 import { Decals } from './decals.js';
 import { Curbs } from './curbs.js';
 import { Verge } from './verge.js';
-import { Sound } from './audio.js';
+import { Sound, VOLUME } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
@@ -1503,6 +1503,7 @@ async function main() {
     try {
       s = await makeIndoor(LIB_DOOR, at, n, where);
       await fading;
+      s.backdrop?.(scene);
       await s.populate?.();
     } catch (err) {
       console.error(err);
@@ -1947,7 +1948,14 @@ async function main() {
     });
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   $('#opt-sound').checked = sound.on;
-  $('#opt-sound').addEventListener('change', (e) => sound.setOn(e.target.checked));
+  $('#opt-sound').addEventListener('change', (e) => {
+    sound.setOn(e.target.checked);
+    // (inside: the outside still heard through the walls only, and back at full on the way out)
+    if (indoor && indoorSaved && sound.master && sound.ctx) {
+      indoorSaved.gain = e.target.checked ? VOLUME : 0;
+      sound.master.gain.setTargetAtTime(indoorSaved.gain * indoor.hush, sound.ctx.currentTime, 0.08);
+    }
+  });
   for (const id of ['#start', '#tour-start', '#shoot-start', '#run-start', '#quick-go']) $(id).addEventListener('click', () => sound.start());
   const SEASON_KEYS = Object.fromEntries(SEASON_ORDER.map((s, i) => [`Digit${i + 1}`, s]));
   // the tour may go over all the detailed ground: the near grid and the patches beside it (terrain.south: 신촌 로터리)
