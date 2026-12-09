@@ -1194,7 +1194,7 @@ async function main() {
     $('#hud').hidden = false;
     if (MOBILE) $('#touch').hidden = false;
     resume();
-    const how = MOBILE ? '화면 왼쪽을 누른 채 밀어서 걸어요' : '↑↓(W·S)로 걷고 ←→(A·D)로 방향을 바꿔요';
+    const how = MOBILE ? '화면 왼쪽을 누른 채 밀어서 걸어요' : 'W A S D 로 보는 쪽 앞 · 옆 · 뒤로 걷고, 마우스를 끌거나 ← → 로 방향을 바꿔요';
     ui.toast(msg || `${how} · ${where ? `${where}에서 출발해요` : '정문에서 백양로를 따라 걸어 보세요'}`, 5000);
   };
   let arriving = false;

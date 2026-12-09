@@ -1,6 +1,9 @@
 // Third-person walker in the manner of sim-office (office/engine/movement.js + camera.js):
-// ↑↓ / W S walk forward and back, ← → / A D turn, Shift runs; the camera follows behind and above.
-// Mouse drag swings the camera round (it settles back behind you when you walk), the wheel zooms.
+// W A S D (and ↑ ↓) walk the way they point on screen, as the touch stick does: W into the view, A / D sideways across
+// it, S towards the camera; the walker turns to the way it goes and the camera keeps its direction (a sidestep is a
+// straight line, not a circle round the camera). ← → turn the walker and the view together (turning with no mouse,
+// on the spot too), Shift runs; the camera follows behind and above.
+// Mouse drag swings the camera round (W then walks where it looks), the wheel zooms.
 // Dragging up (or PageUp) looks up: the camera sinks behind the walker and tips up to the roofs, the statues and the
 // sky; dragging down (PageDown) brings it level and then up over the walker. The look up settles back as you walk.
 // The touch stick (touch.js) is camera-relative instead: push it the way you want to go on screen and the
@@ -8,8 +11,8 @@
 // Collisions: building footprints and circles (trees, lamps, statues, people); ground follows the
 // terrain, the 백양로 curbs and the amphitheater terraces through a BVH raycast.
 // First person (V, the HUD button, the wheel or a pinch on past the closest view): the camera in the walker's eyes,
-// at 0.93 of their height over the ground they walk on. A drag looks round and up and down; the keys turn the body
-// and the view together, and the body comes round to where you look as you set off. The walker's own body is not
+// at 0.93 of their height over the ground they walk on. A drag looks round and up and down; W A S D walk and sidestep
+// with the view held where it looks, ← → turn the body and the view together. The walker's own body is not
 // drawn (its shadow still is); the head bobs a little with the steps of the walk clip.
 import * as THREE from 'three';
 import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
@@ -78,6 +81,9 @@ export { WALK, RUN, TURN };
 // The walker sits low in the frame while the view climbs and drops out of it at the top of the range.
 export const LIFT_MAX = 1.1, LOOK_UP = -1;
 const PITCH_MAX = 1.05, CAM_LOW = 0.5, LOOK_KEY = 1.1, LOOK_BACK = 1.0;
+// the touch stick (share of its reach): runs past STICK_RUN and walks again below STICK_WALK; within STICK_AHEAD (rad,
+// 7°) of straight up it walks straight ahead
+const STICK_RUN = 0.9, STICK_WALK = 0.75, STICK_AHEAD = 0.12;
 // how far down the camera has sunk at a look up of u (0..1): all the way by u = 0.6, quickly at first
 const sink = (u) => { const t = Math.min(1, u / 0.6); return 1 - (1 - t) * (1 - t); };
 const DIST_MIN = 2.4, DIST_MAX = 16;
@@ -513,22 +519,29 @@ export class Player {
     return hits[0].point.y + (!this.lift ? 0 : o === this.walk[0] ? this.lift(x, -z) : this.deckWalk?.has(o) ? this.lift(x, -z, true) : 0);
   }
 
+  // stick: the screen direction to walk (rel: 0 = straight into the view, + = left, ±π = towards the camera), how far
+  // (m, 0 – 1), and how fast the camera comes back round behind the walker meanwhile (recenter, update)
   input() {
     const k = this.keys;
-    let fwd = 0, turn = 0;
-    if (k.has('ArrowUp') || k.has('KeyW')) fwd += 1;
-    if (k.has('ArrowDown') || k.has('KeyS')) fwd -= 1;
-    if (k.has('ArrowLeft') || k.has('KeyA')) turn += 1;
-    if (k.has('ArrowRight') || k.has('KeyD')) turn -= 1;
+    // W A S D, ↑ ↓: a direction on screen, as the touch stick's
+    const sx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const sy = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
+    const turn = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
     // (the running game, race.js: always running; Shift changes nothing there)
     const run = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.autoRun;
     const tilt = (k.has('PageDown') ? 1 : 0) - (k.has('PageUp') ? 1 : 0);     // + = down, as a downward drag
+    if (sx || sy) return { fwd: 0, turn, run, tilt, stick: { rel: Math.atan2(-sx, -sy), m: 1, keys: true } };
     const m = this.stick.length();
-    if (!fwd && !turn && m > 0.15) {
-      // stick: the screen direction pushed (0 = straight ahead, + = left), relative to where the camera looks
-      return { fwd: 0, turn: 0, run: this.autoRun || m > 0.9, tilt, stick: { rel: Math.atan2(-this.stick.x, -this.stick.y), m: Math.min(1, (m - 0.15) / 0.75) } };
+    if (!turn && m > 0.15) {
+      // the touch stick: pushed all the way runs; once running it stays so till eased back past STICK_WALK, so a thumb
+      // held at the rim does not flick between the two
+      this._stickRun = m > (this._stickRun ? STICK_WALK : STICK_RUN);
+      let rel = Math.atan2(-this.stick.x, -this.stick.y);
+      if (Math.abs(rel) < STICK_AHEAD) rel = 0;      // (a thumb a little off straight up walks straight, not in a slow curve)
+      return { fwd: 0, turn: 0, run: this.autoRun || this._stickRun, tilt, stick: { rel, m: Math.min(1, (m - 0.15) / 0.75) } };
     }
-    return { fwd: clamp(fwd, -1, 1), turn: clamp(turn, -1, 1), run, tilt };
+    this._stickRun = false;
+    return { fwd: 0, turn, run, tilt };
   }
 
   // the input that takes the walker to this.goal: round to face it, and slowly up to it
@@ -561,20 +574,22 @@ export class Player {
       this.heading += d;
       c.orbit = wrapAngle(c.orbit - d);
       inp.fwd = inp.stick.m;
-      // drift back behind the walker while walking away from the camera, never while coming towards it. Behind the
-      // walker also while heading off to the side: a turn comes round to straight up the screen, so pushing up
-      // after it goes on the new way (it went back the old way when only the walker had turned)
+      // the touch stick: drift back behind the walker while walking away from the camera, never while coming towards
+      // it. Behind the walker also while heading off to the side: a turn comes round to straight up the screen, so
+      // pushing up after it goes on the new way (it went back the old way when only the walker had turned).
+      // The keys: the camera stays (the mouse and ← → turn it), so A / D sidestep in a line across the view
       const cs = Math.cos(inp.stick.rel);
-      inp.recenter = this.fpv ? 1.3 * Math.max(0, cs) : 2.4 * clamp((cs + 0.5) / 0.8, 0, 1);
-    } else if (this.fpv && !this.camOverride && (inp.fwd || inp.turn)) {
-      // first person, keys: the body comes round to where you look as you set off (the view itself stays), so you
-      // walk where you look, and a drag steers while you walk
+      inp.recenter = inp.stick.keys ? 0 : this.fpv ? 1.3 * Math.max(0, cs) : 2.4 * clamp((cs + 0.5) / 0.8, 0, 1);
+    } else if (!this.camOverride && inp.turn) {
+      // ← → alone: the body comes round to where the view looks (the view itself stays, also after a drag or a
+      // sidestep left the camera off the walker's back), then the two turn together
       const c = this.cam, o = wrapAngle(c.orbit), d = o * Math.min(1, dt * 12);
       this.heading += d;
       c.orbit = o - d;
+      inp.recenter = 0;
     }
     this.heading += inp.turn * TURN * dt;
-    const target = inp.fwd * (inp.run && inp.fwd > 0 ? RUN : WALK * (inp.fwd < 0 ? 0.6 : 1));
+    const target = inp.fwd * (inp.run ? RUN : WALK);
     this.speed += (target - this.speed) * Math.min(1, dt * 10);
     if (Math.abs(this.speed) < 0.05 && !target) this.speed = 0;
     let nx = this.pos.x + Math.sin(this.heading) * this.speed * dt;

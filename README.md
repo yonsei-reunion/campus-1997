@@ -207,9 +207,9 @@
 
 | 키 | 동작 |
 |---|---|
-| <kbd>↑</kbd> <kbd>↓</kbd> 또는 <kbd>W</kbd> <kbd>S</kbd> | 앞뒤로 걷기 (<kbd>Shift</kbd>를 같이 누르면 뛰기) |
-| <kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd> | 방향 돌기 |
-| 마우스 끌기 | 카메라 돌리기 (걸으면 다시 등 뒤로) |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | 보는 쪽 기준으로 걷기: <kbd>W</kbd> 앞, <kbd>A</kbd> <kbd>D</kbd> 옆걸음, <kbd>S</kbd> 카메라 쪽 (<kbd>Shift</kbd>를 같이 누르면 뛰기). 카메라는 그대로 |
+| <kbd>↑</kbd> <kbd>↓</kbd> · <kbd>←</kbd> <kbd>→</kbd> | 앞뒤로 걷기 · 몸과 시선을 함께 돌리기 |
+| 마우스 끌기 | 카메라 돌리기 (<kbd>W</kbd> 를 누르면 그쪽으로 걸음) |
 | 마우스 위아래로 끌기 또는 <kbd>PageUp</kbd> <kbd>PageDown</kbd> | 올려다보기 · 내려다보기 (건물 꼭대기 · 독수리상 · 하늘까지, 걸으면 천천히 수평으로) |
 | 마우스 휠 | 가까이 · 멀리 (끝까지 당기면 1인칭, 밀면 다시 3인칭) |
 | <kbd>V</kbd> | 1인칭 · 3인칭 바꾸기 (1인칭: 끌어서 둘러보고, 걸으면 보는 쪽으로 감) |

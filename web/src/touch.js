@@ -1,7 +1,8 @@
 // Touch controls for the walk (phones / tablets):
 //   left part of the screen: a floating stick that appears under the thumb wherever it lands.
 //     Push it the way you want to go on screen (up = ahead, right = to the right, down = towards the camera);
-//     push it all the way to run.
+//     push it all the way to run (player.js: it keeps running till eased well back). Pushed on past its rim it
+//     comes along under the thumb.
 //   rest of the screen: one finger drags the camera round (up to look up at the roofs and the sky, down to look over
 //     the walker), two fingers pinch to come closer or go farther; spread on past the closest view for first person
 //     (player.js zoomBy), pinch to come back out.
@@ -74,16 +75,27 @@ export class TouchControls {
     this.cx = e.clientX; this.cy = e.clientY;
     const el = this.stickEl;
     el.classList.add('live', 'used');
-    el.style.left = `${this.cx - el.offsetWidth / 2}px`;
-    el.style.top = `${this.cy - el.offsetHeight / 2}px`;
+    this.placeStick();
     el.style.bottom = 'auto';
     this.moveStick(e.clientX, e.clientY);
+  }
+
+  placeStick() {
+    const el = this.stickEl;
+    el.style.left = `${this.cx - el.offsetWidth / 2}px`;
+    el.style.top = `${this.cy - el.offsetHeight / 2}px`;
   }
 
   moveStick(x, y) {
     let dx = x - this.cx, dy = y - this.cy;
     const d = Math.hypot(dx, dy);
-    if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+    if (d > STICK_R) {
+      // past the rim the stick comes along under the thumb, so a turn back the other way starts from the rim (with
+      // a fixed centre the thumb had first to come all the way back over what it had pushed too far)
+      dx *= STICK_R / d; dy *= STICK_R / d;
+      this.cx = x - dx; this.cy = y - dy;
+      this.placeStick();
+    }
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
     this.player.stick.set(dx / STICK_R, dy / STICK_R);
   }
