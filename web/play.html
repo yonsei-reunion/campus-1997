@@ -250,6 +250,7 @@
         <button type="button" role="tab" id="mtab-view" aria-controls="mpanel-view">계절 · 화면</button>
         <button type="button" role="tab" id="mtab-hero" aria-controls="mpanel-hero">캐릭터</button>
         <button type="button" role="tab" id="mtab-games" aria-controls="mpanel-games">미니 게임</button>
+        <button type="button" role="tab" id="mtab-indoor" aria-controls="mpanel-indoor">실내</button>
         <button type="button" role="tab" id="mtab-keys" aria-controls="mpanel-keys">조작법</button>
       </div>
       <div class="menu-body">
@@ -271,6 +272,14 @@
             <button id="bday-quit" type="button" class="quit" hidden>생일 축하 그만하기</button>
           </div>
           <p class="mg-url">게임 주소 <select id="game-url-pause" aria-label="주소를 볼 미니 게임"></select> <code id="game-url-pause-text"></code><button type="button" id="game-copy-pause" class="newsbtn">주소 복사</button></p>
+        </section>
+        <section id="mpanel-indoor" class="menu-panel" role="tabpanel" aria-labelledby="mtab-indoor" hidden>
+          <div class="go-row">
+            <button id="in-subway" type="button"><b>2호선 신촌역</b><small>신촌 로터리 1번 출구 계단에서 대합실 · 승강장으로</small></button>
+            <button id="in-library" type="button"><b>중앙도서관 열람실</b><small>3층 일반열람실 문 앞으로</small></button>
+            <button id="in-out" type="button" class="quit" hidden>밖으로 나가기</button>
+          </div>
+          <p class="menu-note" id="in-busy" hidden>미니 게임 중에는 실내로 갈 수 없어요</p>
         </section>
         <section id="mpanel-hero" class="menu-panel" role="tabpanel" aria-labelledby="mtab-hero" hidden>
           <p class="menu-note" id="hero-busy" hidden>미니 게임 중에는 캐릭터를 바꿀 수 없어요</p>

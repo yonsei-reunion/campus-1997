@@ -1043,7 +1043,7 @@ async function main() {
     if (inMenu) { if (pickEl.parentElement.id !== 'mpanel-hero') $('#mpanel-hero').append(heroLabel, pickEl); }
     else if (pickEl.parentElement.id === 'mpanel-hero') { $('#quick-go-row').before(heroLabel, pickEl); pickEl.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
   };
-  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 조작법): one panel at a time, 계절 · 화면 first, then the last one
+  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 실내 · 조작법): one panel at a time, 계절 · 화면 first, then the last one
   // picked (kept in localStorage; a mini game on: its tab, for the way out of it); arrow keys between the tabs
   const menuTabs = [...document.querySelectorAll('.menu-tabs [role=tab]')];
   const menuKeys = menuTabs.map((t) => t.id.slice(5));
@@ -1171,6 +1171,7 @@ async function main() {
     shootBest();
     menuGameRecords();
     $('#bird-pause').hidden = inGame();
+    indoorButtons();
     // the hero: the title card's picker in the 캐릭터 tab, not while a mini game is on
     heroTo(true);
     pickEl.querySelectorAll('button[data-id]').forEach((b) => { b.disabled = inGame(); });
@@ -1446,6 +1447,30 @@ async function main() {
   };
   // (the names tools/trailer use)
   const enterSubway = (m, at) => enterIndoor(m, at), leaveSubway = (now, no) => leaveIndoor(now, no);
+  // the menu's 실내 tab: straight into one (from wherever the walker is: out of the other first), or out of the one
+  // the walker is in (back where its door is). Not while a mini game is on
+  const indoorButtons = () => {
+    const game = inGame();
+    $('#in-busy').hidden = !game;
+    $('#in-subway').hidden = game || indoor?.kind === 'subway' || !ENTS.length;
+    $('#in-library').hidden = game || indoor?.kind === 'library' || !LIB_DOOR;
+    $('#in-out').hidden = game || !indoor;
+  };
+  const goIndoor = async (m, e) => {
+    e?.stopPropagation(); e?.currentTarget?.blur();
+    if (!m || indoorBusy || inGame()) return;
+    paused = false;
+    $('#pause').hidden = true;
+    if (bird.active) leaveBird();
+    if (ui.memoryOpen) ui.closeMemory();
+    if (ui.mapOpen) ui.toggleMap(false);
+    ball?.drop();
+    if (indoor) await leaveIndoor(true);
+    await enterIndoor(m);
+  };
+  $('#in-subway').addEventListener('click', (e) => goIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], e));
+  $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
+  $('#in-out').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); paused = false; $('#pause').hidden = true; leaveIndoor(); });
   const openNearby = () => {
     if (indoorBusy) return;
     if (indoor) {                                         // (a note within reach, else the interior's own: a ticket at a machine)
