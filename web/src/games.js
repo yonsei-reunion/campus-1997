@@ -12,3 +12,9 @@ export const GAME_LIST = [
 ];
 // 계절이 정해진 게임(출발 창에서 계절을 고르지 않음): 응원 연습은 9월(src/cheer.js)
 export const GAME_SEASON = { cheer: 'september' };
+// 실내 두 곳: 첫 페이지의 실내 탭, 게임(play.html)의 주소 ?indoor=<key> 로 여는 출발 창(src/main.js)
+//   [key, 이름, 설명, 아이콘]
+export const INDOOR_LIST = [
+  ['subway', '2호선 신촌역', '신촌 로터리 1번 출구 계단을 내려가 대합실 · 개찰구 · 승강장을 걸어요. 승차권을 사야 개찰구를 지나요.', '🚇'],
+  ['library', '중앙도서관 열람실', '3층 일반열람실. 칸막이 책상에 학생들이 앉아 있고, 빈자리에는 맡아 둔 책과 가방이 놓여 있어요.', '📖'],
+];

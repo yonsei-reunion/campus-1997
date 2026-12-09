@@ -42,7 +42,7 @@ import { Sound } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
-import { GAME_LIST, GAME_SEASON } from './games.js';
+import { GAME_LIST, GAME_SEASON, INDOOR_LIST } from './games.js';
 import { DigiCam } from './digicam.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
@@ -183,11 +183,12 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
 const quick = (() => {
   const q = new URLSearchParams(location.search);
   const memo = q.get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null, tour = memo === null && !game && q.has('tour');
-  if (memo === null && !game && !tour) return null;
+  const indoor = memo === null && !game && !tour ? INDOOR_LIST.find(([k]) => k === q.get('indoor'))?.[0] ?? null : null;
+  if (memo === null && !game && !tour && !indoor) return null;
   const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
   const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
   const [kick, title, desc] = ['.quick-kicker', '.quick-title', '.quick-desc'].map((k) => card.querySelector(k));
-  const it = { memo, game, tour, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : '그 자리로 가기' };
+  const it = { memo, game, tour, indoor, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : indoor ? '들어가기' : '그 자리로 가기' };
   const fix = (s, why) => {
     it.season = s;
     intro.classList.add('season-fixed');
@@ -201,6 +202,12 @@ const quick = (() => {
     desc.textContent = '정문에서 출발해 1997년 캠퍼스의 명소 스물두 곳을 하늘에서 차례로 보여 줘요. 언제든 멈추고 직접 날거나, 내려가 걸을 수 있어요.';
     when.innerHTML = '언제 둘러볼까요? <small class="hint">계절 · 시점</small>';
     ask.textContent = '내려가 걸을 때 누구로 걸을까요?';
+  } else if (indoor) {
+    const [, name, text] = INDOOR_LIST.find(([k]) => k === indoor);
+    kick.textContent = '실내';
+    title.textContent = name;
+    desc.textContent = text;
+    when.innerHTML = '언제 가 볼까요? <small class="hint">계절 · 시점</small>';
   } else if (game) {
     const [, name, text] = GAME_LIST.find(([k]) => k === game);
     kick.textContent = '미니 게임';
@@ -232,7 +239,7 @@ const quick = (() => {
     card.hidden = row.hidden = true;
     when.innerHTML = whenHTML;
     ask.textContent = askText;
-    dropParam(game ? 'game' : tour ? 'tour' : 'memo');
+    dropParam(game ? 'game' : tour ? 'tour' : indoor ? 'indoor' : 'memo');
   };
   $('#quick-full').addEventListener('click', (e) => { e.currentTarget.blur(); it.leave(); $('#intro .intro-card').scrollTop = 0; });
   return it;
@@ -2352,10 +2359,11 @@ async function main() {
       go.disabled = false;
       if (quick.memo !== null && !quick.note) return;
       if (quick.season && quick.season !== season) setSeason(quick.season);
-      const { note, game, tour } = quick;
+      const { note, game, tour, indoor } = quick;
       quick.leave();
       if (note) memos.go(note);
       else if (tour) $('#tour-start').click();
+      else if (indoor) { sound.start(); startWalk(); goIndoor(indoor === 'library' ? LIB_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0]); }
       else $(`#${game}-start`).click();
     });
   }

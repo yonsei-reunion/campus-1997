@@ -800,6 +800,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 실내 공용: `main.js` 는 실내를 한 자리(`indoor`)로 다룸. 신촌역과 열람실이 같은 들어가기 · 나오기(`enterIndoor` · `leaveIndoor`)와 문(`DOORS`: 출입구 여덟과 도서관 현관)을 씀
   - 실내 객체가 갖출 것: `kind` · `title`(HUD 의 장소) · `hush`(바깥 소리의 크기) · `zone`(쪽지) · `camLift`, `scene` · `col` · `walkMesh` · `camMeshes` · `camClip`, `start()`(들어선 자리 · 방향) · `out(no)`(나온 자리 · 방향), `update` · `prompt` · `action` · `placeAt` · `dispose`, 있으면 `backdrop` · `populate` · `paidAt`
   - 캔버스 그림과 면을 짓는 `Builder` 는 `web/src/indoorkit.js` 에 두고 두 실내가 같이 씀
+  - 첫 페이지의 「실내」 탭(`index.html` `#indoor`, `home.js` `loadIndoor`, 목록은 `games.js` `INDOOR_LIST`)과 주소 `play.html?indoor=library|subway`: 출발 카드의 「들어가기」로 바로 그 실내에
   - 메뉴의 「실내」 탭(`play.html` `#mpanel-indoor`, `main.js` `goIndoor`): 신촌역(1번 출구 계단 위) · 열람실(문 밖 복도)로 바로 감. 다른 실내에 있으면 먼저 나오고, 하늘에서 보기 · 추억 카드 · 지도는 닫음. 안에 있으면 「밖으로 나가기」(들어간 문 앞으로). 미니 게임 중에는 숨김
   - 묻는 창은 하나(`#subway-ask`)이고 물음 글을 문마다 바꿈. 도구가 부르는 `__y97.enterSubway` · `subway` 는 그대로, 열람실은 `__y97.enterLibrary` · `library` · `libDoor`
 - 문: 건물의 걷는 이 벽이 기둥 앞면(외곽선)이라 아케이드에 들어갈 수 없음. 그래서 정면 가운데 칸 앞 테라스(기둥 앞면에서 바깥 1.6 m 안, 칸 폭 4.8 m 안, 건물 쪽을 보고 걸을 때)에서 묻고, 나올 때는 같은 자리 1.2 m 바깥에 건물을 등지고 세움. 바닥 높이는 campus.json 의 `top_ground`(테라스, 해발 34.243 m)이고 헤드리스로 걸어 본 높이와 같음

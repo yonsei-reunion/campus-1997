@@ -1,6 +1,6 @@
-// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
+// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
 // 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다(캐릭터 탭만 그 탭을 열 때 사람 모델과 함께 읽음). 탭마다 주소가 있다:
-// #notes(기본) · #news · #news/<날짜> · #games · #about · #credits(게임 소개의 자료 출처) · #people · #people/<id>.
+// #notes(기본) · #news · #news/<날짜> · #games · #indoor · #about · #credits(게임 소개의 자료 출처) · #people · #people/<id>.
 // 탭의 내용은 그 탭을 처음 열 때 받는다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
@@ -12,7 +12,7 @@ import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';
 import { renderItems, dateLabel, summaryList } from './notes.js';
 import { mountCredits } from './credits.js';
-import { GAME_LIST } from './games.js';
+import { GAME_LIST, INDOOR_LIST } from './games.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -40,9 +40,9 @@ function copyBtn(label, url) {
 }
 
 // ------------------------------------------------------------------ tabs
-const TABS = ['notes', 'news', 'games', 'about', 'people'];
+const TABS = ['notes', 'news', 'games', 'indoor', 'about', 'people'];
 const loaded = new Set();
-const loaders = { notes: loadNotes, news: loadNews, games: loadGames, about: loadAbout, people: loadPeople };
+const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, about: loadAbout, people: loadPeople };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [head, sub] = h.split('/');
@@ -200,6 +200,21 @@ async function loadGames() {
     const rank = acts.appendChild(el('a', 'act', '순위'));
     rank.href = `ranks.html#${key}`;
     acts.appendChild(copyBtn('주소 복사', `play.html?game=${key}`));
+  }
+}
+
+// ------------------------------------------------------------------ 실내
+async function loadIndoor() {
+  const grid = $('#indoor-grid');
+  for (const [key, name, desc, icon] of INDOOR_LIST) {
+    const card = grid.appendChild(el('article', 'game'));
+    card.id = `indoor-${key}`;
+    card.appendChild(el('span', 'icon', icon)).setAttribute('aria-hidden', 'true');
+    card.appendChild(el('h3', '', name));
+    card.appendChild(el('p', '', desc));
+    const acts = card.appendChild(el('div', 'acts'));
+    acts.appendChild(el('a', 'act go', '바로 들어가기')).href = `play.html?indoor=${key}`;
+    acts.appendChild(copyBtn('주소 복사', `play.html?indoor=${key}`));
   }
 }
 
