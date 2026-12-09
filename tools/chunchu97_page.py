@@ -93,7 +93,7 @@ def main():
     </div>
   </nav>
   <main>
-    <p class="rk-lead">1997년 한 해 연세춘추 {len(issues)}호(제{min(issues)} ~ {max(issues)}호), 기사 {total:,}건의 목록이에요. 제목을 누르면 연세대학교 도서관 디지털 컬렉션에서 그 면의 원문(지면 PDF)이 새 창으로 열려요. 게임의 중앙도서관 6층 신문열람대에는 계절마다 그 무렵의 지면이 놓여 있어요.</p>
+    <p class="rk-lead">1997년 한 해 연세춘추 {len(issues)}호(제{min(issues)} ~ {max(issues)}호), 기사 {total:,}건의 목록이에요. 제목을 누르면 연세대학교 도서관 디지털 컬렉션에서 그 면의 원문(지면 PDF)이 새 창으로 열려요. 게임의 <a href="play.html?indoor=library6">중앙도서관 6층</a> 신문열람대에는 계절마다 그 무렵의 지면이 놓여 있어요.</p>
     <p class="cc-find"><input id="cc-q" type="search" placeholder="제목 · 기자로 찾기 (예: 연고전, 중앙도서관, 굴다리)" aria-label="기사 찾기" /> <span id="cc-n"></span></p>
 {chr(10).join(out)}
   </main>

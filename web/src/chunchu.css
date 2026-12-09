@@ -18,3 +18,4 @@
 .cc-issue li a { color: var(--ink); text-decoration: none; }
 .cc-issue li a:hover { color: var(--ac-ink); text-decoration: underline; }
 .cc-issue .by { color: var(--mute); font-size: 12.5px; margin-left: 4px; }
+.chunchu-page .rk-lead a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
