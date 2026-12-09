@@ -303,6 +303,9 @@ export class Library {
     this.where = where ?? (floor === 1 ? 'door' : 'A-lift');
     const F = this.F = FLOORS[floor];
     Object.assign(this, { kind: 'library', title: `중앙도서관 ${floor}층`, hush: 0.12, zone: 3, camLift: 0 });
+    // the camera behind the walker: half a metre under the ceiling at most, 3.4 m back at most (player.js camTop)
+    this.camTop = (F.ceil ?? 2.75) - 0.5;
+    this.camDistMax = 3.4;
     const { a, t } = door.front;
     this.f = { x: a[0], y: a[1], z: 0, c: t[0], s: t[1] };
     this.h0 = floorHeight(floor, door.z);
@@ -1894,7 +1897,13 @@ export class Library {
     this.camRay.set(head, d);
     this.camRay.far = len + 0.3;
     const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    if (hit) cam.copy(head).addScaledVector(d, Math.max(0.15, hit.distance - 0.35));
+    // pulled in at once (never behind a wall), let out again slowly: a wall's edge passing the line from the head
+    // made the camera jump in and out frame by frame
+    const want = hit ? Math.max(0.15, hit.distance - 0.35) : len, now = performance.now();
+    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
+    this._clipT = now;
+    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
+    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
 
   // ---------------------------------------------------------------- people

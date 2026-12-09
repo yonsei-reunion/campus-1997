@@ -1422,7 +1422,7 @@ async function main() {
   const mountIndoor = (s, at) => {
     // (no heightfield in there: the walked faces only; the camera behind kept in front of the walls and ceilings)
     Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
-      camClip: (head, cam) => s.camClip(head, cam) });
+      camClip: (head, cam) => s.camClip(head, cam), camTop: s.camTop ?? null, camDistMax: s.camDistMax ?? null });
     s.scene.add(player.actor.holder);
     memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y), s.zone, s.holds ? (n) => s.holds(n.z) : null);      // (its notes, put on its walls)
     post.ao.scene = post.render.scene = s.scene;
@@ -1538,7 +1538,8 @@ async function main() {
     s.active = false;
     indoor = null;
     const sv = indoorSaved;
-    Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers, camClip: sv.camClip });
+    Object.assign(player, { col: sv.col, walk: sv.walk, hf: sv.hf, walls: sv.walls, lift: sv.lift, deckWalk: sv.deckWalk, movers: sv.movers, camClip: sv.camClip,
+      camTop: null, camDistMax: null });
     scene.add(player.actor.holder);
     memos.leave();                  // (before the interior's things are let go of)
     post.ao.scene = post.render.scene = scene;

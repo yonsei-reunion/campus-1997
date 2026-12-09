@@ -296,6 +296,10 @@ export class Player {
     this.camOverride = null;
     this.hideBody = false;            // the body not drawn whatever the view (the camera: digicam.js looks from the eyes)
     this.camClip = null;              // (head, at) => {}: pulls `at` (the camera behind) in front of what stands between (subway.js)
+    // under a low ceiling (library.js): the camera behind no higher than camTop m over the feet, no further back than
+    // camDistMax, so that it stays clear of the ceiling instead of being cut onto it frame by frame
+    this.camTop = null;
+    this.camDistMax = null;
     this.stick = new THREE.Vector2();
     this.movers = [];
     this.ray = new THREE.Raycaster();
@@ -680,9 +684,9 @@ export class Player {
       c.orbit *= Math.exp(-dt * (inp.recenter ?? 1.6));
       if (c.lift < 0 && !inp.tilt) c.lift *= Math.exp(-dt * LOOK_BACK);
     }
-    const a = this.heading + c.orbit;
+    const a = this.heading + c.orbit, dist = this.camDistMax ? Math.min(c.dist, this.camDistMax) : c.dist;
     const el = 0.36 + Math.max(0, c.lift) * 0.5, up = Math.max(0, -c.lift), s = sink(up);
-    const back = c.dist * Math.cos(el), high = 1.25 + c.dist * Math.sin(el);
+    const back = dist * Math.cos(el), high = 1.25 + dist * Math.sin(el);
     const want = this._want.set(p.x - Math.sin(a) * back, p.y + high + (CAM_LOW - high) * s, p.z - Math.cos(a) * back);
     // keep the camera out of buildings: walk the line from the head and stop before a wall
     const head = this._head.set(p.x, p.y + 1.5, p.z), q = this._q;
@@ -691,6 +695,7 @@ export class Player {
       q.lerpVectors(head, want, i / steps);
       if (this.col.insideBuilding(q.x, -q.z)) { want.lerpVectors(head, want, Math.max(0, (i - 1.5) / steps)); want.y += 0.6; break; }
     }
+    if (this.camTop != null) want.y = Math.min(want.y, p.y + this.camTop);       // (after that lift: under the ceiling)
     // over the terrain; sunk low for a look up, also over the steps, kerbs and terraces walked on behind you
     let gy = this.hf.height(want.x, -want.z), floor = 0.6 - 0.3 * s;
     if (s > 0) {
