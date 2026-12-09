@@ -6461,10 +6461,10 @@ LANDMARKS = [
     # (루스채플's spot: 2 m clear of 학생회관's 1997 east wall, tools/union97.py MAIN97, which stands where it was)
     dict(id='chapel', name='루스채플', pos=[52, -70.5], r=18, photo=None,
          title='루스채플', year='1997',
-         text='1974년 미국 헨리 루스 재단의 기부금과 학교 보조금으로 지어진 채플. 채플 수업 시간이면 학생들이 이 앞에 모여들었다.'),
+         text='1974년 미국 헨리 루스 재단의 기부금과 학교 보조금으로 지어진 예배당. 한옥 처마에서 따온 넓은 지붕이 독수리의 날개처럼 기둥 없이 내밀려 있다.'),
     dict(id='auditorium', name='대강당', pos=[38, 30], r=22, photo=['photos/auditorium_2009.jpg', 'photos/auditorium_2009_side.jpg'],
          title='대강당', year='1958',
-         text='1958년 12월 준공된 2,300여 석의 대강당. 평일마다 채플이 열렸고, 입학식과 졸업식, 각종 집회와 공연이 열린 큰 무대였다. 화강석 판의 큰 박공 아래 짝지은 긴 창 다섯 칸, 놋쇠 틀 유리문 세 칸, 그 앞 열 단 계단 위의 넓은 현관.',
+         text='1958년 12월 준공된 2,300여 석의 대강당. 채플 수업과 입학식 · 졸업식, 각종 집회와 공연이 열린 큰 무대였다. 화강석 판의 큰 박공 아래 짝지은 긴 창 다섯 칸, 놋쇠 틀 유리문 세 칸, 그 앞 열 단 계단 위의 넓은 현관.',
          credit='사진: younghwan12.tistory.com (2009.4.12 촬영)'),
     dict(id='amphitheater', name='노천극장', pos=[150, 150], r=30, photo=['photos/amphitheater_1997.jpg', 'photos/amphitheater_1999.jpg'],
          title='구 노천극장의 마지막 모습', year='1997.04',
