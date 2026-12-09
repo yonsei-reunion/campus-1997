@@ -46,7 +46,7 @@ import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, versioned, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -1442,6 +1442,15 @@ async function main() {
     indoor = s;
     s.active = true;
   };
+  // a page left open over a deploy: the interior's code (named after this deploy's main script) is gone from the server.
+  // Then the new deploy is loaded at that interior's start card (the library: the floor that was asked for)
+  const reloadInto = async (m, floor) => {
+    if (!(await newerDeploy())) return false;
+    ui.toast('게임이 새로 올라와서 다시 불러와요', 4000);
+    const key = m.kind === 'library' ? `library${floor ?? 1}` : 'subway';
+    setTimeout(() => { location.href = `play.html?indoor=${key}`; }, 1500);
+    return true;
+  };
   const fadeWait = (m) => { $('#fade').dataset.wait = m.kind === 'library' ? '도서관 안을 준비하는 중…' : '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
@@ -1457,6 +1466,7 @@ async function main() {
       await s.populate?.();
     } catch (err) {
       console.error(err);
+      if (await reloadInto(m, at ? libFloor(at.z) : floor)) return;
       ui.toast(`${m.name} 안을 열지 못했어요`, 2500);
       await fadeTo(false);
       player.enabled = true;
@@ -1495,6 +1505,7 @@ async function main() {
       await s.populate?.();
     } catch (err) {
       console.error(err);
+      if (await reloadInto(old, at ? libFloor(at.z) : n)) return;
       ui.toast('그 층을 열지 못했어요', 2500);
       old.switching = false;
       await fadeTo(false);

@@ -28,16 +28,24 @@ if (BUILD !== 'dev' && 'serviceWorker' in navigator && location.protocol !== 'fi
 // GitHub Pages caches play.html for 10 minutes, and play.html is what names this deploy's script. So a visit just
 // after a deploy (or a cached page) can run the old game. On load, ask the server (no-store) which script the page names;
 // if it is not the one running, reload once for it (the sessionStorage mark keeps a stale CDN edge from looping).
-if (BUILD !== 'dev' && /^https?:$/.test(location.protocol)) {
-  const mine = document.querySelector('script[type="module"][src*="main-"]')?.getAttribute('src');
-  if (mine) {
-    fetch(`./play.html?fresh=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((html) => {
-      const now = html.match(/src="([^"]*main-[^"]+\.js)"/)?.[1];
-      if (!now || now === mine) return;
-      try { if (sessionStorage.getItem('y97-reload') === now) return; sessionStorage.setItem('y97-reload', now); } catch { return; }
-      location.reload();
-    }).catch(() => { /* offline: the page as it is */ });
-  }
+// newerDeploy(): that script's URL when it is not the one running (else null). A page left open over a deploy finds its
+// lazy parts (실내 · 미니 게임: each imports main-<hash>.js, so every deploy renames them) gone from the server.
+const MINE = BUILD !== 'dev' && /^https?:$/.test(location.protocol)
+  ? document.querySelector('script[type="module"][src*="main-"]')?.getAttribute('src') ?? null : null;
+export async function newerDeploy() {
+  if (!MINE) return null;
+  try {
+    const r = await fetch(`./play.html?fresh=${Date.now()}`, { cache: 'no-store' });
+    const now = r.ok ? (await r.text()).match(/src="([^"]*main-[^"]+\.js)"/)?.[1] : null;
+    return now && now !== MINE ? now : null;
+  } catch { return null; }   // (offline: the page as it is)
+}
+if (MINE) {
+  newerDeploy().then((now) => {
+    if (!now) return;
+    try { if (sessionStorage.getItem('y97-reload') === now) return; sessionStorage.setItem('y97-reload', now); } catch { return; }
+    location.reload();
+  });
 }
 
 // Phones / tablets: no shadow maps, smaller textures, fewer people, touch controls and touch help texts.
