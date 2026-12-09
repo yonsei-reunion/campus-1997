@@ -581,21 +581,27 @@ export class UI {
     root.classList.add('paper');
     const ph = root.querySelector('.photos');
     ph.innerHTML = '';
-    const f = document.createElement('figure'), img = document.createElement('img');
-    if (p.page) f.classList.add('tall');                // (a whole page: full width, the card scrolls)
-    img.src = versioned('assets/' + p.src);
-    img.alt = p.title;
-    img.onload = () => f.classList.toggle('tall', !!p.page || img.naturalHeight > img.naturalWidth * 2);
-    f.appendChild(img);
-    ph.appendChild(f);
-    root.querySelector('.year').textContent = `연세춘추 제${p.no}호 · ${p.date}`;
+    // (p.pages: several whole pages one under another, the library's book at a seat)
+    for (const src of p.pages ?? [p.src]) {
+      const f = document.createElement('figure'), img = document.createElement('img');
+      if (p.page) f.classList.add('tall');                // (a whole page: full width, the card scrolls)
+      img.src = versioned('assets/' + src);
+      img.alt = p.title;
+      img.onload = () => f.classList.toggle('tall', !!p.page || img.naturalHeight > img.naturalWidth * 2);
+      f.appendChild(img);
+      ph.appendChild(f);
+    }
+    root.querySelector('.year').textContent = p.year ?? `연세춘추 제${p.no}호 · ${p.date}`;
     root.querySelector('h2').textContent = p.title;
     root.querySelector('p').textContent = p.text;
     const credit = root.querySelector('.credit');
-    credit.textContent = `자료: 연세춘추 (${p.from ?? '연세대학교 도서관 디지털 컬렉션'}) · `;
-    const all = document.createElement('a');
-    all.href = 'chunchu1997.html'; all.target = '_blank'; all.rel = 'noopener'; all.textContent = '1997년 연세춘추 기사 목록';
-    credit.append(all);
+    if (p.credit) credit.textContent = p.credit;
+    else {
+      credit.textContent = `자료: 연세춘추 (${p.from ?? '연세대학교 도서관 디지털 컬렉션'}) · `;
+      const all = document.createElement('a');
+      all.href = 'chunchu1997.html'; all.target = '_blank'; all.rel = 'noopener'; all.textContent = '1997년 연세춘추 기사 목록';
+      credit.append(all);
+    }
     credit.hidden = false;
     const link = root.querySelector('.link');            // the page in the library's viewer
     link.hidden = !p.lib;

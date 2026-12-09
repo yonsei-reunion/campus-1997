@@ -254,6 +254,25 @@ function bake(a) {
   return { geo: out, material: src.material };
 }
 
+// ---------------------------------------------------------------- the book taken out at a seat (library.js sitDown)
+// A Book on C (Al Kelley · Ira Pohl, 김명호 역, 한국어판 4판, 홍릉과학출판사): its cover and its nine pages of contents,
+// scanned and reduced (web/public/assets/books/abookonc/; nothing of the text itself). The edition is of June 2000, later
+// than the game's 1997: the user's choice (고증 3.2.3). Spreads: the contents start on a right-hand page
+const BOOK = 'assets/books/abookonc/', BOOK_W = 0.19, BOOK_H = 0.25, BOOK_T = 0.018;
+const SPREADS = [[null, 'toc1'], ['toc2', 'toc3'], ['toc4', 'toc5'], ['toc6', 'toc7'], ['toc8', 'toc9']];
+const bookTex = new Map();
+function bookMap(name, flip) {
+  const k = name + (flip ? '|f' : '');
+  if (!bookTex.has(k)) {
+    const t = new THREE.TextureLoader().load(versioned(BOOK + name + '.jpg'));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    if (flip) { t.center.set(0.5, 0.5); t.rotation = Math.PI; }
+    bookTex.set(k, t);
+  }
+  return bookTex.get(k);
+}
+
 export const TOP_FLOOR = 6;
 // the floor of a height (해발) inside the hall: the terrace at z0 (the ground floor's floor)
 export function floorOf(z, z0) {
@@ -1724,6 +1743,7 @@ export class Library {
       else { this.sitKeys = walk; this.sitView(player); }
     }
     if (this.ride?.fired && !this.switching) { this.ride = null; player.enabled = true; }    // (the switch failed: on this floor still)
+    if (this.book) this.bookStep(dt);
     if (this.ride && !this.switching) this.rideStep(dt, player);
     if (this.arrive != null && (this.arrive -= dt) < 1.2) {              // come by lift: its doors shut behind
       const q = this.lifts.find((l) => l.k === this.where[0]);
@@ -1787,6 +1807,130 @@ export class Library {
     const what = o?.room ? (o.room.sub ? `${o.room.name} (${o.room.sub})` : o.room.name) : o?.name ?? '';
     return `중앙도서관 ${this.floor}층${what ? ' ' + what : ''}`;
   }
+  // ---------------------------------------------------------------- the book at the seat
+  // Out of the bag onto the desk in front of the sitter (0 - 0.6 s, up from the lap), then opened at the contents
+  // (0.8 - 1.4 s). Two halves on a spine: the right a block with its page on top; the left a block hinged at the
+  // spine, its page on top and the cover underneath (folded over the right half: the cover up, the book shut). A
+  // turned page is a leaf of its own swinging over the spine
+  bookOut(q) {
+    this.bookAway(true);
+    const g = new THREE.Group(), [x0, y0] = this.cxy(q.u, q.v), [x1, y1] = this.cxy(q.u, q.v - q.s);
+    g.rotation.y = Math.atan2(x1 - x0, -(y1 - y0));                 // (its +z away from the sitter, +x to their left)
+    const edge = new THREE.MeshStandardMaterial({ color: 0xece6d6, roughness: 0.9 });
+    const cover = new THREE.MeshStandardMaterial({ map: bookMap('cover'), roughness: 0.55 });
+    const back = new THREE.MeshStandardMaterial({ color: 0x2c3e8a, roughness: 0.6 });
+    const page = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const box = new THREE.BoxGeometry(BOOK_W, BOOK_T, BOOK_H);
+    const right = page(), left = page();
+    const R = new THREE.Mesh(box, [edge, edge, right, back, edge, edge]);
+    R.position.set(-BOOK_W / 2, BOOK_T / 2, 0);
+    const hinge = new THREE.Group();
+    hinge.position.y = BOOK_T;
+    const Lm = new THREE.Mesh(box, [edge, edge, left, cover, edge, edge]);
+    Lm.position.set(BOOK_W / 2, -BOOK_T / 2, 0);
+    hinge.add(Lm);
+    hinge.rotation.z = Math.PI;                                         // (shut)
+    // the leaf turned: its front lies on the right half, its back lands on the left
+    const leaf = new THREE.Group(), lf = page(), lb = page();
+    leaf.position.y = BOOK_T + 0.0008;
+    leaf.add(new THREE.Mesh(new THREE.PlaneGeometry(BOOK_W, BOOK_H).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(-BOOK_W / 2, 0, 0), lf));
+    leaf.add(new THREE.Mesh(new THREE.PlaneGeometry(BOOK_W, BOOK_H).rotateX(Math.PI / 2).translate(-BOOK_W / 2, 0, 0), lb));
+    leaf.visible = false;
+    g.add(R, hinge, leaf);
+    this.scene.add(g);
+    const [ex, ey] = this.cxy(q.u, q.v - q.s * (CHAIR_OFF + 0.17)), [lx, ly] = this.cxy(q.u + 0.12 * q.s, q.v - q.s * 0.05);
+    this.book = { g, hinge, leaf, mats: { right, left, lf, lb }, mesh: [box, ...leaf.children.map((m) => m.geometry)], own: [edge, cover, back, right, left, lf, lb],
+      t: 0, at: 0, flip: null, from: new THREE.Vector3(lx, this.h0 + 0.62, -ly), to: new THREE.Vector3(ex, this.h0 + TOP, -ey), away: false };
+    g.position.copy(this.book.from);
+    this.showSpread(0);
+    if (!this.bookSaid) { this.bookSaid = true; this.say?.(`A Book on C 를 꺼냈어요 · ${this.o.mobile ? '화면 양옆을 눌러' : '← → 로'} 넘기고 ${this.o.mobile ? '가운데를 눌러' : 'Space 로'} 크게 봐요`, 3500); }
+    // a tap on the screen's left or right half (not a drag) turns back or on
+    const el = this.o.renderer?.domElement;
+    if (el) {
+      let down = null;
+      const pd = (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+      const pu = (e) => {
+        if (!down || !this.sitting || this.reading()) return;
+        const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), quick = performance.now() - down.t < 350;
+        down = null;
+        if (!(moved < 8 && quick)) return;
+        const third = (e.clientX / el.clientWidth) * 3;               // (the left third back, the right on, the middle: read)
+        if (third < 1) this.bookTurn(-1); else if (third > 2) this.bookTurn(1); else this.bookRead();
+      };
+      // ← →: back or on, Space: the spread close up (on the key going down: a quick tap is over before a frame could
+      // see it held)
+      const kd = (e) => {
+        if (e.repeat || !this.sitting || this.reading()) return;
+        if (/^Arrow(Left|Right)$/.test(e.code)) this.bookTurn(e.code === 'ArrowRight' ? 1 : -1);
+        else if (e.code === 'Space') { e.preventDefault(); this.bookRead(); }
+      };
+      el.addEventListener('pointerdown', pd);
+      el.addEventListener('pointerup', pu);
+      addEventListener('keydown', kd);
+      this.book.off = () => { el.removeEventListener('pointerdown', pd); el.removeEventListener('pointerup', pu); removeEventListener('keydown', kd); };
+    }
+  }
+  // the spread k on the open pages (a page with no picture: blank paper)
+  showSpread(k) {
+    const B = this.book, [l, r] = SPREADS[k];
+    B.at = k;
+    for (const [m, name] of [[B.mats.left, l], [B.mats.right, r]]) { m.map = name ? bookMap(name, true) : null; m.needsUpdate = true; }
+  }
+  bookTurn(dir) {
+    const B = this.book;
+    if (!B || B.away || B.flip || B.t < 1.4) return;
+    const k = B.at + dir;
+    if (k < 0 || k >= SPREADS.length) return;
+    // forward: the right page lifts and lands on the left (the next spread's right page under it); back: the other way
+    const [l0, r0] = SPREADS[B.at], [l1, r1] = SPREADS[k], set = (m, n) => { m.map = n ? bookMap(n, true) : null; m.needsUpdate = true; };
+    if (dir > 0) { set(B.mats.lf, r0); set(B.mats.lb, l1); set(B.mats.right, r1); }
+    else { set(B.mats.lf, r1); set(B.mats.lb, l0); set(B.mats.left, l1); }
+    B.flip = { dir, k, t: 0 };
+    B.leaf.rotation.z = dir > 0 ? 0 : Math.PI;
+    B.leaf.visible = true;
+  }
+  bookStep(dt) {
+    const B = this.book, e = (x) => x * x * (3 - 2 * x);
+    B.t += dt * (B.away ? -2.2 : 1);
+    if (B.away && B.t <= 0) { this.bookAway(true); return; }
+    // up from the lap in an arc, onto the desk
+    const m = e(Math.min(1, Math.max(0, B.t / 0.6)));
+    B.g.position.lerpVectors(B.from, B.to, m);
+    B.g.position.y += Math.sin(m * Math.PI) * 0.12;
+    // open (or shut on the way back into the bag)
+    B.hinge.rotation.z = Math.PI * (1 - e(Math.min(1, Math.max(0, (B.t - 0.8) / 0.6))));
+    if (B.flip) {
+      const f = B.flip;
+      f.t += dt / 0.45;
+      const a = e(Math.min(1, f.t));
+      B.leaf.rotation.z = f.dir > 0 ? Math.PI * a : Math.PI * (1 - a);
+      B.leaf.position.y = BOOK_T + 0.0008 + Math.sin(a * Math.PI) * 0.01;
+      if (f.t >= 1) { B.leaf.visible = false; B.flip = null; this.showSpread(f.k); }
+    }
+  }
+  // the open spread close up, in the reader the 6층 papers use (main.js read → ui.openPaper)
+  reading() { return document.querySelector('#memory')?.hidden === false; }
+  bookRead() {
+    const B = this.book;
+    if (!B || B.away || B.t < 1.4) return;
+    const pages = SPREADS[B.at].filter(Boolean).map((n) => BOOK.replace('assets/', '') + n + '.jpg');
+    this.read?.({ pages, src: pages[0], page: true, title: 'A Book on C 목차',
+      year: `Al Kelley · Ira Pohl 원저, 김명호 역 · 한국어판 4판 · 목차 ${B.at + 1} / ${SPREADS.length}`,
+      text: '앉은 자리에서 꺼내 펴 본 C 교재. 표지와 목차만 실었어요. 이 판은 2000년에 나온 책이에요.',
+      credit: '자료: A Book on C 한국어판 4판(홍릉과학출판사, 2000)의 표지 · 목차 스캔' });
+  }
+  // put away (shut, back down to the lap, gone); now: at once
+  bookAway(now = false) {
+    const B = this.book;
+    if (!B) return;
+    if (!now) { B.away = true; B.flip = null; B.leaf.visible = false; B.t = Math.min(B.t, 1.4); return; }
+    B.off?.();
+    B.g.removeFromParent();
+    for (const g of B.mesh) g.dispose();
+    for (const m of B.own) m.dispose();
+    this.book = null;
+  }
+
   // an empty seat within reach (no books left on it): where the sitter's middle goes
   freeNear(player) {
     if (!this.free.length || Math.abs(player.pos.y - this.h0) > 0.5) return null;
@@ -1798,7 +1942,7 @@ export class Library {
   prompt(player, mobile) {
     const tap = mobile ? '눌러서 ' : '';
     if (this.ride) return null;
-    if (this.sitting) return `${tap}일어나기`;
+    if (this.sitting) return mobile ? '눌러서 일어나기 · 화면 양옆을 눌러 넘기기 · 가운데를 눌러 크게 보기' : '일어나기 · ← → 책장 넘기기 · Space 크게 보기';
     if (this.liftNear(player)) return `승강기 · ${tap}층 고르기`;
     if (this.paperNear(player)) return `연세춘추 · ${tap}읽기`;
     return this.freeNear(player) ? `빈자리 · ${tap}앉기` : null;
@@ -1867,10 +2011,12 @@ export class Library {
     player.cam.orbit = 0;
     player.keys?.clear();
     this.sitKeys = false;
+    this.bookOut(q);
   }
   standUp(player) {
     const q = this.sitting.q;
     this.sitting = null;
+    this.bookAway();
     player.scripted = false;
     player.hideBody = false;
     const [x, y] = this.cxy(q.u, q.v + q.s * 0.35);                 // (out behind the chair)
@@ -1880,11 +2026,14 @@ export class Library {
     player.cam.ready = false;
   }
   // the view while sitting (after the walker's own update: its camera put at the eyes)
+  // (with the book open: leant in over it, 0.2 m forward and 7 cm down, looking down at the pages)
   sitView(player) {
-    const cam = this.o.camera, q = this.sitting.q, [x, y] = this.cxy(q.u, q.v);
-    const a = player.heading + player.cam.orbit + Math.PI, pitch = -0.2 - Math.max(-0.6, Math.min(0.9, player.cam.lift ?? 0)) * 0.5;
-    cam.position.set(x, this.h0 + 1.17, -y);
-    cam.lookAt(x + Math.sin(a) * Math.cos(pitch), this.h0 + 1.17 + Math.sin(pitch), -y + Math.cos(a) * Math.cos(pitch));
+    const cam = this.o.camera, q = this.sitting.q, B = this.book;
+    const lean = B && !B.away ? Math.min(1, Math.max(0, (B.t - 0.8) / 0.6)) : 0, k = lean * lean * (3 - 2 * lean);
+    const [x, y] = this.cxy(q.u, q.v - q.s * 0.2 * k), eye = this.h0 + 1.17 - 0.07 * k;
+    const a = player.heading + player.cam.orbit + Math.PI, pitch = -0.55 - 0.42 * k - Math.max(-0.6, Math.min(0.9, player.cam.lift ?? 0)) * 0.5;
+    cam.position.set(x, eye, -y);
+    cam.lookAt(x + Math.sin(a) * Math.cos(pitch), eye + Math.sin(pitch), -y + Math.cos(a) * Math.cos(pitch));
     player.cam.set?.copy(cam.position);
   }
   // the camera behind the walker (player.js camClip): in front of the walls and ceilings between it and the head
@@ -2110,7 +2259,8 @@ export class Library {
 
   dispose() {
     this.sound97?.dispose();
-    if (this.sitting && this.o.player) { this.o.player.scripted = false; this.o.player.hideBody = false; this.sitting = null; }   // (left by the menu or a note while sitting)
+    if (this.sitting && this.o.player) { this.o.player.scripted = false; this.o.player.hideBody = false; this.sitting = null; }
+    this.bookAway(true);   // (left by the menu or a note while sitting)
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
