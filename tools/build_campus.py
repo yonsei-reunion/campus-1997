@@ -10856,8 +10856,12 @@ _ypaint([AUD_SIDE_POLY], _ga)                 # (대강당 북쪽 곁길 어귀 
 # garden's of today) left its paving between the bank's floor and the drive (2026-12-09 note 「여기 굳이 보도블럭 타일이
 # 남아있을 이유가 있을까?」); the bank's own floor (_gb below) is painted over it again
 _awq = [(q_[0], q_[10]) for q_ in AUD_BANK['sections'] if q_[0] <= 452.0]       # (s, the bank's depth)
+# (its outer edge at least 0.3 m past 백양로's band, ROAD_HALF: AUD_YARD, the drive's asphalt, starts there, and at the
+# bank's shallow south end the wedge's edge (depth + 1.5 m) fell short of it, leaving a triangle of the street's first
+# paving at the wall's foot by the bollards, 2026-12-09 note 「우하단 보드 블록 텍스트가 삼각형이라 이상해」)
+_awo = lambda to_: max(E_WALK + to_ + 1.5, ROAD_HALF + 0.3)
 _ypaint([Polygon([along_raw(s_, AUD_BANK['side'] * E_WALK)[:2] for s_, _ in [(_awq[0][0] - 0.5, 0)] + _awq] +
-                 [along_raw(s_, AUD_BANK['side'] * (E_WALK + to_ + 1.5))[:2] for s_, to_ in (_awq + [(_awq[0][0] - 0.5, _awq[0][1])])[::-1]])],
+                 [along_raw(s_, AUD_BANK['side'] * _awo(to_))[:2] for s_, to_ in (_awq + [(_awq[0][0] - 0.5, _awq[0][1])])[::-1]])],
         _ga)
 # 대강당 북쪽 날개 둘레 (audnorth97.PAVE, reference/고증/4.5.1 「북쪽 날개 둘레」): the terrace's paving up to the north
 # wing's west wall and along the strip north of it (the 1997 scans; the game had lawn and today's walks there)

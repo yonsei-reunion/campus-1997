@@ -338,7 +338,7 @@ def build():
                 f = [P(u, e_walk, -0.8), P(v, e_walk, -0.8), P(v, e_walk, WZ), P(u, e_walk, WZ)]
                 quad([f[1], f[0], f[3], f[2]])
             for w in (w0, w1):
-                if sa < w < sb:
+                if sa < w < sb and not at_wall(side, w):
                     q_mat[0] = KERB
                     q = [P(w, e_walk, -0.8), P(w, e_strip, -0.8), P(w, e_strip, WZ), P(w, e_walk, WZ)]
                     quad(q)
@@ -360,6 +360,12 @@ def build():
             q_mat[0] = 'asphalt'
             f = [P(u, e_strip + 0.6, -0.8), P(v, e_strip + 0.6, -0.8), P(v, e_strip + 0.6, 0), P(u, e_strip + 0.6, 0)]
             quad([f[1], f[0], f[3], f[2]])
+
+    def at_wall(side, w):
+        # an opening's end where a retaining wall takes over from the strip (대강당 앞 둑's south end at the yard's
+        # mouth): no strip ends there to face the opening.  Its end face, standing over the yard's asphalt beside the
+        # wall's end, showed as a pale slab (2026-12-09 note)
+        return any(sd == side and min(abs(w - w0), abs(w - w1)) < 0.05 for sd, w0, w1 in walls)
 
     def strip_pieces(sa, sb, side, walls=walls):
         # the stretches of [sa, sb] where the outer planting strip stands: not where the bank behind a retaining wall
@@ -454,7 +460,7 @@ def build():
                 if sd == side and v - u > 1e-3:
                     riser(e_walk, -0.8, WZ, 'curb', outward=True, rng=(u, v))
                 for w in (w0, w1):              # the strip's ends, towards the opening (both windings)
-                    if sd == side and a[0] < w < b[0]:
+                    if sd == side and a[0] < w < b[0] and not at_wall(side, w):
                         q = [at_s(w, o(e_walk), -0.8), at_s(w, o(e_strip), -0.8), at_s(w, o(e_strip), WZ), at_s(w, o(e_walk), WZ)]
                         mb.face(q, KERB)
                         mb.face(q[::-1], KERB)
