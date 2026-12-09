@@ -109,34 +109,42 @@ export const FLOORS = {
   ] },
 };
 // 6층 신문열람대: the 연세춘추 of the season's weeks, each issue no later than the season's day (materials.js SEASONS:
-// 4.15, 5.21, 9.25, 10.28). Cuttings in the 2025 재상봉 기념문집 (26 · 29 · 37쪽: reference/문집/2025_*_연세춘추_*) and
-// two given by alumni (reference/1997_4·19마라톤_*, 1997_제2백양로_파란물결_*: printed in the paper then, shown as they are). The
-// 문집 dates the 연고전 page 9.22, but
-// it reports the match of the 27th: the issue after it (so October's, not September's). What else lay on the stands
-// (the dailies) is not known, so only these
+// 4.15, 5.21, 9.25, 10.28): whole pages from the library's scans (연세대학교 도서관 디지털 컬렉션 「연세춘추」, 1997년
+// 제1308 ~ 1332호; reference/연세춘추/1997-*), the newest issue first. A weekly of Mondays: 4.14, 5.19, 9.22 and 10.13 are
+// the last before each day (no issue 10.20 · 10.27). 9.29's pages (after the 연고전 of 9.26 - 27) are October's. The
+// cartoon is a cutting from the 2025 재상봉 기념문집 (29쪽). What else lay on the stands (the dailies) is not known.
+// page: a whole page (the stand shows its top, folded); lib: the article's id in the library (its 원문 viewer)
 export const PAPERS = {
   spring: [
-    { src: 'papers/9704_gulttari.jpg', from: '2025 재상봉 기념문집', date: '1997. 4. 14', title: '굴다리 넘어서기',
-      text: '신촌과 대학 사이의 관계를 분석한 기획 기사. 떨어져 있는 연세와 신촌 사이에 소통이 필요하다는 내용이에요.' },
+    { src: 'papers/1315_01.jpg', page: true, no: 1315, date: '1997. 4. 14', title: '한총련 탈퇴 여부 두고 파문 확산', lib: '000000029685',
+      text: '4월 14일 호 1면. 「인간띠 잇기」 공청회, 원주캠 교양영어 교재 논란, 수강신청 철회 기간.' },
+    { src: 'papers/1315_06.jpg', page: true, no: 1315, date: '1997. 4. 14', title: '굴다리 넘어서기 (6면 기획탐구)', lib: '000000029064',
+      text: '신촌과 대학 사이의 관계를 다룬 기획: 굴다리 너머 신촌 상인과의 인터뷰, 설문조사 「여가생활과 음주문화」.' },
   ],
   summer: [
-    { src: 'papers/9705_419.jpg', from: '동문 제공', date: '1997. 5. 5', title: '4 · 19 정신잇기',
-      text: '4월 18일 학생회관 앞에서 열린 4 · 19 정신 계승 마라톤(약 10 km). 학생 2백여 명이 달렸어요.' },
+    { src: 'papers/1318_01.jpg', page: true, no: 1318, date: '1997. 5. 19', title: '5 · 18 17주기 기념집회 열려', lib: '000000029264',
+      text: '5월 19일 호 1면. 원주캠퍼스 백운 대동제, 여름 계절학기 일정 발표.' },
+    { src: 'papers/1316_01.jpg', page: true, no: 1316, date: '1997. 5. 5', title: '개교 1백12주년 무악대동제 개최', lib: '000000029091',
+      text: '5월 5일 호 1면. 학생회관 앞 4 · 19 정신 계승 마라톤 사진, 97년도 동문의 달 행사.' },
   ],
   september: [
-    { src: 'papers/9709_idcard.jpg', from: '2025 재상봉 기념문집', date: '1997. 9. 1', title: 'ID카드, 도서관 대출증으로 사용 가능',
-      text: '2학기부터 ID카드로 도서관을 드나들고 책을 빌려요. 중앙도서관은 9월 1일부터 12월 30일까지 1층과 지하 열람실을 24시간 열어요.' },
-    { src: 'papers/9709_banners.jpg', from: '동문 제공', date: '1997. 9', title: '제2백양로의 파란물결',
-      text: '연고제를 맞아 신촌 상점들이 제2백양로에 응원 현수막을 줄지어 걸었어요.' },
+    { src: 'papers/1324_01.jpg', page: true, no: 1324, date: '1997. 9. 22', title: '4만 연고인의 당당한 함성', lib: '000000029411',
+      text: '연고전(26 ~ 27일)을 앞둔 9월 22일 호 1면. 제2백양로에 걸린 응원 현수막 사진과 체육제 · 교류 행사 안내.' },
+    { src: 'papers/1322_01.jpg', page: true, no: 1322, date: '1997. 9. 1', title: '96학번 등록금 차액 사용방안 확정', lib: '000000030203',
+      text: '2학기 첫 호 1면. 「ID카드, 도서관 대출증으로 사용 가능」과 「중앙도서관, 오늘부터 24시간 개방」이 함께 실렸어요.' },
   ],
   autumn: [
-    { src: 'papers/9709_yongo_win.jpg', from: '2025 재상봉 기념문집', date: '1997. 9 (연고제 뒤)', title: '3승 1패로 고대에 압승',
-      text: '9월 27일 연고제 마지막 경기인 축구에서 2 대 1로 이겨 연고제를 승리로 마쳤어요.' },
-    { src: 'papers/9710_cartoon.jpg', from: '2025 재상봉 기념문집', date: '1997. 10. 13', title: '연돌이와 세순이 (199)',
+    { src: 'papers/1327_01.jpg', page: true, no: 1327, date: '1997. 10. 13', title: '총투표로 한총련 탈퇴 여부 결정', lib: '000000029748',
+      text: '10월 13일 호 1면. 총학이 대강당 앞 우레탄 공사를 추진하지 않기로 한 기사, 종합관 안전진단 현장답사.' },
+    { src: 'papers/1325_15.jpg', page: true, no: 1325, date: '1997. 9. 29', title: '97 정기 연고전 3승 1패로 고대에 압승', lib: '000000029641',
+      text: '연고전 뒤 9월 29일 호 15면. 27일 마지막 경기인 축구에서 2 대 1로 이겼어요.' },
+    { src: 'papers/1325_06.jpg', page: true, no: 1325, date: '1997. 9. 29', title: "'97 연고인의 축제 (6면 연고제 특집)", lib: '000000029543',
+      text: '연고제 이틀 동안의 경기와 응원을 사진으로 모은 면.' },
+    { src: 'papers/9710_cartoon.jpg', from: '2025 재상봉 기념문집', no: 1327, date: '1997. 10. 13', title: '연돌이와 세순이 (199)',
       text: '연세춘추의 네 칸 만화(이재용). 전산실 자리를 차지하고 채팅하는 학생 이야기예요.' },
   ],
 };
-const PAPER_LOOKS = 3;                   // the stands' papers: three materials, stand k shows the season's (k % 3) % n-th
+const PAPER_LOOKS = 4;                   // the stands' papers: four materials, stand k shows the season's (k % 4) % n-th
 const paperImgs = new Map();             // the cuttings, loaded once (floors are built anew)
 function paperImg(src) {
   if (!paperImgs.has(src)) {
@@ -189,7 +197,7 @@ export class Library {
     this.setSeason(opts.season);
   }
 
-  // the season's papers onto the stands' three looks (main.js setSeason, also while inside)
+  // the season's papers onto the stands' four looks (main.js setSeason, also while inside)
   setSeason(v) {
     this.season = PAPERS[v] ? v : 'summer';
     const list = PAPERS[this.season], tok = (this._paperTok = (this._paperTok ?? 0) + 1);
@@ -200,7 +208,10 @@ export class Library {
         if (tok !== this._paperTok) return;
         const c = m.map.image, x = c.getContext('2d'), w = c.width, h = c.height;
         x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, w, h);
-        if (img) {                                       // the cutting whole on the sheet (a tall strip stands in the middle)
+        const p = list[j % list.length];
+        if (img && p.page) {                             // a whole page: its top half across the sheet (folded)
+          x.drawImage(img, 0, 0, img.width, img.width * h / w, 0, 0, w, h);
+        } else if (img) {                                // a cutting whole on the sheet (a tall strip stands in the middle)
           const k = Math.min((w - 16) / img.width, (h - 16) / img.height), iw = img.width * k, ih = img.height * k;
           x.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
         }
@@ -955,7 +966,7 @@ export class Library {
   }
 
   // the newspapers: slanted stands in rows along u (a paper on each), readers standing at some. real: the season's
-  // 연세춘추 on them (PAPERS: one of three looks each, readable at the stand), else grey columns
+  // 연세춘추 on them (PAPERS: one of four looks each, readable at the stand), else grey columns
   newsStands(c, r, rows, real = false) {
     const b = this.b, h0 = this.h0;
     const vs = rows === 2 && c[3] - c[2] > 4.4 ? [c[2] + (c[3] - c[2]) * 0.3, c[2] + (c[3] - c[2]) * 0.7] : [(c[2] + c[3]) / 2];
