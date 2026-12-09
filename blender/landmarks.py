@@ -5596,7 +5596,7 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
         zt, zf = zt + lift, zf + lift
     gnd = zf - 1.6
     stair_flight(mb, 0.0, 0.0, w, zt, n=n, mat=mat, landing=lnd, tread=tr, flare=0.0, ground=gnd, zbot=zf,
-                 cheek=0.0, recess=f.get('head', 0.1) if f.get('way_in') else 1.2)
+                 cheek=0.0)
     y_foot = -lnd - n * tr
     ct = f.get('cheek', 0.0)
     hw = w / 2
@@ -5654,21 +5654,6 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
             # sideways off the flight sank through the visible top to the terrain 1.1 - 1.5 m under it
             for (ya, za), (yb, zb) in zip(prof, prof[1:]):
                 WALK_FACES.append([W_(x0, yb, zb), W_(x1, yb, zb), W_(x1, ya, za), W_(x0, ya, za)])
-    elif ct and f.get('way_in'):
-        # f['way_in']: a way in from a drive at the drive's edge (연희관 정원's west and east, from the drives along
-        # 교육관 and 성암관; Kakao roadview 2008-08 2381720 · 2381722): two short, low rubble cheeks from the kerb into
-        # the garden either side of a concrete landing, a flat pale coping on each and a flat block at both ends of
-        # it a hand higher, the step down to the garden's walk at their inner ends.  (It had the 1.2 m head and the
-        # hipped posts of a bank flight, which stood the cheeks out on the drive's asphalt like a gate.)
-        hc = 0.45
-        head = f.get('head', 0.1)
-        y_in = min(y_foot - 0.3, -1.6)                     # (the cheeks run a little past the step, 1.7 m at least)
-        for sg in (-1, 1):
-            x0, x1 = sorted((sg * hw, sg * (hw + ct)))
-            sloped_wall(mb, x0, x1, [(head, zt + hc), (y_in, zt + hc)], gnd, wall, ct=0.1)
-            for yb in (head - 0.2, y_in + 0.2):
-                xc = sg * (hw + ct / 2)
-                mb.box((xc, yb, zt + hc + 0.07), (ct + 0.1, 0.4, 0.14), 'stone_trim', skip=('bottom',))
     elif ct:
         hc = 0.55 if not f.get('rails') else 0.18          # (a kerb under handrails, a low wall otherwise)
         head = f.get('head', 1.2)
@@ -5700,6 +5685,66 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
     return mb
 
 
+def way_in_flight(f, mat='concrete', wall='stone_rubble'):
+    """A way in from a drive at the drive's edge (연희관 정원's west and east, from the drives along 교육관 and 성암관;
+    Kakao roadview 2008-08 2381720 · 2381722; reference/고증/3.5.1 「서 · 동 길목」): a concrete landing at the kerb's
+    height between two short, low rubble cheeks running from the kerb into the garden, then one step down to the
+    garden's walk -- the landing's own front face.  A flat pale coping on each cheek and a flat block at both ends
+    of it a hand higher.  The landing runs along the drive's grade across the way in (the drive climbs 4 - 5 % along
+    its kerb here) and the cheeks with it.  f as garden_flight's (f['head']: how far the landing runs on past the top,
+    into the kerb's line, 0.1 m).  (Before: a level garden_flight of one riser -- the landing 0.2 m over the drive at
+    its downhill end, and its flush foot tread, level too, stood over the sloping paving at one end and went under it
+    at the other: 2026-12-10 note at the west one.)"""
+    mb = MeshBuilder('lm_flight_' + f['name'])
+    d = Vector(f['down']).normalized()
+    mb.xf = local_frame(f['top'][0], f['top'][1], math.atan2(d.x, -d.y), 0.0)
+    zt, zf, w, lnd = f['z_top'], f['z_foot'], f['width'], f['landing']
+    hw, ct, head = w / 2, f.get('cheek', 0.35), f.get('head', 0.1)
+    W_ = lambda lx, ly, lz: tuple(mb.xf @ Vector((lx, ly, lz)))
+    gd = lambda lx, ly: (lambda p: ground_drawn(p.x, p.y))(mb.xf @ Vector((lx, ly, 0.0)))
+    # the grade across: one slope fitted to the drawn ground along the drive just past the head and along the garden's
+    # walk just before the step (each line its own level)
+    xs = [-hw - ct + (w + 2 * ct) * k / 10 for k in range(11)]
+    sxy = sxx = 0.0
+    for y_ in (head + 0.4, -lnd - 0.4):
+        g_ = [gd(x_, y_) for x_ in xs]
+        m_ = sum(g_) / len(g_)
+        sxy += sum(x_ * (z_ - m_) for x_, z_ in zip(xs, g_))
+        sxx += sum(x_ * x_ for x_ in xs)
+    s = max(-0.08, min(0.08, sxy / sxx))
+    lz = lambda x: zt + s * x                                # (the landing's top, its middle at the laid-out z_top)
+    # never under the drawn ground at its head or front (with ground_top, which a stone must clear)
+    lift = max(ground_top(*W_(x_, y_, 0.0)[:2]) + 0.02 - lz(x_) for x_ in (-hw, -hw / 2, 0.0, hw / 2, hw)
+               for y_ in (head - 0.05, -lnd))
+    if lift > 0.0:
+        print('way in %s raised %.2f m over the drawn ground' % (f['name'], lift))
+        zt, zf = zt + lift, zf + lift
+    gnd = zf - 1.6
+    print('way in %s: grade %.3f, step at the front %s' % (f['name'], s, ' '.join(
+        '%.2f' % (lz(x_) - gd(x_, -lnd - 0.15)) for x_ in (-hw, 0.0, hw))))
+    # the landing: a solid block, its top on the grade (a box's corners, the top ones raised)
+    y0, y1 = -lnd, head
+    v = [(-hw, y0, gnd), (hw, y0, gnd), (hw, y1, gnd), (-hw, y1, gnd),
+         (-hw, y0, lz(-hw)), (hw, y0, lz(hw)), (hw, y1, lz(hw)), (-hw, y1, lz(-hw))]
+    for side in ([4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]):
+        mb.face([v[i] for i in side], mat)
+    WALK_FACES.append([W_(-hw, head - 0.05, lz(-hw)), W_(hw, head - 0.05, lz(hw)), W_(hw, -lnd, lz(hw)),
+                       W_(-hw, -lnd, lz(-hw))])
+    ye = -lnd - 0.3                                          # (down the step: a short ramp to the walk)
+    WALK_FACES.append([W_(-hw, -lnd, lz(-hw)), W_(hw, -lnd, lz(hw)), W_(hw, ye, gd(hw, ye)), W_(-hw, ye, gd(-hw, ye))])
+    # the cheeks: from the kerb on past the step, 1.7 m at least, knee-high over the landing, each level along its run
+    hc = 0.45
+    y_in = min(-lnd - 0.3, -1.6)
+    for sg in (-1, 1):
+        x0, x1 = sorted((sg * hw, sg * (hw + ct)))
+        zc = lz(sg * (hw + ct / 2)) + hc
+        sloped_wall(mb, x0, x1, [(head, zc), (y_in, zc)], gnd, wall, ct=0.1)
+        for yb in (head - 0.2, y_in + 0.2):
+            mb.box((sg * (hw + ct / 2), yb, zc + 0.07), (ct + 0.1, 0.4, 0.14), 'stone_trim', skip=('bottom',))
+    note_entrance(mb, hw + 0.6, 1.2, -lnd - 0.3 - 1.0)       # (the zone stair_flight recorded for it)
+    return mb
+
+
 def yeonhui_garden(yh):
     """연희관 앞 정원 (tools/build_campus.py YEONHUI): the walled flights into the garden -- the broad one down the
     bank from the road before 연희관, the one up from 한경길 behind 언더우드관 (through a gap in the retaining wall,
@@ -5708,8 +5753,8 @@ def yeonhui_garden(yh):
     wall along 한경길 (yeonhui_wall) and the lamp at the south flight's head."""
     ends = [tuple(r[k][:2]) for r in yh.get('wall', []) for k in (0, -1)]
     # (the ways in from the two side drives: their head is the drive's edge, the drive the ground before it)
-    out = [garden_flight(dict(f, way_in=True), mat='concrete', apron=False) if f['name'] in ('west', 'east')
-           else garden_flight(f, wall_ends=ends) for f in yh.get('flights', [])]
+    out = [way_in_flight(f) if f['name'] in ('west', 'east') else garden_flight(f, wall_ends=ends)
+           for f in yh.get('flights', [])]
     pl = yh.get('planter')
     if pl:
         mb = MeshBuilder('lm_yeonhui_planter')
