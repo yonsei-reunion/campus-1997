@@ -1882,6 +1882,9 @@ def print_map(ob, rules):
 # its outer side, where the cloth is shared with the bone that stays back with the other leg (skirt_tube `turn`) and
 # lags the thigh by more than the 1.6 cm of ease: a patch of skin in the denim, seen from before and below (walking
 # down a stair toward the view).
+# The dark face shuts the hem from its edge in to the cut ends of the legs (the ends' own points, SKIRT_HOLD: skirt_tube
+# leaves them to their thighs), so no pose opens a way in past a leg's end.
+SKIRT_HOLD = '_skirt_hold'
 SKIRTS = {'denim': dict(hem=0.075, front=0.016, back=0.026, flare=0.008, top=0.60, back_turn=1.58, inside='#0e1118', under=0.03)}
 
 
@@ -2019,18 +2022,10 @@ def cut_skirt(ob, arm, C):
             for g, w in v[dl].items():
                 n[dl][g] = w
             new.append(n)
-        c = bm.verts.new(mid + lift)
-        tot = {}
-        for v in ring:
-            for g, w in v[dl].items():
-                tot[g] = tot.get(g, 0.0) + w / len(ring)
-        for g, w in tot.items():
-            c[dl][g] = w
         k_in = len(me.materials) - 1
-        for a, b in zip(new, new[1:] + new[:1]):
-            if (a.co - b.co).length < 1e-6:
-                continue
-            f = bm.faces.new((c, a, b))
+
+        def shut(tri):
+            f = bm.faces.new(tri)
             f.normal_update()
             if f.normal.dot(up) > 0:                     # (it looks down, out of the skirt)
                 f.normal_flip()
@@ -2039,16 +2034,74 @@ def cut_skirt(ob, arm, C):
             if uvl is not None:                          # (nothing of it on a face's cell of the atlas)
                 for lp in f.loops:
                     lp[uvl].uv = BLANK_UV
+
+        holes = []
         if C.get('under'):
             gi = {ob.vertex_groups[n].index for n in ('UpperLeg.L', 'UpperLeg.R') if n in ob.vertex_groups}
             thighs = lambda v: sum(w for g, w in v[dl].items() if g in gi) > 0.5
+            zc = hem + C['under']
             # (the legs are a few long faces from the knee up: cut level there first)
             legs = [f for f in bm.faces if f.material_index not in (k, k_in) and all(thighs(v) for v in f.verts)]
             geom = list({e for f in legs for e in f.edges}) + list({v for f in legs for v in f.verts}) + legs
-            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, hem + C['under'])), plane_no=up)
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, zc)), plane_no=up)
             gone = [f for f in bm.faces if f.material_index not in (k, k_in)
-                    and all(world(v).z > hem + C['under'] - 1e-4 and thighs(v) for v in f.verts)]
+                    and all(world(v).z > zc - 1e-4 and thighs(v) for v in f.verts)]
             bmesh.ops.delete(bm, geom=gone, context='FACES')
+            # the legs' cut ends: the dark face is drawn in to them (below), each end with points of its own
+            bm.verts.index_update()
+            cut = sorted((e for e in bm.edges if len(e.link_faces) == 1 and e.link_faces[0].material_index not in (k, k_in)
+                          and all(abs(world(v).z - zc) < 1e-4 and thighs(v) for v in e.verts)),
+                         key=lambda e: sorted(v.index for v in e.verts))
+            twin = {}
+            hold = ob.vertex_groups.get(SKIRT_HOLD) or ob.vertex_groups.new(name=SKIRT_HOLD)
+            for v in sorted({v for e in cut for v in e.verts}, key=lambda v: v.index):
+                n = bm.verts.new(v.co)
+                for g, w in v[dl].items():
+                    n[dl][g] = w
+                n[dl][hold.index] = 1.0
+                twin[v] = n
+            holes = [(twin[e.verts[0]], twin[e.verts[1]]) for e in cut]
+        if holes:
+            # The dark face from the hem in to the legs' cut ends, all the way round each: shut whatever the pose.
+            # (As a fan about the hem's middle it lay over the thighs' ends only while the hem lay level with
+            # them: in a run the front goes up with the knee that leads, and under it the open end of the other
+            # thigh showed, with the ground behind it through the leg.)
+            from mathutils.geometry import delaunay_2d_cdt
+            flat = lambda v: (round(world(v).x, 5), round(world(v).y, 5))
+            pts, at, who = [], {}, []
+            for v in new + sorted({v for e in holes for v in e}, key=lambda v: v.index):
+                q = flat(v)
+                if q not in at:
+                    at[q] = len(pts)
+                    pts.append(Vector(q))
+                    who.append(v)
+            rim = [(at[flat(a)], at[flat(b)]) for a, b in zip(new, new[1:] + new[:1]) if at[flat(a)] != at[flat(b)]]
+            ends = [(at[flat(a)], at[flat(b)]) for a, b in holes]
+            out = delaunay_2d_cdt(pts, rim + ends, [], 0, 1e-6)
+            assert len(out[0]) == len(pts), 'the skirt\'s dark face: its edges cross'
+
+            def inside(q, loop):                           # (even-odd, in the plane)
+                n = False
+                for a, b in loop:
+                    (ax, ay), (bx, by) = pts[a], pts[b]
+                    if (ay > q.y) != (by > q.y) and q.x < ax + (q.y - ay) / (by - ay) * (bx - ax):
+                        n = not n
+                return n
+            for tri in out[2]:
+                q = (out[0][tri[0]] + out[0][tri[1]] + out[0][tri[2]]) / 3
+                if inside(q, rim) and not inside(q, ends):
+                    shut([who[out[3][j][0]] for j in tri])
+        else:
+            c = bm.verts.new(mid + lift)
+            tot = {}
+            for v in ring:
+                for g, w in v[dl].items():
+                    tot[g] = tot.get(g, 0.0) + w / len(ring)
+            for g, w in tot.items():
+                c[dl][g] = w
+            for a, b in zip(new, new[1:] + new[:1]):
+                if (a.co - b.co).length >= 1e-6:
+                    shut((c, a, b))
     bm.to_mesh(me)
     bm.free()
     me.update()
@@ -2144,7 +2197,9 @@ def skirt_tube(arm, ob):
     me, mw = ob.data, ob.matrix_world
     names = [m.name if m else '' for m in me.materials]
     mats = {i for i, n in enumerate(names) if n in ('Skirt~new', 'SkirtIn~new')}
-    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices})
+    hold = ob.vertex_groups.get(SKIRT_HOLD)                 # (the dark face's points on the legs' ends: the thighs')
+    held = {v.index for v in me.vertices if any(g.group == hold.index for g in v.groups)} if hold else set()
+    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices} - held)
     co = {i: mw @ me.vertices[i].co for i in vs}
     # (the skirt's half width and its front and back by height, in 1 cm steps, each with its neighbours)
     rows = {}
@@ -2199,6 +2254,8 @@ def skirt_tube(arm, ob):
             w = tot * (f if fb == 'F' else 1 - f) * (left if side > 0 else 1 - left)
             if w > 1e-5:
                 g.add([i], w, 'REPLACE')
+    if hold:
+        ob.vertex_groups.remove(hold)
     me.update()
 
 
