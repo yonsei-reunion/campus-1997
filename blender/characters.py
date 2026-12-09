@@ -2194,18 +2194,34 @@ def skirt_sit(arm, parts, s):
 # in the seam's, the thigh behind came through at its back.
 # The tube is then what a band drawn round both thighs is: on the leg that leads it lies on the front and the
 # outer side, on the other on the back and the outer side, and straight between.
+# The seat (2026-12-09).  Sitting, the back turns under the thighs with them, 88 degrees about the hip joints.  The
+# cloth had no row between the hips' (at the joints, the hips' own) and the next, 13 cm under them: that one span
+# was drawn from the seat's fullest point straight down and forward to under the thighs, and from the side the
+# skirt came to a point behind.  So the back of the cloth - from the column behind the side seam (`seat`[3], a
+# depth as `turn`'s) - is cut at two heights between them (`seat`: that far under the
+# joints), and what is the back's of these rows (down to `seat`[2] under the joints) is on bones of its own, P for
+# B and Q for O.  They lie under the hip joints at the height of the row below, and the game does not turn them:
+# it moves each point of theirs as the point under it in that row is moved (web/src/characters.js skirtTube), so
+# with the rows' shares, which go from none at the hips' row to all at the row below, they lie on the straight
+# span as before the cut (turned about the joints as B they rose past each other with a thigh far back in a run,
+# and the fold showed as a dark slit across the back pockets) - but by the thigh's turn forward only as far as
+# SKIRT_SEAT there: sitting, the rows stay round the seat and the cloth turns under the thighs below them.
 # The front's share is one value down each of the cloth's columns (and `own` too): by the depth of each row a
 # column that crosses the turn - the side seam with its stitch - took a different share at each row and went zigzag.
-SKIRT_TUBE = dict(turn=(0.30, 0.74), mid=0.30, row=0.75, hang=(0.05, 0.40, 0.06), own=(0.80, 0.86), own_back=(0.60, 0.76))
+SKIRT_TUBE = dict(turn=(0.30, 0.74), mid=0.30, row=0.75, hang=(0.05, 0.40, 0.06), own=(0.80, 0.86), own_back=(0.60, 0.76),
+                  seat=(0.045, 0.09, 0.115, 0.62))
 SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR',
-               ('S', 1): 'Skirt.SL', ('S', -1): 'Skirt.SR', ('O', 1): 'Skirt.OL', ('O', -1): 'Skirt.OR'}
+               ('S', 1): 'Skirt.SL', ('S', -1): 'Skirt.SR', ('O', 1): 'Skirt.OL', ('O', -1): 'Skirt.OR',
+               ('P', 1): 'Skirt.PL', ('P', -1): 'Skirt.PR', ('Q', 1): 'Skirt.QL', ('Q', -1): 'Skirt.QR'}
 
 
 def skirt_tube(arm, ob):
+    import bmesh
     T = SKIRT_TUBE
     me, mw = ob.data, ob.matrix_world
     names = [m.name if m else '' for m in me.materials]
     mats = {i for i, n in enumerate(names) if n in ('Skirt~new', 'SkirtIn~new')}
+    z_j = sum((arm.matrix_world @ arm.data.bones['UpperLeg.' + sd].head_local).z for sd in 'LR') / 2
     vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices})
     co = {i: mw @ me.vertices[i].co for i in vs}
     # (the skirt's half width and its front and back by height, in 1 cm steps, each with its neighbours)
@@ -2229,6 +2245,7 @@ def skirt_tube(arm, ob):
         low = min((c for c in col if c.z < z_hem + 0.01), key=lambda c: c.y)
         hinge[sd] = (Vector((j.x, top.y, top.z)), Vector((j.x, low.y, low.z)))
     z_w = sum(h[0].z for h in hinge.values()) / 2
+    z_row = max(c.z for c in outs if c.z < z_j - T['seat'][2])         # (the first row under the seat's)
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = arm
     arm.select_set(True)
@@ -2246,6 +2263,9 @@ def skirt_tube(arm, ob):
             tip.parent, tip.use_connect, tip.use_deform = b, False, False
         else:
             b.head, b.tail, b.roll = leg.head.copy(), leg.tail.copy(), leg.roll
+            if fb in 'PQ':                                  # (under the joint, at the row the seat's rows end over)
+                drop = ai.to_3x3() @ Vector((0, 0, z_row - joint[side].z))
+                b.head, b.tail = b.head + drop, b.tail + drop
         b.parent = leg.parent
         b.use_connect = False
         b.use_deform = True
@@ -2280,6 +2300,47 @@ def skirt_tube(arm, ob):
             took += rest * f
         for g in (gl, gr):
             g.add([i], (share[i] + took) / 2, 'REPLACE')
+    # the seat's rows: the back of the cloth is cut at two heights between the hips' row and the next (13 cm under
+    # the joints), their shares those of the edges they are cut on (so after the middle line has its row's share: cut
+    # before, a point on an edge to the middle line had half its neighbours' share, stayed behind them with a
+    # thigh far back in a run, and the cloth folded over there, its inside showing as a dark slit)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    up = (mw.to_3x3().transposed() @ Vector((0, 0, 1))).normalized()
+    z_r = max(c.z for c in co.values() if c.z < z_j - T['seat'][2])
+
+    def box_at(z):                # (the cloth's box at a height between the hips' row and the next)
+        t = min(max((z_j - z) / (z_j - z_r), 0.0), 1.0)
+        return tuple(a + (b - a) * t for a, b in zip(box[round(z_j * 100)], box[round(z_r * 100)]))
+
+    def behind(f):                # (the back alone, from the column behind the side seam: a point of these rows with
+        for v in f.verts:         # a share of the front - on a bone that turns, not one that moves - stood off the
+            c = mw @ v.co         # straight edge it was cut on: lumps in the front's shade, a bump at the hip's side)
+            wide, front, back = box_at(c.z)
+            if (c.y - front) / max(back - front, 1e-4) < T['seat'][3]:
+                return False
+        return True
+    inv = mw.inverted()
+    for d in T['seat'][:2]:
+        faces = [f for f in bm.faces if f.material_index in mats and behind(f)]
+        geom = faces + list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, z_j - d)), plane_no=up,
+                               clear_inner=False, clear_outer=False)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices})
+    co = {i: mw @ me.vertices[i].co for i in vs}
+    rows = {}
+    for c in co.values():
+        rows.setdefault(round(c.z * 100), []).append(c)
+    box = {}
+    for k in rows:
+        cs = [c for j in (k - 1, k, k + 1) for c in rows.get(j, ())]
+        box[k] = (max(abs(c.x) for c in cs), min(c.y for c in cs), max(c.y for c in cs))
+    for d in T['seat'][:2]:       # (the seat's rows are of the back alone: their box is the whole cloth's at that height)
+        box[round((z_j - d) * 100)] = box_at(z_j - d)
+    share = {i: sum(g.weight for g in me.vertices[i].groups if g.group in legs) for i in vs}
     skirt_gs = {g.index for g in gs.values()}
     depth = {i: (c.y - box[round(c.z * 100)][1]) / max(box[round(c.z * 100)][2] - box[round(c.z * 100)][1], 1e-4) for i, c in co.items()}
     fronts = {i: 1 - _smooth(T['turn'][0], T['turn'][1], t) for i, t in depth.items()}
@@ -2301,17 +2362,29 @@ def skirt_tube(arm, ob):
         col[top(i)] = top(j)
     for e in me.edges:
         i, j = e.vertices
-        if i in co and j in co and share[i] > 0.5 and share[j] > 0.5 and abs(co[i].z - co[j].z) > 3.5 * math.hypot(co[i].x - co[j].x, co[i].y - co[j].y):
+        if i in co and j in co and share[i] > 0.2 and share[j] > 0.2 and abs(co[i].z - co[j].z) > 3.5 * math.hypot(co[i].x - co[j].x, co[i].y - co[j].y):
             col[top(i)] = top(j)
     cols = {}
     for i in vs:
-        if share[i] > 0.5:
+        if share[i] > 0.2:
             cols.setdefault(top(i), []).append(i)
     for members in cols.values():
+        full = [i for i in members if share[i] > 0.9] or members        # (the seat's rows take the column's, not give)
         for field in (fronts, owns):
-            mean = sum(field[i] for i in members) / len(members)
+            mean = sum(field[i] for i in full) / len(full)
             for i in members:
                 field[i] = mean
+    # (the seat's rows: the shares of the point under them on the next row. The cloth flares over the hips, so its
+    # edges up there are no column's by their slope, and a point of the side seam took a share of its own)
+    under = {}
+    for e in me.edges:
+        i, j = sorted(e.vertices, key=lambda k: co[k].z if k in co else 0.0)
+        if i in co and j in co and co[j].z - co[i].z > 5e-3:
+            under.setdefault(j, []).append(i)
+    for i in sorted((i for i in vs if any(abs(co[i].z - (z_j - d)) < 2e-3 for d in T['seat'][:2])), key=lambda i: co[i].z):
+        if i in under:
+            j = min(under[i], key=lambda j: math.hypot(co[j].x - co[i].x, co[j].y - co[i].y) / (co[i].z - co[j].z))
+            fronts[i], owns[i] = fronts[j], owns[j]
     for i, c in co.items():
         ws = {g.group: g.weight for g in me.vertices[i].groups if g.weight > 0 and g.group not in skirt_gs}
         tot = ws.get(gl.index, 0.0) + ws.get(gr.index, 0.0)
@@ -2328,13 +2401,16 @@ def skirt_tube(arm, ob):
             elif hang > 1e-6:
                 ob.vertex_groups[gi].add([i], w * (1 - hang / (1 - tot)), 'REPLACE')
         own, mine = owns[i], 1 if c.x > 0 else -1
+        seat = c.z > z_j - T['seat'][2]                     # (the seat: its back on the bones P and Q)
         for (fb, side), g in gs.items():
             if fb == 'S':                                   # (the front of the cloth round its own thigh)
                 w = (tot * f + hang) * own if side == mine else 0.0
-            elif fb == 'O':                                 # (and its back: a bone where the thigh's is)
-                w = tot * (1 - f) * own if side == mine else 0.0
+            elif fb in 'OQ':                                # (and its back: a bone where the thigh's is)
+                w = tot * (1 - f) * own if side == mine and seat == (fb == 'Q') else 0.0
+            elif fb == 'F':
+                w = (tot * f + hang) * (1 - own) * (left if side > 0 else 1 - left)
             else:
-                w = (tot * f + hang if fb == 'F' else tot * (1 - f)) * (1 - own) * (left if side > 0 else 1 - left)
+                w = tot * (1 - f) * (1 - own) * (left if side > 0 else 1 - left) if seat == (fb == 'P') else 0.0
             if w > 1e-5:
                 g.add([i], w, 'REPLACE')
     me.update()

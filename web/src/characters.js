@@ -1074,17 +1074,23 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
 //    thigh itself): shared between a front and a back that far apart, the cloth cut across the thigh's round and
 //    the thigh came through it. As their thigh alone in a walk, the whole turn between the front and the side fell
 //    into one column of the cloth, which showed as a flap
+//  - Skirt.PL / PR and QL / QR, the rows round the back of the seat (down to 11 cm under the hip joints): moved as
+//    the row below them is by the B and O bones, but by a turn forward only as far as SKIRT_SEAT (P, Q). Sitting,
+//    the thighs turn 88 degrees forward and the back goes under them; these rows stay round the seat (turned all
+//    the way with the thighs, the skirt came to a point behind, seen from the side)
 // What a thigh turns besides forward (to a side, about itself) all of them take from it, about the hip joint.
 // SKIRT_EASE: radians more, forward and back, where the two thighs are level, so neither bone turns at a corner as
 // the legs pass. Whatever moves the thighs (a clip, a pose of the ball game, sitting down) moves the skirt.
 const SKIRT_EASE = 0.03;
+const SKIRT_SEAT = [0.5, 0.9];       // (the back of the seat, its sides: alike, the side folded on itself at the hip)
 const SKIRT_OWN = [0.8, 1.2];        // (a walk parts the thighs 0.8 at most, a brisk one 0.96, a run 1.6)
 const _sd = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion();
 function skirtTube(root, meshes) {
   const bone = (n) => root.getObjectByName(n);
   if (!bone('SkirtFL')) return;
   const legs = ['L', 'R'].map((S) => ({ up: bone('UpperLeg' + S), knee: bone('LowerLeg' + S).position.clone(), F: bone('SkirtF' + S), B: bone('SkirtB' + S),
-    tip: bone('SkirtF' + S + 'tip'), S: bone('SkirtS' + S), tipS: bone('SkirtS' + S + 'tip'), O: bone('SkirtO' + S) }));
+    tip: bone('SkirtF' + S + 'tip'), S: bone('SkirtS' + S), tipS: bone('SkirtS' + S + 'tip'), O: bone('SkirtO' + S),
+    P: bone('SkirtP' + S), Q: bone('SkirtQ' + S) }));
   // in the frame of the bone the thighs hang from: the line through the joints (toward the left), down the thighs
   // as they stand, and forward
   const axis = legs[0].up.position.clone().sub(legs[1].up.position).normalize();
@@ -1108,6 +1114,36 @@ function skirtTube(root, meshes) {
     l.reach = Math.hypot(wf, wd); l.hang = Math.atan2(wf, wd);
     [l.hf, l.hd] = side(_sd.copy(l.up.position).sub(l.F.position));       // (the joint from the hinge)
   }
+  // a bone of the seat's rows (it lies under the hip joint at the row below them): each point of its is moved as
+  // the point straight under it in that row is by the turn `q` about the hip joint, so with the rows' shares (none
+  // at the hips' row, all at the row below) the rows lie on the straight span between the two. `q`: a B or O
+  // bone's turn from where it lies, less what it turns forward past `most`
+  for (const l of legs) for (const k of ['P', 'Q']) if (l[k]) { l[k].matrixAutoUpdate = false; l[k].updateMatrix(); l[k + '0'] = l[k].matrix.clone(); }
+  const _sm = new THREE.Matrix4(), _st = new THREE.Matrix4(), _sv = new THREE.Vector3(), _sw = new THREE.Vector3();
+  const seat = (l, b, m0, like, past) => {
+    _sq.setFromAxisAngle(axis, Math.max(0, past)).multiply(like.quaternion).multiply(l.un);
+    const e = _sm.makeRotationFromQuaternion(_sq).elements, t = _st.elements;
+    // T(p) = p + (R - 1) [ (1 - d d') (p - c) + (c - j) ],  d: down, c: the bone's place, j: the hip joint
+    for (let i = 0; i < 3; i++) {
+      _sv.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
+      _sw.copy(_sv).addScaledVector(down, -_sv.dot(down));
+      const x = _sw.x, y = _sw.y, z = _sw.z;
+      t[i * 4] = _sv.x + (e[0] - 1) * x + e[4] * y + e[8] * z;
+      t[i * 4 + 1] = _sv.y + e[1] * x + (e[5] - 1) * y + e[9] * z;
+      t[i * 4 + 2] = _sv.z + e[2] * x + e[6] * y + (e[10] - 1) * z;
+      t[i * 4 + 3] = 0;
+    }
+    _sv.setFromMatrixPosition(m0);
+    _sw.copy(_sv).sub(l.up.position);
+    _sw.sub(_sv.addScaledVector(down, -_sv.dot(down)));
+    const x = _sw.x, y = _sw.y, z = _sw.z;
+    t[12] = (e[0] - 1) * x + e[4] * y + e[8] * z;
+    t[13] = e[1] * x + (e[5] - 1) * y + e[9] * z;
+    t[14] = e[2] * x + e[6] * y + (e[10] - 1) * z;
+    t[15] = 1;
+    b.matrix.multiplyMatrices(_st, m0);
+    b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
+  };
   const set = (b, up, more) => {
     b.quaternion.copy(up.quaternion).premultiply(_sq.setFromAxisAngle(axis, -more));
     b.updateMatrix();
@@ -1150,6 +1186,9 @@ function skirtTube(root, meshes) {
         if (l.S) front(l, l.S, l.tipS, at + (l.O ? tube : 0) * (mid + half - at), at);
         if (l.O) set(l.O, l.up, tube * (mid - half - at));
         set(l.B, l.up, mid - half - at);
+        // (the seat's rows: as the back, but no further forward than SKIRT_SEAT)
+        if (l.P) seat(l, l.P, l.P0, l.B, mid - half - SKIRT_SEAT[0]);
+        if (l.Q) seat(l, l.Q, l.Q0, l.O, at + tube * (mid - half - at) - SKIRT_SEAT[1]);
       });
       update.call(this);
     };
