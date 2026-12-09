@@ -43,6 +43,7 @@ const SILL = 0.95;                   // the curtains' foot over the floor (the p
 const COL = 0.7, C2 = COL / 2;       // a column's side
 const DESK_L = 2.7, SEAT = 0.9, DESK_D = 0.6;    // a desk: three seats a side, 0.6 m deep each side of the partition
 const TOP = 0.74;                    // the desk's top
+const ELBOW = 0.045;                  // a forearm's half-thickness at the elbow (over a desk the elbow's joint no lower)
 const CHAIR_OFF = 0.36;              // a chair's middle out from the desk's edge when sat on (pushed in when not)
 const RISE = 0.165;                  // a stair's riser
 
@@ -2276,8 +2277,23 @@ export class Library {
     const edge = this.h0 + TOP, du = (u, d) => { const [x, y] = this.cxy(q.u - u * q.s, q.v - q.s * (CHAIR_OFF + d)); return new THREE.Vector3(x, edge, -y); };
     const side = (k) => _s.copy(left).multiplyScalar(k);
     const down = _d.set(0, -1, 0);
-    const hands = P.hands(du, a, fwd, left);
-    p.arms.apply(hands, [side(1).add(down).normalize().clone(), side(-1).add(down).normalize().clone()], 1);
+    // the hands on the top (their wrists an arm's half-thickness over it), the elbows out to the sides more than down;
+    // then an elbow still within ELBOW of the top while over the desk is lifted (the hands with it), so that no
+    // forearm sinks into the top
+    const hands = P.hands(du, a, fwd, left).map((h) => (h.y < edge + 0.1 ? h.add(_u.set(0, 0.028, 0)) : h));
+    const poles = [side(1).addScaledVector(down, 0.35).normalize().clone(), side(-1).addScaledVector(down, 0.35).normalize().clone()];
+    p.arms.apply(hands, poles, 1);
+    for (let k = 0; k < 2; k++) {
+      const low = ['L', 'R'].map((sd) => {
+        const e = a.root.getObjectByName('LowerArm' + sd)?.getWorldPosition(_v);
+        if (!e) return 0;
+        const [, ev] = this.uv(e.x, -e.z), into = (q.v - ev) * q.s - CHAIR_OFF;      // (how far in over the desk's edge)
+        return into > -0.02 ? Math.max(0, edge + ELBOW - e.y) : 0;
+      });
+      if (!low[0] && !low[1]) break;
+      low.forEach((d, i) => { if (d && hands[i].y < edge + 0.1) hands[i].y += d; });
+      p.arms.apply(hands, poles, 1);
+    }
     if (p.look) this.turnHead(p);
   }
   // the head turned to the walker (who ran past): w of the way, as far as the neck goes
