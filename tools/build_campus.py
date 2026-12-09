@@ -10454,6 +10454,15 @@ _ypaint([YJ_GARDEN.difference(_kept)], _yg)
 _ypaint([YJ_EAST_LAWN], _yg)                   # (용재관 북동쪽: the 2015 forecourt's paving out; YJ_LOT, YJ_BRANCH below)
 _ypaint([BK_ISLAND], _yg)                   # (백양관 북쪽 주차장 앞 섬: lawn over the strip's place)
 _ypaint([ANNEX_ISLAND], _yg)                 # (학생회관 별관 앞 섬: lawn, the later walks across it cleared)
+# (대강당 진입로 동쪽 관목 띠: lawn under its clipped shrubs, kerbed, from its lower end in the yard up to the head.  Nothing
+# painted it: the old paving and lawn under it showed through, the walk's colour up the slope and a notched patch of
+# lawn at its foot, 2026-12-09 note 「여기 아직 아스팔트 구역이 깔끔하게 정리되지 않은거 같어」; reference/고증/4.5.3)
+_ypaint([AUD_RAMP_BAND.difference(AUD_BANK_POLY)], _yg)
+# (상대별관 앞: the verge in front of the south planters on through the gap of OSM's walk to the hall's side, u -4.0 ..
+# -8.0 of the annex's frame, as the 2020s photo has lawn before both planters: the verge was broken there, a lawn square
+# kerbed on four sides left before the planter; 2026-12-09 note 「여기도 경계석과 블럭이 자연스럽지 않아」, 3.6.6)
+_ypaint([Polygon([tuple(_af_o + _af_t * u_ + _af_f * v_) for u_, v_ in ((-8.0, 3.6), (-4.0, 3.6), (-4.0, 5.2), (-8.0, 5.2))])],
+        _yg)
 _ypaint([ISLE_LAWN, ISLE_OLD, ISLE_PAVE], _yg)   # (대강당 윗단 북쪽 끝 너머: the 1997 island lawn, OSM's living street up, the walk's place
 #  cleared for its paving: _gp below; audnorth97)
 _ypaint([p_.buffer(5.5) for p_ in FIELD_GONE_SITES], _yg)    # (대운동장 북쪽 끝: the two later halls' aprons out)
@@ -11537,7 +11546,11 @@ _gw = Image.new('L', (SW, SH), 0)                # (백양관 앞 계단 길: pa
 _YN[id(_gw)] = '_gw'
 _ypaint([BK_COURT], _gw)
 _ypaint([DW_WALL_WALK], _gw)               # (대우관 서쪽 벽 발치: the old line's asphalt along the wall)
-_ypaint([AUD_RAMP_WALK.difference(bline.buffer(ROAD_HALF)).difference(AUD_BANK_POLY)], _gp)   # (its walk: paving)
+# (its walk: paving, from the bollards' row up.  It ran on 5 m below them (AUD_RAMP mouth) into the yard's asphalt and
+# ended there in a rounded tongue; in the 2008 · 2010 roadview (2480552, 1016786021) the walk starts at the row, its
+# fourth bollard on it, and the yard's asphalt runs up to the row: 2026-12-09 note, reference/고증/4.5.3)
+AUD_RAMP_WALK_PAVED = ramp_strip(AUD_RAMP['w'] / 2, AUD_RAMP['w'] / 2 + AUD_RAMP['walk'], -0.3, AUD_RAMP['run'])
+_ypaint([AUD_RAMP_WALK_PAVED.difference(bline.buffer(ROAD_HALF)).difference(AUD_BANK_POLY)], _gp)
 _ypaint(jonghap97.PAVED, _gp)                  # (종합관 북쪽 마당: the paved yard and the terrace of the 1997 scans)
 # 빌링슬리관 잔디 남동 귀퉁이 (bill97 YARD_PAINT; reference/고증/3.12 「남동 귀퉁이와 연희관 서쪽 옆길의 계단」): the drive's
 # asphalt west to the shelf's wall, the paving before the flight and the path at its head, no asphalt north of the bent kerb

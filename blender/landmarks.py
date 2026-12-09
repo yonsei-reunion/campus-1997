@@ -1899,7 +1899,7 @@ def step_walk(mb, width, t_end, gfn, rise=0.15, tread_min=0.32, mat='stone_step'
 
 def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8, tread=0.36, flare=0.35,
                  cheek=0.0, cheek_mat=None, newel=False, rail=False, ground=-1.2, zbot=-0.15, gfn=None, maxrise=0.18,
-                 rail_mat='metal_dark', risers=None):
+                 rail_mat='metal_dark', risers=None, recess=1.2):
     """A straight entrance flight in a builder's local frame, going down towards -y from the wall at y_face.
     zl: top of the landing in front of the door; n risers (rise = (zl - ground_level) / n, ground_level ~ -0.15);
     each tread is a solid block down to `ground`, the lowest ones a little wider (flare) like the real granite steps.
@@ -1916,7 +1916,7 @@ def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8
         zbot = min(zbot, zl - 0.2)
         ground = min(ground, zbot - 1.0)
     rise = (zl - zbot) / n
-    mb.box((x, y_face - landing / 2 + 0.6, (zl + ground) / 2), (width, landing + 1.2, zl - ground), mat,
+    mb.box((x, y_face - landing / 2 + recess / 2, (zl + ground) / 2), (width, landing + recess, zl - ground), mat,
            mats={'top': mat})                                               # landing, running into the recess
     for k in range(1, n + 1):
         top = zl - k * rise
@@ -1928,7 +1928,7 @@ def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8
     hw = width / 2
     W_ = lambda lx, ly, lz: tuple(mb.xf @ Vector((lx, ly, lz)))
     # (the landing runs 1.2 m on into a recessed doorway, e.g. 대우관 별관's: walked on all the way to the door)
-    WALK_FACES.append([W_(x - hw, y_face + 1.15, zl), W_(x + hw, y_face + 1.15, zl), W_(x + hw, y_face - landing, zl), W_(x - hw, y_face - landing, zl)])
+    WALK_FACES.append([W_(x - hw, y_face + recess - 0.05, zl), W_(x + hw, y_face + recess - 0.05, zl), W_(x + hw, y_face - landing, zl), W_(x - hw, y_face - landing, zl)])
     hf_ = hw + flare
     WALK_FACES.append([W_(x - hw, y_face - landing, zl), W_(x + hw, y_face - landing, zl), W_(x + hf_, y_foot, zbot), W_(x - hf_, y_foot, zbot)])
     if cheek:
@@ -2454,13 +2454,20 @@ def flat_portal(mb, W, plinth, fh, wall, bw=7.4, gfn=None, pier=None):
     W2 = lambda lx, ly, lz: tuple(mb.xf @ Vector((lx, ly, lz)))
     WALK_FACES.append([W2(-hw2, yt + 0.3, zt), W2(hw2, yt + 0.3, zt), W2(hw2, yt, zt), W2(-hw2, yt, zt)])
     WALK_FACES.append([W2(-hw2, yt, zt), W2(hw2, yt, zt), W2(hw2, yb2, zb2), W2(-hw2, yb2, zb2)])
-    for sg in (-1, 1):                          # handrails either side (the 2020s photo)
-        xr = sg * (hw2 + 0.05)
-        ya_, yb_ = yt - 0.15, yb2 + 0.2
-        ha, hb = zt + 0.95, zb2 + 0.95
-        mb.quad((xr - 0.025, yb_, hb), (xr + 0.025, yb_, hb), (xr + 0.025, ya_, ha), (xr - 0.025, ya_, ha), 'metal_dark')
-        for yy, zz in ((ya_, ha), (yb_, hb)):
-            mb.box((xr, yy, zz - 0.45), (0.06, 0.06, 0.9), 'metal_dark')
+    # handrails either side (the 2020s photo): pale steel tubes standing on the ends of the treads, a post on the head's
+    # granite edge, one halfway down and one on the last tread, the rail 0.9 m over the nosings' line.  (Before: a flat
+    # dark strip 5 cm wide on two posts just outside the treads, on the lawn's bank, seen end on as a black wire)
+    def nose_z(y):                              # the nosings' line, run on over the head
+        return zt - r2 - (yt - y) / tr2 * r2
+    for sg in (-1, 1):
+        xr = sg * (hw2 - 0.15)
+        ya_, yb_ = yt + 0.15, yt - (n2 - 1) * tr2 - tr2 / 2
+        ym_ = yt - (n2 // 2) * tr2 + tr2 / 2
+        rod(mb, (xr, ya_, nose_z(ya_) + 0.9), (xr, yb_, nose_z(yb_) + 0.9), 0.024, 'metal', seg=8, caps=True)
+        for yy in (ya_, ym_, yb_):
+            k_ = 0 if yy > yt else math.ceil((yt - yy) / tr2 - 1e-6)
+            zf_ = zt - k_ * r2                  # (the tread it stands on)
+            rod(mb, (xr, yy, zf_ - 0.05), (xr, yy, nose_z(yy) + 0.9), 0.02, 'metal', seg=8)
     note_entrance(mb, hw2 + 0.6, yt + 0.3, yb2 - 1.0)
     return yb2
 
@@ -5589,7 +5596,7 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
         zt, zf = zt + lift, zf + lift
     gnd = zf - 1.6
     stair_flight(mb, 0.0, 0.0, w, zt, n=n, mat=mat, landing=lnd, tread=tr, flare=0.0, ground=gnd, zbot=zf,
-                 cheek=0.0)
+                 cheek=0.0, recess=f.get('head', 0.1) if f.get('way_in') else 1.2)
     y_foot = -lnd - n * tr
     ct = f.get('cheek', 0.0)
     hw = w / 2
@@ -5647,6 +5654,21 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
             # sideways off the flight sank through the visible top to the terrain 1.1 - 1.5 m under it
             for (ya, za), (yb, zb) in zip(prof, prof[1:]):
                 WALK_FACES.append([W_(x0, yb, zb), W_(x1, yb, zb), W_(x1, ya, za), W_(x0, ya, za)])
+    elif ct and f.get('way_in'):
+        # f['way_in']: a way in from a drive at the drive's edge (연희관 정원's west and east, from the drives along
+        # 교육관 and 성암관; Kakao roadview 2008-08 2381720 · 2381722): two short, low rubble cheeks from the kerb into
+        # the garden either side of a concrete landing, a flat pale coping on each and a flat block at both ends of
+        # it a hand higher, the step down to the garden's walk at their inner ends.  (It had the 1.2 m head and the
+        # hipped posts of a bank flight, which stood the cheeks out on the drive's asphalt like a gate.)
+        hc = 0.45
+        head = f.get('head', 0.1)
+        y_in = min(y_foot - 0.3, -1.6)                     # (the cheeks run a little past the step, 1.7 m at least)
+        for sg in (-1, 1):
+            x0, x1 = sorted((sg * hw, sg * (hw + ct)))
+            sloped_wall(mb, x0, x1, [(head, zt + hc), (y_in, zt + hc)], gnd, wall, ct=0.1)
+            for yb in (head - 0.2, y_in + 0.2):
+                xc = sg * (hw + ct / 2)
+                mb.box((xc, yb, zt + hc + 0.07), (ct + 0.1, 0.4, 0.14), 'stone_trim', skip=('bottom',))
     elif ct:
         hc = 0.55 if not f.get('rails') else 0.18          # (a kerb under handrails, a low wall otherwise)
         head = f.get('head', 1.2)
@@ -5685,7 +5707,9 @@ def yeonhui_garden(yh):
     round planter in the middle, its clipped yew planted in it (shrubs), the forecourt's slabs, the rubble retaining
     wall along 한경길 (yeonhui_wall) and the lamp at the south flight's head."""
     ends = [tuple(r[k][:2]) for r in yh.get('wall', []) for k in (0, -1)]
-    out = [garden_flight(f, wall_ends=ends) for f in yh.get('flights', [])]
+    # (the ways in from the two side drives: their head is the drive's edge, the drive the ground before it)
+    out = [garden_flight(dict(f, way_in=True), mat='concrete', apron=False) if f['name'] in ('west', 'east')
+           else garden_flight(f, wall_ends=ends) for f in yh.get('flights', [])]
     pl = yh.get('planter')
     if pl:
         mb = MeshBuilder('lm_yeonhui_planter')
