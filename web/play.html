@@ -76,6 +76,7 @@
       <div class="intro-tabs" role="tablist" aria-label="할 일">
         <button type="button" role="tab" id="tab-walk" aria-controls="panel-walk" aria-selected="true">캠퍼스 산책</button>
         <button type="button" role="tab" id="tab-games" aria-controls="minigame" aria-selected="false">미니 게임 <small>7</small></button>
+        <button type="button" role="tab" id="tab-indoor" aria-controls="panel-indoor" aria-selected="false">실내</button>
         <button type="button" role="tab" id="tab-howto" aria-controls="panel-howto" aria-selected="false">조작법</button>
       </div>
       <div id="panel-walk" class="intro-panel" role="tabpanel" aria-labelledby="tab-walk">
@@ -101,6 +102,14 @@
           <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
         </div>
         <p class="mg-url"><span>게임 주소</span> <select id="game-url-pick" aria-label="주소를 볼 미니 게임"></select> <code id="shoot-url"></code><button type="button" id="shoot-copy" class="newsbtn">주소 복사</button></p>
+      </div>
+      <!-- straight inside (main.js goIndoor, as the menu's 실내 tab): 신촌역, or the library's ground floor or any floor -->
+      <div id="panel-indoor" class="intro-panel" role="tabpanel" aria-labelledby="tab-indoor" hidden>
+        <div class="in-grid">
+          <button id="in-subway-start" type="button" disabled title="주소: ?indoor=subway"><b>2호선 신촌역</b><small>신촌 로터리 1번 출구 계단을 내려가 대합실 · 개찰구 · 승강장으로</small></button>
+          <button id="in-library-start" type="button" disabled title="주소: ?indoor=library"><b>중앙도서관</b><small>정문 안 1층 로비로. 계단 · 승강기로 1 ~ 6층을 오가요</small></button>
+        </div>
+        <div class="floor-row" id="in-lib-floors-start"><span>도서관 층으로 바로</span><button type="button" data-lib-start="1" disabled>1층</button><button type="button" data-lib-start="2" disabled>2층</button><button type="button" data-lib-start="3" disabled>3층</button><button type="button" data-lib-start="4" disabled>4층</button><button type="button" data-lib-start="5" disabled>5층</button><button type="button" data-lib-start="6" disabled>6층</button></div>
       </div>
       <div id="panel-howto" class="intro-panel" role="tabpanel" aria-labelledby="tab-howto" hidden>
         <dl class="keys pc-only">

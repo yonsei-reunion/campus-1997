@@ -90,7 +90,7 @@ h1::before { content: ''; display: inline-block; width: .56em; height: .56em; ma
 .place-row .pick-label { flex: none; margin: 0; }
 #place-pick { display: block; flex: 1; min-width: 0; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink);
   padding: 8px 12px; font: 700 15px var(--font); cursor: pointer; }
-/* what to do (캠퍼스 산책 · 미니 게임 · 조작법): folder tabs over one panel at a time (main.js showTab) */
+/* what to do (캠퍼스 산책 · 미니 게임 · 실내 · 조작법): folder tabs over one panel at a time (main.js showTab) */
 .intro-tabs { display: flex; gap: 4px; margin: 2px 0 0; padding: 0 2px; border-bottom: 2px solid var(--ink); }
 .intro-tabs button { flex: 1; padding: 9px 6px 7px; border: 2px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0;
   background: #efe9d8; color: #6a7380; font: 400 17px var(--title); white-space: nowrap; }
@@ -577,5 +577,20 @@ body.birds #stick { display: none; }
 #in-lib-floors span { font-size: 13px; color: var(--ink); opacity: .75; margin-right: 2px; }
 #pause #in-lib-floors button { display: inline-block; text-align: center; font-family: var(--font); border: 1px solid var(--ink); border-radius: 999px; padding: 4px 12px; background: transparent; color: var(--ink); font-size: 14px; cursor: pointer; }
 #pause #in-lib-floors button.on { background: var(--ink); color: var(--paper); }
+/* the title card's 실내 tab (main.js goIndoor): the two places as cards, the library's floors under them */
+.in-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.in-grid button { display: grid; gap: 3px; align-content: start; text-align: left; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px;
+  color: var(--ink); cursor: pointer; word-break: keep-all; }
+.in-grid button b { font: 400 17px var(--title); }
+.in-grid button small { font: 500 12px/1.35 var(--font); color: #34404f; }
+#in-subway-start { background: #d6e6ff; }
+#in-library-start { background: #ffe2a8; }
+#in-lib-floors-start { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+#in-lib-floors-start span { font-size: 13px; color: var(--ink); opacity: .75; margin-right: 2px; }
+#in-lib-floors-start button { font: 600 14px var(--font); border: 1.5px solid var(--ink); border-radius: 999px; padding: 4px 12px; background: #fff; color: var(--ink); cursor: pointer; }
+.in-grid button[hidden], #in-lib-floors-start[hidden] { display: none; }
+.in-grid button:disabled, #in-lib-floors-start button:disabled { opacity: .45; cursor: progress; }
+@media (hover: hover) { .in-grid button:hover:not(:disabled), #in-lib-floors-start button:hover:not(:disabled) { background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)); } }
+@media (max-width: 420px) { .in-grid button small { display: none; } }
 #fade { position: fixed; inset: 0; z-index: 30; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; }
 #fade.wait::after { content: attr(data-wait); position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); color: #ccc; font-size: 15px; }

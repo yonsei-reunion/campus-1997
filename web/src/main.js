@@ -54,7 +54,7 @@ const GAME_PARAM = new URLSearchParams(location.search).get('game');
 // 자료 출처 · 고마운 분들 · 새 소식 · 캠퍼스 사람들: the first page alone (its tabs), the title card's 「홈」 and the menu's link
 // go there; ./play.html?credits (the address the game's own card had) opens that tab
 if (new URLSearchParams(location.search).has('credits')) location.replace('./#credits');
-// the title card's tabs (캠퍼스 산책 · 미니 게임 · 조작법): one panel at a time, arrow keys between the tabs
+// the title card's tabs (캠퍼스 산책 · 미니 게임 · 실내 · 조작법): one panel at a time, arrow keys between the tabs
 const introTabs = [...document.querySelectorAll('.intro-tabs [role=tab]')];
 const showTab = (tab, focus = false) => {
   for (const t of introTabs) {
@@ -1574,6 +1574,17 @@ async function main() {
   $('#in-subway').addEventListener('click', (e) => goIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], e));
   $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
   document.querySelectorAll('[data-lib-floor]').forEach((b) => b.addEventListener('click', (e) => goIndoor(LIB_DOOR, e, +b.dataset.libFloor)));
+  // the title card's 실내 tab: the walk begins (at the gate, as 캠퍼스 산책하기 without a place) and goes straight in
+  const startIndoor = (m, floor = null) => {
+    if (started || !m) return;
+    sound.start(); startWalk();
+    goIndoor(m, null, floor);
+  };
+  $('#in-subway-start').addEventListener('click', () => startIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0]));
+  $('#in-library-start').addEventListener('click', () => startIndoor(LIB_DOOR));
+  document.querySelectorAll('[data-lib-start]').forEach((b) => b.addEventListener('click', () => startIndoor(LIB_DOOR, +b.dataset.libStart)));
+  if (!ENTS.length) $('#in-subway-start').hidden = true;
+  if (!LIB_DOOR) $('#in-library-start').hidden = $('#in-lib-floors-start').hidden = true;
   $('#in-out').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); paused = false; $('#pause').hidden = true; leaveIndoor(); });
   const openNearby = () => {
     if (indoorBusy) return;
@@ -2452,6 +2463,7 @@ async function main() {
   $('#cheer-start').disabled = false;
   $('#class-start').disabled = false;
   $('#bday-start').disabled = false;
+  document.querySelectorAll('#panel-indoor button').forEach((b) => { b.disabled = false; });
   // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game
   if (quick) {
     const go = $('#quick-go');
