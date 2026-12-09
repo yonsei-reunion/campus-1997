@@ -21,8 +21,14 @@ const DIST = [6, 1400], PITCH = [0.04, 1.5];
 // the guided flight's way: 정문 up 백양로, round the halls in the middle, up to 상대신관, then east (the landmark ids of
 // campus.json; 학생회관 앞 게시판, the game's own board, left out)
 const GUIDE = ['gate', 'baekyangro', 'engineering', 'hwalcheon', 'museum', 'centennial', 'eagle', 'mad_tree', 'yongjae_statue',
-  'library', 'union', 'chapel', 'music_stair', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood', 'yeonhui', 'daewoo',
+  'library', 'union', 'chapel', 'music_stair', 'auditorium', 'yongjae', 'oesol', 'amphitheater', 'underwood', 'underwood_statue', 'yeonhui', 'daewoo',
   'kli', 'alumni'];
+// stops that are no memory place of their own (no pin, no card): what the guided flight's card says of them
+// (언더우드 동상: campus.json statues.underwood_statue; reference/고증/4.2, 연세춘추 2022-05-08)
+const GUIDE_EXTRA = [
+  { id: 'underwood_statue', name: '언더우드 동상', pos: [49.8, 198.2], r: 6,
+    text: '1955년 4월 22일 언더우드관 앞 정원에 세운 세 번째 언더우드 동상. 1928년의 첫 동상은 1942년 일제가 떼어 갔고, 1948년에 다시 세운 둘째는 한국전쟁 때 부서졌다. 기단은 첫 동상 때부터 그 자리 그대로다.' },
+];
 // a place's view where its radius alone frames it badly: dist (m), pitch (rad), lift (m: aim above the ground), yaw
 // (the side it is seen from: the hall's front, not the way flown, where that way would hang the camera over another
 // roof), at (the point circled, where the place's pin stands off the thing: by an entrance, in front of a statue);
@@ -42,6 +48,8 @@ const GUIDE_VIEW = {
   alumni: { dist: 70, pitch: 0.5 },
   // statues (campus.json statues): from in front, near the ground
   yongjae_statue: { at: [-38.26, -27.34], dist: 13, pitch: 0.3, yaw: 0.26, lift: 3 },
+  // 언더우드 동상 (looks south, 194°): as in the trailer ('statue'), about 9 m out and 5 m up, a quarter round
+  underwood_statue: { dist: 10.3, pitch: 0.5, yaw: 0.24, lift: 2, spin: 0.15, dwell: 11 },
   oesol: { at: [104, 170], dist: 6.5, pitch: 0.22, yaw: 1.309, lift: -1.1, spin: 0.04 },
   // 음대 계단: from its head, down the flight (campus.json music_stair); under the crowns, so hardly turned
   music_stair: { at: [96, -7], dist: 22, pitch: 0.6, yaw: -1.36, spin: 0.03 },
@@ -56,7 +64,7 @@ export class BirdsEye {
   // something else is open over the view (the memory card): the guided flight waits
   constructor({ camera, dom, landmarks, markers = [], heightAt, groundAt = heightAt, surfaceAt, pickGround, bounds = BOUNDS, onWalkHere, onMemory, onAction, onGuideTo, held }) {
     Object.assign(this, { camera, dom, heightAt, groundAt, surfaceAt, pickGround, bounds, onWalkHere, onMemory, onAction, onGuideTo, isHeld: held });
-    this.stops = GUIDE.map((id) => landmarks.find((l) => l.id === id)).filter(Boolean);
+    this.stops = GUIDE.map((id) => landmarks.find((l) => l.id === id) || GUIDE_EXTRA.find((l) => l.id === id)).filter(Boolean);
     this.guide = null;              // the guided flight under way: { i, phase: 'fly' | 'stay', t, T, from, to, arc, ready, hold }
     this.card = document.getElementById('guidecard');
     this.active = false;
