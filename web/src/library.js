@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
+import { PAGES } from './papers97.js';
 import { versioned } from './util.js';
 
 const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks.py library)
@@ -113,7 +114,11 @@ export const FLOORS = {
 // 제1308 ~ 1332호; reference/연세춘추/1997-*), the newest issue first. A weekly of Mondays: 4.14, 5.19, 9.22 and 10.13 are
 // the last before each day (no issue 10.20 · 10.27). 9.29's pages (after the 연고전 of 9.26 - 27) are October's. The
 // cartoon is a cutting from the 2025 재상봉 기념문집 (29쪽). What else lay on the stands (the dailies) is not known.
-// page: a whole page (the stand shows its top, folded); lib: the article's id in the library (its 원문 viewer)
+// page: a whole page (the stand shows its top, folded); lib: the article's id in the library (its 원문 viewer).
+// A stand a page (2026-12-10: sixteen stands had two to four pages between them, the same page up to eight times): the
+// pages written out here first, then the rest of the season's issue in page order (MORE), then the issue before it
+// from its front page (spring 4.7, summer 5.12: those issues have twelve pages). The rest's titles and what else is
+// on the page are from the library's list of articles (papers97.js, tools/chunchu97_papers.py).
 export const PAPERS = {
   spring: [
     { src: 'papers/1315_01.jpg', page: true, no: 1315, date: '1997. 4. 14', title: '한총련 탈퇴 여부 두고 파문 확산', lib: '000000029685',
@@ -144,7 +149,24 @@ export const PAPERS = {
       text: '연세춘추의 네 칸 만화(이재용). 전산실 자리를 차지하고 채팅하는 학생 이야기예요.' },
   ],
 };
-const PAPER_LOOKS = 4;                   // the stands' papers: four materials, stand k shows the season's (k % 4) % n-th
+const pagesOf = (no, list) => list.map((pg) => `${no}_${String(pg).padStart(2, '0')}`);
+const MORE = {
+  spring: [...pagesOf(1315, [2, 3, 4, 5, 7, 8, 9, 10, 11, 12]), ...pagesOf(1314, [1, 2, 3, 4])],
+  summer: [...pagesOf(1318, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), ...pagesOf(1317, [1, 2, 3])],
+  september: pagesOf(1324, [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
+  autumn: pagesOf(1327, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
+};
+for (const [season, keys] of Object.entries(MORE)) {
+  for (const k of keys) {
+    const p = PAGES[k];
+    if (!p) continue;
+    PAPERS[season].push({ src: `papers/${k}.jpg`, page: true, no: p.no, date: p.date, lib: p.lib, text: p.text,
+      title: p.pg > 1 ? `${p.title} (${p.pg}면)` : p.title });
+  }
+}
+const PAPER_LOOKS = 16;                  // the stands' papers: a material each, stand k shows the season's (k % 16) % n-th
+// what a stand shows of a page: its top, cut to the sheet beforehand (papers/t/, 768 x 454); a cutting is drawn whole
+const standSrc = (p) => (p.page ? p.src.replace('papers/', 'papers/t/') : p.src);
 const paperImgs = new Map();             // the cuttings, loaded once (floors are built anew)
 function paperImg(src) {
   if (!paperImgs.has(src)) {
@@ -197,20 +219,20 @@ export class Library {
     this.setSeason(opts.season);
   }
 
-  // the season's papers onto the stands' four looks (main.js setSeason, also while inside)
+  // the season's papers onto the stands' looks, a page each (main.js setSeason, also while inside)
   setSeason(v) {
     this.season = PAPERS[v] ? v : 'summer';
     const list = PAPERS[this.season], tok = (this._paperTok = (this._paperTok ?? 0) + 1);
     for (let j = 0; j < PAPER_LOOKS; j++) {
       const m = this.M?.['paper' + j];
       if (!m) continue;
-      paperImg(list[j % list.length].src).then((img) => {
+      paperImg(standSrc(list[j % list.length])).then((img) => {
         if (tok !== this._paperTok) return;
         const c = m.map.image, x = c.getContext('2d'), w = c.width, h = c.height;
         x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, w, h);
         const p = list[j % list.length];
-        if (img && p.page) {                             // a whole page: its top half across the sheet (folded)
-          x.drawImage(img, 0, 0, img.width, img.width * h / w, 0, 0, w, h);
+        if (img && p.page) {                             // a whole page: its top across the sheet (folded)
+          x.drawImage(img, 0, 0, w, h);
         } else if (img) {                                // a cutting whole on the sheet (a tall strip stands in the middle)
           const k = Math.min((w - 16) / img.width, (h - 16) / img.height), iw = img.width * k, ih = img.height * k;
           x.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
@@ -966,7 +988,7 @@ export class Library {
   }
 
   // the newspapers: slanted stands in rows along u (a paper on each), readers standing at some. real: the season's
-  // 연세춘추 on them (PAPERS: one of four looks each, readable at the stand), else grey columns
+  // 연세춘추 on them (PAPERS: a page each, readable at the stand), else grey columns
   newsStands(c, r, rows, real = false) {
     const b = this.b, h0 = this.h0;
     const vs = rows === 2 && c[3] - c[2] > 4.4 ? [c[2] + (c[3] - c[2]) * 0.3, c[2] + (c[3] - c[2]) * 0.7] : [(c[2] + c[3]) / 2];
