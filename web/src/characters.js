@@ -1060,19 +1060,26 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
 }
 
 // ---------------------------------------------------------------- a skirt: one tube round both legs
-// A skirt (blender/characters.py skirt_tube) is one tube round both legs. It hangs on four bones of its own, which no
-// clip moves: Skirt.FL and Skirt.BL lie where the left thigh's bone lies, Skirt.FR and Skirt.BR where the right's.
-// Every frame, before the skeleton's matrices are read, each is set as its thigh and turned on about the line
-// through the hip joints: an F bone forward to where the thigh that is further forward is, a B bone back to where
-// the one further back is (SKIRT_EASE: radians more, each its way, where the two thighs are level, so neither turns
-// at a corner as the legs pass). Whatever moves the thighs (a clip, a pose of the ball game, sitting down) moves
-// the skirt.
+// A skirt (blender/characters.py skirt_tube) is one tube round both legs. It hangs on bones of its own, which no
+// clip moves; every frame, before the skeleton's matrices are read, they are set from the two thighs:
+//  - Skirt.BL / BR, the back: where its thigh's bone lies, set as the thigh and turned on about the line through the
+//    hip joints, back to where the thigh further back is
+//  - Skirt.FL / FR, the front: down the front of the cloth from the waistband (its hinge) to the hem (the bone
+//    <name>.tip gives its length). Turned about the hinge and drawn in along its length so its end is where the
+//    thigh further forward carries the hem: the front is drawn straight from the waistband to the knee (about the
+//    hip joint, 13 cm lower, it stood out from the hips as a shelf when a knee came up in a run)
+//  - Skirt.SL / SR, the front of the cloth round the outer side of a thigh: as an F bone, by that thigh alone
+//    (turned back: as the thigh itself); the back of that cloth is on the thigh's own bone
+// What a thigh turns besides forward (to a side, about itself) all three take from it, about the hip joint.
+// SKIRT_EASE: radians more, forward and back, where the two thighs are level, so neither bone turns at a corner as
+// the legs pass. Whatever moves the thighs (a clip, a pose of the ball game, sitting down) moves the skirt.
 const SKIRT_EASE = 0.03;
-const _sd = new THREE.Vector3(), _sq = new THREE.Quaternion();
+const _sd = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion();
 function skirtTube(root, meshes) {
   const bone = (n) => root.getObjectByName(n);
   if (!bone('SkirtFL')) return;
-  const legs = ['L', 'R'].map((S) => ({ up: bone('UpperLeg' + S), knee: bone('LowerLeg' + S).position.clone(), F: bone('SkirtF' + S), B: bone('SkirtB' + S) }));
+  const legs = ['L', 'R'].map((S) => ({ up: bone('UpperLeg' + S), knee: bone('LowerLeg' + S).position.clone(), F: bone('SkirtF' + S), B: bone('SkirtB' + S),
+    tip: bone('SkirtF' + S + 'tip'), S: bone('SkirtS' + S), tipS: bone('SkirtS' + S + 'tip') }));
   // in the frame of the bone the thighs hang from: the line through the joints (toward the left), down the thighs
   // as they stand, and forward
   const axis = legs[0].up.position.clone().sub(legs[1].up.position).normalize();
@@ -1081,11 +1088,48 @@ function skirtTube(root, meshes) {
   down.addScaledVector(axis, -down.dot(axis)).normalize();
   const fore = new THREE.Vector3().crossVectors(down, axis);
   const turn = (l) => { _sd.copy(l.knee).applyQuaternion(l.up.quaternion); return Math.atan2(_sd.dot(fore), _sd.dot(down)); };
-  for (const l of legs) l.rest = turn(l);
+  for (const l of legs) {
+    l.rest = turn(l);
+    if (!l.tip) continue;
+    // the front: from its hinge at the waistband (the bone's place) to the hem (its tip), as it stands; the hem's
+    // place from the hip joint, which is how the thigh carries it
+    l.q0 = l.F.quaternion.clone();
+    l.w = l.F.position.clone();
+    l.un = l.up.quaternion.clone().invert();
+    const hem = l.tip.position.clone().applyQuaternion(l.q0).add(l.F.position);
+    const side = (v) => [v.dot(fore), v.dot(down)];
+    const [jf, jd] = side(_sd.copy(hem).sub(l.up.position)), [wf, wd] = side(_sd.copy(hem).sub(l.F.position));
+    l.arm = Math.hypot(jf, jd); l.at = Math.atan2(jf, jd);
+    l.reach = Math.hypot(wf, wd); l.hang = Math.atan2(wf, wd);
+    [l.hf, l.hd] = side(_sd.copy(l.up.position).sub(l.F.position));       // (the joint from the hinge)
+  }
   const set = (b, up, more) => {
     b.quaternion.copy(up.quaternion).premultiply(_sq.setFromAxisAngle(axis, -more));
     b.updateMatrix();
     b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
+  };
+  // a front bone: turned about its hinge and drawn in along its length so its tip is where a thigh turned `to`
+  // would carry the hem; the thigh's turn to the side and about itself it keeps (`at`: the thigh's turn forward)
+  const front = (l, b, tip, to, at) => {
+    // what the thigh's turn is besides forward (to a side, about itself): about the hip joint, as the thigh's
+    _sr.copy(l.up.quaternion).multiply(l.un).multiply(_sq.setFromAxisAngle(axis, at));
+    let more = to;
+    b.scale.y = 1;
+    if (to >= 0) {
+      const f = l.hf + l.arm * Math.sin(l.at + to), d = l.hd + l.arm * Math.cos(l.at + to);
+      more = Math.atan2(f, d) - l.hang;
+      b.scale.y = Math.hypot(f, d) / l.reach;
+      b.position.copy(l.w);
+    } else {
+      // turned back: as the thigh itself, about the hip joint (drawn straight from the waistband the cloth would
+      // cut through the thigh)
+      b.position.copy(l.w).sub(l.up.position).applyQuaternion(_sq.setFromAxisAngle(axis, -to)).add(l.up.position);
+    }
+    b.position.sub(l.up.position).applyQuaternion(_sr).add(l.up.position);
+    b.quaternion.copy(l.q0).premultiply(_sq.setFromAxisAngle(axis, -more)).premultiply(_sr);
+    b.updateMatrix();
+    b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
+    tip.matrixWorld.multiplyMatrices(b.matrixWorld, tip.matrix);
   };
   for (const m of meshes) {
     const sk = m.skeleton, update = sk.update;
@@ -1094,7 +1138,9 @@ function skirtTube(root, meshes) {
       const mid = (a + b) / 2, half = Math.hypot((a - b) / 2, SKIRT_EASE);
       legs.forEach((l, i) => {
         const at = i ? b : a;
-        set(l.F, l.up, mid + half - at);
+        if (l.tip) front(l, l.F, l.tip, mid + half, at);
+        else set(l.F, l.up, mid + half - at);
+        if (l.S) front(l, l.S, l.tipS, at, at);             // (the cloth round the thigh's outer side: its own turn)
         set(l.B, l.up, mid - half - at);
       });
       update.call(this);

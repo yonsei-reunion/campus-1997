@@ -1875,17 +1875,16 @@ def print_map(ob, rules):
 # so no knee is worn pale on it; `back_turn`: how much further round a leg the back of a half of the skirt goes than
 # round itself.  Lengths in the source's units.
 # `back` is all but nothing: seated, what the hem stands off the back of the thighs hangs under them, before the bench
-# and into it.  And the hem is closed by a dark face just inside it (`inside`: its colour), looking down: from the
-# front of somebody sitting one saw up the skirt to the inside of its back and the bench through it; now a shadow.
-# With the hem shut, the thighs inside the skirt are never seen, and are taken out from `under` over the hem up (what
-# is all but a thigh's: the hips stay).  At a brisk walk the thigh that swings forward came through the cloth before
-# its outer side, where the cloth is shared with the bone that stays back with the other leg (skirt_tube `turn`) and
-# lags the thigh by more than the 1.6 cm of ease: a patch of skin in the denim, seen from before and below (walking
-# down a stair toward the view).
-# The dark face shuts the hem from its edge in to the cut ends of the legs (the ends' own points, SKIRT_HOLD: skirt_tube
-# leaves them to their thighs), so no pose opens a way in past a leg's end.
-SKIRT_HOLD = '_skirt_hold'
-SKIRTS = {'denim': dict(hem=0.075, front=0.016, back=0.026, flare=0.008, top=0.60, back_turn=1.58, inside='#0e1118', under=0.03)}
+# and into it.
+# Inside (2026-12-09).  The hem was closed by a dark face, and the thighs above it taken out: under a hem that a knee
+# lifts in a run there was a black wedge and no leg.  Now the skirt is open below: the thighs are carried on up to
+# the hip joints (`thigh`: rows at that share of the way from the pack's open end to the joint, that wide of the
+# end's outline - narrowing, as the cloth at the hips does not move with the thigh), the skirt's inner side is dark
+# (`inside`: skirt_sit gives it that material) and a dark face lies across the skirt at the hips, looking down, so
+# from below one sees legs going up into a shade (not the inside of the knit, with the ground through it).  What
+# keeps a thigh inside the cloth is how the cloth moves: skirt_tube.
+SKIRTS = {'denim': dict(hem=0.075, front=0.016, back=0.026, flare=0.008, top=0.60, back_turn=1.58, inside='#1d2536',
+                    thigh=((0.45, 0.93), (0.635, 0.78), (1.0, 0.45)))}
 
 
 def cut_skirt(ob, arm, C):
@@ -2005,27 +2004,85 @@ def cut_skirt(ob, arm, C):
         if 'SkirtIn' not in MADE:
             MADE['SkirtIn'] = colour_material('SkirtIn~new', srgb_to_linear(C['inside']))
         me.materials.append(MADE['SkirtIn'])
-        edges = {}
-        for f in bm.faces:
-            if f.material_index == k:
-                for e in f.edges:
-                    edges[e] = edges.get(e, 0) + 1
         bm.verts.index_update()
-        ring = sorted({v for e, n in edges.items() if n == 1 for v in e.verts if world(v).z < zj - 0.1}, key=lambda v: v.index)
-        mid = sum((v.co for v in ring), Vector()) / len(ring)
-        ring.sort(key=lambda v: (round(math.atan2(v.co.y - mid.y, v.co.x - mid.x), 3), v.co.x, v.index))
         up = (inv.to_3x3() @ Vector((0, 0, 1))).normalized()
-        lift = up * 0.012                                # (just inside the hem: the hem's own edge stays the skirt's)
-        new = []
-        for v in ring:
-            n = bm.verts.new(v.co + lift)
+        k_in = len(me.materials) - 1
+        gi = {ob.vertex_groups[n].index for n in ('UpperLeg.L', 'UpperLeg.R') if n in ob.vertex_groups}
+        thighs = lambda v: sum(w for g, w in v[dl].items() if g in gi) > 0.5
+        L = bm.verts.layers
+        plain = [lay for coll in (L.float, L.int, L.float_vector, L.float_color, L.color) for lay in coll.values()]
+
+        def twin(v, at=None):                               # (a point as v, with all it carries)
+            n = bm.verts.new(v.co if at is None else at)
+            for lay in plain:
+                n[lay] = v[lay]
             for g, w in v[dl].items():
                 n[dl][g] = w
-            new.append(n)
-        k_in = len(me.materials) - 1
-
-        def shut(tri):
-            f = bm.faces.new(tri)
+            return n
+        # The thighs: the pack's end open half way up, under its skirt.  Each is carried on up to the hip joint (its
+        # end's outline, drawn toward the joint), so under a hem that a knee lifts there is a leg.
+        ends = {1: [], -1: []}
+        for e in bm.edges:
+            if len(e.link_faces) == 1 and e.link_faces[0].material_index not in (k, k_in) \
+                    and all(thighs(v) and hem < world(v).z < zj for v in e.verts):
+                ends[1 if world(e.verts[0]).x + world(e.verts[1]).x > 0 else -1].append(e)
+        for sd, es in ends.items():
+            if not es:
+                continue
+            es.sort(key=lambda e: sorted(v.index for v in e.verts))
+            ring = sorted({v for e in es for v in e.verts}, key=lambda v: v.index)
+            c0 = sum((world(v) for v in ring), Vector()) / len(ring)
+            j = head('UpperLeg.L' if sd > 0 else 'UpperLeg.R')
+            row, edge_of = {v: v for v in ring}, [(e.verts[0], e.verts[1], e.link_faces[0]) for e in es]
+            for t, wide in C['thigh']:
+                c1, nxt = c0.lerp(j, t), {}
+                for v in ring:
+                    q = world(v)
+                    nxt[v] = twin(v, inv @ Vector((c1.x + (q.x - c0.x) * wide, c1.y + (q.y - c0.y) * wide, c1.z + (q.z - c0.z) * wide)))
+                for a, b, face in edge_of:
+                    lp = {l.vert: l for l in face.loops}
+                    order = (b, a) if lp[a].link_loop_next.vert is b else (a, b)
+                    f = bm.faces.new((row[order[0]], row[order[1]], nxt[order[1]], nxt[order[0]]), face)
+                    f.smooth = True
+                    if uvl is not None:
+                        for l, src in zip(f.loops, (order[0], order[1], order[1], order[0])):
+                            l[uvl].uv = lp[src][uvl].uv
+                row = nxt
+        if os.environ.get('SO_SKIRT_MARK'):
+            # debugging: the thighs inside the skirt, from 3 cm over the hem up, in green: a build to shoot in every
+            # gait and look for green with cloth all round it (a thigh through the skirt)
+            zc = hem + 0.03
+            legs = [f for f in bm.faces if f.material_index not in (k, k_in) and all(thighs(v) for v in f.verts)]
+            geom = list({e for f in legs for e in f.edges}) + list({v for f in legs for v in f.verts}) + legs
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, zc)), plane_no=up)
+            MADE['Mark'] = colour_material('Mark~new', (0.0, 1.0, 0.0, 1.0))
+            me.materials.append(MADE['Mark'])
+            for f in bm.faces:
+                if f.material_index not in (k, k_in) and all(world(v).z > zc - 1e-4 and thighs(v) for v in f.verts):
+                    f.material_index = len(me.materials) - 1
+        # The dark face: across the skirt at the hips, looking down, on points of its own where the cloth's are (and
+        # theirs to move), so over the thighs there is a shadow and not the inside of the knit with the ground
+        # through it.
+        seen, ring = set(), []
+        for v in sorted({v for f in bm.faces if f.material_index == k for v in f.verts}, key=lambda v: v.index):
+            q = world(v)
+            at = (round(q.x, 4), round(q.y, 4), round(q.z, 4))
+            if abs(q.z - zj) < 0.035 and at not in seen:
+                seen.add(at)
+                ring.append(v)
+        mid = sum((world(v) for v in ring), Vector()) / len(ring)
+        ring.sort(key=lambda v: (round(math.atan2(world(v).y - mid.y, world(v).x - mid.x), 3), v.index))
+        new = [twin(v) for v in ring]
+        c = twin(ring[0], inv @ mid)
+        tot = {}
+        for v in ring:
+            for g, w in v[dl].items():
+                tot[g] = tot.get(g, 0.0) + w / len(ring)
+        c[dl].clear()
+        for g, w in tot.items():
+            c[dl][g] = w
+        for a, b in zip(new, new[1:] + new[:1]):
+            f = bm.faces.new((c, a, b))
             f.normal_update()
             if f.normal.dot(up) > 0:                     # (it looks down, out of the skirt)
                 f.normal_flip()
@@ -2034,74 +2091,6 @@ def cut_skirt(ob, arm, C):
             if uvl is not None:                          # (nothing of it on a face's cell of the atlas)
                 for lp in f.loops:
                     lp[uvl].uv = BLANK_UV
-
-        holes = []
-        if C.get('under'):
-            gi = {ob.vertex_groups[n].index for n in ('UpperLeg.L', 'UpperLeg.R') if n in ob.vertex_groups}
-            thighs = lambda v: sum(w for g, w in v[dl].items() if g in gi) > 0.5
-            zc = hem + C['under']
-            # (the legs are a few long faces from the knee up: cut level there first)
-            legs = [f for f in bm.faces if f.material_index not in (k, k_in) and all(thighs(v) for v in f.verts)]
-            geom = list({e for f in legs for e in f.edges}) + list({v for f in legs for v in f.verts}) + legs
-            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=inv @ Vector((0, 0, zc)), plane_no=up)
-            gone = [f for f in bm.faces if f.material_index not in (k, k_in)
-                    and all(world(v).z > zc - 1e-4 and thighs(v) for v in f.verts)]
-            bmesh.ops.delete(bm, geom=gone, context='FACES')
-            # the legs' cut ends: the dark face is drawn in to them (below), each end with points of its own
-            bm.verts.index_update()
-            cut = sorted((e for e in bm.edges if len(e.link_faces) == 1 and e.link_faces[0].material_index not in (k, k_in)
-                          and all(abs(world(v).z - zc) < 1e-4 and thighs(v) for v in e.verts)),
-                         key=lambda e: sorted(v.index for v in e.verts))
-            twin = {}
-            hold = ob.vertex_groups.get(SKIRT_HOLD) or ob.vertex_groups.new(name=SKIRT_HOLD)
-            for v in sorted({v for e in cut for v in e.verts}, key=lambda v: v.index):
-                n = bm.verts.new(v.co)
-                for g, w in v[dl].items():
-                    n[dl][g] = w
-                n[dl][hold.index] = 1.0
-                twin[v] = n
-            holes = [(twin[e.verts[0]], twin[e.verts[1]]) for e in cut]
-        if holes:
-            # The dark face from the hem in to the legs' cut ends, all the way round each: shut whatever the pose.
-            # (As a fan about the hem's middle it lay over the thighs' ends only while the hem lay level with
-            # them: in a run the front goes up with the knee that leads, and under it the open end of the other
-            # thigh showed, with the ground behind it through the leg.)
-            from mathutils.geometry import delaunay_2d_cdt
-            flat = lambda v: (round(world(v).x, 5), round(world(v).y, 5))
-            pts, at, who = [], {}, []
-            for v in new + sorted({v for e in holes for v in e}, key=lambda v: v.index):
-                q = flat(v)
-                if q not in at:
-                    at[q] = len(pts)
-                    pts.append(Vector(q))
-                    who.append(v)
-            rim = [(at[flat(a)], at[flat(b)]) for a, b in zip(new, new[1:] + new[:1]) if at[flat(a)] != at[flat(b)]]
-            ends = [(at[flat(a)], at[flat(b)]) for a, b in holes]
-            out = delaunay_2d_cdt(pts, rim + ends, [], 0, 1e-6)
-            assert len(out[0]) == len(pts), 'the skirt\'s dark face: its edges cross'
-
-            def inside(q, loop):                           # (even-odd, in the plane)
-                n = False
-                for a, b in loop:
-                    (ax, ay), (bx, by) = pts[a], pts[b]
-                    if (ay > q.y) != (by > q.y) and q.x < ax + (q.y - ay) / (by - ay) * (bx - ax):
-                        n = not n
-                return n
-            for tri in out[2]:
-                q = (out[0][tri[0]] + out[0][tri[1]] + out[0][tri[2]]) / 3
-                if inside(q, rim) and not inside(q, ends):
-                    shut([who[out[3][j][0]] for j in tri])
-        else:
-            c = bm.verts.new(mid + lift)
-            tot = {}
-            for v in ring:
-                for g, w in v[dl].items():
-                    tot[g] = tot.get(g, 0.0) + w / len(ring)
-            for g, w in tot.items():
-                c[dl][g] = w
-            for a, b in zip(new, new[1:] + new[:1]):
-                if (a.co - b.co).length >= 1e-6:
-                    shut((c, a, b))
     bm.to_mesh(me)
     bm.free()
     me.update()
@@ -2115,8 +2104,9 @@ def cut_skirt(ob, arm, C):
 # behind went down and out through the skirt (a white patch on the back). So for a person in a skirt:
 #  - the thighs' share eases out from SKIRT_FREE[0] below the hip joints to SKIRT_FREE[1] above, and goes to the other
 #    bones the vertex has (else Body, which the thighs hang from): the waistband and the knit stay on the hips
-#  - the skirt gets an inner side (its faces again, turned round), so a panel the pose still turns over (at the hip
-#    crease, under the lap) shows the cloth and not what is under it
+#  - the skirt gets an inner side (its faces again, turned round, in the dark of cut_skirt `inside`), so a panel
+#    the pose still turns over (at the hip crease, under the lap) and the inside seen under a lifted hem show cloth in
+#    the shade and not what is behind it
 SKIRT_FREE = (0.12, 0.0)          # metres (the game's scale) below, above the hip joints
 
 
@@ -2150,7 +2140,15 @@ def skirt_sit(arm, parts, s):
         bm.from_mesh(me)
         k = names.index('Skirt~new')
         dup = bmesh.ops.duplicate(bm, geom=[f for f in bm.faces if f.material_index == k])
-        bmesh.ops.reverse_faces(bm, faces=[g for g in dup['geom'] if isinstance(g, bmesh.types.BMFace)])
+        inner = [g for g in dup['geom'] if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.reverse_faces(bm, faces=inner)
+        if 'SkirtIn~new' in names:                          # (the inside: in the shade, cut_skirt `inside`)
+            uvl = bm.loops.layers.uv.get(ATLAS_UV)
+            for f in inner:
+                f.material_index = names.index('SkirtIn~new')
+                if uvl is not None:
+                    for lp in f.loops:
+                        lp[uvl].uv = BLANK_UV
         bm.to_mesh(me)
         bm.free()
 
@@ -2164,7 +2162,7 @@ def skirt_sit(arm, parts, s):
 # bone is and as it lies: Skirt.FL and Skirt.BL at the left thigh, Skirt.FR and Skirt.BR at the right.  The game
 # sets them every frame (web/src/characters.js skirtTube; no clip moves them): each as its thigh, and turned on
 # about the line through the hip joints, an F bone forward to where the thigh that is further forward is, a B bone
-# back to where the one further back is.  Under the leg that leads, the front is that thigh's own (nothing comes
+# back to where the one further back is (where an F bone lies now and how it turns: `The front` below).  Under the leg that leads, the front is that thigh's own (nothing comes
 # through it), and its back stays behind with the other leg; and the other way round.
 # Of a point's share of the thighs: its side's F bone's in front, its B bone's behind (`turn`: over that share of
 # the depth, from the front, the one eases into the other: the side seams, the dark face inside the hem); and within
@@ -2175,31 +2173,34 @@ def skirt_sit(arm, parts, s):
 # behind and the front shows a notch down the middle, as two panels. So a point within `mid` of the middle gets the
 # thighs' share its row has outside it (`row`: up to that share of the half width, on its own side of the depth), taken
 # from Body first.
-SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30, row=0.75)
-SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR'}
+# The front (2026-12-09).  An F bone at the hip joint turned the front about a point 13 cm under the waistband and
+# 10 cm behind the cloth: with a knee up in a run the row under the hips went up past the row at the hips, which
+# stays, and the front stood out from the hips as a shelf and bent down from there.  So an F bone lies down the front
+# of the cloth over its thigh, from the waistband (its hinge) to the hem (its end: the bone <name>.tip, which the
+# game reads the length from), and the game turns it about the hinge and draws it in along its length so that the
+# hem is where the thigh carries it: the front is drawn straight from the waistband to the knee.  The front under
+# the waistband, which skirt_sit left to the hips, hangs from the hinge too (`hang`: over that share of the depth
+# from the front, easing out; full from that far under the waistband).
+# The sides.  The cloth round the outer side of a thigh lies 1.5 cm off it; shared between the front and the back
+# as they part it was drawn straight across the thigh's round, and the thigh came through it (the thighs were
+# taken out for that, cut_skirt `under`, till now).  It is its own thigh's instead (`own`, `own_back`: from that
+# share of the half width outward, in front and behind): the front share of it on a bone S as an F bone's, which
+# the game turns as that thigh alone (back: as the thigh itself), the rest on the thigh's own bone.  So the tube
+# is what a band drawn round both thighs is: on the leg that leads it lies on the front and the outer side, on the
+# other on the back and the outer side, and straight between.
+# The front's share is one value down each of the cloth's columns (and `own` too): by the depth of each row a
+# column that crosses the turn - the side seam with its stitch - took a different share at each row and went zigzag.
+SKIRT_TUBE = dict(turn=(0.15, 0.85), mid=0.30, row=0.75, hang=(0.05, 0.40, 0.06), own=(0.80, 0.86), own_back=(0.60, 0.76))
+SKIRT_BONES = {('F', 1): 'Skirt.FL', ('F', -1): 'Skirt.FR', ('B', 1): 'Skirt.BL', ('B', -1): 'Skirt.BR',
+               ('S', 1): 'Skirt.SL', ('S', -1): 'Skirt.SR'}
 
 
 def skirt_tube(arm, ob):
     T = SKIRT_TUBE
-    bpy.ops.object.select_all(action='DESELECT')
-    bpy.context.view_layer.objects.active = arm
-    arm.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    eb = arm.data.edit_bones
-    for (_, side), name in sorted(SKIRT_BONES.items(), key=lambda kv: kv[1]):
-        leg = eb['UpperLeg.L' if side > 0 else 'UpperLeg.R']
-        b = eb.new(name)
-        b.head, b.tail, b.roll = leg.head.copy(), leg.tail.copy(), leg.roll
-        b.parent = leg.parent
-        b.use_connect = False
-        b.use_deform = True
-    bpy.ops.object.mode_set(mode='OBJECT')
     me, mw = ob.data, ob.matrix_world
     names = [m.name if m else '' for m in me.materials]
     mats = {i for i, n in enumerate(names) if n in ('Skirt~new', 'SkirtIn~new')}
-    hold = ob.vertex_groups.get(SKIRT_HOLD)                 # (the dark face's points on the legs' ends: the thighs')
-    held = {v.index for v in me.vertices if any(g.group == hold.index for g in v.groups)} if hold else set()
-    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices} - held)
+    vs = sorted({i for p in me.polygons if p.material_index in mats for i in p.vertices})
     co = {i: mw @ me.vertices[i].co for i in vs}
     # (the skirt's half width and its front and back by height, in 1 cm steps, each with its neighbours)
     rows = {}
@@ -2209,6 +2210,40 @@ def skirt_tube(arm, ob):
     for k in rows:
         cs = [c for j in (k - 1, k, k + 1) for c in rows.get(j, ())]
         box[k] = (max(abs(c.x) for c in cs), min(c.y for c in cs), max(c.y for c in cs))
+    # the front's hinge and its reach, each side: the cloth's front over the thigh, at the waistband and at the hem
+    k_out = names.index('Skirt~new')
+    outs = [co[i] for i in sorted({i for p in me.polygons if p.material_index == k_out for i in p.vertices})]
+    cy = (min(c.y for c in outs) + max(c.y for c in outs)) / 2
+    joint = {sd: arm.matrix_world @ arm.data.bones['UpperLeg.L' if sd > 0 else 'UpperLeg.R'].head_local for sd in (1, -1)}
+    z_hem = min(c.z for c in outs)
+    hinge = {}
+    for sd, j in joint.items():
+        col = [c for c in outs if abs(c.x - j.x) < 0.03 and c.y < cy]
+        top = min((c for c in col if c.z > max(c.z for c in col) - 0.01), key=lambda c: c.y)
+        low = min((c for c in col if c.z < z_hem + 0.01), key=lambda c: c.y)
+        hinge[sd] = (Vector((j.x, top.y, top.z)), Vector((j.x, low.y, low.z)))
+    z_w = sum(h[0].z for h in hinge.values()) / 2
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    ai = arm.matrix_world.inverted()
+    for (fb, side), name in sorted(SKIRT_BONES.items(), key=lambda kv: kv[1]):
+        leg = eb['UpperLeg.L' if side > 0 else 'UpperLeg.R']
+        b = eb.new(name)
+        if fb in 'FS':
+            b.head, b.tail = ai @ hinge[side][0], ai @ hinge[side][1]
+            b.align_roll(ai.to_3x3() @ Vector((0, -1, 0)))  # (its z out of the front, its x along the hip joints' line)
+            tip = eb.new(name + '.tip')                     # (where it ends: the game reads its reach from this)
+            tip.head, tip.tail, tip.roll = b.tail.copy(), b.tail + (b.tail - b.head) * 0.05, b.roll
+            tip.parent, tip.use_connect, tip.use_deform = b, False, False
+        else:
+            b.head, b.tail, b.roll = leg.head.copy(), leg.tail.copy(), leg.roll
+        b.parent = leg.parent
+        b.use_connect = False
+        b.use_deform = True
+    bpy.ops.object.mode_set(mode='OBJECT')
     gl, gr = ob.vertex_groups['UpperLeg.L'], ob.vertex_groups['UpperLeg.R']
     gs = {k: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for k, n in SKIRT_BONES.items()}
     # (the middle line: the thighs' share of its row)
@@ -2239,23 +2274,63 @@ def skirt_tube(arm, ob):
             took += rest * f
         for g in (gl, gr):
             g.add([i], (share[i] + took) / 2, 'REPLACE')
+    skirt_gs = {g.index for g in gs.values()}
+    depth = {i: (c.y - box[round(c.z * 100)][1]) / max(box[round(c.z * 100)][2] - box[round(c.z * 100)][1], 1e-4) for i, c in co.items()}
+    fronts = {i: 1 - _smooth(T['turn'][0], T['turn'][1], t) for i, t in depth.items()}
+    # (how much of a point is its own thigh's: the cloth round the outer side of a thigh)
+    owns = {i: _smooth(*T['own' if depth[i] < 0.5 else 'own_back'], abs(c.x) / max(box[round(c.z * 100)][0], 1e-4)) for i, c in co.items()}
+    # the front's share is one value down each of the cloth's columns (the mean of the rows that are the thighs'):
+    # a column that crosses the turn - the side seam with its stitch - took a different share at each row, and went
+    # zigzag when the front and the back parted
+    col = {i: i for i in vs}
+
+    def top(i):
+        while col[i] != i:
+            col[i] = col[col[i]]
+            i = col[i]
+        return i
+    at = {}
+    for i in vs:
+        j = at.setdefault(tuple(round(v, 4) for v in co[i]), i)
+        col[top(i)] = top(j)
+    for e in me.edges:
+        i, j = e.vertices
+        if i in co and j in co and share[i] > 0.5 and share[j] > 0.5 and abs(co[i].z - co[j].z) > 3.5 * math.hypot(co[i].x - co[j].x, co[i].y - co[j].y):
+            col[top(i)] = top(j)
+    cols = {}
+    for i in vs:
+        if share[i] > 0.5:
+            cols.setdefault(top(i), []).append(i)
+    for members in cols.values():
+        for field in (fronts, owns):
+            mean = sum(field[i] for i in members) / len(members)
+            for i in members:
+                field[i] = mean
     for i, c in co.items():
-        ws = {g.group: g.weight for g in me.vertices[i].groups}
+        ws = {g.group: g.weight for g in me.vertices[i].groups if g.weight > 0 and g.group not in skirt_gs}
         tot = ws.get(gl.index, 0.0) + ws.get(gr.index, 0.0)
-        if tot < 1e-6:
-            continue
         wide, front, back = box[round(c.z * 100)]
-        f = 1 - _smooth(T['turn'][0], T['turn'][1], (c.y - front) / max(back - front, 1e-4))
+        t, f = depth[i], fronts[i]
+        # (the front under the waistband, the hips' so far: the F bones' too, as it hangs from their hinge)
+        hang = (1 - _smooth(T['hang'][0], T['hang'][1], t)) * _smooth(0.0, T['hang'][2], z_w - c.z) * (1 - tot)
+        if tot < 1e-6 and hang < 1e-6:
+            continue
         left = 0.5 + 0.5 * math.copysign(_smooth(0.0, T['mid'], abs(c.x) / max(wide, 1e-4)), c.x)
-        for g in (gl, gr):
-            if g.index in ws:
-                g.remove([i])
+        for gi, w in ws.items():
+            if gi in legs:
+                ob.vertex_groups[gi].remove([i])
+            elif hang > 1e-6:
+                ob.vertex_groups[gi].add([i], w * (1 - hang / (1 - tot)), 'REPLACE')
+        own, mine = owns[i], 1 if c.x > 0 else -1
         for (fb, side), g in gs.items():
-            w = tot * (f if fb == 'F' else 1 - f) * (left if side > 0 else 1 - left)
+            if fb == 'S':                                   # (the front of the cloth round its own thigh)
+                w = (tot * f + hang) * own if side == mine else 0.0
+            else:
+                w = (tot * f + hang if fb == 'F' else tot * (1 - f)) * (1 - own) * (left if side > 0 else 1 - left)
             if w > 1e-5:
                 g.add([i], w, 'REPLACE')
-    if hold:
-        ob.vertex_groups.remove(hold)
+        if tot * (1 - f) * own > 1e-5:                      # (and its back: the thigh's own bone)
+            (gl if mine > 0 else gr).add([i], tot * (1 - f) * own, 'REPLACE')
     me.update()
 
 
