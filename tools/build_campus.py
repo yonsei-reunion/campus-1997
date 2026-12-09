@@ -12038,6 +12038,18 @@ for _ly in ('asphalt', '_ga', '_yg', '_yp', '_gp'):
     SPLAT_OPS.append(('poly', _ly, list(appen97.SHOULDER.exterior.coords), 0))
 draw_poly('asphalt', appen97.SHOULDER, 0, pre=False)
 draw_poly('pavers', appen97.SHOULDER, pre=False)
+# (상대별관 현관 앞, 3.6.6 「윗계단 발치」: the drive's asphalt up to the upper flight's last riser and the planters' fronts
+# between the planters' outer faces (blender/landmarks.py flat_portal: u ±4.0, the riser 4.49 m off the wall), so no
+# kerb runs across the flight's foot; the verges beyond the planters keep their kerb, turned in to the planters'
+# corners.  Before: lawn, a paver patch and two kerb ends between the planters and the drive; 2026-12-09 note 「여기
+# 보도 블럭 타일이 조금 남았어」.  Drawn from 4.3 m under the planters and the flight, whose kerbs ANNEX_PORTAL keeps off)
+ANNEX_PORTAL = Polygon([tuple(_af_o + _af_t * u_ + _af_f * v_) for u_, v_ in ((-4.05, 0.0), (4.05, 0.0), (4.05, 4.55), (-4.05, 4.55))])
+_afa = Polygon([tuple(_af_o + _af_t * u_ + _af_f * v_) for u_, v_ in ((-4.0, 4.3), (4.0, 4.3), (4.0, 5.6), (-4.0, 5.6))])
+for _ly in ('_yp', '_yg', '_gp', '_gd', '_gw'):
+    SPLAT_OPS.append(('poly', _ly, list(_afa.exterior.coords), 0))
+draw_poly('pavers', _afa, 0, pre=False)
+draw_poly('dirt', _afa, 0, pre=False)
+draw_poly('asphalt', _afa, pre=False)
 _aa = splat_aa(['asphalt', 'pavers', 'dirt', '_yz', '_yg', '_yp', '_gd', '_gp', '_ga', '_gw', '_gf'])
 spl_aa = np.stack([_aa['asphalt'], _aa['pavers'], ndimage.gaussian_filter(_aa['dirt'], 0.7)], -1)
 _yzA, _ygA = _aa['_yz'] / 255.0, _aa['_yg'] / 255.0
@@ -12270,6 +12282,7 @@ def curb_runs(F3):
                            [jk97.bank_flight_poly()] +                       # (장기원 기념관 동쪽 길 -> 도서관 서쪽 길 돌계단: no kerb across it)
                            [bill97.WALL.buffer(0.5), bill97.STAIR_POLY.buffer(0.3)] +   # (빌링슬리관 남동 귀퉁이: the wall and the flight are the edge)
                            [appen97.EDGE_LINE.buffer(0.35)] +                # (아펜젤러관 곁 동쪽 찻길: the band west of the asphalt flush)
+                           [ANNEX_PORTAL] +                                  # (상대별관 현관 앞: the planters and the upper flight are the edge)
                            [l_.buffer(0.7) for l_ in alumni97.wall_lines()] +   # (동문회관 둘레의 옹벽: the wall is the edge)
                            [LineString(xy(q) for q in w_['geometry']).buffer(WID[w_['tags']['highway']] / 2 + 1.5)
                             for w_ in ways.values() if w_.get('tags', {}).get('highway') in ('primary', 'secondary')])

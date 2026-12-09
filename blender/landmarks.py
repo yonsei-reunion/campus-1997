@@ -1899,12 +1899,14 @@ def step_walk(mb, width, t_end, gfn, rise=0.15, tread_min=0.32, mat='stone_step'
 
 def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8, tread=0.36, flare=0.35,
                  cheek=0.0, cheek_mat=None, newel=False, rail=False, ground=-1.2, zbot=-0.15, gfn=None, maxrise=0.18,
-                 rail_mat='metal_dark', risers=None, recess=1.2):
+                 rail_mat='metal_dark', risers=None, recess=1.2, foot_slab=True):
     """A straight entrance flight in a builder's local frame, going down towards -y from the wall at y_face.
     zl: top of the landing in front of the door; n risers (rise = (zl - ground_level) / n, ground_level ~ -0.15);
     each tread is a solid block down to `ground`, the lowest ones a little wider (flare) like the real granite steps.
     cheek: thickness of the low sloped side walls (0 = none); newel: a squared post with a cap at the foot of each;
-    rail: slim metal handrails along the flight.  risers: a counted number of risers (with gfn), whatever their rise."""
+    rail: slim metal handrails along the flight.  risers: a counted number of risers (with gfn), whatever their rise.
+    foot_slab: the n-th block, a slab at the ground's level one tread out beyond the last riser (False: the last
+    riser stands on the ground itself, as where the flight's foot meets a road)."""
     cheek_mat = cheek_mat or mat
     if gfn is not None:
         # as many risers as the ground in front needs: the foot of the flight stands on the terrain, all across it
@@ -1918,7 +1920,7 @@ def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8
     rise = (zl - zbot) / n
     mb.box((x, y_face - landing / 2 + recess / 2, (zl + ground) / 2), (width, landing + recess, zl - ground), mat,
            mats={'top': mat})                                               # landing, running into the recess
-    for k in range(1, n + 1):
+    for k in range(1, n + 1 if foot_slab else n):
         top = zl - k * rise
         y1 = y_face - landing - (k - 1) * tread
         w = width + 2 * flare * (k / n)
@@ -2416,16 +2418,23 @@ def flat_portal(mb, W, plinth, fh, wall, bw=7.4, gfn=None, pier=None):
     # road, 11.45 m off the wall, the lower one down to the 상뜰's walk, seven risers 0.31 m apart and as wide as the
     # walk's mouth between its kerbs (4.5 m).  Before: the upper flight four risers to a landing, then a 9.5 m flight of
     # five out onto the road, and the 상뜰's walk running up to the road.
+    # The last riser (the photos' 4.49 m) stands on the road itself and the planters' fronts are flush with it (the
+    # scans' planters end at 4.5 m; the 2020s photo has the road up to both), the road's asphalt up to them
+    # (tools/build_campus.py 「상대별관 현관 앞」).  Before: a ground-level slab one tread farther out across the drive's
+    # kerb, the planters ending 0.25 m short of it with lawn, paving and two kerb ends between, and a 0.1 m slit
+    # between the flight and the planters
     zl = plinth - 0.1
     zm = zl / 2 + 0.05
-    y1 = yf - 1.2 - 4 * 0.38                     # (the planters as before: their soil level, length and place)
-    stair_flight(mb, 0, yf, ow + 1.1, zl, n=8, landing=0.5, tread=0.384, flare=0.0, gfn=gfn, risers=8)
+    y1 = yf - 1.2 - 4 * 0.38                     # (the planters' soil level and back as before)
+    yp = yf - 0.5 - 7 * 0.384                    # (the last riser: the planters' fronts)
+    stair_flight(mb, 0, yf, ow + 1.3, zl, n=8, landing=0.5, tread=0.384, flare=0.0, gfn=gfn, risers=8,
+                 foot_slab=False)
     for sg in (-1, 1):
         px = sg * (ow / 2 + 0.55 + 0.9)
         ph = zl - zm + 0.85
-        pb = min(zm - 0.15, gfn(px, y1 - 0.6) - 0.3, gfn(px, yf) - 0.3)       # (down into the ground the road gives)
-        mb.box((px, (yf + y1) / 2, (pb + zm - 0.15 + ph) / 2), (1.6, yf - y1 + 1.2, zm - 0.15 + ph - pb), 'stone_trim',
-               mats={'top': 'soil'})
+        pb = min(zm - 0.15, gfn(px, yp) - 0.3, gfn(px, yf) - 0.3)             # (down into the ground the road gives)
+        mb.box((px, (yf + 0.6 + yp) / 2, (pb + zm - 0.15 + ph) / 2), (1.6, yf + 0.6 - yp, zm - 0.15 + ph - pb),
+               'stone_trim', mats={'top': 'soil'})
         # (what grows in them -- a clipped pine in one, pointed conifers in the other -- is the campus' shrubs,
         # tools/build_campus.py DW_ANNEX_BEDS: the soil before the bay is ground for them, set in from the planter's
         # edges so that the walker on the steps cannot step up onto it, as daewoo_front's `bed`)
