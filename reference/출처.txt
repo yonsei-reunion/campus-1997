@@ -298,6 +298,10 @@ reference/ 사진 출처
     - scicenter.jpg 「변화하는 연세 - 연구중심대학」: https://web.archive.org/web/19961115162436/http://www.yonsei.ac.kr/Html/Vision/Res/image/scicenter.jpg (1996년 11월)
     - Info_Sub_1.jpg 「무학학사」: https://web.archive.org/web/19970517184055/http://www.yonsei.ac.kr/Html/Info/Sub/image/1.jpg (1997년 5월)
     - Info_Sub_2.jpg 「국제학사」: https://web.archive.org/web/19970517184109/http://www.yonsei.ac.kr/Html/Info/Sub/image/2.jpg (1997년 5월)
+    - Info_Sub_lib1.jpg 「중앙도서관층별현황도」(쪽 Html/Info/Sub/lib.html): https://web.archive.org/web/19970517181516/http://www.yonsei.ac.kr:80/Html/Info/Sub/image/lib1.jpg (1997년 5월). 고증 3.2.3
+  - 2000년 중앙도서관 홈페이지 http://libsvr.yonsei.ac.kr/ 의 층별 평면도(층마다 한 장, 현관이 앞쪽 긴 면)
+    - libsvr_h1.gif 「1층」: https://web.archive.org/web/20000617024510/http://libsvr.yonsei.ac.kr:80/image/h1.gif (2000년 6월). 고증 3.2.3
+    - libsvr_h3.gif 「3층」: https://web.archive.org/web/20000616154425/http://libsvr.yonsei.ac.kr:80/image/h3.gif (2000년 6월). 고증 3.2.3
   - 2000년 학교 홈페이지 「학교구경-Camp_Tour」 http://www.yonsei.ac.kr/Intro/camp_tour/ (지도 쪽 camp_tour111.html 2000년 5월 저장, 그림은 2001년 저장)
     - map3.gif: https://web.archive.org/web/20010612085854/http://www.yonsei.ac.kr/intro/camp_tour/img/map3.gif (2001년 6월)
     - map2.gif: https://web.archive.org/web/20010612083617/http://www.yonsei.ac.kr/intro/camp_tour/img/map2.gif (2001년 6월)

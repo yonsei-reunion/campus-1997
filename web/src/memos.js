@@ -136,7 +136,8 @@ export class Memos {
   // walk to it; onOpen() / onClose(): a card of ours opened / closed (main.js stops / lets go of the walker); patch:
   // the scene's atmosphere for our materials; canPick(): a tap on a note may read it now; season(): the game's (kept with
 // a new note); zone(n): where a note is seen: 0 on the campus and the streets, 1 inside 신촌역 (src/subway.js) only, 2 both
-// (on the stairs between); while the walker is inside (enter · leave) only the station's are drawn and read
+// (on the stairs between), 3 inside the library (src/library.js) only; while the walker is inside (enter · leave) only
+// the interior's are drawn and read
   attach({ scene, camera, player, canvas, walls, placeAt, onGo, onOpen, onClose, patch = (m) => m, canPick = () => true, toast, boards = [], season = () => '', zone = () => 0 }) {
     Object.assign(this, { scene, camera, player, walls, placeAt, onGo, onOpen, onClose, patch, canPick, boards, season, zone });
     if (toast) this.toast = toast;
@@ -161,11 +162,11 @@ export class Memos {
   }
   get attached() { return !!this.scene; }
 
-  // the walker into a scene of its own (신촌역 안): the notes drawn there, stuck to its walls, placed by placeAt; leave():
-  // back to the campus's
-  enter(scene, walls, placeAt) {
+  // the walker into a scene of its own (신촌역 안, the library's reading room: zone 1 or 3): the notes drawn there, stuck
+  // to its walls, placed by placeAt; leave(): back to the campus's
+  enter(scene, walls, placeAt, zone = 1) {
     this._saved = { walls: this.walls, placeAt: this.placeAt };
-    Object.assign(this, { walls, placeAt, inside: true });
+    Object.assign(this, { walls, placeAt, inside: zone });
     scene.add(this.group);
     this._near = -1;
   }
@@ -175,8 +176,8 @@ export class Memos {
     this.scene.add(this.group);
     this._near = -1;
   }
-  // a note is seen where the walker is (the campus, or inside the station)
-  _seen(o) { return !o.off && (this.inside ? o.zone > 0 : o.zone !== 1); }
+  // a note is seen where the walker is (the campus, inside the station: its stairs too, or inside the library)
+  _seen(o) { return !o.off && (this.inside === 3 ? o.zone === 3 : this.inside ? o.zone === 1 || o.zone === 2 : o.zone === 0 || o.zone === 2); }
 
   // ---------------------------------------------------------------- data
   async load() {
