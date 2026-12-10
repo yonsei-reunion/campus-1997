@@ -6464,7 +6464,7 @@ LANDMARKS = [
          text='1974년에 지은 예배당. 한옥 처마에서 따온 넓은 지붕이 독수리의 날개처럼 기둥 없이 내밀려 있다.'),
     dict(id='auditorium', name='대강당', pos=[38, 30], r=22, photo=['photos/auditorium_2009.jpg', 'photos/auditorium_2009_side.jpg'],
          title='대강당', year='1958',
-         text='1958년 12월 준공된 2,300여 석의 대강당. 화강석 판의 큰 박공 아래 짝지은 긴 창 다섯 칸, 놋쇠 틀 유리문 세 칸, 그 앞 열 단 계단 위의 넓은 현관.',
+         text='1958년 12월 준공된 2,300여 석의 대강당. 화강석 판의 큰 박공 아래 짝지은 긴 창 다섯 칸, 놋쇠 틀 유리문 세 칸, 그 앞 스물다섯 단 계단 위의 현관.',
          credit='사진: younghwan12.tistory.com (2009.4.12 촬영)'),
     dict(id='amphitheater', name='노천극장', pos=[150, 150], r=30, photo=['photos/amphitheater_1997.jpg', 'photos/amphitheater_1999.jpg'],
          title='구 노천극장의 마지막 모습', year='1997.04',
