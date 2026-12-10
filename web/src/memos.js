@@ -178,7 +178,8 @@ export class Memos {
     this._near = -1;
   }
   // a note is seen where the walker is (the campus, inside the station: its stairs too, or inside the library)
-  _seen(o) { return !o.off && (this.inside === 3 ? o.zone === 3 && (!this.only || this.only(o.n)) : this.inside ? o.zone === 1 || o.zone === 2 : o.zone === 0 || o.zone === 2); }
+  // (3: the library, 4: 대강당 -- a scene of its own each, its own notes only)
+  _seen(o) { return !o.off && (this.inside >= 3 ? o.zone === this.inside && (!this.only || this.only(o.n)) : this.inside ? o.zone === 1 || o.zone === 2 : o.zone === 0 || o.zone === 2); }
 
   // ---------------------------------------------------------------- data
   async load() {

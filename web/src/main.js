@@ -1311,12 +1311,30 @@ async function main() {
     return { kind: 'library', front: best, mx, my, x: mx + best.n[0] * 0.6, y: my + best.n[1] * 0.6, z: b.top_ground, hw: 2.4,
       foot: P, ask: '중앙도서관 안으로 들어가시겠습니까?', name: '중앙도서관' };
   })();
-  const DOORS = LIB_DOOR ? [...ENTS, LIB_DOOR] : ENTS;
+  // 대강당's doors: the three middle bays of the 백양로 front (blender/landmarks.py auditorium: the gable's plane is the
+  // footprint's first side, south to north here; the porch ten risers over the forecourt, the flight as wide as the
+  // three door bays). The hall's wall to the walker is the footprint, so the walker is asked on the porch before the
+  // door bays. z: the porch (measured on the walked faces: the forecourt's 38.89 m + 1.6 m; campus.json has no field
+  // of it)
+  const AUD_DOOR = (() => {
+    const b = campus.buildings.find((q) => q.style === 'lm:auditorium');
+    if (!b) return null;
+    const a = b.footprint[1], e = b.footprint[0], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    const t = [(e[0] - a[0]) / len, (e[1] - a[1]) / len], n = [-t[1], t[0]];      // (n: outward, towards 백양로)
+    const mx = (a[0] + e[0]) / 2, my = (a[1] + e[1]) / 2;
+    // (the hall's depth behind the front: the footprint's farthest corner, as landmarks.py's D)
+    const depth = Math.max(...b.footprint.map((p) => -((p[0] - mx) * n[0] + (p[1] - my) * n[1])));
+    return { kind: 'auditorium', front: { a, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7, z: 40.49, hw: 5.1, depth,
+      ask: '대강당 안으로 들어가시겠습니까?', name: '대강당' };
+  })();
+  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR].filter(Boolean);
   const entranceNear = () => {
     let best = null, bd = 2.2;
     for (const m of DOORS) {
-      const d = Math.hypot(player.x - m.x, player.y - m.y);
-      if (d < bd && Math.abs(player.pos.y - m.z) < (m.kind === 'library' ? 1.0 : 1.5)) { best = m; bd = d; }
+      // (a wide front of doors: the nearest point of its line, not its middle only)
+      const k = m.kind === 'auditorium' ? Math.max(-m.hw + 1, Math.min(m.hw - 1, (player.x - m.x) * m.front.t[0] + (player.y - m.y) * m.front.t[1])) : 0;
+      const d = Math.hypot(player.x - m.x - (k ? k * m.front.t[0] : 0), player.y - m.y - (k ? k * m.front.t[1] : 0));
+      if (d < bd && Math.abs(player.pos.y - m.z) < (m.kind === 'subway' ? 1.5 : 1.0)) { best = m; bd = d; }
     }
     return best;
   };
@@ -1326,7 +1344,7 @@ async function main() {
   const walksIn = (m) => {
     if (!player.enabled || player.speed <= 0.2) return false;
     const fx = Math.sin(player.heading), fy = -Math.cos(player.heading);          // (where the walker goes, campus)
-    if (m.kind === 'library') {               // (on the terrace at the door's bay, going in: not walking along the front)
+    if (m.front) {               // (on the terrace or porch at the door's bays, going in: not walking along the front)
       const { t, n } = m.front, dx = player.x - m.mx, dy = player.y - m.my, d = dx * n[0] + dy * n[1];
       return Math.abs(dx * t[0] + dy * t[1]) < m.hw && d > -0.2 && d < 1.6 && -(fx * n[0] + fy * n[1]) > 0.6;
     }
@@ -1360,6 +1378,7 @@ async function main() {
   // set down inside at a = { x, y, z (a note's top), yaw }: on the floor under z (a platform runs under the concourse),
   // through the gates already when it is on their paid side
   const arriveIn = (s, a) => {
+    a = s.arrive?.(a) ?? a;                             // (대강당: off the seats, onto the nearest aisle of that floor)
     player.teleport(a.x, a.y, a.yaw);
     const g = player.groundAt(a.x, -a.y, a.z + 0.3);
     if (g !== null) player.pos.y = g;
@@ -1376,6 +1395,10 @@ async function main() {
   // note's height, else the one asked for, else the ground floor from the main door)
   const makeIndoor = async (m, at = null, floor = null, where = null) => {
     await document.fonts?.load('700 64px "Noto Sans KR"', '열람실 정숙 신촌역 층별안내 솟을샘').catch(() => {});
+    if (m.kind === 'auditorium') {
+      const { Auditorium } = await import('./auditorium.js');
+      return new Auditorium(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
+    }
     if (m.kind === 'library') {
       const { Library } = await import('./library.js');
       const n = at ? libFloor(at.z) : floor ?? 1;
@@ -1451,8 +1474,8 @@ async function main() {
     return true;
   };
   // (the library: the floor that was asked for)
-  const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : 'subway'}`);
-  const fadeWait = (m) => { $('#fade').dataset.wait = m.kind === 'library' ? '도서관 안을 준비하는 중…' : '역 안을 준비하는 중…'; };
+  const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : m.kind}`);
+  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
     player.enabled = false;
@@ -1565,6 +1588,7 @@ async function main() {
     $('#in-busy').hidden = !game;
     $('#in-subway').hidden = game || indoor?.kind === 'subway' || !ENTS.length;
     $('#in-library').hidden = game || indoor?.kind === 'library' || !LIB_DOOR;
+    $('#in-auditorium').hidden = game || indoor?.kind === 'auditorium' || !AUD_DOOR;
     $('#in-lib-floors').hidden = game || !LIB_DOOR;
     document.querySelectorAll('[data-lib-floor]').forEach((b) => b.classList.toggle('on', indoor?.kind === 'library' && indoor.floor === +b.dataset.libFloor));
     $('#in-out').hidden = game || !indoor;
@@ -1589,6 +1613,7 @@ async function main() {
   };
   $('#in-subway').addEventListener('click', (e) => goIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], e));
   $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
+  $('#in-auditorium').addEventListener('click', (e) => goIndoor(AUD_DOOR, e));
   document.querySelectorAll('[data-lib-floor]').forEach((b) => b.addEventListener('click', (e) => goIndoor(LIB_DOOR, e, +b.dataset.libFloor)));
   // the title card's 실내 tab: the walk begins (at the gate, as 캠퍼스 산책하기 without a place) and goes straight in
   const startIndoor = (m, floor = null) => {
@@ -1598,9 +1623,11 @@ async function main() {
   };
   $('#in-subway-start').addEventListener('click', () => startIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0]));
   $('#in-library-start').addEventListener('click', () => startIndoor(LIB_DOOR));
+  $('#in-auditorium-start').addEventListener('click', () => startIndoor(AUD_DOOR));
   document.querySelectorAll('[data-lib-start]').forEach((b) => b.addEventListener('click', () => startIndoor(LIB_DOOR, +b.dataset.libStart)));
   if (!ENTS.length) $('#in-subway-start').hidden = true;
   if (!LIB_DOOR) $('#in-library-start').hidden = $('#in-lib-floors-start').hidden = true;
+  if (!AUD_DOOR) $('#in-auditorium-start').hidden = true;
   $('#in-out').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); paused = false; $('#pause').hidden = true; leaveIndoor(); });
   const openNearby = () => {
     if (indoorBusy) return;
@@ -2069,8 +2096,18 @@ async function main() {
     }
     return true;
   };
+  // a note inside 대강당 (zone 4): within the hall's walls (0.35 m in from the front, the long sides and the back of the
+  // hall's body, blender/landmarks.py auditorium: 34 m wide, AUD_DOOR.depth deep; the walker outside cannot come
+  // there, and auditorium.js keeps every wall a note can go on further in than that)
+  const audInside = (x, y, z) => {
+    if (!AUD_DOOR || z < AUD_DOOR.z - 2.6 || z > AUD_DOOR.z + 11.3) return false;
+    const { t, n, len } = AUD_DOOR.front, dx = x - AUD_DOOR.mx, dy = y - AUD_DOOR.my;
+    const s = dx * t[0] + dy * t[1], d = -(dx * n[0] + dy * n[1]);
+    return Math.abs(s) < len / 2 - 0.35 && d > 0.35 && d < AUD_DOOR.depth - 0.35;
+  };
   const stationZone = (n) => {
     if (libInside(n.x, n.y, n.z)) return 3;
+    if (audInside(n.x, n.y, n.z)) return 4;
     if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
     const g = hfNear.height(n.x, n.y);
     return n.z < g - 2 ? 1 : n.z < g + 0.5 ? 2 : 0;
@@ -2096,9 +2133,9 @@ async function main() {
       let x = n.x + fx * 2.6 - fy * side, y = n.y + fy * 2.6 + fx * side;
       // inside 신촌역 (down the stairs nearest it) or the library: the interior's code comes then, set down before it
       const zn = stationZone(n);
-      if (zn === 1 || zn === 3) {
+      if (zn === 1 || zn === 3 || zn === 4) {
         if (indoorBusy) return;
-        const kind = zn === 3 ? 'library' : 'subway';
+        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : 'subway';
         x = n.x + fx * 1.8; y = n.y + fy * 1.8;          // (the passages and the rows of desks are narrow: straight before it)
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
@@ -2111,7 +2148,7 @@ async function main() {
           return;
         }
         if (indoor) await leaveIndoor(true);
-        let m = LIB_DOOR;
+        let m = kind === 'auditorium' ? AUD_DOOR : LIB_DOOR;
         if (kind === 'subway') {
           let bd = Infinity;
           for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
@@ -2271,7 +2308,7 @@ async function main() {
           lastPlace = tAcc;
           const m = !memos.open && memos.nearest(player.x, player.y, player.pos.y);
           ui.setPrompt(ui.memoryOpen || memos.open ? null : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
-          if (indoor.kind === 'library') ui.setPlace(indoor.placeAt(player.x, player.y, player.pos.y));
+          if (indoor.kind !== 'subway') ui.setPlace(indoor.placeAt(player.x, player.y, player.pos.y));
         }
       }
       memos.update(dt, tAcc);
@@ -2455,6 +2492,7 @@ async function main() {
   };
   window.__y97 = { get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
     get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
+    get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; },
@@ -2516,7 +2554,7 @@ async function main() {
       else if (indoor) {
         sound.start(); startWalk();
         const lf = /^library(\d)?$/.exec(indoor);
-        goIndoor(lf ? LIB_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
       }
       else $(`#${game}-start`).click();
     });

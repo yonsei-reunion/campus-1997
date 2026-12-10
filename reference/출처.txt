@@ -1259,3 +1259,20 @@ reference/ 사진 출처
   - 기사(BigKinds, 이름 · 자리 · 층의 근거로만): 동아일보 1996-10-04 · 1998-04-17, 경향신문 1997-07-24 · 1997-10-17 · 2001-11-07, 세계일보 1996-12-28, 매일경제 1996-06-24, 서울경제 1995-02-08, 문화일보 · 중앙일보 1992 ~ 1997, 중앙일보 2002
   - 1997년 7월 28일 항공사진 원본 스캔 27/16 · 27/17 · 27/18, 1996년 11월 27/15 · 27/16 · 27/17, 1998년 10월 27/17, 1999년 5월 27/15 · 27/16 · 27/17(사진은 저장하지 않고 보며 측정): 집의 평면 · 지붕 높이, 줄 앞뒤 땅
 - web/public/assets/books/abookonc/(게임의 도서관 책상에 펴는 책): A Book on C 한국어판 4판(Al Kelley · Ira Pohl 원저, 김명호 역, 홍릉과학출판사, 2000)의 표지(사용자 제공 그림)와 목차 9쪽(사용자 제공 PDF 의 6 ~ 14쪽)을 줄인 것. 본문은 넣지 않음. reference/고증/3.2.3_중앙도서관_열람실.md 「게임에 둔 꼴」
+- 대강당 실내(2026-12-10, 화면 · 사진은 저장하지 않고 보며 측정, reference/고증/3.7.1_대강당_실내.md)
+  - 유튜브 「AKARAKA ARCHIVE」의 「1997 정기 연고전 / 응원OT」 영상(자막: 응원제, 장소 연세 대강당, 일시 1997. 9. 25). 본 자리(초)
+    - https://www.youtube.com/watch?v=FbgLIP4hkkI 29(자막) · 90(발코니에서 본 무대 · 무대틀) · 138(뒤 발코니) · 164(무대 뒷벽) · 236(1층 옆에서 본 발코니 · 천장)
+    - https://www.youtube.com/watch?v=vTuy_XJKZCU 12(무대 앞턱) · 99(무대에서 본 뒤 발코니 · 천장의 상자)
+    - https://www.youtube.com/watch?v=5Kurj0Er7ZE 54 · 62(옆벽의 긴 창과 옆 발코니) · 154(무대 뒷벽의 단진 면) · 176(뒤 발코니와 옆벽이 만나는 곳) · 192(발코니 밑 천장의 등)
+    - https://www.youtube.com/watch?v=gxWPZ9K7wM0 106(옆 발코니가 뒤 발코니로 이어짐) · 114(1층 가운데에서 본 무대)
+    - https://www.youtube.com/watch?v=xHUXfsvbH6Q 173(1층 통로와 의자 등받이)
+    - https://www.youtube.com/watch?v=pw8ANUzXIJs 76(옆벽의 무대 쪽 끝)
+    - https://www.youtube.com/watch?v=yqEekZBRVnQ 128(1층 옆벽)
+  - 연세춘추 「대강당 리노베이션 공사 실시」(2005-01-01): https://chunchu.yonsei.ac.kr/news/articleView.html?idxno=7288
+  - 연세춘추 「방학 중 학교시설 개선」(2001 ~ 2002년 여름으로 추정): https://chunchu.yonsei.ac.kr/news/articleView.html?idxno=5200
+  - 대학요람 2002년판(2,300석, 낙성식 · 채플 시작): https://www.yonsei.ac.kr/bbs/sc/61/981999/download.do, 2009 · 2010년판(1,685석, 층별): …/982002/download.do · …/982003/download.do
+  - 2005년 리모델링 뒤 자료(발코니 · 천장의 뼈대와 층별 좌석 수의 비만 참고)
+    - 연세대 문화예술공간 시설 안내 · 좌석배치도: https://ycac.yonsei.ac.kr/ycac/services/main_intro01.do · https://ycac.yonsei.ac.kr/ycac/services/main_intro03.do, 연혁: https://ycac.yonsei.ac.kr/ycac/intro_ycac/history.do
+    - 연세춘추 사진 idxno 8055(2005-08) · 10065(2006-11) · 12032(2008-05) · 12611(2008-09) · 13083(2008-11) · 13603(2009-04)
+    - 위키미디어 공용 「HelloMrK Performance」 07 · 08 · 22(해외문화홍보원 코리아넷, 2015-05-15, CC BY-SA 2.0)
+  - 연세대학교 기록관 기록검색(제목 「대강당」 167건, 목록만 봄): https://archives.yonsei.ac.kr/Search_Record/
