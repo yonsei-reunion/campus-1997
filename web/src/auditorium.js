@@ -10,14 +10,17 @@
 //   ceiling; a flat ceiling crossed by beams, round lamps let into it, a box hung from it over the back balcony; the
 //   stage: a plain rectangular opening in a plastered wall, a dark valance with a scalloped hem, dark legs, a wooden
 //   floor with a straight front about as high as a standing person's shoulder, on its back wall two stepped recesses
+// - 연세춘추 1997-06-02 · 1994-03-28 (photos of chapel in the hall, seen, not kept): the stage as set for chapel
+//   (chapel(): the white pulpit, the chairs in white covers, the pale curtains and the cross, the piano)
 // - 연세춘추 2005-01-01: before the works of 2005 the hall had 2,294 wooden seats (1,677 theatre seats after), the stage
 //   2.7 m shorter
 // - the exterior (blender/landmarks.py auditorium): the front of 34 m, five bays of 3.72 m between two towers of 7.72 m
 //   (their tall windows: the stairs), glass doors in the three middle bays 2.45 m high, a grilled window in each outer
 //   bay; rooms behind the front's tall windows on the second and third floors
 // Guessed (no source of before 2005; 고증 3.7.1 「남은 한계」): the lobby and the stairs, the depths of the lobby, hall and
-// stage, the floor's fall, the seats' rows, aisles and shape, how the balcony is come to. Nothing is written or hung
-// that no source shows (the rally's banners, curtain and loudspeakers are left out).
+// stage, the floor's fall, the seats' rows, aisles and shape, how the balcony is come to; of the stage's chapel set the
+// cross (the 1994 picture only), the piano and the left end's curtain. Nothing is written, and the rally's banners,
+// curtain and loudspeakers are left out.
 //
 // Coordinates (indoorkit.js Builder): u along the front from its north end southwards, v inwards (east) from the
 // front (the footprint's side: the gable's plane), h over the lobby's floor (the porch: main.js AUD_DOOR.z). The
@@ -157,6 +160,39 @@ export class Auditorium {
       x.beginPath(); x.moveTo(3, w); x.lineTo(3, 20); x.quadraticCurveTo(3, 2, w / 2, 2); x.quadraticCurveTo(w - 3, 2, w - 3, 20); x.lineTo(w - 3, w); x.closePath(); x.fill();
     })), roughness: 0.45, alphaTest: 0.5 });
     M.iron = std({ color: 0x2b2a2c, roughness: 0.6, metalness: 0.3 });
+    // the stage as set for chapel (chapel()): the white pulpit and its dark round badge, the chairs' white covers,
+    // the pale curtains of the back wall, the cross in its burst of rays, the upright piano
+    M.pulpit = std({ color: 0xe9e5d9, roughness: 0.6 });
+    M.pulpitFoot = std({ color: 0x2a2622, roughness: 0.9 });
+    M.badge = std({ map: tex(canvas(128, 128, (x, w) => {
+      x.clearRect(0, 0, w, w);
+      x.fillStyle = '#1d2540'; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#59607a'; x.lineWidth = 4; x.beginPath(); x.arc(64, 64, 52, 0, Math.PI * 2); x.stroke();
+    })), roughness: 0.6, alphaTest: 0.5 });
+    M.cover = std({ color: 0xeeebe2, roughness: 0.95 });
+    M.micHead = std({ color: 0x8d9094, roughness: 0.45, metalness: 0.5 });
+    M.drape = std({ map: tex(canvas(sz, 64, (x, w, h) => {
+      for (let i = 0; i < w; i += 2) { const k = 0.5 + 0.5 * Math.sin(i / w * Math.PI * 2 * 10); x.fillStyle = `rgb(${206 + k * 34},${200 + k * 34},${186 + k * 36})`; x.fillRect(i, 0, 2, h); }
+    })), roughness: 0.95 });
+    M.cross = std({ map: tex(canvas(352, 512, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = 163, yb = 191;
+      for (let i = 0; i < 48; i++) {                  // the burst: bright rays long and short by turns, shade between
+        const t = i / 48 * Math.PI * 2, r1 = i % 2 ? 130 : 162, dt = Math.PI / 48;
+        for (const [k, col] of [[1, '#a9a290'], [0.5, '#fffbee']]) {
+          x.fillStyle = col;
+          x.beginPath(); x.moveTo(cx + Math.cos(t - dt * k) * 50, cy + Math.sin(t - dt * k) * 50);
+          x.lineTo(cx + Math.cos(t) * r1, cy + Math.sin(t) * r1); x.lineTo(cx + Math.cos(t + dt * k) * 50, cy + Math.sin(t + dt * k) * 50); x.closePath(); x.fill();
+        }
+      }
+      x.fillStyle = '#33261b';
+      x.fillRect(cx - 6, 24, 12, 464); x.fillRect(cx - 108, yb - 6, 216, 12);
+      x.fillStyle = '#f4efe2'; x.beginPath(); x.arc(cx, yb + 6, 40, 0, Math.PI); x.closePath(); x.fill();     // the half round under the arms
+      x.strokeStyle = '#33261b'; x.lineWidth = 3; x.beginPath(); x.arc(cx, yb + 6, 40, 0, Math.PI); x.stroke();
+    })), roughness: 0.8, alphaTest: 0.5 });
+    M.piano = std({ color: 0x141315, roughness: 0.25 });
+    M.keys = std({ color: 0xe8e6de, roughness: 0.4 });
+    M.sheet = std({ color: 0xf2f0e8, roughness: 0.9 });
     // the stage's cloths: dark blue, pleated; the valance's hem scalloped (the film)
     const cloth = (scallop) => canvas(sz, sz / 2, (x, w, h) => {
       x.clearRect(0, 0, w, h);
@@ -515,6 +551,7 @@ export class Auditorium {
     // the cloths: the valance (scalloped hem) and a leg at either side
     b.quad('valance', [a, VS + 0.7, top - 1.5], [e, VS + 0.7, top - 1.5], [e, VS + 0.7, top + 0.3], [a, VS + 0.7, top + 0.3], 1, 1, null, [0, 0, 4, 0, 4, 1, 0, 1]);
     for (const [u0, u1] of [[a - 0.4, a + 1.5], [e - 1.5, e + 0.4]]) b.quad('cloth', [u0, VS + 0.9, SH], [u1, VS + 0.9, SH], [u1, VS + 0.9, top + 0.3], [u0, VS + 0.9, top + 0.3], 1.2, 4);
+    this.chapel();
     // the back wall: plaster, a stepped recess either side of the middle (the film)
     const VB = VE, niches = [];
     for (const s of [-1, 1]) niches.push([UC + s * 5.6 - 2.9, UC + s * 5.6 + 2.9]);
@@ -534,6 +571,87 @@ export class Auditorium {
         u0 += t; u1 -= t; h0 += t; h1 -= t;
       }
     }
+  }
+
+  // ---------------------------------------------------------------- the stage set for chapel
+  // a bar of n sides from a to b (points (u, v, h)), r thick
+  rod(m, a, b, r, n = 6) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, k = d.map((q) => q / l);
+    const x = Math.abs(k[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    let e1 = [k[1] * x[2] - k[2] * x[1], k[2] * x[0] - k[0] * x[2], k[0] * x[1] - k[1] * x[0]];
+    const l1 = Math.hypot(...e1); e1 = e1.map((q) => q / l1);
+    const e2 = [k[1] * e1[2] - k[2] * e1[1], k[2] * e1[0] - k[0] * e1[2], k[0] * e1[1] - k[1] * e1[0]];
+    const ring = (o, i) => { const t = i / n * Math.PI * 2, c = Math.cos(t) * r, s = Math.sin(t) * r; return [o[0] + e1[0] * c + e2[0] * s, o[1] + e1[1] * c + e2[1] * s, o[2] + e1[2] * c + e2[2] * s]; };
+    for (let i = 0; i < n; i++) this.b.quad(m, ring(a, i), ring(a, i + 1), ring(b, i + 1), ring(b, i), 1, 1);
+  }
+  // a microphone on the end of a bar from a towards b: its body along the bar, a round head
+  mic(a, b) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, at = (t) => a.map((q, i) => q + d[i] / l * t);
+    this.rod('iron', at(0), at(0.13), 0.016, 6);
+    this.rod('micHead', at(0.13), at(0.19), 0.028, 8);
+    this.b.quad('micHead', ...[0, 1, 2, 3].map((i) => { const q = at(0.19); const t = i / 4 * Math.PI * 2; return [q[0] + Math.cos(t) * 0.028, q[1], q[2] + Math.sin(t) * 0.028]; }).reverse(), 1, 1);
+  }
+  // The stage as it was set for chapel (연세춘추 1997-06-02 10면: the hall seen from the back of the ground floor
+  // during the common prayer; 1994-03-28 7면: the pulpit from in front. Seen, not stored: reference/고증/3.7.1).
+  // u: the hall's north is the audience's left.
+  // - the pulpit: three white boxes side by side near the stage's front, about 4 m across and 1 m high, a dark round
+  //   badge on the middle one's front (its pattern cannot be read), a low white reading desk on it; two slim
+  //   microphones on the desk (1994)
+  // - a row of chairs in white covers at the back on the left, facing the hall; one more behind the pulpit (1994)
+  // - pale pleated curtains before the plain parts of the back wall (between the two recesses, and at the right end;
+  //   the left end as its mirror), and on the middle one, high up, a thin dark cross in a burst of rays, a pale
+  //   half round under its arms (1994; the 1997 picture is cut below it)
+  // - at the right, a dark upright box a shoulder high with a white sheet on it: taken for an upright piano
+  chapel() {
+    const { b, UC, VE } = this, SH = -DROP + STAGE_H;
+    const v0 = VS + 1.3, D = 0.55, H = 0.98;
+    for (const [p, q] of [[UC - 2.0, UC - 0.76], [UC - 0.75, UC + 0.75], [UC + 0.76, UC + 2.0]]) {
+      b.box('pulpit', p, q, v0, v0 + D, SH + 0.03, SH + H, 'xXyYZ', 1);
+      b.box('pulpitFoot', p + 0.03, q - 0.03, v0 + 0.03, v0 + D - 0.03, SH, SH + 0.03, 'xXyY', 1);       // (a dark gap under each)
+    }
+    b.quad('badge', [UC - 0.19, v0 - 0.006, SH + 0.3], [UC + 0.19, v0 - 0.006, SH + 0.3], [UC + 0.19, v0 - 0.006, SH + 0.68], [UC - 0.19, v0 - 0.006, SH + 0.68], 1, 1, null, UV1);
+    // the reading desk: a white box on the middle one, its top sloping to the speaker
+    const d0 = v0 + 0.06, d1 = v0 + 0.5, a = UC - 0.6, e = UC + 0.6, t0 = SH + H + 0.28, t1 = SH + H + 0.16;
+    b.box('pulpit', a, e, d0, d1, SH + H, t1, 'xXY', 1);
+    b.quad('pulpit', [a, d0, SH + H], [e, d0, SH + H], [e, d0, t0], [a, d0, t0], 1, 1);
+    b.quad('pulpit', [a, d0, t0], [e, d0, t0], [e, d1, t1], [a, d1, t1], 1, 1);
+    for (const s of [-1, 1]) {
+      const u = s < 0 ? a : e, q = [[u, d0, t1], [u, d1, t1], [u, d1, t1], [u, d0, t0]];
+      b.quad('pulpit', ...(s > 0 ? q : [q[1], q[0], q[3], q[3]]), 1, 1);
+    }
+    for (const s of [-1, 1]) {                       // two slim microphones: a neck out of the desk, bent to the speaker
+      const n0 = [UC + s * 0.14, d0 + 0.1, t0 - 0.03], n1 = [UC + s * 0.13, d0 + 0.12, t0 + 0.2], n2 = [UC + s * 0.1, d0 + 0.26, t0 + 0.3];
+      this.rod('iron', n0, n1, 0.008); this.rod('iron', n1, n2, 0.008);
+      this.mic(n2, [n2[0] - s * 0.01, n2[1] + 0.2, n2[2] + 0.06]);
+    }
+    // chairs in white covers: a row at the back on the left, one behind the pulpit
+    for (let i = 0; i < 7; i++) this.stageChair(UC - 8.0 + i * 0.62, VS + 6.4, SH);
+    this.stageChair(UC - 0.95, VS + 3.3, SH);
+    // the back wall's curtains, a hand off the floor, and the cross on the middle one
+    const vc = VE - 0.25;
+    for (const [p, q] of [[UC - 2.7, UC + 2.7], [UC + 8.5, UC + STAGE_W], [UC - STAGE_W, UC - 8.5]])
+      b.quad('drape', [p, vc, SH + 0.25], [q, vc, SH + 0.25], [q, vc, 9.5], [p, vc, 9.5], 1.5, 4);
+    b.quad('cross', [UC - 1.3, vc - 0.12, SH + 1.95], [UC + 1.3, vc - 0.12, SH + 1.95], [UC + 1.3, vc - 0.12, SH + 5.73], [UC - 1.3, vc - 0.12, SH + 5.73], 1, 1, null, UV1);
+    // the upright piano at the right, its back to the hall's left: the case, the keys' shelf, a stool, a sheet on top
+    const pu = UC + 6.5, pv = VS + 1.9;
+    b.box('piano', pu, pu + 0.38, pv, pv + 1.5, SH, SH + 1.25, 'xXyYZ', 1);
+    b.box('piano', pu + 0.38, pu + 0.66, pv, pv + 1.5, SH + 0.6, SH + 0.74, 'XyYzZ', 1);
+    b.box('keys', pu + 0.42, pu + 0.64, pv + 0.06, pv + 1.44, SH + 0.74, SH + 0.745, 'Z', 1);
+    for (const v of [pv, pv + 1.42]) b.box('piano', pu + 0.38, pu + 0.62, v, v + 0.08, SH, SH + 0.6, 'XyY', 1);
+    b.box('piano', pu + 0.95, pu + 1.3, pv + 0.5, pv + 1.0, SH + 0.44, SH + 0.5, 'xXyYzZ', 1);
+    for (const u of [pu + 0.97, pu + 1.24]) for (const v of [pv + 0.52, pv + 0.94]) b.box('piano', u, u + 0.04, v, v + 0.04, SH, SH + 0.44, 'xXyY', 1);
+    for (const sd of [1, -1]) {                       // (a sheet leaning on the top, seen from both sides)
+      const q = [[pu + 0.1, pv + 0.5, SH + 1.25], [pu + 0.1, pv + 0.82, SH + 1.25], [pu + 0.2, pv + 0.82, SH + 1.56], [pu + 0.2, pv + 0.5, SH + 1.56]];
+      b.quad('sheet', ...(sd > 0 ? q : q.reverse()), 1, 1);
+    }
+  }
+  // a chair of the stage: dark wood, a white cover over its back and seat (the 1997 picture)
+  stageChair(c, vb, h) {
+    const b = this.b, a = c - 0.25, e = c + 0.25;
+    for (const u of [a, e - 0.04]) for (const v of [vb - 0.48, vb - 0.04]) b.box('wood', u, u + 0.04, v, v + 0.04, h, h + 0.42, 'xXyY', 1);
+    b.box('wood', a, e, vb - 0.48, vb, h + 0.42, h + 0.44, 'xXyYz', 1);
+    b.box('cover', a - 0.005, e + 0.005, vb - 0.485, vb + 0.005, h + 0.44, h + 0.5, 'xXyYZ', 1);
+    b.box('cover', a - 0.005, e + 0.005, vb - 0.07, vb + 0.005, h + 0.5, h + 0.98, 'xXyYZ', 1);
   }
 
   // ---------------------------------------------------------------- seats
