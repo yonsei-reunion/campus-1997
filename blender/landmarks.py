@@ -3852,30 +3852,39 @@ def glazing(mb, P, a, b, za, zb, d, cols, rows, frame, glass='glass', fw=0.07, t
         bar(mb, P, a, transom, b, transom, fw * 1.6, d, d + 0.08, frame)
 
 
-def lattice_rail(mb, a, b, z, h=1.0, mat='frame_silver'):
-    """A steel railing from a to b (local 2D) standing on z: posts, a top and a bottom rail, and between two slimmer
-    rails a band of square lattice (the porch railings of the 대강당 in the 2009 photos)."""
-    a, b = Vector((*a, 0)), Vector((*b, 0))
-    t = b - a
-    Le = t.length
-    t.normalize()
-    rz = math.atan2(t.y, t.x)
-    at = lambda s, zz: (a.x + t.x * s, a.y + t.y * s, zz)
-    nseg = max(1, int(round(Le / 1.6)))
-    for k in range(nseg + 1):
-        mb.box(at(k * Le / nseg, z + h / 2), (0.07, 0.07, h), mat, rotz=rz)
-    for zz, w in ((z + h - 0.03, 0.06), (z + 0.1, 0.04), (z + 0.32, 0.03), (z + h - 0.22, 0.03)):
-        mb.box(at(Le / 2, zz), (Le, w, w), mat, rotz=rz)
-    nsq = max(1, int(Le / 0.42))
-    for k in range(nsq + 1):
-        mb.box(at(k * Le / nsq, z + 0.21 + (h - 0.32) / 2), (0.025, 0.025, h - 0.54), mat, rotz=rz)
-    for k in range(nsq):                                            # a smaller square in each, on its corner
-        c = at((k + 0.5) * Le / nsq, z + 0.21 + (h - 0.32) / 2)
-        r = min(0.12, (h - 0.54) / 3)
-        for sx, sz in ((-1, 0), (1, 0)):
-            mb.box((c[0] + t.x * sx * r * 0.5, c[1] + t.y * sx * r * 0.5, c[2]), (0.02, 0.02, r * 1.4), mat, rotz=rz)
-        for sz in (-1, 1):
-            mb.box((c[0], c[1], c[2] + sz * r * 0.7), (r, 0.02, 0.02), mat, rotz=rz)
+def fret_rail(mb, pts, h=0.9, flip=False, mat='frame_silver', top='chrome', span=1.0, ends=(True, True)):
+    """A steel railing along the line pts (local 3D: the feet of its posts, on a floor's edge or down the ends of a
+    flight's treads), as the 대강당's porch and its flight have in the 2009 photos (reference/대강당_2009_정면.jpg ·
+    대강당_2009_측면.jpg): flat posts every `span` or so and at the line's bends, a bright round tube over them, a
+    slim rail a hand over the floor, and in each panel between a fret of two rectangles that overlap corner to
+    corner, tied by short bars to the tube, the rail and the posts.  Down a flight the panel leans with the line (its
+    uprights upright).  flip: the fret's mirror image (the two sides of the flight mirror each other).  ends: a post
+    at the line's first / last point (False where it meets a wall or another run's post)."""
+    pts = [Vector(p) for p in pts]
+    ZB, ZT, R = 0.13, h - 0.03, 0.026               # the low rail, the tube's axis, its radius: over the feet
+    feet = []                                       # the posts' feet, run by run
+    for A, B in zip(pts, pts[1:]):
+        n_ = max(1, int(round((B - A).length / span)))
+        feet.append([A + (B - A) * k / n_ for k in range(n_ + 1)])
+    up = lambda p, z: (p.x, p.y, p.z + z)
+    for k, run in enumerate(feet):
+        A, B = run[0], run[-1]
+        rz = math.atan2(B.y - A.y, B.x - A.x)
+        rod(mb, up(A, ZT), up(B, ZT), R, top, seg=8, caps=True)
+        rod(mb, up(A, ZB), up(B, ZB), 0.011, mat, seg=4)
+        for j, p in enumerate(run):
+            if (j == 0 and k > 0) or (j == 0 and not ends[0]) or (j == len(run) - 1 and k == len(feet) - 1 and not ends[1]):
+                continue                            # (a bend's post belongs to the run before it)
+            mb.box((p.x, p.y, p.z + (ZT - R) / 2), (0.05, 0.024, ZT - R), mat, rotz=rz, skip=('bottom', 'top'))
+        for a_, b_ in zip(run, run[1:]):            # the fret of a panel: s along it, t from the low rail to the tube
+            P = lambda s_, t_: tuple(a_ + (b_ - a_) * (1 - s_ if flip else s_)) [:2] + (
+                (a_.z + (b_.z - a_.z) * (1 - s_ if flip else s_)) + ZB + t_ * (ZT - R - ZB),)
+            bars = []
+            for s0, s1, t0, t1 in ((0.10, 0.62, 0.42, 0.86), (0.38, 0.90, 0.14, 0.58)):
+                bars += [((s0, t0), (s1, t0)), ((s1, t0), (s1, t1)), ((s1, t1), (s0, t1)), ((s0, t1), (s0, t0))]
+            bars += [((0.36, 0.86), (0.36, 1.0)), ((0.64, 0.14), (0.64, 0.0)), ((0.10, 0.64), (0.0, 0.64)), ((0.90, 0.36), (1.0, 0.36))]
+            for q0, q1 in bars:
+                rod(mb, P(*q0), P(*q1), 0.009, mat, seg=4)
 
 
 def hip_roof(mb, poly, z, rise, mat, eave=0.5):
@@ -3948,9 +3957,9 @@ def auditorium():
     Proportions: the widths share the OSM front (34 m) out as the school's frontal photo does (towers 7.7 m, bays
     3.7 m); the heights are that photo's times 0.765: a camera fitted to the 2009 front photo (17 corners, 6 px rms)
     finds the school's image stretched upright by 1.3, and so do its stone courses (0.5 m) and window shapes.
-    The lobby floor is a raised porch ten risers over the forecourt: a broad flight before the three door bays with
-    steel handrails, lattice railings round the rest.  Lower wings fill the rest of the OSM outline: two storeys with
-    hipped roofs at the front, flat-roofed blocks at the back."""
+    The lobby floor is a porch 3.5 m over the forecourt, a shelf 2 m deep between the towers: a broad flight of 25
+    risers before the three door bays, a fretted steel railing down both its sides and along the porch's edge.  Lower
+    wings fill the rest of the OSM outline: two storeys with hipped roofs at the front, flat-roofed blocks at the back."""
     b = bld(371403811)
     fp = b['footprint']
     fa, fb = Vector(fp[1]), Vector(fp[0])            # the main hall's 34 m front, south -> north
@@ -3999,7 +4008,7 @@ def auditorium():
     wall = 'stone_panel_wide'
     hx = (fb - fa).length / 2
     D = max(loc(p)[1] for p in fp)
-    Zp = 1.6                     # the porch and lobby floor: ten risers over the forecourt
+    Zp = 3.5                     # the porch and lobby floor over the forecourt (the scans of 1996 - 99: 3.5 m, 고증 3.7)
     He = Zp + 11.75              # the cornice under the gable, the tops of the end towers
     Hk = Zp + 12.42              # the hall's eaves: a knee of gable wall over the towers
     Hr = Zp + 16.9               # its ridge
@@ -4061,11 +4070,11 @@ def auditorium():
         # the inner return: two steps back to the pilasters' face up to the band, then plain to the gable plane
         for k, (off, yf) in enumerate(ret):
             yn = ret[k + 1][1] if k + 1 < len(ret) else yP_
-            side(sg * (X0 + off), yf, yn, Zp - 0.2, zC0, -sg)
+            side(sg * (X0 + off), yf, yn, zb, zC0, -sg)
             if k + 1 < len(ret):                                   # the next step's face and its top at the band
                 xa, xb = sorted((sg * (X0 + off), sg * (X0 + ret[k + 1][0])))
                 Pq, Lq, _, _ = edge_P((xa, yn), (xb, yn))
-                flat_wall(mb, Pq, 0, Lq, Zp - 0.2, zC0, wall)
+                flat_wall(mb, Pq, 0, Lq, zb, zC0, wall)
                 mb.quad((xa, yn, zC0), (xb, yn, zC0), (xb, 0.0, zC0), (xa, 0.0, zC0), wall)
         side(sg * XR, -pp, 0.0, zC0, He, -sg)
     # --- the middle: the clerestory in the gable plane, the band, pilasters, the bays' wall and windows, the lobby
@@ -4159,21 +4168,65 @@ def auditorium():
     for P_, Sx in ((Pfr, lambda x: x + hx), (Pbk, lambda x: hx - x)):
         for sg in (-1, 1):
             bar(mb, P_, Sx(sg * e), Hk - 0.18, Sx(0.0), Hr + 0.08, 0.16, -0.02, 0.05, 'metal_green', ends=True)
-    # --- the porch: from the towers' faces out to the flight, and between them up to the doors
-    yP = -5.6
-    mb.box((0.0, (yP - pp) / 2, (Zp - 2.0) / 2), (2 * hx, -pp - yP, Zp + 2.0), 'stone_granite', mats={'top': 'stone_step'},
-           skip=('bottom',))
-    mb.box((0.0, -pp / 2, (Zp - 2.0) / 2), (-2 * xr, pp, Zp + 2.0), 'stone_granite', mats={'top': 'stone_step'},
-           skip=('bottom',))
-    mb.box((0.0, yP + 0.12, Zp + 0.02), (2 * hx + 0.1, 0.3, 0.06), 'stone_trim')                 # nosing along its edge
-    WALK_FACES.append([W_(-hx, yP, Zp), W_(hx, yP, Zp), W_(hx, -pp, Zp), W_(-hx, -pp, Zp)])
+    # --- the porch and its flight (reference/고증/3.7 「현관」; the vertical scans of July 1997, with those of 1996, 1998
+    # and 1999, and the 2009 photos).  The porch: a shelf 2 m deep between the towers, the lobby's floor.  The flight:
+    # as wide as the three door bays, 25 risers of 0.14 m and treads of 0.30 m down to the forecourt, the 13th tread
+    # from the foot 0.47 m deep (where the railing breaks its line in the 2009 side photo).  Before the towers the
+    # forecourt's own level, and the hall's base up to the porch's level in dark coursed stone (the 2009 side photo).
+    yP, NR, TR, TW, KW = -2.0, 25, 0.30, 0.47, 13
+    fw = 3 * pb
+    hw = fw / 2
+    ys = [yP]                                                      # the nosings from the porch's edge down
+    for i in range(1, NR):
+        ys.append(ys[-1] - (TW if i == NR - KW else TR))
+    y_foot = ys[-1]
+    zbot = min(across(gl, -hw, hw, y_foot - 0.3) - 0.04, Zp - 3.0)  # (the foot stands on the forecourt as it lies)
+    rr = (Zp - zbot) / NR
+    zs = [Zp - i * rr for i in range(NR)]                          # the porch, then each tread's top
+    base = min(zbot, gl(-XR, yP), gl(XR, yP)) - 1.5
+    bx(-XR, XR, yP, -pp, base, Zp, 'stone_rubble_gray', mats={'top': 'stone_step'}, skip=('bottom',))
+    bx(xr, -xr, -pp, 0.0, base, Zp, 'stone_rubble_gray', mats={'top': 'stone_step'}, skip=('bottom',))
+    for sg in (-1, 1):                                             # nosing along the edge, either side of the flight
+        bx(*sorted((sg * hw, sg * (XR + 0.03))), yP - 0.03, yP + 0.27, Zp - 0.02, Zp + 0.04, 'stone_trim')
+        # the base of the towers: a plinth of that stone up to the porch's level, a pale band on it
+        xa, xb = sorted((sg * XR, sg * hx))
+        bx(xa - 0.04 * (sg < 0), xb + 0.04 * (sg > 0), -pp - 0.05, -pp, base, Zp - 0.1, 'stone_rubble_gray', skip=('bottom', 'back'))
+        bx(xa - 0.06 * (sg < 0), xb + 0.06 * (sg > 0), -pp - 0.07, -pp, Zp - 0.1, Zp, 'stone_trim', skip=('back',))
+    WALK_FACES.append([W_(-XR, yP, Zp), W_(XR, yP, Zp), W_(XR, -pp, Zp), W_(-XR, -pp, Zp)])
     WALK_FACES.append([W_(x0, -pp, Zp), W_(-x0, -pp, Zp), W_(-x0, 0.3, Zp), W_(x0, 0.3, Zp)])
-    fw = 3 * pb                                                    # the flight: as wide as the three door bays
-    stair_flight(mb, 0.0, yP, fw, Zp, n=10, mat='stone_step', landing=0.0, tread=0.33, flare=0.0, rail=True, gfn=gl,
-                 maxrise=0.165)
-    for sg in (-1, 1):                                             # lattice railings round the rest of the porch
-        lattice_rail(mb, (sg * (fw / 2 + 0.1), yP + 0.15), (sg * (hx - 0.1), yP + 0.15), Zp)
-        lattice_rail(mb, (sg * (hx - 0.1), yP + 0.15), (sg * (hx - 0.1), -pp - 0.05), Zp)
+    cuts = [-hw, -hw + 0.45, hw - 0.45, hw]                        # (tops and fronts in three across: the bake reads corners)
+    for i in range(NR):
+        zt = zs[i]                                                 # the riser under nosing i, the tread below it
+        zl_ = zs[i + 1] if i + 1 < NR else base                     # (the lowest riser on down into the ground)
+        for xa, xb in zip(cuts, cuts[1:]):
+            mb.quad((xa, ys[i], zl_), (xb, ys[i], zl_), (xb, ys[i], zt), (xa, ys[i], zt), 'stone_step')
+            if i + 1 < NR:
+                mb.quad((xa, ys[i + 1], zl_), (xb, ys[i + 1], zl_), (xb, ys[i], zl_), (xa, ys[i], zl_), 'stone_step')
+    # walked: one ramp through the nosings of each run, the deep tread between, a tread's depth out onto the forecourt
+    kq = NR - KW                                                   # (the deep tread: between nosings kq - 1 and kq)
+    walk = [(ys[0], zs[0]), (ys[kq - 1], zs[kq - 1]), (ys[kq], zs[kq]), (ys[-1] - TR, zbot)]
+    for (ya_, za_), (yb_, zb_) in zip(walk, walk[1:]):
+        WALK_FACES.append([W_(-hw, ya_, za_), W_(hw, ya_, za_), W_(hw, yb_, zb_), W_(-hw, yb_, zb_)])
+    # a raking string of the steps' granite along either side under a pale top, the railing's posts on it; the
+    # railing: from the tower's corner along the porch's edge to the flight's head, and down the flight (lower than
+    # a rail of today: 0.75 m)
+    line = [(ys[0], zs[0]), (ys[kq - 1], zs[kq - 1]), (ys[kq], zs[kq]), (ys[-1], zs[-1])]
+    SW, SU = 0.22, 0.05                                            # the string's width, its top over the nosings' line
+    for sg in (-1, 1):
+        xa, xb = sorted((sg * hw, sg * (hw + SW)))
+        for (ya_, za_), (yb_, zb_) in zip(line, line[1:]):
+            mb.quad((xa, yb_, zb_ + SU), (xb, yb_, zb_ + SU), (xb, ya_, za_ + SU), (xa, ya_, za_ + SU), 'stone_trim')
+            for xf_, out_ in ((xa, -1), (xb, 1)):
+                q = [(xf_, yb_, base), (xf_, ya_, base), (xf_, ya_, za_ + SU), (xf_, yb_, zb_ + SU)]
+                mb.quad(*(q if out_ > 0 else q[::-1]), 'stone_step')
+        mb.quad((xa, y_foot, base), (xb, y_foot, base), (xb, y_foot, zs[-1] + SU), (xa, y_foot, zs[-1] + SU), 'stone_step')
+        xs_ = sg * (hw + SW / 2)
+        xe_ = sg * (XR - 0.09)
+        fret_rail(mb, [(xe_, -pp - 0.03, Zp), (xe_, yP + 0.09, Zp), (xs_, yP + 0.09, Zp)]
+                  + [(xs_, y_, z_ + SU) for y_, z_ in line[1:]], h=0.75, span=0.9, ends=(False, True))
+    note_entrance(mb, hw + SW + 0.6, yP + 1.2, y_foot - 1.3, 0.0)
+    print('대강당 현관 계단: %d risers of %.3f m, foot %.2f m out of the gable plane, deep tread %.2f m over the foot; ground'
+          % (NR, rr, -y_foot, zs[kq] - zbot), [round(gl(x_, y_), 2) for y_ in (-1.5, -4.0, y_foot - 0.3) for x_ in (-14.0, -hw, 0.0, hw, 14.0)])
     # --- the lower wings round the hall (the rest of the OSM outline)
     lp = [loc(p) for p in fp]
     wings = [[lp[2], lp[3], lp[4], lp[5]], [lp[15], lp[14], lp[13], lp[12]],
@@ -4183,7 +4236,7 @@ def auditorium():
         if area < 0:
             wp = wp[::-1]
         gs = [gl(*p) for p in wp]
-        top = max(min(He - 3.5, max(gs) + 7.8), max(gs) + 1.2)     # (the blocks at the back stand up the slope)
+        top = max(min(9.85, max(gs) + 7.8), max(gs) + 1.2)         # (the blocks at the back stand up the slope)
         base = min(gs) - 1.5
         for i in range(4):
             a2, b2 = wp[i], wp[(i + 1) % 4]

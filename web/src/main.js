@@ -1314,7 +1314,7 @@ async function main() {
   // 대강당's doors: the three middle bays of the 백양로 front (blender/landmarks.py auditorium: the gable's plane is the
   // footprint's first side, south to north here; the porch ten risers over the forecourt, the flight as wide as the
   // three door bays). The hall's wall to the walker is the footprint, so the walker is asked on the porch before the
-  // door bays. z: the porch (measured on the walked faces: the forecourt's 38.89 m + 1.6 m; campus.json has no field
+  // door bays. z: the porch (measured on the walked faces: the forecourt's 38.89 m + 3.5 m; campus.json has no field
   // of it)
   const AUD_DOOR = (() => {
     const b = campus.buildings.find((q) => q.style === 'lm:auditorium');
@@ -1324,7 +1324,7 @@ async function main() {
     const mx = (a[0] + e[0]) / 2, my = (a[1] + e[1]) / 2;
     // (the hall's depth behind the front: the footprint's farthest corner, as landmarks.py's D)
     const depth = Math.max(...b.footprint.map((p) => -((p[0] - mx) * n[0] + (p[1] - my) * n[1])));
-    return { kind: 'auditorium', front: { a, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7, z: 40.49, hw: 5.1, depth,
+    return { kind: 'auditorium', front: { a, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7, z: 42.39, hw: 5.1, depth,
       ask: '대강당 안으로 들어가시겠습니까?', name: '대강당' };
   })();
   const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR].filter(Boolean);
