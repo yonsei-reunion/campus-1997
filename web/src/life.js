@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mulberry, wrapAngle } from './util.js';
 import { patchShader, restShadow } from './materials.js';
-import { play, locomotion, gesturing, crowdLook } from './characters.js';
+import { play, locomotion, turnStep, gesturing, crowdLook } from './characters.js';
+import { HeadLook } from './headlook.js';
 import { crowdBag, carriesInHand } from './bags.js';
 import { kindOf, meeting, chatter, hello, excuse, lineTime } from './talk.js';
 import { tallOf } from './who.js';
@@ -387,6 +388,19 @@ const SEE = 2.4, WIDE = 0.78, OFF_MAX = 1.0, SIDESTEP = 0.75, STEER2 = 60 * 60, 
 const _YOU = { walking: false };
 // the head of somebody sitting turns no further than this (rad), the neck doing its share
 const LOOK_MAX = 0.6, NECK_SHARE = 0.4;
+// Nobody stops, starts or turns in one frame (measured 2026-12-11: a walker at a path's end came round at 990 degrees
+// a second still walking, one who stopped to talk lost 1.3 m/s in a frame, somebody standing came round to you on
+// their heels like a figure on a turntable):
+//  GAIT   a walker's pace picks up and falls off at so many m/s2 (a walk is up in two steps, down in one), a path's
+//         end is come up to slowing; the body turns no faster than `turn` rad/s walking, `spin` on the spot, and
+//         whoever faces more than `face` rad off their way turns first, with short steps round, and then walks
+//  STAND  somebody standing looks round with the head first (headlook.js) and turns the body, stepping round, only for
+//         what is further to the side than `from` rad, until within `to`; a moment (`wait` s) after the head
+//  GLANCE a walker passing within `r` m of you looks at you for a second or two, about one in two of them
+const GAIT = { acc: 1.8, dec: 4.0, turn: 3.5, spin: 2.6, face: 0.9, go: 0.35 };
+const STAND = { from: 0.95, to: 0.2, home: 0.3, wait: [0.25, 0.6], rate: 2.4 };
+const GLANCE = { r: 4.5, p: 0.55, s: [1.0, 1.6], rest: [9, 12] };
+const LOOK_NEAR2 = 32 * 32;          // heads turn within this of the camera (further off nobody sees it)
 
 export class Crowd {
   // extras: { seats: [[{x, y, h, heading, id?}, ...], ...] people sitting together (h: the seat's top; id: who),
@@ -563,32 +577,59 @@ export class Crowd {
         const halt = t < p.chatUntil || gesturing(a);       // talking: stand still facing the other
         if (far > STEER2) { p.offTo = 0; p.slow = 1; }
         else if ((this.frame & 1) === p.tick) this.steer(p, d, wx, wy, player);
+        // where they are going, and how fast: standing to talk or for you in the way, else at their pace (less behind
+        // somebody slower), slowing up to the path's end
+        const along = Math.atan2(d.x, -d.y);
+        let to = 0;
         if (halt) {
           const o = p.face?.a.holder.position;
-          if (o) want = Math.atan2(o.x - hp.x, o.z - hp.z);
-        } else if (!blocked) {
+          want = o ? Math.atan2(o.x - hp.x, o.z - hp.z) : p.heading;
+        } else if (blocked) want = Math.atan2(tx, -ty);
+        else {
           p.pace += (p.slow - p.pace) * (1 - Math.exp(-dt * 6));
-          speed = p.speed * p.pace;
+          const left = p.dir > 0 ? p.path.length - p.s : p.s;
+          to = Math.min(p.speed * p.pace, Math.sqrt(2 * GAIT.dec * 0.6 * left) + 0.12);
+          want = along;
+        }
+        // (facing far off the way to go - turned round at a path's end, or after talking to somebody: round first)
+        const off = Math.abs(wrapAngle(along - p.heading));
+        if (to && (off > GAIT.face || (p.rounding && off > GAIT.go))) { to = 0; p.rounding = true; } else p.rounding = false;
+        speed = p.v + Math.max(-GAIT.dec * dt, Math.min(GAIT.acc * dt, to - p.v));
+        if (speed < 0.04 && !to) speed = 0;
+        if (speed) {
           p.s += p.dir * speed * dt;
-          if (p.s > p.path.length) { p.s = p.path.length; p.dir = -1; p.off = -p.off - 2 * p.side; }      // (turning round on the spot)
-          if (p.s < 0) { p.s = 0; p.dir = 1; p.off = -p.off - 2 * p.side; }
+          // (a path's end: round on the spot, the way and the side of it the other way about, so they stand where they were)
+          if (p.s >= p.path.length || p.s <= 0) {
+            p.s = p.s <= 0 ? 0 : p.path.length;
+            p.dir = -p.dir; p.off = -p.off - 2 * p.side;
+            d.multiplyScalar(-1);
+          }
           p.path.at(p.s, v);
           // sideways no faster than the stride allows (nobody slides standing), and facing where that takes them
           const step = Math.max(-1, Math.min(1, (p.offTo - p.off) / (SIDESTEP * dt || 1))) * SIDESTEP * Math.min(1, speed / p.speed + 0.25);
           p.off += step * dt;
           lat = p.side + p.off;
-          want = Math.atan2(d.x * speed - d.y * step, -(d.y * speed + d.x * step));
-        } else want = Math.atan2(tx, -ty);
+          // (the body no more than half a right angle off the path for it: the rest of a step aside is taken crabwise)
+          if (to) want = along + Math.max(-0.5, Math.min(0.5, wrapAngle(Math.atan2(d.x * speed - d.y * step, -(d.y * speed + d.x * step)) - along)));
+        }
         p.v = speed;
         hp.set(v.x - d.y * lat, p.path.h(p.s), -(v.y + d.x * lat));
         p.x = hp.x; p.y = -hp.z; p.fx = d.x; p.fy = d.y;
+        // the body comes round no faster than a person's does; on the spot with short steps (below)
+        const turn = wrapAngle(want - p.heading), most = (GAIT.spin + (GAIT.turn - GAIT.spin) * Math.min(1, speed)) * dt;
+        const by = Math.max(-most, Math.min(most, turn * (1 - Math.exp(-dt * 7))));
+        p.heading += by;
+        a.holder.rotation.y = p.heading;
+        p.stepping = !speed && Math.abs(turn) > 0.3;
+        if (p.stepping) p.gaze?.turned(by);
+        want = null;
         // blocked for a moment: ask to get by (not everyone, and not all at once on a busy sidewalk)
         if (halt) p.blockedT = 0;
         else if (blocked || (p.blockedT >= PATIENCE && td < 1.6)) {
           p.blockedT += dt;
           if (p.blockedT > 1.1 && t > p.excuseAfter) {
             p.excuseAfter = t + 60;
-            if (t > this.excuseAt && Math.random() < 0.6) { this.excuseAt = t + 10; this.say(p, excuse(p.kind, this.season), t); }
+            if (t > this.excuseAt && Math.random() < 0.6) { this.excuseAt = t + 10; this.say(p, excuse(p.kind, this.season), t); player.heed?.(a.holder, p.top, 2.2); }
           }
         } else p.blockedT = 0;
       } else if (p.seated) {
@@ -604,13 +645,23 @@ export class Crowd {
         }
         p.look += (p.lookTo - p.look) * (1 - Math.exp(-dt * 2));
       } else {
-        const tx = player.x - p.x, ty = player.y - p.y;
-        want = Math.hypot(tx, ty) < 2.6 ? Math.atan2(tx, -ty) : p.home;      // turn to greet you
+        // you close by: the head turns to you (below); the body only for what the head cannot reach, a moment
+        // later and stepping round, and back to where they stood once you have gone
+        const tx = player.x - p.x, ty = player.y - p.y, you = Math.hypot(tx, ty) < 2.6;
+        const turn = wrapAngle((you ? Math.atan2(tx, -ty) : p.home) - p.heading), far0 = Math.abs(turn);
+        if (!p.stepping) {
+          if (far0 < (you ? STAND.from : STAND.home)) p.turnAt = 0;
+          else if (!p.turnAt) p.turnAt = t + STAND.wait[0] + Math.random() * STAND.wait[1];
+          else if (t > p.turnAt) p.stepping = true;
+        } else if (far0 < STAND.to) { p.stepping = false; p.turnAt = 0; }
+        if (p.stepping) {
+          const most = STAND.rate * dt;
+          const by = Math.max(-most, Math.min(most, turn * (1 - Math.exp(-dt * 6)) + Math.sign(turn) * 0.3 * dt));
+          p.heading += by;
+          a.holder.rotation.y = p.heading;
+          p.gaze?.turned(by);
+        }
         if (t > (p.poseUntil || 0)) nextPose(p, t);
-      }
-      if (want !== null) {
-        p.heading += wrapAngle(want - p.heading) * (1 - Math.exp(-dt * 7));
-        a.holder.rotation.y = p.heading;
       }
       // far away: out of the scene graph altogether (hiding it would still update its ~60 bones every frame)
       if (far > FAR2) { if (a.holder.parent) this.scene.remove(a.holder); continue; }
@@ -649,10 +700,14 @@ export class Crowd {
       }
       // standing: on the phone, talking with the hands (not with a bag in one), or the pose of the moment
       a.stand = p.phone ? 'phone' : t < (p.talkUntil || 0) && !carriesInHand(a.bag) ? 'talk' : p.pose || 'idle';
-      locomotion(a, speed);
+      if (p.stepping) turnStep(a); else locomotion(a, speed);
       // distant people animate at half rate
+      p.gaze?.release();
       if (far < 70 * 70) a.mixer.update(dt);
       else if ((this.frame & 1) === p.tick) a.mixer.update(dt * 2);
+      // the head to whoever they look at (near the camera; further off as the clip has it)
+      if (far < LOOK_NEAR2 && !p.phone) (p.gaze ||= new HeadLook(a.root, a.holder)).update(dt, this.lookYaw(p, t, player));
+      else if (p.gaze) p.gaze.reset();
     }
     for (let i = this.says.length - 1; i >= 0; i--) {
       const c = this.says[i];
@@ -670,12 +725,44 @@ export class Crowd {
     if (this.scanT <= 0) { this.scanT = 0.2; this.socialize(t, player, camPos); }
   }
 
+  // where p's head turns, rad to the left of the way the body faces (0: as the clip has it).  Standing: to you close
+  // by, to the one they are talking with, to whoever of their group speaks.  Walking: to the one they stopped for,
+  // to you in the way, now and then to you as they pass, else into the bend they are walking round
+  lookYaw(p, t, player) {
+    const hp = p.a.holder.position;
+    const at = (x, z) => wrapAngle(Math.atan2(x - hp.x, z - hp.z) - p.heading);
+    const tx = player.x - p.x, ty = player.y - p.y, td = Math.hypot(tx, ty);
+    const toYou = () => at(player.x, -player.y);
+    if (!p.walking) {
+      if (td < 3.2) return toYou();
+      let o = t < (p.withUntil || 0) ? p.with : null;
+      if (!o && p.group) for (const q of p.group.people) if (q !== p && t < (q.talkUntil || 0)) { o = q; break; }
+      if (!o) return 0;
+      const y = at(o.a.holder.position.x, o.a.holder.position.z);
+      return Math.abs(y) > 2.2 ? 0 : y;              // (somebody right behind: not looked round for)
+    }
+    if (t < p.chatUntil && p.face) return at(p.face.a.holder.position.x, p.face.a.holder.position.z);
+    if (td < GLANCE.r) {
+      if (p.blockedT > 0) return toYou();
+      if (t > (p.glanceAfter || 0)) {
+        p.glanceAfter = t + GLANCE.rest[0] + Math.random() * GLANCE.rest[1];
+        p.glanceUntil = Math.random() < GLANCE.p ? t + GLANCE.s[0] + Math.random() * GLANCE.s[1] : 0;
+      }
+      if (t < (p.glanceUntil || 0)) { const y = toYou(); if (Math.abs(y) < 1.5) return y; }
+    }
+    // (the head leads a turn: half of what the body has still to come round, a quarter of a right angle at most)
+    const lead = wrapAngle(Math.atan2(p.fx, -p.fy) - p.heading);
+    return Math.abs(lead) > 0.08 ? Math.max(-0.4, Math.min(0.4, lead * 0.5)) : 0;
+  }
+
   // one line over p's head, now
   say(p, text, t) { this.bubbles?.add(p.a.holder, p.top, text, t, t + lineTime(text)); p.talkUntil = t + lineTime(text); }
 
   // lines one after another from t0 (speakers[who] speaks each); returns when the last one is done
   converse(speakers, lines, t0) {
     let at = t0;
+    // (who each looks at meanwhile: the other speaker)
+    const pair = (until) => { for (const p of speakers) { p.with = speakers.find((q) => q !== p) || null; p.withUntil = until; } };
     for (const l of lines) {
       const p = speakers[l.who], dur = lineTime(l.text);
       this.bubbles?.add(p.a.holder, p.top, l.text, at, at + dur);
@@ -683,6 +770,7 @@ export class Crowd {
       else this.says.push({ at, until: at + dur, p });
       at += dur + 0.15;
     }
+    pair(at);
     this.talks.push(at);
     return at;
   }
@@ -731,6 +819,7 @@ export class Crowd {
         if (t > g.greetAfter && t > g.busyUntil) {
           g.greetAfter = t + 40;
           g.busyUntil = this.converse([best], [{ who: 0, text: hello(best.kind, season), wave: true }], t + 0.3);
+          player.heed?.(best.a.holder, best.top, g.busyUntil - t + 0.6);
           continue;
         }
       }

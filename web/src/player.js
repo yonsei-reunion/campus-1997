@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { locomotion, turnStep } from './characters.js';
+import { HeadLook } from './headlook.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
 import { tallOf } from './who.js';
 
@@ -80,6 +81,14 @@ export { WALK, RUN, TURN };
 // horizon in all (the 12 m 독수리상 from its plinth, a five-storey roof line from across the road, clouds, the sun).
 // The walker sits low in the frame while the view climbs and drops out of it at the top of the range.
 export const LIFT_MAX = 1.1, LOOK_UP = -1;
+// The walker's lean into a bend (sway) and where the head turns (gaze):
+//  SWAY  part: of the lean that would balance the pull to the side; max: rad; ease: 1/s; spin: the heading's turn
+//        counted, rad/s at most (the stick turns the walker round in a fifth of a second)
+//  GAZE  lead: the head ahead of a turn, s of the turn's rate, up to leadMax rad; round: no look further round than
+//        this (the view in front of the walker: the head stays); up: of the view's tilt up; view: of the view's turn
+//        off the walker's back, up to viewMax rad (a neck held further round looked strained)
+const SWAY = { part: 0.4, max: 0.15, ease: 6, spin: 4 };
+const GAZE = { lead: 0.22, leadMax: 0.45, round: 1.9, up: 0.45, view: 0.6, viewMax: 0.75 };
 const PITCH_MAX = 1.05, CAM_LOW = 0.5, LOOK_KEY = 1.1, LOOK_BACK = 1.0;
 // the touch stick (share of its reach): runs past STICK_RUN and walks again below STICK_WALK; within STICK_AHEAD (rad,
 // 7°) of straight up it walks straight ahead
@@ -361,6 +370,9 @@ export class Player {
     this.pos = actor.holder.position;
     this.eyeH = eyeHeight(actor);
     this.headBone = actor.root.getObjectByName('Head') || null;
+    this.look?.reset();
+    this.look = new HeadLook(actor.root, actor.holder);
+    actor.holder.rotation.z = 0;
     if (this.cam) this.cam.headAvg = null;
     // first person: one more ring of wall rays at the eyes (a sill, a pilaster or a rail the footprint leaves out)
     this.wallRaysFp = [...WALL_RAY_H, this.eyeH];
@@ -562,7 +574,8 @@ export class Player {
   }
 
   update(dt) {
-    if (this.scripted) { this.speed = 0; this.vy = 0; this.updateCamera(dt); return; }
+    if (this.scripted) { this.speed = 0; this.vy = 0; this.look.reset(); this.sway(dt, 0); this.updateCamera(dt); return; }
+    const h0 = this.heading;
     const inp = this.goal ? this.goalInput(dt) : this.enabled ? this.input() : { fwd: 0, turn: 0, run: false };
     if (inp.tilt) {
       const c = this.cam;
@@ -620,8 +633,43 @@ export class Player {
     // turning on the spot: short steps round (characters.js turnStep), not a statue turned on a plate
     if (!target && !this.speed && inp.turn) turnStep(this.actor);
     else locomotion(this.actor, this.speed, WALK + 0.5);
+    const spin = dt > 0 ? clamp(wrapAngle(this.heading - h0) / dt, -SWAY.spin, SWAY.spin) : 0;
+    this.sway(dt, this.speed * spin);
+    this.look.release();
     this.actor.mixer.update(dt);
+    this.gaze(dt, spin);
     this.updateCamera(dt, inp);
+  }
+
+  // going round a bend the body leans into it, as a runner's does: by the pull to the side (m/s2: speed times the
+  // heading's turn), a part of what would balance it, eased (a quick turn of the stick is a lean of a moment)
+  sway(dt, pull) {
+    const to = this.fpv ? 0 : clamp(Math.atan(pull / 9.8) * SWAY.part, -SWAY.max, SWAY.max);
+    this.lean = (this.lean || 0) + (to - (this.lean || 0)) * (1 - Math.exp(-dt * SWAY.ease));
+    if (Math.abs(this.lean) < 1e-4 && !to) this.lean = 0;
+    this.actor.holder.rotation.z = -this.lean;        // (left is +x: a turn to the left, the heading growing, leans there)
+  }
+
+  // somebody speaks to the walker: the head turns to them for `secs` (life.js: a greeting, 「좀 지나갈게요」)
+  heed(holder, top, secs) { this.heeded = { holder, top, left: secs }; }
+
+  // where the head turns (headlook.js): to whoever speaks to you; walking, into the turn; standing, where the view
+  // looks (the mouse drags the view round the walker: the head follows it as far as a neck goes, and up to what the
+  // view looks up at), but not with the view in front of the face
+  gaze(dt, spin) {
+    let yaw = 0, nod = 0;
+    const c = this.cam, hd = this.heeded;
+    if (hd && ((hd.left -= dt) <= 0 || !hd.holder.parent)) this.heeded = null;
+    if (this.fpv || this.goal || this.camOverride || !this.enabled) { /* as the clip has it (a game's own scene too) */ }
+    else if (this.heeded) {
+      const o = hd.holder.position, dx = o.x - this.pos.x, dz = o.z - this.pos.z, y = wrapAngle(Math.atan2(dx, dz) - this.heading);
+      if (Math.abs(y) < GAZE.round) { yaw = y; nod = Math.atan2(this.pos.y + this.eyeH - (o.y + hd.top - 0.12), Math.hypot(dx, dz)); }
+    } else if (Math.abs(this.speed) > 0.3) yaw = clamp(spin * GAZE.lead, -GAZE.leadMax, GAZE.leadMax);
+    else {
+      const o = wrapAngle(c.orbit);
+      if (Math.abs(o) < GAZE.round) { yaw = clamp(o * GAZE.view, -GAZE.viewMax, GAZE.viewMax); nod = Math.min(0, c.lift) * GAZE.up; }
+    }
+    this.look.update(dt, yaw, nod);
   }
 
   updateCamera(dt, inp = { fwd: 0, turn: 0 }) {
