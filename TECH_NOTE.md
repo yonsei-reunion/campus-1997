@@ -33,7 +33,7 @@ npm test             # web/test: 순위 판정 · 순위 서버 · 판정 자료
 - `?memo=<id>` · `?game=<key>` · `?card=<id>` 는 제목 화면 대신 출발 창(`#intro.quick`, `main.js` quick): 캐릭터 · 시점(· 계절)만 고르고 바로 감. 계절은 쪽지를 붙인 계절(`notes.season`, 2026-12-02 전 쪽지는 '' → 고름), 응원 연습은 9월(`src/games.js` GAME_SEASON). 미니 게임의 이름 · 설명은 `src/games.js` 한 곳
 - 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
 - 새 소식 · 자료 출처 · 캠퍼스 사람들은 첫 페이지에만 둠(게임 화면에는 「홈」 링크 하나). 「자료 출처 · 고마운 분들」 글은 `src/credits.js`. 게임의 `play.html?credits` 는 `./#credits` 로 넘김
-- 추억 카드 탭은 게임의 카드(`campus.json` 의 `landmarks`)를 사진 타일로 보이고, 누르면 카드 한 장이 열림(`#cards/<id>`). 2 MB 인 `campus.json` 을 받지 않게 `vite.config.js` 의 `memory-cards` 가 카드에 쓰는 것만 뽑아 모듈 `virtual:memory-cards` 로 줌(탭을 처음 열 때 읽음, 사진 주소는 게임이 받는 주소 그대로). 「그 자리로 가기」 `play.html?card=<id>` 는 그 카드의 자리(출발할 곳의 ★)에서 걷기 시작
+- 추억 카드 탭은 게임의 카드(`campus.json` 의 `landmarks`)를 그 자리의 게임 화면 타일(`web/public/assets/cards/<id>.jpg`: `tools/snapshots.json` 의 `cards/<id>` 카메라, 카드를 더하면 카메라도 더함)로 보이고, 누르면 카드 한 장이 열림(`#cards/<id>`, 연도 딱지는 없음). 2 MB 인 `campus.json` 을 받지 않게 `vite.config.js` 의 `memory-cards` 가 카드에 쓰는 것만 뽑아 모듈 `virtual:memory-cards` 로 줌(탭을 처음 열 때 읽음, 사진 주소는 게임이 받는 주소 그대로). 「그 자리로 가기」 `play.html?card=<id>` 는 그 카드의 자리(출발할 곳의 ★)에서 걷기 시작
 - 캐릭터 탭은 `people.html` 과 같은 3D 판: `src/people.js` 의 `mountPeople(상자, { prefix, base })` 를 탭을 처음 열 때 동적으로 읽음(한 사람 `#people/<id>`). 모양은 `src/people.css`
 - 게임 소개 탭의 화면은 `web/public/assets/home/`. `tools/snapshots.json` 의 `game/*` 카메라가 `docs/game/` 과 함께 찍음(`/update-snapshots`)
 - 헤드리스 도구는 게임을 `http://localhost:<포트>/play.html` 로 엶

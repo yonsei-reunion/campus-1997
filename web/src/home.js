@@ -231,7 +231,7 @@ async function loadIndoor() {
   }
 }
 
-// ------------------------------------------------------------------ 추억 카드 (사진 타일 → 누르면 카드 한 장)
+// ------------------------------------------------------------------ 추억 카드 (게임 화면 타일 → 누르면 카드 한 장)
 // 카드는 게임의 것과 같은 자료다(campus.json 의 landmarks: tools/build_campus.py 의 LANDMARKS). 2 MB 인 campus.json 을
 // 받지 않게, vite 가 카드에 쓰는 것만 뽑아 모듈로 준다(vite.config.js memory-cards: 사진 주소는 게임이 받는 주소 그대로).
 const CARD_CREDIT = '사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 동문 제공';   // (출처를 따로 적지 않은 카드: src/ui.js openMemory 와 같은 글)
@@ -245,13 +245,13 @@ async function loadCards() {
   for (const c of cards) {
     const a = grid.appendChild(el('a', 'card-tile'));
     a.href = `#cards/${c.id}`;
-    const shot = a.appendChild(el('span', 'shot'));
-    if (c.photo.length) {
+    // (타일의 그림: 그 자리의 게임 화면, assets/cards/<id>.jpg. 아직 안 찍은 카드는 카드의 첫 사진, 그것도 없으면 별)
+    const shot = a.appendChild(el('span', 'shot')), src = c.shot || c.photo[0];
+    if (src) {
       const img = shot.appendChild(el('img'));
-      img.src = c.photo[0]; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-      if (c.photo.length > 1) shot.appendChild(el('i', 'more-shots', `사진 ${c.photo.length}장`));
+      img.src = src; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
     } else shot.classList.add('none');
-    a.appendChild(el('span', 'year', c.year));
+    if (c.photo.length) shot.appendChild(el('i', 'more-shots', `옛 사진 ${c.photo.length}장`));
     a.appendChild(el('b', '', c.name));
     if (c.title !== c.name) a.appendChild(el('span', 'sub', c.title));
     a.addEventListener('click', (e) => {
@@ -302,7 +302,6 @@ function openCard(id) {
     const img = f.appendChild(el('img'));
     img.src = src; img.alt = c.title;
   }
-  $('.year', view).textContent = c.year;
   $('#card-title').textContent = c.title;
   $('.text', view).textContent = c.text;
   const credit = $('.credit', view);

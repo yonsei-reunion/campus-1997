@@ -14066,6 +14066,19 @@ LANDMARKS.append(dict(
     text='중앙도서관과 학생회관 사이, 한글탑 화단 북동쪽에 서 있던 복사꽃 나무. 봄이면 한 나무에 흰색 · 분홍 · 빨간 꽃이 '
          '함께 피어 「미친나무」라 불렀다. 2013년 백양로 공사 때 삼애캠퍼스로 옮겼으나 너무 늙어 돌아오지 못하고 죽었다. '
          '씨앗을 길러 온 서상규 교수가 2017년 3월 그 자손 나무를 학교에 기증해 한글탑 옆에 심었다.'))
+# 과학관 천문대: the silver dome on the east wing's roof (blender/generic.py observatory, reference/고증/3.10 「돔」:
+# centre (-224.7, 19.2)).  From the foot of the hall the parapet hides it; the spot is the south-west corner of the paved
+# forecourt, 57 m from the dome, where the walker sees it over the east wing with the entrance flight below (face:
+# places.js).  The photograph: the school site's 1996 page of 이과대학 (자료 R sci.jpg, taken from by 중앙도서관)
+LANDMARKS.append(dict(
+    id='observatory', name='과학관 천문대', pos=[-264.0, -21.0], r=16,
+    face=[-224.7, 19.2],
+    photo=['photos/observatory_1996.jpg'],
+    title='과학관 천문대', year='1996',
+    credit='사진: 연세대학교 홈페이지 「캠퍼스 구경」 (1996년, 중앙도서관 쪽에서 본 과학관)',
+    text='과학관 동쪽 날개 지붕 위, 네모난 탑에 얹힌 은빛 천문대 돔. 1984년 6월 준공한 과학관은 이과대학의 건물이고, '
+         '1996년 학교 홈페이지는 이과대학을 이 돔이 보이는 사진으로 소개했다. 건물 바로 아래에서는 지붕 난간에 가려 보이지 않아, '
+         '앞마당 끝이나 중앙도서관 쪽에서 올려다봐야 보인다.'))
 # - the two beds west of the side road (reference/고증/2.3.4 「서쪽 두 화단과 차가 선 길」, LIB_W97): the same round
 #   clipped shrubs about 3 m apart round all four edges (summer centres where three or more 1997 / 1999 frames read
 #   them, else the 1996 winter's; each row's median width), set off the car road, the walks and the side road's

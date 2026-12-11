@@ -86,8 +86,10 @@ function memoryCards(url) {
       if (id !== `\0${CARDS}`) return null;
       this.addWatchFile(file);
       const cards = JSON.parse(readFileSync(file, 'utf8')).landmarks.map((l) => ({
-        id: l.id, name: l.name, title: l.title, year: l.year, text: l.text,
+        id: l.id, name: l.name, title: l.title, text: l.text,
         photo: (l.photo || []).map((src) => url(`assets/${src}`)), credit: l.credit, link: l.link,
+        // (타일의 그림: 그 자리의 게임 화면, tools/snapshots.json 의 cards/<id> 가 찍음)
+        shot: existsSync(new URL(`./public/assets/cards/${l.id}.jpg`, import.meta.url)) ? url(`assets/cards/${l.id}.jpg`) : undefined,
       }));
       return `export default ${JSON.stringify(cards)};`;
     },

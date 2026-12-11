@@ -106,7 +106,7 @@
       <p class="aside"><a href="chunchu1997.html">1997년 연세춘추 기사 목록 보기</a> (중앙도서관 6층 신문열람대에 놓인 신문)</p>
     </section>
 
-    <!-- 추억 카드: 게임에서 그 자리에 가야 열리는 카드(campus.json 의 landmarks)를 사진 타일로, 누르면 카드가 열림(#cards/<id>) -->
+    <!-- 추억 카드: 게임에서 그 자리에 가야 열리는 카드(campus.json 의 landmarks)를 그 자리의 게임 화면 타일로, 누르면 카드가 열림(#cards/<id>) -->
     <section id="cards" class="panel" role="tabpanel" aria-labelledby="tab-cards" hidden>
       <div class="panel-head bk-head">
         <h2>추억 카드 <small id="card-count"></small></h2>
@@ -189,7 +189,7 @@
     </section>
   </main>
 
-  <!-- 추억 카드 한 장(추억 카드 탭의 타일을 누르면 열림): 사진 · 연도 · 제목 · 글 · 사진 출처, 게임의 카드(play.html #memory)와 같은 내용 -->
+  <!-- 추억 카드 한 장(추억 카드 탭의 타일을 누르면 열림): 사진 · 제목 · 글 · 사진 출처, 게임의 카드(play.html #memory)와 같은 내용(연도 딱지는 뺌) -->
   <dialog id="card-view" class="card-view" aria-labelledby="card-title">
     <header class="card-head">
       <span class="place"></span>
@@ -198,7 +198,6 @@
     </header>
     <div class="photos"></div>
     <div class="caption">
-      <span class="year"></span>
       <h3 id="card-title"></h3>
       <p class="text"></p>
       <small class="credit"></small>
@@ -208,8 +207,8 @@
       <a class="act go">그 자리로 가기</a>
       <span class="copy"></span>
       <span class="nav">
-        <button type="button" class="act prev" aria-label="앞 카드">← 앞<span class="w"> 카드</span></button>
-        <button type="button" class="act next" aria-label="다음 카드">다음<span class="w"> 카드</span> →</button>
+        <button type="button" class="act prev" aria-label="앞 카드">←&nbsp;앞<span class="w">&nbsp;카드</span></button>
+        <button type="button" class="act next" aria-label="다음 카드">다음<span class="w">&nbsp;카드</span>&nbsp;→</button>
       </span>
     </div>
   </dialog>
