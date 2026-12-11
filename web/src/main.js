@@ -1926,6 +1926,65 @@ async function main() {
   $('#cheer-start').addEventListener('click', (e) => { sound.start(); openCheer(e); });
   $('#cheer-go').addEventListener('click', openCheer);
   $('#cheer-quit').addEventListener('click', (e) => { e.stopPropagation(); cheer?.stop(); });
+  // 농구 시합 (src/pickup.js): basketball on the court before 대강당, three to six a side, with its own view from the
+  // side and its own keys: the walker waits on the court unseen while it is on
+  let pickup = null, pickupLoad = null;
+  // (the court's own balls, hoops.js, lie where they are but are not seen meanwhile)
+  const courtBalls = (on) => { for (const b of ball?.balls ?? []) b.mesh.visible = on; };
+  const pickupGame = { on: () => !!pickup?.on, busy: () => !!pickup?.busy, stop: () => pickup?.stop(),
+    // (the court's own balls may come in after the game has begun: hoops.js is fetched near the court)
+    update: (dt, t, p) => { if (pickup?.active && ball?.free.mesh.visible) courtBalls(false); pickup?.update(dt, t, p); },
+    pauseButtons: (game) => { $('#pickup-go').hidden = game || !S.court; $('#pickup-quit').hidden = !pickup?.on; } };
+  games.push(pickupGame);
+  const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup }) => (pickup = new Pickup({
+    scene, camera, player, cast, sound, crowd, shadows, blobs, mobile: MOBILE, court: S.court, hero: () => heroId,
+    ensure: (x, y) => chunks.ensure(x, y),
+    portrait: (id) => pickEl.querySelector(`button[data-id=${id}] canvas`),
+    fade: (on, text = null) => { if (text) $('#fade').dataset.wait = text; return fadeTo(on, !!text); },
+    // (under the black: whatever else is on is let go of)
+    onStart: async () => {
+      if (bird.active) leaveBird();
+      if (indoor) await leaveIndoor(true);
+      shootout?.stop();
+      race?.stop();
+      race?.closePicker();
+      stopGames(pickupGame);
+      digicam.close();
+      if (ui.memoryOpen) ui.closeMemory();
+      if (ui.mapOpen) ui.toggleMap(false);
+      memos.closeAll();
+      ball?.drop();
+      if (!started) startWalk(null, ' ');
+      paused = false;
+      $('#pause').hidden = true;
+      ui.setPrompt(null);
+    },
+    onBegin: () => {
+      touch.reset();
+      courtBalls(false);
+      forest.update(camera.position, true);
+    },
+    onFail: (err) => { player.enabled = started && !paused; gameFailed('pickup', err); },
+    onPickClosed: () => { player.enabled = started && !paused; },
+    onQuit: () => {
+      courtBalls(true);
+      player.keys.clear();
+      touch.reset();
+      resume();
+      ui.toast('농구장에서 산책을 이어 가요');
+    },
+  }))).catch((err) => { pickupLoad = null; return gameFailed('pickup', err); }));
+  const openPickup = async (e) => {
+    e?.stopPropagation(); e?.currentTarget?.blur();
+    const g = await loadPickup();
+    if (!g || g.on) return;
+    if (started) { paused = false; $('#pause').hidden = true; player.enabled = false; }
+    g.openPicker();
+  };
+  $('#pickup-start').hidden = !S.court;
+  $('#pickup-start').addEventListener('click', (e) => { sound.start(); openPickup(e); });
+  $('#pickup-go').addEventListener('click', openPickup);
+  $('#pickup-quit').addEventListener('click', (e) => { e.stopPropagation(); pickup?.stop(); });
   // 강의실 찾기 (src/timetable.js): a timetable picked from the title card or the settings card, its halls' doors in turn
   let lecture = null, lectureLoad = null;
   const lectureGame = {
@@ -2000,7 +2059,7 @@ async function main() {
   // a mini game under way has its address (./?game=<key>) as a history entry (src/nav.js): the browser's back lets go
   // of it, to the title card when it was started from there, else to the walk. Each game marks the body while it is
   // on (the class names below); the click that started it says from where
-  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday' };
+  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday', pickup: 'pickup' };
   let gameOn = null, gameFromTitle = false, clickOnTitle = false;
   addEventListener('click', () => { clickOnTitle = !started; }, true);
   new MutationObserver(() => {
@@ -2258,6 +2317,8 @@ async function main() {
     if (!started || memos.open || digicam.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
+    // (농구 시합 has its own keys: here only the settings card)
+    if (pickup?.active) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
     // (the settings card is open: Enter is its focused button's, and no card opens behind it)
     if (paused && (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')) return;
     if (e.code === 'KeyB' && !ui.memoryOpen) { enterBird(); return; }
@@ -2549,7 +2610,7 @@ async function main() {
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
-    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; },
+    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
     // (the kits whole for it: it draws them from above, tile by tile)
     bakeSunMap: async () => {
@@ -2588,6 +2649,7 @@ async function main() {
   $('#cheer-start').disabled = false;
   $('#class-start').disabled = false;
   $('#bday-start').disabled = false;
+  $('#pickup-start').disabled = false;
   document.querySelectorAll('#panel-indoor button').forEach((b) => { b.disabled = false; });
   // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game
   if (quick) {

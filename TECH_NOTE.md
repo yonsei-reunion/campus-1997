@@ -106,6 +106,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `town.js` | 정문 밖: 성산로 · 철둑 · 창천동 · 신촌 로터리 모델을 장면에 넣음, 성산로 · 연세로 · 로터리의 차와 시내버스, 신호등 |
 | `carmesh.js` | 차 모형을 정점 색 메시 하나로 합침(정문 밖의 차, 멀리 있는 백양로의 차) |
 | `hoops.js` · `ballpose.js` · `shootout.js` | 농구공 물리와 타이밍 슛, 농구 동작(슛 · 받기 · 줍기 · 패스), 1분 슛 게임. 처음 화면에서는 받지 않음 |
+| `pickup.js` · `pickuprules.js` | 농구 시합: 대강당 앞 농구장의 3 : 3 ~ 6 : 6 경기(선수 · 공 · 규칙 · 상대 AI · 옆에서 보는 카메라), three.js 없는 자료(선수 열둘의 포지션 · 능력치, 팀 짜기, 슛 확률). 게임을 열 때 받음 |
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
@@ -223,6 +224,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - Quaternius 의 CC0 모듈러 캐릭터를 `blender/characters.py` 가 부품을 섞고 1997년 옷차림으로 칠해 17명을 만듭니다(sim-office 의 `tools/office-characters.py` 를 고쳐 씀). 키는 실제 크기(남 1.73 m, 여 1.61 m).
   - 17명의 GLB 는 Draco 로 압축합니다(`characters.py` 가 내보낸 뒤 `tools/draco_glb.mjs --normal 12`: gzip 한 명 207 → 80 KB, 17명 3.4 → 1.4 MB). GLB 를 직접 해석하는 도구(`nose_profile.py` · `lower_face.py` · `face_outline.py` · `metamoa_character.py`)는 `tools/glb_plain.py` 로 풀어서 읽습니다. 리그(`rig-*.glb`)는 그대로
 - 애니메이션은 남녀 리그 파일 둘(`rig-umc.glb` · `rig-women.glb`, 각 약 250 KB)에 들어 있습니다. 서기 · 걷기 · 뛰기 · 앉기는 모션 캡처를 리그에 옮긴 것입니다(`blender/mocap.py`, 자료는 `tools/fetch_mocap.py` 가 `assets_src/mocap/` 에 받음).
+  - 농구 시합에서만 쓰는 동작(드리블 · 수비 · 레이업 · 점프)은 리그 파일에 넣지 않고 `hoops-umc.glb` · `hoops-women.glb` 에 따로 두어 경기를 시작할 때만 받음(아래 「농구 시합」)
   - 여자의 ACCAD 테이크는 어깨를 2.6 cm 내려 두고 섬: `level` 로 쇄골의 평균 회전을 빼고 `posture` 로 목을 세움. Quaternius 의 서 있는 클립(팔짱 · 전화 · 남자의 이야기)은 한 발을 앞에 두고 16° 숙인 자세: `upright` · `stride` 로 세우고 발을 모음(고증 4.13)
   - 「둘러보라」는 연기의 테이크는 고개가 어깨 너머까지 돌아감(남 −123° ~ +105°): `CLIPS` 의 `look`(가슴에 대한 목 · 머리 회전을 줄임) · `calm`(그 회전을 눅임) · `turn`(골반이 도는 폭) · `sway` 로 ±30° 안팎까지 줄임(고증 4.13)
   - 클립: `walk-slow` · `walk` · `walk-fast`(남 0.80 · 1.38 · 1.60 m/s, 여 0.76 · 1.14 · 1.52 m/s) · `sprint`, `idle` · `idle-shift`(체중 이동) · `idle-look`(두리번) · `idle-fold`(팔짱) · `talk` · `phone`, `sit` · `sit-talk`. 손 흔들기(`emote-yes`) · 손 뻗기(`interact-right`)는 팩의 것, 고개 젓기(`emote-no`)는 `idle` 첫 자세에서 만듦
@@ -411,6 +413,34 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 판마다의 기록은 `localStorage` 의 `y97-shoot-records`(`shootrecords.js`: 골 → 성공률 → 먼저 한 판 순, 100판까지). 결과 창이 순위 · 이름 칸 · 상위 다섯을, 첫 화면 · 잠시 멈춤 창의 「순위 보기」가 상위 스물을 보입니다(누를 때 `import()`). 예전 `y97-shoot-best` 는 이름 없는 「이전 기록」 한 판으로 읽습니다.
   - `?game=shoot` 은 첫 화면을 게임 카드로(`body.game-shoot`), `&view=first|third` 는 시점을 정합니다. 「주소 복사」는 `util.js` `copyButton`(Clipboard API, 안 되면 숨은 칸 선택).
 - `people.html` 의 「슛」 · 「패스」가 같은 `BallForm` 을 씁니다. `window.__people.ballAt = t` 로 그 순간에 멈춰 자세를 봅니다.
+
+### 농구 시합
+
+대강당 앞 농구장(이동식 골대 둘이 20.18 m 를 두고 마주 선 선 없는 마당: 고증 4.5)에서 하는 경기입니다(`pickup.js`, `?game=pickup`).
+
+- 코트
+  - 길이는 두 골대 사이(`campus.json` `statues.court.L`), 폭은 12 m(대강당 돌계단 발치와 서쪽 포장 가장자리 사이의 평평한 아스팔트)
+  - 선(옆줄 · 엔드라인 · 중앙선 · 제한구역 · 3점 라인 6.25 m)은 게임 동안만 그리는 분필 선(`lines()`)이고 끝나면 지웁니다. 폭이 좁아 3점 라인은 옆줄에서 끊깁니다.
+  - 하프코트(3 : 3 · 4 : 4)는 북쪽 골대 하나, 풀코트(3 : 3 ~ 6 : 6)는 둘. 하프코트에서 공을 뺏으면 3점 라인 밖으로 나갔다가 공격합니다(`mustClear`).
+- 선수 열둘(`pickuprules.js` `ROSTER`): 걸을 수 있는 열셋에서 서연(치마)을 뺌. 포지션 다섯(PG ~ C)과 능력치 여섯(스피드 · 중거리슛 · 3점슛 · 패스 · 수비 · 리바운드), 덩크는 성구만
+  - 팀은 고른 선수를 넣고 자리마다 포지션이 가까운 선수를 번갈아 뽑습니다(`draft`). 윗옷 재질(`TOPS`)에 팀 색(청 · 백)을 입힙니다.
+  - 능력치가 쓰이는 곳: 달리는 빠르기, 슛 확률(`shotChance`: 거리 · 타이밍 · 수비가 가린 정도), 패스의 빠르기와 가로채일 확률, 스틸 · 블록, 뛰어오르는 높이
+- 진행
+  - 전반 · 후반 2 · 3 · 5분, 동점이면 먼저 넣는 팀이 이기는 연장. 공격 제한 24초, 아웃, 파울 없음
+  - 풀코트는 득점 뒤 엔드라인 밖에서 패스로 시작하고(`deadBall`), 하프코트는 공격권을 넘겨 탑에서 시작합니다.
+  - 슛은 놓는 순간에 들어갈지 정하고(`shoot`) 공을 림 한가운데나 림 가장자리로 날립니다. 빗나간 공은 림에서 튀어 리바운드가 됩니다.
+  - 점프슛은 누르고 있다가 점프 꼭대기(0.62 s)에서 떼면 확률이 오르고, 골대 3.3 m 안에서 달려들면 레이업, 성구는 3.2 m 안에서 앞이 비어 있으면 덩크입니다.
+- 조작하는 선수는 한 명(공을 가진 우리 선수, 수비 때는 고른 선수)이고 나머지 열한 명까지는 `think()` 가 움직입니다.
+  - 공격: 자리(`SPOTS`)를 지키다 골 밑으로 자르고, 공을 가지면 슛 · 돌파 · 패스를 기대 점수로 고름
+  - 수비: 맡은 선수와 골대 사이. 돌파당하면 한 명이 도와주고, 슛에 뛰고, 손을 뻗어 뺏음
+  - 솜씨 세 단계(`LEVELS`)는 판단 사이의 시간 · 슛 타이밍 · 슛에 뛰는 확률 · 손을 뻗는 빈도를 바꿉니다.
+- 동작
+  - 달리기 · 서기는 리그의 클립, 슛 · 패스 · 받기는 `ballpose.js`, 드리블 · 레이업 · 덩크 · 점프 · 뺏기는 클립 위에 팔 IK 로 얹습니다(`poseDribble` 등). 돌린 팔 뼈는 믹서가 돌기 전에 클립 값으로 되돌립니다(`ArmKeep`).
+  - 농구 클립(드리블 달리기 둘 · 제자리 드리블 · 수비 자세 · 옆걸음 둘 · 슛 · 레이업 · 점프)은 `hoops-umc.glb` · `hoops-women.glb`(각 약 170 KB)에 따로 있고 경기를 시작할 때만 받습니다. 이 가운데 슛(`b-shot`) · 레이업(`b-layup`) 클립은 파일에만 있고 게임은 아직 쓰지 않습니다(슛은 `ballpose.js`, 레이업은 달리는 클립 위의 IK). 리그 파일과 같은 뼈대에 클립만 있고, 클립마다 길이 · 도약 · 착지 시각 · 속도가 루트 노드 extras `hoops` 에 JSON 으로 들어 있습니다.
+  - `blender/mocap.py` `HOOPS` 가 CMU 테이크에서 만들고, `blender -b --factory-startup --python blender/characters.py -- hoops` 로 이 두 파일만 다시 만듭니다(`rigs` 와 전체 빌드에는 들지 않음).
+- 화면: 카메라는 대강당 쪽 옆줄 밖 6.5 m, 높이 5.2 m 에서 백양로 쪽을 봅니다(`VIEW`, `player.camOverride`). 걷는 사람은 코트에 숨겨 두고(`hideBody`), 코트에 들어온 군중은 끝날 때까지 감춥니다.
+- 전적은 이 브라우저의 `localStorage` `y97-pickup-records` 에만 남습니다(전체 순위 없음: `games.js` `NO_RANK`).
+- 헤드리스 확인: `__y97.pickup.start({ hero, mode, n, mins, level })` 로 바로 시작하고, `auto = true` 면 우리 팀도 스스로 뜁니다. `manual = true` 뒤 `frame(1/30)` 을 돌리면 그리지 않고 한 판(4분)을 3초에 끝내고, `counts` 에 슛 종류별 성공 · 실패, 스틸 · 블록 · 아웃 · 리바운드 횟수가 쌓입니다. `view = { p, dx, dy, dz, fov }` 는 한 선수를 가까이서 봅니다.
 
 ### 달리기
 
@@ -907,6 +937,7 @@ blender -b --factory-startup --python blender/sky_bake.py         # 하늘 텍�
 node tools/bake_sun_shadows.mjs <포트>   # (web 에서 npx vite 를 띄운 뒤) 폰용 구운 해 그림자 · 걷는 면 높이
 python3 tools/fetch_mocap.py                                      # 사람 리그의 모션 캡처 원본 (assets_src/mocap/, 33 MB)
 blender -b --factory-startup --python blender/characters.py       # 사람 17명 + 리그 2개 (assets_src/quaternius/ · assets_src/mocap/ 필요)
+blender -b --factory-startup --python blender/characters.py -- hoops   # 농구 시합의 동작 클립 파일 둘(hoops-*.glb)만
 blender -b --factory-startup --python blender/build.py -- statues   # 청동 조각상의 원형 → 메시 · 텍스처 (assets_src/blender-human-base-meshes/ 필요, 출처.txt)
 ```
 

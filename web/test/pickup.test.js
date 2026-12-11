@@ -1,0 +1,143 @@
+// 농구 시합(src/pickup.js)의 자료와 셈(src/pickuprules.js): 선수 열둘, 코트와 인원, 팀 짜기, 3점 라인, 슛 확률, 전적.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from '../src/pickuprules.js';
+import { mulberry32 } from '../src/prng.js';
+import { GAME_LIST, NO_RANK } from '../src/games.js';
+
+describe('선수', () => {
+  test('열둘이고 서연(p11)은 없음', () => {
+    assert.equal(IDS.length, 12);
+    assert.ok(!IDS.includes('p11'));
+    // (교수 p07 · 직원 p08 · p14, 주인공이 아닌 p05 도 없음)
+    for (const id of ['p05', 'p07', 'p08', 'p14']) assert.ok(!IDS.includes(id), id);
+  });
+  test('덩크는 성구(p04)만', () => {
+    assert.deepEqual(IDS.filter((id) => ROSTER[id].dunk), ['p04']);
+  });
+  test('포지션이 있고 능력치는 40 ~ 99 의 정수', () => {
+    for (const id of IDS) {
+      const st = ROSTER[id];
+      assert.ok(POS[st.pos], `${id} 의 포지션 ${st.pos}`);
+      for (const [k] of STATS) assert.ok(Number.isInteger(st[k]) && st[k] >= 40 && st[k] <= 99, `${id}.${k} = ${st[k]}`);
+    }
+  });
+  test('능력치가 같은 선수가 없고 포지션 다섯이 모두 있음', () => {
+    const lines = IDS.map((id) => STATS.map(([k]) => ROSTER[id][k]).join(','));
+    assert.equal(new Set(lines).size, IDS.length);
+    assert.deepEqual([...new Set(IDS.map((id) => ROSTER[id].pos))].sort(), Object.keys(POS).sort());
+  });
+  test('가드는 센터보다 빠르고 패스가 좋고, 센터는 리바운드가 좋음', () => {
+    const avg = (pos, k) => { const l = IDS.filter((id) => ROSTER[id].pos === pos); return l.reduce((s, id) => s + ROSTER[id][k], 0) / l.length; };
+    assert.ok(avg('PG', 'spd') > avg('C', 'spd'));
+    assert.ok(avg('PG', 'pas') > avg('C', 'pas'));
+    assert.ok(avg('C', 'reb') > avg('PG', 'reb'));
+    assert.ok(avg('SG', 'tre') > avg('PF', 'tre'));
+  });
+});
+
+describe('코트와 인원', () => {
+  test('하프코트는 3 : 3 · 4 : 4, 풀코트는 3 : 3 ~ 6 : 6', () => {
+    assert.deepEqual(MODES.half.sizes, [3, 4]);
+    assert.deepEqual(MODES.full.sizes, [3, 4, 5, 6]);
+  });
+  test('인원마다 공격 자리가 그 수만큼', () => {
+    for (const n of MODES.full.sizes) {
+      assert.equal(SPOTS[n].length, n);
+      for (const [out, lat] of SPOTS[n]) assert.ok(out >= 0 && out < 9 && Math.abs(lat) <= DIM.wide, `${n}: ${out}, ${lat}`);
+    }
+  });
+  test('시간과 난이도', () => {
+    assert.deepEqual(LENGTHS, [2, 3, 5]);
+    assert.deepEqual(Object.keys(LEVELS), ['easy', 'normal', 'hard']);
+    assert.ok(LEVELS.easy.err > LEVELS.hard.err && LEVELS.easy.contest < LEVELS.hard.contest);
+  });
+  test('게임 목록에 있고 전체 순위는 없음', () => {
+    assert.ok(GAME_LIST.some(([k]) => k === 'pickup'));
+    assert.deepEqual(NO_RANK, ['pickup']);
+  });
+});
+
+describe('draft', () => {
+  test('모든 선수 · 인원에서 두 팀이 n 명씩, 겹치지 않고, 고른 선수는 우리 팀', () => {
+    for (const hero of IDS) for (const n of MODES.full.sizes) for (let seed = 1; seed <= 5; seed++) {
+      const [us, them] = draft(hero, n, mulberry32(seed * 97 + n));
+      assert.equal(us.length, n);
+      assert.equal(them.length, n);
+      assert.ok(us.includes(hero));
+      const all = [...us, ...them];
+      assert.equal(new Set(all).size, 2 * n);
+      for (const id of all) assert.ok(ROSTER[id], id);
+    }
+  });
+  test('팀은 포지션 차례(가드 → 센터)', () => {
+    for (const n of MODES.full.sizes) for (const t of draft('p03', n, mulberry32(n))) {
+      for (let i = 1; i < t.length; i++) assert.ok(rankOf(t[i - 1]) <= rankOf(t[i]));
+    }
+  });
+  test('6 : 6 은 열둘이 모두 뜀', () => {
+    const [us, them] = draft('p04', 6, mulberry32(7));
+    assert.deepEqual([...us, ...them].sort(), [...IDS].sort());
+  });
+  test('같은 씨앗이면 같은 팀', () => {
+    assert.deepEqual(draft('p09', 4, mulberry32(42)), draft('p09', 4, mulberry32(42)));
+  });
+  test('두 팀에 가드와 골 밑 선수가 하나씩은 있음(3 : 3 도)', () => {
+    for (let seed = 1; seed <= 20; seed++) for (const t of draft('p12', 3, mulberry32(seed))) {
+      assert.ok(t.some((id) => rankOf(id) <= 1), `가드 없음: ${t}`);
+      assert.ok(t.some((id) => rankOf(id) >= 3), `골 밑 없음: ${t}`);
+    }
+  });
+  test('못 고르는 선수 · 인원은 거절', () => {
+    assert.throws(() => draft('p11', 4));
+    assert.throws(() => draft('p04', 7));
+    assert.throws(() => draft('p04', 2));
+  });
+});
+
+describe('isThree', () => {
+  test('골대 앞은 반원 6.25 m, 골대 옆은 직선', () => {
+    assert.equal(isThree(6.2, 0), false);
+    assert.equal(isThree(6.3, 0), true);
+    assert.equal(isThree(4.5, 4.5), true);
+    assert.equal(isThree(4.3, 4.3), false);
+    assert.equal(isThree(-1, 6.0), false);
+    assert.equal(isThree(-1, 6.3), true);
+  });
+});
+
+describe('shotChance', () => {
+  const st = ROSTER.p02, base = { kind: 'jump', d: 5, three: false, st, q: 0.5, cover: 0 };
+  test('0.02 ~ 0.97 안', () => {
+    for (const id of IDS) for (const kind of ['jump', 'layup', 'dunk']) for (const d of [0.5, 3, 6, 9, 14]) for (const q of [0, 0.5, 1]) for (const cover of [0, 0.5, 1]) {
+      const p = shotChance({ kind, d, three: d > 6.25, st: ROSTER[id], q, cover });
+      assert.ok(p >= 0.02 && p <= 0.97, `${id} ${kind} ${d} ${q} ${cover}: ${p}`);
+    }
+  });
+  test('멀수록, 타이밍이 어긋날수록, 수비가 가릴수록 낮음', () => {
+    assert.ok(shotChance({ ...base, d: 3 }) > shotChance({ ...base, d: 6 }));
+    assert.ok(shotChance({ ...base, q: 0 }) > shotChance({ ...base, q: 0.5 }));
+    assert.ok(shotChance({ ...base, q: 0.5 }) > shotChance({ ...base, q: 1 }));
+    assert.ok(shotChance(base) > shotChance({ ...base, cover: 0.6 }));
+    assert.ok(shotChance({ ...base, kind: 'layup' }) > shotChance({ ...base, kind: 'layup', cover: 0.8 }));
+  });
+  test('덩크 > 레이업 > 중거리슛 > 3점슛', () => {
+    const p = ROSTER.p04;
+    const dunk = shotChance({ kind: 'dunk', st: p }), lay = shotChance({ kind: 'layup', st: p }), mid = shotChance({ kind: 'jump', d: 4.5, three: false, st: p }), tre = shotChance({ kind: 'jump', d: 6.5, three: true, st: p });
+    assert.ok(dunk > lay && lay > mid && mid > tre, `${dunk} ${lay} ${mid} ${tre}`);
+  });
+  test('능력치가 높은 선수가 잘 넣음', () => {
+    assert.ok(shotChance({ ...base, d: 6.5, three: true, st: ROSTER.p02 }) > shotChance({ ...base, d: 6.5, three: true, st: ROSTER.p06 }));
+    assert.ok(shotChance({ ...base, st: ROSTER.p02 }) > shotChance({ ...base, st: ROSTER.p15 }));
+  });
+});
+
+describe('tally', () => {
+  test('이긴 판 · 진 판을 셈', () => {
+    assert.deepEqual(tally([{ us: 21, them: 18 }, { us: 10, them: 12 }, { us: 8, them: 6 }]), { win: 2, lose: 1 });
+  });
+  test('깨진 기록은 건너뜀', () => {
+    assert.deepEqual(tally(null), { win: 0, lose: 0 });
+    assert.deepEqual(tally([null, {}, { us: '3', them: 1 }, { us: 3, them: 3 }, { us: 5, them: 2 }]), { win: 1, lose: 0 });
+  });
+});

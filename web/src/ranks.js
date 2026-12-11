@@ -7,7 +7,7 @@ import '@fontsource/hahmlet/800.css';
 import './home.css';
 import './ranks.css';
 import { doltQuery } from './dolt.js';
-import { GAME_LIST } from './games.js';
+import { GAME_LIST, NO_RANK } from './games.js';
 import { parseBoard, boardTitle, showValue, showDetail, TOP } from './rankrules.js';
 import { COURSES } from './courses.js';
 import { CHARTS } from './cheercharts.js';
@@ -60,6 +60,7 @@ async function main() {
   }
   box.textContent = '';
   for (const [key, name, desc, icon] of GAME_LIST) {
+    if (NO_RANK.includes(key)) continue;
     const mine = [...boards.entries()].filter(([, e]) => (GAME_OF[e.b.game] || e.b.game) === key);
     const order = ORDER[mine[0]?.[1].b.game];
     mine.sort(([, a], [, b]) => (order ? order(a.b) - order(b.b) : b.last.localeCompare(a.last)));

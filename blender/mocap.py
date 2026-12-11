@@ -482,9 +482,11 @@ def turn(mo, rz, origin):
     mo.R = rz[:, None] @ mo.R
 
 
-def cycle(tk, j, f0, f1, fps, down=None, flat=None, run=False):
+def cycle(tk, j, f0, f1, fps, down=None, flat=None, run=False, face=False):
     """Frames f0..f1 of the take (one stride: both ends at the same point of the gait) as a cycle in place of
-    n = round(T fps) frames. The frame of reference moves along an arc at the stride's mean speed and turn rate."""
+    n = round(T fps) frames. The frame of reference moves along an arc at the stride's mean speed and turn rate.
+    face: the body faces -Y on average instead of the way it goes (a step to the side): mo.dir is then the way it
+    goes, (x, y), and mo.ground how the ground moves under it each frame."""
     T = (f1 - f0) / tk.fps
     n = int(round(T * fps))
     if down is None and run:                                # (a running foot is never slow for long)
@@ -503,7 +505,11 @@ def cycle(tk, j, f0, f1, fps, down=None, flat=None, run=False):
     mid = v * (T / n) * np.stack([np.sin(th + w * T / n / 2), -np.cos(th + w * T / n / 2)], 1)   # (midpoint rule)
     c = hip[0] + np.concatenate([[[0, 0]], np.cumsum(mid[:-1], 0)])
     c += (hip[-1] - c[-1]) * (tau / T)[:, None]             # (what the arc misses of the chord: a millimetre)
-    turn(mo, rot_z(-th), np.concatenate([c, np.zeros((n + 1, 1))], 1))
+    off = 0.0
+    if face:                                                # (the mean angle from the way it goes to where it faces)
+        d = yaw - th
+        off = math.atan2(np.sin(d).mean(), np.cos(d).mean())
+    turn(mo, rot_z(-(th + off)), np.concatenate([c, np.zeros((n + 1, 1))], 1))
     # spread what is left between the two ends over the cycle, so that frame n is frame 0
     u = (tau / T - 0.5)
     mo.P = mo.P + (-u)[:, None, None] * (mo.P[-1] - mo.P[0])
@@ -513,13 +519,27 @@ def cycle(tk, j, f0, f1, fps, down=None, flat=None, run=False):
     mo.P[:, :, :2] -= hip_mid(mo)[:, :2].mean(0)            # the hips over the origin, on average
     mo.speed = v
     mo.turn = math.degrees(w * T)
+    if face:
+        mo.dir = np.array([math.sin(-off), -math.cos(-off)])
+        mo.ground = np.tile(-mo.dir * v / mo.fps, (n, 1))
     return mo
 
 
-def standing(tk, j, f0, f1, fps, fade=0.5, down=None, flat=None, loop=True):
+def standing(tk, j, f0, f1, fps, fade=0.5, down=None, flat=None, loop=True, sway=0.0):
     """Frames f0..f1 as a clip on the spot: facing -Y on average, the ankles' midpoint at the origin. A loop's first
     `fade` seconds blend from what follows f1 into what follows f0 (the take must go on that long after f1; 0 for
-    a take that is a loop already, f1 its repeat of f0)."""
+    a take that is a loop already, f1 its repeat of f0). sway: seconds of a loop that goes from f0 to f1 and back,
+    eased at both ends (a pose held for a moment in the take, made to last)."""
+    if sway:
+        n = int(round(sway * fps))
+        u = 0.5 - 0.5 * np.cos(np.arange(n) / n * 2 * np.pi)
+        mo = sample(tk, j, (f0 + (f1 - f0) * u) / tk.fps, down, flat, loop=True)
+        mo.fps = fps
+        yaw = np.unwrap(facing(mo.P, j))
+        feet = (mo.P[:, j['foot', 'L']] + mo.P[:, j['foot', 'R']]) / 2
+        c = np.append(feet[:, :2].mean(0), 0)
+        turn(mo, np.broadcast_to(rot_z(-yaw.mean()), (len(mo), 3, 3)), np.broadcast_to(c, (len(mo), 3)))
+        return mo
     n = int(round((f1 - f0) / tk.fps * fps))
     b = int(round(fade * fps)) if loop else 0
     mo = sample(tk, j, f0 / tk.fps + np.arange(n + b + (0 if loop else 1)) / fps, down, flat, loop=loop)
@@ -535,6 +555,75 @@ def standing(tk, j, f0, f1, fps, fade=0.5, down=None, flat=None, loop=True):
     feet = (mo.P[:, j['foot', 'L']] + mo.P[:, j['foot', 'R']]) / 2
     c = np.append(feet[:, :2].mean(0), 0)
     turn(mo, np.broadcast_to(rot_z(-yaw.mean()), (len(mo), 3, 3)), np.broadcast_to(c, (len(mo), 3)))
+    return mo
+
+
+def airborne(P, j, flat, L, low=0.06):
+    """(first, last + 1) frames of the longest stretch with both ankles off the ground (a jump), or None."""
+    up = np.all(np.stack([P[:, j['foot', s], 2] - flat[i] for i, s in enumerate(SIDES)], 1) > low * L, 1)
+    best, i = None, 0
+    while i < len(up):
+        if up[i]:
+            k = i
+            while k < len(up) and up[k]:
+                k += 1
+            if best is None or k - i > best[1] - best[0]:
+                best = (i, k)
+            i = k
+        else:
+            i += 1
+    return best
+
+
+def oneshot(tk, j, f0, f1, fps, aim=None, run=False, down=None, flat=None, fast=False):
+    """Frames f0..f1 as a clip played once, with one jump in it, on the spot (blender/mocap.py HOOPS: a jump shot, a
+    lay-up, a jump). aim: where -Y of the clip points in the take, degrees (default: where the pelvis faces at f0; the way of the
+    run-up with `run`).
+    The frame of reference stands still while the feet are on the ground, goes with the hips' way over the ground
+    while they are in the air (the clip has the jump straight up: whoever plays it carries the person along, mo.air
+    is the speed the take had), and stands still again from the landing on.
+    run: a jump taken on the run: up to the take-off the frame goes on along -Y at the mean speed of the run-up
+    (mo.run; the hips over the origin at the start and at the take-off), the planted feet go back under it.
+    fast: the feet's contacts as in a run (never slow for long)."""
+    n = int(round((f1 - f0) / tk.fps * fps)) + 1
+    if down is None and fast:
+        down, flat = contacts(tk, j, slow=0.9, low=0.10)
+    mo = sample(tk, j, f0 / tk.fps + np.arange(n) / fps, down, flat, loop=False)
+    mo.fps = fps
+    L = source_legs(tk, j)
+    air = airborne(mo.P, j, mo.flat, L)
+    if air is None:
+        raise SystemExit('mocap oneshot: no jump in the frames')
+    a, b = air
+    b = min(b, n - 1)
+    mo.down[a:b] = False
+    hip = hip_mid(mo)[:, :2]
+    if aim is not None:
+        th = math.radians(aim)
+    elif run:                                               # (the way of the run-up)
+        th = math.atan2(hip[a, 0] - hip[0, 0], -(hip[a, 1] - hip[0, 1]))
+    else:
+        th = float(facing(mo.P[0], j))
+    u = np.array([math.sin(th), -math.cos(th)])
+    c = np.zeros((n, 2))
+    if run:
+        v = float((hip[a] - hip[0]) @ u) / (a / fps)
+        c[:a + 1] = hip[a] - u * v * ((a - np.arange(a + 1)) / fps)[:, None]
+        c[:a + 1] += (hip[0] - c[0]) * (1 - np.arange(a + 1) / a)[:, None]      # (what the run-up went sideways)
+        mo.run = v
+        mo.center = 'hip'
+    else:
+        feet = ((mo.P[:, j['foot', 'L']] + mo.P[:, j['foot', 'R']]) / 2)[:, :2]
+        on = mo.down[:a].all(1)
+        c[:a + 1] = feet[:a][on].mean(0) if on.any() else feet[max(a - 1, 0)]
+        mo.run = 0.0
+    c[a:b + 1] = c[a] + hip[a:b + 1] - hip[a]
+    c[b:] = c[b]
+    # (how the ground goes under the clip: against the frame of reference, in the clip's axes)
+    mo.ground = np.concatenate([[[0, 0]], -np.diff(c, axis=0) @ rot_z(-th)[:2, :2].T])
+    mo.air = float(np.linalg.norm(hip[b] - hip[a]) / ((b - a) / fps))
+    mo.jump = (a, b)
+    turn(mo, np.broadcast_to(rot_z(-th), (n, 3, 3)), np.concatenate([c, np.zeros((n, 1))], 1))
     return mo
 
 
@@ -588,26 +677,35 @@ def pose_reference(rig, tk, j, frame):
     rig.posed[id(tk)] = {p: tk.R[frame, j[p]].T @ yaw @ d for p, d in rig.posed['stand'].items()}
 
 
-def plant(p, D, down, leg, back, loop, ease, hold=False):
+def plant(p, D, down, leg, back, loop, ease, hold=False, vel=None):
     """A foot's keys with the ground under it. p: (n, 3) the Foot bone's head, D: (n, 3, 3) its turn from rest, down:
     (n,) on the ground, back: how far a planted foot moves back (+Y) each frame (a cycle in place). While it is down
     the foot is flat, at its rest height, on a line at that speed; `ease` frames blend in and out.
-    hold: down for the whole clip, in one place."""
+    hold: down for the whole clip, in one place. vel: (n, 2) how far the ground moves under the clip each frame
+    (x, y) instead of `back` (a cycle that goes sideways; a jump taken on the run, where the ground stops under the
+    clip once the feet are down again)."""
     n = len(p)
     reps = 3 if loop else 1
     pp, DD, dd = np.tile(p, (reps, 1)), np.tile(D, (reps, 1, 1)), np.tile(down, reps)
     yaw = np.unwrap(heading(DD))
     tgt, tyaw, w = pp.copy(), yaw.copy(), np.zeros(len(pp))
+    G = None if vel is None else np.cumsum(np.tile(vel, (reps, 1)), 0)
     for a, b in ([(0, len(pp))] if hold else _intervals(dd)):
         k = np.arange(a, b)
         mid = k.mean()
-        x, y, ya = pp[a:b, 0].mean(), (pp[a:b, 1] - back * (k - mid)).mean(), yaw[a:b].mean()
+        if G is None:
+            x, y, ya = pp[a:b, 0].mean(), (pp[a:b, 1] - back * (k - mid)).mean(), yaw[a:b].mean()
+        else:
+            x, y, ya = (pp[a:b, 0] - G[a:b, 0]).mean(), (pp[a:b, 1] - G[a:b, 1]).mean(), yaw[a:b].mean()
         lo, hi = max(0, a - ease), min(len(pp), b + ease)
         kk = np.arange(lo, hi)
         ww = np.clip(np.minimum(kk - (a - ease - 1), (b + ease) - kk) / (ease + 1), 0, 1)
         ww = ww * ww * (3 - 2 * ww)
         better = ww > w[lo:hi]
-        line = np.stack([np.full(len(kk), x), y + back * (kk - mid), np.full(len(kk), leg['F'][2])], 1)
+        if G is None:
+            line = np.stack([np.full(len(kk), x), y + back * (kk - mid), np.full(len(kk), leg['F'][2])], 1)
+        else:
+            line = np.stack([x + G[kk, 0], y + G[kk, 1], np.full(len(kk), leg['F'][2])], 1)
         tgt[lo:hi][better] = line[better]
         tyaw[lo:hi][better] = ya
         w[lo:hi][better] = ww[better]
@@ -642,7 +740,7 @@ def _calm(R, seconds, fps, loop):
 
 def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, posture=None, tall=True, seat=None,
           twist=0.0, elbow=0.0, stride=1.0, sway=1.0, s=1.0, look=1.0, turn=1.0, calm=0.0, level=0.0, upright=0.0,
-          lap=None, knees=1.0, arm_down=0.0, lean=0.0):
+          lap=None, knees=1.0, arm_down=0.0, lean=0.0, arms=None):
     """The motion on the rig: {bone: (n, 4, 4) armature-space matrices} for the bones that get keys, and a report.
     arm_out: degrees the hanging arms are held further from the body; twist: degrees the forearms and hands are
     turned out (thumbs forward); hold_feet: the feet stay in one place; stance: the feet's distance from the middle
@@ -664,7 +762,13 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
     distance from the middle line; arm_down: degrees the arms are let down about the shoulders (a seated actor talking
     with both hands held out at the chest's height); lean: degrees the pelvis is stood back up from a forward lean
     about the line through the hip joints, all that is above it with it (a run taken leaning 20 degrees forward:
-    `upright` alone would leave the pelvis leaning and bend the back; the legs still reach the same footfalls)."""
+    `upright` alone would leave the pelvis leaning and bend the back; the legs still reach the same footfalls);
+    arms: {upper: (x, y, z), lower: (x, y, z), w, air} the arms held another way than the take has them: the left
+    upper arm and forearm point along these directions of the chest's frame (x to its left, -y forward, z up; the
+    right arm mirrored), the hand goes with the forearm; w: the share of the way from the take's arms (1: all);
+    air: seconds, only while the clip's jump is in the air (oneshot()), eased in and out over that long before the
+    take-off and after the landing (a jump taken with the arms swung to the shoulders' height: for one that reaches
+    up; a defender's stance with the hands by the knees: for one with the arms spread)."""
     tk, j, n = mo.take, mo.j, len(mo)
     k = rig.legs / source_legs(tk, j)
     if pose is not None:
@@ -685,7 +789,8 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
     hip = hip_mid(mo) * k
     hip[:, 2] = rig.ankle[2] + (hip_mid(mo)[:, 2] - ground) * k
     # (a cycle is centred on the hips, a stand on the feet, a seated clip on the hips)
-    origin = (rig.hip if mo.speed else rig.hip - np.append(hip[:, :2].mean(0), 0) if seat else rig.ankle)[:2]
+    origin = (rig.hip if mo.speed or getattr(mo, 'center', None) == 'hip' else
+              rig.hip - np.append(hip[:, :2].mean(0), 0) if seat else rig.ankle)[:2]
     hip[:, :2] += origin
     mo.speed *= stride
 
@@ -715,7 +820,9 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
         if seat:
             feet[sd] = (p, Df)
             continue
-        p, Df, _ = plant(p, Df, mo.down[:, i], rig.leg[sd], mo.speed * k / mo.fps, mo.loop, ease, hold_feet)
+        gv = getattr(mo, 'ground', None)
+        p, Df, _ = plant(p, Df, mo.down[:, i], rig.leg[sd], mo.speed * k / mo.fps, mo.loop, ease, hold_feet,
+                         None if gv is None else gv * k)
         feet[sd] = (p, Df)
 
     def ankles(sd):
@@ -802,6 +909,22 @@ def solve(rig, mo, pose=None, arm_out=0.0, hold_feet=False, ease=2, stance=1.0, 
                 Db = rot_axis(np.einsum('nij,j->ni', turns['LowerArm.' + sd] if part == 'hand' else Db, rig.dir['lower', sd]),
                               -sign * np.radians(twist) * (1.0 if part == 'hand' else 0.5)) @ Db
             turns[bone + sd] = Db
+        if arms:
+            wa = np.full(n, float(arms.get('w', 1.0)))
+            if arms.get('air'):
+                a, b = mo.jump
+                e, t = max(1, int(round(arms['air'] * mo.fps))), np.arange(n)
+                wr = np.clip(np.minimum((t - (a - e)) / e, ((b + e) - t) / e), 0, 1)
+                wa *= wr * wr * (3 - 2 * wr)
+            chain = ['UpperArm.' + sd, 'LowerArm.' + sd, 'Wrist.' + sd]
+            for i, part in enumerate(('upper', 'lower')):
+                if part not in arms:
+                    continue
+                want = _unit(np.einsum('nij,j->ni', Dc, np.array(arms[part], dtype=float) * [sign, 1, 1]))
+                now = np.einsum('nij,j->ni', turns[chain[i]], rig.dir[part, sd])
+                Rw = np.stack([m_pow(swing(now[f], want[f]), wa[f]) for f in range(n)])
+                for bone in chain[i:]:
+                    turns[bone] = Rw @ turns[bone]
 
     # legs: two bones from the hip joint to the ankle the Foot bone holds
     thighs = {}
@@ -1093,22 +1216,170 @@ CLIPS = {
 
 
 def build_clip(arm, rig, name, spec, scene_fps, s=1.0, thin=True):
-    """One clip of CLIPS as an action: (action, {speed (m/s), seconds, keys, ...})."""
+    """One clip of CLIPS (or HOOPS) as an action: (action, {speed (m/s), seconds, keys, ...})."""
     spec = dict(spec)
     source, tname = spec.pop('take')
     fps = spec.pop('fps', 24)
+    hand, throw = spec.pop('hand', None), spec.pop('throw', False)
     tk = take(source, tname)
     j = tk.joints(MAPS[source])
     if 'cycle' in spec:
-        mo = cycle(tk, j, *spec.pop('cycle'), fps, run=spec.pop('run', False))
+        mo = cycle(tk, j, *spec.pop('cycle'), fps, run=spec.pop('run', False), face=spec.pop('face', False))
+    elif 'shot' in spec:
+        mo = oneshot(tk, j, *spec.pop('shot'), fps, aim=spec.pop('aim', None), run=spec.pop('run', False),
+                     fast=spec.pop('fast', False))
     else:
-        mo = standing(tk, j, *spec.pop('stand'), fps, fade=spec.pop('fade', 0.5), loop=spec.pop('loop', True))
+        mo = standing(tk, j, *spec.pop('stand'), fps, fade=spec.pop('fade', 0.5), loop=spec.pop('loop', True),
+                      sway=spec.pop('to_and_fro', 0.0))
     spec.setdefault('posture', POSTURE.get(source))
     made, info = solve(rig, mo, s=s, **spec)
     act, keys = write_action(arm, name, basis(rig, made), mo.fps, scene_fps, mo.loop, s, thin)
     info.update(speed=mo.speed * info['scale'] * s, seconds=len(mo) / mo.fps, keys=keys, frames=len(mo), loop=mo.loop,
                 turn=getattr(mo, 'turn', 0.0))
+    if hand is not None:
+        info['hoops'] = hoops_meta(rig, mo, made, info, s, hand, throw)
+        # how far a planted foot goes over the ground while it is down, metres (it should not)
+        gv = getattr(mo, 'ground', None)
+        G = np.cumsum(gv * info['scale'], 0) if gv is not None else np.outer(np.arange(len(mo)), [0, mo.speed * info['scale'] / mo.fps])
+        slip = 0.0
+        for i, sd in enumerate(SIDES):
+            p = made['Foot.' + sd][:, :2, 3] - G
+            for a, b in _intervals(mo.down[:, i]):
+                if b - a > 1:
+                    slip = max(slip, float(np.linalg.norm(p[a:b] - p[a:b].mean(0), axis=1).max()))
+        info['slip'] = slip * s
+        # how near a wrist comes to the trunk's axis (hips to neck), metres: under about 0.12 it is in the body
+        A, B = made['Body'][:, :3, 3], made['Neck'][:, :3, 3]
+        near = 9.0
+        for sd in SIDES:
+            W = made['Wrist.' + sd][:, :3, 3]
+            t = np.clip(np.sum((W - A) * (B - A), 1) / np.sum((B - A) ** 2, 1), 0, 1)
+            near = min(near, float(np.linalg.norm(W - (A + (B - A) * t[:, None]), axis=1).min()))
+        info['wrist'] = near * s
     return act, info
+
+
+# ---------- basketball (web/src/pickup.js, 농구 시합 on the court before 대강당: fetched for that game alone) ----------
+# Clips of their own file (hoops-umc.glb, hoops-women.glb: characters.py -- hoops), not in the rigs' files. All CMU
+# takes (tools/fetch_mocap.py CMU_HOOPS). The takes hold no ball: the game puts one in the hand.
+#   subject 6    "dribble, shoot basketball": a slow jog with the ball in the right hand (06_05)
+#   subject 102  "Basketball": a sprint with the ball (102_05, 0.9 s in all: one stride), slides of a defender from
+#                side to side (102_28: two hops one way, a stop in a low stance, two hops back; no steady slide and
+#                no stance held longer than a quarter of a second, so the hops are single cycles cut where the hips
+#                are highest and the stance is one moment gone through to and fro)
+#   subject 124  "Sports Related Motions": a free throw with the ball bounced three times before it (124_04: the
+#                standing dribble), a jump shot stepped into (124_05), a lay-up from a run (124_06)
+#   subject 13   "jump" (13_41): a standing jump with both feet, the arms swung up to the shoulders' height; `arms`
+#                lifts them over the head while it is in the air (nobody jumps reaching up in the database: its
+#                "jump up to grab" takes are hops on tiptoe)
+# The actors turn as they shoot (the jump shot's pelvis from 18 to 80 degrees left of the throw, the right shoulder
+# leading; the lay-up 140 degrees by its landing): kept, the clip's `turn` tells it.
+#   shot: (first, last frame) a clip played once with one jump in it (oneshot()); aim: degrees, where the throw goes
+#   in the take (where the head looks as the ball goes); run: the jump taken on the run; face: a cycle sideways,
+#   facing -Y; to_and_fro: seconds of a loop made of a moment; hand: the hand that has the ball (the clip's times are
+#   measured on it: hoops_meta()); throw: the ball is thrown in it (the moment it leaves the hand is measured)
+_W = dict(sway=0.7, arm_out=10)             # the women's rig, as in CLIPS
+HOOPS = {
+    'umc': {
+        'b-dribble': dict(take=('cmu', '06_05'), cycle=(165, 289), run=True, fps=30, hand='R', stride=1.12, arm_out=6),
+        'b-drive': dict(take=('cmu', '102_05'), cycle=(17, 93), run=True, fps=30, hand='R', arm_out=6),
+        'b-stand': dict(take=('cmu', '124_04'), stand=(237, 349), fade=0.3, fps=24, hold_feet=True, hand='R', tall=False,
+                        upright=30),
+        'b-guard': dict(take=('cmu', '102_28'), stand=(486, 512), to_and_fro=1.6, fps=15, hold_feet=True, hand='R',
+                        tall=False, arms=dict(upper=(0.72, -0.30, -0.62), lower=(0.50, -0.78, 0.38))),
+        'b-slide': dict(take=('cmu', '102_28'), cycle=(367, 416), run=True, face=True, fps=30, hand='R', tall=False),
+        'b-slide-l': dict(take=('cmu', '102_28'), cycle=(553, 609), run=True, face=True, fps=30, hand='R', tall=False),
+        'b-shot': dict(take=('cmu', '124_05'), shot=(348, 498), aim=12.0, fps=30, hand='R', throw=True),
+        'b-layup': dict(take=('cmu', '124_06'), shot=(303, 486), run=True, fast=True, fps=30, hand='R', throw=True),
+        'b-jump': dict(take=('cmu', '13_41'), shot=(140, 290), fps=30, hand='R',
+                       arms=dict(upper=(0.22, -0.22, 0.95), lower=(0.08, -0.12, 1.0), air=0.2)),
+    },
+}
+HOOPS['women'] = {k: dict(v, **_W, **({'stride': 0.92 * v.get('stride', 1.0)} if 'cycle' in v and not v.get('face') else {}))
+                  for k, v in HOOPS['umc'].items()}
+
+
+def hoops_meta(rig, mo, made, info, s, hand, throw=False):
+    """What the game needs to know of a basketball clip, measured on the rig's own bones as solved (seconds, metres
+    at the model's height): see HOOPS and the game's reader."""
+    n, fps, k = len(mo), mo.fps, info['scale']
+    r3 = lambda x: round(float(x), 3)
+    out = {'seconds': r3(n / fps if mo.loop else (n - 1) / fps), 'loop': bool(mo.loop), 'hand': hand}
+    wz = made['Wrist.' + hand][:, 2, 3] * s
+    if mo.loop:
+        if mo.speed:
+            out['speed'] = r3(mo.speed * k * s)
+            if getattr(mo, 'dir', None) is not None:
+                out['dir'] = [r3(mo.dir[0]), r3(mo.dir[1])]
+            dn = mo.down[:, 0]                              # the left foot comes down: where the cycle is in its stride
+            starts = [i for i in range(n) if dn[i] and not dn[i - 1]]
+            if starts:
+                out['left'] = r3(starts[0] / fps)
+        # the hand's lowest moments: the ball is pushed down
+        z = smooth(np.concatenate([wz[-3:], wz, wz[:3]]), 2)[3:-3]
+        lows = [i for i in range(n) if z[i] < z[i - 1] and z[i] <= z[(i + 1) % n] and z[i] < (z.min() + z.max()) / 2]
+        if lows and z.max() - z.min() > 0.06 and getattr(mo, 'dir', None) is None:     # (not in a defender's slide)
+            out['push'] = [r3(i / fps) for i in lows]
+            out['low'], out['high'] = r3(z.min()), r3(z.max())
+        return out
+    rest = np.array([rig.head('Foot.' + sd)[2] for sd in SIDES])
+    up = np.all(np.stack([made['Foot.' + sd][:, 2, 3] for sd in SIDES], 1) - rest > 0.02 / s, 1)
+    a, b = mo.jump
+    while a > 0 and up[a - 1]:
+        a -= 1
+    while a < b and not up[a]:
+        a += 1
+    while b < n - 1 and up[b]:
+        b += 1
+    while b > a and not up[b - 1]:
+        b -= 1
+    bz = made['Body'][:, 2, 3]
+    top = a + int(np.argmax(bz[a:b + 1]))
+    out.update(takeoff=r3(a / fps), apex=r3(top / fps), land=r3(b / fps), rise=r3((bz[top] - rig.head('Body')[2]) * s))
+    D = made['Body'][:, :3, :3] @ rig.rest['Body'][:3, :3].T
+    yaw = np.degrees(np.unwrap(heading(D)))
+    out['hand_top'] = r3(wz[a:b + 1].max())
+    if throw:
+        # the ball leaves the hand as the wrist snaps forward (a shot: where the take's hand falls furthest toward
+        # the forearm's line in a tenth of a second, between the take-off and a little after the top), or, thrown
+        # without a snap (a lay-up), as the hand comes to its highest
+        j, P = mo.j, mo.P
+        fore, palm = P[:, j['hand', hand]] - P[:, j['lower', hand]], P[:, j['tip', hand]] - P[:, j['hand', hand]]
+        bend = np.degrees(np.arccos(np.clip(np.sum(_unit(fore) * _unit(palm), 1), -1, 1)))
+        w = max(1, int(round(0.1 * fps)))
+        e = min(n - 1 - w, top + int(round(0.15 * fps)))
+        d = bend[a:e] - bend[a + w:e + w] if e > a else np.zeros(1)
+        if d.max() > 20:
+            i = a + int(np.argmax(d)) + w // 2
+            out['release'] = r3((a + int(np.argmax(d)) + w / 2) / fps)
+        else:
+            i = a + int(np.argmax(P[a:b + 1, j['hand', hand], 2]))
+            out['release'] = r3(i / fps)
+        out['hand_at_release'] = r3(wz[min(n - 1, i)])
+        out['turn_at_release'] = r3(yaw[i])
+    if mo.run:
+        out['speed'] = r3(mo.run * k * s)
+    out['air'] = r3(mo.air * k * s)
+    out['travel'] = r3((mo.run * a / fps + mo.air * (b - a) / fps) * k * s)
+    out['turn'] = r3(yaw[-1])
+    return out
+
+
+def build_hoops(rig_name, arm, acts, s, scene_fps, only=None):
+    """The clips of HOOPS[rig_name] into acts. Returns the file's extras: 'hoops', a JSON object {clip: {...}} of
+    hoops_meta()."""
+    rig = Rig(arm)
+    meta = {}
+    for name, spec in HOOPS[rig_name].items():
+        if only and name not in only:
+            continue
+        act, info = build_clip(arm, rig, name, spec, scene_fps, s)
+        acts[name] = act
+        meta[name] = info['hoops']
+        print(f'hoops {rig_name} {name}: {spec["take"][1]}  {info["seconds"]:.2f} s  {info["frames"]} frames  {info["keys"]} keys  '
+              f'slip {info["slip"] * 1000:.0f} mm  wrist {info["wrist"] * 1000:.0f} mm  rise {info.get("rise", 0) * s * 1000:.0f} mm  hip drop {info["hip_drop"] * s * 1000:.0f} mm  '
+              f'knee {info["knee_L"]:.0f}/{info["knee_R"]:.0f}  {json.dumps(info["hoops"], separators=(",", ":"))}')
+    return {'hoops': json.dumps(meta, separators=(',', ':'))}
 
 
 def build(rig_name, arm, acts, s, scene_fps, only=None):

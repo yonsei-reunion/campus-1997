@@ -390,6 +390,7 @@ body.birds #stamps { display: none; }
 #cheer-start { background: #ffd0c8; }
 #class-start { background: #d6e6ff; }
 #bday-start { background: #f2d4f0; }
+#pickup-start { background: #ffe2b8; }
 /* ./?game=<key> (main.js): that game's button first and large */
 .view-pick { display: flex; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: #fff; }
 .view-pick button { border: 0; background: none; padding: 0 12px; font: 700 14px var(--font); color: var(--ink); }
@@ -411,7 +412,7 @@ body.birds #stamps { display: none; }
 #pause .go-row button small { font: 500 12px/1.35 var(--font); color: #34404f; }
 #pause .go-row button .rec { font: 700 11.5px var(--font); font-style: normal; color: var(--mint-ink); }
 #shoot-go { background: var(--yellow); } #run-go { background: var(--mint); } #photo-go { background: #ffe2a8; } #pager-go { background: #c9ecc0; }
-#cheer-go { background: #ffd0c8; } #class-go { background: #d6e6ff; } #bday-go { background: #f2d4f0; }
+#cheer-go { background: #ffd0c8; } #class-go { background: #d6e6ff; } #bday-go { background: #f2d4f0; } #pickup-go { background: #ffe2b8; }
 @media (hover: hover) { #pause .go-row button:not(.quit):hover:not(:disabled) { background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)); } }
 /* the 캐릭터 tab: the picker in two rows of larger cards (the menu is wider than its share of the title card's row) */
 @media (min-width: 641px) {

@@ -13,7 +13,7 @@ import { doltQuery, COLORS, ago } from './dolt.js';
 import { releaseList, releaseOne } from './releases.js';
 import { renderItems, dateLabel, summaryList } from './notes.js';
 import { mountCredits } from './credits.js';
-import { GAME_LIST, INDOOR_LIST, LIB_FLOORS } from './games.js';
+import { GAME_LIST, NO_RANK, INDOOR_LIST, LIB_FLOORS } from './games.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -200,8 +200,7 @@ async function loadGames() {
     const acts = card.appendChild(el('div', 'acts'));
     const go = acts.appendChild(el('a', 'act go', '바로 시작'));
     go.href = `play.html?game=${key}`;
-    const rank = acts.appendChild(el('a', 'act', '순위'));
-    rank.href = `ranks.html#${key}`;
+    if (!NO_RANK.includes(key)) acts.appendChild(el('a', 'act', '순위')).href = `ranks.html#${key}`;
     acts.appendChild(copyBtn('주소 복사', `play.html?game=${key}`));
   }
 }

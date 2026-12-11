@@ -5578,6 +5578,33 @@ def build_rig(rid):
     return finish_rig(rid, arm, acts, s, meta)
 
 
+# The basketball clips (blender/mocap.py HOOPS): a file of their own for each rig, the same armature and nothing
+# but those clips. The game fetches it for 농구 시합 (web/src/pickup.js) alone and plays the clips on the people as it does
+# the rig's. Built by `-- hoops` only (not with `rigs`, not with everything).
+HOOPS = {'hoops-umc': 'umc', 'hoops-women': 'women'}
+
+
+def build_hoops(hid):
+    rig = HOOPS[hid]
+    objs = import_outfit(rig, RIG_SOURCE['rig-' + rig])
+    arm = next(o for o in objs if o.type == 'ARMATURE')
+    for o in list(bpy.data.objects):
+        if o is not arm:
+            bpy.data.objects.remove(o, do_unlink=True)
+    clear_anim(arm)
+    s = HEIGHT[rig] / TOP[rig]
+    relax_fingers(arm, [], rig, s)
+    acts = {}
+    only = os.environ.get('HOOPS_ONLY')
+    meta = mocap.build_hoops(rig, arm, acts, s, bpy.context.scene.render.fps, only.split(',') if only else None)
+    prune_actions(acts.values(), drop=is_umc_finger)
+    for a in acts.values():
+        for fc in fcurves(a):
+            for k in fc.keyframe_points:
+                k.interpolation = 'LINEAR'
+    return finish_rig(hid, arm, acts, s, meta)
+
+
 def finish_rig(rid, arm, acts, s, meta):
     for a in list(bpy.data.actions):
         if a not in acts.values():
@@ -5758,9 +5785,9 @@ def check(pid, path):
         problems.append('has images')
     names = [n.get('name') for n in j.get('nodes', [])]
     anims = sorted(a['name'] for a in j.get('animations', []))
-    if pid in RIGS:
-        want = sorted(CLIPS[RIGS[pid]])
-        if anims != want:
+    if pid in RIGS or pid in HOOPS:
+        want = sorted(CLIPS[RIGS[pid]]) if pid in RIGS else sorted(mocap.HOOPS[HOOPS[pid]])
+        if anims != want and not (pid in HOOPS and os.environ.get('HOOPS_ONLY')):
             problems.append(f'animations {anims}, expected {want}')
         if j.get('meshes'):
             problems.append('rig has a mesh')
@@ -5831,8 +5858,8 @@ def main():
             continue
         wanted += ([p for p in PEOPLE if PEOPLE[p]['rig'] == 'umc'] if a == 'men' else
                    [p for p in PEOPLE if PEOPLE[p]['rig'] == 'women'] if a == 'women' else list(RIGS) if a == 'rigs' else
-                   [] if a == 'faces' else [a])
-    unknown = [w for w in wanted if w not in PEOPLE and w not in RIGS]
+                   list(HOOPS) if a == 'hoops' else [] if a == 'faces' else [a])
+    unknown = [w for w in wanted if w not in PEOPLE and w not in RIGS and w not in HOOPS]
     if unknown:
         raise SystemExit('unknown id(s): ' + ', '.join(unknown))
     todo = wanted or ([] if 'faces' in argv else list(RIGS) + list(PEOPLE))
@@ -5844,17 +5871,19 @@ def main():
     failed = []
     for pid in todo:
         reset()
-        rig = RIGS.get(pid) or PEOPLE[pid]['rig']
+        rig = RIGS.get(pid) or HOOPS.get(pid) or PEOPLE[pid]['rig']
         pack = {'umc': 'Quaternius Ultimate Modular Men', 'women': 'Quaternius Ultimate Modular Women'}[rig]
         if pid in RIGS:
             objs, src = build_rig(pid), f'{pack} ({RIG_SOURCE[pid]}{SRC[rig][1]} animations)'
+        elif pid in HOOPS:
+            objs, src = build_hoops(pid), f"{pack}'s armature, CMU motion capture (blender/mocap.py HOOPS)"
         else:
             objs = build_person(pid, PEOPLE[pid])
             src = f'{pack} (' + ', '.join(sorted({v + SRC[rig][1] for v in PEOPLE[pid]['parts'].values()})) + ')'
         path = os.path.join(tmp, pid + '.glb')
         if os.environ.get('SO_SAVE_BLEND'):          # debugging: keep the built scene
             bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.environ['SO_SAVE_BLEND'], pid + '.blend'))
-        export_glb(path, objs, pid in RIGS)
+        export_glb(path, objs, pid in RIGS or pid in HOOPS)
         if not os.environ.get("SO_NO_QUANT"):
             quantize_weights(path)
             if pid in PEOPLE:

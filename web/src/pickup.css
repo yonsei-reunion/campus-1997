@@ -1,0 +1,142 @@
+/* 농구 시합 (pickup.js): loaded with it */
+body.pickup #place, body.pickup #minimap, body.pickup #stamps, body.pickup #birdbtn, body.pickup #mapbtn, body.pickup #blabels, body.pickup #prompt,
+body.pickup #touch, body.pickup #viewbtn, body.pickup #memobtn, body.pickup #memolistbtn, body.pickup #camerabtn, body.pickup #bubbles,
+body.pickup #datestamp, body.pickup #toast { display: none !important; }
+
+/* the score, the clocks */
+#pickuphud { position: fixed; top: calc(12px + var(--st, 0px)); left: 0; right: 0; z-index: 11; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; pointer-events: none; color: var(--hud-ink, #f4f1e8); font-family: var(--title, sans-serif); }
+#pickuphud[hidden], #pickuphud [hidden] { display: none; }
+#pickuphud .bar { display: flex; align-items: stretch; gap: 6px; }
+#pickuphud .bar > div { background: var(--hud-bg, rgba(14, 22, 34, .66)); border-radius: 12px; padding: 5px 14px 7px; text-align: center; min-width: 92px;
+  backdrop-filter: blur(6px); }
+#pickuphud small { display: block; font: 700 11px var(--font, sans-serif); opacity: .8; }
+#pickuphud b { font-weight: 400; font-size: 32px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#pickuphud .team { border-bottom: 4px solid transparent; }
+#pickuphud .team.blue { border-color: #2f5fd0; }
+#pickuphud .team.white { border-color: #f1eee4; }
+#pickuphud .team.has small::after { content: ' ●'; color: #ffb02e; }
+#pickuphud .mid { position: relative; }
+#pickuphud .mid b { color: var(--yellow, #ffe76a); }
+#pickuphud .shot { position: absolute; right: -4px; bottom: -8px; min-width: 26px; padding: 1px 5px; border-radius: 8px; background: #16202e; color: #ffb02e;
+  font: 700 13px/1.4 var(--font, sans-serif); font-style: normal; font-variant-numeric: tabular-nums; }
+#pickuphud .shot:empty { display: none; }
+#pickuphud .shot.low { background: #c0392b; color: #fff; }
+#pickuphud .msg { margin: 0; padding: 7px 18px 9px; border-radius: 999px; background: var(--yellow, #ffe76a); color: var(--ink, #16202e); font-size: 24px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25); white-space: nowrap; }
+#pickuphud .msg.blue { background: #1c3f94; color: #fff; }
+#pickuphud .msg.white { background: #f1eee4; color: #16202e; }
+#pickuphud .hint { margin: 0; padding: 4px 12px; border-radius: 999px; background: rgba(14, 22, 34, .7); font: 700 14px var(--font, sans-serif); }
+#pickuphud .how { position: fixed; left: 50%; bottom: calc(14px + var(--sb, 0px)); transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 10px;
+  background: rgba(14, 22, 34, .6); font: 600 13px/1.5 var(--font, sans-serif); white-space: nowrap; width: max-content; }
+#pickuphud .how kbd { display: inline-block; margin: 0 3px 0 8px; padding: 0 7px; border-radius: 5px; background: #f4f1e8; color: #16202e; font: 700 12px/1.6 var(--font, sans-serif); }
+#pickuphud .how kbd:first-child { margin-left: 0; }
+html.touch #pickuphud .how { display: none; }
+
+/* the name over the one you play */
+#pickuplabel { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; padding: 2px 9px 3px; border-radius: 999px; background: #ffd23a; color: #16202e;
+  font: 700 13px/1.4 var(--font, sans-serif); white-space: nowrap; will-change: transform; }
+#pickuplabel[hidden] { display: none; }
+#pickuplabel::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #ffd23a; border-bottom: 0; }
+
+/* fingers: the stick's half of the screen, three buttons */
+#pickuptouch { position: fixed; inset: 0; z-index: 12; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#pickuptouch[hidden] { display: none; }
+#pickuptouch .pad { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
+#pickuptouch .pad i { position: fixed; left: -34px; top: -34px; width: 68px; height: 68px; border-radius: 50%; background: rgba(255, 255, 255, .35);
+  border: 2px solid rgba(255, 255, 255, .7); pointer-events: none; }
+#pickuptouch .pad i[hidden] { display: none; }
+#pickuptouch button { position: absolute; pointer-events: auto; touch-action: none; width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75);
+  background: rgba(14, 22, 34, .5); color: #fff; font: 700 15px/1.15 var(--font, sans-serif); padding: 0 4px; word-break: keep-all; }
+#pickuptouch button[hidden] { display: none; }
+#pickuptouch button.on { background: rgba(255, 210, 58, .85); color: #16202e; }
+#pickuptouch .b-shoot { right: calc(18px + var(--sr, 0px)); bottom: calc(30px + var(--sb, 0px)); width: 92px; height: 92px; font-size: 18px; background: rgba(192, 57, 43, .7); }
+#pickuptouch .b-pass { right: calc(122px + var(--sr, 0px)); bottom: calc(22px + var(--sb, 0px)); }
+#pickuptouch .b-steal { right: calc(30px + var(--sr, 0px)); bottom: calc(134px + var(--sb, 0px)); }
+
+/* the cards: choosing, the result */
+#pickuppick, #pickupresult { position: fixed; inset: 0; z-index: 26; display: grid; place-items: center; background: rgba(10, 18, 28, .5); padding: 12px; }
+#pickuppick { z-index: 35; }       /* (over the title card too) */
+#pickuppick[hidden], #pickupresult[hidden] { display: none; }
+:is(#pickuppick, #pickupresult) .card { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 18px 20px; border-radius: 8px; width: min(780px, 100%);
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); font-family: var(--font, sans-serif); }
+:is(#pickuppick, #pickupresult) h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--blue, #143c8c); }
+:is(#pickuppick, #pickupresult) h2::before { content: ''; display: inline-block; width: .56em; height: .56em; margin-right: .3em; vertical-align: .1em; background: var(--ac, #e4572e);
+  -webkit-mask: var(--bk-star) center / contain no-repeat; mask: var(--bk-star) center / contain no-repeat; }
+:is(#pickuppick, #pickupresult) button { font: 700 14px var(--font, sans-serif); cursor: pointer; }
+/* (the buttons stay in sight while a low screen scrolls the card) */
+:is(#pickuppick, #pickupresult) .btns { display: flex; gap: 8px; margin-top: 14px; position: sticky; bottom: -18px; padding: 8px 0 18px; margin-bottom: -18px; background: var(--paper, #fffdf6); }
+:is(#pickuppick, #pickupresult) .btns button { flex: 1; border-radius: 8px; padding: 12px 8px; font-size: 15px; background: #fff; color: var(--ink, #16202e); border: 2px solid var(--ink, #16202e); }
+:is(#pickuppick, #pickupresult) .btns :is(.go, .again) { flex: 2; background: var(--blue, #143c8c); color: #fff; border-color: var(--blue, #143c8c); }
+
+#pickuppick .lead { margin: 0 0 10px; font-size: 14px; line-height: 1.55; color: #34404f; }
+#pickuppick .cols { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 18px; }
+#pickuppick h3 { margin: 0 0 6px; font: 800 14px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); display: flex; align-items: center; justify-content: space-between; }
+#pickuppick .heroes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+#pickuppick .heroes button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px 4px; border-radius: 8px; border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); min-width: 0; }
+#pickuppick .heroes button.on { border-color: var(--blue, #143c8c); background: #e7eefc; }
+#pickuppick .heroes canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #e9e3d2; }
+#pickuppick .heroes b { font-size: 12.5px; white-space: nowrap; }
+#pickuppick .heroes small { font-size: 10.5px; font-weight: 700; color: #6a7380; }
+#pickuppick .stat { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #f3eedd; }
+#pickuppick .stat p { margin: 0 0 6px; font-size: 14px; }
+#pickuppick .stat p b { font-size: 16px; margin-right: 4px; }
+#pickuppick .stat em { font-style: normal; font-weight: 700; font-size: 12px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #c0392b; color: #fff; }
+#pickuppick .stat .bar { display: grid; grid-template-columns: 5.2em 1fr 2em; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.75; }
+#pickuppick .stat .bar i { height: 8px; border-radius: 4px; background: #dcd4bd; overflow: hidden; }
+#pickuppick .stat .bar u { display: block; height: 100%; background: var(--blue, #143c8c); }
+#pickuppick .stat .bar b { text-align: right; font-variant-numeric: tabular-nums; }
+#pickuppick .stat .note { margin: 6px 0 0; font-size: 12px; color: #6a7380; }
+#pickuppick .row { display: grid; grid-template-columns: 5.4em 1fr; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+#pickuppick .seg { display: flex; gap: 4px; }
+#pickuppick .seg button { flex: 1; padding: 7px 2px; border-radius: 7px; border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); white-space: nowrap; font-size: 13px; }
+#pickuppick .seg button.on { border-color: var(--blue, #143c8c); background: var(--blue, #143c8c); color: #fff; }
+#pickuppick .seg button:disabled { opacity: .35; cursor: default; }
+#pickuppick .set h3 { margin-top: 12px; }
+#pickuppick .shuffle { padding: 3px 10px; border-radius: 999px; border: 2px solid var(--mint-ink, #0e6f6b); background: #fff; color: var(--mint-ink, #0e6f6b); font-size: 12px; }
+#pickuppick .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#pickuppick .teams > div { border-radius: 8px; padding: 7px 9px; border-top: 5px solid #1c3f94; background: #eef2fb; }
+#pickuppick .teams > div.white { border-color: #b9b3a2; background: #f6f3ea; }
+#pickuppick .teams h4 { margin: 0 0 3px; font-size: 13px; }
+#pickuppick .teams ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; }
+#pickuppick .teams li { display: flex; justify-content: space-between; gap: 6px; }
+#pickuppick .teams li.me b::after { content: ' ★'; color: #e4572e; }
+#pickuppick .teams small { color: #6a7380; font-size: 11.5px; white-space: nowrap; }
+
+#pickupresult .card { width: min(560px, 100%); text-align: center; }
+#pickupresult .big { margin: 2px 0 4px; font: 400 58px/1 var(--title, sans-serif); color: var(--blue, #143c8c); font-variant-numeric: tabular-nums; }
+#pickupresult .big.lost { color: #c0392b; }
+#pickupresult .sub { margin: 0 0 10px; font-size: 13px; color: #56606d; }
+#pickupresult table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#pickupresult thead th { text-align: left; font-size: 13px; padding: 3px 6px; border-bottom: 3px solid #1c3f94; }
+#pickupresult table.white thead th { border-color: #b9b3a2; }
+#pickupresult thead td { font-size: 11.5px; color: #6a7380; border-bottom: 3px solid #1c3f94; padding: 3px 4px; }
+#pickupresult table.white thead td { border-color: #b9b3a2; }
+#pickupresult tbody th { text-align: left; font-weight: 700; padding: 3px 6px; }
+#pickupresult tbody th small { margin-left: 6px; font-weight: 700; font-size: 10.5px; color: #6a7380; }
+#pickupresult tbody td { padding: 3px 4px; border-bottom: 1px dashed #d8d0bb; }
+#pickupresult tbody tr.me { background: #fff3b0; }
+#pickupresult .rec { margin: 0; font-weight: 700; font-size: 14px; }
+#pickupresult .btns { flex-wrap: wrap; }
+
+@media (max-width: 700px) {
+  #pickuppick .cols { grid-template-columns: 1fr; gap: 10px; }
+  #pickuppick .card { padding: 14px 13px; }
+  #pickuppick .heroes canvas { max-width: 54px; }
+  #pickuphud b { font-size: 24px; }
+  #pickuphud .bar > div { min-width: 66px; padding: 4px 9px 6px; }
+  #pickuphud .msg { font-size: 19px; }
+  #pickupresult .big { font-size: 46px; }
+}
+/* a phone held sideways: the cards' two columns kept, less height */
+@media (max-height: 480px) {
+  #pickuphud { top: calc(6px + var(--st, 0px)); gap: 4px; }
+  #pickuphud b { font-size: 22px; }
+  #pickuphud .bar > div { padding: 2px 10px 4px; }
+  #pickuppick .heroes canvas { max-width: 44px; }
+  #pickuppick .stat .bar { line-height: 1.45; }
+  #pickuptouch button { width: 66px; height: 66px; }
+  #pickuptouch .b-shoot { width: 80px; height: 80px; }
+  #pickuptouch .b-pass { right: calc(108px + var(--sr, 0px)); }
+  #pickuptouch .b-steal { bottom: calc(118px + var(--sb, 0px)); }
+}

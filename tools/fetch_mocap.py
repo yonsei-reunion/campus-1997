@@ -37,6 +37,9 @@ ACCAD = {'Female1_bvh.zip': ['Female1_B03_Walk1', 'Female1_A01_Stand', 'Female1_
 
 CMU_RAW = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/'
 CMU = ['07_01', '08_01', '35_17', '127_07']       # walk, walk (fast), run/jog, run
+# basketball (blender/mocap.py HOOPS: the clips of hoops-umc.glb / hoops-women.glb): a jog and a sprint with the ball,
+# a defender's slides, a free throw (the ball bounced before it), a jump shot, a lay-up, a standing jump
+CMU += ['06_05', '102_05', '102_28', '124_04', '124_05', '124_06', '13_41']
 CMU_EXTRA = ['READMEFIRST.txt']
 
 UAL = {'ual1': ('https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip',
