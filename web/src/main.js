@@ -176,7 +176,8 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
   show();
   copyButton($(copy), () => gameUrl(sel.value));
 }
-// ./?memo=<id> (the first page's 「그 자리로 가기」) and ./?game=<key> (its 「바로 시작」): a start card instead of the whole
+// ./?memo=<id> (the first page's 「그 자리로 가기」), ./?game=<key> (its 「바로 시작」) and ./?card=<id> (a memory card's
+// 「그 자리로 가기」: the walk starts at that card's spot): a start card instead of the whole
 // title card (#intro.quick, style.css): what is waiting, then who and which view, and the season unless the note (the
 // season it was put in) or the game (games.js GAME_SEASON) says it. Its button goes once the campus is in (main);
 // 「출발할 곳 · 다른 게임 고르기」 leaves it for the whole card. Either way the address loses the parameter.
@@ -185,11 +186,12 @@ const quick = (() => {
   const memo = q.get('memo'), game = GAMES[GAME_PARAM] ? GAME_PARAM : null, tour = memo === null && !game && q.has('tour');
   const ik = q.get('indoor') ?? '', lf = /^library([1-6])$/.exec(ik);
   const indoor = memo === null && !game && !tour ? (lf ? ik : INDOOR_LIST.find(([k]) => k === ik)?.[0] ?? null) : null;
-  if (memo === null && !game && !tour && !indoor) return null;
+  const cardId = memo === null && !game && !tour && !indoor ? q.get('card') : null;
+  if (memo === null && !game && !tour && !indoor && cardId === null) return null;
   const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
   const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
   const [kick, title, desc] = ['.quick-kicker', '.quick-title', '.quick-desc'].map((k) => card.querySelector(k));
-  const it = { memo, game, tour, indoor, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : indoor ? '들어가기' : '그 자리로 가기' };
+  const it = { memo, game, tour, indoor, card: cardId, place: null, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : indoor ? '들어가기' : '그 자리로 가기' };
   const fix = (s, why) => {
     it.season = s;
     intro.classList.add('season-fixed');
@@ -218,6 +220,22 @@ const quick = (() => {
     ask.textContent = '누구로 해 볼까요?';
     if (GAME_SEASON[game]) fix(GAME_SEASON[game], '이 게임의 계절');
     else when.innerHTML = '언제 해 볼까요? <small class="hint">계절 · 시점</small>';
+  } else if (cardId !== null) {
+    kick.textContent = '추억 카드가 있는 곳으로';
+    title.textContent = '추억 카드를 찾는 중…';
+    when.innerHTML = '언제 걸어 볼까요? <small class="hint">계절 · 시점</small>';
+    // (main() calls this once campus.json is in: the landmark of that id, or none)
+    it.found = (l) => {
+      it.place = l ?? null;
+      if (!l) {
+        title.textContent = '찾는 추억 카드가 없어요';
+        desc.textContent = '아래 「출발할 곳 · 다른 게임 고르기」에서 걸을 곳을 골라 보세요';
+        $('#quick-go').hidden = true;
+        return;
+      }
+      title.textContent = l.name;
+      desc.textContent = `「${l.title}」 카드가 있는 자리에서 걷기 시작해요. 도착해서 ${MOBILE ? '「추억 보기」 버튼' : 'E 키'}를 누르면 카드가 열려요.`;
+    };
   } else {
     kick.textContent = '쪽지가 붙은 곳으로';
     title.textContent = '쪽지를 찾는 중…';
@@ -241,7 +259,7 @@ const quick = (() => {
     card.hidden = row.hidden = true;
     when.innerHTML = whenHTML;
     ask.textContent = askText;
-    dropParam(game ? 'game' : tour ? 'tour' : indoor ? 'indoor' : 'memo');
+    dropParam(game ? 'game' : tour ? 'tour' : indoor ? 'indoor' : cardId !== null ? 'card' : 'memo');
   };
   $('#quick-full').addEventListener('click', (e) => { e.currentTarget.blur(); it.leave(); $('#intro .intro-card').scrollTop = 0; });
   return it;
@@ -260,7 +278,11 @@ async function main() {
   prefetch([...PROPS.map((n) => `${MODELS}props/${n}.glb`), ...castFiles(Object.keys(PEOPLE))], 'low');
   const envHdr = new RGBELoader().loadAsync(versioned('assets/hdri/env_1k_nosun.hdr'));
   const [campus, matDefs, skyMeta, nearData, farData, entrances, southData, northData, cells] = await Promise.all([
-    json('data/campus.json').then((c) => { prefetch(vegFiles(c).map((f) => MODELS + f), 'low'); return c; }),
+    json('data/campus.json').then((c) => {
+      prefetch(vegFiles(c).map((f) => MODELS + f), 'low');
+      quick?.found?.(c.landmarks.find((l) => l.id === quick.card));        // (./?card=<id>: the start card names the spot)
+      return c;
+    }),
     json('data/materials.json'), json('data/sky.json'),
     bin('data/terrain_near.bin'), bin('data/terrain_far.bin'),
     json('data/entrances.json').catch(() => ({ entrances: [] })),
@@ -2546,10 +2568,16 @@ async function main() {
       await quick.ready;
       go.disabled = false;
       if (quick.memo !== null && !quick.note) return;
+      if (quick.card !== null && !quick.place) return;
       if (quick.season && quick.season !== season) setSeason(quick.season);
-      const { note, game, tour, indoor } = quick;
+      const { note, game, tour, indoor, place } = quick;
       quick.leave();
       if (note) memos.go(note);
+      else if (place) {            // (a memory card's spot: the title card's 출발할 곳 picked for it; 정문 is the list's first)
+        const i = places.findIndex((p) => p.memory && p.name === place.name);
+        placeEl.value = i < 0 ? '' : i;
+        $('#start').click();
+      }
       else if (tour) $('#tour-start').click();
       else if (indoor) {
         sound.start(); startWalk();

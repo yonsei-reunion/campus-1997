@@ -1,9 +1,10 @@
-// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
+// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
 // 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다(캐릭터 탭만 그 탭을 열 때 사람 모델과 함께 읽음). 탭마다 주소가 있다:
-// #notes(기본) · #news · #news/<날짜> · #games · #indoor · #about · #credits(게임 소개의 자료 출처) · #people · #people/<id>.
-// 탭의 내용은 그 탭을 처음 열 때 받는다.
+// #notes(기본) · #news · #news/<날짜> · #games · #indoor · #cards · #cards/<id> · #about · #credits(게임 소개의 자료 출처) ·
+// #people · #people/<id>. 탭의 내용은 그 탭을 처음 열 때 받는다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
+//   추억 카드: campus.json 의 landmarks 에서 카드에 쓰는 것만 뽑은 모듈(vite.config.js 의 virtual:memory-cards)
 //   캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople)
 import '@fontsource/jua/400.css';
 import '@fontsource/hahmlet/800.css';
@@ -28,11 +29,11 @@ async function copyText(text) {
   t.remove();
   return ok;
 }
-function copyBtn(label, url) {
+function copyBtn(label, url) {                 // (url: 주소, 또는 누를 때의 주소를 주는 함수)
   const b = el('button', 'act', label);
   b.type = 'button';
   b.addEventListener('click', async () => {
-    const ok = await copyText(abs(url));
+    const ok = await copyText(abs(typeof url === 'function' ? url() : url));
     b.textContent = ok ? '복사했어요' : '복사하지 못했어요';
     setTimeout(() => { b.textContent = label; }, 1600);
   });
@@ -40,9 +41,9 @@ function copyBtn(label, url) {
 }
 
 // ------------------------------------------------------------------ tabs
-const TABS = ['notes', 'news', 'games', 'indoor', 'about', 'people'];
+const TABS = ['notes', 'news', 'games', 'indoor', 'cards', 'about', 'people'];
 const loaded = new Set();
-const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, about: loadAbout, people: loadPeople };
+const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, cards: loadCards, about: loadAbout, people: loadPeople };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [head, sub] = h.split('/');
@@ -55,6 +56,8 @@ function route() {
   }
   const ready = loaded.has(tab) ? Promise.resolve() : (loaded.add(tab), loaders[tab]());
   if (tab === 'news') ready.then(() => openDate(sub || null));
+  if (tab === 'cards') ready.then(() => openCard(sub || null));
+  else if ($('#card-view').open) $('#card-view').close();
   if (head === 'credits') ready.then(() => $('#credits').scrollIntoView({ block: 'start' }));
 }
 addEventListener('hashchange', route);
@@ -226,6 +229,91 @@ async function loadIndoor() {
       }
     }
   }
+}
+
+// ------------------------------------------------------------------ 추억 카드 (사진 타일 → 누르면 카드 한 장)
+// 카드는 게임의 것과 같은 자료다(campus.json 의 landmarks: tools/build_campus.py 의 LANDMARKS). 2 MB 인 campus.json 을
+// 받지 않게, vite 가 카드에 쓰는 것만 뽑아 모듈로 준다(vite.config.js memory-cards: 사진 주소는 게임이 받는 주소 그대로).
+const CARD_CREDIT = '사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 동문 제공';   // (출처를 따로 적지 않은 카드: src/ui.js openMemory 와 같은 글)
+let cards = [], cardAt = -1, cardPushed = false;      // (cardPushed: 타일을 눌러 연 카드, 닫으면 주소를 한 걸음 되돌림)
+async function loadCards() {
+  const grid = $('#card-grid'), view = $('#card-view');
+  try { cards = (await import('virtual:memory-cards')).default; }
+  catch { grid.innerHTML = '<p class="status">추억 카드를 불러오지 못했어요.</p>'; return; }
+  $('#card-count').textContent = `${cards.length}장`;
+  grid.textContent = '';
+  for (const c of cards) {
+    const a = grid.appendChild(el('a', 'card-tile'));
+    a.href = `#cards/${c.id}`;
+    const shot = a.appendChild(el('span', 'shot'));
+    if (c.photo.length) {
+      const img = shot.appendChild(el('img'));
+      img.src = c.photo[0]; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      if (c.photo.length > 1) shot.appendChild(el('i', 'more-shots', `사진 ${c.photo.length}장`));
+    } else shot.classList.add('none');
+    a.appendChild(el('span', 'year', c.year));
+    a.appendChild(el('b', '', c.name));
+    if (c.title !== c.name) a.appendChild(el('span', 'sub', c.title));
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      history.pushState(null, '', a.href);
+      cardPushed = true;
+      openCard(c.id);
+    });
+  }
+  const step = (d) => {
+    const n = cards[(cardAt + d + cards.length) % cards.length];
+    history.replaceState(null, '', `#cards/${n.id}`);
+    openCard(n.id);
+  };
+  $('.prev', view).addEventListener('click', () => step(-1));
+  $('.next', view).addEventListener('click', () => step(1));
+  view.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); step(d); }
+  });
+  $('.close', view).addEventListener('click', () => view.close());
+  view.addEventListener('click', (e) => { if (e.target === view) view.close(); });      // (카드 밖 어두운 곳)
+  $('.copy', view).appendChild(copyBtn('주소 복사', () => `./#cards/${cards[cardAt].id}`));
+  // 닫힘(닫기 · Esc · 카드 밖): 주소가 아직 그 카드면 목록의 주소로. 브라우저의 뒤로 · 다른 탭으로 닫힌 것은 주소가 이미 떠남
+  view.addEventListener('close', () => {
+    const pushed = cardPushed;
+    cardPushed = false;
+    if (!location.hash.startsWith('#cards/')) return;
+    if (pushed) history.back(); else history.replaceState(null, '', '#cards');
+  });
+}
+function openCard(id) {
+  const view = $('#card-view'), i = cards.findIndex((c) => c.id === id);
+  if (i < 0) {                                  // (목록만, 또는 없는 카드의 주소)
+    if (view.open) view.close();
+    else if (id) history.replaceState(null, '', '#cards');
+    return;
+  }
+  const c = cards[cardAt = i];
+  const place = $('.place', view);
+  place.innerHTML = pin; place.append(c.name);
+  $('.nth', view).textContent = `${i + 1} / ${cards.length}`;
+  const ph = $('.photos', view);
+  ph.textContent = '';
+  for (const src of c.photo) {
+    const f = ph.appendChild(el('figure'));
+    if (/_pano\./.test(src)) f.classList.add('wide');        // (두 쪽을 이은 파노라마: 한 줄을 다 씀)
+    const img = f.appendChild(el('img'));
+    img.src = src; img.alt = c.title;
+  }
+  $('.year', view).textContent = c.year;
+  $('#card-title').textContent = c.title;
+  $('.text', view).textContent = c.text;
+  const credit = $('.credit', view);
+  credit.textContent = c.credit || CARD_CREDIT;
+  credit.hidden = !c.photo.length;
+  const link = $('.link', view);                // (카드의 사진이 실린 기사: campus.json link)
+  link.hidden = !c.link;
+  if (c.link) { link.href = c.link.href; link.textContent = `${c.link.text} ↗`; }
+  $('.go', view).href = `play.html?card=${encodeURIComponent(c.id)}`;
+  if (!view.open) view.showModal();
+  view.scrollTop = 0;
 }
 
 // ------------------------------------------------------------------ 게임 소개 · 자료 출처

@@ -74,11 +74,37 @@ const FIRST = ['data/campus.json', 'data/materials.json', 'data/sky.json', 'data
   'assets/models/campus/landmarks_base.glb', 'assets/models/campus/buildings_base.glb', 'assets/models/baekyangro.glb',
   'assets/models/campus_town_ground.glb', 'assets/hdri/env_1k_nosun.hdr'];
 
+// 추억 카드(campus.json 의 landmarks)에서 첫 페이지의 「추억 카드」 탭(src/home.js loadCards)이 쓰는 것만 뽑은 모듈:
+// 첫 페이지가 2 MB 인 campus.json 을 받지 않게. 사진 주소는 게임이 받는 주소 그대로(src/util.js versioned 와 같은 규칙)
+const CARDS = 'virtual:memory-cards';
+function memoryCards(url) {
+  const file = new URL('./public/data/campus.json', import.meta.url).pathname;
+  return {
+    name: 'memory-cards',
+    resolveId(id) { return id === CARDS ? `\0${CARDS}` : null; },
+    load(id) {
+      if (id !== `\0${CARDS}`) return null;
+      this.addWatchFile(file);
+      const cards = JSON.parse(readFileSync(file, 'utf8')).landmarks.map((l) => ({
+        id: l.id, name: l.name, title: l.title, year: l.year, text: l.text,
+        photo: (l.photo || []).map((src) => url(`assets/${src}`)), credit: l.credit, link: l.link,
+      }));
+      return `export default ${JSON.stringify(cards)};`;
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   const hashes = command === 'serve' ? {} : assetHashes();
+  const build = command === 'serve' ? 'dev' : buildId();
+  const versioned = (key) => {
+    if (build === 'dev') return key;
+    const h = hashes[key];
+    return `${h?.endsWith(':webp') ? key.slice(0, -4) + '.webp' : key}?v=${h ? h.split(':')[0] : build}`;
+  };
   return {
     base: './',
-    plugins: [{
+    plugins: [memoryCards(versioned), {
       name: 'drop-whole-halls',
       apply: 'build',
       writeBundle(out) { outDir = out.dir; },
@@ -116,7 +142,7 @@ export default defineConfig(({ command }) => {
       rollupOptions: { input: { home: 'index.html', main: 'play.html', news: 'news.html', people: 'people.html', ranks: 'ranks.html', chunchu: 'chunchu1997.html' } },
     },
     define: {
-      __BUILD__: JSON.stringify(command === 'serve' ? 'dev' : buildId()),
+      __BUILD__: JSON.stringify(build),
       __ASSETS__: JSON.stringify(hashes),
       __PHONE__: JSON.stringify(phoneCopies()),
     },

@@ -56,7 +56,7 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
 .start::after { content: '▶'; font-size: .6em; }
 .start:hover { background: #1a4aa8; }
 .start:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b2559; }
-.start:focus-visible, .tab-list a:focus-visible, .act:focus-visible, .news-line:focus-visible, .more:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.start:focus-visible, .tab-list a:focus-visible, .act:focus-visible, .news-line:focus-visible, .more:focus-visible, .card-tile:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 .start-note { margin: 12px 0 0; font-size: 13px; color: var(--mute); }
 
 /* ------------------------------------------------------------ 탭 막대 (붙어 다님) */
@@ -64,6 +64,7 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
 #notes, #tab-notes { --ac: var(--bk-teal); --ac-ink: var(--bk-teal-ink); }
 #news, #tab-news { --ac: var(--bk-orange); --ac-ink: var(--bk-orange-ink); }
 #games, #tab-games { --ac: var(--bk-red); --ac-ink: var(--bk-red-ink); }
+#cards, #tab-cards, .card-view { --ac: var(--bk-plum); --ac-ink: var(--bk-plum-ink); }
 #about, #tab-about { --ac: var(--bk-green); --ac-ink: var(--bk-green-ink); }
 #people, #tab-people { --ac: var(--bk-leaf); --ac-ink: var(--bk-leaf-ink); }
 .tabs-in { max-width: 960px; margin: 0 auto; padding: 0 16px; height: var(--bar); display: flex; align-items: center; gap: 12px; }
@@ -73,6 +74,7 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
   flex: none; display: flex; align-items: center; padding: 0 14px; color: var(--mute); text-decoration: none; font-weight: 700;
   font-size: 15px; white-space: nowrap; align-self: flex-start; height: calc(100% - 8px);
 }
+.tab-list .w { white-space: pre; }   /* (「최근 쪽지」의 띄어쓰기: 탭이 flex 라 낱말 끝의 빈칸이 사라지지 않게) */
 .tab-list a:hover { color: var(--ac-ink); }
 /* (고른 탭: 문집의 쪽 가장자리 색인처럼 위에서 내려온 색 띠, 아래 한쪽만 둥글게) */
 .tab-list a[aria-selected='true'] { background: var(--ac-ink); color: #fff; border-radius: 0 0 0 15px; }
@@ -200,6 +202,85 @@ main { max-width: 960px; margin: 0 auto; padding: 30px 16px 40px; }
 .game:nth-child(5n + 3) { --ac: var(--bk-green); --ac-ink: var(--bk-green-ink); }
 .game:nth-child(5n + 4) { --ac: var(--bk-orange); --ac-ink: var(--bk-orange-ink); }
 .game:nth-child(5n) { --ac: var(--bk-leaf); --ac-ink: var(--bk-leaf-ink); }
+
+/* ------------------------------------------------------------ 추억 카드: 사진 타일, 누르면 카드 한 장 */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 28px 22px; padding: 8px 12px; }
+.card-grid .status { grid-column: 1 / -1; }
+/* (타일: 테이프로 붙인 사진 한 장, 게임의 카드 사진과 같은 모양) */
+.card-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; background: #fff; padding: 8px 8px 12px;
+  color: var(--ink); text-decoration: none; box-shadow: 0 5px 14px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .06);
+  transition: transform .12s, box-shadow .12s;
+}
+.card-tile:nth-child(odd) { transform: rotate(-1.1deg); }
+.card-tile:nth-child(even) { transform: rotate(.9deg); }
+.card-tile:hover, .card-tile:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .06); z-index: 1; }
+.card-tile::before, .card-view figure::before {
+  content: ''; position: absolute; top: 0; left: -24px; width: 70px; height: 19px; transform: rotate(-38deg); pointer-events: none;
+  background: color-mix(in srgb, var(--ac) 38%, transparent); clip-path: var(--bk-torn);
+}
+.card-tile .shot { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: color-mix(in srgb, var(--ac) 9%, #fff); }
+.card-tile .shot img { width: 100%; height: 100%; object-fit: cover; }
+.card-tile .shot.none::after {   /* (사진 없는 카드: 문집의 네 갈래 별) */
+  content: ''; position: absolute; inset: 0; margin: auto; width: 34%; aspect-ratio: 1; background: color-mix(in srgb, var(--ac) 30%, #fff);
+  -webkit-mask: var(--bk-star) center / contain no-repeat; mask: var(--bk-star) center / contain no-repeat;
+}
+.more-shots { position: absolute; right: 6px; bottom: 6px; padding: 1px 7px; background: rgba(22, 32, 46, .72); color: #fff; font-size: 12px; font-style: normal; }
+.card-tile .year, .card-view .year {   /* (문집의 주황 딱지: 게임의 카드와 같음) */
+  display: inline-block; background: var(--bk-orange-ink); color: #fff; font-family: var(--title); padding: 1px 8px; border-radius: 3px;
+}
+.card-tile .year { margin-top: 10px; font-size: 13.5px; }
+.card-tile b { margin-top: 5px; font: 800 17px/1.35 var(--head); }
+.card-tile:hover b { color: var(--ac-ink); }
+.card-tile .sub { margin-top: 1px; font-size: 13px; line-height: 1.45; color: var(--mute); }
+@media (max-width: 520px) {
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; padding: 8px 6px; }
+  .card-tile { padding: 6px 6px 10px; }
+  .card-tile b { font-size: 15.5px; }
+}
+/* (카드 한 장: 화면 가운데의 흰 판, 길면 판 안에서 넘김. 머리 줄은 위에 붙어 닫기가 늘 손에 닿음) */
+.card-view {
+  width: min(980px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0 26px 22px;
+  border: 0; border-radius: 4px; background: #fff; color: var(--ink); overflow: auto; overscroll-behavior: contain;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
+}
+.card-view::backdrop { background: rgba(10, 18, 28, .55); }
+.card-head {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 -26px 22px; padding: 10px 14px 10px 26px;
+  background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--line);
+}
+.card-head .place { font-weight: 700; font-size: 15px; color: var(--ac-ink); }
+.card-head .place svg { width: 15px; height: 15px; }
+.card-head .nth { flex: 1; font-size: 13px; color: var(--mute); }
+.card-head .close { border-color: var(--ink); background: var(--ink); color: #fff; }
+.card-view .photos { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; }
+.card-view figure {
+  position: relative; flex: 1 1 280px; max-width: 440px; margin: 0; padding: 8px 8px 9px; background: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .06);
+}
+.card-view figure:nth-child(odd) { transform: rotate(-1.6deg); }
+.card-view figure:nth-child(even) { transform: rotate(1.3deg); }
+.card-view figure img { width: 100%; max-height: 46vh; object-fit: cover; }
+.card-view figure.wide { flex-basis: 100%; max-width: 100%; transform: rotate(-.6deg); }
+.card-view figure.wide img { max-height: 60vh; object-fit: contain; }
+.card-view .caption { margin-top: 22px; padding: 0 0 2px 18px; border-left: 1px solid var(--ac); }
+.card-view .photos:empty + .caption { margin-top: 0; }
+.card-view .year { font-size: 17px; padding: 2px 10px; }
+.card-view h3 { margin: 8px 0 6px; font: 800 29px/1.25 var(--head); letter-spacing: -.01em; color: var(--ink); }
+.card-view .text { margin: 0 0 8px; max-width: 760px; line-height: 1.75; }
+.card-view .credit { font-size: 13px; color: var(--mute); }
+.card-view .link { display: inline-block; margin-left: 10px; font-size: 14px; font-weight: 700; color: var(--ac-ink); }
+.card-view .acts { margin-top: 20px; }
+.card-view .copy { display: contents; }
+.card-view .nav { display: flex; gap: 6px; margin-left: auto; }
+.card-view .w { white-space: pre; }
+@media (max-width: 520px) {
+  .card-view { padding: 0 16px 16px; }
+  .card-view .w { display: none; }
+  .card-head { margin: 0 -16px 18px; padding: 8px 10px 8px 16px; }
+  .card-view h3 { font-size: 24px; }
+  .card-view .caption { padding-left: 12px; }
+}
 
 /* ------------------------------------------------------------ 게임 소개 */
 .wide-shot { margin: 0 0 16px; }
