@@ -66,7 +66,7 @@ describe('코트와 인원', () => {
   });
   test('게임 목록에 있고 전체 순위는 없음', () => {
     assert.ok(GAME_LIST.some(([k]) => k === 'pickup'));
-    assert.deepEqual(NO_RANK, ['pickup']);
+    assert.ok(NO_RANK.includes('pickup'));
   });
 });
 

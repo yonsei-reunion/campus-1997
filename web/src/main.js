@@ -1360,7 +1360,21 @@ async function main() {
     return { kind: 'bookshop', front: { a, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7, z: hfNear.height(mx + n[0] * 0.4, my + n[1] * 0.4), hw: 0.6,
       ask: '오늘의 책 안으로 들어가시겠습니까?', name: '오늘의 책' };
   })();
-  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR].filter(Boolean);
+  // 독수리당구장 (연세로11길 남쪽 모퉁이 집의 2층, src/poolhall.js): its street door at the south end of the house's front
+  // on 연세로, a straight stair up the party wall. The house: campus.json town.blocks (tools/yro97.py, y -562.4 ~ -574.5,
+  // four storeys); its front the block's side at u = -L/2. frame: the interior's (u inwards from the front, v along it
+  // southwards from the north corner); z: the walk before the door
+  const POOL_DOOR = (() => {
+    const b = campus.town?.blocks?.find((q) => Math.abs(q[0] + 113.4) < 0.8 && Math.abs(q[1] + 568.45) < 0.8 && q[6] === 4);
+    if (!b) return null;
+    const [cx, cy, L, W, ang] = b, c = Math.cos(ang), s = Math.sin(ang);
+    const P = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
+    const a = P(-L / 2, -W / 2), t = [-s, c], n = [-c, -s];          // (t: along the front, southwards; n: outward, over 연세로)
+    const dv = W - 0.8, mx = a[0] + t[0] * dv, my = a[1] + t[1] * dv;     // (the door: the stair hall's middle, 0.8 m from the south end)
+    return { kind: 'poolhall', frame: { x: a[0], y: a[1], c, s }, L, W, front: { a, t, n, len: W }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
+      z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.55, ask: '독수리당구장(2층) 안으로 들어가시겠습니까?', name: '독수리당구장' };
+  })();
+  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR, POOL_DOOR].filter(Boolean);
   const entranceNear = () => {
     let best = null, bd = 2.2;
     for (const m of DOORS) {
@@ -1428,6 +1442,10 @@ async function main() {
   // note's height, else the one asked for, else the ground floor from the main door)
   const makeIndoor = async (m, at = null, floor = null, where = null) => {
     await document.fonts?.load('700 64px "Noto Sans KR"', '열람실 정숙 신촌역 층별안내 솟을샘').catch(() => {});
+    if (m.kind === 'poolhall') {
+      const { Poolhall } = await import('./poolhall.js');
+      return new Poolhall(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
+    }
     if (m.kind === 'bookshop') {
       const { Bookshop } = await import('./bookshop.js');
       return new Bookshop(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
@@ -1512,7 +1530,7 @@ async function main() {
   };
   // (the library: the floor that was asked for)
   const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : m.kind}`);
-  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
+  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…', poolhall: '당구장 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
     player.enabled = false;
@@ -1627,6 +1645,7 @@ async function main() {
     $('#in-library').hidden = game || indoor?.kind === 'library' || !LIB_DOOR;
     $('#in-auditorium').hidden = game || indoor?.kind === 'auditorium' || !AUD_DOOR;
     $('#in-bookshop').hidden = game || indoor?.kind === 'bookshop' || !ONUL_DOOR;
+    $('#in-poolhall').hidden = game || indoor?.kind === 'poolhall' || !POOL_DOOR;
     $('#in-lib-floors').hidden = game || !LIB_DOOR;
     document.querySelectorAll('[data-lib-floor]').forEach((b) => b.classList.toggle('on', indoor?.kind === 'library' && indoor.floor === +b.dataset.libFloor));
     $('#in-out').hidden = game || !indoor;
@@ -1653,6 +1672,7 @@ async function main() {
   $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
   $('#in-auditorium').addEventListener('click', (e) => goIndoor(AUD_DOOR, e));
   $('#in-bookshop').addEventListener('click', (e) => goIndoor(ONUL_DOOR, e));
+  $('#in-poolhall').addEventListener('click', (e) => goIndoor(POOL_DOOR, e));
   document.querySelectorAll('[data-lib-floor]').forEach((b) => b.addEventListener('click', (e) => goIndoor(LIB_DOOR, e, +b.dataset.libFloor)));
   // the title card's 실내 tab: the walk begins (at the gate, as 캠퍼스 산책하기 without a place) and goes straight in
   const startIndoor = (m, floor = null) => {
@@ -1664,11 +1684,27 @@ async function main() {
   $('#in-library-start').addEventListener('click', () => startIndoor(LIB_DOOR));
   $('#in-auditorium-start').addEventListener('click', () => startIndoor(AUD_DOOR));
   $('#in-bookshop-start').addEventListener('click', () => startIndoor(ONUL_DOOR));
+  $('#in-poolhall-start').addEventListener('click', () => startIndoor(POOL_DOOR));
   document.querySelectorAll('[data-lib-start]').forEach((b) => b.addEventListener('click', () => startIndoor(LIB_DOOR, +b.dataset.libStart)));
   if (!ENTS.length) $('#in-subway-start').hidden = true;
   if (!LIB_DOOR) $('#in-library-start').hidden = $('#in-lib-floors-start').hidden = true;
   if (!AUD_DOOR) $('#in-auditorium-start').hidden = true;
   if (!ONUL_DOOR) $('#in-bookshop-start').hidden = true;
+  if (!POOL_DOOR) $('#in-poolhall-start').hidden = true;
+  // 당구 (미니 게임 목록의 「당구」: ?game=billiards): 독수리당구장 안으로 들어가 빈 대 앞에서 경기 메뉴를 연다(src/poolhall.js
+  // playFirstFree). 전체 순위는 없다(이 브라우저의 전적만: src/billiards/match.js)
+  const startBilliards = async (e) => {
+    e?.stopPropagation(); e?.currentTarget?.blur();
+    if (!POOL_DOOR || indoorBusy) return;
+    if (!started) { sound.start(); startWalk(); }
+    if (inGame()) stopGames();
+    if (indoor?.kind !== 'poolhall') await goIndoor(POOL_DOOR, null);
+    else { paused = false; $('#pause').hidden = true; }
+    if (indoor?.kind === 'poolhall' && !indoor.playing) indoor.playFirstFree();
+  };
+  $('#billiards-start').addEventListener('click', startBilliards);
+  $('#billiards-go').addEventListener('click', startBilliards);
+  if (!POOL_DOOR) $('#billiards-start').hidden = $('#billiards-go').hidden = true;
   $('#in-out').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); paused = false; $('#pause').hidden = true; leaveIndoor(); });
   const openNearby = () => {
     if (indoorBusy) return;
@@ -2205,6 +2241,13 @@ async function main() {
     const s = dx * t[0] + dy * t[1], d = -(dx * n[0] + dy * n[1]);
     return Math.abs(s) < len / 2 - 0.35 && d > 0.35 && d < AUD_DOOR.depth - 0.35;
   };
+  // a note inside 독수리당구장 (zone 6): within the house's walls (its stair hall and the hall over the arcade: the
+  // walker outside cannot come there; 0.6 m in from the front, a note stuck onto it from 연세로 is the street's)
+  const poolInside = (x, y, z) => {
+    if (!POOL_DOOR || z < POOL_DOOR.z - 0.5 || z > POOL_DOOR.z + 6.0) return false;
+    const { frame: f, L, W } = POOL_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
+    return u > 0.6 && u < L - 0.4 && v > 0.4 && v < W - 0.35;
+  };
   // a note inside 오늘의 책 (zone 5): over its floor and within its walls (bookshop.js: the bay 3.45 - 8.08 m along the
   // front from 0.08 m in, the back room behind the stair hall from 4.05 m in, 6.45 m deep), 0.3 m in from them; but
   // the first metre behind the glass is the street's (a note put from the alley stands 1.2 m before the walker: one
@@ -2218,6 +2261,7 @@ async function main() {
     if (libInside(n.x, n.y, n.z)) return 3;
     if (audInside(n.x, n.y, n.z)) return 4;
     if (onulInside(n.x, n.y, n.z)) return 5;
+    if (poolInside(n.x, n.y, n.z)) return 6;
     if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
     const g = hfNear.height(n.x, n.y);
     return n.z < g - 2 ? 1 : n.z < g + 0.5 ? 2 : 0;
@@ -2245,7 +2289,7 @@ async function main() {
       const zn = stationZone(n);
       if (zn === 1 || zn >= 3) {
         if (indoorBusy) return;
-        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : 'subway';
+        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : zn === 6 ? 'poolhall' : 'subway';
         x = n.x + fx * 1.8; y = n.y + fy * 1.8;          // (the passages and the rows of desks are narrow: straight before it)
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
@@ -2258,7 +2302,7 @@ async function main() {
           return;
         }
         if (indoor) await leaveIndoor(true);
-        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : LIB_DOOR;
+        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : LIB_DOOR;
         if (kind === 'subway') {
           let bd = Infinity;
           for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
@@ -2315,6 +2359,7 @@ async function main() {
       return;
     }
     if (!started || memos.open || digicam.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (indoor?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
     // (농구 시합 has its own keys: here only the settings card)
@@ -2367,7 +2412,7 @@ async function main() {
   verge.attach(terrain.material);          // (after these passes: its material replays the terrain's edits)
   const cloudK = ATMOS.uCloud.value.z;
   addEventListener('keydown', (e) => {        // C: cloud shadows off / on (no option for it in the settings card)
-    if (e.code !== 'KeyC' || e.repeat || (!started && !bird.active) || ui.memoryOpen || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.code !== 'KeyC' || e.repeat || (!started && !bird.active) || indoor?.playing || ui.memoryOpen || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const on = ATMOS.uCloud.value.z === 0;
     ATMOS.uCloud.value.z = on ? cloudK : 0;
     ui.toast(on ? '구름 그림자 켬' : '구름 그림자 끔');
@@ -2608,6 +2653,7 @@ async function main() {
     get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
+    get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; },
@@ -2650,6 +2696,7 @@ async function main() {
   $('#class-start').disabled = false;
   $('#bday-start').disabled = false;
   $('#pickup-start').disabled = false;
+  $('#billiards-start').disabled = false;
   document.querySelectorAll('#panel-indoor button').forEach((b) => { b.disabled = false; });
   // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game
   if (quick) {
@@ -2676,7 +2723,7 @@ async function main() {
       else if (indoor) {
         sound.start(); startWalk();
         const lf = /^library(\d)?$/.exec(indoor);
-        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
       }
       else $(`#${game}-start`).click();
     });

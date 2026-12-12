@@ -101,6 +101,7 @@
           <button id="class-start" type="button" disabled title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
           <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
           <button id="pickup-start" type="button" disabled title="대강당 앞 농구장에서 3 : 3 부터 6 : 6 까지, 하프코트나 풀코트로 농구 시합을 합니다 (주소: ?game=pickup)">농구 시합</button>
+          <button id="billiards-start" type="button" disabled title="정문 밖 독수리당구장 2층에서 4구 · 3쿠션 · 포켓볼을 컴퓨터나 친구와 칩니다 (주소: ?game=billiards)">당구</button>
         </div>
         <p class="mg-url"><span>게임 주소</span> <select id="game-url-pick" aria-label="주소를 볼 미니 게임"></select> <code id="shoot-url"></code><button type="button" id="shoot-copy" class="newsbtn">주소 복사</button></p>
       </div>
@@ -111,6 +112,7 @@
           <button id="in-library-start" type="button" disabled title="주소: ?indoor=library"><b>중앙도서관</b><small>정문 안 1층 로비로. 계단 · 승강기로 1 ~ 6층을 오가요</small></button>
           <button id="in-auditorium-start" type="button" disabled title="주소: ?indoor=auditorium"><b>대강당</b><small>현관 안 로비로. 1층 객석의 통로로 무대 앞까지, 계단으로 2층 객석에</small></button>
           <button id="in-bookshop-start" type="button" disabled title="주소: ?indoor=bookshop"><b>오늘의 책</b><small>굴다리 옆 골목의 서점. 유리문 안 책장과 평대 사이로</small></button>
+          <button id="in-poolhall-start" type="button" disabled title="주소: ?indoor=poolhall"><b>독수리당구장</b><small>정문 밖 신촌 거리의 2층 당구장. 계단을 올라가 빈 대에서 당구를 쳐요</small></button>
         </div>
         <div class="floor-row" id="in-lib-floors-start"><span>도서관 층으로 바로</span><button type="button" data-lib-start="1" disabled>1층</button><button type="button" data-lib-start="2" disabled>2층</button><button type="button" data-lib-start="3" disabled>3층</button><button type="button" data-lib-start="4" disabled>4층</button><button type="button" data-lib-start="5" disabled>5층</button><button type="button" data-lib-start="6" disabled>6층</button></div>
       </div>
@@ -291,6 +293,7 @@
             <button id="bday-quit" type="button" class="quit" hidden>생일 축하 그만하기</button>
             <button id="pickup-go" type="button" title="대강당 앞 농구장에서 3 : 3 부터 6 : 6 까지, 하프코트나 풀코트로 농구 시합을 합니다">농구 시합</button>
             <button id="pickup-quit" type="button" class="quit" hidden>농구 시합 그만하기</button>
+            <button id="billiards-go" type="button" title="정문 밖 독수리당구장 2층에서 4구 · 3쿠션 · 포켓볼을 컴퓨터나 친구와 칩니다">당구</button>
           </div>
           <p class="mg-url">게임 주소 <select id="game-url-pause" aria-label="주소를 볼 미니 게임"></select> <code id="game-url-pause-text"></code><button type="button" id="game-copy-pause" class="newsbtn">주소 복사</button></p>
         </section>
@@ -300,6 +303,7 @@
             <button id="in-library" type="button"><b>중앙도서관</b><small>정문 안 1층 로비로. 계단 · 승강기로 층을 오가요</small></button>
             <button id="in-auditorium" type="button"><b>대강당</b><small>현관 안 로비로. 1층 객석 · 무대 앞 · 2층 객석을 걸어요</small></button>
             <button id="in-bookshop" type="button"><b>오늘의 책</b><small>굴다리 옆 골목의 서점. 책장과 평대 사이를 걸어요</small></button>
+            <button id="in-poolhall" type="button"><b>독수리당구장</b><small>신촌 거리의 2층 당구장. 계단을 올라가 당구를 쳐요</small></button>
             <div class="floor-row" id="in-lib-floors" hidden><span>도서관 층으로 바로</span><button type="button" data-lib-floor="1">1층</button><button type="button" data-lib-floor="2">2층</button><button type="button" data-lib-floor="3">3층</button><button type="button" data-lib-floor="4">4층</button><button type="button" data-lib-floor="5">5층</button><button type="button" data-lib-floor="6">6층</button></div>
             <button id="in-out" type="button" class="quit" hidden>밖으로 나가기</button>
           </div>

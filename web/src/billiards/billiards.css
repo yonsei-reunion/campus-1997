@@ -1,0 +1,119 @@
+/* 당구 한 경기 (src/billiards/match.js): 독수리당구장(poolhall.js)에서 대 앞에 섰을 때만. casual-games 의 billiards/style.css 를
+   이 게임의 HUD(어두운 반투명 판 · 종이 카드)에 맞춘 것 */
+body.billiards #place, body.billiards #minimap, body.billiards #stamps, body.billiards #hudbtns, body.billiards #blabels, body.billiards #prompt,
+body.billiards #touch, body.billiards #stick, body.billiards #bubbles, body.billiards #datestamp, body.billiards #toast { display: none !important; }
+
+#billiards { --p0: #4db8ff; --p1: #ffd23f; position: fixed; inset: 0; z-index: 20; pointer-events: none; color: var(--hud-ink, #f4f1e8);
+  font-family: var(--font, sans-serif); -webkit-user-select: none; user-select: none; }
+#billiards [hidden] { display: none !important; }
+#billiards button { font: 700 14px var(--font, sans-serif); cursor: pointer; }
+#billiards kbd { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 5px; background: rgba(255, 255, 255, .25); font: 700 11px/1.6 var(--font, sans-serif); }
+html.touch #billiards kbd { display: none; }
+
+/* 위: 그만 치기 · 점수판 */
+#billiards .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+  padding: calc(10px + var(--st, 0px)) calc(12px + var(--sr, 0px)) 8px calc(12px + var(--sl, 0px)); }
+#billiards .top .quit { pointer-events: auto; padding: 7px 12px; border-radius: 999px; border: 0; background: var(--hud-bg, rgba(14, 22, 34, .62)); color: #fff; white-space: nowrap; }
+#billiards .versus { display: flex; align-items: center; gap: 8px; margin: 0 auto; min-width: 0; transform: translateX(-40px); }
+#billiards .goal { padding: 0 4px; font-size: 12px; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+#billiards .pl { --color: var(--p0); display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 6px; border-radius: 999px;
+  background: var(--hud-bg, rgba(14, 22, 34, .62)); border: 2px solid color-mix(in srgb, var(--color) 45%, transparent); opacity: .7; transition: transform .2s, opacity .2s, background .2s; }
+#billiards .pl[data-player='1'] { --color: var(--p1); }
+#billiards .pl .ball { width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #f4f1e6); flex: none;
+  box-shadow: inset -3px -3px 5px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .4); }
+#billiards .pl .ball.stripe { background: linear-gradient(#f6f3ea 28%, var(--ball) 28% 72%, #f6f3ea 72%); }
+#billiards .pl .ball.none { background: radial-gradient(circle at 50% 50%, #888 0 30%, transparent 32%), rgba(255, 255, 255, .12); }
+#billiards .pl .name { font-size: 13px; white-space: nowrap; }
+#billiards .pl .score { font: 400 20px var(--title, sans-serif); font-variant-numeric: tabular-nums; color: var(--color); }
+#billiards .pl .group { font-size: 11px; white-space: nowrap; }
+#billiards .pl .group:empty { display: none; }
+#billiards .pl.active { background: var(--color); border-color: var(--color); color: #10141c; opacity: 1; transform: scale(1.06); box-shadow: 0 0 18px color-mix(in srgb, var(--color) 60%, transparent); }
+#billiards .pl.active .score { color: #10141c; }
+
+/* 차례 안내 */
+#billiards .turn { --color: var(--p0); position: absolute; top: calc(56px + var(--st, 0px)); left: 50%; display: flex; align-items: baseline; gap: 10px;
+  max-width: calc(100% - 20px); margin: 0; padding: 5px 16px; border-radius: 999px; background: var(--hud-bg, rgba(14, 22, 34, .62));
+  border: 2px solid var(--color); transform: translateX(-50%); white-space: nowrap; }
+#billiards .turn[data-player='1'], #billiards .glow[data-player='1'] { --color: var(--p1); }
+#billiards .turn b { color: var(--color); font-size: 16px; }
+#billiards .turn span { font-size: 13px; opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+#billiards .turn.swap { animation: bd-swap .5s ease-out; }
+@keyframes bd-swap { 0% { transform: translateX(-50%) scale(1.25); background: var(--color); } 100% { transform: translateX(-50%) scale(1); } }
+#billiards .glow { --color: var(--p0); position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--color), inset 0 0 60px color-mix(in srgb, var(--color) 30%, transparent); transition: box-shadow .3s; }
+
+/* 세기 막대 */
+#billiards .power { position: absolute; right: calc(8px + var(--sr, 0px)); top: 50%; transform: translateY(-50%); }
+#billiards .track { position: relative; width: 46px; height: min(46vh, 300px); border-radius: 14px; background: var(--hud-bg, rgba(14, 22, 34, .62));
+  border: 1px solid rgba(255, 255, 255, .25); overflow: hidden; pointer-events: auto; touch-action: none; cursor: ns-resize; }
+#billiards .track .fill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: linear-gradient(#8fe0b0, #d9b46a 55%, #e5533d); }
+#billiards .track .mark { position: absolute; left: 3px; right: 3px; height: 3px; border-radius: 2px; background: #fff; opacity: .8; top: 50%; }
+#billiards .track .grip { position: absolute; inset: 0; display: grid; place-items: center; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; opacity: .75; pointer-events: none; }
+#billiards .track.locked { pointer-events: none; }
+#billiards .track.pulling .grip, #billiards .track.locked .grip { opacity: 0; }
+
+/* 아래: 회전 · 조준 · 치기 · 시점 · 메뉴 */
+#billiards .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 12px calc(10px + var(--sb, 0px)); }
+#billiards .bar button { pointer-events: auto; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .3);
+  background: var(--hud-bg, rgba(14, 22, 34, .62)); color: #fff; backdrop-filter: blur(6px); }
+#billiards .bar button:hover { border-color: var(--yellow, #ffe76a); }
+#billiards .bar.locked :is(.fine, .spin, .shoot) { opacity: .35; pointer-events: none; }
+#billiards .fine { display: flex; gap: 4px; }
+#billiards .fine button { min-width: 44px; padding: 8px 0; }
+#billiards .bar .shoot { background: rgba(192, 57, 43, .78); }
+#billiards .spin { pointer-events: auto; }
+#billiards .spin-ball { position: relative; width: 52px; height: 52px; border-radius: 50%; touch-action: none; cursor: crosshair;
+  background: radial-gradient(circle at 38% 34%, #ffffff, #e8e4d8 45%, #a9a496 100%); box-shadow: 0 0 0 2px rgba(14, 22, 34, .6), 0 0 0 3px rgba(255, 255, 255, .3); }
+#billiards .spin-ball::before { content: ''; position: absolute; inset: 18%; border-radius: 50%; border: 1px dashed rgba(0, 0, 0, .25); }
+#billiards .spin-ball .dot { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: #d4251c; box-shadow: 0 0 0 2px #fff; }
+
+/* 득점 · 파울 알림 */
+#billiards .toast { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); font: 400 28px var(--title, sans-serif); white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .6); opacity: 0; }
+#billiards .toast[data-tone='big'] { color: var(--yellow, #ffe76a); font-size: 36px; }
+#billiards .toast[data-tone='foul'] { color: #ff8a73; }
+#billiards .toast[data-tone='p0'] { color: var(--p0); font-size: 30px; }
+#billiards .toast[data-tone='p1'] { color: var(--p1); font-size: 30px; }
+#billiards .toast.show { animation: bd-pop 1.6s ease-out forwards; }
+@keyframes bd-pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.85); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -90%); } }
+@media (prefers-reduced-motion: reduce) { #billiards .turn.swap { animation: none; } }
+
+/* 카드: 설정 · 결과 */
+#billiards .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(10, 18, 28, .42); pointer-events: auto; }
+#billiards .card { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 18px 20px; border-radius: 8px; width: min(460px, 100%);
+  max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); -webkit-user-select: text; user-select: text; }
+#billiards .card h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--blue, #143c8c); }
+#billiards .card .lead { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: #34404f; }
+#billiards .card .row { display: grid; grid-template-columns: 6.2em 1fr; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+#billiards .card .seg { display: flex; gap: 4px; }
+#billiards .card .seg button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 7px;
+  border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); white-space: nowrap; font-size: 13px; }
+#billiards .card .seg button small { font: 400 10.5px var(--font, sans-serif); color: #6a7380; }
+#billiards .card .seg button.on { border-color: var(--blue, #143c8c); background: var(--blue, #143c8c); color: #fff; }
+#billiards .card .seg button.on small { color: #dfe7fa; }
+#billiards .card .rec { margin: 6px 0 4px; font-size: 13px; color: #56606d; }
+#billiards .card .help { margin: 6px 0 0; font-size: 13px; color: #34404f; }
+#billiards .card .help summary { cursor: pointer; font-weight: 700; color: var(--mint-ink, #0e6f6b); }
+#billiards .card .help p { line-height: 1.55; }
+#billiards .card .help dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0 0; }
+#billiards .card .help dt { font-weight: 700; white-space: nowrap; }
+#billiards .card .help dd { margin: 0; }
+#billiards .card .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#billiards .card .btns button { flex: 1; border-radius: 8px; padding: 12px 8px; font-size: 15px; background: #fff; color: var(--ink, #16202e); border: 2px solid var(--ink, #16202e); white-space: nowrap; }
+#billiards .card .btns :is(.go, .again) { flex: 2; background: var(--blue, #143c8c); color: #fff; border-color: var(--blue, #143c8c); }
+#billiards .card .btns kbd { background: rgba(255, 255, 255, .25); }
+#billiards .result-card .card { text-align: center; }
+#billiards .result-card .big { margin: 2px 0 4px; font: 400 58px/1 var(--title, sans-serif); color: var(--blue, #143c8c); font-variant-numeric: tabular-nums; }
+#billiards .result-card[data-tone='lose'] .big { color: #c0392b; }
+#billiards .result-card .rd { margin: 0 0 6px; font-size: 14px; color: #34404f; }
+
+@media (max-width: 560px) {
+  #billiards .versus { transform: none; gap: 4px; }
+  #billiards .pl { padding: 3px 8px 3px 4px; gap: 4px; }
+  #billiards .pl .name { font-size: 11px; }
+  #billiards .goal { display: none; }
+  #billiards .bar { gap: 5px; padding-left: 6px; padding-right: 6px; }
+  #billiards .bar button { padding: 8px 9px; font-size: 13px; }
+  #billiards .top { flex-wrap: wrap; }
+}

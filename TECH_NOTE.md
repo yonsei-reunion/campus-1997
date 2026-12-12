@@ -910,6 +910,25 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 사람: 계산대 뒤에 앉은 하나(`sit`), 책장 앞에 선 셋(폰은 하나, `idle`)
 - 걷기 시험(헤드리스): 문 안 → 동쪽 통로 → 뒤 통로 → 뒷방 → 서쪽 통로 → 앞 → 유리문으로 나감. 골목에서 문으로 걸어 들어가기(데스크톱 · `?touch`), 메뉴로 나가기, 쪽지 「그곳으로 가기」로 바로 들어가기
 
+### 독수리당구장 실내와 당구: 다섯 번째 실내 장면 (2026-12-12)
+
+연세로11길 남쪽 모퉁이 집(연세로 서쪽 줄 y −562.4 ~ −574.5)의 앞면 남쪽 끝 문에서 「독수리당구장(2층) 안으로 들어가시겠습니까?」에 답하면 계단 밑에 들어섭니다(`web/src/poolhall.js`, 고증 [4.10.10.1](reference/고증/4.10.10.1_독수리당구장_안.md)). 일자 계단으로 2층 홀에 올라가 빈 대 앞에서 <kbd>E</kbd>를 누르면 당구를 칩니다. 같은 실내 자리(`indoor`)를 씁니다.
+
+- 당구(`web/src/billiards/`): 이웃 저장소 casual-games 의 `billiards/` 를 옮김
+  - 그대로 옮긴 순수 모듈: `table.js` · `physics.js`(1 ms 고정 간격, 회전 3축) · `rules.js` · `game.js` · `ai.js` · `guide.js` · `variants.js`, 시험 `web/test/billiards-*.test.js`. `game.js` 의 `shared/util.js` 만 `billiards/util.js` 로
+  - `view.js`: 원래 `scene.js` 의 대 · 공 · 큐 · 보조선을 묶음(Group) 하나로. 렌더러 · 조명 · 카메라는 게임의 것, 텍스처는 캔버스, 그림자 지도 대신 공마다 둥근 얼룩. 여러 대가 재질을 나눠 씀(`TableKit`)
+  - `match.js`: 원래 `main.js` 의 진행 · 입력 · HUD 를 클래스 하나로. 문구는 한국어만, 설정 · 전적은 `localStorage` 의 `y97-billiards` · `y97-billiards-records`. 소리는 `audio.js` 의 합성(`_tone` · `_burst`)으로, 실내의 바깥 소리 줄임(`hush`)만큼 키워 `master` 에 냄
+  - 카메라: `poolhall.update` 가 `player.update` 뒤에 `match.placeCamera` 로 게임 카메라의 자리 · `up` · `fov` 를 바꾸고, 끝나면 되돌림. 천장이 낮아 위에서 보는 높이가 모자라면 화각을 넓히고, HUD 가 가린 만큼은 카메라를 옆으로 밀어 맞춤(`setViewOffset` 은 TAA 떨림과 겹쳐 쓰지 않음). 위에서 볼 때 그 대의 등갓 · 점수 주판을 감춤
+  - 키: `main.js` 의 keydown 이 `indoor.keys(e)` 를 먼저 묻고, 치는 중이면 그 키를 더 보지 않음(<kbd>Esc</kbd> 는 경기 메뉴, <kbd>C</kbd> 는 시점). 치는 동안 `player.scripted` · `hideBody`, `player.enabled = false`
+  - 미니 게임 목록의 「당구」(`?game=billiards`, `games.js` `NO_RANK`): 당구장에 들어가 빈 중대 앞에서 경기 메뉴를 엶(`playFirstFree`)
+- 문(`main.js` `POOL_DOOR`): 집 상자(`campus.json` `town.blocks`)에서 앞면(u = −L/2 쪽)의 북쪽 모서리와 방향을 읽음. 문은 남쪽 끝에서 0.8 m, 높이는 문 앞 0.5 m 의 땅. 앞면 그림(`yrofront.py`)의 1층 남쪽 끝에 이미 좁은 어두운 문이 있어 그 자리에 맞춤
+- 틀: u 는 앞면 바깥에서 안쪽(서), v 는 북쪽 바깥면에서 남쪽. 2층 바닥은 보도 위 3.15 m(`yro97.front_levels`), 천장은 그 위 2.5 m
+- 걷는 이의 벽: 한 벌. 계단실이 홀과 겹치지 않는 남쪽 띠라 높이로 나눌 것이 없음. 계단은 디딤판 가운데를 지나는 경사면 하나(오르는 쪽을 보게 감음: 처음에 아래를 보게 감아 첫 단에서 멈췄음)
+- 유리: 앞벽 · 북벽의 띠창 모두 연세로 위 2층 눈높이의 큐브 하나를 시선으로 읽음(`backdrop`)
+- 조명: 반구광과 대마다 등갓 밑 스폿(넓은 각, 감쇠 1: 천이 고르게 밝음). 공 · 레일만 `RoomEnvironment` 의 PMREM 을 비침으로 씀. 폰은 치는 중인 대의 스폿을 뺌
+- 쪽지: 구역 6(`main.js` `poolInside`). 집 상자 안, 앞면에서 0.6 m 안쪽부터
+- 걷기 시험(헤드리스): 문 안 → 계단 → 2층 참 → 홀 문 → 홀 가운데 → 빈 대 앞에서 E → 메뉴 → 시작 → 한 번 치기 → 컴퓨터 차례 → 큐 시점 → 그만 치기 → 계단으로 내려와 문으로 나감. `?game=billiards` 로 바로 시작(데스크톱 · 폰 세로 `?touch`). 콘솔 오류 없음
+
 ### 3D 엔진 검토 이력
 
 2026-11-22. 게임엔진이나 물리 라이브러리를 들일지 검토했고, 지금 구조(three.js 와 직접 쓴 걷기 · 충돌)를 그대로 두기로 했습니다.
