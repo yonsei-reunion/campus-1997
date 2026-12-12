@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HERO, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { aimOf, aimShot, bankShot, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
+import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
 import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
@@ -661,11 +661,11 @@ export class Pickup {
     const air = kind === 'jump' && q > 0.85 && Math.random() < 0.3;
     const made = !air && Math.random() < makeOdds(chance, bank ? 'bank' : kind);
     const aim = air ? { along: -0.75 - 0.3 * Math.random(), across: (Math.random() - 0.5) * 0.4 } : aimOf(made, kind);
-    const v = (bank && bankShot(from, H, aim, T)) || aimShot(from, H, aim, T);
+    const L = launch(from, H, aim, T, bank, made), v = L.v;
     p.tried++;
-    if (this.shotLog) this.shotLog.push({ from, H, v, kind, bank, made, aim, d, T, chance, three, air });
+    if (this.shotLog) this.shotLog.push({ from, H, v, kind, bank: L.bank, made, aim, d, T: L.T, chance, three, air });
     Object.assign(b, { state: 'shot', holder: null, last: p, vx: v.vx, vy: v.vy, vz: v.vz, touched: false,
-      shot: { by: p, three, air, tf: T, t: 0, pts: three ? 3 : 2, kind, bank, H, buzzer: this.clock <= 0 } });
+      shot: { by: p, three, air, tf: L.T, t: 0, pts: three ? 3 : 2, kind, bank: L.bank, H, buzzer: this.clock <= 0 } });
     this.looseStarted(true);
   }
   // a shot or a loose ball: who goes for it (the two of each team nearest the basket, or the ball); the one you play
@@ -1301,7 +1301,10 @@ export class Pickup {
       this.readyT -= dt;
       const n = Math.ceil(this.readyT);
       if (n < this.readyN && n > 0) { this.readyN = n; this.sfx.beep(); }
-      if (this.readyT <= 0) { this.phase = 'live'; this.sfx.whistle(); this.say('시작!', 700); }
+      if (this.readyT <= 0) {
+        this.phase = 'live'; this.sfx.whistle(); this.say('시작!', 700);
+        if (this.goal && this.half) this.deadBall('start', this.off);         // (the street's way: a check first)
+      }
       return;
     }
     if (this.phase === 'dead') { this.runDead(dt); return; }
@@ -1549,7 +1552,11 @@ export class Pickup {
     let fov = vf, pos = this.world(this.camX + (Math.random() - 0.5) * sh, -F.wide - VIEW.back, VIEW.up + (Math.random() - 0.5) * sh);
     let look = this.world(this.camX + (b.x - this.camX) * 0.1, VIEW.ly, VIEW.lz);
     // (headless checks, the news' pictures: close on one player. view: { p, dx, dy, dz, lx, lz, fov })
-    if (this.view) {
+    // (or anywhere on the court: { pos: [x, y, z], look: [x, y, z], fov }, the trailer's cameras)
+    if (this.view?.pos) {
+      const V = this.view;
+      pos = this.world(...V.pos); look = this.world(...V.look); fov = V.fov ?? 40;
+    } else if (this.view) {
       const V = this.view, p = V.p || this.ctrl;
       pos = this.world(p.x + (V.dx ?? 0), p.y + (V.dy ?? -4.5), V.dz ?? 1.5);
       look = this.world(p.x + (V.lx ?? 0), p.y, V.lz ?? 1.15);

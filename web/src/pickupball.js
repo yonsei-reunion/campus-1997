@@ -106,9 +106,21 @@ export function simulate(from, h, v, maxT = 4) {
   return 'out';
 }
 
-// 들어갈 슛 · 빗나갈 슛을 실제로 날렸을 때 들어가는 비율(a · m: 아래 시험이 측정한 값). 그래서 들어갈 슛을 고르는 확률은
+// 슛을 던지는 속도: 들어갈 슛(made)은 미리 날려 보고, 림 밑에 걸리거나 림을 돌고 나오면(골대 바로 밑에서 낮게 놓은
+// 레이업 등) 더 높은 포물선 · 다른 길(백보드 ↔ 바로)로 다시 고름. { v, T, bank }
+export function launch(from, h, aim, T, bank, made) {
+  let first = null;
+  for (const [bk, k] of [[bank, 1], [bank, 1.25], [!bank, 1], [!bank, 1.25], [bank, 1.5]]) {
+    const TT = T * k, b = bk ? bankShot(from, h, aim, TT) : null, v = b || aimShot(from, h, aim, TT);
+    first ||= { v, T: TT, bank: !!b };
+    if (!made || simulate(from, h, v) === 'in') return { v, T: TT, bank: !!b };
+  }
+  return first;
+}
+
+// 들어갈 슛(launch 로 고른 길) · 빗나갈 슛을 실제로 날렸을 때 들어가는 비율(a · m: test/pickup.test.js 가 측정한 값). 그래서 들어갈 슛을 고르는 확률은
 // (p - m) / (a - m) 으로 고쳐야 전체가 p 가 됨
-export const ODDS = { jump: { a: 1, m: 0.05 }, layup: { a: 1, m: 0.1 }, bank: { a: 0.87, m: 0.03 } };
+export const ODDS = { jump: { a: 1, m: 0.05 }, layup: { a: 1, m: 0.1 }, bank: { a: 1, m: 0.03 } };
 export function makeOdds(p, kind) {
   const o = ODDS[kind] || ODDS.jump;
   return Math.min(1, Math.max(0, (p - o.m) / (o.a - o.m)));

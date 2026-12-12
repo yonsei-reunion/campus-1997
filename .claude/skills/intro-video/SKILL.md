@@ -91,6 +91,22 @@ node tools/trailer/intro_audio.mjs $W/take
 - 구도를 한 장씩 볼 때 역 안은 `look` 으로 안 되니, 장면에 자리 · 카메라를 `--arg` 로 넘겨 받아 `--every 80` 으로 한두 장만 찍어 본다.
 - YouTube 에 올릴 글(제목 · 설명 · 구간 시각 · 태그)은 `trailer/week_<날짜>_upload.txt`, 썸네일은 첫 페이지 장면의 프레임(`ffmpeg -ss 1.6 … -frames:v 1`)을 `trailer/week_<날짜>_thumb.jpg` 로. 올리는 일은 사용자가 한다.
 
+## 농구 시합 안내 영상 (1분 30초 안팎)
+
+농구 시합(`web/src/pickup.js`)의 조작을 장면마다 보여 준다. 장면은 `tools/trailer/pickup_segments.js`(이름 `p_*`), 잇기 · 소리는 `pickup_video.py`(순서는 맨 위 `CLIPS`).
+```bash
+node tools/trailer/intro.mjs $W/take --port 5231 --segments pickup_segments.js > $W/take/log.txt 2>&1    # 약 10분
+.venv/bin/python tools/trailer/pickup_video.py $W/take trailer/pickup.mp4
+```
+- 경기는 고르는 창 없이 고른 팀으로 바로 연다(`game`: `g.prefs` · `g.hero` · `g.teams` 를 놓고 `g.begin()`). 상대는 패스 길을 끊지 않고 손을 뻗지 않게(`level.cut` · `steal` 0).
+- 조작하는 선수는 키(`I.key`)로 움직인다. 점프슛은 그 선수의 「놓기 좋은 때」(`p.top`)에 가장 가까운 프레임에서 Space 를 뗀다(`releaseAtTop`).
+- 보여 줄 결과(들어가는 슛, 속는 수비, 크로스오버에 걸리는 수비)는 그 함수를 부르는 동안의 `Math.random` 을 정해 둔 값으로 바꿔 정한다(`luck(g, 'shoot' | 'dunk' | 'startMove', …)`). 값의 차례는 그 함수 안에서 `Math.random` 을 부르는 차례(막는 손 → 백보드 → 들어갈 슛 → 겨냥점)다.
+- 보여 줄 둘레를 비우려 다른 선수는 하프라인 쪽에 세워 둔다(`away`: `stun` 을 크게).
+- 카메라는 코트 좌표로 `g.view = { pos, look, fov }`. 게임의 카메라는 한 프레임 늦게 놓이니 init 끝에서 장면의 카메라를 놓고 두 프레임 진행한다(`prime`). 고르는 창을 옮기는 CSS 는 `!important`(게임의 CSS 가 나중에 들어옴).
+- 대강당은 코트의 −y 쪽(옆줄 밖 카메라 뒤)이다. 하늘에서 내려오거나 올라가는 카메라는 +y(백양로) 쪽이나 옆줄 카메라 자리 위로 곧게 움직인다(−y 로 물러나면 대강당 안으로 들어감).
+- 덩크는 뛰어오른 뒤 0.3 배 느리게(`step(DT * 0.3)`) 성구와 림 사이를 가운데로 돌며 올려다보고, 표시 `jump` · `dunk` 로 배경 음악이 그동안 북을 빼고 덩크에서 다시 시작한다.
+- 게임의 소리는 녹음하지 않는다. 장면이 `g.sfx` 를 감싸 프레임마다 표시(`sfx_bounce@0.55` …)로 남기고 `pickup_video.py` 가 같은 소리를 합성해 그 때에 놓는다.
+
 ## 장면을 고칠 때
 
 - 장면 하나 = `seg.<이름> = { n, season?, files?, init(arg), step(i, t) }`. `step` 이 카메라 · 자막을 놓고 `step()`(게임 한 프레임)을 부른다. 끝나는 때가 정해지지 않은 장면은 `{ done: true }` 를 돌려준다. `{ mark: '이름' }` 은 `meta.json` 에 남아 `intro_video.py` 의 `CLIPS` 가 그 때로 자른다(활천대 생일 장면).

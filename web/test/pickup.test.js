@@ -155,7 +155,7 @@ describe('tally', () => {
 });
 
 // 슛이 날아가는 길(src/pickupball.js): 겨냥점으로 던진 공이 림 · 백보드에 부딪히며 들어가거나 빗나감
-import { aimOf, aimShot, bankShot, simulate, flight, layFlight, makeOdds, ODDS } from '../src/pickupball.js';
+import { aimOf, aimShot, bankShot, launch, simulate, flight, layFlight, makeOdds, ODDS } from '../src/pickupball.js';
 describe('pickupball', () => {
   const h = { x: 8.5, y: 0, z: 3.05, s: 1, bx: 8.875 };
   const at = (d, ang, z) => ({ x: h.x - d * Math.cos(ang), y: d * Math.sin(ang), z });
@@ -165,6 +165,12 @@ describe('pickupball', () => {
       assert.equal(simulate(from, h, aimShot(from, h, { along: 0, across: 0 }, flight(d))), 'in', `${d} m`);
       assert.equal(simulate(from, h, aimShot(from, h, { along: -0.3, across: 0 }, flight(d))), 'out', `${d} m 짧게`);
     }
+  });
+  test('골대 바로 밑에서 낮게 놓은 들어갈 레이업은 림 밑에 걸리지 않는 길로', () => {
+    const from = { x: 8.01, y: -0.42, z: 2.27 }, T = layFlight(1);
+    assert.equal(simulate(from, h, bankShot(from, h, { along: 0.013, across: 0 }, T)), 'out');
+    const L = launch(from, h, { along: 0.013, across: 0 }, T, true, true);
+    assert.equal(simulate(from, h, L.v), 'in');
   });
   test('옆에서 하는 레이업은 백보드에 맞고 들어감', () => {
     const from = at(1.0, 1.0, 2.3), v = bankShot(from, h, { along: 0, across: 0 }, layFlight(1));
@@ -178,8 +184,8 @@ describe('pickupball', () => {
       for (let i = 0; i < N; i++) {
         const jump = kind === 'jump', d = jump ? 2.5 + 5 * rand() : 0.85 + 0.3 * rand(), ang = (rand() - 0.5) * (kind === 'bank' ? 2.2 : 2.4);
         const from = at(d, ang, jump ? 2.2 + 0.45 * rand() : 2.15 + 0.3 * rand()), aim = aimOf(made, jump ? 'jump' : 'layup', rand), T = jump ? flight(d) : layFlight(d);
-        const v = kind === 'bank' ? bankShot(from, h, aim, T) : aimShot(from, h, aim, T);
-        if (!v) continue;
+        if (kind === 'bank' && !bankShot(from, h, aim, T)) continue;
+        const { v } = launch(from, h, aim, T, kind === 'bank', made);
         n++;
         if (simulate(from, h, v) === 'in') inn++;
       }
