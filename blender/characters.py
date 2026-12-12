@@ -3020,6 +3020,11 @@ def _ear(burn=-.040, over=-.0165, back=(-.064, -.094, -.104), temple=.012):
             + [(105, back[0]), (110, back[0] - .014), (116, back[0] - .022), (135, back[1]), (180, back[2])])
 
 
+def _sides(front, side):
+    """A list by signed azimuth with a front of its own and the same side on either side (as _both, for `vol`)."""
+    return [(-a, v) for a, v in reversed(side)] + front + side
+
+
 def _both(front, ear):
     """A hem with a front of its own (signed azimuths) and the same sides and back on either side."""
     return [(-a, v) for a, v in reversed(ear)] + front + ear
@@ -3043,6 +3048,12 @@ def _parted(p, side=_CURTAIN_SIDE, k=1.0, apex=.058):
 
 
 _MEN_EAR = _ear()
+# a woman's long hair drawn back behind the ear (`behind`): from the temple the hem slants down and back to the ear's
+# front, passes under the ear's rim a centimetre below its top, and comes out behind the ear.  (Till 2026-12-13 it went
+# round the ear as a barber cuts it, 4 mm clear of it, with a sideburn's square end before it: a man's cut.)  The hair
+# is thin there (_BEHIND_VOL, 3 mm; the edge 2), so that it lies between the head and the rim.
+_BEHIND = [(66, -.026), (72, -.036), (77, -.047), (81, -.044), (86, -.040), (92, -.038), (97, -.041)]
+_BEHIND_VOL = [(76, .006), (82, .003), (97, .003)]
 # hair drawn back and tied: over the forehead the shell's edge is where the hair grows from, not where strands end, so
 # it is a line and not a cut's raggedness (2 mm of it left: single hairs; from the temples back as any cut)
 _TIED = [(0, .002), (50, .002), (62, .004)]
@@ -3058,6 +3069,8 @@ HAIR_STYLES = {
     #      leaves the face and hangs again, beside the jaw, t: its thickness there, fall: how fast it may close in
     #      (as `fall`)).
     #      band (a person's `hairband`): a hoop over the hair from behind one ear to behind the other (hair_band).
+    #      behind: True, or 'left': the hair is drawn back behind the ears (that ear) - there it lies on the head
+    #      under the ear's rim, and the ear stands out of it whole (HeadSurface.tucked, head_trim).
     #      The cuts and what they were taken from: reference/고증 4.9; how the game draws the hair: 4.9.2.
     # the top swept up and back; the sides and the back clipped (바리캉으로 올려 친 머리): the top hair ends 2.5 cm
     # over the ear and level with its top behind, and under it a second shell lies close on the scalp (`under`) in two
@@ -3111,13 +3124,13 @@ HAIR_STYLES = {
     # (9 mm off the head, the hair cut across the ear's top and back).
     'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-84, -.215), (-78, -.175), (-72, -.120),
                       (-62, -.070), (-53, -.038), (-46, -.013), (-39, .006), (-31, .030), (-25, .040), (-16, .046),
-                      (-9, .044), (0, .036), (12, .022), (24, .009), (36, -.002), (48, -.010), (58, -.015),
-                      (68, -.026), (74, -.035), (80, -.030), (86, -.027), (97, -.027), (102, -.052),
+                      (-9, .044), (0, .036), (12, .022), (24, .009), (36, -.002), (48, -.010),
+                      (58, -.016)] + _BEHIND + [(102, -.060),
                       (106, -.100), (111, -.215), (135, -.330), (180, -.350)],
                  vol=[(-180, .017), (-90, .017), (-78, .012), (-62, .007), (-45, .009), (-16, .013), (10, .016),
-                      (36, .014), (60, .010), (84, .007), (97, .004), (105, .005), (116, .014), (180, .017)], top=.019,
-                 edge=[(-180, .010), (-76, .010), (-66, .003), (-40, .003), (-16, .003), (36, .003), (74, .005), (84, .003),
-                       (106, .003), (118, .010), (180, .010)],
+                      (36, .014), (60, .010)] + _BEHIND_VOL + [(105, .005), (116, .014), (180, .017)], top=.019,
+                 edge=[(-180, .010), (-76, .010), (-66, .003), (-40, .003), (-16, .003), (36, .003), (74, .004), (80, .002),
+                       (100, .002), (106, .003), (118, .010), (180, .010)], behind='left',
                  part=(-16, .007, 7), hug=dict(az=(66, 78), ease=.018, jaw=-.115, t=.003, fall=1.0),
                  wisp=[(-180, .022), (-80, .022), (-66, .003), (97, .003), (111, .022), (180, .022)],
                  fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left'),
@@ -3135,10 +3148,12 @@ HAIR_STYLES = {
     # lies over it and goes down behind it, a wisp before the ear (as `pixie`: with the hem up at the brows' height
     # all the way back, three centimetres of bare skin stood over the ear)
     'tuck': dict(tip=[(-180, -.146), (-90, -.146), (-60, -.146), (-52, -.10), (-42, -.035), (-22, .006), (0, .024),
-                      (15, .038), (26, .048), (36, .034), (48, .016), (57, .002), (62, -.014), (68, -.032), (74, -.036),
-                      (79, -.029), (84, -.027), (97, -.027), (102, -.052), (106, -.10), (116, -.146), (180, -.146)],
-                 vol=[(-180, .018), (-90, .017), (-30, .015), (28, .012), (55, .008), (97, .008), (114, .016), (180, .018)],
-                 top=.020, edge=.010, part=(28, .007, 7), fall=.06, sheet=.016, curl=.014, rows=9, rough=.08, ragged=.0015,
+                      (15, .038), (26, .048), (36, .034), (48, .016), (57, .002), (62, -.014)] + _BEHIND
+                     + [(102, -.060), (106, -.10), (116, -.146), (180, -.146)],
+                 vol=[(-180, .018), (-90, .017), (-30, .015), (28, .012), (55, .008)] + _BEHIND_VOL
+                     + [(104, .006), (114, .016), (180, .018)],
+                 top=.020, edge=[(-180, .010), (70, .010), (80, .002), (98, .002), (106, .010), (180, .010)], behind='left',
+                 part=(28, .007, 7), fall=.06, sheet=.016, curl=.014, rows=9, rough=.08, ragged=.0015,
                  ears='left'),
     # a woman's short cut, the sides swept back over the ears: the hem lies over the ear's top (at -.023 on the women's
     # head, where the men's is at -.014; the hair a centimetre thick there, as the ear stands off) and comes down
@@ -3153,16 +3168,18 @@ HAIR_STYLES = {
     # all of it drawn back into one tail (포니테일): the sides over the ears' tops as `half`, the back up to the nape's
     # hairline, a tail from the back of the head to the shoulders
     'pony': dict(tip=_both([(-47, .034), (-36, .046), (-20, .055), (0, .059), (20, .055), (36, .046), (47, .034)],
-                           [(57, .016), (62, -.004), (67, -.028), (73, -.036), (78, -.029), (82, -.027), (97, -.027),
-                            (101, -.046), (105, -.066), (112, -.080), (135, -.102), (180, -.110)]),
-                 vol=[(-180, .010), (-100, .009), (-60, .008), (-20, .012), (20, .010), (60, .008), (100, .009), (180, .010)],
-                 top=.015, edge=[(0, .004), (60, .004), (100, .006), (180, .005)], part=(30, .004, 7), rows=8, rough=.08,
+                           [(57, .016), (62, -.004)] + _BEHIND
+                           + [(101, -.054), (105, -.066), (112, -.080), (135, -.102), (180, -.110)]),
+                 vol=_sides([(-20, .012), (20, .010)], [(60, .008)] + _BEHIND_VOL + [(104, .008), (180, .010)]),
+                 top=.015, edge=[(0, .004), (60, .004), (80, .002), (98, .002), (104, .006), (180, .005)], behind=True,
+                 part=(30, .004, 7), rows=8, rough=.08,
                  ragged=.003, wisp=_TIED, tail=dict(dz=.012, length=.25, r=.034)),
     'half': dict(tip=_both([(-47, .030), (-35, .042), (-18, .052), (0, .057), (10, .059), (24, .054), (37, .043), (47, .030)],
-                           [(57, .016), (62, -.004), (67, -.028), (73, -.036), (78, -.029), (82, -.027), (97, -.027),
-                            (101, -.048), (104, -.09), (111, -.22), (135, -.31), (180, -.33)]),
-                 vol=[(-180, .016), (-100, .015), (-60, .008), (-20, .013), (20, .011), (60, .008), (100, .015), (180, .016)],
-                 top=.016, edge=[(0, .004), (60, .004), (100, .010), (180, .010)], part=(30, .004, 7), fall=.10, sheet=.014,
+                           [(57, .016), (62, -.004)] + _BEHIND
+                           + [(101, -.056), (104, -.09), (111, -.22), (135, -.31), (180, -.33)]),
+                 vol=_sides([(-20, .013), (20, .011)], [(60, .008)] + _BEHIND_VOL + [(104, .012), (180, .016)]),
+                 top=.016, edge=[(0, .004), (60, .004), (80, .002), (98, .002), (104, .010), (180, .010)], behind=True,
+                 part=(30, .004, 7), fall=.10, sheet=.014,
                  rows=12, rough=.08, ragged=.004, wisp=_TIED + [(104, .004), (111, WISP['hang']), (180, WISP['hang'])],
                  tail=dict(dz=.0, length=.17, r=.022)),
     'perm': dict(tip=[(-180, -.105), (-135, -.100), (-90, -.072), (-60, -.062), (-50, -.020), (-30, .008), (0, .024),
@@ -4493,7 +4510,16 @@ class HeadSurface:
         """Distance from the centre to the outermost skin along d."""
         if self.bare:
             return max(self._sph(self.scalp, d), *(self._sph(self.scalp, (d + w * self.NEAR).normalized()) for w in self._beside(d)))
-        return self._sph(self.head, d)
+        return self._sph(self.scalp if self.tucked(math.atan2(d.x, -d.y)) else self.head, d)
+
+    # hair drawn back behind an ear (a style's `behind`): from the ear's front to well behind it the hair lies on the
+    # head under the ear's rim, not on the ear
+    behind = False
+    BEHIND = (70, 116)
+
+    def tucked(self, a):
+        ap = self.style_azimuth(math.degrees((a + math.pi) % (2 * math.pi) - math.pi))
+        return self.behind and self.BEHIND[0] <= abs(ap) <= self.BEHIND[1] and (self.behind is True or ap > 0)
 
     # (a cut that lies close on the head: over the highest of the scalp just round each point of it, 3 and 6 mm either way.
     #  The head's skin is a centimetre a face, and a rise of it between two of the hair's points - the widest of the
@@ -4520,7 +4546,7 @@ class HeadSurface:
         for da, dz in ((0, 0), (self.NEAR, 0), (-self.NEAR, 0), (0, 0.003), (0, -0.003), (2 * self.NEAR, 0), (-2 * self.NEAR, 0),
                        (0, 0.006), (0, -0.006)) if self.bare else ((0, 0),):
             d2 = Vector((math.sin(a + da), -math.cos(a + da), 0))
-            hit = (self.scalp if self.bare else self.head).ray_cast(Vector((o.x, o.y, z + dz)) + d2 * 0.3, -d2, 0.3)
+            hit = (self.scalp if self.bare or self.tucked(a) else self.head).ray_cast(Vector((o.x, o.y, z + dz)) + d2 * 0.3, -d2, 0.3)
             if hit[0]:
                 best = 0.3 - hit[3] if best is None else max(best, 0.3 - hit[3])
         if z < self.C.z - 0.12:                                        # clothes: coarse and loose, so a margin and a look around
@@ -4988,8 +5014,12 @@ def head_trim(ob, surf, st, ends, shells=(), low=-0.03, paint=None):
     bm = bmesh.new()
     bm.from_mesh(me)
     info = {f: [where(mw @ v.co) for v in f.verts] for f in bm.faces}
+    # (an ear the hair is drawn back behind stands out of it whole: none of it is under the hair, though the hem
+    # passes lower than its top, behind its rim)
+    on = bm.verts.layers.float.get(EAR_UV[0]) if surf.behind else None
+    out = {f for comp in head_islands(bm) if on and any(v[on] > 0.5 for f in comp for v in f.verts) for f in comp}
     kill = [f for f in bm.faces
-            if all(s < lo - 0.03 and (dz > 0.0 or (abs(surf.style_azimuth(a)) > back(surf.style_azimuth(a)) and dz > -0.07))
+            if f not in out and all(s < lo - 0.03 and (dz > 0.0 or (abs(surf.style_azimuth(a)) > back(surf.style_azimuth(a)) and dz > -0.07))
                    for a, dz, s, lo, _, _, _ in info[f])]
     gone = set(kill)
     # Where the hem drops steeply between two columns (the temples of hair worn down), the line drawn between
@@ -5061,7 +5091,7 @@ def head_trim(ob, surf, st, ends, shells=(), low=-0.03, paint=None):
         return True
 
     for f in bm.faces:
-        if f in gone:
+        if f in gone or f in out:
             continue
         # Keep skin behind the see-through ends of the fringe. The usual scalp colour would
         # fill the spaces cut out by the shader more than 6 mm above the hem.
@@ -5149,6 +5179,7 @@ def head_1997(pid, head, body, arm, spec):
     head_ears(head, rig, spec.get('ear'))
     surf = HeadSurface(head, body, L)
     surf.bare = rig == 'umc'                                 # (the men's cuts all go round the ear: _ear)
+    surf.behind = st.get('behind', False)
     if spec.get('bridge'):
         st = dict(st, bridge=spec['bridge'])
     if spec.get('hairband'):
