@@ -44,6 +44,7 @@ import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
+import { Cassette, TapeShop, loadTapes } from './tapes.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
 import { $, MOBILE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
@@ -1374,7 +1375,21 @@ async function main() {
     return { kind: 'poolhall', frame: { x: a[0], y: a[1], c, s }, L, W, front: { a, t, n, len: W }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
       z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.55, ask: '독수리당구장(2층) 안으로 들어가시겠습니까?', name: '독수리당구장' };
   })();
-  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR, POOL_DOOR].filter(Boolean);
+  // 태림레코드 (신촌 거리 동쪽 줄, 연세로4길 북쪽 모퉁이의 흰 타일 5층 집 1층, src/recordshop.js): its glass double
+  // door in the middle of the front's three bays (blender/town.py _lane_front: the stair up in the south one). The
+  // house: campus.json town.blocks (tools/yro97.py, y -761.1 ~ -770.6, five storeys, the sign 태림레코드); its front
+  // the block's side at u = -L/2. z: the walk before the door
+  const REC_DOOR = (() => {
+    const b = campus.town?.blocks?.find((q) => Math.abs(q[0] + 78.84) < 0.8 && Math.abs(q[1] + 765.89) < 0.8 && q[6] === 5);
+    if (!b) return null;
+    const [cx, cy, L, W, ang] = b, c = Math.cos(ang), s = Math.sin(ang);
+    const P = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
+    const a = P(-L / 2, -W / 2), t = [-s, c], n = [-c, -s];          // (a: the south corner; t: along the front, northwards; n: outward, over 연세로)
+    const dv = W / 2, mx = a[0] + t[0] * dv, my = a[1] + t[1] * dv;     // (the door: recordshop.js D0 - D1)
+    return { kind: 'recordshop', W, front: { a, t, n, len: W }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
+      z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.8, ask: '태림레코드 안으로 들어가시겠습니까?', name: '태림레코드' };
+  })();
+  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
   const entranceNear = () => {
     let best = null, bd = 2.2;
     for (const m of DOORS) {
@@ -1445,6 +1460,13 @@ async function main() {
     if (m.kind === 'poolhall') {
       const { Poolhall } = await import('./poolhall.js');
       return new Poolhall(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
+    }
+    if (m.kind === 'recordshop') {
+      // (the 「가요 신보」 cards' letters: the font's pieces for them first)
+      const [{ Recordshop }, tapes] = await Promise.all([import('./recordshop.js'), loadTapes()]);
+      const text = tapes.map((t) => t.artist + t.album + t.no + t.released).join('') + '가요 신보 TAPE POP 클래식 · 재즈 영화음악 OST';
+      await Promise.all(['700', '500'].map((w) => document.fonts?.load(`${w} 64px "Noto Sans KR"`, text))).catch(() => {});
+      return new Recordshop(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, tapes, openShop: () => openTapeShop() });
     }
     if (m.kind === 'bookshop') {
       const { Bookshop } = await import('./bookshop.js');
@@ -1530,7 +1552,7 @@ async function main() {
   };
   // (the library: the floor that was asked for)
   const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : m.kind}`);
-  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…', poolhall: '당구장 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
+  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…', poolhall: '당구장 안을 준비하는 중…', recordshop: '레코드 가게 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
     player.enabled = false;
@@ -1646,6 +1668,7 @@ async function main() {
     $('#in-auditorium').hidden = game || indoor?.kind === 'auditorium' || !AUD_DOOR;
     $('#in-bookshop').hidden = game || indoor?.kind === 'bookshop' || !ONUL_DOOR;
     $('#in-poolhall').hidden = game || indoor?.kind === 'poolhall' || !POOL_DOOR;
+    $('#in-recordshop').hidden = game || indoor?.kind === 'recordshop' || !REC_DOOR;
     $('#in-lib-floors').hidden = game || !LIB_DOOR;
     document.querySelectorAll('[data-lib-floor]').forEach((b) => b.classList.toggle('on', indoor?.kind === 'library' && indoor.floor === +b.dataset.libFloor));
     $('#in-out').hidden = game || !indoor;
@@ -1673,6 +1696,7 @@ async function main() {
   $('#in-auditorium').addEventListener('click', (e) => goIndoor(AUD_DOOR, e));
   $('#in-bookshop').addEventListener('click', (e) => goIndoor(ONUL_DOOR, e));
   $('#in-poolhall').addEventListener('click', (e) => goIndoor(POOL_DOOR, e));
+  $('#in-recordshop').addEventListener('click', (e) => goIndoor(REC_DOOR, e));
   document.querySelectorAll('[data-lib-floor]').forEach((b) => b.addEventListener('click', (e) => goIndoor(LIB_DOOR, e, +b.dataset.libFloor)));
   // the title card's 실내 tab: the walk begins (at the gate, as 캠퍼스 산책하기 without a place) and goes straight in
   const startIndoor = (m, floor = null) => {
@@ -1685,12 +1709,14 @@ async function main() {
   $('#in-auditorium-start').addEventListener('click', () => startIndoor(AUD_DOOR));
   $('#in-bookshop-start').addEventListener('click', () => startIndoor(ONUL_DOOR));
   $('#in-poolhall-start').addEventListener('click', () => startIndoor(POOL_DOOR));
+  $('#in-recordshop-start').addEventListener('click', () => startIndoor(REC_DOOR));
   document.querySelectorAll('[data-lib-start]').forEach((b) => b.addEventListener('click', () => startIndoor(LIB_DOOR, +b.dataset.libStart)));
   if (!ENTS.length) $('#in-subway-start').hidden = true;
   if (!LIB_DOOR) $('#in-library-start').hidden = $('#in-lib-floors-start').hidden = true;
   if (!AUD_DOOR) $('#in-auditorium-start').hidden = true;
   if (!ONUL_DOOR) $('#in-bookshop-start').hidden = true;
   if (!POOL_DOOR) $('#in-poolhall-start').hidden = true;
+  if (!REC_DOOR) $('#in-recordshop-start').hidden = true;
   // 당구 (미니 게임 목록의 「당구」: ?game=billiards): 독수리당구장 안으로 들어가 빈 대 앞에서 경기 메뉴를 연다(src/poolhall.js
   // playFirstFree). 전체 순위는 없다(이 브라우저의 전적만: src/billiards/match.js)
   const startBilliards = async (e) => {
@@ -2257,11 +2283,20 @@ async function main() {
     const { a, t } = ONUL_DOOR.front, dx = x - a[0], dy = y - a[1], u = dx * t[0] + dy * t[1], v = -dx * t[1] + dy * t[0];
     return v > 1.0 && v < 6.15 && u < 7.78 && (u > 3.75 || (v > 4.35 && u > 0.55));
   };
+  // a note inside 태림레코드 (zone 7): over its floor (recordshop.js: 0.08 - 8.4 m in from the front, from the stair
+  // hall's wall a third of the way along to 0.25 m in from the north wall), 0.3 m in from them; the first metre behind
+  // the glass the street's
+  const recInside = (x, y, z) => {
+    if (!REC_DOOR || z < REC_DOOR.z || z > REC_DOOR.z + 3.0) return false;
+    const { a, t, n } = REC_DOOR.front, dx = x - a[0], dy = y - a[1], u = -(dx * n[0] + dy * n[1]), v = dx * t[0] + dy * t[1];
+    return u > 1.0 && u < 8.1 && v > REC_DOOR.W / 3 + 0.42 && v < REC_DOOR.W - 0.55;
+  };
   const stationZone = (n) => {
     if (libInside(n.x, n.y, n.z)) return 3;
     if (audInside(n.x, n.y, n.z)) return 4;
     if (onulInside(n.x, n.y, n.z)) return 5;
     if (poolInside(n.x, n.y, n.z)) return 6;
+    if (recInside(n.x, n.y, n.z)) return 7;
     if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
     const g = hfNear.height(n.x, n.y);
     return n.z < g - 2 ? 1 : n.z < g + 0.5 ? 2 : 0;
@@ -2289,7 +2324,7 @@ async function main() {
       const zn = stationZone(n);
       if (zn === 1 || zn >= 3) {
         if (indoorBusy) return;
-        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : zn === 6 ? 'poolhall' : 'subway';
+        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : zn === 6 ? 'poolhall' : zn === 7 ? 'recordshop' : 'subway';
         x = n.x + fx * 1.8; y = n.y + fy * 1.8;          // (the passages and the rows of desks are narrow: straight before it)
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
@@ -2302,7 +2337,7 @@ async function main() {
           return;
         }
         if (indoor) await leaveIndoor(true);
-        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : LIB_DOOR;
+        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : kind === 'recordshop' ? REC_DOOR : LIB_DOOR;
         if (kind === 'subway') {
           let bd = Infinity;
           for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
@@ -2343,6 +2378,24 @@ async function main() {
     keys: (e) => { if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]); else if (e.code === 'KeyF') toggleFilm(); },
   });
   $('#camerabtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); digicam.open(); });
+  // ---------------------------------------------------------------- 카세트테이프 (src/tapes.js)
+  // 태림레코드의 진열대(recordshop.js action: 「테이프 고르기」)에서 고르고 사고, HUD 의 「카세트」로 듣는다. 소리는
+  // YouTube 의 플레이어: 도는 동안 게임 소리를 줄인다(audio.js duck)
+  const cassette = new Cassette({
+    toast: (t, ms) => ui.toast(t, ms),
+    onPlaying: (on) => { sound.duck(on ? 0.35 : 1); $('#tapebtn').classList.toggle('on', on); },
+    goShop: REC_DOOR ? () => { if (indoor?.kind !== 'recordshop') goIndoor(REC_DOOR, null); } : null,
+  });
+  const tapeShop = new TapeShop({
+    onBuy: (t) => ui.toast(`${t.artist} 「${t.album}」 테이프를 샀어요`, 2200),
+    onListen: (t) => cassette.open(t),
+    onClose: () => { player.enabled = started && !paused && !indoorBusy; },
+  });
+  const openTapeShop = () => {
+    player.enabled = false; player.keys.clear(); touch.reset(); player.stick.set(0, 0); ui.setPrompt(null);
+    tapeShop.open();
+  };
+  $('#tapebtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); if (cassette.on) cassette.close(); else cassette.open(); });
   $('#memolistbtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); listMemos(); });
   $('#memobtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); writeMemo(); });
   $('#memo-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); memos.openList(); });
@@ -2358,7 +2411,7 @@ async function main() {
       else if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]);
       return;
     }
-    if (!started || memos.open || digicam.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!started || memos.open || digicam.on || tapeShop.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (indoor?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
@@ -2654,6 +2707,7 @@ async function main() {
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
+    get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; },
@@ -2723,7 +2777,7 @@ async function main() {
       else if (indoor) {
         sound.start(); startWalk();
         const lf = /^library(\d)?$/.exec(indoor);
-        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : indoor === 'recordshop' ? REC_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
       }
       else $(`#${game}-start`).click();
     });

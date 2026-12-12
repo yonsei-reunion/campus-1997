@@ -1,0 +1,119 @@
+/* 카세트테이프 (tapes.js): 태림레코드의 진열대(#tapeshop), 카세트 플레이어(#cassette) */
+
+/* ---------------------------------------------------------------- 속지(J-card) */
+.tp-jcard { --bg: #1f3b63; --fg: #f4efe2; display: flex; gap: 0; border-radius: 3px; overflow: hidden; background: var(--bg); color: var(--fg);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); text-align: left; }
+.tp-front { position: relative; display: flex; flex-direction: column; gap: 2px; width: 118px; min-height: 150px; padding: 12px 10px 10px; box-sizing: border-box; flex: none; }
+.tp-front small { font-size: 10px; opacity: .8; letter-spacing: .02em; }
+.tp-front b { font-size: 18px; line-height: 1.15; margin-top: 6px; word-break: keep-all; }
+.tp-front span { font-size: 13px; line-height: 1.25; word-break: keep-all; }
+.tp-front em { position: absolute; left: 10px; bottom: 8px; font-style: normal; font-size: 8px; letter-spacing: .12em; opacity: .65; }
+.tp-front::after { content: ''; position: absolute; left: 0; right: 0; bottom: 24px; height: 3px; background: var(--fg); opacity: .5; }
+.tp-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px 12px 10px; background: rgba(255, 255, 255, .92); color: #1c1c22; flex: 1; }
+.tp-side b { display: block; font-size: 12px; color: var(--bg); border-bottom: 2px solid var(--bg); margin-bottom: 4px; }
+.tp-side ol { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.45; }
+.tp-side li span { word-break: keep-all; }
+.tp-side li i { font-style: normal; color: #777; margin-left: 5px; font-size: 11px; }
+.tp-side li.yt span { color: #777; }
+.tp-side li a { margin-left: 5px; font-size: 11px; color: #c4302b; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- 진열대 */
+.tp-overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(12, 14, 20, .55);
+  padding: 12px; box-sizing: border-box; }
+.tp-overlay[hidden] { display: none; }
+.tp-panel { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #f6f1e6; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .4); }
+.tp-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #2b2730; color: #fff; }
+.tp-panel header b { display: block; font-size: 18px; }
+.tp-panel header small { display: block; font-size: 12.5px; opacity: .8; margin-top: 2px; }
+.tp-panel header button { border: 0; border-radius: 8px; padding: 8px 12px; background: var(--yellow, #ffe76a); font: inherit; font-weight: 700; cursor: pointer; flex: none; }
+.tp-rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px 10px; padding: 16px; overflow-y: auto; }
+.tp-case { position: relative; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; justify-self: center;
+  transition: transform .12s; }
+.tp-case:hover { transform: translateY(-3px); }
+.tp-case .tp-jcard { box-shadow: 0 3px 8px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.tp-case s { position: absolute; top: -6px; right: -6px; text-decoration: none; background: #c4302b; color: #fff; font-size: 11px; font-weight: 700;
+  padding: 2px 6px; border-radius: 9px; }
+.tp-panel footer { padding: 8px 16px 12px; font-size: 12px; color: #6a6458; }
+.tp-one { width: min(720px, 100%); }
+.tp-one > .tp-jcard { margin: 16px 16px 0; overflow-y: auto; }
+.tp-acts { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 16px; }
+.tp-acts button { border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-weight: 700; cursor: pointer; background: #e5ded0; }
+.tp-acts .tp-buy, .tp-acts .tp-go { background: var(--yellow, #ffe76a); font-size: 16px; }
+@media (max-width: 560px) {
+  .tp-one > .tp-jcard { flex-direction: column; }
+  .tp-one .tp-front { width: auto; min-height: 0; }
+  .tp-one .tp-front::after, .tp-one .tp-front em { display: none; }
+  .tp-list { grid-template-columns: 1fr; }
+}
+
+/* ---------------------------------------------------------------- 카세트 플레이어 */
+.tp-player { --wound: 0; position: fixed; left: calc(12px + var(--sl, 0px)); top: calc(86px + var(--st, 0px)); z-index: 12; width: 380px;
+  background: linear-gradient(#3d4048, #2a2c32); color: #eee; border-radius: 14px; padding: 8px 10px 10px; box-sizing: border-box;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .15); font-size: 13px; user-select: none; -webkit-user-select: none; }
+.tp-player[hidden] { display: none; }
+.cs-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cs-head b { font-size: 12px; letter-spacing: .14em; color: #ffcf5a; }
+.cs-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.cs-head button { border: 0; border-radius: 7px; padding: 4px 9px; background: #555963; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.cs-deck { display: flex; gap: 8px; align-items: stretch; }
+.cs-deck[hidden] { display: none; }
+/* the tape in the deck's window: its label, the window with the two reels, the side's letter */
+.cs-tape { position: relative; flex: 1; height: 200px; border-radius: 8px; background: #1b1c20; padding: 10px 8px; box-sizing: border-box;
+  box-shadow: inset 0 0 0 2px #111, inset 0 0 18px rgba(0, 0, 0, .7); display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.cs-label { --bg: #1f3b63; --fg: #f4efe2; background: var(--bg); color: var(--fg); border-radius: 4px; padding: 6px 8px; min-height: 42px; }
+.cs-label b { display: block; font-size: 13px; }
+.cs-label span { display: block; font-size: 11.5px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-win { position: relative; height: 70px; border-radius: 34px; background: linear-gradient(#2b2d33, #3b3e46); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .7);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.cs-reel { position: relative; display: block; border-radius: 50%; background: #4a3a2c; transition: width .4s, height .4s;
+  box-shadow: 0 0 0 1px #2a2018; }
+/* (the tape wound on each reel: the left one empties as the side goes on) */
+.cs-reel.l { width: calc(24px + 22px * (1 - var(--wound))); height: calc(24px + 22px * (1 - var(--wound))); }
+.cs-reel.r { width: calc(24px + 22px * var(--wound)); height: calc(24px + 22px * var(--wound)); }
+.cs-reel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  background: repeating-conic-gradient(#e8e4da 0 20deg, #8b867c 20deg 60deg); box-shadow: 0 0 0 2px #cfcabd; }
+.tp-player.playing .cs-reel::after { animation: cs-spin 1.6s linear infinite; }
+@keyframes cs-spin { to { transform: rotate(-360deg); } }
+.cs-sideL { position: absolute; right: 10px; bottom: 6px; font-size: 16px; color: #ffcf5a; }
+/* the YouTube player: shown as it is (YouTube's rules), 200 x 200 */
+.cs-yt { flex: none; width: 200px; display: flex; flex-direction: column; align-items: center; }
+.cs-ytbox, .cs-yt iframe { width: 200px !important; height: 200px !important; border: 0; border-radius: 6px; background: #000; display: block; }
+.cs-yt small { font-size: 10px; opacity: .6; margin-top: 2px; }
+.cs-bar { height: 4px; border-radius: 2px; background: #555; margin: 8px 0 6px; overflow: hidden; }
+.cs-bar[hidden] { display: none; }
+.cs-fill { height: 100%; width: 0; background: #ffcf5a; }
+.cs-btns { display: flex; gap: 5px; align-items: center; }
+.cs-btns button { border: 0; border-radius: 7px; padding: 7px 8px; min-width: 38px; background: #d9d6ce; color: #222; font: inherit; font-size: 13px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 2px 0 #8c8880; }
+.cs-btns button:active { transform: translateY(2px); box-shadow: none; }
+.cs-btns .cs-play { background: #ffcf5a; }
+.cs-vol { flex: 1; min-width: 40px; accent-color: #ffcf5a; }
+.cs-shelf { margin-top: 8px; }
+.cs-shelf[hidden] { display: none; }
+.cs-shelf p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.cs-mine { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.cs-mine button { border: 0; padding: 0; background: none; cursor: pointer; font: inherit; flex: none; }
+.cs-mine button.in { outline: 3px solid #ffcf5a; outline-offset: 1px; border-radius: 3px; }
+.cs-mine .tp-front { width: 96px; min-height: 120px; }
+.cs-mine .tp-front b { font-size: 15px; }
+.cs-goshop { border: 0; border-radius: 8px; padding: 8px 12px; background: #ffcf5a; font: inherit; font-weight: 700; cursor: pointer; }
+/* phones: across the top, the tape window smaller */
+@media (max-width: 640px), (max-height: 520px) {
+  .tp-player { left: calc(6px + var(--sl, 0px)); right: auto; top: calc(6px + var(--st, 0px)); width: min(380px, calc(100vw - 12px)); padding: 6px 8px 8px; }
+}
+
+/* the HUD's 「카세트」: a row of its own under the others; not over the bird's-eye view */
+#hudbtns #tapebtn { grid-column: 1 / -1; }
+body.birds #hudbtns #tapebtn { display: none; }
+#hudbtns #tapebtn.on { background: #ffcf5a; }
+/* short screens (a phone on its side): the YouTube picture and a column of buttons only, clear of the stick below */
+@media (max-height: 520px) {
+  .tp-player { display: grid; grid-template-columns: 200px 54px; column-gap: 6px; width: auto; padding: 6px; }
+  .cs-head { grid-column: 1 / -1; margin-bottom: 4px; }
+  .cs-deck { grid-column: 1; grid-row: 2; }
+  .cs-tape, .cs-yt small, .cs-bar, .cs-vol { display: none !important; }
+  .cs-btns { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; gap: 4px; }
+  .cs-btns button { min-width: 0; padding: 6px 2px; font-size: 12px; flex: 1; }
+  .cs-shelf { grid-column: 1 / -1; max-width: 360px; }
+}

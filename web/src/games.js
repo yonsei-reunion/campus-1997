@@ -16,7 +16,7 @@ export const GAME_LIST = [
 export const NO_RANK = ['pickup', 'billiards'];
 // 계절이 정해진 게임(출발 창에서 계절을 고르지 않음): 응원 연습은 9월(src/cheer.js)
 export const GAME_SEASON = { cheer: 'september' };
-// 실내 다섯 곳: 첫 페이지의 실내 탭, 게임(play.html)의 주소 ?indoor=<key> 로 여는 출발 창(src/main.js). 도서관은 층마다 library1 ~ library6 도
+// 실내 여섯 곳: 첫 페이지의 실내 탭, 게임(play.html)의 주소 ?indoor=<key> 로 여는 출발 창(src/main.js). 도서관은 층마다 library1 ~ library6 도
 //   [key, 이름, 설명, 아이콘]
 export const INDOOR_LIST = [
   ['subway', '2호선 신촌역', '신촌 로터리 1번 출구 계단을 내려가 대합실 · 개찰구 · 승강장을 걸어요. 승차권을 사야 개찰구를 지나요.', '🚇'],
@@ -24,6 +24,7 @@ export const INDOOR_LIST = [
   ['auditorium', '대강당', '현관으로 들어가 로비를 지나 1층 객석의 통로로 무대 앞까지 걸어요. 양쪽 계단으로 2층 객석과 옆벽의 긴 창 아래 옆 객석에 올라가요.', '🎭'],
   ['bookshop', '오늘의 책', '굴다리 옆 골목(연세로13길)의 사회과학 서점. 유리문으로 들어가 천장까지 닿는 흰 책장과 책을 눕혀 쌓은 평대 사이를 걸어요.', '📕'],
   ['poolhall', '독수리당구장', '정문 밖 신촌 거리, 모퉁이 집 2층의 당구장. 좁은 계단을 올라가 녹색 천의 대 사이를 걷고, 빈 대 앞에서 당구를 쳐요.', '🎱'],
+  ['recordshop', '태림레코드', '신촌 거리, 연세로4길 모퉁이 집 1층의 음반 가게. 1997년 여름까지 나온 가요 테이프 스무 장 가운데 골라 사고, 카세트로 들어요(소리는 YouTube 의 공식 음원).', '📼'],
 ];
 // 중앙도서관의 층: 주소 ?indoor=library<층> 으로 그 층에 바로(1층은 정문 안, 다른 층은 계단 · 승강기 앞)
 //   [층, 이름, 설명]

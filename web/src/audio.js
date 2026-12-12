@@ -94,11 +94,20 @@ export class Sound {
     this.tap.fftSize = 2048;
     // (nothing below 35 Hz: the pink noise's sub-bass only eats headroom)
     this._chain(this.master, this._filter('highpass', 35, 0.7), lim);
-    lim.connect(this.tap); lim.connect(ctx.destination);
+    // (the whole turned down while the cassette plays: duck)
+    this.duckG = ctx.createGain();
+    this.duckG.gain.value = this._duck ?? 1;
+    lim.connect(this.tap); lim.connect(this.duckG); this.duckG.connect(ctx.destination);
     this.white = noiseBuffer(ctx, 3, 2);
     this.pink = noiseBuffer(ctx, 4, 2, true);
     this._beds();
     this._loadGround();
+  }
+
+  // 게임 소리 전체를 v 배로(카세트가 도는 동안: src/tapes.js)
+  duck(v) {
+    this._duck = v;
+    if (this.ctx) this.duckG.gain.setTargetAtTime(v, this.ctx.currentTime, 0.3);
   }
 
   setOn(v) {
