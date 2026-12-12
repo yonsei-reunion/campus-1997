@@ -1,0 +1,261 @@
+// The basketball game's own motions (농구 시합, pickup.js) over the rig's clips, in a form both the game and the 캐릭터
+// page (people.js) use: the clips of the game alone (assets/models/people/hoops-*.glb: dribbling, a defender's stance
+// and slide, the lay-up, the jump; blender/mocap.py HOOPS), and the arms posed by IK over them (ballpose.js's
+// ArmPose · Hands): the dribble, the lay-up and the dunk, the jump for a block, the hand out for a steal, a defender's
+// hands. All of it in world space, from the holder's own directions (axesOf), so a person may stand anywhere: on the
+// court, or turning on a card of the page.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { R } from './ballpose.js';
+import { DIM } from './pickuprules.js';
+import { versioned } from './util.js';
+
+export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
+// the dunk: the take-off this far before the ring (m), the ball's centre this far over the ring at the top of the
+// jump (m), let go then (u: of the time in the air) and slammed through it in `slam` s, from `ahead` m before the ring
+export const DUNK = { stop: 0.72, over: 0.13, rel: 0.45, slam: 0.12, ahead: 0.42 };
+// a lay-up's take-off before the ring, its time in the air; the dunk's
+export const LAY = { stop: 0.95, TJ: 0.62, dunkTJ: 0.8 };
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+
+// ---------------------------------------------------------------- the clips
+let loading = null;
+// { rig: { clips: [AnimationClip], meta: {name: {seconds, takeoff, apex, land, rise, speed}} } }, fetched once
+export function loadHoops() {
+  if (loading) return loading;
+  const loader = new GLTFLoader(), out = {};
+  loading = Promise.all(Object.entries(HOOPS).map(async ([rig, file]) => {
+    try {
+      const g = await loader.loadAsync(versioned(`assets/models/people/${file}.glb`));
+      let meta = {};
+      g.scene.traverse((q) => { if (typeof q.userData?.hoops === 'string') { try { meta = JSON.parse(q.userData.hoops); } catch { /* none */ } } });
+      out[rig] = { clips: g.animations, meta };
+    } catch (err) { console.warn(`hoops: no ${file}.glb`, err); out[rig] = { clips: [], meta: {} }; }
+  })).then(() => out);
+  return loading;
+}
+// the game's clips on one actor (of that rig): its actions, the lay-up's turn and travel taken off
+export function addHoops(a, rig) {
+  if (!rig) return;
+  for (const c of rig.clips) a.actions[c.name] = a.mixer.clipAction(c);
+  a.holder.updateMatrixWorld(true);
+  for (const c of rig.clips) if (c.name === 'b-layup') flatClip(a, c);
+}
+
+// the shot's and the lay-up's clips: their takes turn the body 60 ~ 140 degrees as they go up and carry it along
+// (the lay-up 2.6 m); here the body keeps facing where the holder faces and stays over it, the lean, the knees and the
+// rise kept. Once per clip (the actors of a rig share it): the turn about the up axis and the way along the floor taken
+// off Body's keys, measured from the first key
+export function flatClip(a, clip) {
+  if (clip.userData?.flat) return;
+  const body = a.root.getObjectByName('Body');
+  if (!body?.parent) return;
+  clip.userData = { ...(clip.userData || {}), flat: true };
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(body.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+  const qt = clip.tracks.find((t) => t.name === 'Body.quaternion'), pt = clip.tracks.find((t) => t.name === 'Body.position');
+  if (qt) {
+    const v = qt.values, inv = new THREE.Quaternion().fromArray(v, 0).invert(), q = new THREE.Quaternion(), rel = new THREE.Quaternion(), tw = new THREE.Quaternion();
+    for (let i = 0; i < v.length; i += 4) {
+      q.fromArray(v, i);
+      rel.copy(q).multiply(inv);
+      const d = rel.x * up.x + rel.y * up.y + rel.z * up.z;
+      tw.set(up.x * d, up.y * d, up.z * d, rel.w).normalize().invert();
+      q.premultiply(tw).toArray(v, i);
+    }
+  }
+  if (pt) {
+    const v = pt.values, x0 = v[0], y0 = v[1], z0 = v[2];
+    for (let i = 0; i < v.length; i += 3) {
+      const k = (v[i] - x0) * up.x + (v[i + 1] - y0) * up.y + (v[i + 2] - z0) * up.z;
+      v[i] = x0 + up.x * k; v[i + 1] = y0 + up.y * k; v[i + 2] = z0 + up.z * k;
+    }
+  }
+}
+
+// where the lay-up's clip is at time t of a lay-up Y ({ tg: s to the take-off, TJ: s in the air }), and how far the
+// clip lifts the body by itself then (the holder goes down by it: `lift`, < 0)
+export function layClipAt(m, Y, t, tall) {
+  const time = clamp(t < Y.tg ? m.takeoff - (Y.tg - t) : lerp(m.takeoff, m.land, (t - Y.tg) / Y.TJ), 0, m.seconds - 0.02);
+  const k = clamp((time - m.takeoff) / (m.land - m.takeoff), 0, 1);
+  return { time, lift: -(m.rise || 0) * tall * 4 * k * (1 - k) };
+}
+// the jump's clip at time t of a jump of jT s in the air (taking off at tc)
+export function jumpClipAt(m, t, jT, tall, tc = 0.1) {
+  const u = (t - tc) / jT;
+  const time = clamp(u < 0 ? m.takeoff - (tc - t) : u < 1 ? lerp(m.takeoff, m.land, u) : m.land + (t - tc - jT), 0, m.seconds - 0.02);
+  const k = clamp((time - m.takeoff) / (m.land - m.takeoff), 0, 1);
+  return { time, lift: -(m.rise || 0) * tall * 4 * k * (1 - k) };
+}
+
+// ---------------------------------------------------------------- heights
+// how high the wrists go, the arms straight up (the holder's height and up): the dunk's jump, a ball caught overhead
+export const reachOf = (form, a) => ((form.sh[0].y + form.sh[1].y) / 2 + form.A * 0.97) * a.tall;
+// the leap: the dunk's, high enough for the ball in the hand to come over the front of the ring (the models' arms
+// are short, so the leap is bigger than a real one); a lay-up's, by the one's rebounding
+export const dunkH = (reachW) => clamp(DIM.rimZ + DUNK.over - 0.07 - reachW, 0.8, 1.38);
+export const layH = (reb) => 0.4 + 0.12 * reb / 100;
+// the feet off the floor at u (of the time in the air): a lay-up's arc; the dunk's rise, hang at the top and drop
+export const layZ = (Y, u, dunk) => (u <= 0 || u >= 1 ? 0 : !dunk ? Y.H * Math.sin(Math.PI * u)
+  : u < 0.45 ? Y.H * Math.sin(Math.PI / 2 * u / 0.45) : u < 0.62 ? Y.H : Y.H * (1 - ((u - 0.62) / 0.38) ** 2));
+// the slammed ball at s (0..1) of the way from `from` to `end` ({x, y, z} in any one frame whose z is up): forward
+// first, then down (over the front of the ring and through it)
+export function slamAt(from, end, s) {
+  const a = 1 - (1 - s) ** 2, v = s * s;
+  return { x: lerp(from.x, end.x, a), y: lerp(from.y, end.y, a), z: lerp(from.z, end.z, v) };
+}
+
+// ---------------------------------------------------------------- the arms
+// the arm bones turned here after the mixer: three's mixer writes a bone only when its track's value has changed, so
+// what was turned is put back to the clip's before the mixer runs again
+export class ArmKeep {
+  constructor(root) {
+    this.list = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR'].map((n) => root.getObjectByName(n)).filter(Boolean)
+      .map((b) => ({ b, clip: b.quaternion.clone(), set: b.quaternion.clone(), on: false }));
+  }
+  restore() { for (const x of this.list) { if (x.on && x.b.quaternion.equals(x.set)) x.b.quaternion.copy(x.clip); x.on = false; } }
+  capture() { for (const x of this.list) x.clip.copy(x.b.quaternion); }
+  mark() { for (const x of this.list) { x.set.copy(x.b.quaternion); x.on = !x.set.equals(x.clip); } }
+}
+
+// one hand laid as given (armpose.js Hands.grip for one side): h the way it points, n the way the palm faces (world)
+export function layHand(hands, i, h, n, w, curl) {
+  if (!hands.ok) return;
+  hands.curl(i, curl);
+  if (w <= 0.001) return;
+  const sd = hands.sides[i];
+  _m1.makeBasis(sd.along, sd.palm, _u.crossVectors(sd.along, sd.palm));
+  _m2.makeBasis(h, n, _w.crossVectors(h, n));
+  _q.setFromRotationMatrix(_m2.multiply(_m1.transpose()));
+  sd.wrist.parent.getWorldQuaternion(_q2);
+  _q.premultiply(_q2.invert()).normalize();
+  if (w >= 0.999) sd.wrist.quaternion.copy(_q); else sd.wrist.quaternion.slerp(_q, w);
+  sd.wrist.updateWorldMatrix(false, true);
+}
+
+// the holder's own directions in the world: forward (f), towards the right hand (r), and where its feet are (o)
+export function axesOf(p) {
+  const h = p.a.holder, rs = -p.form.sx;
+  h.updateMatrixWorld(true);
+  h.getWorldQuaternion(_q);
+  const f = new THREE.Vector3(0, 0, 1).applyQuaternion(_q), r = new THREE.Vector3(rs, 0, 0).applyQuaternion(_q);
+  f.y = 0; r.y = 0; f.normalize(); r.normalize();
+  return { f, r, o: h.getWorldPosition(new THREE.Vector3()) };
+}
+export const at = (X, f, r, up) => new THREE.Vector3().copy(X.o).addScaledVector(X.f, f).addScaledVector(X.r, r).addScaledVector(UP, up);
+
+// p: { a (actor), form (ballpose BallForm), h (height, m), reachW, t (s into the move), lift, ... } as the game keeps
+// its players; X: axesOf(p), floor: the floor's height (world)
+
+// the dribble: the ball down beside the right foot and up into the hand, the hand on it while it is high. p.drib: the
+// bounce's phase (0..1, the ball on the floor at 0.5), p.cross: a crossover ({ t, T }) or null; sp: the speed (m/s).
+// Gives the ball (world) and whether it hit the floor in this step
+export function poseDribble(p, X, floor, dt, sp) {
+  p.form.last = null;
+  const form = p.form;
+  const period = 0.6 - 0.12 * Math.min(1, sp / 6), was = p.drib;
+  p.drib = (p.drib + dt / period) % 1;
+  const bounced = was < 0.5 && p.drib >= 0.5 && dt > 0;
+  const top = (sp < 0.5 ? 0.5 : 0.56) * p.h, u = Math.abs(2 * p.drib - 1), zb = R + (top - R) * Math.pow(u, 0.75);
+  const cr = p.cross ? Math.sin(Math.PI * clamp(p.cross.t / p.cross.T, 0, 1)) : 0;
+  const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = at(X, fo, 0.27 - 0.42 * cr, 0);
+  ball.y = floor + zb;
+  form.arms.release();
+  form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 } : { lean: 0.1 });
+  p.a.holder.updateMatrixWorld(true);
+  const hz = Math.max(zb, top - 0.22), W = ball.clone();
+  W.y = floor + hz + R + 0.012;
+  W.addScaledVector(X.f, -0.075);
+  form.arms.applyArm(1, W, _v.copy(X.r).multiplyScalar(0.9).addScaledVector(X.f, -0.5).addScaledVector(UP, -0.3).normalize().clone(), 1);
+  const t = 0.35, hd = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, -Math.sin(t)), n = UP.clone().multiplyScalar(-Math.cos(t)).addScaledVector(X.f, -Math.sin(t));
+  layHand(form.hands, 1, hd, n, 1, 0.2);
+  return { ball, bounced };
+}
+
+// the lay-up and the dunk: the ball up in the right hand as the jump begins. The dunk: the palm under the ball up to
+// a point before the ring and over it by the top of the jump; let go there (the caller takes the ball through:
+// slamAt), the hand turns over and goes on over the front of the ring, then down with the body.
+// p.lay: { tg, TJ, ux, uy }, p.gone / p.relT: let go (then), dunk: whether it is the dunk; rimAt(back, z): the world
+// point `back` m before the ring's centre (on the way the run came in), z m over the floor; held: the ball still in
+// the hand. Gives the ball (world), or null once it is gone
+export function poseLay(p, X, rimAt, dunk, held) {
+  p.form.last = null;
+  const form = p.form, Y = p.lay;
+  const e = ease(clamp((p.t - Y.tg + 0.14) / 0.3, 0, 1));
+  form.arms.release();
+  form.stance.apply();
+  p.a.holder.updateMatrixWorld(true);
+  const up = -(p.lift || 0);
+  let W = at(X, lerp(0.24, dunk ? 0.3 : 0.26, e), lerp(0.14, 0.08, e), lerp(0.62 * p.h, p.reachW, e) + up);
+  // the palm: under the ball (the dunk's turns over it once it is let go)
+  const pal = (t, sg) => [X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, sg * Math.sin(t)), X.f.clone().multiplyScalar(Math.sin(t)).addScaledVector(UP, -sg * Math.cos(t))];
+  const [n, hd] = pal(dunk ? 1.25 : lerp(1.2, 1.35, e), 1);
+  if (dunk) {
+    const u = (p.t - Y.tg) / Y.TJ, k = p.gone ? ease((p.t - p.relT) / DUNK.slam) : 0;
+    if (k > 0) {
+      const [n2, h2] = pal(0.5, -1);
+      n.lerp(n2, k).normalize();
+      hd.lerp(h2, k).addScaledVector(n, -hd.dot(n)).normalize();
+    }
+    const [n1, h1] = pal(1.25, 1);
+    const W0 = rimAt(DUNK.ahead, DIM.rimZ + DUNK.over).addScaledVector(n1, -(R + 0.012)).addScaledVector(h1, -0.075);
+    if (!p.gone) W.lerp(W0, ease(clamp((u - 0.05) / (DUNK.rel - 0.05), 0, 1)));
+    else {
+      W = W0.lerp(rimAt(0.2, DIM.rimZ + 0.06), k);
+      W.lerp(at(X, 0.3, 0.1, 0.75 * p.h + up), ease((u - 0.72) / 0.22));
+    }
+  }
+  form.arms.applyArm(1, W, _v.copy(X.f).multiplyScalar(0.8).addScaledVector(X.r, 0.5).addScaledVector(UP, -0.2).normalize().clone(), 1);
+  form.arms.applyArm(0, at(X, 0.2, -0.24, (0.6 + 0.2 * e) * p.h + up), _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -1).normalize().clone(), 0.8);
+  layHand(form.hands, 1, hd, n, 1, 0.2);
+  form.hands.curl(0, 0.2);
+  if (!held) return null;
+  const wr = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3());
+  return wr.addScaledVector(n, R + 0.012).addScaledVector(hd, 0.075);
+}
+
+// up for a block or a rebound: both arms up (the clip's arms, or these), at the ball (world) if it is near
+export function poseJump(p, X, near = null) {
+  p.form.last = null;
+  const form = p.form, clip = !!p.a.actions['b-jump'];
+  const w = ease(p.t / 0.16) * (clip ? 0.85 : 1);
+  form.arms.release();
+  form.stance.apply(!clip && p.t < 0.1 ? { drop: 0.12 * Math.sin(Math.PI * p.t / 0.1) } : undefined);
+  p.a.holder.updateMatrixWorld(true);
+  for (const i of [0, 1]) {
+    const sd = i === 1 ? 1 : -1;
+    const W = near ? near.clone().addScaledVector(X.r, sd * 0.13) : at(X, 0.16, sd * 0.17, p.reachW - (p.lift || 0));
+    form.arms.applyArm(i, W, _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4).normalize().clone(), w);
+    layHand(form.hands, i, UP.clone().multiplyScalar(0.94).addScaledVector(X.f, 0.34).normalize(), X.f.clone().multiplyScalar(0.94).addScaledVector(UP, -0.34).normalize(), w, 0.1);
+  }
+}
+
+// a hand out at the ball (world: the one an opponent holds), or out before the body; over 0.42 s
+export function poseSteal(p, X, ball = null) {
+  p.form.last = null;
+  const form = p.form, u = Math.sin(Math.PI * clamp(p.t / 0.42, 0, 1));
+  form.arms.release();
+  form.stance.apply({ drop: 0.09 * u, lean: 0.32 * u });
+  p.a.holder.updateMatrixWorld(true);
+  const h = ball || at(X, 0.62, 0.1, 0.55 * p.h);
+  form.arms.applyArm(1, h, _v.copy(X.r).multiplyScalar(0.6).addScaledVector(UP, -0.7).normalize().clone(), u);
+  layHand(form.hands, 1, X.f.clone(), UP.clone().negate(), u, 0.15);
+}
+
+// a defender's stance where the rig has no clip of it: the knees bent, the hands out
+export function poseGuard(p, X) {
+  p.form.last = null;
+  const form = p.form;
+  form.arms.release();
+  form.stance.apply({ drop: 0.12, lean: 0.12 });
+  p.a.holder.updateMatrixWorld(true);
+  for (const i of [0, 1]) {
+    const sd = i === 1 ? 1 : -1;
+    form.arms.applyArm(i, at(X, 0.22, sd * 0.5, 0.6 * p.h), _v.copy(X.r).multiplyScalar(sd * 0.5).addScaledVector(UP, -0.8).normalize().clone(), 0.85);
+    form.hands.curl(i, 0.1);
+  }
+}

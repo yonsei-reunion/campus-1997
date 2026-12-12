@@ -130,9 +130,11 @@ export class BallForm {
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
     this.K = {
       hold: v(0, Sy - 0.21, Sz + 0.25),
-      dip: v(this.one ? rs * 0.04 : 0, Sy - 0.36, Sz + 0.22),
-      set: this.one ? v(rs * 0.07, Sy + 0.3, Sz + 0.2) : v(0, Sy + 0.01, Sz + 0.3),
-      top: v(0, Sy + 0.33, Sz + 0.42),               // two hands: where the ball leaves them
+      // one hand: down by the right hip, up the right side to over the right eye (the face stays clear under the
+      // ball, the eyes on the rim); two hands: from the chest up before the chin, let go up and out
+      dip: v(this.one ? rs * 0.09 : 0, Sy - 0.36, Sz + 0.22),
+      set: this.one ? v(rs * 0.12, Sy + 0.42, Sz + 0.15) : v(0, Sy + 0.1, Sz + 0.28),
+      top: v(0, Sy + 0.42, Sz + 0.38),               // two hands: where the ball leaves them
       pull: v(0, Sy - 0.25, Sz + 0.17),
       push: v(0, Sy - 0.12, Sz + 0.5),
       ground: v(0, R, Sz + 0.4),                     // a ball to pick up: before the feet

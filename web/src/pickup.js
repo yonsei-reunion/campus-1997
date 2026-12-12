@@ -10,15 +10,16 @@
 // game alone (the yard had none) and go with it; the walker waits unseen, the walk's crowd keeps off.
 //
 // Motions: running and standing are the rig's own clips; the shot, the chest pass and the catch are ballpose.js
-// (arms by IK over the clip); the dribble, the lay-up, the dunk, the jump and the reach for a steal are posed here the
-// same way. The clips of the game alone (assets/models/people/hoops-*.glb: dribbling, a defender's stance and slide,
-// the jump: blender/mocap.py HOOPS) are fetched when a game starts and are not in the rig files.
+// (arms by IK over the clip); the dribble, the lay-up, the dunk, the jump and the reach for a steal are hoopspose.js
+// (the same way, the 캐릭터 page shows them too). The clips of the game alone (assets/models/people/hoops-*.glb:
+// dribbling, a defender's stance and slide, the jump: blender/mocap.py HOOPS) are fetched when a game starts and are
+// not in the rig files.
 //
 // Loaded only when the game is opened (main.js loadPickup).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HERO, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
+import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, slamAt, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -33,7 +34,6 @@ const TOPS = { p01: ['LightBrown'], p02: ['Check', 'LightGreen'], p03: ['Purple'
 const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'],
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
 const RECORDS = 'y97-pickup-records', PREFS = 'y97-pickup-prefs';
-const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // the view: metres behind the near sideline and over the yard, where it looks (across the court, up), its angle (16 : 9),
 // how far either side of the middle it shows without moving
 const VIEW = { back: 6.5, up: 5.2, ly: -0.3, lz: 0.6, fov: 44, span: 8 };
@@ -43,8 +43,7 @@ const lerp = (a, b, u) => a + (b - a) * u;
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
-const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- sounds (the game's own, not through the walk's
 // master: that is turned down as in any interior)
@@ -81,33 +80,6 @@ class Sfx {
     for (const f of [196, 198.5]) this.s._tone(o, { type: 'sawtooth', f, gain: 0.07, attack: 0.01, hold: 0.85, decay: 0.12 });
   }
   beep(hi = false) { const o = this.out; if (o) this.s._tone(o, { type: 'square', f: hi ? 1320 : 880, gain: 0.05, attack: 0.004, hold: hi ? 0.3 : 0.1, decay: 0.05 }); }
-}
-
-// the arm bones turned here after the mixer: three's mixer writes a bone only when its track's value has changed, so
-// what was turned is put back to the clip's before the mixer runs again
-class ArmKeep {
-  constructor(root) {
-    this.list = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR'].map((n) => root.getObjectByName(n)).filter(Boolean)
-      .map((b) => ({ b, clip: b.quaternion.clone(), set: b.quaternion.clone(), on: false }));
-  }
-  restore() { for (const x of this.list) { if (x.on && x.b.quaternion.equals(x.set)) x.b.quaternion.copy(x.clip); x.on = false; } }
-  capture() { for (const x of this.list) x.clip.copy(x.b.quaternion); }
-  mark() { for (const x of this.list) { x.set.copy(x.b.quaternion); x.on = !x.set.equals(x.clip); } }
-}
-
-// one hand laid as given (armpose.js Hands.grip for one side): h the way it points, n the way the palm faces (world)
-function layHand(hands, i, h, n, w, curl) {
-  if (!hands.ok) return;
-  hands.curl(i, curl);
-  if (w <= 0.001) return;
-  const sd = hands.sides[i];
-  _m1.makeBasis(sd.along, sd.palm, _u.crossVectors(sd.along, sd.palm));
-  _m2.makeBasis(h, n, _w.crossVectors(h, n));
-  _q.setFromRotationMatrix(_m2.multiply(_m1.transpose()));
-  sd.wrist.parent.getWorldQuaternion(_q2);
-  _q.premultiply(_q2.invert()).normalize();
-  if (w >= 0.999) sd.wrist.quaternion.copy(_q); else sd.wrist.quaternion.slerp(_q, w);
-  sd.wrist.updateWorldMatrix(false, true);
 }
 
 export class Pickup {
@@ -160,19 +132,7 @@ export class Pickup {
   rimOf(team) { return { x: this.att[team] * this.F.rimX, y: 0 }; }
 
   // ---------------------------------------------------------------- the clips of the game alone
-  async loadClips() {
-    if (this.clips) return this.clips;
-    const out = {}, loader = new GLTFLoader();
-    await Promise.all(Object.entries(HOOPS).map(async ([rig, file]) => {
-      try {
-        const g = await loader.loadAsync(versioned(`assets/models/people/${file}.glb`));
-        let meta = {};
-        g.scene.traverse((q) => { if (typeof q.userData?.hoops === 'string') { try { meta = JSON.parse(q.userData.hoops); } catch { /* none */ } } });
-        out[rig] = { clips: g.animations, meta };
-      } catch (err) { console.warn(`pickup: no ${file}.glb`, err); out[rig] = { clips: [], meta: {} }; }
-    }));
-    return (this.clips = out);
-  }
+  async loadClips() { return (this.clips = await loadHoops()); }
 
   // ---------------------------------------------------------------- a game
   async begin() {
@@ -245,11 +205,9 @@ export class Pickup {
       const a = o.cast.make(id, null, { colors, glasses: !!src.glasses, blink: (i * 5 + t * 3) % 12, print: false }, heroScale(id));
       a.stand = 'idle';
       const rig = clips[src.rig] || { clips: [], meta: {} };
-      for (const c of rig.clips) a.actions[c.name] = a.mixer.clipAction(c);
       this.scene.add(a.holder);
       a.holder.position.copy(this.world(0, 0, 0));
-      a.holder.updateMatrixWorld(true);
-      for (const c of rig.clips) if (c.name === 'b-layup') this.flatClip(a, c);
+      addHoops(a, rig);
       a.mixer.update(0);
       const st = ROSTER[id], h = tallOf(id) * a.tall;
       // (their shadows: the walk's own, the sun's map or the phones' blobs)
@@ -264,7 +222,7 @@ export class Pickup {
         ai: { t: 0, plan: 'spot', until: 0, wx: 0, wy: 0, wt: 0, jumpAt: null, reb: null, cut: 0, front: 0, side: 1 }, drib: 0, freeW: 0,
         want: { x: 0, y: 0, k: 0, face: null, out: false } };
       // (how high the wrists go, the arms straight up: the dunk's jump, a ball caught overhead)
-      if (p.form.ok) { p.reachW = ((p.form.sh[0].y + p.form.sh[1].y) / 2 + p.form.A * 0.97) * a.tall; p.reach = p.reachW + 0.22; }
+      if (p.form.ok) { p.reachW = reachOf(p.form, a); p.reach = p.reachW + 0.22; }
       this.players.push(p);
       this.teamsP[t].push(p);
     });
@@ -299,36 +257,6 @@ export class Pickup {
     this.shake = 0;
     this.msgT = 0;
     this.tNow = 0;
-  }
-
-  // the shot's and the lay-up's clips: their takes turn the body 60 ~ 140 degrees as they go up and carry it along
-  // (the lay-up 2.6 m); here the body keeps facing where the game turns the holder and stays over it, the lean, the
-  // knees and the rise kept. Once per clip (the actors of a rig share it): the turn about the up axis and the way
-  // along the floor taken off Body's keys, measured from the first key
-  flatClip(a, clip) {
-    if (clip.userData?.flat) return;
-    const body = a.root.getObjectByName('Body');
-    if (!body?.parent) return;
-    clip.userData = { ...(clip.userData || {}), flat: true };
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(body.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
-    const qt = clip.tracks.find((t) => t.name === 'Body.quaternion'), pt = clip.tracks.find((t) => t.name === 'Body.position');
-    if (qt) {
-      const v = qt.values, inv = new THREE.Quaternion().fromArray(v, 0).invert(), q = new THREE.Quaternion(), rel = new THREE.Quaternion(), tw = new THREE.Quaternion();
-      for (let i = 0; i < v.length; i += 4) {
-        q.fromArray(v, i);
-        rel.copy(q).multiply(inv);
-        const d = rel.x * up.x + rel.y * up.y + rel.z * up.z;
-        tw.set(up.x * d, up.y * d, up.z * d, rel.w).normalize().invert();
-        q.premultiply(tw).toArray(v, i);
-      }
-    }
-    if (pt) {
-      const v = pt.values, x0 = v[0], y0 = v[1], z0 = v[2];
-      for (let i = 0; i < v.length; i += 3) {
-        const k = (v[i] - x0) * up.x + (v[i + 1] - y0) * up.y + (v[i + 2] - z0) * up.z;
-        v[i] = x0 + up.x * k; v[i + 1] = y0 + up.y * k; v[i + 2] = z0 + up.z * k;
-      }
-    }
   }
 
   // the court's lines, chalked for the game (the yard has none): the sidelines and baselines, the middle line and its
@@ -556,16 +484,17 @@ export class Pickup {
     const rim = this.rimOf(D.team), dx = rim.x - D.spot.x, dy = rim.y - D.spot.y, l = Math.hypot(dx, dy) || 1;
     return { x: D.spot.x + dx / l * 1.7, y: D.spot.y + dy / l * 1.7 };
   }
-  // the pass leaves the hands: a chest pass; a bounce pass under a defender's hands in the way (slower, harder to
-  // reach); a lob over them (slower again, only one near the catch can get a hand to it). To one running: ahead of
-  // them, where they will be (a lead pass)
+  // the pass leaves the hands: a chest pass, straight at the hands; a bounce pass under a defender's hands in the way
+  // (slower, harder to reach); a lob over them (slower again, only one near the catch can get a hand to it). A lob
+  // asked for (the key held, the AI's to a cutter) with nobody in the way goes as a chest pass. To one running: ahead
+  // of them, where they will be (a lead pass)
   releasePass(p) {
     const b = this.ball, q = p.to, L = this.level, F = this.F;
     let d = d2(p, q), kind = p.how || 'chest';
     const lane = (o, ax, ay) => { const l2 = ax * ax + ay * ay || 1, s = ((o.x - b.x) * ax + (o.y - b.y) * ay) / l2; return { s, dm: Math.hypot(b.x + ax * s - o.x, b.y + ay * s - o.y) }; };
-    if (kind === 'chest' && !p.sure) {
-      for (const o of this.teamsP[1 - p.team]) { const w = lane(o, q.x - b.x, q.y - b.y); if (w.s > 0.2 && w.s < 0.8 && w.dm < 1.0) kind = d < 8.5 ? 'bounce' : 'lob'; }
-    }
+    const inWay = (s0, s1, r) => this.teamsP[1 - p.team].some((o) => { const w = lane(o, q.x - b.x, q.y - b.y); return w.s > s0 && w.s < s1 && w.dm < r; });
+    if (kind === 'lob' && !inWay(0.15, 0.92, 1.3)) kind = 'chest';
+    if (kind === 'chest' && !p.sure && inWay(0.2, 0.8, 1.0)) kind = d < 8.5 ? 'bounce' : 'lob';
     const sp = (10 + 7 * p.st.pas / 100) * (kind === 'bounce' ? 0.8 : 1);
     const time = (dd) => (kind === 'lob' ? 0.45 + dd / 9 : Math.max(0.16, dd / sp));
     let aim = null, T = time(d);
@@ -577,7 +506,7 @@ export class Pickup {
       }
     }
     Object.assign(b, { state: 'pass', holder: null, last: p, from: { x: b.x, y: b.y, z: b.z }, to: q, T, t: 0, kind, aim, bounced: false,
-      arc: kind === 'lob' ? 1.0 + 0.08 * d : 0.03 * d + (d > 9 ? 0.06 * (d - 9) : 0), cut: null });
+      arc: kind === 'lob' ? 1.0 + 0.08 * d : 0.012 * d + (d > 9 ? 0.05 * (d - 9) : 0), cut: null });
     this.sfx.catch();
     b.check = !!p.check; p.check = false;
     if (p.sure) return;
@@ -812,9 +741,11 @@ export class Pickup {
       // (the others play: let go about the top of the jump, off by their level)
       if (p !== this.ctrl) { const q = clamp(L.err * (0.4 + 0.8 * Math.random()), 0, 1); p.q = q; p.tr = clamp(p.top + (Math.random() < 0.5 ? -1 : 1) * q * win, 0.42, SHOT.LATE - 0.05); }
     } else {
-      const stop = kind === 'dunk' ? 0.4 : 0.95, to = { x: rim.x - rx / d * stop, y: rim.y - ry / d * stop }, run = Math.max(0, d - stop);
-      p.lay = { from: { x: p.x, y: p.y }, to, tg: clamp(run / (p.speed * 1.05), 0.14, 0.5), TJ: kind === 'dunk' ? 0.78 : 0.62,
-        H: kind === 'dunk' ? clamp(this.F.rimZ + 0.12 - p.reachW, 0.6, 1.1) : 0.4 + 0.12 * p.st.reb / 100 };
+      // (the dunk: up in front of the ring, high enough for the ball in the hand to come over the front of it; the
+      // models' arms are short, so the leap is bigger than a real one)
+      const stop = kind === 'dunk' ? DUNK.stop : LAY.stop, to = { x: rim.x - rx / d * stop, y: rim.y - ry / d * stop }, run = Math.max(0, d - stop);
+      p.lay = { from: { x: p.x, y: p.y }, to, tg: clamp(run / (p.speed * 1.05), 0.14, 0.5), TJ: kind === 'dunk' ? LAY.dunkTJ : LAY.TJ,
+        H: kind === 'dunk' ? dunkH(p.reachW) : layH(p.st.reb), ux: rx / d, uy: ry / d };
       p.q = p === this.ctrl ? 0.3 : L.err * 0.6;
     }
     // those near go up with it, by their level
@@ -868,17 +799,25 @@ export class Pickup {
     }
     const S = { by: p, made: Math.random() < shotChance({ kind: 'dunk', st: p.st, cover: this.coverOn(p) }), three: false, pts: 2, kind: 'dunk' };
     this.count(`dunk${S.made ? '+' : '-'}`);
-    b.holder = null; b.last = p;
-    b.x = rim.x; b.y = rim.y;
+    // from the hand over the front of the ring: forward first, then down through it (a miss: onto the back of it)
+    const ux = p.lay.ux, uy = p.lay.uy, end = S.made ? { x: rim.x, y: rim.y, z: F.rimZ - 0.16 } : { x: rim.x + ux * 0.16, y: rim.y + uy * 0.16, z: F.rimZ + 0.1 };
+    Object.assign(b, { state: 'slam', holder: null, last: p, vx: 0, vy: 0, vz: 0, slam: { S, from: { x: b.x, y: b.y, z: b.z }, end, t: 0, T: DUNK.slam } });
+  }
+  flySlam(dt) {
+    const b = this.ball, M = b.slam, S = M.S, F = this.F;
+    M.t += dt;
+    const s = Math.min(1, M.t / M.T), { x, y, z } = slamAt(M.from, M.end, s);
+    if (dt > 0) { b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt; b.vz = (z - b.z) / dt; }
+    b.x = x; b.y = y; b.z = z;
+    if (s < 1) return;
+    b.slam = null;
+    this.sfx.rim();
     if (S.made) {
-      b.z = F.rimZ - 0.05;
-      Object.assign(b, { state: 'net', vx: 0, vy: 0, vz: -6, t: 0 });
-      this.sfx.rim();
+      Object.assign(b, { state: 'net', vx: b.vx * 0.05, vy: b.vy * 0.05, vz: Math.min(-5, b.vz * 0.8), t: 0 });
       this.scored(S);
     } else {
-      this.sfx.rim();
-      b.z = F.rimZ + 0.15;
-      Object.assign(b, { state: 'loose', vx: -this.att[p.team] * 2.5, vy: (Math.random() - 0.5) * 3, vz: 4, hold: 0.2, offRim: true });
+      const u = S.by.lay;
+      Object.assign(b, { state: 'loose', vx: -u.ux * 3, vy: -u.uy * 3 + (Math.random() - 0.5) * 3, vz: 4, hold: 0.2, offRim: true });
       this.shotClock = SHOT_CLOCK;
       this.looseStarted();
     }
@@ -921,11 +860,10 @@ export class Pickup {
         const nx = lerp(Y.from.x, Y.to.x, e), ny = lerp(Y.from.y, Y.to.y, e);
         p.vx = (nx - p.x) / Math.max(dt, 1e-3); p.vy = (ny - p.y) / Math.max(dt, 1e-3);
         p.x = nx; p.y = ny;
-        if (p.state === 'layup') p.z = u > 0 && u < 1 ? Y.H * Math.sin(Math.PI * u) : 0;
-        else p.z = u <= 0 || u >= 1 ? 0 : u < 0.45 ? Y.H * Math.sin(Math.PI / 2 * u / 0.45) : u < 0.62 ? Y.H : Y.H * (1 - ((u - 0.62) / 0.38) ** 2);
+        p.z = layZ(Y, u, p.state === 'dunk');
         if (!has && !p.gone) { p.vx = p.vy = 0; free(); break; }
         if (!p.gone && p.state === 'layup' && u >= 0.4) { p.gone = true; this.shoot(p, 'layup', p.q); }
-        if (!p.gone && p.state === 'dunk' && u >= 0.47) { p.gone = true; this.dunk(p); }
+        if (!p.gone && p.state === 'dunk' && u >= DUNK.rel) { p.gone = true; p.relT = p.t; this.dunk(p); }
         if (u >= 1) { p.vx = p.vy = 0; free(0.15); }
         break;
       }
@@ -1282,6 +1220,7 @@ export class Pickup {
       this.apart();
       if (b.state === 'pass') this.flyPass(dt);
       else if (b.state === 'shot') this.flyShot(dt);
+      else if (b.state === 'slam') this.flySlam(dt);
       else if (b.state === 'loose') this.flyLoose(dt);
       else if (b.state === 'net' || b.state === 'dead') {
         b.vz -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
@@ -1322,7 +1261,7 @@ export class Pickup {
       const was = this.clock;
       this.clock = Math.max(0, this.clock - dt);
       if (this.clock <= 5 && Math.ceil(was) !== Math.ceil(this.clock) && this.clock > 0) this.sfx.beep();
-      if (this.clock <= 0 && b.state !== 'shot') { this.endPeriod(); return; }
+      if (this.clock <= 0 && b.state !== 'shot' && b.state !== 'slam') { this.endPeriod(); return; }
     }
     if ((b.state === 'held' || b.state === 'pass') && !this.goal) {
       this.shotClock -= dt;
@@ -1365,12 +1304,8 @@ export class Pickup {
   }
 
   // ---------------------------------------------------------------- poses
-  // the holder's own directions in the world: forward, towards the right hand, and where its feet are
-  axes(p) {
-    const h = p.a.holder, yaw = h.rotation.y, rs = -p.form.sx;
-    return { f: new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), r: new THREE.Vector3(rs * Math.cos(yaw), 0, -rs * Math.sin(yaw)), o: h.position };
-  }
-  at(X, f, r, up) { return new THREE.Vector3().copy(X.o).addScaledVector(X.f, f).addScaledVector(X.r, r).addScaledVector(UP, up); }
+  axes(p) { return axesOf(p); }
+  at(X, f, r, up) { return at(X, f, r, up); }
   animate(p, dt) {
     const a = p.a, b = this.ball, A = a.actions, form = p.form, has = b.holder === p && b.state === 'held';
     const sp = Math.hypot(p.vx, p.vy), c = Math.cos(p.dir), s = Math.sin(p.dir), fwd = p.vx * c + p.vy * s, lat = -p.vx * s + p.vy * c;
@@ -1381,18 +1316,13 @@ export class Pickup {
     const M = p.meta || {};
     if (p.state === 'jump' && A['b-jump'] && M['b-jump']) {
       // the jump's clip, its take-off, top and landing laid on this jump's; the clip rises by itself
-      const m = M['b-jump'], tc = 0.1, u = (p.t - tc) / p.jT;
-      const act = loop('b-jump', 0, 0.08);
-      act.time = clamp(u < 0 ? m.takeoff - (tc - p.t) : u < 1 ? lerp(m.takeoff, m.land, u) : m.land + (p.t - tc - p.jT), 0, m.seconds - 0.02);
-      const k = clamp((act.time - m.takeoff) / (m.land - m.takeoff), 0, 1);
-      lift = -(m.rise || 0) * a.tall * 4 * k * (1 - k);
+      const act = loop('b-jump', 0, 0.08), c = jumpClipAt(M['b-jump'], p.t, p.jT, a.tall);
+      act.time = c.time; lift = c.lift;
     } else if (p.state === 'shoot' || p.state === 'jump' || p.state === 'steal' || p.state === 'hold' || p.state === 'fake' || (p.state === 'pass' && sp < 0.6)) locomotion(a, 0);
     else if ((p.state === 'layup' || p.state === 'dunk') && A['b-layup'] && M['b-layup']) {
       // the lay-up's clip: its last strides up to the take-off, then its jump over this one's time in the air
-      const m = M['b-layup'], Y = p.lay, act = loop('b-layup', 0, 0.12);
-      act.time = clamp(p.t < Y.tg ? m.takeoff - (Y.tg - p.t) : lerp(m.takeoff, m.land, (p.t - Y.tg) / Y.TJ), 0, m.seconds - 0.02);
-      const k = clamp((act.time - m.takeoff) / (m.land - m.takeoff), 0, 1);
-      lift = -(m.rise || 0) * a.tall * 4 * k * (1 - k);
+      const act = loop('b-layup', 0, 0.12), c = layClipAt(M['b-layup'], p.lay, p.t, a.tall);
+      act.time = c.time; lift = c.lift;
     } else if (p.state === 'layup' || p.state === 'dunk') {
       const up = p.t > p.lay.tg;
       if (up && A['b-jump'] && M['b-jump']) { const m = M['b-jump'], act = loop('b-jump', 0, 0.12); act.time = lerp(m.takeoff, m.apex, clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)); lift = -(m.rise || 0) * a.tall * (1 - (1 - clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)) ** 2); }
@@ -1438,92 +1368,25 @@ export class Pickup {
     p.keep.mark();
     if (has && ballW) { const q = this.court(ballW); b.x = q.x; b.y = q.y; b.z = Math.max(R, q.z); }
   }
-  // the dribble: the ball down beside the right foot and up into the hand, the hand on it while it is high
+  // the dribble, the lay-up and the dunk, the jump, the steal, a defender's hands: hoopspose.js
   poseDribble(p, dt, sp) {
-    p.form.last = null;
-    const form = p.form, X = this.axes(p), floor = this.F.o.y;
-    const period = 0.6 - 0.12 * Math.min(1, sp / 6), was = p.drib;
-    p.drib = (p.drib + dt / period) % 1;
-    if (was < 0.5 && p.drib >= 0.5 && dt > 0) this.sfx.bounce(0.55);
-    const top = (sp < 0.5 ? 0.5 : 0.56) * p.h, u = Math.abs(2 * p.drib - 1), zb = R + (top - R) * Math.pow(u, 0.75);
-    const cr = p.cross ? Math.sin(Math.PI * clamp(p.cross.t / p.cross.T, 0, 1)) : 0;
-    const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = this.at(X, fo, 0.27 - 0.42 * cr, 0);
-    ball.y = floor + zb;
-    form.arms.release();
-    form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 } : { lean: 0.1 });
-    p.a.holder.updateMatrixWorld(true);
-    const hz = Math.max(zb, top - 0.22), W = ball.clone();
-    W.y = floor + hz + R + 0.012;
-    W.addScaledVector(X.f, -0.075);
-    form.arms.applyArm(1, W, _v.copy(X.r).multiplyScalar(0.9).addScaledVector(X.f, -0.5).addScaledVector(UP, -0.3).normalize().clone(), 1);
-    const t = 0.35, hd = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, -Math.sin(t)), n = UP.clone().multiplyScalar(-Math.cos(t)).addScaledVector(X.f, -Math.sin(t));
-    layHand(form.hands, 1, hd, n, 1, 0.2);
-    return ball;
+    const r = poseDribble(p, this.axes(p), this.F.o.y, dt, sp);
+    if (r.bounced) this.sfx.bounce(0.55);
+    return r.ball;
   }
-  // the lay-up and the dunk: the ball up in the right hand as the jump begins
   poseLay(p) {
-    p.form.last = null;
-    const form = p.form, X = this.axes(p), b = this.ball, Y = p.lay, dunk = p.state === 'dunk';
-    const e = ease(clamp((p.t - Y.tg + 0.14) / 0.3, 0, 1));
-    form.arms.release();
-    form.stance.apply();
-    p.a.holder.updateMatrixWorld(true);
-    const up = -(p.lift || 0);
-    let W = this.at(X, lerp(0.24, dunk ? 0.3 : 0.26, e), lerp(0.14, 0.08, e), lerp(0.62 * p.h, p.reachW, e) + up);
-    if (dunk && e > 0.5) { const rim = this.rimOf(p.team), R3 = this.world(rim.x, rim.y, this.F.rimZ + 0.16); W.lerp(R3, (e - 0.5) * 2); }
-    if (p.gone && dunk) W = this.at(X, 0.3, 0.08, p.reachW - 0.12 + up);       // (the wrist down through the ring)
-    form.arms.applyArm(1, W, _v.copy(X.f).multiplyScalar(0.8).addScaledVector(X.r, 0.5).addScaledVector(UP, -0.2).normalize().clone(), 1);
-    form.arms.applyArm(0, this.at(X, 0.2, -0.24, (0.6 + 0.2 * e) * p.h + up), _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -1).normalize().clone(), 0.8);
-    // the palm: under the ball; the dunk's behind and over it
-    const t = dunk ? 0.5 : lerp(1.2, 1.35, e), sg = dunk ? -1 : 1;
-    const n = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, sg * Math.sin(t));
-    const hd = X.f.clone().multiplyScalar(Math.sin(t)).addScaledVector(UP, -sg * Math.cos(t));
-    layHand(form.hands, 1, hd, n, 1, 0.2);
-    form.hands.curl(0, 0.2);
-    if (b.holder !== p || b.state !== 'held') return null;
-    const wr = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3());
-    return wr.addScaledVector(n, R + 0.012).addScaledVector(hd, 0.075);
+    const rim = this.rimOf(p.team), Y = p.lay, b = this.ball;
+    return poseLay(p, this.axes(p), (back, z) => this.world(rim.x - Y.ux * back, rim.y - Y.uy * back, z), p.state === 'dunk', b.holder === p && b.state === 'held');
   }
-  // up for a block or a rebound: both arms up (the clip's arms, or these), at the ball if it is near
   poseJump(p) {
-    p.form.last = null;
-    const form = p.form, X = this.axes(p), b = this.ball;
-    const w = ease(p.t / 0.16) * (p.a.actions['b-jump'] ? 0.85 : 1);
-    form.arms.release();
-    form.stance.apply(!p.a.actions['b-jump'] && p.t < 0.1 ? { drop: 0.12 * Math.sin(Math.PI * p.t / 0.1) } : undefined);
-    p.a.holder.updateMatrixWorld(true);
-    const near = b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null;
-    for (const i of [0, 1]) {
-      const sd = i === 1 ? 1 : -1;
-      const W = near ? near.clone().addScaledVector(X.r, sd * 0.13) : this.at(X, 0.16, sd * 0.17, p.reachW - (p.lift || 0));
-      form.arms.applyArm(i, W, _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4).normalize().clone(), w);
-      layHand(form.hands, i, UP.clone().multiplyScalar(0.94).addScaledVector(X.f, 0.34).normalize(), X.f.clone().multiplyScalar(0.94).addScaledVector(UP, -0.34).normalize(), w, 0.1);
-    }
+    const b = this.ball;
+    poseJump(p, this.axes(p), b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null);
   }
-  // a hand out at the ball
   poseSteal(p) {
-    p.form.last = null;
-    const form = p.form, X = this.axes(p), b = this.ball, u = Math.sin(Math.PI * clamp(p.t / 0.42, 0, 1));
-    form.arms.release();
-    form.stance.apply({ drop: 0.09 * u, lean: 0.32 * u });
-    p.a.holder.updateMatrixWorld(true);
-    const h = b.state === 'held' && b.holder && b.holder.team !== p.team && d2(b.holder, p) < 1.7 ? this.world(b.x, b.y, Math.max(0.6, b.z)) : this.at(X, 0.62, 0.1, 0.55 * p.h);
-    form.arms.applyArm(1, h, _v.copy(X.r).multiplyScalar(0.6).addScaledVector(UP, -0.7).normalize().clone(), u);
-    layHand(form.hands, 1, X.f.clone(), UP.clone().negate(), u, 0.15);
+    const b = this.ball;
+    poseSteal(p, this.axes(p), b.state === 'held' && b.holder && b.holder.team !== p.team && d2(b.holder, p) < 1.7 ? this.world(b.x, b.y, Math.max(0.6, b.z)) : null);
   }
-  // a defender's stance where the rig has no clip of it: the knees bent, the hands out
-  poseGuard(p) {
-    p.form.last = null;
-    const form = p.form, X = this.axes(p);
-    form.arms.release();
-    form.stance.apply({ drop: 0.12, lean: 0.12 });
-    p.a.holder.updateMatrixWorld(true);
-    for (const i of [0, 1]) {
-      const sd = i === 1 ? 1 : -1;
-      form.arms.applyArm(i, this.at(X, 0.22, sd * 0.5, 0.6 * p.h), _v.copy(X.r).multiplyScalar(sd * 0.5).addScaledVector(UP, -0.8).normalize().clone(), 0.85);
-      form.hands.curl(i, 0.1);
-    }
-  }
+  poseGuard(p) { poseGuard(p, this.axes(p)); }
 
   // ---------------------------------------------------------------- what is seen
   draw(dt) {
