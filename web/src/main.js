@@ -26,6 +26,7 @@ import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { TouchControls } from './touch.js';
 import { AutoScale } from './autoscale.js';
 import { Memos, siteBoards } from './memos.js';
+import { onulBoards } from './onulboards.js';
 import { WalkLabels } from './labels.js';
 import { Bubbles } from './talk.js';
 import { FountainWater } from './water/fountain.js';
@@ -45,6 +46,8 @@ import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, w
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
 import { Cassette, TapeShop, loadTapes } from './tapes.js';
+import { BookTable } from './books.js';
+import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
 import { $, MOBILE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
@@ -52,6 +55,8 @@ import { $, MOBILE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUr
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
 const GAME_PARAM = new URLSearchParams(location.search).get('game');
+// a friend's bag of books (?indoor=bookshop&books=<id>.<id>…, src/books.js bagUrl): read before the address is tidied
+const BAG_PARAM = pickBooks(new URLSearchParams(location.search).get('books'));
 // 자료 출처 · 고마운 분들 · 새 소식 · 캠퍼스 사람들: the first page alone (its tabs), the title card's 「홈」 and the menu's link
 // go there; ./play.html?credits (the address the game's own card had) opens that tab
 if (new URLSearchParams(location.search).has('credits')) location.replace('./#credits');
@@ -1469,8 +1474,10 @@ async function main() {
       return new Recordshop(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, tapes, openShop: () => openTapeShop() });
     }
     if (m.kind === 'bookshop') {
-      const { Bookshop } = await import('./bookshop.js');
-      return new Bookshop(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
+      // (the names on the tables' books: the font's pieces for them first)
+      const [{ Bookshop }] = await Promise.all([import('./bookshop.js'),
+        ...['700', '500'].map((w) => document.fonts?.load(`${w} 64px "Noto Sans KR"`, BOOKS.map((b) => b.t + b.by + b.pub).join('')).catch(() => {}))]);
+      return new Bookshop(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, openShop: () => openBookTable() });
     }
     if (m.kind === 'auditorium') {
       const { Auditorium } = await import('./auditorium.js');
@@ -2338,7 +2345,8 @@ async function main() {
   memos.attach({
     zone: stationZone,
     scene, camera, player, canvas, walls: player.walls, patch: globalPatch,
-    boards: siteBoards(campus.town?.sites),          // (챔프2 오락실's board for notes: a note there is pinned on it)
+    // (챔프2 오락실's board for notes and 오늘의 책's two: a note there is pinned on it)
+    boards: [...siteBoards(campus.town?.sites), ...onulBoards(ONUL_DOOR)],
     season: () => season,                            // (kept with a new note: ./?memo=<id> goes back to it)
     placeAt: (x, y) => ui.placeName(x, y, onRoad(x, y)),
     toast: (t, ms) => ui.toast(t, ms),
@@ -2429,6 +2437,19 @@ async function main() {
     player.enabled = false; player.keys.clear(); touch.reset(); player.stick.set(0, 0); ui.setPrompt(null);
     tapeShop.open();
   };
+  // ---------------------------------------------------------------- 오늘의 책 평대 (src/books.js)
+  // 가게 안 평대 앞(bookshop.js action: 「평대의 책 보기」)에서 연세춘추에 나온 책을 살펴보고 산다. 주소에 실려 온 친구의
+  // 책가방(?indoor=bookshop&books=…)은 들어서면 바로 열린다
+  const bookTable = new BookTable({
+    season: () => season,
+    onBuy: (b) => ui.toast(`「${b.t}」을 샀어요 · 책가방에 넣었어요`, 2200),
+    onClose: () => { player.enabled = started && !paused && !indoorBusy; },
+  });
+  const openBookTable = (shared = null) => {
+    if (indoor?.kind !== 'bookshop' || indoorBusy) return;
+    player.enabled = false; player.keys.clear(); touch.reset(); player.stick.set(0, 0); ui.setPrompt(null);
+    bookTable.open(shared);
+  };
   $('#tapebtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); if (cassette.on) cassette.close(); else cassette.open(); });
   $('#memolistbtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); listMemos(); });
   $('#memobtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); writeMemo(); });
@@ -2445,7 +2466,7 @@ async function main() {
       else if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]);
       return;
     }
-    if (!started || memos.open || digicam.on || tapeShop.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!started || memos.open || digicam.on || tapeShop.on || bookTable.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (indoor?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
@@ -2551,7 +2572,7 @@ async function main() {
         if (indoor && tAcc - lastPlace > 0.25) {
           lastPlace = tAcc;
           const m = !memos.open && memos.nearest(player.x, player.y, player.pos.y);
-          ui.setPrompt(ui.memoryOpen || memos.open ? null : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
+          ui.setPrompt(ui.memoryOpen || memos.open || bookTable.on || tapeShop.on ? null : m ? `쪽지 · ${MOBILE ? '눌러서 ' : ''}읽기` : indoor.prompt(player, MOBILE));
           if (indoor.kind !== 'subway') ui.setPlace(indoor.placeAt(player.x, player.y, player.pos.y));
         }
       }
@@ -2741,7 +2762,7 @@ async function main() {
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
-    get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop,
+    get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; },
@@ -2811,7 +2832,9 @@ async function main() {
       else if (indoor) {
         sound.start(); startWalk();
         const lf = /^library(\d)?$/.exec(indoor);
-        goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : indoor === 'recordshop' ? REC_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        const went = goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : indoor === 'recordshop' ? REC_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        // (a friend's bag of books in the address: the table's card at once, theirs first)
+        if (indoor === 'bookshop' && BAG_PARAM.length) went.then(() => openBookTable(BAG_PARAM));
       }
       else $(`#${game}-start`).click();
     });

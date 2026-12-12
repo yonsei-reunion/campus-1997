@@ -15,6 +15,9 @@
 //   west pane
 // - the building register (창천동 78-19, 고증 4.10.12): the shop has 49.5 ㎡ of the ground floor, more than its bay alone
 //   (4.6 m x 6.7 m): here it goes on behind the house's own stair hall (east of the bay) to the house's east wall
+// The tables' books (books97.js, 고증 4.10.12.2): the books named in the 연세춘추 of 1997 (its reviews, 「새로 나온 책」,
+// the books it recommended to freshmen, the two named among those seized here on 1997-10-29), each on a pile's top with
+// its name on a plain cover; within reach of a table 「평대의 책 보기」 (src/books.js) to look at one and buy it.
 // Guessed (고증 4.10.12 「남은 한계」): how many tables and where (the three shots do not join into a plan), the stair
 // hall's size and so the back room's, the floor, the chairs, the counter's shape. The stairs down to the basement
 // (「지하틈새」) are left out: no source says whether they were in the shop or behind a door of their own (#279).
@@ -24,7 +27,8 @@
 import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
-import { Builder, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Builder, FONT, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { BOOKS, booksFor, inkOf, namesOf } from './books97.js';
 
 const STEP = 0.12;                   // the floor over the alley (the stone step along the front)
 const V_G = 0.08;                    // the glass, set back in the opening
@@ -45,6 +49,11 @@ const TABLES = [[5.15, 6.35, 1.75, 3.05], [5.15, 6.35, 3.95, 5.25]];        // u
 const COUNTER = [4.5, 5.75, 0.3, 0.9], COUNTER_H = 1.0;
 const LAMPS = [[4.6, 1.6], [6.9, 1.6], [4.6, 3.9], [6.9, 3.9], [5.75, 5.6], [1.85, 5.25]];   // the lamps' middles (u, v)
 const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
+// the tables' books with their names (books97.js: the books named in the 연세춘추 of 1997): one cell of a 6 x 6 picture
+// to a book; which pile of the tables is which book (a fixed shuffle: the kinds mixed over the two tables)
+const T_COLS = 6, T_ROWS = 6;
+const PILE_BOOK = (() => { const r = rnd(1997), a = BOOKS.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+const TABLE_REACH = 0.9;             // 「평대의 책 보기」 within this of a table
 
 export class Bookshop {
   // door: main.js ONUL_DOOR ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast }
@@ -187,6 +196,11 @@ export class Bookshop {
         x.strokeStyle = 'rgba(0,0,0,0.25)'; x.strokeRect(x0 + 0.5, y0 + 0.5, c - 1, c - 1);
       }
     })) });
+    // the tops of the piles that are books of books97.js: the name, who wrote it, the publisher on a plain cover of
+    // the book's colour (no cover art); a book not yet out in the game's season: a cover without words (setSeason)
+    this.titleCv = canvas(T_COLS * (mob ? 96 : 192), T_ROWS * (mob ? 128 : 256), () => {});
+    M.titles = std({ roughness: 0.6, map: tex(this.titleCv) });
+    this.drawTitles();
     // a pile's sides: cream page edges, a thin cover between each two books (2.5 cm a book)
     M.pages = std({ roughness: 0.85, map: tex(canvas(16, 64, (x, w, h) => {
       x.fillStyle = '#ece6d4'; x.fillRect(0, 0, w, h);
@@ -205,6 +219,39 @@ export class Bookshop {
     })) });
     this.M = M;
     return M;
+  }
+
+  drawTitles() {
+    const cv = this.titleCv, x = cv.getContext('2d'), cw = cv.width / T_COLS, ch = cv.height / T_ROWS, out = new Set(booksFor(this.o.season).map((b) => b.id));
+    const lines = (text, maxW) => {
+      const o = []; let l = '';
+      for (const c of [...text]) { if (x.measureText(l + c).width > maxW && l) { o.push(l.trimEnd()); l = c === ' ' ? '' : c; } else l += c; }
+      if (l) o.push(l);
+      return o;
+    };
+    BOOKS.forEach((b, i) => {
+      const x0 = (i % T_COLS) * cw, y0 = Math.floor(i / T_COLS) * ch, [bg, fg] = inkOf(b.id), pad = cw * 0.1;
+      x.fillStyle = bg; x.fillRect(x0, y0, cw, ch);
+      x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(x0, y0, cw * 0.035, ch);                // (the spine's side)
+      x.fillStyle = fg;
+      if (!out.has(b.id)) { x.fillRect(x0 + pad, y0 + ch * 0.16, cw * 0.6, ch * 0.07); x.fillRect(x0 + pad, y0 + ch * 0.28, cw * 0.4, ch * 0.03); x.fillRect(x0 + pad, y0 + ch * 0.86, cw * 0.25, ch * 0.02); return; }
+      x.textAlign = 'left'; x.textBaseline = 'top';
+      let size = ch * 0.105, L = [];
+      for (; size > ch * 0.06; size *= 0.92) { x.font = `700 ${Math.round(size)}px ${FONT}`; L = lines(b.t, cw - pad * 2); if (L.length <= 4) break; }
+      L.slice(0, 5).forEach((l, k) => x.fillText(l, x0 + pad, y0 + ch * 0.1 + k * size * 1.2));
+      const y1 = y0 + ch * 0.1 + Math.min(5, L.length) * size * 1.2 + ch * 0.04;
+      x.font = `500 ${Math.round(ch * 0.055)}px ${FONT}`;
+      lines(namesOf(b), cw - pad * 2).slice(0, 2).forEach((l, k) => { if (y1 + (k + 1) * ch * 0.07 < y0 + ch * 0.84) x.fillText(l, x0 + pad, y1 + k * ch * 0.07); });
+      x.fillRect(x0 + pad, y0 + ch * 0.87, cw - pad * 2, Math.max(1, ch * 0.006));
+      if (b.pub) { x.font = `500 ${Math.round(ch * 0.048)}px ${FONT}`; x.fillText(b.pub, x0 + pad, y0 + ch * 0.895); }
+    });
+    if (this.M?.titles) this.M.titles.map.needsUpdate = true;
+  }
+  // the game's season changed: the books out by that day (books97.js booksFor)
+  setSeason(v) {
+    if (v === this.o.season) return;
+    this.o.season = v;
+    this.drawTitles();
   }
 
   // ---------------------------------------------------------------- the whole
@@ -397,7 +444,14 @@ export class Bookshop {
         if (r() < 0.08) continue;
         const wu = 0.16 + r() * 0.04, wv = 0.22 + r() * 0.04, n = 2 + Math.floor(r() * 5), h1 = TABLE_H + n * 0.025;
         const c = Math.floor(r() * 16), cx = (c % 4) / 4, cy = 1 - Math.floor(c / 4) / 4;
-        this.face('covers', [[cu - wu / 2, cv - wv / 2, h1], [cu + wu / 2, cv - wv / 2, h1], [cu + wu / 2, cv + wv / 2, h1], [cu - wu / 2, cv + wv / 2, h1]], [0, 0, 1], [cx, cy - 0.25, cx + 0.25, cy - 0.25, cx + 0.25, cy, cx, cy]);
+        const top = [[cu - wu / 2, cv - wv / 2, h1], [cu + wu / 2, cv - wv / 2, h1], [cu + wu / 2, cv + wv / 2, h1], [cu - wu / 2, cv + wv / 2, h1]];
+        // a book of books97.js while there are any left (its name read from the door's side), else a cover without words
+        const bk = PILE_BOOK[this.piles = (this.piles ?? -1) + 1];
+        if (bk === undefined) this.face('covers', top, [0, 0, 1], [cx, cy - 0.25, cx + 0.25, cy - 0.25, cx + 0.25, cy, cx, cy]);
+        else {
+          const tx = (bk % T_COLS) / T_COLS, ty = 1 - Math.floor(bk / T_COLS) / T_ROWS, dx = 1 / T_COLS, dy = 1 / T_ROWS;
+          this.face('titles', top, [0, 0, 1], [tx, ty - dy, tx + dx, ty - dy, tx + dx, ty, tx, ty]);
+        }
         const pv = n * 0.25;            // (the pages' picture: four books to its height)
         const side = (a, e, want) => this.face('pages', [[a[0], a[1], TABLE_H], [e[0], e[1], TABLE_H], [e[0], e[1], h1], [a[0], a[1], h1]], want, [0, 0, 1, 0, 1, pv, 0, pv]);
         side([cu - wu / 2, cv - wv / 2], [cu + wu / 2, cv - wv / 2], [0, -1, 0]);
@@ -562,8 +616,19 @@ export class Bookshop {
     }
   }
   placeAt() { return '오늘의 책'; }
-  prompt() { return null; }
-  action() { return false; }
+  // within reach of a table: 「평대의 책 보기」 (main.js openBookTable: the books of books97.js, src/books.js)
+  tableNear(player) {
+    const [u, v] = this.uv(player.pos.x, -player.pos.z);
+    return TABLES.some(([u0, u1, v0, v1]) => Math.max(0, u0 - u, u - u1) ** 2 + Math.max(0, v0 - v, v - v1) ** 2 < TABLE_REACH ** 2);
+  }
+  prompt(player, mobile) {
+    return this.tableNear(player) ? `${mobile ? '눌러서 ' : ''}평대의 책 보기 · 연세춘추에 나온 책 ${booksFor(this.o.season).length}권` : null;
+  }
+  action(player) {
+    if (!this.tableNear(player)) return false;
+    this.o.openShop?.();
+    return true;
+  }
   // the camera behind the walker (player.js camClip): in front of the walls, cases and ceiling between it and the
   // head; pulled in at once, let out again slowly
   camClip(head, cam) {

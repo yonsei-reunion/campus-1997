@@ -1,0 +1,97 @@
+// 오늘의 책 평대 (2026-12-13): 평대 앞에서 「평대의 책 보기」(bookshop.js action)로 여는 창. 책은 1997년 연세춘추에
+// 이름이 나온 것만(books97.js, 고증 4.10.12.2). 한 권을 누르면 지은이 · 출판사 · 그해 값 · 한 줄 소개 · 실린 호가 나오고
+// 「이 책 사기」로 책가방에 담는다(이 브라우저에 남음, 값은 내지 않음). 담은 책은 주소로 보낸다
+// (play.html?indoor=bookshop&books=<id>.<id>…: 그 주소로 들어온 사람의 창 맨 위에 「친구가 고른 책」).
+// 본문 · 표지 그림은 싣지 않는다: 표지 자리는 제목을 얹은 빈 표지(색은 id 에서).
+import { safeGet, safeSet, copyButton } from './util.js';
+import { BOOKS, SHOP_NEWS, booksFor, inkOf, issueOf, namesOf, won } from './books97.js';
+import './books.css';
+
+const KEY = 'y97-books';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function ownedBooks() {
+  try { const a = JSON.parse(safeGet(KEY) || '[]'); return Array.isArray(a) ? a.filter((id) => BOOKS.some((b) => b.id === id)) : []; } catch { return []; }
+}
+function buyBook(id) { const a = ownedBooks(); if (!a.includes(id)) { a.push(id); safeSet(KEY, JSON.stringify(a)); } }
+function dropBook(id) { safeSet(KEY, JSON.stringify(ownedBooks().filter((q) => q !== id))); }
+export const bagUrl = (ids) => `${location.origin}${location.pathname}?indoor=bookshop&books=${ids.join('.')}`;
+
+const cover = (b) => {
+  const [bg, fg] = inkOf(b.id);
+  return `<span class="bs-cover" style="--bg:${bg};--fg:${fg}"><b>${esc(b.t)}</b>${b.alt ? `<i>${esc(b.alt)}</i>` : ''}<small>${esc(namesOf(b))}</small><em>${esc(b.pub)}</em></span>`;
+};
+
+// opts: { season(): 게임의 계절, onBuy(book), onClose() }
+export class BookTable {
+  constructor(opts) {
+    this.o = opts;
+    const t = document.createElement('div');
+    t.id = 'booktable'; t.className = 'bs-overlay'; t.hidden = true;
+    t.setAttribute('role', 'dialog'); t.setAttribute('aria-label', '오늘의 책 평대');
+    document.body.appendChild(t);
+    this.root = t;
+    t.addEventListener('pointerdown', (e) => e.stopPropagation());
+    t.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') this.close(); });
+  }
+  get on() { return !this.root.hidden; }
+  // shared: 주소에 실려 온 친구의 책(books97.js pickBooks)
+  open(shared = null) {
+    if (shared) this.shared = shared;
+    this.list();
+    this.root.hidden = false;
+    this.root.querySelector('.bs-book, .bs-x')?.focus();
+  }
+  close() {
+    if (this.root.hidden) return;
+    this.root.hidden = true;
+    this.root.replaceChildren();
+    this.o.onClose?.();
+  }
+  list() {
+    const season = this.o.season?.(), own = ownedBooks(), books = booksFor(season), mine = BOOKS.filter((b) => own.includes(b.id));
+    const row = (list) => list.map((b) => `<button type="button" class="bs-book${own.includes(b.id) ? ' own' : ''}" data-id="${b.id}">${cover(b)}${own.includes(b.id) ? '<s>산 책</s>' : ''}</button>`).join('');
+    this.root.innerHTML = `<div class="bs-panel">
+      <header><div><b>오늘의 책 · 평대</b><small>1997년 연세춘추의 서평 · 「새로 나온 책」 · 추천 도서에 나온 책 ${books.length}권. 책을 눌러 살펴보고 사요</small></div><button class="bs-x" type="button">닫기</button></header>
+      <div class="bs-scroll">
+        ${SHOP_NEWS[season] ? `<p class="bs-news">${esc(SHOP_NEWS[season])}</p>` : ''}
+        ${this.shared?.length ? `<h4>친구가 고른 책 <small>${this.shared.length}권</small></h4><div class="bs-rack">${row(this.shared)}</div>` : ''}
+        <h4>평대의 책 <small>${books.length}권</small></h4>
+        <div class="bs-rack">${row(books)}</div>
+        <h4>내 책가방 <small>${mine.length}권</small></h4>
+        ${mine.length ? `<div class="bs-rack">${row(mine)}</div><p class="bs-bag"><button type="button" class="bs-copy">책가방 주소 복사</button> 이 주소를 받은 친구는 서점에 들어와 내가 고른 책을 봐요</p>`
+    : '<p class="bs-none">아직 산 책이 없어요. 책을 누르고 「이 책 사기」를 눌러 보세요.</p>'}
+      </div>
+      <footer>표지 그림과 본문은 싣지 않았어요. 값은 기사에 적힌 1997년 값이에요.</footer>
+    </div>`;
+    this.root.querySelector('.bs-x').onclick = () => this.close();
+    for (const b of this.root.querySelectorAll('.bs-book')) b.onclick = () => this.detail(BOOKS.find((q) => q.id === b.dataset.id));
+    const copy = this.root.querySelector('.bs-copy');
+    if (copy) copyButton(copy, () => bagUrl(ownedBooks()));
+  }
+  detail(b) {
+    const own = ownedBooks().includes(b.id);
+    this.root.innerHTML = `<div class="bs-panel bs-one">
+      <header><div><b>${esc(b.t)}${b.alt ? ` <span>${esc(b.alt)}</span>` : ''}</b><small>${esc([b.by, b.pub, won(b.won)].filter(Boolean).join(' · '))}</small></div><button class="bs-x" type="button">닫기</button></header>
+      <div class="bs-body">
+        ${cover(b)}
+        <div class="bs-text">
+          <p>${esc(b.say)}</p>
+          <dl>
+            <div><dt>실린 곳</dt><dd>${esc(issueOf(b))} · ${esc(b.at[2])}</dd></div>
+            ${b.won ? `<div><dt>1997년 값</dt><dd>${won(b.won)}</dd></div>` : ''}
+          </dl>
+        </div>
+      </div>
+      <div class="bs-acts">
+        <button type="button" class="bs-back">← 평대로</button>
+        ${own ? '<button type="button" class="bs-drop">책가방에서 빼기</button>' : '<button type="button" class="bs-buy">이 책 사기</button>'}
+      </div>
+    </div>`;
+    this.root.querySelector('.bs-x').onclick = () => this.close();
+    this.root.querySelector('.bs-back').onclick = () => { this.list(); this.root.querySelector(`.bs-book[data-id="${b.id}"]`)?.focus(); };
+    const buy = this.root.querySelector('.bs-buy'), drop = this.root.querySelector('.bs-drop');
+    if (buy) buy.onclick = () => { buyBook(b.id); this.o.onBuy?.(b); this.detail(b); this.root.querySelector('.bs-back')?.focus(); };
+    if (drop) drop.onclick = () => { dropBook(b.id); this.detail(b); };
+    (buy ?? this.root.querySelector('.bs-back'))?.focus();
+  }
+}

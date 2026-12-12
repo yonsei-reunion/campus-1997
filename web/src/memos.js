@@ -430,6 +430,7 @@ export class Memos {
   // nearest where the walker looks (one paper's width from the others; all taken: the nearest, over another), or null
   _boardSpot(x, y, h, fx, fy) {
     for (const b of this.boards || []) {
+      if (b.zone !== undefined && b.zone !== (this.inside || 0)) continue;     // (a board of another scene: 오늘의 책 안 · 밖)
       const { f, t } = frameOf(b), d = (x - b.x) * f[0] + (y - b.y) * f[1], c = -(fx * f[0] + fy * f[1]);
       if (d < 0.2 || d > REACH + 0.5 || c < 0.5) continue;              // (in front of it, looking at it within 60°)
       const s = d / c, a = (x + fx * s - b.x) * t[0] + (y + fy * s - b.y) * t[1];

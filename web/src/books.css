@@ -1,0 +1,50 @@
+/* 오늘의 책 평대 (books.js): 평대의 책 목록과 한 권(#booktable) */
+.bs-overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(12, 14, 20, .55);
+  padding: 12px; box-sizing: border-box; }
+.bs-overlay[hidden] { display: none; }
+.bs-panel { width: min(940px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #f6f1e6; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .4); color: #1c1c22; }
+.bs-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #2b2730; color: #fff; }
+.bs-panel header b { display: block; font-size: 18px; word-break: keep-all; }
+.bs-panel header b span { font-weight: 400; font-size: 14px; opacity: .8; }
+.bs-panel header small { display: block; font-size: 12.5px; opacity: .8; margin-top: 2px; word-break: keep-all; }
+.bs-panel header button { border: 0; border-radius: 8px; padding: 8px 12px; background: var(--yellow, #ffe76a); font: inherit; font-weight: 700; cursor: pointer; flex: none; }
+.bs-scroll { overflow-y: auto; padding: 4px 16px 8px; }
+.bs-scroll h4 { margin: 14px 0 8px; font-size: 15px; }
+.bs-scroll h4 small { font-weight: 400; color: #6a6458; margin-left: 4px; }
+.bs-news { margin: 12px 0 0; padding: 9px 12px; background: #fff7c9; border-radius: 8px; font-size: 13.5px; line-height: 1.5; word-break: keep-all; }
+.bs-rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 10px; }
+.bs-book { position: relative; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; justify-self: center; transition: transform .12s; }
+.bs-book:hover, .bs-book:focus-visible { transform: translateY(-3px); }
+.bs-book s { position: absolute; top: -6px; right: -6px; text-decoration: none; background: #c4302b; color: #fff; font-size: 11px; font-weight: 700;
+  padding: 2px 6px; border-radius: 9px; }
+/* 빈 표지: 제목 · 지은이 · 출판사 */
+.bs-cover { --bg: #f1ead8; --fg: #2a2f45; position: relative; display: flex; flex-direction: column; gap: 4px; width: 108px; height: 150px; padding: 12px 9px 9px;
+  box-sizing: border-box; background: var(--bg); color: var(--fg); border-radius: 2px 4px 4px 2px; text-align: left; overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .28), inset 4px 0 0 rgba(0, 0, 0, .12), inset 0 0 0 1px rgba(0, 0, 0, .18); flex: none; }
+.bs-cover b { font-size: 14px; line-height: 1.22; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.bs-cover i { font-style: normal; font-size: 10.5px; opacity: .75; }
+.bs-cover small { font-size: 10.5px; line-height: 1.25; opacity: .85; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bs-cover em { position: absolute; left: 9px; right: 9px; bottom: 8px; font-style: normal; font-size: 9.5px; opacity: .7; border-top: 1px solid currentColor; padding-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-cover em:empty { display: none; }
+.bs-bag { margin: 10px 0 0; font-size: 12.5px; color: #6a6458; }
+.bs-bag button { border: 0; border-radius: 8px; padding: 7px 11px; margin-right: 6px; background: #e5ded0; font: inherit; font-weight: 700; cursor: pointer; color: #1c1c22; }
+.bs-bag button.done { background: var(--yellow, #ffe76a); }
+.bs-none { margin: 0; font-size: 13px; color: #6a6458; }
+.bs-panel footer { padding: 8px 16px 12px; font-size: 12px; color: #6a6458; }
+.bs-one { width: min(600px, 100%); }
+.bs-body { display: flex; gap: 16px; padding: 16px 16px 4px; overflow-y: auto; }
+.bs-text p { margin: 0 0 12px; font-size: 15px; line-height: 1.6; word-break: keep-all; }
+.bs-text dl { margin: 0; font-size: 13px; }
+.bs-text dl div { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #e0d8c6; }
+.bs-text dt { flex: none; width: 74px; color: #6a6458; }
+.bs-text dd { margin: 0; word-break: keep-all; }
+.bs-acts { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 16px; }
+.bs-acts button { border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-weight: 700; cursor: pointer; background: #e5ded0; }
+.bs-acts .bs-buy { background: var(--yellow, #ffe76a); font-size: 16px; }
+@media (max-width: 480px) {
+  .bs-body { flex-direction: column; align-items: flex-start; }
+  .bs-rack { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .bs-cover { width: 98px; height: 138px; }
+}
