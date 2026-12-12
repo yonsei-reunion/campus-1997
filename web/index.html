@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>1997년의 연세대 신촌 캠퍼스</title>
   <script>
-    // 첫 페이지는 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 게임 소개 · 캐릭터(#notes · #news · #games · #indoor ·
-    // #cards · #about · #people), 게임은 play.html. 게임이 index.html 이던 때의 주소(?game=shoot, ?memo=<id>, ?view=first …)는 게임으로 넘기고, ?memos(쪽지
+    // 첫 페이지는 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 테이프 · 게임 소개(#notes · #news · #games · #indoor ·
+    // #cards · #tapes · #about), 게임은 play.html. 게임이 index.html 이던 때의 주소(?game=shoot, ?memo=<id>, ?view=first …)는 게임으로 넘기고, ?memos(쪽지
     // 목록)와 ?credits(자료 출처)는 여기의 탭으로. 광고 · 분석이 붙이는 것(utm_*, fbclid …)만 있으면 그대로 둔다.
     (() => {
       const q = new URLSearchParams(location.search);
@@ -57,8 +57,8 @@
         <a role="tab" href="#games" id="tab-games" aria-controls="games">미니 게임</a>
         <a role="tab" href="#indoor" id="tab-indoor" aria-controls="indoor">실내</a>
         <a role="tab" href="#cards" id="tab-cards" aria-controls="cards">추억<span class="w"> 카드</span></a>
+        <a role="tab" href="#tapes" id="tab-tapes" aria-controls="tapes">테이프</a>
         <a role="tab" href="#about" id="tab-about" aria-controls="about"><span class="w">게임 </span>소개</a>
-        <a role="tab" href="#people" id="tab-people" aria-controls="people">캐릭터</a>
       </div>
       <a class="start mini" href="play.html"><span class="w">게임 </span>시작</a>
     </div>
@@ -113,6 +113,32 @@
         <p>캠퍼스 곳곳에 놓인 옛 사진과 이야기예요. 게임에서는 그 자리에 가면 열리고, 여기서는 누르면 바로 볼 수 있어요.</p>
       </div>
       <div id="card-grid" class="card-grid"><p class="status">추억 카드를 불러오는 중…</p></div>
+    </section>
+
+    <!-- 테이프: 태림레코드의 가요 테이프(data/tapes.json)를 앨범별로 바로 듣기(src/tapetab.js, 이 탭을 처음 열 때 읽음). 한 앨범: #tapes/<id> -->
+    <section id="tapes" class="panel" role="tabpanel" aria-labelledby="tab-tapes" hidden>
+      <div class="panel-head bk-head">
+        <h2>테이프 <small id="tape-count"></small></h2>
+        <p>1997년 7월까지 나온 가요 앨범이에요. 게임에서는 신촌 거리의 태림레코드에서 사서 카세트로 듣고, 여기서는 앨범을 누르면 바로 들을 수 있어요.</p>
+      </div>
+      <div id="tape-now" class="tape-now" hidden>
+        <div class="tn-yt"><div id="tape-yt"></div><small>YouTube</small></div>
+        <div class="tn-body">
+          <div class="tn-head"></div>
+          <p class="tn-track"></p>
+          <div class="tn-bar"><div class="tn-fill"></div></div>
+          <div class="tn-ctl">
+            <button type="button" class="tn-prev" aria-label="앞 곡">⏮</button>
+            <button type="button" class="tn-play" aria-label="재생">▶</button>
+            <button type="button" class="tn-next" aria-label="다음 곡">⏭</button>
+            <span class="tn-time"></span>
+            <span class="tn-msg" role="status"></span>
+          </div>
+          <div class="tn-list"></div>
+        </div>
+      </div>
+      <div id="tape-grid" class="tape-grid"><p class="status">테이프를 불러오는 중…</p></div>
+      <p class="aside">소리는 YouTube 의 공식 영상에서 나와요. 음반사가 다른 사이트에서 틀지 못하게 막아 둔 곡은 건너뛰고, 「YouTube ↗」를 누르면 YouTube 에서 들을 수 있어요.</p>
     </section>
 
     <!-- 게임 소개 · 소개 영상(YouTube @yonsei-1997) · 조작법 · 자료 출처(#credits) -->
@@ -177,15 +203,6 @@
         <figure><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/U5p_WXZLqtA" title="90초 소개 - 연세대 신촌 캠퍼스 1997" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><figcaption><b>90초 소개</b>주요 장면을 90초로 줄인 영상</figcaption></figure>
         <figure><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/TdBdy9VaX8Q" title="7분 소개 - 연세대 신촌 캠퍼스 1997" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><figcaption><b>7분 소개</b>신촌 로터리에서 백양로까지 날아 본 뒤 네 계절 · 미니 게임을 보여 주는 영상</figcaption></figure>
       </div>
-    </section>
-
-    <!-- 캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople, 이 탭을 처음 열 때 읽음). 한 사람: #people/<id> -->
-    <section id="people" class="panel" role="tabpanel" aria-labelledby="tab-people" hidden>
-      <div class="panel-head bk-head">
-        <h2>캐릭터 <small>17</small></h2>
-        <p>1997년 옷차림의 학생 · 교수님 · 교직원. 주인공 열세 명은 누르면 그 친구로 걸으러 갈 수 있어요.</p>
-      </div>
-      <div id="people-view"><p class="status">캐릭터를 불러오는 중…</p></div>
     </section>
   </main>
 

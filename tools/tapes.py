@@ -57,11 +57,15 @@ ALT = {
     'OFwMzwBSMm0': 'NASQB-oJ6dI',     # 김광석 「너무 아픈 사랑은 사랑이 아니었음을」: 김광석 채널의 2022년 리마스터
 }
 # 같은 녹음의 공식 영상이 모두 막혀 있으면 → 그 곡의 다른 공식 녹음(음반사 · 가수 · 방송사 채널): 영상 id, 길이(초),
-# 속지에 적는 말. 1997년 7월 전의 녹음(방송 무대 · 라이브 앨범)을 먼저, 없으면 뒤의 녹음. 2026-12-13 tapes_embed.mjs 로
-# 막힌 곡마다 후보를 시험함(막힌 후보: 「기억의 습작」 음반 음원 다섯, 「이중 인격자」 · 「The Dreamer」 신해철 - Topic,
-# 「캔디」 KBS 가요톱10 1997)
+# 속지에 적는 말[, 영상에서 그 곡이 시작하는 초]. 1997년 7월 전의 녹음(방송 무대 · 라이브 앨범)을 먼저, 없으면 뒤의 녹음.
+# 2026-12-13 tapes_embed.mjs 로 막힌 곡마다 후보를 시험함(막힌 후보: 「기억의 습작」 음반 음원 다섯 · 김동률 채널 · KBS 1998
+# 둘, 「이중 인격자」 · 「The Dreamer」 신해철 - Topic, 「캔디」 KBS 가요톱10 1997)
+# 시작 초가 있으면 그 영상은 여러 곡이 든 것이고, 길이는 그 초부터 영상 끝까지. 게임은 그 초부터 튼다(src/tapes.js)
 ALT_LIVE = {
-    'kRfqsYQSSvY': ('y5DtJ929kY4', 309, '1994 MBC 대학가요제 무대'),             # 전람회 「기억의 습작」: MBC 엠픽쓰리
+    # 전람회 「기억의 습작」: VIDEOTANK 비디오탱크(공식 표시 없는 채널, 사용자가 골랐음 2026-12-13)의 졸업 콘서트 영상
+    # (13:16, 「다짐」 · 이야기 뒤 6:53 부터). 1994 대학가요제 무대(엠픽쓰리 y5DtJ929kY4, 309초)를 바꿈. 시작 초는 미리보기
+    # 그림(5초 · 7.95초 간격)에서 서동욱의 말이 끝나고 무대가 어두워지는 6:50 ~ 6:53 사이, 7:00 에 곡 이름 자막
+    'kRfqsYQSSvY': ('8Rndion_-3c', 382, '1997년 3월 졸업 콘서트 무대', 413),
     '0LLmMMQC4R4': ('a2aQjRlOs_s', 299, '1995 라이브 앨범'),                    # 넥스트 「이중 인격자」: The Being Live Concert
     'XXVjj9NfCow': ('pIcZrcj-5GQ', 321, '2006 넥스트 5.5집'),                   # 넥스트 「The Dreamer」: 1997 전 녹음은 막힘
     'dKRRMHigt8Q': ('OxKs-0EuI8k', 188, '1999 「Invincible Legend」'),          # 이승환 「부기우기」: 지니뮤직
@@ -175,16 +179,16 @@ def build():
         for i, t in enumerate(raw[key]):
             if i in DROP.get(key, []):
                 continue
-            v, y, s, note = t['v'], 0, t['s'], None
+            v, y, s, note, o = t['v'], 0, t['s'], None, []
             if ok.get(v) is False:
                 if v in ALT and ok.get(ALT[v]) is not False:
                     v = ALT[v]
                 elif v in ALT_LIVE and ok.get(ALT_LIVE[v][0]) is not False:
-                    v, s, note = ALT_LIVE[v]
+                    v, s, note, *o = ALT_LIVE[v]
                 else:
                     y = 1
                     print(f'  YouTube 에서만: {artist} 「{t["t"]}」 ({v})')
-            tr.append({'t': clean(t['t']), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {})})
+            tr.append({'t': clean(t['t']), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {}), **({'o': o[0]} if o else {})})
         a, b = sides(tr)
         tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym,
                       **({'c': covers[key]} if covers.get(key) else {}), 'a': a, 'b': b})

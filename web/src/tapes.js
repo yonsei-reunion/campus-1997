@@ -5,7 +5,8 @@
 // - 소리: YouTube 의 공식 플레이어(IFrame API)가 낸다. 음반사 · 가수가 올린 음원만(tools/tapes.py). YouTube 의
 //   규칙대로 플레이어는 가리지 않고 200 × 200 px 로 보이게 둔다: 플레이어 창의 「속지」 자리. 창을 닫으면 멈춘다
 // - 퍼 가기를 막은 곡(y: 1)은 건너뛰고, 속지에 「YouTube에서 듣기」 링크를 단다. 같은 곡의 다른 공식 녹음으로 트는
-//   곡(n: 「1994 MBC 대학가요제 무대」 같은 말)은 속지에 그 말을 적는다
+//   곡(n: 「1997년 3월 졸업 콘서트 무대」 같은 말)은 속지에 그 말을 적는다. 여러 곡이 든 영상이면 그 곡이 시작하는
+//   초(o)부터 틀고, 곡의 진행 · 「이전」도 그 초를 처음으로 본다(this.sec 는 영상의 초)
 // - 앨범 표지(c): YouTube Music 의 표지 그림 주소(tools/tapes.py). 저장소에 두지 않고 그 주소에서 받는다. 못 받으면
 //   속지의 색과 글자만
 // - 테이프처럼: 멈춘 데서 다시(테이프 · 면 · 곡 · 초를 이 브라우저에 남김), A면이 끝나면 B면으로(오토 리버스),
@@ -35,12 +36,12 @@ function buyTape(id) {
 const INKS = [['#1f3b63', '#f4efe2'], ['#8c2f2b', '#f8eedc'], ['#2f5a46', '#f1ecd8'], ['#efe3c4', '#2a2a2e'], ['#3a3340', '#e9d9a8'],
   ['#c9a347', '#25222a'], ['#5d7896', '#fbf7ec'], ['#20232a', '#e4c48a'], ['#d8d2c4', '#7a2a2a'], ['#6a3f5f', '#f3e8f0'],
   ['#b85a32', '#fff4e4'], ['#264d5c', '#d9efe9']];
-function ink(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return INKS[h % INKS.length]; }
-const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function ink(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return INKS[h % INKS.length]; }
+export const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const sideTime = (tracks) => tracks.reduce((a, t) => a + t.s, 0);
-const ytUrl = (v) => `https://www.youtube.com/watch?v=${v}`;
+export const ytUrl = (v) => `https://www.youtube.com/watch?v=${v}`;
 // 표지 그림의 주소(size px 정사각형). recordshop.js 의 「가요 신보」 칸도 씀
 export const coverUrl = (t, size) => (t.c ? `${t.c}=w${size}-h${size}-l90-rj` : null);
 
@@ -112,7 +113,7 @@ export class TapeShop {
 
 // ---------------------------------------------------------------- YouTube IFrame API
 let ytReady = null;
-function ytApi() {
+export function ytApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!ytReady) {
     ytReady = new Promise((res, rej) => {
@@ -205,7 +206,7 @@ export class Cassette {
     this.show();
     await this.ensure();
     const tr = this.track();
-    if (tr && cue) this.yt.cueVideoById({ videoId: tr.v, startSeconds: this.sec || 0 });
+    if (tr && cue) this.yt.cueVideoById({ videoId: tr.v, startSeconds: this.at() });
   }
   async ensure() {
     if (this.yt) return;
@@ -224,6 +225,14 @@ export class Cassette {
   }
   tracks() { return this.tape ? this.tape[this.side] : []; }
   track() { return this.tracks()[this.i]; }
+  // 곡을 틀 영상의 초: 멈춘 자리, 곡의 시작(o) 앞이면 시작
+  at() { return Math.max(this.sec || 0, this.track()?.o || 0); }
+  // 곡의 처음부터 불러 틀거나(want) 불러만 둠
+  start(play = this.want) {
+    const tr = this.track(), q = { videoId: tr.v, startSeconds: tr.o || 0 };
+    if (play) this.yt.loadVideoById(q);
+    else this.yt?.cueVideoById(q);
+  }
   // 퍼 가기를 막은 곡을 넘긴다(dir 쪽으로). 그 면에 더 없으면 null
   skipPlayable(dir) {
     const tr = this.tracks();
@@ -238,7 +247,7 @@ export class Cassette {
     if (!tr) return;
     const d = this.yt.getVideoData?.();
     if (d?.video_id === tr.v) this.yt.playVideo();
-    else this.yt.loadVideoById({ videoId: tr.v, startSeconds: this.sec || 0 });
+    else this.yt.loadVideoById({ videoId: tr.v, startSeconds: this.at() });
     this.setWant(true);
     // (a browser that lets no sound start without a tap on the player itself, phones: the button back to ▶)
     clearTimeout(this._chk);
@@ -265,13 +274,13 @@ export class Cassette {
     this.i = i; this.sec = 0;
     if (!this.skipPlayable(dir)) return this.sideEnd(dir);
     this.save(); this.show();
-    if (this.want) this.yt.loadVideoById(this.track().v);
-    else this.yt?.cueVideoById(this.track().v);
+    this.start();
   }
   next() { if (this.tape) this.load(this.i + 1, 1); }
   prev() {
     if (!this.tape) return;
-    if ((this.yt?.getCurrentTime?.() ?? 0) > 3) { this.yt.seekTo(0, true); return; }
+    const o = this.track()?.o || 0;
+    if ((this.yt?.getCurrentTime?.() ?? 0) > o + 3) { this.yt.seekTo(o, true); return; }
     if (this.i > 0) this.load(this.i - 1, -1);
   }
   flip() {
@@ -288,7 +297,7 @@ export class Cassette {
       this.o.toast?.('A면이 끝나 B면으로 넘어가요', 2000);
       if (!this.skipPlayable(1)) return this.sideEnd(1);
       this.save(); this.show();
-      if (this.want) this.yt.loadVideoById(this.track().v);
+      if (this.want) this.start(true);
       return;
     }
     this.side = 'a'; this.i = 0; this.sec = 0;
@@ -348,7 +357,7 @@ export class Cassette {
     if (!this.skipPlayable(1)) { this.o.toast?.('이 곡은 YouTube 에서만 들을 수 있어요', 2000); this.i = i; this.show(); return; }
     this.save(); this.show();
     await this.ensure();
-    this.yt.loadVideoById(this.track().v);
+    this.start(true);
     this.setWant(true);
   }
   // 곡 목록(테이프가 바뀔 때만 다시 그리고, 지금 곡의 표시는 show 가 옮김)
@@ -374,10 +383,11 @@ export class Cassette {
   // 0.5초마다: 감긴 양(왼쪽 릴이 줄고 오른쪽이 늚), 곡의 진행
   tick() {
     if (this.root.hidden || !this.tape) return;
-    const tr = this.tracks(), now = this.yt?.getCurrentTime?.() ?? this.sec ?? 0;
-    if (this.playing) { this.sec = now; if ((this._s = (this._s ?? 0) + 1) % 10 === 0) this.save(); }
-    const before = tr.slice(0, this.i).reduce((a, t) => a + t.s, 0), all = sideTime(tr) || 1;
-    const k = Math.min(1, (before + now) / all), cur = this.track();
+    const tr = this.tracks(), cur = this.track(), t = this.yt?.getCurrentTime?.() ?? this.sec ?? 0;
+    if (this.playing) { this.sec = t; if ((this._s = (this._s ?? 0) + 1) % 10 === 0) this.save(); }
+    const now = Math.max(0, t - (cur?.o || 0));
+    const before = tr.slice(0, this.i).reduce((a, q) => a + q.s, 0), all = sideTime(tr) || 1;
+    const k = Math.min(1, (before + now) / all);
     this.root.style.setProperty('--wound', k.toFixed(3));
     this.$('.cs-fill').style.width = `${cur?.s ? Math.min(100, (now / cur.s) * 100) : 0}%`;
   }

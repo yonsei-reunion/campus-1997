@@ -3,8 +3,7 @@
 // context. Drag turns them all (or the chips: front, right, back, left), other chips pick the clip everybody plays,
 // a click opens one person large from the four sides at once; there the looks the crowd gives that model
 // (characters.js crowdLook) can be tried on; a hero's card has the link to walk as them. people.html#<id> opens that
-// person. mountPeople() builds it all into a box: people.html's page, and the first page's 캐릭터 tab (index.html,
-// #people/<id>), which imports this only when the tab is opened.
+// person. mountPeople() builds it all into a box (people.html's page; the first page's old #people/<id> addresses come here).
 // 슛 and 패스 are the basketball games' motions (ballpose.js, loaded when one is picked): each person catches a pass
 // and shoots as they do on the court (the men one-handed, the women the two-handed set shot), or picks a ball up off
 // the ground and chest-passes it as the friend in the 1-minute game does. 드리블 ~ 블록 are 농구 시합's own (pickup.js):

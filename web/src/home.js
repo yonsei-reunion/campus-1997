@@ -1,11 +1,11 @@
-// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 게임 소개 · 캐릭터를 탭으로, 게임 시작은 play.html.
-// 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다(캐릭터 탭만 그 탭을 열 때 사람 모델과 함께 읽음). 탭마다 주소가 있다:
-// #notes(기본) · #news · #news/<날짜> · #games · #indoor · #cards · #cards/<id> · #about · #credits(게임 소개의 자료 출처) ·
-// #people · #people/<id>. 탭의 내용은 그 탭을 처음 열 때 받는다.
+// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 테이프 · 게임 소개를 탭으로, 게임 시작은 play.html.
+// 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다. 탭마다 주소가 있다: #notes(기본) · #news · #news/<날짜> · #games ·
+// #indoor · #cards · #cards/<id> · #tapes · #tapes/<앨범> · #about · #credits(게임 소개의 자료 출처). 탭의 내용은 그 탭을
+// 처음 열 때 받는다. 캐릭터 탭이던 #people · #people/<id> 는 people.html(캠퍼스 사람들)로 넘긴다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
 //   추억 카드: campus.json 의 landmarks 에서 카드에 쓰는 것만 뽑은 모듈(vite.config.js 의 virtual:memory-cards)
-//   캐릭터: people.html 과 같은 3D 판(src/people.js mountPeople)
+//   테이프: 태림레코드의 테이프(data/tapes.json)를 앨범별로 YouTube 플레이어로(src/tapetab.js)
 import '@fontsource/jua/400.css';
 import '@fontsource/hahmlet/800.css';
 import './home.css';
@@ -41,12 +41,13 @@ function copyBtn(label, url) {                 // (url: 주소, 또는 누를 �
 }
 
 // ------------------------------------------------------------------ tabs
-const TABS = ['notes', 'news', 'games', 'indoor', 'cards', 'about', 'people'];
+const TABS = ['notes', 'news', 'games', 'indoor', 'cards', 'tapes', 'about'];
 const loaded = new Set();
-const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, cards: loadCards, about: loadAbout, people: loadPeople };
+const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, cards: loadCards, tapes: loadTapeTab, about: loadAbout };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [head, sub] = h.split('/');
+  if (head === 'people') { location.replace(`people.html${sub ? `#${sub}` : ''}`); return; }
   const tab = head === 'credits' ? 'about' : TABS.includes(head) ? head : 'notes';
   for (const t of TABS) {
     $(`#${t}`).hidden = t !== tab;
@@ -58,6 +59,8 @@ function route() {
   if (tab === 'news') ready.then(() => openDate(sub || null));
   if (tab === 'cards') ready.then(() => openCard(sub || null));
   else if ($('#card-view').open) $('#card-view').close();
+  if (tab === 'tapes') ready.then(() => tapeTab?.open(sub || null));
+  else tapeTab?.stop();
   if (head === 'credits') ready.then(() => $('#credits').scrollIntoView({ block: 'start' }));
 }
 addEventListener('hashchange', route);
@@ -317,11 +320,11 @@ function openCard(id) {
 // ------------------------------------------------------------------ 게임 소개 · 자료 출처
 async function loadAbout() { mountCredits($('#credits .credits-body')); }
 
-// ------------------------------------------------------------------ 캐릭터 (people.html 과 같은 판)
-async function loadPeople() {
-  const box = $('#people-view');
-  try { (await import('./people.js')).mountPeople(box, { prefix: '#people/', base: '#people' }); }
-  catch { box.innerHTML = '<p class="status">캐릭터를 불러오지 못했어요.</p>'; }
+// ------------------------------------------------------------------ 테이프 (앨범별로 바로 듣기)
+let tapeTab = null;
+async function loadTapeTab() {
+  try { tapeTab = await (await import('./tapetab.js')).mountTapes($('#tapes')); }
+  catch { $('#tape-grid').innerHTML = '<p class="status">테이프를 불러오지 못했어요.</p>'; }
 }
 
 route();

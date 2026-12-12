@@ -22,7 +22,7 @@ npm test             # web/test: 순위 판정 · 순위 서버 · 판정 자료
 
 | 주소 | 파일 | 내용 |
 |---|---|---|
-| `./` | `index.html` · `src/home.js` | 첫 페이지. 3D 없이 바로 열림. 탭마다 주소: `#notes`(기본) · `#news` · `#news/<날짜>` · `#games` · `#indoor` · `#cards` · `#cards/<id>` · `#about` · `#credits` · `#people` |
+| `./` | `index.html` · `src/home.js` | 첫 페이지. 3D 없이 바로 열림. 탭마다 주소: `#notes`(기본) · `#news` · `#news/<날짜>` · `#games` · `#indoor` · `#cards` · `#cards/<id>` · `#tapes` · `#tapes/<앨범>` · `#about` · `#credits`. 캐릭터 탭이던 `#people/<id>` 는 `people.html#<id>` 로 넘김 |
 | `play.html` | `play.html` · `src/main.js` | 게임. 캐릭터 · 계절 · 시점 · 출발할 곳은 여기의 제목 화면에서 고름 |
 | `news.html` | `news.html` | 새 소식 날짜 목록, `?d=<날짜>` 한 날짜 |
 | `people.html` | `people.html` · `src/people.js` | 캠퍼스 사람들 |
@@ -34,7 +34,8 @@ npm test             # web/test: 순위 판정 · 순위 서버 · 판정 자료
 - 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
 - 새 소식 · 자료 출처 · 캠퍼스 사람들은 첫 페이지에만 둠(게임 화면에는 「홈」 링크 하나). 「자료 출처 · 고마운 분들」 글은 `src/credits.js`. 게임의 `play.html?credits` 는 `./#credits` 로 넘김
 - 추억 카드 탭은 게임의 카드(`campus.json` 의 `landmarks`)를 그 자리의 게임 화면 타일(`web/public/assets/cards/<id>.jpg`: `tools/snapshots.json` 의 `cards/<id>` 카메라, 카드를 더하면 카메라도 더함)로 보이고, 누르면 카드 한 장이 열림(`#cards/<id>`, 연도 딱지는 없음). 2 MB 인 `campus.json` 을 받지 않게 `vite.config.js` 의 `memory-cards` 가 카드에 쓰는 것만 뽑아 모듈 `virtual:memory-cards` 로 줌(탭을 처음 열 때 읽음, 사진 주소는 게임이 받는 주소 그대로). 「그 자리로 가기」 `play.html?card=<id>` 는 그 카드의 자리(출발할 곳의 ★)에서 걷기 시작
-- 캐릭터 탭은 `people.html` 과 같은 3D 판: `src/people.js` 의 `mountPeople(상자, { prefix, base })` 를 탭을 처음 열 때 동적으로 읽음(한 사람 `#people/<id>`). 모양은 `src/people.css`
+- 테이프 탭은 태림레코드의 테이프(`data/tapes.json`)를 앨범별로 바로 들음: `src/tapetab.js`(탭을 처음 열 때 동적으로 읽음, 게임의 카세트와 같은 YouTube 플레이어 · 곡별 영상, 사지 않아도 됨). 곡의 `o` 는 여러 곡이 든 영상에서 그 곡이 시작하는 초(카세트도 그 초부터 틂). 앨범별 YouTube 재생목록은 쓰지 않음(막힌 곡의 다른 녹음 · 시작 초를 담지 못함)
+- 헤드리스(Playwright 의 Chromium · Chrome 모두)에서는 YouTube 영상을 중간부터 틀면(`startSeconds` · `seekTo`) 버퍼링에서 멈춤. 처음부터는 재생됨. 시작 초는 사용자의 Chrome 에서 확인함(2026-12-13)
 - 게임 소개 탭의 화면은 `web/public/assets/home/`. `tools/snapshots.json` 의 `game/*` 카메라가 `docs/game/` 과 함께 찍음(`/update-snapshots`)
 - 헤드리스 도구는 게임을 `http://localhost:<포트>/play.html` 로 엶
 
