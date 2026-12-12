@@ -110,16 +110,54 @@ export function slamAt(from, end, s) {
 }
 
 // ---------------------------------------------------------------- the arms
-// the arm bones turned here after the mixer: three's mixer writes a bone only when its track's value has changed, so
-// what was turned is put back to the clip's before the mixer runs again
+// the arm and leg bones turned here after the mixer: three's mixer writes a bone only when its track's value has
+// changed, so what was turned is put back to the clip's before the mixer runs again (the feet: Root's children, moved
+// too)
 export class ArmKeep {
   constructor(root) {
-    this.list = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR'].map((n) => root.getObjectByName(n)).filter(Boolean)
-      .map((b) => ({ b, clip: b.quaternion.clone(), set: b.quaternion.clone(), on: false }));
+    this.list = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'FootL', 'FootR']
+      .map((n) => root.getObjectByName(n)).filter(Boolean)
+      .map((b) => ({ b, clip: b.quaternion.clone(), set: b.quaternion.clone(), pc: b.position.clone(), ps: b.position.clone(), on: false }));
   }
-  restore() { for (const x of this.list) { if (x.on && x.b.quaternion.equals(x.set)) x.b.quaternion.copy(x.clip); x.on = false; } }
-  capture() { for (const x of this.list) x.clip.copy(x.b.quaternion); }
-  mark() { for (const x of this.list) { x.set.copy(x.b.quaternion); x.on = !x.set.equals(x.clip); } }
+  restore() {
+    for (const x of this.list) {
+      if (x.on && x.b.quaternion.equals(x.set) && x.b.position.equals(x.ps)) { x.b.quaternion.copy(x.clip); x.b.position.copy(x.pc); }
+      x.on = false;
+    }
+  }
+  capture() { for (const x of this.list) { x.clip.copy(x.b.quaternion); x.pc.copy(x.b.position); } }
+  mark() { for (const x of this.list) { x.set.copy(x.b.quaternion); x.ps.copy(x.b.position); x.on = !x.set.equals(x.clip) || !x.ps.equals(x.pc); } }
+}
+
+// a bone turned by `ang` about a world axis through its head
+const _m3 = new THREE.Matrix4(), _m4 = new THREE.Matrix4(), _q3 = new THREE.Quaternion(), _s = new THREE.Vector3();
+function turnW(b, axis, ang) {
+  b.getWorldQuaternion(_q);
+  _q.premultiply(_q3.setFromAxisAngle(axis, ang));
+  b.parent.getWorldQuaternion(_q2);
+  b.quaternion.copy(_q2.invert().multiply(_q)).normalize();
+  b.updateWorldMatrix(false, true);
+}
+// the legs in the air of a lay-up: the knee of `lead` (the side away from the take-off foot) driven up before the
+// body, its shin hanging; the take-off leg (the clip's trails it far back, the shin level) under the body, the knee
+// straighter. k: how far (0..1). Each foot (a child
+// of Root, not of the shin) kept where it was on its shin
+export function legLift(p, X, k, lead = 'R') {
+  if (k <= 1e-3) return;
+  const R = p.a.root, axis = new THREE.Vector3().crossVectors(_v.copy(UP).negate(), X.f).normalize();   // (a leg hanging down turns forward)
+  for (const [s, hip, knee] of [[lead, 1.35 * k, 1.75 * k], [lead === 'R' ? 'L' : 'R', 0.3 * k, -0.7 * k]]) {
+    const up = R.getObjectByName('UpperLeg' + s), lo = R.getObjectByName('LowerLeg' + s), ft = R.getObjectByName('Foot' + s);
+    if (!up || !lo || !ft) continue;
+    up.updateWorldMatrix(true, true); ft.updateWorldMatrix(true, false);
+    const rel = _m3.copy(lo.matrixWorld).invert().multiply(ft.matrixWorld);
+    turnW(up, axis, hip);
+    turnW(lo, axis, -knee);
+    // (the foot: on the shin as before)
+    _m4.multiplyMatrices(lo.matrixWorld, rel);
+    _m4.premultiply(_m3.copy(ft.parent.matrixWorld).invert());
+    _m4.decompose(ft.position, ft.quaternion, _s);
+    ft.updateWorldMatrix(false, true);
+  }
 }
 
 // one hand laid as given (armpose.js Hands.grip for one side): h the way it points, n the way the palm faces (world)
@@ -210,9 +248,16 @@ export function poseLay(p, X, rimAt, dunk, held) {
     }
   }
   form.arms.applyArm(1, W, _v.copy(X.f).multiplyScalar(0.8).addScaledVector(X.r, 0.5).addScaledVector(UP, -0.2).normalize().clone(), 1);
-  form.arms.applyArm(0, at(X, 0.2, -0.24, (0.6 + 0.2 * e) * p.h + up), _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -1).normalize().clone(), 0.8);
+  // the other hand: the lay-up's up by the ball, guarding it; the dunk's out to the side and down, for balance
+  const sh = p.reachW - 0.97 * form.A * p.a.tall + up, u = (p.t - Y.tg) / Y.TJ, g = ease(u / 0.25) * (1 - ease((u - 0.7) / 0.3));
+  const WL = dunk ? at(X, lerp(0.2, 0.08, g), lerp(-0.24, -0.4, g), lerp(0.6 * p.h + up, sh - 0.32, g))
+    : at(X, lerp(0.2, 0.3, e), lerp(-0.24, -0.06, e), lerp(0.6 * p.h + up, sh + 0.08, e));
+  form.arms.applyArm(0, WL, _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -0.8).normalize().clone(), 0.85);
+  if (dunk) layHand(form.hands, 0, X.f.clone(), UP.clone().negate(), 0.8 * g, 0.3);
+  else layHand(form.hands, 0, UP.clone().multiplyScalar(0.6).addScaledVector(X.f, 0.8).normalize(), X.r.clone(), 0.8 * e, 0.2);
   layHand(form.hands, 1, hd, n, 1, 0.2);
-  form.hands.curl(0, 0.2);
+  // the legs: the right knee up from the take-off, down again for the landing
+  legLift(p, X, ease(u / 0.28) * (1 - ease((u - 0.62) / 0.33)));
   if (!held) return null;
   const wr = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3());
   return wr.addScaledVector(n, R + 0.012).addScaledVector(hd, 0.075);
@@ -257,5 +302,61 @@ export function poseGuard(p, X) {
     const sd = i === 1 ? 1 : -1;
     form.arms.applyArm(i, at(X, 0.22, sd * 0.5, 0.6 * p.h), _v.copy(X.r).multiplyScalar(sd * 0.5).addScaledVector(UP, -0.8).normalize().clone(), 0.85);
     form.hands.curl(i, 0.1);
+  }
+}
+
+// ---------------------------------------------------------------- joy
+// after a basket or a win (over whatever clip plays, the arms by IK): 'pump' a fist pulled down twice ("앗싸!"),
+// 'arms' both arms up, 'leap' jumps with both arms up (the caller lifts the body: joyLeap), 'clap', 'five' a high five
+// at J.at (world: between the two), 'knees' (the side that lost) the hands on the knees. JOY: how long each lasts (s)
+export const JOY = { pump: 1.0, arms: 1.3, leap: 2.85, clap: 1.1, five: 0.9, knees: 2.6 };
+export const LEAP = { tc: 0.12, jT: 0.5, h: 0.3, period: 0.95 };
+// the leap at t: where in its own jump (k, s: for the jump's clip, taking off at LEAP.tc) and the feet off the floor
+export function joyLeap(t) {
+  const k = t % LEAP.period, u = (k - LEAP.tc) / LEAP.jT;
+  return { k, z: u > 0 && u < 1 ? LEAP.h * 4 * u * (1 - u) : 0 };
+}
+// how far the arms follow the joy at J.t: in over 0.15 s, out over the last 0.25 s
+export const joyWeight = (J) => ease(J.t / 0.15) * (1 - ease((J.t - (JOY[J.kind] - 0.25)) / 0.25));
+export function poseJoy(p, X, J) {
+  p.form.last = null;
+  const form = p.form, w = joyWeight(J), t = J.t, k = J.kind;
+  form.arms.release();
+  form.stance.apply(k === 'knees' ? { drop: 0.1 * w, lean: 0.55 * w } : k === 'pump' ? { drop: 0.04 * w, lean: 0.08 * w } : undefined);
+  p.a.holder.updateMatrixWorld(true);
+  const up = -(p.lift || 0), arm = form.A * p.a.tall, sh = p.reachW - 0.97 * arm + up;      // (the shoulders' height over the holder)
+  const pole = (sd, out, down, fwd) => _v.copy(X.r).multiplyScalar(sd * out).addScaledVector(UP, -down).addScaledVector(X.f, fwd).normalize().clone();
+  const set = (i, W, P, h, n, curl) => { form.arms.applyArm(i, W, P, w); layHand(form.hands, i, h.normalize(), n.normalize(), w, curl * w); };
+  if (k === 'pump') {
+    // the right fist up before the shoulder, yanked down to the hip with the elbow back; twice. The left hand loose
+    const c = (t % 0.5) / 0.5, a = c < 0.45 ? ease(c / 0.45) : 1 - ease((c - 0.45) / 0.25);
+    const W = at(X, 0.05, 0.24, sh - 0.42).lerp(at(X, 0.3, 0.2, sh + 0.06), a);
+    set(1, W, pole(1, 0.5, 0.4, -0.75), UP.clone().multiplyScalar(0.7).addScaledVector(X.f, 0.3), X.r.clone().negate(), 1);
+    set(0, at(X, 0.12, -0.22, sh - 0.5), pole(-1, 0.8, 1, -0.2), X.f.clone().addScaledVector(UP, -1), X.r.clone(), 0.5);
+  } else if (k === 'arms' || k === 'leap') {
+    // a V over the head, the hands open, a little shake
+    for (const i of [0, 1]) {
+      const sd = i === 1 ? 1 : -1, s = 0.03 * Math.sin(t * 17 + i);
+      set(i, at(X, 0.1 + s, sd * 0.3, sh + 0.86 * arm), pole(sd, 0.9, 0.2, 0.1), UP.clone().addScaledVector(X.r, sd * 0.45), X.f.clone(), 0.05);
+    }
+  } else if (k === 'clap') {
+    // the hands meet before the chest, three times
+    const g = 0.035 + 0.11 * (0.5 + 0.5 * Math.cos(2 * Math.PI * t / 0.34));
+    for (const i of [0, 1]) {
+      const sd = i === 1 ? 1 : -1;
+      set(i, at(X, 0.3, sd * g, sh - 0.14), pole(sd, 0.9, 0.7, -0.1), X.f.clone().addScaledVector(UP, 0.5), X.r.clone().multiplyScalar(-sd), 0.15);
+    }
+  } else if (k === 'five') {
+    // the right hand up to the other's, the palm towards them; then back down
+    const to = J.at ? J.at.clone() : at(X, 0.35, 0.2, sh + 0.75 * arm), d = to.clone().sub(X.o).setY(0).normalize();
+    const a = ease(t / 0.3) * (1 - ease((t - 0.45) / 0.35));
+    const W = at(X, 0.15, 0.25, sh - 0.25).lerp(to, a);
+    set(1, W, pole(1, 0.7, 0.5, -0.3), UP.clone(), d.lengthSq() > 0.5 ? d : X.f.clone(), 0.05);
+  } else if (k === 'knees') {
+    // bent over, the hands on the knees
+    for (const i of [0, 1]) {
+      const sd = i === 1 ? 1 : -1;
+      set(i, at(X, 0.24, sd * 0.13, 0.3 * p.h), pole(sd, 0.9, 0.2, 0.4), UP.clone().negate(), X.f.clone().negate(), 0.4);
+    }
   }
 }

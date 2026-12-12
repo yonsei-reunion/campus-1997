@@ -29,9 +29,12 @@ const kind = (id) => (STUDENTS.includes(id) ? (isWoman(id) ? '여학생' : '남�
 const MOVES = [['서 있기', 'idle'], ['둘러보기', 'idle-look'], ['팔짱', 'idle-fold'], ['이야기', 'talk'], ['전화', 'phone'],
   ['인사', 'emote-yes', true], ['걷기', 'walk'], ['뛰기', 'run'], ['앉기', 'sit'], ['슛', 'idle', false, 'shoot'], ['패스', 'idle', false, 'pass'],
   ['드리블', 'idle', false, 'dribble'], ['드리블 달리기', 'idle', false, 'drive'], ['수비', 'idle', false, 'guard'], ['가로채기', 'idle', false, 'steal'],
-  ['레이업', 'idle', false, 'layup'], ['덩크', 'idle', false, 'dunk'], ['블록', 'idle', false, 'block']];
-// 농구 시합's motions (hoopspose.js), and those of them that go up at a ring
-const HOOP = new Set(['dribble', 'drive', 'guard', 'steal', 'layup', 'dunk', 'block']), AT_RING = new Set(['layup', 'dunk']);
+  ['레이업', 'idle', false, 'layup'], ['덩크', 'idle', false, 'dunk'], ['블록', 'idle', false, 'block'],
+  ['주먹 불끈', 'idle', false, 'pump'], ['박수', 'idle', false, 'clap'], ['만세 점프', 'idle', false, 'leap'], ['아쉬움', 'idle', false, 'knees']];
+// 농구 시합's motions (hoopspose.js), those of them that go up at a ring, and the joy after a basket or a win (and
+// the side that lost)
+const JOYS = new Set(['pump', 'clap', 'leap', 'knees']);
+const HOOP = new Set(['dribble', 'drive', 'guard', 'steal', 'layup', 'dunk', 'block', ...JOYS]), AT_RING = new Set(['layup', 'dunk']);
 let BP = null;                           // ballpose.js, once a ball motion is picked
 let HP = null, RIGS = null;              // hoopspose.js and the game's clips, once one of its motions is picked
 // the sides to look from: the person turned by this much (0: facing the view; their left is +x)
@@ -47,7 +50,7 @@ const MARKUP = `
     <label class="opt"><input type="checkbox" id="spin" checked /> 천천히 돌리기</label>
     <label class="opt"><input type="checkbox" id="bags" /> 가방</label>
   </div>
-  <p class="hint">앞 · 오른쪽 · 뒤 · 왼쪽을 누르거나 좌우로 끌어 돌려 봅니다. 한 사람을 누르면 네 방향을 한 번에 크게 보고, 군중 속에서 입는 다른 옷차림도 볼 수 있습니다. 이름이 있는 열세 명은 게임에서 주인공으로 고를 수 있고, 자기 단과대 앞에서 산책을 시작합니다. 「슛」과 「패스」는 농구장과 1분 슛 게임의 동작입니다: 남자는 한 손 슛, 여자는 두 손 세트슛을 쏘고, 「패스」는 게임에서 공을 건네주는 친구의 동작(공 줍기 · 체스트 패스)입니다. 「드리블」부터 「블록」까지는 농구 시합의 동작입니다: 레이업 · 덩크는 사람 앞의 골대로 뛰어오르고(달려오는 길은 빼고 제자리에서), 덩크는 게임에서는 성구만 합니다.</p>
+  <p class="hint">앞 · 오른쪽 · 뒤 · 왼쪽을 누르거나 좌우로 끌어 돌려 봅니다. 한 사람을 누르면 네 방향을 한 번에 크게 보고, 군중 속에서 입는 다른 옷차림도 볼 수 있습니다. 이름이 있는 열세 명은 게임에서 주인공으로 고를 수 있고, 자기 단과대 앞에서 산책을 시작합니다. 「슛」과 「패스」는 농구장과 1분 슛 게임의 동작입니다: 남자는 한 손 슛, 여자는 두 손 세트슛을 쏘고, 「패스」는 게임에서 공을 건네주는 친구의 동작(공 줍기 · 체스트 패스)입니다. 「드리블」부터 「아쉬움」까지는 농구 시합의 동작입니다: 레이업 · 덩크는 사람 앞의 골대로 뛰어오르고(달려오는 길은 빼고 제자리에서), 덩크는 게임에서는 성구만 합니다. 「주먹 불끈」 · 「박수」는 골을 넣은 뒤, 「만세 점프」 · 「아쉬움」은 시합이 끝난 뒤의 동작입니다.</p>
   <p id="status">사람들을 불러오는 중…</p>
   <div id="grid"></div>
   <div id="zoom" hidden>
@@ -280,20 +283,20 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       slot.hoop.visible = true;
     }
     // the clip under it: one that runs by itself, or one the step sets the time of (time scale 0)
-    const A = a.actions, name = { dribble: 'b-stand', drive: 'b-dribble', guard: 'b-guard', steal: 'b-guard', layup: 'b-layup', dunk: 'b-layup', block: 'b-jump' }[kind];
-    slot.hp.clip = A[name] && (meta[name] || !AT_RING.has(kind) && kind !== 'block') ? name : null;
+    const A = a.actions, name = { dribble: 'b-stand', drive: 'b-dribble', guard: 'b-guard', steal: 'b-guard', layup: 'b-layup', dunk: 'b-layup', block: 'b-jump', leap: 'b-jump' }[kind];
+    slot.hp.clip = A[name] && (meta[name] || !AT_RING.has(kind) && kind !== 'block' && kind !== 'leap') ? name : null;
     // (at once, not by a fade: a held time steps the mixer by 0, and a fade would stay where it began)
     const act = play(a, slot.hp.clip || 'idle', { fade: 0 });
     for (const x of Object.values(a.actions)) if (x !== act) x.stop();
     if (act) { act.stopFading(); act.enabled = true; act.setEffectiveWeight(1); }
-    if (act && (AT_RING.has(kind) || kind === 'block') && slot.hp.clip) act.timeScale = 0;
+    if (act && (AT_RING.has(kind) || kind === 'block' || kind === 'leap') && slot.hp.clip) act.timeScale = 0;
     slot.bt = 0;
     slot.flying = null;
   }
   // one step of the motion, looped: the clip, the feet off the floor, the arms and the ball
   function hoopStep(slot, dt) {
     const p = slot.hp, a = p.a, b = slot.ball, pv = slot.pivot, kind = move[3], { G, R } = BP;
-    const T = AT_RING.has(kind) ? p.lay.tg + p.lay.TJ + 1.0 : kind === 'block' ? 0.1 + p.jT + 0.9 : kind === 'steal' ? 1.3 : 1e9;
+    const T = AT_RING.has(kind) ? p.lay.tg + p.lay.TJ + 1.0 : kind === 'block' ? 0.1 + p.jT + 0.9 : kind === 'steal' ? 1.3 : JOYS.has(kind) ? HP.JOY[kind] + 0.5 : 1e9;
     if (ballAt !== null) { slot.bt = ballAt; dt = 0; }
     slot.bt = (slot.bt + dt) % T;
     pv.updateMatrixWorld(true);
@@ -305,6 +308,10 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       if (AT_RING.has(kind)) {
         z = HP.layZ(p.lay, (t - p.lay.tg) / p.lay.TJ, kind === 'dunk');
         if (act && p.meta[p.clip]) { const c = HP.layClipAt(p.meta[p.clip], p.lay, t, a.tall); act.time = c.time; lift = c.lift; }
+      } else if (kind === 'leap') {
+        const L = HP.joyLeap(Math.min(t, HP.JOY.leap));
+        z = L.z;
+        if (act && p.meta[p.clip]) { const c = HP.jumpClipAt(p.meta[p.clip], L.k, HP.LEAP.jT, a.tall, HP.LEAP.tc); act.time = c.time; lift = c.lift; }
       } else if (kind === 'block') {
         const u = (t - 0.1) / p.jT;
         z = u > 0 && u < 1 ? p.jumpH * 4 * u * (1 - u) : 0;
@@ -312,7 +319,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       }
       a.holder.position.y = Math.max(0, z + lift);
       p.z = z;
-      p.lift = Math.min(0, Math.max(0, z + lift) - z);
+      p.lift = lift;
       slot.keep.restore();
       a.mixer.update(dtm);
       a.holder.updateMatrixWorld(true);
@@ -331,7 +338,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     p.gone = slot.bt >= relT; p.relT = relT;
     body(slot.bt, dt);
     const X = HP.axesOf(p);
-    b.visible = kind !== 'guard' && kind !== 'steal' && kind !== 'block';
+    b.visible = kind !== 'guard' && kind !== 'steal' && kind !== 'block' && !JOYS.has(kind);
     b.scale.setScalar(1);
     if (!p.form.ok) { slot.keep.mark(); return; }
     if (kind === 'dribble' || kind === 'drive') {
@@ -342,6 +349,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     } else if (kind === 'guard') { if (!p.clip) HP.poseGuard(p, X); else p.form.rest(); }
     else if (kind === 'steal') HP.poseSteal(p, X, null);
     else if (kind === 'block') HP.poseJump(p, X, null);
+    else if (JOYS.has(kind)) { if (p.t < HP.JOY[kind]) HP.poseJoy(p, X, { kind, t: p.t }); else p.form.rest(); }
     else {
       // the lay-up, the dunk: let go at the top (the dunk: slammed through the ring), the ball through the net and down
       const ring = new THREE.Vector3(0, RIM_Z, p.stop);

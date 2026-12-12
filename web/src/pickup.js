@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { HERO, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, slamAt, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard } from './hoopspose.js';
+import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, slamAt, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -43,6 +43,7 @@ const lerp = (a, b, u) => a + (b - a) * u;
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const J0 = (J) => J.delay > 0;          // (a joy still waiting to begin)
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- sounds (the game's own, not through the walk's
@@ -219,7 +220,7 @@ export class Pickup {
         top: SHOT.TOP + (st.rel || 0),       // (when this one lets a jump shot go best)
         speed: (2.7 + 3.5 * st.spd / 100) * (t === 1 ? this.level.speed : 1), jumpH: 0.3 + 0.38 * st.reb / 100, reach: 1.3 * h, reachW: 1.1 * h,
         pts: 0, made: 0, tried: 0, stl: 0, rebs: 0, blk: 0,
-        ai: { t: 0, plan: 'spot', until: 0, wx: 0, wy: 0, wt: 0, jumpAt: null, reb: null, cut: 0, front: 0, side: 1 }, drib: 0, freeW: 0,
+        ai: { t: 0, plan: 'spot', until: 0, wx: 0, wy: 0, wt: 0, jumpAt: null, reb: null, cut: 0, front: 0, side: 1 }, drib: 0, freeW: 0, joy: null,
         want: { x: 0, y: 0, k: 0, face: null, out: false } };
       // (how high the wrists go, the arms straight up: the dunk's jump, a ball caught overhead)
       if (p.form.ok) { p.reachW = reachOf(p.form, a); p.reach = p.reachW + 0.22; }
@@ -641,6 +642,7 @@ export class Pickup {
     if (S.kind === 'dunk') this.shake = 0.35;
     const mate = this.teamsP[t].filter((q) => q !== S.by).sort((a, c) => d2(a, S.by) - d2(c, S.by))[0];
     if (mate && Math.random() < 0.6) this.call(mate, S.kind === 'dunk' ? '우와!' : '나이스!');
+    this.cheer(S, mate);
     if (this.goal) {
       if (this.score[t] >= this.goal) { this.endGame(); return; }
       this.deadBall('score', this.half ? t : 1 - t);          // (one basket: the team that scores keeps it)
@@ -649,6 +651,39 @@ export class Pickup {
     if (this.period > 2) { this.endGame(); return; }
     if (this.clock <= 0) { this.endPeriod(); return; }
     this.deadBall('score', 1 - t);
+  }
+
+  // the joy after a basket (hoopspose.js poseJoy, over whatever they do on the way back): the scorer pumps a fist,
+  // both arms up after a three or a dunk; the nearest mate within 2 m comes in for a high five, the others clap now and
+  // then. (A basket that ends the game: endGame's joy instead)
+  cheer(S, mate) {
+    const p = S.by;
+    p.joy = { kind: S.kind === 'dunk' || S.three ? 'arms' : 'pump', t: 0, delay: S.kind === 'dunk' ? 0.25 : 0.05 };
+    for (const q of this.teamsP[p.team]) {
+      if (q === p) continue;
+      if (q === mate && d2(p, q) < 2.0) { p.joy = { kind: 'five', t: 0, delay: 0.1, with: q }; q.joy = { kind: 'five', t: 0, delay: 0.1, with: p }; }
+      else if (Math.random() < 0.45) q.joy = { kind: 'clap', t: 0, delay: 0.1 + 0.3 * Math.random() };
+    }
+  }
+  // the end: the side that won jumps with its arms up (or pumps a fist), the other bends over, the hands on the knees
+  joyEnd(won) {
+    for (const p of this.players) {
+      const r = Math.random();
+      p.joy = p.team === won ? { kind: r < 0.6 ? 'leap' : r < 0.8 ? 'arms' : 'pump', t: 0, delay: 0.15 + 0.35 * Math.random() }
+        : r < 0.7 ? { kind: 'knees', t: 0, delay: 0.3 + 0.5 * Math.random() } : null;
+    }
+  }
+  // the joy's clock: it waits for the one to be free (landed, the ball let go), stops when they have the ball again
+  stepJoy(p, dt) {
+    const J = p.joy;
+    if (!J) return;
+    const has = this.ball.holder === p && this.ball.state === 'held';
+    if (has && this.state !== 'over') { p.joy = null; p.z = 0; return; }
+    if (p.state !== 'free') return;
+    if (J.delay > 0) { J.delay -= dt; return; }
+    J.t += dt;
+    if (J.kind === 'leap') p.z = joyLeap(J.t).z;
+    if (J.t >= JOY[J.kind]) { p.joy = null; p.z = 0; }
   }
 
   flyLoose(dt) {
@@ -831,6 +866,7 @@ export class Pickup {
     p.stun = Math.max(0, p.stun - dt);
     p.freeW = Math.max(0, p.freeW - dt / 0.22);
     const free = (cool = 0) => { p.state = 'free'; p.t = 0; p.z = 0; p.cool = cool; p.dirT = null; };
+    this.stepJoy(p, dt);
     switch (p.state) {
       case 'hold':
         if (!has) free();
@@ -1295,12 +1331,13 @@ export class Pickup {
     this.phase = 'over';
     const [a, c] = this.score, cfg = this.cfg;
     this.say(a > c ? '이겼어요!' : '졌어요', 2200, a > c ? 0 : 1);
+    this.joyEnd(a > c ? 0 : 1);
     let list = [];
     try { list = JSON.parse(safeGet(RECORDS) || '[]'); } catch { /* none */ }
     if (!Array.isArray(list)) list = [];
     list.push({ at: Date.now(), mode: cfg.mode, n: cfg.n, mins: cfg.mins, goal: this.goal, level: cfg.level, hero: cfg.hero, us: a, them: c });
     safeSet(RECORDS, JSON.stringify(list.slice(-200)));
-    this.overT = setTimeout(() => { if (this.state === 'over') this.openResults(tally(list)); }, 1900);
+    this.overT = setTimeout(() => { if (this.state === 'over') this.openResults(tally(list)); }, 2900);     // (after the joy)
   }
 
   // ---------------------------------------------------------------- poses
@@ -1313,8 +1350,12 @@ export class Pickup {
     // the clip
     let lift = 0;
     const loop = (name, rate = 1, fade = 0.18) => { a.gait = null; const act = play(a, name, { fade }); if (act) act.timeScale = rate; return act; };
-    const M = p.meta || {};
-    if (p.state === 'jump' && A['b-jump'] && M['b-jump']) {
+    const M = p.meta || {}, J = p.joy && !(J0(p.joy)) && p.state === 'free' ? p.joy : null;
+    if (J?.kind === 'leap' && A['b-jump'] && M['b-jump']) {
+      // the leaps of the win: the jump's clip over each of them
+      const act = loop('b-jump', 0, 0.08), c = jumpClipAt(M['b-jump'], joyLeap(J.t).k, LEAP.jT, a.tall, LEAP.tc);
+      act.time = c.time; lift = c.lift;
+    } else if (p.state === 'jump' && A['b-jump'] && M['b-jump']) {
       // the jump's clip, its take-off, top and landing laid on this jump's; the clip rises by itself
       const act = loop('b-jump', 0, 0.08), c = jumpClipAt(M['b-jump'], p.t, p.jT, a.tall);
       act.time = c.time; lift = c.lift;
@@ -1341,7 +1382,7 @@ export class Pickup {
       else locomotion(a, fwd >= -0.3 ? Math.max(sp, 0.5) : -Math.max(sp, 0.5));
     } else locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0);
     this.world(p.x, p.y, Math.max(0, p.z + lift), a.holder.position);
-    p.lift = Math.min(0, Math.max(0, p.z + lift) - p.z);       // (the holder put down by the clip's own rise: the arms' targets up by it)
+    p.lift = lift;       // (the clip's own rise, < 0: the holder put down by it, the body up by it; the arms' targets up by it)
     a.holder.rotation.y = this.yawOf(p.dir);
     p.keep.restore();
     a.mixer.update(dt);
@@ -1360,6 +1401,12 @@ export class Pickup {
     else if (p.state === 'steal') this.poseSteal(p);
     else if (has) ballW = this.poseDribble(p, dt, sp);
     else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.3) form.pose('catch', { at: this.world(b.x, b.y, b.z), w: ease(1 - (b.T - b.t) / 0.3) });
+    else if (J) {
+      // (a high five: the hands meet between the two, over the taller head)
+      const q = J.with;
+      if (J.kind === 'five' && q) J.at = this.world((p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(p.h, q.h) + 0.3);
+      poseJoy(p, this.axes(p), J);
+    }
     else if (def && sp < 3.3 && !A['b-guard']) this.poseGuard(p);
     else if (p.freeW > 0 && form.last) form.pose('free', { w: ease(p.freeW) });
     else posed = false;
