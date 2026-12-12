@@ -307,12 +307,22 @@ PERSON_MAT.onBeforeCompile = (sh) => {
   // the crown, in the plane through the head's axis; on a tied tail, which is no round of the head, simply down
   if (FINE) sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vHairT;')
-    .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+    .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       vHairT = vec3( 0.0 );
       if ( part.y > 1.5 && part.y < 2.5 ) {
-        vec3 hR = vec3( position.x, 0.0, position.z + 0.04 );
+        // A side part: shear the strand coordinates across the forehead. The derivative of the
+        // same smoothstep turns the tangent for the shine. Leave the hanging lengths straight.
+        float slope = 0.0;
+        if ( leg.w > 0.0 && leg.w < 1.0 ) {
+          vLeg.w = 1.0;
+          float sweep = smoothstep( -0.045, 0.005, position.x ) * smoothstep( 0.020, 0.130, position.z );
+          float t = clamp( ( position.y - 1.515 ) / 0.130, 0.0, 1.0 );
+          vRest.x += 0.078 * sweep * ( smoothstep( 0.0, 1.0, t ) - 0.5 );
+          slope = 0.60 * sweep * 6.0 * t * ( 1.0 - t );
+        }
+        vec3 hR = vec3( vRest.x, 0.0, vRest.z + 0.04 );
         hR /= max( length( hR ), 1e-4 );
-        vec3 hT = cross( vec3( hR.z, 0.0, - hR.x ), normal );
+        vec3 hT = cross( vec3( hR.z, slope * hR.z, - hR.x ), normal );
         if ( dot( normal, hR ) < - 0.3 ) hT = - hT;              // (the inner side of hair that hangs)
         if ( dot( hT, hT ) < 0.04 ) hT = cross( normal, cross( vec3( 0.0, - 1.0, 0.0 ), normal ) );
         #ifdef USE_SKINNING
@@ -808,7 +818,7 @@ function faceLod(renderer, scene, camera, geometry) {
 // strides, gestures and the seated pose.
 const POSE_SLACK = 1.35;
 
-function mergeParts(root) {
+function mergeParts(root, sweptFringe) {
   const parts = [];
   root.traverse((o) => { if (o.isSkinnedMesh) parts.push(o); });
   if (!parts.length) return;
@@ -844,6 +854,10 @@ function mergeParts(root) {
     if (sl) for (let i = 0; i < n * 4; i++) leg[i] = sl.array[i];
     // (a checked shirt: where its sleeves begin, and the arms' axis: its height over 1 m, its depth + 0.5 m)
     else if (m.material.name === 'Check' && check) for (let i = 0; i < n; i++) leg.set(check, i * 4);
+    // Hair shell marker (w): 0 skin, 255 straight, 128 side-swept. The vertex shader restores the shell mask.
+    if (sl && kind === KIND.hair && sweptFringe) {
+      for (let i = 3; i < leg.length; i += 4) if (leg[i]) leg[i] = 128;
+    }
     g.setAttribute('leg', new THREE.Uint8BufferAttribute(leg, 4, true));
     ranges.push({ name: m.material.name, start: at, count: n, hex: '#' + m.material.color.getHexString(), legs: !!sl && kind === KIND.cloth });
     at += n;
@@ -1294,7 +1308,7 @@ export class Cast {
         const [y, w, s2, s3, lip, up, cell, cheer, eyes] = JSON.parse(face);
         FRAMES[id] = { mouth: { value: new THREE.Vector4(y, w, s2, s3) }, lip: { value: new THREE.Vector2(lip, up) }, cell, warm: 0.6 + 0.8 * cheer, eyes };
       } catch { /* an older file */ }
-      const ranges = mergeParts(g.scene);
+      const ranges = mergeParts(g.scene, id === 'p11');
       let far = null;
       if (await simplifier) g.scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index && !far) far = farIndexOf(o.geometry, ranges); });
       this.models[id] = { scene: g.scene, rig, ranges, glasses, far };
