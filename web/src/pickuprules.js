@@ -45,10 +45,13 @@ export const SHOT_CLOCK = 24;
 // 상대 팀(과 우리 팀 동료)의 솜씨: think 판단 사이(초), err 슛 타이밍이 어긋나는 정도, contest 슛에 뛰어오를 확률,
 // steal 공 가진 이 곁에서 1초에 손을 뻗을 확률, cut 패스 길을 끊는 정도
 export const LEVELS = {
-  easy: { name: '쉬움', think: 0.95, err: 0.62, contest: 0.3, steal: 0.1, cut: 0.55, speed: 0.93 },
-  normal: { name: '보통', think: 0.65, err: 0.45, contest: 0.55, steal: 0.22, cut: 1, speed: 1 },
-  hard: { name: '어려움', think: 0.42, err: 0.28, contest: 0.8, steal: 0.36, cut: 1.3, speed: 1.04 },
+  easy: { name: '쉬움', think: 0.95, err: 0.71, contest: 0.3, steal: 0.1, cut: 0.55, speed: 0.93 },
+  normal: { name: '보통', think: 0.65, err: 0.61, contest: 0.55, steal: 0.22, cut: 1, speed: 1 },
+  hard: { name: '어려움', think: 0.42, err: 0.53, contest: 0.8, steal: 0.36, cut: 1.3, speed: 1.04 },
 };
+// 점프슛 게이지(q: 놓기 좋은 때에서 벗어난 정도 / 그 슛의 폭): 초록 · 노랑의 끝, 뛰기 전에 바로 뗀 슛을 치는 값,
+// 폰에서 폭을 넓히는 배(터치가 늦게 들어옴). 상대 AI 의 err 는 이 곡선에서 평균 확률이 전과 같게 맞춘 값
+export const GAUGE = { green: 0.3, yellow: 0.6, rushed: 0.75, phone: 1.12 };
 
 // 골대와 선의 치수(m, 1997년 FIBA: 3점 라인 6.25 m). wide 는 공격 자리(SPOTS)를 적은 기준 반폭이고, 코트의 길이 · 폭은
 // 대강당 앞 농구장의 것을 src/pickup.js 가 campus.json(statues.court)에서 읽는다(골대 사이 20.18 m, 폭 12 m)
@@ -97,7 +100,7 @@ export function isThree(out, lat) {
 
 // 슛이 들어갈 확률.
 //   kind: 'dunk' | 'layup' | 'jump', d: 골대까지(m), three: 3점슛인가, st: 쏘는 이의 능력치,
-//   q: 타이밍(0 딱 맞음 … 1 많이 어긋남), cover: 수비가 가린 정도(0 ~ 1)
+//   q: 타이밍(0 딱 맞음 … 1 많이 어긋남), cover: 수비가 가린 정도(0 ~ 1). 점프슛은 q 에 따라 1.25 ~ 0.4 배
 export function shotChance({ kind, d, three, st, q = 0.5, cover = 0 }) {
   let p;
   if (kind === 'dunk') p = 0.95 * (1 - 0.4 * cover);
@@ -106,7 +109,7 @@ export function shotChance({ kind, d, three, st, q = 0.5, cover = 0 }) {
     const base = three ? (0.37 - 0.05 * Math.max(0, d - 6.75)) * (0.35 + 0.95 * st.tre / 100)
       : (0.58 - 0.03 * Math.max(0, d - 3)) * (0.45 + 0.85 * st.sht / 100);
     const k = Math.min(1, Math.max(0, q));
-    p = base * (1.12 - 0.62 * k * k) * (1 - 0.5 * cover);
+    p = base * (1.25 - 0.85 * k * k) * (1 - 0.5 * cover);
   }
   return Math.min(0.97, Math.max(0.02, p));
 }

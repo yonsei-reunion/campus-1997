@@ -1,7 +1,7 @@
 // 농구 시합(src/pickup.js)의 자료와 셈(src/pickuprules.js): 선수 열둘, 코트와 인원, 팀 짜기, 3점 라인, 슛 확률, 전적.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, GOALS, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally, releaseName } from '../src/pickuprules.js';
+import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally, releaseName } from '../src/pickuprules.js';
 import { mulberry32 } from '../src/prng.js';
 import { GAME_LIST, NO_RANK } from '../src/games.js';
 
@@ -132,6 +132,12 @@ describe('shotChance', () => {
     assert.ok(shotChance({ ...base, q: 0.5 }) > shotChance({ ...base, q: 1 }));
     assert.ok(shotChance(base) > shotChance({ ...base, cover: 0.6 }));
     assert.ok(shotChance({ ...base, kind: 'layup' }) > shotChance({ ...base, kind: 'layup', cover: 0.8 }));
+  });
+  test('게이지: 초록에 맞추면 바로 뗀 슛보다 1.5배 넘게, 초록 끝도 바로 뗀 슛보다 20 %p 넘게 들어감', () => {
+    const at = (q) => shotChance({ ...base, q });
+    assert.ok(at(0) / at(GAUGE.rushed) > 1.5, `${at(0)} / ${at(GAUGE.rushed)}`);
+    assert.ok(at(GAUGE.green) - at(GAUGE.rushed) > 0.2, `${at(GAUGE.green)} - ${at(GAUGE.rushed)}`);
+    assert.ok(GAUGE.green < GAUGE.yellow && GAUGE.yellow <= GAUGE.rushed && GAUGE.phone >= 1);
   });
   test('덩크 > 레이업 > 중거리슛 > 3점슛', () => {
     const p = ROSTER.p04;

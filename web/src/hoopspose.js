@@ -50,7 +50,8 @@ export function addHoops(a, rig) {
 // the shot's and the lay-up's clips: their takes turn the body 60 ~ 140 degrees as they go up and carry it along
 // (the lay-up 2.6 m); here the body keeps facing where the holder faces and stays over it, the lean, the knees and the
 // rise kept. Once per clip (the actors of a rig share it): the turn about the up axis and the way along the floor taken
-// off Body's keys, measured from the first key
+// off Body's keys, measured from the first key; the feet and the knees' pole targets (Root's children like Body, keyed
+// where the take put them) moved with the body by the same turn and shift, or they stay behind and the feet stretch
 export function flatClip(a, clip) {
   if (clip.userData?.flat) return;
   const body = a.root.getObjectByName('Body');
@@ -58,21 +59,54 @@ export function flatClip(a, clip) {
   clip.userData = { ...(clip.userData || {}), flat: true };
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(body.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
   const qt = clip.tracks.find((t) => t.name === 'Body.quaternion'), pt = clip.tracks.find((t) => t.name === 'Body.position');
+  // per key of Body: the turn taken off (C) and where the body was (P) and is now (P2)
+  const turns = [];
   if (qt) {
-    const v = qt.values, inv = new THREE.Quaternion().fromArray(v, 0).invert(), q = new THREE.Quaternion(), rel = new THREE.Quaternion(), tw = new THREE.Quaternion();
+    const v = qt.values, inv = new THREE.Quaternion().fromArray(v, 0).invert(), q = new THREE.Quaternion(), rel = new THREE.Quaternion();
     for (let i = 0; i < v.length; i += 4) {
       q.fromArray(v, i);
       rel.copy(q).multiply(inv);
-      const d = rel.x * up.x + rel.y * up.y + rel.z * up.z;
-      tw.set(up.x * d, up.y * d, up.z * d, rel.w).normalize().invert();
+      const d = rel.x * up.x + rel.y * up.y + rel.z * up.z, tw = new THREE.Quaternion(up.x * d, up.y * d, up.z * d, rel.w).normalize().invert();
       q.premultiply(tw).toArray(v, i);
+      turns.push(tw);
     }
   }
+  const P = [], P2 = [];
   if (pt) {
     const v = pt.values, x0 = v[0], y0 = v[1], z0 = v[2];
     for (let i = 0; i < v.length; i += 3) {
+      P.push(new THREE.Vector3(v[i], v[i + 1], v[i + 2]));
       const k = (v[i] - x0) * up.x + (v[i + 1] - y0) * up.y + (v[i + 2] - z0) * up.z;
       v[i] = x0 + up.x * k; v[i + 1] = y0 + up.y * k; v[i + 2] = z0 + up.z * k;
+      P2.push(new THREE.Vector3(v[i], v[i + 1], v[i + 2]));
+    }
+  }
+  if (!turns.length && !P.length) return;
+  // the change at time t (between Body's keys)
+  const at = (times, list, t, lerpFn) => {
+    if (!list.length) return null;
+    let i = 0;
+    while (i < times.length - 1 && times[i + 1] <= t) i++;
+    if (i >= list.length - 1 || t <= times[i]) return list[Math.min(i, list.length - 1)].clone();
+    return lerpFn(list[i].clone(), list[i + 1], (t - times[i]) / (times[i + 1] - times[i]));
+  };
+  const one = new THREE.Quaternion(), zero = new THREE.Vector3();
+  const change = (t) => ({
+    C: at(qt?.times || [], turns, t, (x, y, u) => x.slerp(y, u)) || one,
+    P: at(pt?.times || [], P, t, (x, y, u) => x.lerp(y, u)) || zero,
+    P2: at(pt?.times || [], P2, t, (x, y, u) => x.lerp(y, u)) || zero,
+  });
+  const x = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const tr of clip.tracks) {
+    const m = /^(FootL|FootR|PTL|PTR)\.(position|quaternion)$/.exec(tr.name);
+    if (!m) continue;
+    const v = tr.values;
+    for (let k = 0; k < tr.times.length; k++) {
+      const c = change(tr.times[k]);
+      if (m[2] === 'position') {
+        // (a point carried with the body: about where the body was, turned, to where the body is)
+        x.fromArray(v, k * 3).sub(c.P).applyQuaternion(c.C).add(c.P2).toArray(v, k * 3);
+      } else q.fromArray(v, k * 4).premultiply(c.C).normalize().toArray(v, k * 4);
     }
   }
 }

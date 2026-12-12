@@ -23,7 +23,7 @@ import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
-import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
+import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
 import './pickup.css';
 
 const G = 9.8;
@@ -770,7 +770,7 @@ export class Pickup {
     // how far from the top of the jump a release may be (s, for q = 1): wider for a good shooter of this kind of
     // shot, narrower with a hand in the face (the gauge's green and yellow)
     const skill = (isThree((rim.x - p.x) * this.att[p.team], p.y - rim.y) ? p.st.tre : p.st.sht) / 100;
-    const win = 0.16 * (0.75 + 0.5 * skill) * (1 - 0.45 * this.coverOn(p));
+    const win = 0.16 * (0.75 + 0.5 * skill) * (1 - 0.45 * this.coverOn(p)) * (this.o.mobile ? GAUGE.phone : 1);
     Object.assign(p, { t: 0, tr: null, rel: null, gone: false, q: 0.5, win, dirT: Math.atan2(ry, rx), state: kind === 'jump' ? 'shoot' : kind });
     if (kind === 'jump') {
       // (the others play: let go about the top of the jump, off by their level)
@@ -928,13 +928,14 @@ export class Pickup {
     const I = this.in, b = this.ball, has = b.holder === p && b.state === 'held';
     if (p.state === 'shoot' && p.tr === null && (I.shootUp || !this.held)) {
       p.rel = p.t;
-      // let go before the feet leave the floor: an ordinary shot at the top of the jump; later: as it was timed
-      if (p.t < 0.34) { p.tr = p.top; p.q = 0.5; }
+      // let go before the feet leave the floor: a rushed shot at the top of the jump (the gauge not looked at: the
+      // yellow's end); later: as it was timed
+      if (p.t < 0.34) { p.tr = p.top; p.q = GAUGE.rushed; this.hint('게이지를 보고 초록에서 떼 보세요'); }
       else {
         p.tr = p.t;
         p.q = Math.min(1, Math.abs(p.t - p.top) / p.win);
-        if (p.q < 0.22) this.hint('딱 맞게 놓았어요');
-        else if (p.q > 0.6) this.hint(p.t < p.top ? '조금 빨리 놓았어요' : '조금 늦게 놓았어요');
+        if (p.q < GAUGE.green) this.hint('딱 맞게 놓았어요');
+        else if (p.q > GAUGE.yellow) this.hint(p.t < p.top ? '조금 빨리 놓았어요' : '조금 늦게 놓았어요');
       }
     }
     if (p.stun > 0 || (p.state !== 'free' && p.state !== 'hold')) return;
@@ -1497,7 +1498,7 @@ export class Pickup {
       G.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, calc(-100% - 30px))`;
       const t = me.rel ?? me.tr ?? me.t, let_go = me.tr !== null;
       this.needle.style.left = `${(clamp(t / SHOT.LATE, 0, 1) * 100).toFixed(1)}%`;
-      G.className = let_go ? (me.q < 0.22 ? 'good' : me.q <= 0.6 ? 'ok' : 'bad') : '';
+      G.className = let_go ? (me.q < GAUGE.green ? 'good' : me.q <= GAUGE.yellow ? 'ok' : 'bad') : '';
     }
     const ck = this.goal ? `${this.goal}점` : this.period > 2 ? '연장' : `${Math.floor(Math.ceil(this.clock) / 60)}:${String(Math.ceil(this.clock) % 60).padStart(2, '0')}`;
     const sc = !this.goal && (this.phase === 'live' || this.phase === 'dead') ? String(Math.max(0, Math.ceil(this.shotClock))) : '';
@@ -1524,12 +1525,13 @@ export class Pickup {
       E.how.innerHTML = mine ? '<kbd>스페이스</kbd> 슛(초록에서 떼기 · 골대로 달려들며 레이업) <kbd>K</kbd> 패스(길게: 높이 띄우기) <kbd>L</kbd> 페이크(서서) · 크로스오버(달리며)' : '<kbd>스페이스</kbd> 점프 <kbd>K</kbd> 선수 바꾸기 <kbd>L</kbd> 공 뺏기';
     }
   }
-  // the gauge's colours for a release window win (s, q = 1): green q < 0.22, yellow to 0.6, red after
+  // the gauge's colours for a release window win (s, q = 1): green q < GAUGE.green, yellow to GAUGE.yellow, red after
   // (top: this shooter's best moment)
   gaugeZones(win, top) {
     const pc = (t) => `${(clamp(t, 0, SHOT.LATE) / SHOT.LATE * 100).toFixed(1)}%`, Q = (q) => q * win;
-    const stops = [['rgba(255,255,255,.22)', 0, 0.34], ['rgba(255,255,255,.42)', 0.34, top - Q(0.6)], ['#ffd23a', top - Q(0.6), top - Q(0.22)],
-      ['#38c96a', top - Q(0.22), top + Q(0.22)], ['#ffd23a', top + Q(0.22), top + Q(0.6)], ['#d9534a', top + Q(0.6), SHOT.LATE]];
+    const gr = GAUGE.green, ye = GAUGE.yellow;
+    const stops = [['rgba(255,255,255,.22)', 0, 0.34], ['rgba(255,255,255,.42)', 0.34, top - Q(ye)], ['#ffd23a', top - Q(ye), top - Q(gr)],
+      ['#38c96a', top - Q(gr), top + Q(gr)], ['#ffd23a', top + Q(gr), top + Q(ye)], ['#d9534a', top + Q(ye), SHOT.LATE]];
     this.gauge.style.backgroundImage = `linear-gradient(90deg, ${stops.map(([c, a, b]) => `${c} ${pc(a)} ${pc(b)}`).join(', ')})`;
   }
   // a word from a player, over the head (스크린!, 여기!, 나이스!)
