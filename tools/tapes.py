@@ -56,12 +56,20 @@ ALT = {
     '8Ch_vB167Ew': 'V20kfzhjVw8',     # 김광석 「바람이 불어오는 곳」: 김광석 채널의 2022년 리마스터
     'OFwMzwBSMm0': 'NASQB-oJ6dI',     # 김광석 「너무 아픈 사랑은 사랑이 아니었음을」: 김광석 채널의 2022년 리마스터
 }
-# 같은 녹음의 공식 영상이 모두 막혀 있으면 → 그 곡의 다른 공식 녹음(방송사 채널): 영상 id, 길이(초), 속지에 적는 말.
-# 전람회 「기억의 습작」: 음반의 음원(Exhibition - Topic 두 개, 김동률 채널, 다날엔터테인먼트)은 모두 퍼 가기를 막음
-# (2026-12-13 tapes_embed.mjs). MBC 의 옛 음악 방송 채널(엠픽쓰리 MPICK3)에 있는 1994년 10월 대학가요제 무대는 됨
+# 같은 녹음의 공식 영상이 모두 막혀 있으면 → 그 곡의 다른 공식 녹음(음반사 · 가수 · 방송사 채널): 영상 id, 길이(초),
+# 속지에 적는 말. 1997년 7월 전의 녹음(방송 무대 · 라이브 앨범)을 먼저, 없으면 뒤의 녹음. 2026-12-13 tapes_embed.mjs 로
+# 막힌 곡마다 후보를 시험함(막힌 후보: 「기억의 습작」 음반 음원 다섯, 「이중 인격자」 · 「The Dreamer」 신해철 - Topic,
+# 「캔디」 KBS 가요톱10 1997)
 ALT_LIVE = {
-    'kRfqsYQSSvY': ('y5DtJ929kY4', 309, '1994 MBC 대학가요제 무대'),
+    'kRfqsYQSSvY': ('y5DtJ929kY4', 309, '1994 MBC 대학가요제 무대'),             # 전람회 「기억의 습작」: MBC 엠픽쓰리
+    '0LLmMMQC4R4': ('a2aQjRlOs_s', 299, '1995 라이브 앨범'),                    # 넥스트 「이중 인격자」: The Being Live Concert
+    'XXVjj9NfCow': ('pIcZrcj-5GQ', 321, '2006 넥스트 5.5집'),                   # 넥스트 「The Dreamer」: 1997 전 녹음은 막힘
+    'dKRRMHigt8Q': ('OxKs-0EuI8k', 188, '1999 「Invincible Legend」'),          # 이승환 「부기우기」: 지니뮤직
+    '3NUaXU1d-NY': ('ZSzC0ULMGPU', 216, '1996 MBC 인기가요 베스트50 무대'),      # H.O.T. 「캔디」: MBCkpop 1996-11-30
+    'DHNIor6TyII': ('RTje3EF8z8M', 220, '1997 MBC 고별무대, 「널 사랑한 만큼」에 이어'),  # H.O.T.: MBCkpop 1997-02-21
 }
+# 대체 녹음을 찾지 못한 곡(2026-12-13): 전람회 「J's Bar에서」(다날 · 김동률 채널 · KBS 2002 막힘), 신승훈 「Your Song」
+# (공식은 가수 채널 하나), 솔리드 「넌 누구니 (Techno)」(Solid - Topic 의 다른 판도 막힘)
 
 CTX = {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20251201.01.00', 'hl': 'ko', 'gl': 'KR'}}
 
