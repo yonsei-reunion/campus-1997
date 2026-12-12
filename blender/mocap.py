@@ -1169,6 +1169,10 @@ STRIDE_RUN, STRIDE_BRISK = 1.08, 1.15
 # negative value pitches a part forward). The jog (35_17) holds its head back the same 11 degrees over a chest at 8.
 _RUN = dict(lean=11.0, posture={'neck': -19.0, 'head': -21.0})
 _JOG = dict(posture={'neck': -9.0, 'head': -11.0})
+# Standing, a person's elbows are a little bent and the hands hang before the thighs: the men's takes held the
+# arms straight (the elbow bent 4 degrees, the women's 13), and a straight arm with the hand at its end reads long
+# (고증 4.13.5). Degrees the elbows bend more in the standing clips (to about 15 - 16)
+ELBOW_STAND = {'umc': 11.0, 'women': 3.0}
 # 'step': the slow walk in short steps, played while the walker turns on the spot (player.js; not one of the walks)
 STRIDE_STEP = 0.4
 CLIPS = {
@@ -1180,10 +1184,11 @@ CLIPS = {
         'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, arm_out=8, stride=STRIDE_RUN, **_RUN),
         'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=STRIDE_BRISK),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=STRIDE_STEP),
-        'idle': dict(take=('100style', 'Neutral_ID'), stand=(600, 960), fps=15, hold_feet=True),
-        'idle-shift': dict(take=('accad', 'Male2_A2_Sway'), stand=(100, 1000), fps=15, hold_feet=True, pose=-5, stance=0.85),
+        'idle': dict(take=('100style', 'Neutral_ID'), stand=(600, 960), fps=15, hold_feet=True, elbow=ELBOW_STAND['umc']),
+        'idle-shift': dict(take=('accad', 'Male2_A2_Sway'), stand=(100, 1000), fps=15, hold_feet=True, pose=-5, stance=0.85,
+                           elbow=ELBOW_STAND['umc']),
         'idle-look': dict(take=('accad', 'Male2_A4_LookAround'), stand=(1020, 1800), fps=15, hold_feet=True, pose=-5,
-                          turn=0.3, sway=0.5, look=0.26, calm=0.3),
+                          turn=0.3, sway=0.5, look=0.26, calm=0.3, elbow=ELBOW_STAND['umc']),
         'idle-fold': dict(take=('100style', 'ArmsFolded_ID'), stand=(600, 900), fps=15, hold_feet=True),
         'talk': dict(take=('ual1', 'Idle_Talking_Loop'), stand=(0, 88), fade=0, fps=15, hold_feet=True, stance=0.7, upright=12, stride=0.35),
         'phone': dict(take=('100style', 'OnPhoneRight_ID'), stand=(600, 900), fps=15, hold_feet=True),
@@ -1199,10 +1204,12 @@ CLIPS = {
                     **_RUN),
         'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92 * STRIDE_BRISK, sway=0.7, arm_out=10),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=0.92 * STRIDE_STEP, sway=0.7, arm_out=9),
-        'idle': dict(take=('accad', 'Female1_A01_Stand'), stand=(5, 70), fps=15, hold_feet=True, arm_out=4, **_F1),
-        'idle-shift': dict(take=('accad', 'Female1_A02_Sway'), stand=(15, 200), fps=15, hold_feet=True, arm_out=4, **_F1),
+        'idle': dict(take=('accad', 'Female1_A01_Stand'), stand=(5, 70), fps=15, hold_feet=True, arm_out=4,
+                     elbow=ELBOW_STAND['women'], **_F1),
+        'idle-shift': dict(take=('accad', 'Female1_A02_Sway'), stand=(15, 200), fps=15, hold_feet=True, arm_out=4,
+                           elbow=ELBOW_STAND['women'], **_F1),
         'idle-look': dict(take=('accad', 'Female1_A04_Look'), stand=(10, 200), fps=15, hold_feet=True, arm_out=4, look=0.42, calm=0.3,
-                          **_F1),
+                          elbow=ELBOW_STAND['women'], **_F1),
         'idle-fold': dict(take=('ual2', 'Idle_FoldArms_Loop'), stand=(0, 75), fade=0, fps=15, hold_feet=True, stance=0.7,
                           upright=12, stride=0.35),
         'talk': dict(take=('accad', 'Female1_D3_ConversationGestures'), stand=(30, 240), fps=15, hold_feet=True, arm_out=3,

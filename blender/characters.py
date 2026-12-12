@@ -558,8 +558,13 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # is the short part (고증 4.13.5: joint to joint 17 cm on the men, under a forearm of 22): standing, the elbows were
 # 5.5 cm and the fingertips 9 cm higher than a grown person's for the height.  Stretched evenly along each part
 # (stretch_arms), not by moving the forearm out, which piled the whole gain into the elbow's bend.
+# The women's upper arm less (1.13, not the men's 1.38): the women's pack has long legs and a short trunk (the hip
+# joints 5.6 cm higher for the height), and arms made long for the height hung the wrists down to the crotch.
+# The men's shoulder joints lay 10 cm under the shoulders' top, 3 - 4 cm lower than a person's: `up` raises them
+# (m) along the hanging upper arm, the arm as it hangs left where it was (raise_joints).
 # Hands like gloves (a middle finger of 11.4 cm, 2.7 cm thick at its root, where a man's is about 8 by 2): the hand
-# smaller about the wrist by `hand`, every finger again about its knuckle by `finger`.
+# smaller about the wrist by `hand` (.88 left them 1.4 - 2.4 cm longer than a person's for the height: 고증 4.13.5),
+# every finger again about its knuckle by `finger`.
 # A neck 8.7 cm wide (men; 7 cm women) for about 11.5 and 9.5: wider by `neck` at its foot, less under the jaw (the
 # head keeps its size).  The women's waist 21 cm wide under hips of 30: wider by `waist`, clothes and skin alike.
 # The shoulders are a level board with the neck stood on it (from the neck's foot the outline runs out 8 cm in the
@@ -574,10 +579,10 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # at the hips' height.  By place, as the rest: a tee's hem, the waistband under it and the thighs' tops move as one,
 # and the trousers are cut on what comes of it (cut_trousers).  The women: wider hips and more of a seat under a
 # waist left narrow (`waist` less than it was).
-BUILD = {'umc': dict(shoulder=.020, hip=-.022, arm=(1.38, 1.15), hand=.88, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
+BUILD = {'umc': dict(shoulder=.020, up=.035, hip=-.022, arm=(1.38, 1.15), hand=.80, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
                      girth=[(-.24, 0), (-.16, .06), (-.08, .16), (-.02, .26), (.03, .26), (.08, .20), (.16, .15), (.26, .13),
                             (.34, .06), (.42, 0)], deep=.35, seat=.06),
-         'women': dict(shoulder=.030, hip=0.0, arm=(1.26, 1.15), hand=.88, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
+         'women': dict(shoulder=.030, hip=0.0, arm=(1.13, 1.15), hand=.80, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
                        girth=[(-.26, 0), (-.16, .06), (-.08, .11), (.0, .11), (.07, .05), (.13, 0)], deep=.2, seat=.20,
                        chest=(.15, .12, .09), collar=(.075, .01, .12))}
 # The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
@@ -663,6 +668,84 @@ def relax_fingers(arm, meshes, rig, s):
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     stretch_arms(arm, meshes, b['arm'])
+    raise_joints(arm, meshes, rig, s)
+
+
+def _hang(arm, rig):
+    """Each upper arm turned down from the T pose to hang as shoulder_line has it (SHOULDER `out` degrees off the
+    upright): {side: (its matrix in the armature's space, rest to pose)}.  Leaves the pose so."""
+    P, out = arm.pose.bones, {}
+    for side, sx in (('L', 1), ('R', -1)):
+        ua, la = P['UpperArm.' + side], P['LowerArm.' + side]
+        d = la.head - ua.head
+        rotate_about_head(ua, 'Y', sx * (90 - SHOULDER[rig]['out'] + math.degrees(math.atan2(d.z, abs(d.x)))))
+        out[side] = ua.matrix @ ua.bone.matrix_local.inverted()
+    return out
+
+
+def raise_joints(arm, meshes, rig, s):
+    """The shoulder joints `up` (BUILD, m) higher along the upper arm as it hangs, the arm as it hangs where it was:
+    with the arms down (_hang) the mesh is posed on the old bones, the arm's bones are moved (the joint up the arm,
+    the elbow and all below it as the hanging arm carries them back to the T pose) and the mesh un-posed on the new.
+    So standing nothing moves; in the T pose the arm comes out of the shoulder higher and further out, and an arm
+    that swings or lifts turns about a point under the shoulder's top, not beside the chest."""
+    up = BUILD[rig].get('up', 0.0)
+    if not up:
+        return
+    aw = arm.matrix_world.copy()
+    ai = aw.inverted()
+    old = _hang(arm, rig)
+    B = arm.data.bones
+    new, shift = {}, {}
+    for side, M in old.items():
+        J = B['UpperArm.' + side].head_local.copy()
+        E = M @ B['LowerArm.' + side].head_local
+        D = (J - E).normalized() * (up / s)                  # (armature space: aw holds no scale)
+        R = M.to_3x3()
+        shift[side] = (J, D, D - R.inverted() @ D)
+        Jn = J + D
+        new[side] = Matrix.Translation(Jn) @ R.to_4x4() @ Matrix.Translation(-Jn)
+    for ob in meshes:
+        to_arm = ai @ ob.matrix_world
+        back = to_arm.inverted()
+        sides = {g.index: _arm_chain(g.name) for g in ob.vertex_groups}
+        for v in ob.data.vertices:
+            w, tot = {'L': 0.0, 'R': 0.0}, 0.0
+            for g in v.groups:
+                tot += g.weight
+                sd = sides.get(g.group)
+                if sd:
+                    w[sd] += g.weight
+            if tot < 1e-6 or w['L'] + w['R'] <= 0:
+                continue
+            Bo, Bn = Matrix.Diagonal((0, 0, 0, 0)), Matrix.Diagonal((0, 0, 0, 0))
+            for sd in 'LR':
+                Bo += old[sd] * (w[sd] / tot)
+                Bn += new[sd] * (w[sd] / tot)
+            rest = 1 - (w['L'] + w['R']) / tot
+            Bo += Matrix.Identity(4) * rest
+            Bn += Matrix.Identity(4) * rest
+            v.co = back @ (Bn.inverted() @ (Bo @ (to_arm @ v.co)))
+        ob.data.update()
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    for b in eb:
+        side = _arm_chain(b.name)
+        if not side:
+            continue
+        J, D, G = shift[side]
+        if b.name == 'UpperArm.' + side:
+            b.head = J + D
+            b.tail = b.tail + G
+        else:
+            b.head, b.tail = b.head + G, b.tail + G
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.view_layer.update()
 
 
 def _arm_chain(name):
@@ -5369,11 +5452,12 @@ def shoulder_line(parts, arm, rig, s, own=None):
                for u0, h0, mu, mh, sig in S['handles']]
     P, aw = arm.pose.bones, arm.matrix_world
     joint = {}
+    _hang(arm, rig)
+    up = BUILD[rig].get('up', 0.0) / s
     for side, sx in (('L', 1), ('R', -1)):
         ua, la = P['UpperArm.' + side], P['LowerArm.' + side]
-        d = la.head - ua.head
-        rotate_about_head(ua, 'Y', sx * (90 - S['out'] + math.degrees(math.atan2(d.z, abs(d.x)))))
-        joint[sx] = aw @ ua.head
+        # (the handles stay where they were made: at the joint before raise_joints moved it up the arm)
+        joint[sx] = aw @ (ua.head + (la.head - ua.head).normalized() * up)
     bpy.context.view_layer.update()
     top = {sx: ((aw @ P['Head'].head).z - joint[sx].z) * s for sx in joint}
     M = {pb.name: pb.matrix @ pb.bone.matrix_local.inverted() for pb in P}

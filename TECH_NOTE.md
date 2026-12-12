@@ -225,7 +225,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 17명의 GLB 는 Draco 로 압축합니다(`characters.py` 가 내보낸 뒤 `tools/draco_glb.mjs --normal 12`: gzip 한 명 207 → 80 KB, 17명 3.4 → 1.4 MB). GLB 를 직접 해석하는 도구(`nose_profile.py` · `lower_face.py` · `face_outline.py` · `metamoa_character.py`)는 `tools/glb_plain.py` 로 풀어서 읽습니다. 리그(`rig-*.glb`)는 그대로
 - 애니메이션은 남녀 리그 파일 둘(`rig-umc.glb` · `rig-women.glb`, 각 약 250 KB)에 들어 있습니다. 서기 · 걷기 · 뛰기 · 앉기는 모션 캡처를 리그에 옮긴 것입니다(`blender/mocap.py`, 자료는 `tools/fetch_mocap.py` 가 `assets_src/mocap/` 에 받음).
   - 농구 시합에서만 쓰는 동작(드리블 · 수비 · 레이업 · 점프)은 리그 파일에 넣지 않고 `hoops-umc.glb` · `hoops-women.glb` 에 따로 두어 경기를 시작할 때만 받음(아래 「농구 시합」)
-  - 여자의 ACCAD 테이크는 어깨를 2.6 cm 내려 두고 섬: `level` 로 쇄골의 평균 회전을 빼고 `posture` 로 목을 세움. Quaternius 의 서 있는 클립(팔짱 · 전화 · 남자의 이야기)은 한 발을 앞에 두고 16° 숙인 자세: `upright` · `stride` 로 세우고 발을 모음(고증 4.13)
+  - 여자의 ACCAD 테이크는 어깨를 2.6 cm 내려 두고 섬: `level` 로 쇄골의 평균 회전을 빼고 `posture` 로 목을 세움. Quaternius 의 서 있는 클립(팔짱 · 전화 · 남자의 이야기)은 한 발을 앞에 두고 16° 숙인 자세: `upright` · `stride` 로 세우고 발을 모음(고증 4.13). 서기 · 체중 이동 · 두리번은 팔꿈치를 더 굽혀(`ELBOW_STAND`: 남 11°, 여 3°) 15 ~ 16°로, 손이 허벅지 앞에 옴(고증 4.13.5)
   - 「둘러보라」는 연기의 테이크는 고개가 어깨 너머까지 돌아감(남 −123° ~ +105°): `CLIPS` 의 `look`(가슴에 대한 목 · 머리 회전을 줄임) · `calm`(그 회전을 눅임) · `turn`(골반이 도는 폭) · `sway` 로 ±30° 안팎까지 줄임(고증 4.13)
   - 클립: `walk-slow` · `walk` · `walk-fast`(남 0.80 · 1.38 · 1.60 m/s, 여 0.76 · 1.14 · 1.52 m/s) · `sprint`, `idle` · `idle-shift`(체중 이동) · `idle-look`(두리번) · `idle-fold`(팔짱) · `talk` · `phone`, `sit` · `sit-talk`. 손 흔들기(`emote-yes`) · 손 뻗기(`interact-right`)는 팩의 것, 고개 젓기(`emote-no`)는 `idle` 첫 자세에서 만듦
   - 원본과 구간은 `mocap.py` `CLIPS`(`characters.py -- --list` 가 표로 찍음). 남자 걸음은 CMU, 여자 걸음은 ACCAD, 서 있는 클립은 100STYLE · ACCAD, 앉기 · 대화는 Quaternius Universal Animation Library
@@ -256,8 +256,8 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 한 명 약 6,500 ~ 7,900 삼각형
 - 몸과 자세(고증 4.13): 팩의 몸을 그대로 쓰되 휴지 자세를 고칩니다(`characters.py` `relax_fingers`). 리그와 17명이 같은 값을 써서 클립이 그대로 맞습니다.
   - 손: 손가락 마디 2 ~ 4를 굽힌 모양이 휴지 자세(`FINGER_CURL`). 1번 뼈는 손허리뼈라 그대로. 클립에 손가락 채널은 없음
-  - 비례(`BUILD`): 어깨 관절을 바깥으로, 위팔 · 아래팔을 따로 늘이고(`stretch_arms`: 팩의 길이에 남 1.38 · 1.15배, 여 1.26 · 1.15배. 휴지 자세에서 정점마다 팔 뼈의 가중치 × 팔을 따라간 자리만큼 밀어 길이를 따라 고르게, 뼈의 머리 · 꼬리도 같은 식으로), 남자의 고관절과 발(`Foot` · `PT`: Root 의 자식)을 안으로. 옮기는 뼈는 부모 꼬리에서 떼고(`use_connect`), 자세를 메시에 적용한 뒤 휴지 자세로 삼음
-  - 손은 손목에서 0.88배, 손가락은 첫 마디에서 다시 0.88배(자세 뼈의 크기로). 목 · 여자 허리는 뼈는 두고 메시만 넓힘(`shape_body`: 가중치가 아니라 높이와 목 축에서의 거리로, 머리 · 몸 · 깃이 함께 움직이게)
+  - 비례(`BUILD`): 어깨 관절을 바깥으로, 남자는 위로도(`up` 3.5 cm, `raise_joints`: 팔을 내린 자세로 놓고 관절을 위팔을 따라 올린 뒤 새 뼈로 휴지 자세에 되돌려, 서 있는 모습은 그대로 두고 도는 점만 올림. `shoulder_line` 은 올리기 전 관절의 자리를 씀), 위팔 · 아래팔을 따로 늘이고(`stretch_arms`: 팩의 길이에 남 1.38 · 1.15배, 여 1.13 · 1.15배. 휴지 자세에서 정점마다 팔 뼈의 가중치 × 팔을 따라간 자리만큼 밀어 길이를 따라 고르게, 뼈의 머리 · 꼬리도 같은 식으로), 남자의 고관절과 발(`Foot` · `PT`: Root 의 자식)을 안으로. 옮기는 뼈는 부모 꼬리에서 떼고(`use_connect`), 자세를 메시에 적용한 뒤 휴지 자세로 삼음
+  - 손은 손목에서 0.80배, 손가락은 첫 마디에서 다시 0.88배(자세 뼈의 크기로). 목 · 여자 허리는 뼈는 두고 메시만 넓힘(`shape_body`: 가중치가 아니라 높이와 목 축에서의 거리로, 머리 · 몸 · 깃이 함께 움직이게)
   - 팔: 팩의 손 흔들기 · 손 뻗기 클립에서 쉬는 쪽 위팔을 몸 쪽으로, 여자는 아래팔을 길이 축으로(`ARMS_IN`, `arms_in` 이 키마다 다시 씀)
   - 고칠 때 빨리 보기: `-- <id> rigs` 로 빌드(한 명 3초)하고, 사람 GLB에 리그의 액션을 입혀 Workbench 로 렌더
 - 바지(고증 4.13): 팩의 바지를 넓히지 않고 다시 재단합니다(`cut_trousers`, `CUTS`). 빌드한 휴지 자세에서 바지 면을 1 cm마다 잘라 바깥 · 안 · 앞 · 뒤 윤곽을 측정하고, 팽팽히 당긴 선에 여유를 더한 네 선 사이로 단면을 맞춥니다. 재단은 남녀마다 일자 · 와이드 · 정장이고, 와이드를 입는 사람은 `PEOPLE` 의 `cut='wide'`.
