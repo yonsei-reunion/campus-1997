@@ -525,11 +525,16 @@ export class Pickup {
     }
     b.cut = best;
   }
+  // where a pass comes into the hands of the one it is for (court): before the chest, a bounce pass lower
+  passEnd(b) {
+    const q = b.to;
+    return { x: q.x + Math.cos(q.dir) * 0.3, y: q.y + Math.sin(q.dir) * 0.3, z: q.z + (b.kind === 'bounce' ? 0.55 : 0.68) * q.h };
+  }
   flyPass(dt) {
     const b = this.ball, q = b.to;
     b.t += dt;
     const u = Math.min(1, b.t / b.T);
-    const hx = q.x + Math.cos(q.dir) * 0.3, hy = q.y + Math.sin(q.dir) * 0.3, hz = q.z + (b.kind === 'bounce' ? 0.55 : 0.68) * q.h;
+    const { x: hx, y: hy, z: hz } = this.passEnd(b);
     // (a lead pass: to the spot ahead, the last of the way to the hands if they are there)
     let tx = hx, ty = hy;
     if (b.aim) { const w = Math.hypot(hx - b.aim.x, hy - b.aim.y) < 1.6 ? ease((u - 0.55) / 0.45) : 0; tx = lerp(b.aim.x, hx, w); ty = lerp(b.aim.y, hy, w); }
@@ -1396,12 +1401,16 @@ export class Pickup {
     else if (p.state === 'pass') { form.pose('pass', { t: p.t }); ballW = form.ball; }
     // (the fake: the shot's dip and rise up to where the feet would leave the floor, and back down)
     else if (p.state === 'fake') { form.pose('shot', { t: 0.33 * Math.sin(Math.PI * clamp(p.t / 0.42, 0, 1)), tr: null }); ballW = form.ball; }
-    else if (p.state === 'hold' && has) { form.pose('hold'); ballW = form.ball; }
+    else if (p.state === 'hold' && has) { form.pose('hold', { t: p.t }); ballW = form.ball; }
     else if (p.state === 'layup' || p.state === 'dunk') ballW = this.poseLay(p);
     else if (p.state === 'jump') this.poseJump(p);
     else if (p.state === 'steal') this.poseSteal(p);
     else if (has) ballW = this.poseDribble(p, dt, sp);
-    else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.3) form.pose('catch', { at: this.world(b.x, b.y, b.z), w: ease(1 - (b.T - b.t) / 0.3) });
+    else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.45) {
+      // (the hands up before the chest for it, turned to where it comes from: there by 0.15 s before it is)
+      const e = this.passEnd(b);
+      form.pose('catch', { at: this.world(b.x, b.y, b.z), to: this.world(e.x, e.y, e.z), w: ease((0.45 - (b.T - b.t)) / 0.3) });
+    }
     else if (J) {
       // (a high five: the hands meet between the two, over the taller head)
       const q = J.with;

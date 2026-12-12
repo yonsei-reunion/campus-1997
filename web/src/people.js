@@ -190,7 +190,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
         f.pose('catch', { at: toWorld(b.position), w: Math.min(1, k * 2.2) });
         slot.flying = null;
       } else if (u < CATCH + HOLD) {
-        f.pose('hold', { w: 1 });
+        f.pose('hold', { w: 1, t: u - CATCH });
         put(f.ball);
       } else if (!slot.flying) {
         a.holder.position.y = hopAt(f.one, t);

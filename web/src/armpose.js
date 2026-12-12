@@ -413,9 +413,20 @@ export class Hands {
         const axis = yOf(b).cross(palm).normalize().applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert());
         fingers.push({ b, rest: b.quaternion.clone(), axis, a });
       }
-      return { wrist, along: along.applyQuaternion(wq), palm: palm.applyQuaternion(wq), fingers };
+      // how far the four fingers are bent as they rest: the last bone's way from the second's (rad, their mean). The
+      // men's rest hand is bent further (77 degrees) than the women's (56)
+      const four = ['Index', 'Middle', 'Ring', 'Pinky'].map((n) => [f(n + 2 + s), f(n + 4 + s)]).filter(([a, b]) => a && b);
+      const bend = four.reduce((sum, [a, b]) => sum + yOf(a).angleTo(yOf(b)), 0) / (four.length || 1);
+      return { wrist, along: along.applyQuaternion(wq), palm: palm.applyQuaternion(wq), fingers, bend };
     });
     this.ok = this.sides.every(Boolean);
+  }
+
+  // the curl (for curl() and grip()) that leaves the fingers bent by `bend` rad, second bone to last: the same hand
+  // whatever a model's fingers rest at (the two hands' mean)
+  curlFor(bend) {
+    if (!this.ok) return 0;
+    return (bend - (this.sides[0].bend + this.sides[1].bend) / 2) / (CURL[3] + CURL[4]);
   }
 
   // curl the fingers of hand i (0 = L, 1 = R) c of the way shut

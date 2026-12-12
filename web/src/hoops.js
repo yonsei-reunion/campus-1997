@@ -41,7 +41,7 @@ export function verdict(q) {
   if (q < 0) return [a > 2.2 ? '너무 빨라요' : '조금 빨라요', 'early'];
   return [a > 2.2 ? '너무 늦어요' : '조금 늦어요', 'late'];
 }
-const _to = new THREE.Vector3(), _n = new THREE.Vector3();
+const _to = new THREE.Vector3(), _n = new THREE.Vector3(), _at = new THREE.Vector3();
 
 // one ball: ground (resting or rolling) | flying | held | pass (on its way to the walker's hands) | pile (the game's,
 // at the friend's feet) | away (not in the scene)
@@ -80,6 +80,7 @@ export class Basketball {
     this.shots = 0; this.makes = 0;
     this.form = new BallForm(player.actor);
     this.mine = null;           // the ball in the walker's hands
+    this.heldT = 0;             // s since it came into them
     this.pick = null;           // { b, t, at, wait } from E to the ball at the chest: t < 0 going up to it (wait: s so far)
     this.shot = null;           // { t, tr, hoop, d, win, q, ball, gone } from the press to the end of the follow-through
     this.armW = 0;              // how far the arms follow the ball instead of the walk / idle clip
@@ -220,6 +221,7 @@ export class Basketball {
 
   take(b) {
     this.mine = b;
+    this.heldT = 0;
     b.state = 'held'; b.pass = null; b.shot = null;
     b.vel.set(0, 0, 0);
   }
@@ -342,11 +344,14 @@ export class Basketball {
         pk.b.mesh.rotation.y = pl.heading;
       }
     } else if (this.mine) {
-      f.pose('hold', { w: this.armW, fp, eyeH });
+      f.pose('hold', { w: this.armW, fp, eyeH, t: this.heldT });
+      this.heldT += dt;
       if (f.ball) this.mine.pos.copy(f.ball);
       this.mine.mesh.rotation.y = pl.heading;
     } else if (catching) {
-      f.pose('catch', { at: inc.pos, w: this.armW });
+      // (where the ball will be once this frame's flight is stepped, below: the hands are round it as it comes in,
+      // not a frame behind it)
+      f.pose('catch', { at: active ? this.passPos(inc, inc.pass.t + dt, _at) : inc.pos, w: this.armW });
     } else if (this.armW > 0) f.pose('free', { w: this.armW });
     else if (f.last) f.rest();
     this.drawMeter();
@@ -370,15 +375,19 @@ export class Basketball {
   }
 
   // a pass on its way: to where the walker holds the ball (wherever they have moved to)
+  passPos(b, t, out) {
+    const p = b.pass, u = Math.min(1, t / p.T);
+    const to = this.form.holdPoint(this.player.cam.fp, this.player.eyeH, _to);
+    out.lerpVectors(p.from, to, u);
+    out.y += p.arc * 4 * u * (1 - u);
+    return out;
+  }
   flyPass(b, dt) {
     const p = b.pass;
     p.t += dt;
-    const u = Math.min(1, p.t / p.T);
-    const to = this.form.holdPoint(this.player.cam.fp, this.player.eyeH, _to);
-    b.pos.lerpVectors(p.from, to, u);
-    b.pos.y += p.arc * 4 * u * (1 - u);
+    this.passPos(b, p.t, b.pos);
     b.mesh.rotation.x -= dt * 9;
-    if (u >= 1) {
+    if (p.t >= p.T) {
       this.take(b);
       this.onSound?.('catch', b.pos, 2);
       this.game?.onCatch?.(b);
