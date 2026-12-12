@@ -558,10 +558,15 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # is the short part (고증 4.13.5: joint to joint 17 cm on the men, under a forearm of 22): standing, the elbows were
 # 5.5 cm and the fingertips 9 cm higher than a grown person's for the height.  Stretched evenly along each part
 # (stretch_arms), not by moving the forearm out, which piled the whole gain into the elbow's bend.
-# The women's upper arm less (1.13, not the men's 1.38): the women's pack has long legs and a short trunk (the hip
-# joints 5.6 cm higher for the height), and arms made long for the height hung the wrists down to the crotch.
+# The women's upper arm less (1.20, not the men's 1.38): the wrists 4.3 cm under the hip joints, as the men's.
+# The women's pack stands on long legs under a short trunk: the knees 2.6 cm and the hip joints 5 cm higher than a
+# person's for the height (고증 4.13.6).  `legs` = (knee, hip joint) lowered (m), the ankles, the chest and all above
+# it where they were: the shins and the thighs shorter, the trunk from the hip joints to the chest longer by as much
+# (shorten_legs, by height in the T pose).
 # The men's shoulder joints lay 10 cm under the shoulders' top, 3 - 4 cm lower than a person's: `up` raises them
-# (m) along the hanging upper arm, the arm as it hangs left where it was (raise_joints).
+# (m) along the hanging upper arm, the arm as it hangs left where it was (raise_joints).  Only 2 cm: at 3.5 an arm
+# held out before the chest (a shot) stood 3.5 cm further up and out, and the shoulder's skin, the trunk's,
+# stretched thin between (고증 4.13.5).
 # Hands like gloves (a middle finger of 11.4 cm, 2.7 cm thick at its root, where a man's is about 8 by 2): the hand
 # smaller about the wrist by `hand` (.88 left them 1.4 - 2.4 cm longer than a person's for the height: 고증 4.13.5),
 # every finger again about its knuckle by `finger`.
@@ -579,12 +584,12 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # at the hips' height.  By place, as the rest: a tee's hem, the waistband under it and the thighs' tops move as one,
 # and the trousers are cut on what comes of it (cut_trousers).  The women: wider hips and more of a seat under a
 # waist left narrow (`waist` less than it was).
-BUILD = {'umc': dict(shoulder=.020, up=.035, hip=-.022, arm=(1.38, 1.15), hand=.80, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
+BUILD = {'umc': dict(shoulder=.020, up=.020, hip=-.022, arm=(1.38, 1.15), hand=.80, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
                      girth=[(-.24, 0), (-.16, .06), (-.08, .16), (-.02, .26), (.03, .26), (.08, .20), (.16, .15), (.26, .13),
                             (.34, .06), (.42, 0)], deep=.35, seat=.06),
-         'women': dict(shoulder=.030, hip=0.0, arm=(1.13, 1.15), hand=.80, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
+         'women': dict(shoulder=.030, hip=0.0, arm=(1.20, 1.15), hand=.80, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
                        girth=[(-.26, 0), (-.16, .06), (-.08, .11), (.0, .11), (.07, .05), (.13, 0)], deep=.2, seat=.20,
-                       chest=(.15, .12, .09), collar=(.075, .01, .12))}
+                       chest=(.15, .12, .09), collar=(.075, .01, .12), legs=(.026, .050))}
 # The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
 # blender/mocap.py; the pack's wave and reach are kept).  The arm that is not gesturing in toward the body, as the
 # standing clips hold it: clip -> the side, degrees in, degrees the forearm is turned about its length
@@ -667,8 +672,55 @@ def relax_fingers(arm, meshes, rig, s):
     bpy.ops.object.mode_set(mode='OBJECT')
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
+    shorten_legs(arm, meshes, b.get('legs'), s)
     stretch_arms(arm, meshes, b['arm'])
     raise_joints(arm, meshes, rig, s)
+
+
+def shorten_legs(arm, meshes, legs, s):
+    """The knees and the hip joints lower by legs = (knee, hip) (m, BUILD), the ankles and the chest's joint and all
+    above it as they were: every point of the meshes and every bone's head and tail moved down by a height map, eased
+    in straight lines between those four heights (the shin, the thigh shortened; the belly, the waist and the pelvis
+    stretched).  In the T pose, where the legs stand upright and the arms lie over the chest's joint."""
+    if not legs:
+        return
+    aw = arm.matrix_world.copy()
+    B = arm.data.bones
+    z = lambda n: (aw @ B[n].head_local).z
+    # (the shin's bone is a stub under the knee: the foot's joint, at the sole, stands for the ankle)
+    knots = [(z('Foot.L'), 0.0), (z('LowerLeg.L'), -legs[0] / s), (z('UpperLeg.L'), -legs[1] / s),
+             (z('Chest'), 0.0)]
+
+    def dz(h):
+        if h <= knots[0][0] or h >= knots[-1][0]:
+            return 0.0
+        for (h0, d0), (h1, d1) in zip(knots, knots[1:]):
+            if h <= h1:
+                return d0 + (d1 - d0) * (h - h0) / (h1 - h0)
+        return 0.0
+    for ob in meshes:
+        mw = ob.matrix_world.copy()
+        mi = mw.inverted()
+        for v in ob.data.vertices:
+            c = mw @ v.co
+            d = dz(c.z)
+            if d:
+                v.co = mi @ Vector((c.x, c.y, c.z + d))
+        ob.data.update()
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    ai = aw.inverted()
+    new = {}
+    for b in arm.data.edit_bones:
+        h, t = aw @ b.head, aw @ b.tail
+        new[b.name] = (ai @ Vector((h.x, h.y, h.z + dz(h.z))), ai @ Vector((t.x, t.y, t.z + dz(t.z))), b.roll)
+    for n, (h, t, r) in new.items():
+        eb = arm.data.edit_bones[n]
+        eb.head, eb.tail, eb.roll = h, t, r
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.view_layer.update()
 
 
 def _hang(arm, rig):

@@ -903,6 +903,9 @@ reference/ 사진 출처
 - 승민 · 서연 · 성구의 턱선 · 어깨선(2026-11-26, 사진은 저장하지 않고 보며 측정, reference/고증/4.9.4_턱선.md · 4.13.1_어깨선.md 「세 주인공」): 위키미디어 공용의 사진 여덟 장
   - 승민: https://commons.wikimedia.org/?curid=138297996 · https://commons.wikimedia.org/?curid=74155954 · https://commons.wikimedia.org/?curid=181237506
   - 서연: https://commons.wikimedia.org/?curid=158091279 · https://commons.wikimedia.org/?curid=116743744 · https://commons.wikimedia.org/?curid=182862147
+- 서연의 허리 높이(2026-12-13, 사진은 저장하지 않고 보며 측정, reference/고증/4.13.6_다리_길이.md 「서연과 사진」): 위키미디어 공용의 사진(CC BY 4.0)
+  - 허리 높이를 측정: https://commons.wikimedia.org/?curid=50162932 (2016년 7월 제작발표회, 서서 신발까지)
+  - 다리를 읽지 못함(원피스 · 긴 치마 · 앉은 자세): https://commons.wikimedia.org/?curid=50163280 · https://commons.wikimedia.org/?curid=53413576 · https://commons.wikimedia.org/?curid=53413547
   - 성구: https://commons.wikimedia.org/?curid=180369845 · https://commons.wikimedia.org/?curid=47832790
   - 성구의 턱을 한 번 더 맞추며 더 본 것(같은 날): https://commons.wikimedia.org/?curid=192741690 · https://commons.wikimedia.org/?curid=29742247 · https://commons.wikimedia.org/?curid=29741880 (2011) · https://commons.wikimedia.org/?curid=119913205 (2017) · https://commons.wikimedia.org/?curid=164692679 (2023) · https://commons.wikimedia.org/?curid=164690892 (2025), 기사 · 화보의 사진 https://newspim.com/news/view/20130913000141 (2013) · https://www.elle.co.kr/article/58760 (2021) · https://isplus.com/article/view/isp202205250144 (2022)
 - 승민 · 서연의 아래 얼굴, 승민의 앞머리(2026-11-27, 사진은 저장하지 않고 보며 측정, reference/고증/4.9.6_아래_얼굴과_눈썹.md): 위키미디어 공용의 사진 네 장과 같은 영화의 장면 세 장(만든 이가 줌)
