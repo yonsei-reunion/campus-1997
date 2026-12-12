@@ -262,10 +262,10 @@ PEOPLE = {
     # low brown brows, a soft smile. Long straight hair tucked behind the left ear (reference/고증 4.9.16).
     'p11': woman('long', 'Formal', 'Formal', 'Formal',
                          {'LimeGreen': '#a3202c', 'Yoke': '#eadfc8', 'Tee': '#f3f0e8', 'Skirt': JEANS['mid'], 'feet:Red': '#1c1c1f',
-                          'Skin': '#f5d5c2', 'Hair': '#251a17', 'Band': '#a87a34', 'Brow': '#50382f'},
+                          'Skin': '#f5d5c2', 'Hair': '#251a17', 'Band': '#e3c443', 'Brow': '#50382f'},
                          'red knit with a cream band across the chest and the sleeves over a white tee, denim skirt to above '
                          'the knee, black shoes; long straight dark brown hair, a side-swept fringe tucked behind the left ear, '
-                         'an amber hairband',
+                         'a yellow hairband',
                          paint={'body': [dict(of=('Skin',), to='LimeGreen', x=(0, .585)),       # (the sleeves, and a round neck)
                                          # the tee's collar in it: behind the neck a band, in front a round neck
                                          # under the knit's, and skin in that.  Behind the neck and at its sides the
