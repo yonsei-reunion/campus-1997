@@ -19,9 +19,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HERO, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
+import { aimOf, aimShot, bankShot, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
-import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
+import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
 import './pickup.css';
 
 const G = 9.8;
@@ -68,6 +69,8 @@ class Sfx {
   board() { const o = this.out; if (o) this.s._tone(o, { f: 170, f1: 110, gain: 0.4, attack: 0.002, decay: 0.14 }); }
   swish() { const o = this.out; if (o) this.s._burst(o, { f: 5200, f1: 2600, q: 0.8, gain: 0.3, attack: 0.02, decay: 0.2 }); }
   catch() { const o = this.out; if (o) this.s._burst(o, { f: 900, q: 0.6, gain: 0.2, attack: 0.001, decay: 0.04 }); }
+  // a sneaker's scuff on the asphalt (a sharp cut, a stop)
+  scuff(k = 1) { const o = this.out; if (o) this.s._burst(o, { f: 2400, f1: 1500, q: 1.2, gain: 0.07 * k, attack: 0.003, decay: 0.07 }); }
   whistle(long = false) {
     const o = this.out; if (!o) return;
     const t0 = this.s.ctx.currentTime, n = long ? 9 : 5;
@@ -125,13 +128,15 @@ export class Pickup {
     this.held = false;
     this.paused = false;
     this.players = [];
-    this.in = { x: 0, y: 0, shoot: false, shootDown: false, shootUp: false, pass: false, steal: false };
-    this.prefs = { mode: 'full', n: 4, mins: 2, level: 'normal' };
+    this.in = { x: 0, y: 0, shoot: false, shootDown: false, shootUp: false, pass: false, lob: false, steal: false };
+    this.passDown = 0;
+    this.prefs = { mode: 'full', n: 4, mins: 2, level: 'normal', goal: 0 };
     try { Object.assign(this.prefs, JSON.parse(safeGet(PREFS) || '{}')); } catch { /* as they are */ }
     if (!MODES[this.prefs.mode]) this.prefs.mode = 'full';
     if (!MODES[this.prefs.mode].sizes.includes(this.prefs.n)) this.prefs.n = 4;
     if (!LENGTHS.includes(this.prefs.mins)) this.prefs.mins = 2;
     if (!LEVELS[this.prefs.level]) this.prefs.level = 'normal';
+    if (!GOALS.includes(this.prefs.goal)) this.prefs.goal = 0;
     this.dom();
     this.listen();
   }
@@ -210,6 +215,7 @@ export class Pickup {
     this.state = 'play';
     document.body.classList.add('pickup');
     this.hud.hidden = false;
+    this.callsEl.hidden = false;
     this.touchEl.hidden = !o.mobile;
     this.startPeriod(1, true);
     this.frame(0);
@@ -221,6 +227,9 @@ export class Pickup {
     const o = this.o, cfg = this.cfg, F = this.F;
     this.level = LEVELS[cfg.level];
     this.half = cfg.mode === 'half';
+    // the street's rules (동네 농구): first to `goal` points, no clocks; on one basket the team that scores keeps the
+    // ball and every restart is checked at the top (the ball to the defender and back)
+    this.goal = cfg.goal || 0;
     this.att = this.half ? [1, 1] : [1, -1];
     this.score = [0, 0];
     this.counts = {};                 // what happened how often (headless checks)
@@ -240,6 +249,7 @@ export class Pickup {
       this.scene.add(a.holder);
       a.holder.position.copy(this.world(0, 0, 0));
       a.holder.updateMatrixWorld(true);
+      for (const c of rig.clips) if (c.name === 'b-layup') this.flatClip(a, c);
       a.mixer.update(0);
       const st = ROSTER[id], h = tallOf(id) * a.tall;
       // (their shadows: the walk's own, the sun's map or the phones' blobs)
@@ -248,6 +258,7 @@ export class Pickup {
       const p = { id, name: HERO[id]?.name ?? id, team: t, idx: i, rank: rankOf(id), pos: st.pos, st, a, h, meta: rig.meta,
         form: new BallForm(a), keep: new ArmKeep(a.root), woman: isWoman(id),
         x: 0, y: 0, z: 0, vx: 0, vy: 0, dir: 0, state: 'free', t: 0, tr: null, cool: 0, stun: 0, posed: false,
+        top: SHOT.TOP + (st.rel || 0),       // (when this one lets a jump shot go best)
         speed: (2.7 + 3.5 * st.spd / 100) * (t === 1 ? this.level.speed : 1), jumpH: 0.3 + 0.38 * st.reb / 100, reach: 1.3 * h, reachW: 1.1 * h,
         pts: 0, made: 0, tried: 0, stl: 0, rebs: 0, blk: 0,
         ai: { t: 0, plan: 'spot', until: 0, wx: 0, wy: 0, wt: 0, jumpAt: null, reb: null, cut: 0, front: 0, side: 1 }, drib: 0, freeW: 0,
@@ -271,6 +282,9 @@ export class Pickup {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.95, depthWrite: false }));
     this.ring.renderOrder = 3;
     this.things.add(this.ring);
+    this.passRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }));
+    this.passRing.renderOrder = 3;
+    this.things.add(this.passRing);
     this.things.add(this.lines());
     this.ball = { state: 'dead', x: 0, y: 0, z: R, vx: 0, vy: 0, vz: 0, holder: null, last: null, spin: 0 };
     this.ctrl = this.teamsP[0].find((p) => p.id === cfg.hero) || this.teamsP[0][0];
@@ -285,6 +299,36 @@ export class Pickup {
     this.shake = 0;
     this.msgT = 0;
     this.tNow = 0;
+  }
+
+  // the shot's and the lay-up's clips: their takes turn the body 60 ~ 140 degrees as they go up and carry it along
+  // (the lay-up 2.6 m); here the body keeps facing where the game turns the holder and stays over it, the lean, the
+  // knees and the rise kept. Once per clip (the actors of a rig share it): the turn about the up axis and the way
+  // along the floor taken off Body's keys, measured from the first key
+  flatClip(a, clip) {
+    if (clip.userData?.flat) return;
+    const body = a.root.getObjectByName('Body');
+    if (!body?.parent) return;
+    clip.userData = { ...(clip.userData || {}), flat: true };
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(body.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    const qt = clip.tracks.find((t) => t.name === 'Body.quaternion'), pt = clip.tracks.find((t) => t.name === 'Body.position');
+    if (qt) {
+      const v = qt.values, inv = new THREE.Quaternion().fromArray(v, 0).invert(), q = new THREE.Quaternion(), rel = new THREE.Quaternion(), tw = new THREE.Quaternion();
+      for (let i = 0; i < v.length; i += 4) {
+        q.fromArray(v, i);
+        rel.copy(q).multiply(inv);
+        const d = rel.x * up.x + rel.y * up.y + rel.z * up.z;
+        tw.set(up.x * d, up.y * d, up.z * d, rel.w).normalize().invert();
+        q.premultiply(tw).toArray(v, i);
+      }
+    }
+    if (pt) {
+      const v = pt.values, x0 = v[0], y0 = v[1], z0 = v[2];
+      for (let i = 0; i < v.length; i += 3) {
+        const k = (v[i] - x0) * up.x + (v[i + 1] - y0) * up.y + (v[i + 2] - z0) * up.z;
+        v[i] = x0 + up.x * k; v[i + 1] = y0 + up.y * k; v[i + 2] = z0 + up.z * k;
+      }
+    }
   }
 
   // the court's lines, chalked for the game (the yard has none): the sidelines and baselines, the middle line and its
@@ -361,6 +405,8 @@ export class Pickup {
     this.hud.hidden = true;
     this.touchEl.hidden = true;
     this.label.hidden = true;
+    this.gauge.hidden = true;
+    this.callsEl.hidden = true;
     document.body.classList.remove('pickup');
     this.state = 'off';
     if (this.cam0) { o.camera.fov = this.cam0.fov; o.camera.updateProjectionMatrix(); }
@@ -379,7 +425,7 @@ export class Pickup {
     const team = n % 2 ? 0 : 1;                           // (you first, they after the break; then you again)
     this.off = team;
     const F = this.F, N = this.cfg.n, ball = this.ball;
-    for (const p of this.players) { Object.assign(p, { z: 0, vx: 0, vy: 0, state: 'free', t: 0, tr: null, stun: 0, cool: 0 }); p.ai.reb = null; p.ai.jumpAt = null; }
+    for (const p of this.players) { Object.assign(p, { z: 0, vx: 0, vy: 0, state: 'free', t: 0, tr: null, stun: 0, cool: 0, cross: null, hung: 0 }); p.ai.reb = null; p.ai.jumpAt = null; p.ai.screen = null; }
     const s = this.att[team];
     if (this.half) {
       this.teamsP[team].forEach((p, i) => { const sp = this.spotOf(p); p.x = sp.x; p.y = sp.y; });
@@ -399,7 +445,7 @@ export class Pickup {
     this.phase = 'ready';
     this.readyT = first ? 2.6 : 2.0;
     this.readyN = 3;
-    this.say(n === 1 ? `${MODES[this.cfg.mode].name} ${this.cfg.n} : ${this.cfg.n}` : n === 2 ? '후반' : '연장 · 먼저 넣는 팀이 이겨요', 1800);
+    this.say(n === 1 ? `${MODES[this.cfg.mode].name} ${this.cfg.n} : ${this.cfg.n}${this.goal ? ` · ${this.goal}점 내기` : ''}` : n === 2 ? '후반' : '연장 · 먼저 넣는 팀이 이겨요', 1800);
     this.pickCtrl();
   }
 
@@ -419,7 +465,7 @@ export class Pickup {
     this.off = team;
     this.shotClock = SHOT_CLOCK;
     if (this.half && live) this.mustClear = true;
-    for (const p of this.players) { p.ai.t = 0.2 + Math.random() * 0.3; p.ai.plan = 'spot'; }
+    for (const p of this.players) { p.ai.t = 0.2 + Math.random() * 0.3; p.ai.plan = 'spot'; p.ai.screen = null; p.cross = null; }
   }
 
   // a dead ball: `kind` score | out | clock (the 24 seconds); `team` gets it. The whole court: one of them takes it
@@ -429,12 +475,13 @@ export class Pickup {
     const F = this.F, b = this.ball;
     if (this.phase !== 'live') return;
     this.phase = 'dead';
-    for (const p of this.players) { p.ai.reb = null; p.ai.jumpAt = null; }
+    for (const p of this.players) { p.ai.reb = null; p.ai.jumpAt = null; p.ai.screen = null; p.cross = null; }
     const T = this.teamsP[team];
-    let spot, taker, recv = null, recvAt = null;
+    let spot, taker, recv = null, recvAt = null, check = null;
     if (this.half) {
       taker = T[0];
       spot = { x: F.rimX - 8.4, y: 0 };
+      if (this.goal) check = this.teamsP[1 - team].find((o) => o.mark === taker) || this.teamsP[1 - team][0];
     } else if (kind === 'score') {
       const s = -this.att[team];                    // (their own basket's end)
       spot = { x: s * (F.half + 0.7), y: (b.y > 0 ? 1 : -1) * 1.7 };
@@ -451,7 +498,7 @@ export class Pickup {
       recv = [...T].filter((q) => q !== taker).sort((p2, q) => d2(p2, spot) - d2(q, spot))[0];
       recvAt = { x: clamp(spot.x - Math.sign(spot.x) * (side ? 0 : 4), -F.half + 1.5, F.half - 1.5), y: clamp(spot.y - Math.sign(spot.y) * (side ? 4 : 0), -F.wide + 1.5, F.wide - 1.5) };
     }
-    this.dead = { kind, team, spot, taker, recv, recvAt, t: 0, stage: 'go', hold: 0 };
+    this.dead = { kind, team, spot, taker, recv, recvAt, check, t: 0, stage: 'go', hold: 0 };
     this.off = team;
     this.shotClock = SHOT_CLOCK;
     this.mustClear = false;
@@ -463,13 +510,23 @@ export class Pickup {
     const D = this.dead, b = this.ball;
     D.t += dt;
     if (D.stage === 'go') {
-      const there = d2(D.taker, D.spot) < 0.35, set = !D.recv || d2(D.recv, D.recvAt) < 1.2;
+      const there = d2(D.taker, D.spot) < 0.35, set = (!D.recv || d2(D.recv, D.recvAt) < 1.2) && (!D.check || d2(D.check, this.checkAt(D)) < 0.5);
       if (D.t > (D.kind === 'score' ? 1.1 : 0.9) && ((there && set) || D.t > 4.5)) {
         if (!there) { D.taker.x = D.spot.x; D.taker.y = D.spot.y; }
         if (b.state !== 'held' || b.holder !== D.taker) { this.off = D.team; this.give(D.taker); if (D.team === 0) this.ctrl = D.recv || D.taker; }
         D.stage = 'hold';
         D.hold = 0;
       }
+    } else if (D.stage === 'hold' && D.check) {
+      // the check: to the defender, who has it a moment and gives it back; then play
+      D.hold += dt;
+      if (D.hold > 0.45) { D.stage = 'check'; this.checkPass(D.taker, D.check); this.call(D.taker, '체크'); }
+    } else if (D.stage === 'check') {
+      if (b.state === 'held' && b.holder === D.check) { D.stage = 'back'; D.hold = 0; }
+    } else if (D.stage === 'back') {
+      D.hold += dt;
+      if (D.hold > 0.4 && b.holder === D.check && D.check.state !== 'pass') this.checkPass(D.check, D.taker);
+      if (b.state === 'held' && b.holder === D.taker && D.hold > 0.5) { this.phase = 'live'; this.dead = null; this.sfx.whistle(); }
     } else if (D.stage === 'hold') {
       D.hold += dt;
       if (D.hold > 0.45) {
@@ -483,28 +540,57 @@ export class Pickup {
 
   // ---------------------------------------------------------------- the ball
   // a pass from p to q (sure: it cannot be cut off -- the pass in from out of bounds)
-  pass(p, q, sure = false) {
+  // how: 'lob' (over the defence), or null: a chest pass, a bounce pass if someone stands in its way
+  pass(p, q, sure = false, how = null) {
     if (!q || q === p) return;
-    p.state = 'pass'; p.t = 0; p.to = q; p.sure = sure;
+    p.state = 'pass'; p.t = 0; p.to = q; p.sure = sure; p.gone = false; p.how = how;
     p.dirT = Math.atan2(q.y - p.y, q.x - p.x);
     if (p.team === 0) this.ctrl = q;
   }
+  // the check before play on one basket: a sure pass that changes nobody's ball
+  checkPass(p, q) {
+    Object.assign(p, { state: 'pass', t: 0, to: q, sure: true, check: true, gone: false, dirT: Math.atan2(q.y - p.y, q.x - p.x) });
+  }
+  // where the defender stands for the check: between the one at the top and the basket
+  checkAt(D) {
+    const rim = this.rimOf(D.team), dx = rim.x - D.spot.x, dy = rim.y - D.spot.y, l = Math.hypot(dx, dy) || 1;
+    return { x: D.spot.x + dx / l * 1.7, y: D.spot.y + dy / l * 1.7 };
+  }
+  // the pass leaves the hands: a chest pass; a bounce pass under a defender's hands in the way (slower, harder to
+  // reach); a lob over them (slower again, only one near the catch can get a hand to it). To one running: ahead of
+  // them, where they will be (a lead pass)
   releasePass(p) {
-    const b = this.ball, q = p.to, L = this.level;
-    const d = d2(p, q), sp = 10 + 7 * p.st.pas / 100;
-    Object.assign(b, { state: 'pass', holder: null, last: p, from: { x: b.x, y: b.y, z: b.z }, to: q, T: Math.max(0.16, d / sp), t: 0, arc: 0.03 * d + (d > 9 ? 0.06 * (d - 9) : 0), cut: null });
+    const b = this.ball, q = p.to, L = this.level, F = this.F;
+    let d = d2(p, q), kind = p.how || 'chest';
+    const lane = (o, ax, ay) => { const l2 = ax * ax + ay * ay || 1, s = ((o.x - b.x) * ax + (o.y - b.y) * ay) / l2; return { s, dm: Math.hypot(b.x + ax * s - o.x, b.y + ay * s - o.y) }; };
+    if (kind === 'chest' && !p.sure) {
+      for (const o of this.teamsP[1 - p.team]) { const w = lane(o, q.x - b.x, q.y - b.y); if (w.s > 0.2 && w.s < 0.8 && w.dm < 1.0) kind = d < 8.5 ? 'bounce' : 'lob'; }
+    }
+    const sp = (10 + 7 * p.st.pas / 100) * (kind === 'bounce' ? 0.8 : 1);
+    const time = (dd) => (kind === 'lob' ? 0.45 + dd / 9 : Math.max(0.16, dd / sp));
+    let aim = null, T = time(d);
+    const qs = Math.hypot(q.vx, q.vy);
+    if (!p.sure && qs > 2.4) {
+      for (let i = 0; i < 2; i++) {
+        aim = { x: clamp(q.x + q.vx * T * 0.85, -F.half + 0.4, F.half - 0.4), y: clamp(q.y + q.vy * T * 0.85, -F.wide + 0.4, F.wide - 0.4) };
+        d = Math.hypot(aim.x - b.x, aim.y - b.y); T = time(d);
+      }
+    }
+    Object.assign(b, { state: 'pass', holder: null, last: p, from: { x: b.x, y: b.y, z: b.z }, to: q, T, t: 0, kind, aim, bounced: false,
+      arc: kind === 'lob' ? 1.0 + 0.08 * d : 0.03 * d + (d > 9 ? 0.06 * (d - 9) : 0), cut: null });
     this.sfx.catch();
+    b.check = !!p.check; p.check = false;
     if (p.sure) return;
-    // who steps into its line: the nearer the line and the better at it, the likelier
+    // who steps into its line: the nearer the line and the better at it, the likelier (a lob: only by the catch)
+    const tx = aim ? aim.x : q.x, ty = aim ? aim.y : q.y;
     let best = null;
     for (const o of this.teamsP[1 - p.team]) {
       if (o.stun > 0 || o.state === 'jump') continue;
-      const ax = q.x - b.x, ay = q.y - b.y, l2 = ax * ax + ay * ay || 1;
-      const s = ((o.x - b.x) * ax + (o.y - b.y) * ay) / l2;
-      if (s < 0.14 || s > 0.9) continue;
-      const dm = Math.hypot(b.x + ax * s - o.x, b.y + ay * s - o.y), reach = o === this.ctrl ? 1.0 : 0.85;
+      const { s, dm } = lane(o, tx - b.x, ty - b.y);
+      if (s < 0.14 || s > 0.9 || (kind === 'lob' && s < 0.78)) continue;
+      const reach = o === this.ctrl ? 1.0 : 0.85;
       if (dm > reach) continue;
-      const chance = (1 - dm / reach) * (0.3 + 0.5 * o.st.def / 100) * (1.2 - 0.55 * p.st.pas / 100) * (o === this.ctrl ? 1.25 : L.cut);
+      const chance = (1 - dm / reach) * (0.3 + 0.5 * o.st.def / 100) * (1.2 - 0.55 * p.st.pas / 100) * (o === this.ctrl ? 1.25 : L.cut) * (kind === 'bounce' ? 0.55 : kind === 'lob' ? 0.6 : 1);
       if (Math.random() < chance && (!best || s < best.s)) best = { by: o, s };
     }
     b.cut = best;
@@ -513,8 +599,16 @@ export class Pickup {
     const b = this.ball, q = b.to;
     b.t += dt;
     const u = Math.min(1, b.t / b.T);
-    const hx = q.x + Math.cos(q.dir) * 0.3, hy = q.y + Math.sin(q.dir) * 0.3, hz = q.z + 0.68 * q.h;
-    b.x = lerp(b.from.x, hx, u); b.y = lerp(b.from.y, hy, u); b.z = lerp(b.from.z, hz, u) + b.arc * 4 * u * (1 - u);
+    const hx = q.x + Math.cos(q.dir) * 0.3, hy = q.y + Math.sin(q.dir) * 0.3, hz = q.z + (b.kind === 'bounce' ? 0.55 : 0.68) * q.h;
+    // (a lead pass: to the spot ahead, the last of the way to the hands if they are there)
+    let tx = hx, ty = hy;
+    if (b.aim) { const w = Math.hypot(hx - b.aim.x, hy - b.aim.y) < 1.6 ? ease((u - 0.55) / 0.45) : 0; tx = lerp(b.aim.x, hx, w); ty = lerp(b.aim.y, hy, w); }
+    b.x = lerp(b.from.x, tx, u); b.y = lerp(b.from.y, ty, u);
+    if (b.kind === 'bounce') {
+      const k = 0.58;
+      if (u < k) b.z = lerp(b.from.z, R, (u / k) ** 1.15);
+      else { const w = (u - k) / (1 - k); b.z = lerp(R, hz, w) + 0.3 * 4 * w * (1 - w); if (!b.bounced) { b.bounced = true; this.sfx.bounce(0.6); } }
+    } else b.z = lerp(b.from.z, hz, u) + b.arc * 4 * u * (1 - u);
     if (b.cut && u >= b.cut.s) {
       const o = b.cut.by;
       b.cut = null;
@@ -527,7 +621,18 @@ export class Pickup {
         return;
       }
     }
-    if (u >= 1) { this.sfx.catch(); this.give(q); }
+    if (u >= 1) {
+      // (led too far: past the hands, loose)
+      if (b.aim && Math.hypot(hx - b.x, hy - b.y) > 1.2) {
+        const T = b.T || 0.5;
+        Object.assign(b, { state: 'loose', holder: null, vx: (b.x - b.from.x) / T * 0.7, vy: (b.y - b.from.y) / T * 0.7, vz: b.kind === 'lob' ? -2 : 0.5, hold: 0, aim: null });
+        this.looseStarted();
+        return;
+      }
+      this.sfx.catch();
+      if (b.check) { b.check = false; Object.assign(b, { state: 'held', holder: q, last: q }); q.state = 'hold'; q.t = 0; return; }
+      this.give(q);
+    }
   }
 
   // p lets the ball go at the basket; kind: jump | layup
@@ -547,21 +652,20 @@ export class Pickup {
       this.looseStarted();
       return;
     }
+    // where it is aimed: in, or short / long / wide (pickupball.js); whether it goes in is the flight's. A lay-up from
+    // the side goes off the board
     const chance = shotChance({ kind, d, three, st: p.st, q, cover });
-    const made = Math.random() < chance;
+    const H = { x: rim.x, y: rim.y, z: F.rimZ, s: this.att[p.team], bx: this.att[p.team] * F.boardX };
+    const from = { x: b.x, y: b.y, z: b.z }, T = kind === 'layup' ? layFlight(d) : flight(d);
+    const bank = kind === 'layup' && Math.abs(p.y - rim.y) / (d || 1) > 0.42 && Math.random() < 0.8 && !!bankShot(from, H, { along: 0, across: 0 }, T);
+    const air = kind === 'jump' && q > 0.85 && Math.random() < 0.3;
+    const made = !air && Math.random() < makeOdds(chance, bank ? 'bank' : kind);
+    const aim = air ? { along: -0.75 - 0.3 * Math.random(), across: (Math.random() - 0.5) * 0.4 } : aimOf(made, kind);
+    const v = (bank && bankShot(from, H, aim, T)) || aimShot(from, H, aim, T);
     p.tried++;
-    this.count(`${three ? 'three' : kind}${made ? '+' : '-'}`);
-    let tx = rim.x, ty = rim.y, tz = F.rimZ + (made ? 0.02 : 0.05), air = false;
-    if (!made) {
-      air = q > 0.85 && Math.random() < 0.3;
-      const a = Math.random() * Math.PI * 2, r = air ? 0.75 : F.rimR + (Math.random() < 0.5 ? 0.02 : -0.03);
-      tx += Math.cos(a) * r; ty += Math.sin(a) * r;
-      if (air) { const k = (d - 0.7) / d; tx = p.x + (rim.x - p.x) * k; ty = p.y + (rim.y - p.y) * k; tz = F.rimZ - 0.25; }
-    }
-    const dd = Math.hypot(tx - b.x, ty - b.y);
-    const tf = kind === 'layup' ? 0.38 + 0.1 * dd : clamp(0.62 + 0.1 * dd, 0.7, 1.7);
-    Object.assign(b, { state: 'shot', holder: null, last: p, vx: (tx - b.x) / tf, vy: (ty - b.y) / tf, vz: (tz - b.z + 0.5 * G * tf * tf) / tf,
-      shot: { by: p, made, three, air, tf, t: 0, pts: three ? 3 : 2, kind, buzzer: this.clock <= 0 } });
+    if (this.shotLog) this.shotLog.push({ from, H, v, kind, bank, made, aim, d, T, chance, three, air });
+    Object.assign(b, { state: 'shot', holder: null, last: p, vx: v.vx, vy: v.vy, vz: v.vz, touched: false,
+      shot: { by: p, three, air, tf: T, t: 0, pts: three ? 3 : 2, kind, bank, H, buzzer: this.clock <= 0 } });
     this.looseStarted(true);
   }
   // a shot or a loose ball: who goes for it (the two of each team nearest the basket, or the ball); the one you play
@@ -577,27 +681,26 @@ export class Pickup {
     this.pickCtrl(at);
   }
 
+  // the shot in the air: off the ring and the board (pickupball.js) till it goes through the net or drops below the
+  // ring: a rebound (the 24 seconds start again if it touched the ring or the board)
   flyShot(dt) {
-    const b = this.ball, S = b.shot, F = this.F;
+    const b = this.ball, S = b.shot;
     S.t += dt;
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= G * dt;
-    if (S.t < S.tf) return;
-    const rim = this.rimOf(S.by.team);
-    if (S.made) {
-      b.x = rim.x; b.y = rim.y; b.z = F.rimZ - 0.05;
+    const hit = (k, sp) => { if (sp < 0.6 || this.tNow - (this.hitT || 0) < 0.07) return; this.hitT = this.tNow; if (k === 'rim') this.sfx.rim(); else this.sfx.board(); };
+    const r = stepShot(b, dt, S.H, hit);
+    const what = S.three ? 'three' : S.kind;
+    if (r === 'in') {
+      this.count(`${what}+`);
+      b.z = Math.min(b.z, S.H.z - 0.05);
       Object.assign(b, { state: 'net', vx: b.vx * 0.1, vy: b.vy * 0.1, vz: -3.2, t: 0 });
       this.scored(S);
       return;
     }
-    if (S.air) { b.state = 'loose'; b.hold = 0; b.shot = null; return; }
-    // off the ring: up and away from it
-    this.sfx.rim();
-    this.shotClock = SHOT_CLOCK;
-    const a = Math.atan2(b.y - rim.y, b.x - rim.x) + (Math.random() - 0.5) * 1.2;
-    const back = this.att[S.by.team] * Math.cos(a) > 0.2;          // (towards the board: it comes back off it)
-    const sp = 1.2 + Math.random() * 2.2, ang = back ? Math.PI - a : a;
-    Object.assign(b, { state: 'loose', vx: Math.cos(ang) * sp, vy: Math.sin(a) * sp, vz: 2.2 + Math.random() * 2.4, hold: 0.12, shot: null, offRim: true });
-    if (back) this.sfx.board();
+    if ((b.vz < 0 && b.z < S.H.z - 0.35) || S.t > 4) {
+      this.count(`${what}-`);
+      if (b.touched) this.shotClock = SHOT_CLOCK;
+      Object.assign(b, { state: 'loose', hold: S.air ? 0 : 0.05, shot: null, offRim: b.touched });
+    }
   }
 
   scored(S) {
@@ -607,6 +710,13 @@ export class Pickup {
     this.sfx.swish();
     this.say(S.kind === 'dunk' ? `${S.by.name}의 덩크!` : S.three ? `${S.by.name} 3점!` : `${S.by.name} 2점`, 1500, t);
     if (S.kind === 'dunk') this.shake = 0.35;
+    const mate = this.teamsP[t].filter((q) => q !== S.by).sort((a, c) => d2(a, S.by) - d2(c, S.by))[0];
+    if (mate && Math.random() < 0.6) this.call(mate, S.kind === 'dunk' ? '우와!' : '나이스!');
+    if (this.goal) {
+      if (this.score[t] >= this.goal) { this.endGame(); return; }
+      this.deadBall('score', this.half ? t : 1 - t);          // (one basket: the team that scores keeps it)
+      return;
+    }
     if (this.period > 2) { this.endGame(); return; }
     if (this.clock <= 0) { this.endPeriod(); return; }
     this.deadBall('score', 1 - t);
@@ -693,10 +803,14 @@ export class Pickup {
     // (성구's dunk: a run at the ring with the way open; a defender on him makes it a lay-up)
     if (p.st.dunk && d < 3.2 && d > 0.5 && ((sp > 1.5 && toward > 0.4) || d < 1.6) && this.coverOn(p) < 0.6) kind = 'dunk';
     else if (d < 3.3 && d > 0.5 && ((sp > 1.5 && toward > 0.4) || d < 1.7)) kind = 'layup';
-    Object.assign(p, { t: 0, tr: null, gone: false, q: 0.5, dirT: Math.atan2(ry, rx), state: kind === 'jump' ? 'shoot' : kind });
+    // how far from the top of the jump a release may be (s, for q = 1): wider for a good shooter of this kind of
+    // shot, narrower with a hand in the face (the gauge's green and yellow)
+    const skill = (isThree((rim.x - p.x) * this.att[p.team], p.y - rim.y) ? p.st.tre : p.st.sht) / 100;
+    const win = 0.16 * (0.75 + 0.5 * skill) * (1 - 0.45 * this.coverOn(p));
+    Object.assign(p, { t: 0, tr: null, rel: null, gone: false, q: 0.5, win, dirT: Math.atan2(ry, rx), state: kind === 'jump' ? 'shoot' : kind });
     if (kind === 'jump') {
       // (the others play: let go about the top of the jump, off by their level)
-      if (p !== this.ctrl) { const q = clamp(L.err * (0.4 + 0.8 * Math.random()), 0, 1); p.q = q; p.tr = SHOT.TOP + (Math.random() < 0.5 ? -1 : 1) * q * 0.16; }
+      if (p !== this.ctrl) { const q = clamp(L.err * (0.4 + 0.8 * Math.random()), 0, 1); p.q = q; p.tr = clamp(p.top + (Math.random() < 0.5 ? -1 : 1) * q * win, 0.42, SHOT.LATE - 0.05); }
     } else {
       const stop = kind === 'dunk' ? 0.4 : 0.95, to = { x: rim.x - rx / d * stop, y: rim.y - ry / d * stop }, run = Math.max(0, d - stop);
       p.lay = { from: { x: p.x, y: p.y }, to, tg: clamp(run / (p.speed * 1.05), 0.14, 0.5), TJ: kind === 'dunk' ? 0.78 : 0.62,
@@ -792,6 +906,10 @@ export class Pickup {
         if (p.t >= Math.max(0.95, (p.tr ?? 9) + 0.4)) { p.freeW = 1; free(0.1); }
         break;
       }
+      case 'fake':
+        if (!has) { free(); break; }
+        if (p.t >= 0.42) free(0.15);
+        break;
       case 'pass':
         if (!p.gone && !has) { free(); break; }
         if (!p.gone && p.t >= PASS.PUSH) { p.gone = true; this.releasePass(p); }
@@ -835,19 +953,21 @@ export class Pickup {
   user(p) {
     const I = this.in, b = this.ball, has = b.holder === p && b.state === 'held';
     if (p.state === 'shoot' && p.tr === null && (I.shootUp || !this.held)) {
+      p.rel = p.t;
       // let go before the feet leave the floor: an ordinary shot at the top of the jump; later: as it was timed
-      if (p.t < 0.34) { p.tr = SHOT.TOP; p.q = 0.5; }
+      if (p.t < 0.34) { p.tr = p.top; p.q = 0.5; }
       else {
         p.tr = p.t;
-        p.q = Math.min(1, Math.abs(p.t - SHOT.TOP) / 0.16);
+        p.q = Math.min(1, Math.abs(p.t - p.top) / p.win);
         if (p.q < 0.22) this.hint('딱 맞게 놓았어요');
-        else if (p.q > 0.6) this.hint(p.t < SHOT.TOP ? '조금 빨리 놓았어요' : '조금 늦게 놓았어요');
+        else if (p.q > 0.6) this.hint(p.t < p.top ? '조금 빨리 놓았어요' : '조금 늦게 놓았어요');
       }
     }
     if (p.stun > 0 || (p.state !== 'free' && p.state !== 'hold')) return;
     if (has) {
       if (I.shootDown) this.startShot(p);
-      else if (I.pass) this.pass(p, this.passTarget(p));
+      else if (I.pass) this.pass(p, this.passTarget(p), false, I.lob ? 'lob' : null);
+      else if (I.steal) this.startMove(p);
       return;
     }
     if (I.pass) { this.pickCtrl(b, p); return; }
@@ -912,19 +1032,75 @@ export class Pickup {
   // without the ball: about one's spot, now and then a cut to the basket
   thinkOff(p, dt) {
     const b = this.ball, W = p.want, ai = p.ai, F = this.F, s = this.att[p.team];
-    if (b.state === 'pass' && b.to === p) { W.x = p.x; W.y = p.y; W.k = 0; W.face = b; return; }
+    if (b.state === 'pass' && b.to === p) {
+      if (b.aim) { W.x = b.aim.x; W.y = b.aim.y; W.k = 1.1; } else { W.x = p.x; W.y = p.y; W.k = 0; }
+      W.face = b;
+      return;
+    }
+    if (this.screening(p, dt)) return;
     ai.wt -= dt;
     if (ai.wt <= 0) {
       ai.wt = 2.2 + 3 * Math.random();
       const settled = !b.holder || (b.holder.x * s > 1.5 || this.half);
       ai.cut = settled && !this.mustClear && Math.random() < 0.34 ? 1.3 : 0;
+      if (ai.cut && b.holder && b.holder.team === p.team && Math.random() < 0.35) this.call(p, '여기!', 1000, true);
       ai.wx = (Math.random() - 0.5) * 2.6; ai.wy = (Math.random() - 0.5) * 2.6;
+      // or a screen for the one with the ball (a forward or a centre more often), one at a time
+      const h = b.state === 'held' ? b.holder : null;
+      if (!ai.cut && settled && h && h.team === p.team && h !== p && !this.mustClear && d2(p, h) < 7.5
+        && !this.teamsP[p.team].some((o) => o.ai.screen) && Math.random() < 0.16 + 0.06 * p.rank) {
+        const g = this.teamsP[1 - p.team].find((o) => o.mark === h);
+        if (g) { ai.screen = { until: this.tNow + 2.8, side: h.y > 0 ? -1 : 1, set: false }; this.call(p, '스크린!', 1000, true); }
+      }
     }
     ai.cut = Math.max(0, ai.cut - dt);
     const sp = this.spotOf(p);
     if (ai.cut > 0) { W.x = s * (F.rimX - 1.6); W.y = Math.sign(sp.y || ai.wy) * 1.2; }
     else { W.x = clamp(sp.x + ai.wx, -F.half + 0.6, F.half - 0.6); W.y = clamp(sp.y + ai.wy, -F.wide + 0.6, F.wide - 0.6); }
     W.face = b;
+  }
+  // a screen: beside the one guarding the ball, on the side he will be taken past; stood there a moment, then a roll
+  // to the basket. True while it holds p
+  screening(p, dt) {
+    const b = this.ball, ai = p.ai, S = ai.screen, W = p.want;
+    if (!S) return false;
+    const h = b.state === 'held' ? b.holder : null, g = h && this.teamsP[1 - p.team].find((o) => o.mark === h);
+    if (!h || h.team !== p.team || h === p || !g || this.tNow > S.until) { ai.screen = null; ai.cut = 1.3; ai.wt = 1.6; return false; }
+    const dx = h.x - g.x, dy = h.y - g.y, l = Math.hypot(dx, dy) || 1;
+    W.x = g.x - dy / l * S.side * 0.62; W.y = g.y + dx / l * S.side * 0.62;
+    W.face = h;
+    if (!S.set && Math.hypot(W.x - p.x, W.y - p.y) < 0.4) { S.set = true; S.until = Math.min(S.until, this.tNow + 1.6); }
+    if (S.set) { W.x = p.x; W.y = p.y; W.k = 0; }
+    void dt;
+    return true;
+  }
+  // the one with the ball beats the one in front: standing, a shot faked (those near may go up for it); running, a
+  // crossover (the ball to the other hand, a step the other way: the one guarding may be left behind)
+  startMove(p) {
+    if (p.cool > 0 || p.stun > 0 || (p.state !== 'free' && p.state !== 'hold')) return;
+    const sp = Math.hypot(p.vx, p.vy), mine = this.mine(p);
+    if (sp < 2.2) {
+      Object.assign(p, { state: 'fake', t: 0, gone: false, dirT: Math.atan2(this.rimOf(p.team).y - p.y, this.rimOf(p.team).x - p.x) });
+      this.count('fake');
+      for (const o of this.teamsP[1 - p.team]) {
+        if (this.mine(o) || o.state !== 'free' || o.stun > 0 || d2(o, p) > 2.4) continue;
+        if (Math.random() < (0.75 - 0.45 * o.st.def / 100) * (0.6 + 0.5 * this.level.contest)) { o.ai.jumpAt = this.tNow + 0.1 + 0.1 * Math.random(); o.ai.bit = true; }
+      }
+      return;
+    }
+    const c = Math.cos(p.dir), s = Math.sin(p.dir), n = this.nearestOpp(p);
+    let side = 0;
+    if (mine) { const lat = -this.in.x * s + this.in.y * c; if (Math.abs(lat) > 0.2) side = Math.sign(lat); }
+    if (!side) side = n.o && (-(n.o.x - p.x) * s + (n.o.y - p.y) * c) > 0 ? -1 : 1;
+    p.cross = { t: 0, T: 0.38, side, c, s };
+    p.cool = 0.75;
+    this.sfx.scuff();
+    this.count('cross');
+    const o = n.o;
+    if (o && n.d < 2.0 && o.stun <= 0 && o.z < 0.05 && ((o.x - p.x) * c + (o.y - p.y) * s) / (n.d || 1) > 0.1) {
+      const k = (0.3 + 0.45 * p.st.spd / 100 + 0.15 * p.st.pas / 100 - 0.4 * o.st.def / 100) * (this.mine(o) ? 0.6 : 1);
+      if (Math.random() < k) { o.stun = 0.55; this.count('cross+'); this.call(o, '앗!'); this.sfx.scuff(0.8); if (mine) this.hint('따돌렸어요!'); }
+    }
   }
   // with the ball
   thinkBall(p, dt) {
@@ -951,6 +1127,7 @@ export class Pickup {
       const lane = this.clearWay(p, rim, p.team, 1.1);
       if (this.shotClock < 3 || (this.period <= 2 && this.clock < 2.5)) { this.startShot(p); return; }
       if (d < 3.4 && (lane || cover < 0.35)) { this.startShot(p); return; }
+      if (cover > 0.5 && !ai.faked && this.shotClock > 5 && d < 8 && Math.random() < 0.25) { ai.faked = true; this.startMove(p); return; }
       // (a three: only those who can, unless the clock is nearly out)
       const hurry = this.shotClock < 6, can = !three || p.st.tre >= 62 || hurry;
       if (can && ai.front > 0.6 && d < 8.4 && ev > (three ? 1.08 : 0.74) + 0.2 * Math.random() - 0.035 * ai.front - (hurry ? 0.25 : 0)) { this.startShot(p); return; }
@@ -960,11 +1137,18 @@ export class Pickup {
         const dq = d2(q, rim), sc = Math.min(3, this.nearestOpp(q).d) * 0.5 + Math.max(0, 8 - dq) * 0.22 + Math.random() * 0.5;
         if (sc > bs) { bs = sc; best = q; }
       }
-      if (best) { this.pass(p, best); return; }
+      if (best) { this.pass(p, best, false, best.ai.cut > 0 && d2(best, rim) < 3.5 && Math.random() < 0.5 ? 'lob' : null); return; }
+      // (a defender up close: now and then a move on him)
+      const n = this.nearestOpp(p);
+      if (n.d < 1.6 && p.cool <= 0 && Math.random() < 0.3) { this.startMove(p); if (p.state !== 'free') return; }
       // to the basket if the way is clear; else, as often as not, in to where a shot is short
+      ai.faked = false;
       ai.plan = lane && d > 3 && Math.random() < 0.75 ? 'drive' : d > 4.6 && Math.random() < 0.45 ? 'pull' : Math.random() < 0.5 ? 'spot' : 'side';
       ai.side = Math.random() < 0.5 ? -1 : 1;
     }
+    // a screen set beside the one guarding him: off it, to the basket
+    const scr = this.teamsP[p.team].find((o) => o.ai.screen?.set && d2(o, p) < 2.2);
+    if (scr && ai.plan !== 'drive') { ai.plan = 'drive'; ai.t = Math.max(ai.t, 0.8); }
     if (ai.plan === 'drive') { W.x = rim.x - s * 0.9; W.y = rim.y; }
     else if (ai.plan === 'pull') { const k = 3.9 / (d || 1); W.x = rim.x + (p.x - rim.x) * k; W.y = rim.y + (p.y - rim.y) * k; }
     else if (ai.plan === 'side') { W.x = sp.x; W.y = clamp(p.y + ai.side * 3, -F.wide + 1, F.wide - 1); }
@@ -984,7 +1168,7 @@ export class Pickup {
     W.x = x; W.y = y; W.face = h || tgt;
     if (p.state !== 'free' || p.stun > 0) return;
     if (h && b.state === 'held' && h.state === 'free' && p.cool <= 0 && d2(p, h) < 1.2 && Math.random() < L.steal * (0.5 + 0.7 * p.st.def / 100) * dt) this.startSteal(p);
-    if (ai.jumpAt !== null && this.tNow >= ai.jumpAt) { ai.jumpAt = null; this.startJump(p); }
+    if (ai.jumpAt !== null && this.tNow >= ai.jumpAt) { ai.jumpAt = null; this.startJump(p); if (ai.bit) { ai.bit = false; this.count('fake+'); } }
   }
   thinkDead(p) {
     const D = this.dead, W = p.want, F = this.F;
@@ -992,6 +1176,7 @@ export class Pickup {
     if (!D) { W.x = p.x; W.y = p.y; W.k = 0; return; }
     if (p === D.taker) { W.x = D.spot.x; W.y = D.spot.y; W.k = 1.15; W.out = true; W.face = D.recv || this.rimOf(p.team); return; }
     if (p === D.recv) { W.x = D.recvAt.x; W.y = D.recvAt.y; W.face = D.taker; return; }
+    if (p === D.check) { const c = this.checkAt(D); W.x = c.x; W.y = c.y; W.face = D.taker; return; }
     if (p.team === D.team) { const sp = this.spotOf(p); W.x = sp.x; W.y = sp.y; return; }
     const rim = this.rimOf(D.team), m = p.mark, dx = rim.x - m.x, dy = rim.y - m.y, l = Math.hypot(dx, dy) || 1, g = Math.min(2.2, l * 0.7), s = this.att[D.team];
     W.x = m.x + dx / l * g; W.y = m.y + dy / l * g;
@@ -1004,7 +1189,7 @@ export class Pickup {
     const F = this.F, b = this.ball, has = b.holder === p && b.state === 'held';
     let dx = 0, dy = 0;
     const user = p === this.ctrl && this.phase === 'live' && !this.auto;
-    const held = p.stun > 0 || p.state === 'shoot' || p.state === 'jump' || p.state === 'steal' || (p.state === 'pass' && p.t < PASS.PUSH);
+    const held = p.stun > 0 || p.state === 'shoot' || p.state === 'jump' || p.state === 'steal' || p.state === 'fake' || (p.state === 'pass' && p.t < PASS.PUSH);
     if (p.state === 'layup' || p.state === 'dunk') { this.face(p, dt, user); return; }       // (step() moves them)
     if (!held) {
       if (user) { dx = this.in.x; dy = this.in.y; }
@@ -1013,9 +1198,23 @@ export class Pickup {
         if (d > 0.12) { const k = Math.min(1, d / 1.1) * (W.k ?? 1); dx = ex / d * k; dy = ey / d * k; }
       }
     }
-    const max = p.speed * (has ? 0.9 : 1) * (p.state === 'hold' ? 0.3 : 1), acc = (p.z > 0.02 ? 3 : 24) * dt;
-    p.vx += clamp(dx * max - p.vx, -acc, acc);
-    p.vy += clamp(dy * max - p.vy, -acc, acc);
+    // (caught on a screen: a moment going round it)
+    p.hung = Math.max(0, (p.hung || 0) - dt);
+    const max = p.speed * (has ? 0.9 : 1) * (p.state === 'hold' ? 0.3 : 1) * (p.hung > 0 ? 0.3 : 1);
+    let acc = (p.z > 0.02 ? 3 : 24) * dt, ox = 0, oy = 0;
+    // the crossover: a step to the side as the ball changes hands
+    if (p.cross) {
+      const C = p.cross;
+      C.t += dt;
+      if (C.t >= C.T || !has) p.cross = null;
+      else { const w = 3.4 * (1 - C.t / C.T); ox = -C.s * C.side * w; oy = C.c * C.side * w; acc *= 1.8; }
+    }
+    // (a hard stop or cut: the sneakers on the asphalt)
+    const was = Math.hypot(p.vx, p.vy);
+    p.vx += clamp(dx * max + ox - p.vx, -acc, acc);
+    p.vy += clamp(dy * max + oy - p.vy, -acc, acc);
+    if (was > 3.5 && p.z < 0.02 && dt > 0) { const turn = (p.vx * (p.pvx ?? p.vx) + p.vy * (p.pvy ?? p.vy)) / (was * Math.hypot(p.vx, p.vy) || 1); if (turn < 0.7 && this.tNow - (p.scuffT || 0) > 0.5) { p.scuffT = this.tNow; this.sfx.scuff(0.6); } }
+    p.pvx = p.vx; p.pvy = p.vy;
     p.x += p.vx * dt; p.y += p.vy * dt;
     // the lines for the one with the ball; a step more for the rest (대강당's steps on one side, the kerb on the other)
     const inX = has ? F.half - 0.2 : F.half + (p.want.out && !user ? 0.75 : 0.5), inY = has ? F.wide - 0.2 : F.wide + (p.want.out && !user ? 0.8 : 0.5);
@@ -1044,6 +1243,8 @@ export class Pickup {
       if (a.z > 0.3 || c.z > 0.3) continue;
       const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
       if (d >= 0.62 || d < 1e-4) continue;
+      // (into a screen set by the other team: held up by it)
+      for (const [x, y] of [[a, c], [c, a]]) if (x.ai.screen?.set && y.team !== x.team && y.team !== this.off && !(y.hung > 0)) { y.hung = 0.6; this.count('screen'); }
       const k = (0.62 - d) / 2 / d, la = a.state === 'layup' || a.state === 'dunk' ? 0 : 1, lc = c.state === 'layup' || c.state === 'dunk' ? 0 : 1;
       a.x -= dx * k * la; a.y -= dy * k * la; c.x += dx * k * lc; c.y += dy * k * lc;
     }
@@ -1090,7 +1291,7 @@ export class Pickup {
     for (const p of this.players) this.animate(p, dt);
     this.draw(dt);
     const I = this.in;
-    I.shootDown = I.shootUp = I.pass = I.steal = false;
+    I.shootDown = I.shootUp = I.pass = I.lob = I.steal = false;
   }
 
   // the clocks, the whistle
@@ -1114,13 +1315,13 @@ export class Pickup {
       return;
     }
     if (this.phase !== 'live') return;
-    if (this.period <= 2) {
+    if (this.period <= 2 && !this.goal) {
       const was = this.clock;
       this.clock = Math.max(0, this.clock - dt);
       if (this.clock <= 5 && Math.ceil(was) !== Math.ceil(this.clock) && this.clock > 0) this.sfx.beep();
       if (this.clock <= 0 && b.state !== 'shot') { this.endPeriod(); return; }
     }
-    if (b.state === 'held' || b.state === 'pass') {
+    if ((b.state === 'held' || b.state === 'pass') && !this.goal) {
       this.shotClock -= dt;
       if (this.shotClock <= 0) {
         this.sfx.whistle();
@@ -1155,7 +1356,7 @@ export class Pickup {
     let list = [];
     try { list = JSON.parse(safeGet(RECORDS) || '[]'); } catch { /* none */ }
     if (!Array.isArray(list)) list = [];
-    list.push({ at: Date.now(), mode: cfg.mode, n: cfg.n, mins: cfg.mins, level: cfg.level, hero: cfg.hero, us: a, them: c });
+    list.push({ at: Date.now(), mode: cfg.mode, n: cfg.n, mins: cfg.mins, goal: this.goal, level: cfg.level, hero: cfg.hero, us: a, them: c });
     safeSet(RECORDS, JSON.stringify(list.slice(-200)));
     this.overT = setTimeout(() => { if (this.state === 'over') this.openResults(tally(list)); }, 1900);
   }
@@ -1182,8 +1383,14 @@ export class Pickup {
       act.time = clamp(u < 0 ? m.takeoff - (tc - p.t) : u < 1 ? lerp(m.takeoff, m.land, u) : m.land + (p.t - tc - p.jT), 0, m.seconds - 0.02);
       const k = clamp((act.time - m.takeoff) / (m.land - m.takeoff), 0, 1);
       lift = -(m.rise || 0) * a.tall * 4 * k * (1 - k);
-    } else if (p.state === 'shoot' || p.state === 'jump' || p.state === 'steal' || p.state === 'hold' || (p.state === 'pass' && sp < 0.6)) locomotion(a, 0);
-    else if (p.state === 'layup' || p.state === 'dunk') {
+    } else if (p.state === 'shoot' || p.state === 'jump' || p.state === 'steal' || p.state === 'hold' || p.state === 'fake' || (p.state === 'pass' && sp < 0.6)) locomotion(a, 0);
+    else if ((p.state === 'layup' || p.state === 'dunk') && A['b-layup'] && M['b-layup']) {
+      // the lay-up's clip: its last strides up to the take-off, then its jump over this one's time in the air
+      const m = M['b-layup'], Y = p.lay, act = loop('b-layup', 0, 0.12);
+      act.time = clamp(p.t < Y.tg ? m.takeoff - (Y.tg - p.t) : lerp(m.takeoff, m.land, (p.t - Y.tg) / Y.TJ), 0, m.seconds - 0.02);
+      const k = clamp((act.time - m.takeoff) / (m.land - m.takeoff), 0, 1);
+      lift = -(m.rise || 0) * a.tall * 4 * k * (1 - k);
+    } else if (p.state === 'layup' || p.state === 'dunk') {
       const up = p.t > p.lay.tg;
       if (up && A['b-jump'] && M['b-jump']) { const m = M['b-jump'], act = loop('b-jump', 0, 0.12); act.time = lerp(m.takeoff, m.apex, clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)); lift = -(m.rise || 0) * a.tall * (1 - (1 - clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)) ** 2); }
       else locomotion(a, Math.max(2.5, sp));
@@ -1201,6 +1408,7 @@ export class Pickup {
       else locomotion(a, fwd >= -0.3 ? Math.max(sp, 0.5) : -Math.max(sp, 0.5));
     } else locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0);
     this.world(p.x, p.y, Math.max(0, p.z + lift), a.holder.position);
+    p.lift = Math.min(0, Math.max(0, p.z + lift) - p.z);       // (the holder put down by the clip's own rise: the arms' targets up by it)
     a.holder.rotation.y = this.yawOf(p.dir);
     p.keep.restore();
     a.mixer.update(dt);
@@ -1211,6 +1419,8 @@ export class Pickup {
     if (!form.ok) posed = false;
     else if (p.state === 'shoot') { form.pose('shot', { t: p.t, tr: p.tr }); ballW = form.ball; }
     else if (p.state === 'pass') { form.pose('pass', { t: p.t }); ballW = form.ball; }
+    // (the fake: the shot's dip and rise up to where the feet would leave the floor, and back down)
+    else if (p.state === 'fake') { form.pose('shot', { t: 0.33 * Math.sin(Math.PI * clamp(p.t / 0.42, 0, 1)), tr: null }); ballW = form.ball; }
     else if (p.state === 'hold' && has) { form.pose('hold'); ballW = form.ball; }
     else if (p.state === 'layup' || p.state === 'dunk') ballW = this.poseLay(p);
     else if (p.state === 'jump') this.poseJump(p);
@@ -1233,7 +1443,8 @@ export class Pickup {
     p.drib = (p.drib + dt / period) % 1;
     if (was < 0.5 && p.drib >= 0.5 && dt > 0) this.sfx.bounce(0.55);
     const top = (sp < 0.5 ? 0.5 : 0.56) * p.h, u = Math.abs(2 * p.drib - 1), zb = R + (top - R) * Math.pow(u, 0.75);
-    const fo = 0.3 + 0.14 * Math.min(1, sp / 5), ball = this.at(X, fo, 0.27, 0);
+    const cr = p.cross ? Math.sin(Math.PI * clamp(p.cross.t / p.cross.T, 0, 1)) : 0;
+    const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = this.at(X, fo, 0.27 - 0.42 * cr, 0);
     ball.y = floor + zb;
     form.arms.release();
     form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 } : { lean: 0.1 });
@@ -1254,11 +1465,12 @@ export class Pickup {
     form.arms.release();
     form.stance.apply();
     p.a.holder.updateMatrixWorld(true);
-    let W = this.at(X, lerp(0.24, dunk ? 0.3 : 0.26, e), lerp(0.14, 0.08, e), lerp(0.62 * p.h, p.reachW, e));
+    const up = -(p.lift || 0);
+    let W = this.at(X, lerp(0.24, dunk ? 0.3 : 0.26, e), lerp(0.14, 0.08, e), lerp(0.62 * p.h, p.reachW, e) + up);
     if (dunk && e > 0.5) { const rim = this.rimOf(p.team), R3 = this.world(rim.x, rim.y, this.F.rimZ + 0.16); W.lerp(R3, (e - 0.5) * 2); }
-    if (p.gone && dunk) W = this.at(X, 0.3, 0.08, p.reachW - 0.12);       // (the wrist down through the ring)
+    if (p.gone && dunk) W = this.at(X, 0.3, 0.08, p.reachW - 0.12 + up);       // (the wrist down through the ring)
     form.arms.applyArm(1, W, _v.copy(X.f).multiplyScalar(0.8).addScaledVector(X.r, 0.5).addScaledVector(UP, -0.2).normalize().clone(), 1);
-    form.arms.applyArm(0, this.at(X, 0.2, -0.24, (0.6 + 0.2 * e) * p.h), _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -1).normalize().clone(), 0.8);
+    form.arms.applyArm(0, this.at(X, 0.2, -0.24, (0.6 + 0.2 * e) * p.h + up), _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -1).normalize().clone(), 0.8);
     // the palm: under the ball; the dunk's behind and over it
     const t = dunk ? 0.5 : lerp(1.2, 1.35, e), sg = dunk ? -1 : 1;
     const n = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, sg * Math.sin(t));
@@ -1280,7 +1492,7 @@ export class Pickup {
     const near = b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null;
     for (const i of [0, 1]) {
       const sd = i === 1 ? 1 : -1;
-      const W = near ? near.clone().addScaledVector(X.r, sd * 0.13) : this.at(X, 0.16, sd * 0.17, p.reachW);
+      const W = near ? near.clone().addScaledVector(X.r, sd * 0.13) : this.at(X, 0.16, sd * 0.17, p.reachW - (p.lift || 0));
       form.arms.applyArm(i, W, _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4).normalize().clone(), w);
       layHand(form.hands, i, UP.clone().multiplyScalar(0.94).addScaledVector(X.f, 0.34).normalize(), X.f.clone().multiplyScalar(0.94).addScaledVector(UP, -0.34).normalize(), w, 0.1);
     }
@@ -1322,6 +1534,10 @@ export class Pickup {
     this.world(me.x, me.y, 0.03, this.ring.position);
     this.ring.visible = this.state === 'play';
     this.ring.scale.setScalar(1 + 0.06 * Math.sin(this.tNow * 6));
+    // (and a thin white one under whom a pass would go now)
+    const tgt = this.state === 'play' && this.phase === 'live' && !this.auto && b.state === 'held' && b.holder === me && (me.state === 'free' || me.state === 'hold') ? this.passTarget(me) : null;
+    this.passRing.visible = !!tgt;
+    if (tgt) this.world(tgt.x, tgt.y, 0.03, this.passRing.position);
     if (this.tNow - (this.crowdAt ?? -1) > 0.25) { this.crowdAt = this.tNow; this.clearCrowd(); }
     // the camera: from 대강당's side, across the court; along it with the ball (the walk's rig places it: player.js
     // camOverride, a frame later)
@@ -1345,6 +1561,7 @@ export class Pickup {
   }
   drawHud() {
     const o = this.o, c = o.camera, me = this.ctrl, E = this.el;
+    this.drawCalls();
     // the name over the one you play
     _v.copy(me.a.holder.position); _v.y += me.h + 0.32;
     _v.project(c);
@@ -1355,14 +1572,24 @@ export class Pickup {
       const txt = `${me.name} · ${POS[me.pos].name}`;
       if (this.label.textContent !== txt) this.label.textContent = txt;
     }
-    const ck = this.period > 2 ? '연장' : `${Math.floor(Math.ceil(this.clock) / 60)}:${String(Math.ceil(this.clock) % 60).padStart(2, '0')}`;
-    const sc = this.phase === 'live' || this.phase === 'dead' ? String(Math.max(0, Math.ceil(this.shotClock))) : '';
+    // the shot's gauge over the name, while the jump shot is on: the needle runs with the press, stops where you let go
+    const G = this.gauge, shooting = on && me.state === 'shoot' && !this.auto && this.phase === 'live';
+    G.hidden = !shooting;
+    if (shooting) {
+      if (this.gaugeWin !== me.win || this.gaugeTop !== me.top) { this.gaugeWin = me.win; this.gaugeTop = me.top; this.gaugeZones(me.win, me.top); }
+      G.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, calc(-100% - 30px))`;
+      const t = me.rel ?? me.tr ?? me.t, let_go = me.tr !== null;
+      this.needle.style.left = `${(clamp(t / SHOT.LATE, 0, 1) * 100).toFixed(1)}%`;
+      G.className = let_go ? (me.q < 0.22 ? 'good' : me.q <= 0.6 ? 'ok' : 'bad') : '';
+    }
+    const ck = this.goal ? `${this.goal}점` : this.period > 2 ? '연장' : `${Math.floor(Math.ceil(this.clock) / 60)}:${String(Math.ceil(this.clock) % 60).padStart(2, '0')}`;
+    const sc = !this.goal && (this.phase === 'live' || this.phase === 'dead') ? String(Math.max(0, Math.ceil(this.shotClock))) : '';
     const key = `${this.score[0]}|${this.score[1]}|${ck}|${this.period}|${sc}|${this.off}`;
     if (key !== this.hudKey) {
       this.hudKey = key;
       E.s0.textContent = this.score[0]; E.s1.textContent = this.score[1];
       E.clock.textContent = ck;
-      E.period.textContent = this.period === 1 ? '전반' : this.period === 2 ? '후반' : '먼저 넣으면 승리';
+      E.period.textContent = this.goal ? '먼저 내면 승리' : this.period === 1 ? '전반' : this.period === 2 ? '후반' : '먼저 넣으면 승리';
       E.shot.textContent = sc;
       E.shot.classList.toggle('low', this.shotClock <= 5);
       E.t0.classList.toggle('has', this.off === 0); E.t1.classList.toggle('has', this.off === 1);
@@ -1376,8 +1603,40 @@ export class Pickup {
       this.keyMode = mode;
       E.bShoot.textContent = mine ? '슛' : '점프';
       E.bPass.textContent = mine ? '패스' : '선수 바꾸기';
-      E.bSteal.hidden = mine;
-      E.how.innerHTML = mine ? '<kbd>스페이스</kbd> 슛(누르고 있다가 가장 높이 떴을 때 떼기) <kbd>K</kbd> 패스' : '<kbd>스페이스</kbd> 점프 <kbd>K</kbd> 선수 바꾸기 <kbd>L</kbd> 공 뺏기';
+      E.bSteal.textContent = mine ? '페이크' : '뺏기';
+      E.how.innerHTML = mine ? '<kbd>스페이스</kbd> 슛(초록에서 떼기 · 골대로 달려들며 레이업) <kbd>K</kbd> 패스(길게: 높이 띄우기) <kbd>L</kbd> 페이크(서서) · 크로스오버(달리며)' : '<kbd>스페이스</kbd> 점프 <kbd>K</kbd> 선수 바꾸기 <kbd>L</kbd> 공 뺏기';
+    }
+  }
+  // the gauge's colours for a release window win (s, q = 1): green q < 0.22, yellow to 0.6, red after
+  // (top: this shooter's best moment)
+  gaugeZones(win, top) {
+    const pc = (t) => `${(clamp(t, 0, SHOT.LATE) / SHOT.LATE * 100).toFixed(1)}%`, Q = (q) => q * win;
+    const stops = [['rgba(255,255,255,.22)', 0, 0.34], ['rgba(255,255,255,.42)', 0.34, top - Q(0.6)], ['#ffd23a', top - Q(0.6), top - Q(0.22)],
+      ['#38c96a', top - Q(0.22), top + Q(0.22)], ['#ffd23a', top + Q(0.22), top + Q(0.6)], ['#d9534a', top + Q(0.6), SHOT.LATE]];
+    this.gauge.style.backgroundImage = `linear-gradient(90deg, ${stops.map(([c, a, b]) => `${c} ${pc(a)} ${pc(b)}`).join(', ')})`;
+  }
+  // a word from a player, over the head (스크린!, 여기!, 나이스!)
+  // (the calls in play -- 여기!, 스크린! -- one at a time, not on top of each other)
+  call(p, text, ms = 1000, minor = false) {
+    if (!this.callsEl || this.state !== 'play') return;
+    if (minor && this.tNow - (this.minorT ?? -9) < 1.2) return;
+    if (minor) this.minorT = this.tNow;
+    let c = this.calls.find((x) => x.p === p) || this.calls.find((x) => x.until < this.tNow);
+    if (!c) { const el = document.createElement('span'); this.callsEl.appendChild(el); c = { el, p: null, until: 0 }; this.calls.push(c); }
+    Object.assign(c, { p, until: this.tNow + ms / 1000 });
+    c.el.textContent = text;
+    c.el.className = TEAMS[p.team].css;
+  }
+  drawCalls() {
+    const cam = this.o.camera;
+    for (const c of this.calls) {
+      const on = c.until > this.tNow && this.state === 'play';
+      if (on) {
+        _w.copy(c.p.a.holder.position); _w.y += c.p.h + 0.25;
+        _w.project(cam);
+        c.el.style.transform = `translate(${((_w.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _w.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+      }
+      if (c.el.hidden === on) c.el.hidden = !on;
     }
   }
   say(text, ms = 1300, team = null) {
@@ -1403,9 +1662,11 @@ export class Pickup {
     if (l > 1) { x /= l; y /= l; }
     I.x = x; I.y = y;
   }
+  // (the pass goes as the key is let go: held a while, a lob over the defence)
   press(what, down) {
     const I = this.in;
     if (what === 'shoot') { if (down) { I.shootDown = true; this.held = true; } else { I.shootUp = true; this.held = false; } }
+    else if (what === 'pass') { if (down) this.passDown = performance.now(); else if (this.passDown) { I.pass = true; I.lob = performance.now() - this.passDown >= 280; this.passDown = 0; } }
     else if (down) I[what] = true;
   }
   listen() {
@@ -1424,6 +1685,7 @@ export class Pickup {
     addEventListener('keyup', (e) => {
       if (!this.keys.delete(e.code)) return;
       if (which(e.code) === 'shoot' && !KEY.shoot.some((c) => this.keys.has(c))) this.press('shoot', false);
+      if (which(e.code) === 'pass' && !KEY.pass.some((c) => this.keys.has(c))) this.press('pass', false);
     });
     addEventListener('blur', () => { this.keys.clear(); if (this.held) this.press('shoot', false); });
     // fingers: the left of the screen is the stick, three buttons on the right
@@ -1448,7 +1710,7 @@ export class Pickup {
     for (const [cls, what] of [['.b-shoot', 'shoot'], ['.b-pass', 'pass'], ['.b-steal', 'steal']]) {
       const b = T.querySelector(cls);
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); this.press(what, true); });
-      const off = () => { b.classList.remove('on'); if (what === 'shoot' && this.held) this.press('shoot', false); };
+      const off = () => { b.classList.remove('on'); if (what === 'shoot' && this.held) this.press('shoot', false); if (what === 'pass') this.press('pass', false); };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
       b.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1463,6 +1725,11 @@ export class Pickup {
       <div class="team white"><small>${TEAMS[1].name}</small><b class="s1">0</b></div></div>
       <p class="msg" hidden></p><p class="hint" hidden></p><p class="how"></p>`);
     this.label = mk('pickuplabel', '');
+    this.callsEl = mk('pickupcalls', '');
+    this.calls = [];
+    // the jump shot's timing over the one you play: the press from the left, where to let go (the top of the jump) green
+    this.gauge = mk('pickupgauge', '<i></i>');
+    this.needle = this.gauge.firstElementChild;
     this.touchEl = mk('pickuptouch', '<div class="pad"><i hidden></i></div><button type="button" class="b-steal">뺏기</button><button type="button" class="b-pass">패스</button><button type="button" class="b-shoot">슛</button>');
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     const q = (s) => this.hud.querySelector(s);
@@ -1472,8 +1739,9 @@ export class Pickup {
     this.pickEl = mk('pickuppick', `<div class="card" role="dialog" aria-label="농구 시합"><h2>농구 시합</h2>
       <p class="lead"></p>
       <div class="cols"><section class="who"><h3>내 선수</h3><div class="heroes"></div><div class="stat"></div></section>
-      <section class="set">${seg('mode', '코트')}${seg('size', '인원')}${seg('mins', '전반 · 후반')}${seg('level', '상대 솜씨')}
-      <h3>팀 <button type="button" class="shuffle">다시 섞기</button></h3><div class="teams"></div></section></div>
+      <section class="set">${seg('mode', '코트')}${seg('size', '인원')}${seg('goal', '규칙')}${seg('mins', '전반 · 후반')}${seg('level', '상대 솜씨')}
+      <h3>팀 <button type="button" class="shuffle">다시 섞기</button></h3><p class="tip">두 선수를 차례로 누르면 자리를 바꿔요(쉬는 선수와도).</p>
+      <div class="teams"></div><div class="bench"></div></section></div>
       <div class="btns"><button type="button" class="go">경기 시작</button><button type="button" class="cancel">닫기</button></div></div>`);
     this.resEl = mk('pickupresult', '<div class="card" role="dialog" aria-label="경기 결과"></div>');
     const P = this.pickEl;
@@ -1482,10 +1750,12 @@ export class Pickup {
       const b = e.target.closest('button');
       if (e.target === P) { this.closePicker(); return; }
       if (!b || b.disabled) return;
-      if (b.dataset.id) { this.hero = b.dataset.id; this.redraft(); }
+      if (b.dataset.who) this.pickSwap(b.dataset.who);
+      else if (b.dataset.id) { this.hero = b.dataset.id; this.redraft(); }
       else if (b.dataset.mode) { this.prefs.mode = b.dataset.mode; if (!MODES[this.prefs.mode].sizes.includes(this.prefs.n)) this.prefs.n = MODES[this.prefs.mode].sizes.at(-1); this.redraft(); }
       else if (b.dataset.n) { this.prefs.n = +b.dataset.n; this.redraft(); }
       else if (b.dataset.mins) { this.prefs.mins = +b.dataset.mins; this.drawPicker(); }
+      else if (b.dataset.goal !== undefined) { this.prefs.goal = +b.dataset.goal; this.drawPicker(); }
       else if (b.dataset.level) { this.prefs.level = b.dataset.level; this.drawPicker(); }
       else if (b.classList.contains('shuffle')) this.redraft();
       else if (b.classList.contains('cancel')) this.closePicker();
@@ -1525,6 +1795,23 @@ export class Pickup {
   }
   redraft() {
     this.teams = draft(this.hero, this.prefs.n);
+    this.pickSel = null;
+    this.drawPicker();
+  }
+  // the teams by hand: the first one pressed, then the one to change places with (in the other team, the same team or
+  // resting); you stay in your team. Each team in the order of positions after (guards first: their spots, who marks whom)
+  bench() { return IDS.filter((id) => !this.teams[0].includes(id) && !this.teams[1].includes(id)); }
+  pickSwap(id) {
+    if (id === this.hero) return;
+    const a = this.pickSel;
+    if (!a || a === id) { this.pickSel = a === id ? null : id; this.drawPicker(); return; }
+    const where = (x) => { for (let t = 0; t < 2; t++) { const i = this.teams[t].indexOf(x); if (i >= 0) return [t, i]; } return null; };
+    const A = where(a), B = where(id);
+    if (!A && !B) { this.pickSel = id; this.drawPicker(); return; }
+    if (A) this.teams[A[0]][A[1]] = id;
+    if (B) this.teams[B[0]][B[1]] = a;
+    for (const t of this.teams) t.sort((x, y) => rankOf(x) - rankOf(y) || IDS.indexOf(x) - IDS.indexOf(y));
+    this.pickSel = null;
     this.drawPicker();
   }
   drawPicker() {
@@ -1532,17 +1819,23 @@ export class Pickup {
     for (const b of P.querySelectorAll('.heroes button')) b.classList.toggle('on', b.dataset.id === this.hero);
     q('.stat').innerHTML = `<p><b>${HERO[this.hero]?.name ?? this.hero}</b> ${POS[st.pos].name}${st.dunk ? ' <em>덩크 가능</em>' : ''}</p>`
       + STATS.map(([k, name]) => `<div class="bar"><span>${name}</span><i><u style="width:${st[k]}%"></u></i><b>${st[k]}</b></div>`).join('')
-      + '<p class="note">서연은 치마 차림이라 이 경기는 쉬어요.</p>';
+      + `<p class="rel">슛을 놓는 때: <b>${releaseName(st.rel || 0)}</b></p>`;
     const seg = (cls, list, on) => { q(`.seg.${cls}`).innerHTML = list.map(([attr, v, name, dis]) => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}"${dis ? ' disabled' : ''}>${name}</button>`).join(''); };
     seg('mode', Object.entries(MODES).map(([k, m]) => ['mode', k, m.name]), pr.mode);
     seg('size', MODES.full.sizes.map((n) => ['n', n, `${n} : ${n}`, !MODES[pr.mode].sizes.includes(n)]), pr.n);
-    seg('mins', LENGTHS.map((m) => ['mins', m, `${m}분씩`]), pr.mins);
+    seg('goal', GOALS.map((g) => ['goal', g, g ? `${g}점 내기` : '시간제']), pr.goal);
+    seg('mins', LENGTHS.map((m) => ['mins', m, `${m}분씩`, !!pr.goal]), pr.goal ? -1 : pr.mins);
     seg('level', Object.entries(LEVELS).map(([k, l]) => ['level', k, l.name]), pr.level);
-    const row = (id) => `<li class="${id === this.hero ? 'me' : ''}"><b>${HERO[id]?.name ?? id}</b><small>${POS[ROSTER[id].pos].name}${ROSTER[id].dunk ? ' · 덩크' : ''}</small></li>`;
+    const row = (id) => `<li><button type="button" data-who="${id}" class="${id === this.hero ? 'me' : id === this.pickSel ? 'sel' : ''}"${id === this.hero ? ' disabled' : ''}>`
+      + `<b>${HERO[id]?.name ?? id}</b><small>${POS[ROSTER[id].pos].name}${ROSTER[id].dunk ? ' · 덩크' : ''}</small></button></li>`;
     q('.teams').innerHTML = this.teams.map((t, i) => `<div class="${TEAMS[i].css}"><h4>${TEAMS[i].name}${i ? '' : ' · 우리 팀'}</h4><ul>${t.map(row).join('')}</ul></div>`).join('');
-    q('.lead').textContent = pr.mode === 'half'
+    const rest = this.bench();
+    q('.bench').innerHTML = rest.length ? `<h4>쉬는 선수</h4><ul>${rest.map(row).join('')}</ul>` : '';
+    q('.lead').textContent = (pr.mode === 'half'
       ? '골대 하나로 하는 하프코트예요(4 : 4 까지). 공을 뺏으면 3점 라인 밖으로 나갔다가 공격해요.'
-      : '대강당 앞 농구장에서 두 팀으로 나눠 뛰어요. 전반 · 후반을 뛰어 점수가 높은 팀이 이겨요.';
+      : '대강당 앞 농구장에서 두 팀으로 나눠 뛰어요.')
+      + (pr.goal ? ` 동네 농구처럼 ${pr.goal}점을 먼저 내는 팀이 이기고, 시계는 없어요.${pr.mode === 'half' ? ' 넣은 팀이 공을 계속 갖고, 시작할 때마다 수비에게 공을 건넸다 받아요(체크).' : ''}`
+        : pr.mode === 'half' ? '' : ' 전반 · 후반을 뛰어 점수가 높은 팀이 이겨요.');
   }
   // (headless checks, ./?game=pickup&…: straight into a game)
   start(cfg = {}) {
@@ -1559,7 +1852,7 @@ export class Pickup {
     const row = (p) => `<tr class="${p === this.teamsP[0].find((x) => x.id === cfg.hero) ? 'me' : ''}"><th>${p.name}<small>${p.pos}</small></th><td>${p.pts}</td><td>${p.made}/${p.tried}</td><td>${p.rebs}</td><td>${p.stl}</td><td>${p.blk}</td></tr>`;
     const table = (t) => `<table class="${TEAMS[t].css}"><thead><tr><th>${TEAMS[t].name}${t ? '' : ' · 우리 팀'}</th><td>득점</td><td>슛</td><td>리바운드</td><td>스틸</td><td>블록</td></tr></thead><tbody>${this.teamsP[t].map(row).join('')}</tbody></table>`;
     this.resEl.firstElementChild.innerHTML = `<h2>${won ? '이겼어요!' : '졌어요'}</h2><p class="big ${won ? '' : 'lost'}">${a} : ${c}</p>
-      <p class="sub">${MODES[cfg.mode].name} ${cfg.n} : ${cfg.n} · 전반 · 후반 ${cfg.mins}분씩 · 상대 솜씨 ${LEVELS[cfg.level].name}${this.period > 2 ? ' · 연장' : ''}</p>
+      <p class="sub">${MODES[cfg.mode].name} ${cfg.n} : ${cfg.n} · ${this.goal ? `${this.goal}점 내기` : `전반 · 후반 ${cfg.mins}분씩`} · 상대 솜씨 ${LEVELS[cfg.level].name}${this.period > 2 ? ' · 연장' : ''}</p>
       ${table(0)}${table(1)}<p class="rec">이 브라우저의 전적 ${rec.win}승 ${rec.lose}패</p>
       <div class="btns"><button type="button" class="again">한 판 더</button><button type="button" class="pick">선수 · 코트 다시 고르기</button><button type="button" class="quit">그만하기</button></div>`;
     this.resultsOpen = true;

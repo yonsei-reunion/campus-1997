@@ -1,0 +1,115 @@
+// 농구 시합(pickup.js)의 슛: 놓을 때 정한 겨냥점으로 공을 던지고, 림 · 백보드에 부딪히며 날아가 그물을 지나면 들어간 것.
+// three.js 없이 코트 좌표(x 코트 길이, y 폭, z 높이, m)로만 셈한다(node 시험: test/pickup.test.js).
+//
+// 겨냥점(aim): 림 한가운데에서 슛 줄을 따라(along, +: 뒤쪽) · 가로질러(across) 몇 cm. 들어갈 슛은 림 안쪽(조금 길어도 뒤
+// 림 · 백보드에 맞고 들어감), 빗나갈 슛은 짧게 · 길게 · 옆으로. 실제로 들어가는지는 공이 날아가며 정해서, 들어갈 슛이
+// 림을 돌고 나오기도 하고 빗나갈 슛이 림을 맞고 들어가기도 한다. 그래서 들어갈 슛을 고르는 확률을 그만큼 고쳐
+// (makeOdds) 전체로는 shotChance(pickuprules.js)대로 들어간다.
+
+export const G = 9.8;
+export const BALL = 0.12;                 // 공의 반지름 (ballpose.js R)
+export const RIM = { r: 0.235, tube: 0.01 };
+// 백보드: 림 뒤 1.2 m 골대 끝에서(코트 boardX), 폭 1.8 m, 아래 끝 2.9 m · 위 끝 3.95 m
+export const BOARD = { half: 0.9, lo: 2.9, hi: 3.95 };
+const E_BOARD = 0.55, E_RIM = 0.5, RIM_SLIDE = 0.85;
+
+// 슛이 날아가는 시간(s): 높이 던져 가파르게 떨어지게(hoops.js flight 와 같음). 레이업은 0.65 ~ 0.75 s
+export const flight = (d) => Math.min(2.0, 0.95 + 0.07 * d);
+export const layFlight = (d) => 0.65 + 0.05 * Math.min(2, d);
+
+// 겨냥점 하나: 들어갈 슛(made) · 빗나갈 슛. rand 는 0 ~ 1
+// (레이업은 가까이서 가파르게 떨어져 조금 빗나가도 들어가므로 빗나갈 슛을 더 크게)
+export function aimOf(made, kind = 'jump', rand = Math.random) {
+  const u = (a, b) => a + (b - a) * rand();
+  if (made) return { along: u(-0.05, 0.09), across: u(-0.05, 0.05) };
+  const k = rand(), w = kind === 'layup' ? 1.5 : 1;
+  if (k < 0.35) return { along: -w * u(0.14, 0.32), across: u(-0.05, 0.05) };      // 짧게: 앞 림
+  if (k < 0.7) return { along: w * u(0.2, 0.42), across: u(-0.06, 0.06) };         // 길게: 뒤 림 · 백보드
+  return { along: u(-0.06, 0.12), across: (rand() < 0.5 ? -1 : 1) * w * u(0.17, 0.32) };  // 옆으로
+}
+
+// 슛 줄의 단위 벡터: 쏘는 자리에서 림으로(수평), 그 왼쪽
+function frame(from, h) {
+  const dx = h.x - from.x, dy = h.y - from.y, d = Math.hypot(dx, dy) || 1;
+  return { d, ux: dx / d, uy: dy / d, nx: -dy / d, ny: dx / d };
+}
+
+// from 에서 T 초 뒤 겨냥점에 닿는 속도. h: { x, y, z (림 높이), s (골대 쪽: +1 · -1), bx (백보드 면의 x) }
+export function aimShot(from, h, aim, T) {
+  const f = frame(from, h);
+  const tx = h.x + f.ux * aim.along + f.nx * aim.across, ty = h.y + f.uy * aim.along + f.ny * aim.across;
+  return { vx: (tx - from.x) / T, vy: (ty - from.y) / T, vz: (h.z - from.z + 0.5 * G * T * T) / T };
+}
+
+// 백보드를 맞혀 넣는 슛(레이업): 공은 백보드에서 x 쪽 빠르기만 E_BOARD 배로 줄어 튄다. 맞는 높이 · 자리가 백보드 안이
+// 아니면 null
+export function bankShot(from, h, aim, T) {
+  const f = frame(from, h);
+  const tx = h.x + f.ux * aim.along + f.nx * aim.across, ty = h.y + f.uy * aim.along + f.ny * aim.across;
+  const cx = h.bx - h.s * BALL;                      // (공의 한가운데가 백보드에 닿는 x)
+  const d1 = (cx - from.x) * h.s, d2 = (cx - tx) * h.s;
+  if (d1 <= 0.05 || d2 <= 0) return null;
+  const V = (d1 + d2 / E_BOARD) / T, t1 = d1 / V;
+  const vz = (h.z - from.z + 0.5 * G * T * T) / T, vy = (ty - from.y) / T;
+  const zHit = from.z + vz * t1 - 0.5 * G * t1 * t1, yHit = from.y + vy * t1;
+  if (zHit < BOARD.lo + BALL || zHit > BOARD.hi - BALL || Math.abs(yHit - h.y) > BOARD.half - BALL) return null;
+  return { vx: h.s * V, vy, vz, zHit };
+}
+
+// 공 b ({ x, y, z, vx, vy, vz }) 를 dt 초 움직임(잘게 나눠). 림 한가운데를 아래로 지나면 'in'. hit(kind, speed): 'rim' · 'board'
+// 에 맞을 때(소리). b.touched: 림이나 백보드에 맞았는가(공격 제한 시간 · 리바운드)
+export function stepShot(b, dt, h, hit = () => {}) {
+  const n = Math.max(1, Math.ceil(dt / 0.004)), s = dt / n;
+  for (let i = 0; i < n; i++) {
+    const z0 = b.z, x0 = b.x;
+    b.vz -= G * s;
+    b.x += b.vx * s; b.y += b.vy * s; b.z += b.vz * s;
+    // 백보드: 앞면을 지나 들어가면 되튐
+    const cx = h.bx - h.s * BALL;
+    if ((x0 - cx) * h.s <= 0 && (b.x - cx) * h.s > 0 && b.vx * h.s > 0 && Math.abs(b.y - h.y) < BOARD.half && b.z > BOARD.lo - BALL * 0.5 && b.z < BOARD.hi + BALL * 0.5) {
+      b.x = cx - (b.x - cx) * E_BOARD;
+      b.vx = -b.vx * E_BOARD;
+      b.touched = true;
+      hit('board', Math.abs(b.vx) / E_BOARD);
+    }
+    // 림: 고리에서 가장 가까운 점이 공을 밀어냄
+    const dx = b.x - h.x, dy = b.y - h.y, dh = Math.hypot(dx, dy);
+    const ex = dh > 1e-6 ? dx / dh : 1, ey = dh > 1e-6 ? dy / dh : 0;
+    const px = h.x + ex * RIM.r, py = h.y + ey * RIM.r;
+    let mx = b.x - px, my = b.y - py, mz = b.z - h.z;
+    const dist = Math.hypot(mx, my, mz), reach = BALL + RIM.tube;
+    if (dist < reach && dist > 1e-6) {
+      mx /= dist; my /= dist; mz /= dist;
+      const vn = b.vx * mx + b.vy * my + b.vz * mz;
+      if (vn < 0) {
+        b.vx -= (1 + E_RIM) * vn * mx; b.vy -= (1 + E_RIM) * vn * my; b.vz -= (1 + E_RIM) * vn * mz;
+        // (고리를 따라 미끄러지는 쪽도 조금 줄어듦)
+        b.vx *= RIM_SLIDE; b.vy *= RIM_SLIDE; b.vz = b.vz > 0 ? b.vz * RIM_SLIDE : b.vz;
+        b.touched = true;
+        if (vn < -0.4) hit('rim', -vn);
+      }
+      b.x = px + mx * (reach + 0.002); b.y = py + my * (reach + 0.002); b.z = h.z + mz * (reach + 0.002);
+    }
+    // 그물: 림 높이를 아래로, 한가운데 가까이 지나면 들어감
+    if (z0 >= h.z && b.z < h.z && b.vz < 0 && Math.hypot(b.x - h.x, b.y - h.y) < RIM.r - BALL * 0.6) return 'in';
+  }
+  return null;
+}
+
+// 공이 끝날 때까지 날려 봄(시험 · 확률 맞추기): 'in' | 'out'
+export function simulate(from, h, v, maxT = 4) {
+  const b = { ...from, ...v, touched: false };
+  for (let t = 0; t < maxT; t += 1 / 120) {
+    if (stepShot(b, 1 / 120, h) === 'in') return 'in';
+    if (b.vz < 0 && b.z < h.z - 0.6) return 'out';
+  }
+  return 'out';
+}
+
+// 들어갈 슛 · 빗나갈 슛을 실제로 날렸을 때 들어가는 비율(a · m: 아래 시험이 측정한 값). 그래서 들어갈 슛을 고르는 확률은
+// (p - m) / (a - m) 으로 고쳐야 전체가 p 가 됨
+export const ODDS = { jump: { a: 1, m: 0.05 }, layup: { a: 1, m: 0.1 }, bank: { a: 0.87, m: 0.03 } };
+export function makeOdds(p, kind) {
+  const o = ODDS[kind] || ODDS.jump;
+  return Math.min(1, Math.max(0, (p - o.m) / (o.a - o.m)));
+}

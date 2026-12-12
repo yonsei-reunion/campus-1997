@@ -14,22 +14,25 @@ export const STATS = [['spd', '스피드'], ['sht', '중거리슛'], ['tre', '3�
 // 고를 수 있는 열둘(주인공 열셋에서 서연 p11 을 뺌: 치마의 움직임). 덩크는 성구(p04)만
 //   spd 달리는 빠르기, sht 3점 라인 안의 슛, tre 3점슛, pas 패스의 빠르기 · 가로채이지 않기 · 공 지키기,
 //   def 가로채기 · 슛 막기, reb 뛰어오르는 높이(리바운드 · 블록)
+//   rel 점프슛을 놓기 좋은 때: 점프 꼭대기(0.62 s)에서 몇 초 앞뒤(-: 올라가며 빨리 놓음, +: 꼭대기에서 버티다 놓음)
 export const ROSTER = {
-  p01: { pos: 'PG', spd: 82, sht: 74, tre: 70, pas: 88, def: 70, reb: 55 },
-  p09: { pos: 'PG', spd: 86, sht: 70, tre: 76, pas: 84, def: 66, reb: 48 },
-  p15: { pos: 'PG', spd: 80, sht: 68, tre: 72, pas: 90, def: 74, reb: 50 },
-  p02: { pos: 'SG', spd: 78, sht: 84, tre: 90, pas: 68, def: 60, reb: 58 },
-  p13: { pos: 'SG', spd: 76, sht: 82, tre: 86, pas: 72, def: 64, reb: 52 },
-  p12: { pos: 'SF', spd: 80, sht: 78, tre: 72, pas: 70, def: 78, reb: 64 },
-  p03: { pos: 'SF', spd: 74, sht: 80, tre: 68, pas: 74, def: 72, reb: 72 },
-  p10: { pos: 'SF', spd: 84, sht: 72, tre: 66, pas: 76, def: 82, reb: 60 },
-  p16: { pos: 'PF', spd: 70, sht: 74, tre: 52, pas: 66, def: 80, reb: 84 },
-  p17: { pos: 'PF', spd: 72, sht: 76, tre: 58, pas: 68, def: 76, reb: 80 },
-  p06: { pos: 'C', spd: 62, sht: 70, tre: 40, pas: 60, def: 84, reb: 90 },
-  p04: { pos: 'C', spd: 76, sht: 78, tre: 45, pas: 62, def: 80, reb: 92, dunk: true },
+  p01: { pos: 'PG', spd: 82, sht: 74, tre: 70, pas: 88, def: 70, reb: 55, rel: -0.05 },
+  p09: { pos: 'PG', spd: 86, sht: 70, tre: 76, pas: 84, def: 66, reb: 48, rel: -0.1 },
+  p15: { pos: 'PG', spd: 80, sht: 68, tre: 72, pas: 90, def: 74, reb: 50, rel: -0.05 },
+  p02: { pos: 'SG', spd: 78, sht: 84, tre: 90, pas: 68, def: 60, reb: 58, rel: -0.1 },
+  p13: { pos: 'SG', spd: 76, sht: 82, tre: 86, pas: 72, def: 64, reb: 52, rel: -0.08 },
+  p12: { pos: 'SF', spd: 80, sht: 78, tre: 72, pas: 70, def: 78, reb: 64, rel: -0.05 },
+  p03: { pos: 'SF', spd: 74, sht: 80, tre: 68, pas: 74, def: 72, reb: 72, rel: 0 },
+  p10: { pos: 'SF', spd: 84, sht: 72, tre: 66, pas: 76, def: 82, reb: 60, rel: -0.05 },
+  p16: { pos: 'PF', spd: 70, sht: 74, tre: 52, pas: 66, def: 80, reb: 84, rel: 0 },
+  p17: { pos: 'PF', spd: 72, sht: 76, tre: 58, pas: 68, def: 76, reb: 80, rel: 0 },
+  p06: { pos: 'C', spd: 62, sht: 70, tre: 40, pas: 60, def: 84, reb: 90, rel: 0.03 },
+  p04: { pos: 'C', spd: 76, sht: 78, tre: 45, pas: 62, def: 80, reb: 92, rel: 0.03, dunk: true },
 };
 export const IDS = Object.keys(ROSTER);
 export const rankOf = (id) => POS[ROSTER[id].pos].rank;
+// rel 의 이름(선수 고르는 창)
+export const releaseName = (rel) => (rel <= -0.08 ? '아주 빠름 · 올라가며' : rel < 0 ? '빠름' : rel > 0 ? '꼭대기에서 버티다' : '점프 꼭대기');
 
 // 코트와 한 팀의 인원: 하프코트는 4 : 4 까지
 export const MODES = {
@@ -37,6 +40,7 @@ export const MODES = {
   full: { name: '풀코트', sizes: [3, 4, 5, 6] },
 };
 export const LENGTHS = [2, 3, 5];          // 전반 · 후반 각각 몇 분
+export const GOALS = [0, 11, 21];          // 동네 농구: 먼저 낼 점수(0 은 시간제)
 export const SHOT_CLOCK = 24;
 // 상대 팀(과 우리 팀 동료)의 솜씨: think 판단 사이(초), err 슛 타이밍이 어긋나는 정도, contest 슛에 뛰어오를 확률,
 // steal 공 가진 이 곁에서 1초에 손을 뻗을 확률, cut 패스 길을 끊는 정도

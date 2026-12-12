@@ -1,7 +1,7 @@
 // 농구 시합(src/pickup.js)의 자료와 셈(src/pickuprules.js): 선수 열둘, 코트와 인원, 팀 짜기, 3점 라인, 슛 확률, 전적.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from '../src/pickuprules.js';
+import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, GOALS, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally, releaseName } from '../src/pickuprules.js';
 import { mulberry32 } from '../src/prng.js';
 import { GAME_LIST, NO_RANK } from '../src/games.js';
 
@@ -36,6 +36,15 @@ describe('선수', () => {
   });
 });
 
+describe('슛을 놓는 때', () => {
+  test('선수마다 점프 꼭대기 앞뒤 0.1초 안, 세 가지 넘게 다름', () => {
+    for (const id of IDS) assert.ok(Number.isFinite(ROSTER[id].rel) && ROSTER[id].rel >= -0.1 && ROSTER[id].rel <= 0.05, id);
+    assert.ok(new Set(IDS.map((id) => ROSTER[id].rel)).size >= 3);
+    assert.equal(releaseName(-0.1), '아주 빠름 · 올라가며');
+    assert.equal(releaseName(0), '점프 꼭대기');
+  });
+});
+
 describe('코트와 인원', () => {
   test('하프코트는 3 : 3 · 4 : 4, 풀코트는 3 : 3 ~ 6 : 6', () => {
     assert.deepEqual(MODES.half.sizes, [3, 4]);
@@ -46,6 +55,9 @@ describe('코트와 인원', () => {
       assert.equal(SPOTS[n].length, n);
       for (const [out, lat] of SPOTS[n]) assert.ok(out >= 0 && out < 9 && Math.abs(lat) <= DIM.wide, `${n}: ${out}, ${lat}`);
     }
+  });
+  test('동네 농구: 시간제 · 11점 · 21점', () => {
+    assert.deepEqual(GOALS, [0, 11, 21]);
   });
   test('시간과 난이도', () => {
     assert.deepEqual(LENGTHS, [2, 3, 5]);
@@ -139,5 +151,45 @@ describe('tally', () => {
   test('깨진 기록은 건너뜀', () => {
     assert.deepEqual(tally(null), { win: 0, lose: 0 });
     assert.deepEqual(tally([null, {}, { us: '3', them: 1 }, { us: 3, them: 3 }, { us: 5, them: 2 }]), { win: 1, lose: 0 });
+  });
+});
+
+// 슛이 날아가는 길(src/pickupball.js): 겨냥점으로 던진 공이 림 · 백보드에 부딪히며 들어가거나 빗나감
+import { aimOf, aimShot, bankShot, simulate, flight, layFlight, makeOdds, ODDS } from '../src/pickupball.js';
+describe('pickupball', () => {
+  const h = { x: 8.5, y: 0, z: 3.05, s: 1, bx: 8.875 };
+  const at = (d, ang, z) => ({ x: h.x - d * Math.cos(ang), y: d * Math.sin(ang), z });
+  test('림 한가운데로 던지면 들어가고, 30 cm 짧거나 길면 빗나감', () => {
+    for (const d of [2.5, 5, 7]) {
+      const from = at(d, 0.3, 2.4);
+      assert.equal(simulate(from, h, aimShot(from, h, { along: 0, across: 0 }, flight(d))), 'in', `${d} m`);
+      assert.equal(simulate(from, h, aimShot(from, h, { along: -0.3, across: 0 }, flight(d))), 'out', `${d} m 짧게`);
+    }
+  });
+  test('옆에서 하는 레이업은 백보드에 맞고 들어감', () => {
+    const from = at(1.0, 1.0, 2.3), v = bankShot(from, h, { along: 0, across: 0 }, layFlight(1));
+    assert.ok(v && v.zHit > 3.05, '백보드의 림 위를 맞힘');
+    assert.equal(simulate(from, h, v), 'in');
+  });
+  test('들어갈 슛 · 빗나갈 슛이 실제로 들어가는 비율이 ODDS 와 맞음(그래서 전체가 shotChance 대로)', () => {
+    const rand = mulberry32(7);
+    const rate = (made, kind, N = 400) => {
+      let inn = 0, n = 0;
+      for (let i = 0; i < N; i++) {
+        const jump = kind === 'jump', d = jump ? 2.5 + 5 * rand() : 0.85 + 0.3 * rand(), ang = (rand() - 0.5) * (kind === 'bank' ? 2.2 : 2.4);
+        const from = at(d, ang, jump ? 2.2 + 0.45 * rand() : 2.15 + 0.3 * rand()), aim = aimOf(made, jump ? 'jump' : 'layup', rand), T = jump ? flight(d) : layFlight(d);
+        const v = kind === 'bank' ? bankShot(from, h, aim, T) : aimShot(from, h, aim, T);
+        if (!v) continue;
+        n++;
+        if (simulate(from, h, v) === 'in') inn++;
+      }
+      return inn / n;
+    };
+    for (const kind of ['jump', 'layup', 'bank']) {
+      assert.ok(Math.abs(rate(true, kind) - ODDS[kind].a) < 0.07, `${kind} 들어갈 슛`);
+      assert.ok(Math.abs(rate(false, kind) - ODDS[kind].m) < 0.06, `${kind} 빗나갈 슛`);
+    }
+    assert.equal(makeOdds(0.02, 'jump'), 0);
+    assert.equal(makeOdds(1, 'jump'), 1);
   });
 });

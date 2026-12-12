@@ -39,6 +39,25 @@ html.touch #pickuphud .how { display: none; }
 #pickuplabel[hidden] { display: none; }
 #pickuplabel::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #ffd23a; border-bottom: 0; }
 
+/* a word from a player over the head: 스크린!, 여기!, 나이스! */
+#pickupcalls { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#pickupcalls[hidden], #pickupcalls span[hidden] { display: none; }
+#pickupcalls span { position: absolute; left: 0; top: 0; padding: 2px 9px 3px; border-radius: 10px; font: 800 13px/1.35 var(--font, sans-serif); white-space: nowrap;
+  background: #fff; color: #16202e; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); will-change: transform; }
+#pickupcalls span.blue { background: #1c3f94; color: #fff; }
+#pickupcalls span::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: inherit; border-bottom: 0; }
+#pickupcalls span.blue::after { border-top-color: #1c3f94; }
+#pickupcalls span.white::after { border-top-color: #fff; }
+
+/* the jump shot's timing: green = the top of the jump */
+#pickupgauge { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; width: 120px; height: 12px; border-radius: 6px;
+  border: 2px solid rgba(14, 22, 34, .8); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); will-change: transform; }
+#pickupgauge[hidden] { display: none; }
+#pickupgauge i { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px #16202e; }
+#pickupgauge.good i { background: #38c96a; }
+#pickupgauge.ok i { background: #ffd23a; }
+#pickupgauge.bad i { background: #d9534a; }
+
 /* fingers: the stick's half of the screen, three buttons */
 #pickuptouch { position: fixed; inset: 0; z-index: 12; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 #pickuptouch[hidden] { display: none; }
@@ -100,8 +119,19 @@ html.touch #pickuphud .how { display: none; }
 #pickuppick .teams h4 { margin: 0 0 3px; font-size: 13px; }
 #pickuppick .teams ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; }
 #pickuppick .teams li { display: flex; justify-content: space-between; gap: 6px; }
-#pickuppick .teams li.me b::after { content: ' ★'; color: #e4572e; }
-#pickuppick .teams small { color: #6a7380; font-size: 11.5px; white-space: nowrap; }
+#pickuppick .stat .rel { margin: 6px 0 0; font-size: 12.5px; color: #34404f; }
+#pickuppick .stat .rel b { font-size: 12.5px; margin: 0; }
+#pickuppick .tip { margin: -2px 0 6px; font-size: 12px; color: #6a7380; }
+#pickuppick :is(.teams, .bench) li button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 6px; margin: 1px 0; padding: 2px 6px;
+  border-radius: 6px; border: 2px solid transparent; background: transparent; color: var(--ink, #16202e); font: 400 13px/1.5 var(--font, sans-serif); text-align: left; }
+#pickuppick :is(.teams, .bench) li button:not(:disabled):hover { border-color: #b9c6e4; background: #fff; }
+#pickuppick :is(.teams, .bench) li button.sel { border-color: #e4572e; background: #fff3ec; }
+#pickuppick :is(.teams, .bench) li button:disabled { cursor: default; }
+#pickuppick :is(.teams, .bench) li button.me b::after { content: ' ★'; color: #e4572e; }
+#pickuppick :is(.teams, .bench) small { color: #6a7380; font-size: 11.5px; white-space: nowrap; }
+#pickuppick .bench { margin-top: 8px; border-radius: 8px; padding: 7px 9px; background: #f3f1ec; }
+#pickuppick .bench h4 { margin: 0 0 3px; font-size: 13px; }
+#pickuppick .bench ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
 
 #pickupresult .card { width: min(560px, 100%); text-align: center; }
 #pickupresult .big { margin: 2px 0 4px; font: 400 58px/1 var(--title, sans-serif); color: var(--blue, #143c8c); font-variant-numeric: tabular-nums; }
