@@ -554,7 +554,10 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # The packs' build is a doll's: narrow shoulders (the joints 28 cm apart on the men, 21 cm on the women, where grown
 # people have about 33 and 29 cm), short arms (span 1.56 m at 1.71 m of height) and the men's hip joints wide apart
 # (22 cm for about 17).  Metres in the game's scale, each side: the shoulder joints out, the hip joints (and the feet
-# under them) in; the upper arm and the forearm longer by `arm`.
+# under them) in; the upper arm and the forearm longer by `arm` (upper, fore: times the pack's).  The pack's upper arm
+# is the short part (고증 4.13.5: joint to joint 17 cm on the men, under a forearm of 22): standing, the elbows were
+# 5.5 cm and the fingertips 9 cm higher than a grown person's for the height.  Stretched evenly along each part
+# (stretch_arms), not by moving the forearm out, which piled the whole gain into the elbow's bend.
 # Hands like gloves (a middle finger of 11.4 cm, 2.7 cm thick at its root, where a man's is about 8 by 2): the hand
 # smaller about the wrist by `hand`, every finger again about its knuckle by `finger`.
 # A neck 8.7 cm wide (men; 7 cm women) for about 11.5 and 9.5: wider by `neck` at its foot, less under the jaw (the
@@ -571,10 +574,10 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # at the hips' height.  By place, as the rest: a tee's hem, the waistband under it and the thighs' tops move as one,
 # and the trousers are cut on what comes of it (cut_trousers).  The women: wider hips and more of a seat under a
 # waist left narrow (`waist` less than it was).
-BUILD = {'umc': dict(shoulder=.020, hip=-.022, arm=1.06, hand=.88, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
+BUILD = {'umc': dict(shoulder=.020, hip=-.022, arm=(1.38, 1.15), hand=.88, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
                      girth=[(-.24, 0), (-.16, .06), (-.08, .16), (-.02, .26), (.03, .26), (.08, .20), (.16, .15), (.26, .13),
                             (.34, .06), (.42, 0)], deep=.35, seat=.06),
-         'women': dict(shoulder=.030, hip=0.0, arm=1.06, hand=.88, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
+         'women': dict(shoulder=.030, hip=0.0, arm=(1.26, 1.15), hand=.88, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
                        girth=[(-.26, 0), (-.16, .06), (-.08, .11), (.0, .11), (.07, .05), (.13, 0)], deep=.2, seat=.20,
                        chest=(.15, .12, .09), collar=(.075, .01, .12))}
 # The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
@@ -632,11 +635,8 @@ def relax_fingers(arm, meshes, rig, s):
         rotate_about_head(pb, 'Z' if finger == 'Thumb' else 'Y', (-side if finger == 'Thumb' else side) * deg)
     b = BUILD[rig]
     for side, sx in (('L', 1), ('R', -1)):
-        ua, la, wr = P['UpperArm.' + side], P['LowerArm.' + side], P['Wrist.' + side]
-        upper, fore = la.head - ua.head, wr.head - la.head          # (before anything moves)
+        ua, wr = P['UpperArm.' + side], P['Wrist.' + side]
         _shift(ua, Vector((sx * b['shoulder'] / s, 0, 0)))
-        _shift(la, upper * (b['arm'] - 1))
-        _shift(wr, fore * (b['arm'] - 1))
         if b['hip']:
             for n in ('UpperLeg.', 'Foot.', 'PT.'):
                 if P.get(n + side):
@@ -662,6 +662,70 @@ def relax_fingers(arm, meshes, rig, s):
     bpy.ops.object.mode_set(mode='OBJECT')
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
+    stretch_arms(arm, meshes, b['arm'])
+
+
+def _arm_chain(name):
+    """'L' / 'R' for a bone of an arm from the upper arm down (the hand and the fingers too), else None."""
+    if name.startswith(('UpperArm.', 'LowerArm.', 'Wrist.')) or is_umc_finger(name):
+        return name[-1] if name[-2:] in ('.L', '.R') else None
+    return None
+
+
+def stretch_arms(arm, meshes, k):
+    """The upper arm and the forearm longer by k = (upper, fore), each evenly along its length, in the rest pose: a
+    point of the mesh goes out along the arm by the gain up to where it lies (its place along the upper arm, then along
+    the forearm), times its weight on the arm's bones; the bones' heads and tails alike.  So the hand moves out whole and
+    the shoulder, where the arm's weight runs out into the trunk's, not at all."""
+    ku, kf = k
+    if abs(ku - 1) < 1e-6 and abs(kf - 1) < 1e-6:
+        return
+    aw = arm.matrix_world.copy()
+    B = arm.data.bones
+    field = {}
+    for side in 'LR':
+        S, E, W = (aw @ B[n + side].head_local for n in ('UpperArm.', 'LowerArm.', 'Wrist.'))
+        u1, u2 = E - S, W - E
+        L1, L2 = u1.length, u2.length
+        u1, u2 = u1 / L1, u2 / L2
+        dU, dF = u1 * L1 * (ku - 1), u2 * L2 * (kf - 1)
+
+        def gain(c, S=S, E=E, u1=u1, u2=u2, L1=L1, L2=L2, dU=dU, dF=dF):
+            t1 = min(1.0, max(0.0, (c - S).dot(u1) / L1))
+            t2 = min(1.0, max(0.0, (c - E).dot(u2) / L2))
+            return dU * t1 + dF * t2
+        field[side] = gain
+    for ob in meshes:
+        mw = ob.matrix_world.copy()
+        mi = mw.inverted()
+        sides = {g.index: _arm_chain(g.name) for g in ob.vertex_groups}
+        for v in ob.data.vertices:
+            w = {'L': 0.0, 'R': 0.0}
+            for g in v.groups:
+                sd = sides.get(g.group)
+                if sd:
+                    w[sd] += g.weight
+            side = 'L' if w['L'] >= w['R'] else 'R'
+            if w[side] <= 0:
+                continue
+            c = mw @ v.co
+            v.co = mi @ (c + field[side](c) * min(1.0, w[side]))
+        ob.data.update()
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    ai = aw.inverted()
+    eb = arm.data.edit_bones
+    new = {}
+    for b in eb:
+        side = _arm_chain(b.name)
+        if side:
+            h, t = aw @ b.head, aw @ b.tail
+            new[b.name] = (ai @ (h + field[side](h)), ai @ (t + field[side](t)), b.roll)
+    for n, (h, t, r) in new.items():
+        eb[n].head, eb[n].tail, eb[n].roll = h, t, r
+    bpy.ops.object.mode_set(mode='OBJECT')
 
 
 def hold_chest(ob, arm, C):
