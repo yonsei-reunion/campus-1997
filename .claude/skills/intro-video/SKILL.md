@@ -91,11 +91,11 @@ node tools/trailer/intro_audio.mjs $W/take
 - 구도를 한 장씩 볼 때 역 안은 `look` 으로 안 되니, 장면에 자리 · 카메라를 `--arg` 로 넘겨 받아 `--every 80` 으로 한두 장만 찍어 본다.
 - YouTube 에 올릴 글(제목 · 설명 · 구간 시각 · 태그)은 `trailer/week_<날짜>_upload.txt`, 썸네일은 첫 페이지 장면의 프레임(`ffmpeg -ss 1.6 … -frames:v 1`)을 `trailer/week_<날짜>_thumb.jpg` 로. 올리는 일은 사용자가 한다.
 
-## 농구 시합 안내 영상 (1분 30초 안팎)
+## 농구 시합 안내 영상 (1분 15초 안팎)
 
-농구 시합(`web/src/pickup.js`)의 조작을 장면마다 보여 준다. 장면은 `tools/trailer/pickup_segments.js`(이름 `p_*`), 잇기 · 소리는 `pickup_video.py`(순서는 맨 위 `CLIPS`).
+성구의 블록 → 드리블 → 덩크로 시작해 대강당 앞 농구장의 자리를 보여 주고, 농구 시합(`web/src/pickup.js`)의 조작을 장면마다 보여 준다. 장면은 `tools/trailer/pickup_segments.js`(이름 `p_*`), 잇기 · 소리는 `pickup_video.py`(순서는 맨 위 `CLIPS`).
 ```bash
-node tools/trailer/intro.mjs $W/take --port 5231 --segments pickup_segments.js > $W/take/log.txt 2>&1    # 약 10분
+node tools/trailer/intro.mjs $W/take --port 5231 --segments pickup_segments.js > $W/take/log.txt 2>&1    # 약 8분
 .venv/bin/python tools/trailer/pickup_video.py $W/take trailer/pickup.mp4
 ```
 - 경기는 고르는 창 없이 고른 팀으로 바로 연다(`game`: `g.prefs` · `g.hero` · `g.teams` 를 놓고 `g.begin()`). 상대는 패스 길을 끊지 않고 손을 뻗지 않게(`level.cut` · `steal` 0).
@@ -104,7 +104,14 @@ node tools/trailer/intro.mjs $W/take --port 5231 --segments pickup_segments.js >
 - 보여 줄 둘레를 비우려 다른 선수는 하프라인 쪽에 세워 둔다(`away`: `stun` 을 크게).
 - 카메라는 코트 좌표로 `g.view = { pos, look, fov }`. 게임의 카메라는 한 프레임 늦게 놓이니 init 끝에서 장면의 카메라를 놓고 두 프레임 진행한다(`prime`). 고르는 창을 옮기는 CSS 는 `!important`(게임의 CSS 가 나중에 들어옴).
 - 대강당은 코트의 −y 쪽(옆줄 밖 카메라 뒤)이다. 하늘에서 내려오거나 올라가는 카메라는 +y(백양로) 쪽이나 옆줄 카메라 자리 위로 곧게 움직인다(−y 로 물러나면 대강당 안으로 들어감).
-- 덩크는 뛰어오른 뒤 0.3 배 느리게(`step(DT * 0.3)`) 성구와 림 사이를 가운데로 돌며 올려다보고, 표시 `jump` · `dunk` 로 배경 음악이 그동안 북을 빼고 덩크에서 다시 시작한다.
+- 도입(`p_open`)은 풀코트 4 : 4 의 한 장면을 끊지 않고 찍는다: 상대 가드가 크로스오버로 우리 가드를 지나 레이업 → 성구가 뛰어올라 블록 → 튄 공을 잡아 반대쪽 골대로 드리블 → 덩크 → 카메라가 백양로 쪽 하늘로 물러나며 제목.
+  - 성구는 키로 움직인다(수비 때 Space 는 점프). 상대 가드의 돌파와 제자리를 지키는 우리 선수들은 블록까지만 `g.think` 를 감싸 정한다.
+  - 블록 · 크로스오버 · 덩크의 결과는 `luck` 으로 정한다. 덩크에 뛰어오른 수비가 있으면 `Math.random` 의 첫 값이 「막힘」이라 `g.blockerOf(me)` 로 값의 차례를 바꾼다.
+  - 블록에 튄 공은 성구 앞으로 뜨게 빠르기를 고쳐 놓고(`OPEN.pop`), 그 곁의 다른 선수는 잠깐 `stun`. 공을 잡은 뒤 상대는 멈칫했다가(`lag`) 조금 느리게(`slowBy`) 따라온다(앞을 막으면 덩크가 레이업이 됨).
+  - 다른 선수들은 저마다 움직여 찍을 때마다 조금 다르다. 로그의 표시가 `ev_cross` → `ev_lay_layup` → `block` → `ev_catch` → `ev_shot_dunk` → `dunk` → `ev_out` 차례인지 본다(`ev_no…` · `ev_lost…` 면 그 장면만 `--seg p_open` 으로 다시).
+  - 카메라: 골 밑 옆에서 낮게 돌아보기(멀 때는 당겨 봄) → 성구 앞에서 물러나며(뒤로 대강당) → 뛰어오르면 림 옆 위 3.4 m(서 있는 선수들의 머리 위라 가리지 않음) → 그 자리에서 하늘로. 낮은 카메라로 덩크를 돌며 보면 곁의 선수들이 화면을 가린다.
+  - 블록 앞뒤는 0.35 배, 덩크는 뛰어오른 뒤 0.3 배 느리게(`step(DT * slow)`). 표시 `block` 에 북을 한 번 세게, `jump` · `dunk` 로 배경 음악이 그동안 북을 빼고 덩크에서 다시 시작한다.
+- 조작 설명에서 골대로 달려드는 슛은 레이업만 보인다(덩크는 도입에 나옴). 가드와 센터가 슛을 놓는 때의 차이는 다루지 않는다.
 - 게임의 소리는 녹음하지 않는다. 장면이 `g.sfx` 를 감싸 프레임마다 표시(`sfx_bounce@0.55` …)로 남기고 `pickup_video.py` 가 같은 소리를 합성해 그 때에 놓는다.
 
 ## 장면을 고칠 때

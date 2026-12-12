@@ -1,11 +1,12 @@
-"""농구 시합 안내 영상(약 1분 30초): intro.mjs --segments pickup_segments.js 가 찍은 장면을 잇고 소리를 붙여 MP4 로.
+"""농구 시합 안내 영상(약 1분 15초): intro.mjs --segments pickup_segments.js 가 찍은 장면을 잇고 소리를 붙여 MP4 로.
 
   .venv/bin/python tools/trailer/pickup_video.py <녹화 폴더> trailer/pickup.mp4 [--no-audio] [--crf 18]
 
 - 순서는 아래 CLIPS. 장면 사이는 0.4 초 겹쳐 번지게(XF) 잇는다. 자막은 프레임에 이미 들어 있다.
 - 소리:
-  - 배경 음악은 여기서 합성한다(이 영상만의 가락: 바장조 92 BPM 의 느긋한 그루브). 성구의 덩크가 느려지는 동안은
-    북을 빼고 화음만, 덩크가 들어가는 때(표시 dunk)에 심벌과 함께 다시
+  - 배경 음악은 여기서 합성한다(이 영상만의 가락: 바장조 92 BPM 의 느긋한 그루브). 도입(성구의 블록 → 드리블 →
+    덩크)은 첫 마디부터 북을 치고, 블록(표시 block)에 북을 한 번 세게. 덩크가 느려지는 동안(표시 jump 부터)은 북을
+    빼고 화음만, 덩크가 들어가는 때(표시 dunk)에 심벌과 함께 다시
   - 게임의 소리(공 튀김 · 림 · 백보드 · 그물 · 받기 · 호루라기 · 운동화)는 녹음하지 않고, 장면이 프레임마다 남긴 표시
     (sfx_<이름>[@세기])에 web/src/pickup.js 의 Sfx 와 같은 소리를 합성해 놓는다
 - <녹화 폴더>/seq/ 에 이은 프레임(심볼릭 링크, 번지는 곳만 새 그림)을, <녹화 폴더>/pickup.wav 에 소리를 둔다.
@@ -29,8 +30,8 @@ FPS = 30
 XF = 12
 SR = 48000
 
-CLIPS = ['p_open', 'p_pick', 'p_check', 'p_pass', 'p_shot1', 'p_shot2', 'p_shot3', 'p_rim', 'p_fake', 'p_cross',
-         'p_screen', 'p_layup', 'p_dunk', 'p_dunk2', 'p_end']
+CLIPS = ['p_open', 'p_pick', 'p_check', 'p_pass', 'p_shot1', 'p_shot3', 'p_rim', 'p_fake', 'p_cross', 'p_screen', 'p_layup',
+         'p_end']
 FADE_IN, FADE_OUT = 0.4, 1.4
 
 
@@ -204,7 +205,7 @@ TUNE = [
 ]
 
 
-def music(n, slow, dunk):
+def music(n, slow, dunk, hits=()):
     L, R = np.zeros(n + SR * 6), np.zeros(n + SR * 6)
 
     def put(x, at, gain, pan=0.0):
@@ -222,7 +223,7 @@ def music(n, slow, dunk):
     t0 = 0.3
     while t0 < n / SR - 1.5 * BAR:
         bass, ch = PROG[b % 4]
-        drums = b >= 1 and not quiet(t0)
+        drums = not quiet(t0)
         for m, pan in zip(ch, (-0.35, -0.1, 0.1, 0.35)):
             put(inst('pad', m - 12, BAR), t0, 0.035, pan)
         # 전자 피아노: 박 2 와 4 앞에서 엇박으로
@@ -255,6 +256,10 @@ def music(n, slow, dunk):
             put(inst('crash'), dunk, 0.45)
             put(inst('kick'), dunk, 0.6)
             t0 = dunk
+    # (블록: 북을 한 번 세게)
+    for h in hits:
+        put(inst('kick'), h, 0.7)
+        put(inst('snare'), h, 0.34)
     # 끝 화음
     for j, m in enumerate((53, 60, 64, 69, 72)):
         put(inst('pad', m, 3.0), t0 + j * 0.02, 0.06, (j - 2) * 0.2)
@@ -270,7 +275,7 @@ if not NO_AUDIO:
     dunks = [t for t, nm, _ in ev if nm == 'dunk']
     slow = (jumps[0], dunks[0]) if jumps and dunks else (1e9, 1e9)
     print(f'dunk slow {slow[0]:.2f} - {slow[1]:.2f} s')
-    mix = music(n, slow, slow[1]) * 0.75
+    mix = music(n, slow, slow[1], [t for t, nm, _ in ev if nm == 'block']) * 0.75
     counts = {}
     for t, nm, g in ev:
         if not nm.startswith('sfx_'):

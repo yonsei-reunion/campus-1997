@@ -1,4 +1,4 @@
-// 농구 시합 안내 영상(약 80초)의 장면들. tools/trailer/intro_page.js 뒤에 넣는다(intro.mjs --segments pickup_segments.js).
+// 농구 시합 안내 영상(약 85초)의 장면들. tools/trailer/intro_page.js 뒤에 넣는다(intro.mjs --segments pickup_segments.js).
 // 순서와 자르는 곳은 pickup_video.py 가 정한다. 여기서는 장면마다 카메라 · 자막 · 게임 조작만.
 // 게임(web/src/pickup.js)은 그대로 돌고, 조작하는 선수는 키(I.key)로 움직인다. 보여 줄 장면의 결과(들어가는 슛, 속는
 // 수비, 크로스오버에 걸리는 수비)는 그 순간의 Math.random 을 정해 둔 값으로 바꿔 정한다(luck). 카메라는 코트 좌표
@@ -78,27 +78,159 @@
   };
   const press = (code, ms, st) => { key(code, true); st.up = st.up || []; st.up.push([code, ms]); };
 
-  // ---------------------------------------------------------------- 1. 하늘에서 농구장으로
+  // ---------------------------------------------------------------- 1. 도입: 성구의 블록 → 속공 드리블 → 덩크 → 대강당 앞 농구장
+  // 풀코트 4 : 4 의 한 장면. 상대 가드가 탑에서 크로스오버로 우리 가드를 따돌리고 골 밑으로 달려들어 레이업을 올리면
+  // 성구가 도움 수비로 뛰어올라 쳐 내고(블록), 튄 공을 잡아 반대쪽 골대까지 몰고 가 덩크. 성구는 키로 움직인다(수비 때
+  // Space 는 점프, 공을 잡으면 방향키와 Space). 상대 가드의 돌파는 그 선수의 think 를 바꿔 정하고, 블록 · 크로스오버 ·
+  // 덩크의 결과는 luck 으로 정한다. 블록에 튄 공은 성구 앞쪽으로 뜨게 빠르기를 고쳐 놓고, 공을 잡은 뒤 상대는 잠깐 늦게
+  // (stun) · 조금 느리게 따라온다. 덩크 뒤에는 경기를 자동으로 이어 가며 카메라가 백양로 쪽 하늘로 물러난다.
+  const OPEN = {
+    drive: 0.35,           // 돌파를 시작하는 때(초)
+    help: [0.72, -0.42],   // 성구가 도움 수비로 서는 자리(우리 골대에서 중앙선 쪽 · 옆)
+    lead: 0.2,             // 레이업의 발이 뜨기 몇 초 전에 성구가 뛰는가
+    pop: [2.5, -0.5, 3.5], // 블록에 튄 공의 빠르기(중앙선 쪽 · 옆 · 위, m/s)
+    lag: 0.8, slowBy: 0.74, // 공을 뺏긴 상대가 멈칫하는 시간(초)과 따라오는 빠르기의 배
+    lane: -0.5,            // 몰고 가는 줄(y)
+    out: 6.8,              // 덩크 뒤 카메라가 물러나는 시간(초)
+  };
+  const MSG_ONLY = '#pickuphud .bar, #pickuphud .how, #pickuphud .hint, #pickuplabel, #pickupgauge, #pickuptouch { display: none !important; }';
   seg.p_open = {
-    n: Math.round(6.5 * FPS),
-    async init() {
-      hud(WALK_OFF + PK_OFF);
+    n: Math.round(40 * FPS),
+    async init(arg) {
+      const O = this.O = { ...OPEN, ...(arg || {}) };
+      hud(WALK_OFF + MSG_ONLY);
       const g = this.g = await game({ hero: 'p04', ours: ['p09', 'p13', 'p03', 'p04'], theirs: ['p01', 'p02', 'p16', 'p06'], mode: 'full', n: 4, level: 'normal' });
-      g.auto = true;
-      settle(150);
+      const F = g.F, me = this.me = who(g, 'p04'), drv = this.drv = who(g, 'p01'), grd = this.grd = drv.mark;
+      const st = this.st = { stage: 'set', keys: {}, ev: [] };
+      const rimA = { x: -F.rimX, y: 0 };                      // (우리가 지키는 골대)
+      // 상대는 공격 자리에, 가드는 탑에서 공을 들고. 우리는 저마다 맡은 선수와 골대 사이
+      for (const o of g.teamsP[1]) { const s = g.spotOf(o); put(o, s.x, s.y, Math.PI); o.ai.wt = 9; o.ai.cut = 0; }
+      put(drv, rimA.x + 8.3, 0.5, Math.PI);
+      for (const p of g.teamsP[0]) {
+        const m = p.mark, dx = rimA.x - m.x, dy = rimA.y - m.y, l = Math.hypot(dx, dy) || 1, gap = p === grd ? 1.0 : Math.min(1.5, l * 0.6);
+        put(p, m.x + dx / l * gap, m.y + dy / l * gap, Math.atan2(-dy, -dx));
+        p.x0 = p.x; p.y0 = p.y;
+      }
+      g.give(drv); drv.state = 'free'; g.ctrl = me;
+      // 돌파하는 가드와 제자리를 지키는 우리 선수들: think 를 대신함(블록까지). 튄 공은 성구만 쫓음
+      const think = g.think.bind(g);
+      g.think = (p, dt) => {
+        const W = p.want, pre = st.stage === 'set' || st.stage === 'drive' || st.stage === 'lay';
+        if (pre && g.phase === 'live') {
+          if (p === drv) {
+            // (크로스오버로 비킨 쪽으로 우리 가드를 돌아 지난 뒤 골대로)
+            const go = st.stage !== 'set', round = st.side && p.x > grd.x - 0.4;
+            Object.assign(W, { x: go ? rimA.x + 0.9 : p.x, y: !go ? p.y : round ? grd.y + st.side * 1.1 : 0, k: go ? 1 : 0, face: null, out: false });
+            return undefined;
+          }
+          if (p.team === 0 && p !== grd) { Object.assign(W, { x: p.x0, y: p.y0, k: 1, face: p === me ? g.ball : p.mark, out: false }); return undefined; }
+          if (p.team === 1) { p.ai.wt = 9; p.ai.cut = 0; }
+        }
+        if (st.stage === 'loose' && p !== me) p.ai.reb = null;
+        return think(p, dt);
+      };
+      luck(g, 'startMove', (p) => (p === drv ? [0.0] : null));                               // (크로스오버에 우리 가드가 걸림)
+      luck(g, 'startShot', (p) => (p === drv ? Array(12).fill(0.99) : null));               // (다른 수비는 뛰지 않음)
+      luck(g, 'shoot', (p) => (p === drv ? [0.0, 0.5] : null));                             // (성구의 손에 걸림)
+      luck(g, 'dunk', () => (g.blockerOf(me) ? [0.99, 0.0, 0.0] : [0.0, 0.0]));             // (들어가는 덩크)
+      this.rimA = rimA;
       prime(this);
     },
-    // 백양로 쪽 높은 곳에서 대강당을 등진 코트를 내려다보며 내려와 코트 위로
-    cam(t) {
-      const u = smooth(t / 6.4);
-      this.g.view = { pos: [lerp(-16, -4, u), lerp(34, 15, u), lerp(36, 11, u)], look: [lerp(0, 1, u), lerp(-4, -1, u), lerp(2, 0.5, u)], fov: lerp(52, 50, u) };
+    steer(dx, dy, dead = 0.3) {
+      const K = this.st.keys, want = { KeyD: dx > dead, KeyA: dx < -dead, KeyW: dy > dead, KeyS: dy < -dead };
+      for (const k of Object.keys(want)) if (!!K[k] !== want[k]) { key(k, want[k]); K[k] = want[k]; }
+    },
+    cam() {
+      const g = this.g, F = g.F, me = this.me, drv = this.drv, st = this.st, A = this.rimA, C = st.cam || (st.cam = {});
+      const ease = (cur, to, k) => (cur ? cur.map((v, i) => lerp(v, to[i], k)) : to);
+      if (st.stage === 'set' || st.stage === 'drive' || st.stage === 'lay' || (st.stage === 'loose' && st.sinceBlock < 0.3)) {
+        // 1) 골 밑 옆에 낮게 서서 달려드는 가드를 따라 돌아봄, 레이업이 뜨면 두 사람의 손 높이로
+        const up = st.stage === 'lay' || st.stage === 'loose';
+        const to = up ? [lerp(drv.x, me.x, 0.5), lerp(drv.y, me.y, 0.5), 2.2] : [drv.x - 0.6, drv.y, 1.25];
+        const pos = [A.x + 3.3, -2.9, 0.95], far = Math.hypot(drv.x - pos[0], drv.y - pos[1]);
+        C.look = ease(C.look, to, up ? 0.2 : 0.3);
+        // (멀리 탑에 있을 때는 당겨 보고, 다가오면 넓게)
+        C.fov = lerp(C.fov ?? 34, up ? 56 : clamp(56 - (far - 3) * 7, 34, 56), 0.2);
+        g.view = { pos, look: C.look, fov: C.fov };
+        return;
+      }
+      if (st.stage === 'loose' || st.stage === 'break') {
+        // 2) 성구의 앞(백양로 쪽)에서 낮게 물러나며: 뒤따르는 수비가 함께 보임
+        const px = Math.min(me.x + 4.4, F.rimX + 0.1), to = [px, me.y + 2.3, 0.9];
+        if (!C.lead) { C.lead = true; C.pos = null; C.look = null; }
+        C.pos = ease(C.pos, to, 0.16);
+        C.look = ease(C.look, [me.x - 0.2, me.y, 1.3], 0.25);
+        g.view = { pos: C.pos, look: C.look, fov: 52 };
+        return;
+      }
+      if (st.stage === 'dunk') {
+        // 3) 뛰어오르면 림 옆 위(백양로 쪽, 림보다 높게)로 올라가 날아드는 성구와 림을 봄(느린 화면). 서 있는 선수들의
+        //    머리 위라 가리지 않고, 뒤로 대강당이 보임
+        if (!C.d) C.d = { pos: C.pos, look: C.look };
+        const e = smooth(Math.min(1, (st.u || 0) / 0.55)), w = st.u || 0;
+        C.pos = [lerp(C.d.pos[0], F.rimX - 0.15 - 0.5 * w, e), lerp(C.d.pos[1], 2.3 + 0.4 * w, e), lerp(C.d.pos[2], 3.4 + 0.2 * w, e)];
+        C.look = [lerp(C.d.look[0], F.rimX - 0.5, e), lerp(C.d.look[1], 0, e), lerp(C.d.look[2], 2.9, e)];
+        g.view = { pos: C.pos, look: C.look, fov: 54 };
+        return;
+      }
+      // 4) 백양로 쪽 하늘로 물러나며 대강당 앞 농구장 전체를
+      if (!C.out) C.out = { pos: C.pos, look: C.look };
+      const u = smooth((st.outT || 0) / this.O.out), v = smooth(Math.min(1, (st.outT || 0) / (this.O.out * 0.7)));
+      const pos = I.spline([C.out.pos, [4, 9, 7.5], [-4, 17, 13], [-16, 34, 36]], u);
+      g.view = { pos, look: [lerp(C.out.look[0], 0, v), lerp(C.out.look[1], -4, v), lerp(C.out.look[2], 2, v)], fov: lerp(54, 52, u) };
     },
     step(i, t) {
+      const g = this.g, F = g.F, me = this.me, drv = this.drv, st = this.st, b = g.ball, A = this.rimA, O = this.O, ev = [];
+      let slow = 1;
+      if (st.stage !== 'out') g.ctrl = me;
+      if (st.stage === 'set' && t >= O.drive) st.stage = 'drive';
+      if (st.stage === 'drive') {
+        const sp = Math.hypot(drv.vx, drv.vy), d = Math.hypot(A.x - drv.x, drv.y);
+        if (!st.crossed && sp > 3 && Math.hypot(this.grd.x - drv.x, this.grd.y - drv.y) < 1.9) { st.crossed = true; g.startMove(drv); st.side = drv.cross ? Math.sign(drv.cross.c * drv.cross.side) || 1 : 1; ev.push('ev_cross'); }
+        // (성구: 가드가 따돌리고 들어오면 맡은 선수 곁에서 골대 앞으로)
+        if (st.crossed) this.steer(A.x + O.help[0] - me.x, O.help[1] - me.y, 0.12);
+        if (drv.state === 'free' && d < 3.2 && sp > 1.6 && g.startShot(drv)) { st.stage = 'lay'; ev.push(`ev_lay_${drv.state}`); }
+      } else if (st.stage === 'lay') {
+        this.steer(0, 0);
+        if (!st.jumped && drv.lay && drv.t >= drv.lay.tg - O.lead) { st.jumped = true; key('Space', true); key('Space', false); ev.push('ev_jump'); }
+        if (st.jumped) slow = 0.35;
+      } else if (st.stage === 'loose') {
+        st.sinceBlock += DT;
+        if (st.sinceBlock < 0.45) slow = 0.35;
+        const tt = 0.3;
+        // (튄 공 곁의 다른 선수는 손을 대지 못함: 성구가 잡음)
+        for (const p of g.players) if (p !== me && Math.hypot(p.x - b.x, p.y - b.y) < 1.6) p.stun = Math.max(p.stun, 0.12);
+        this.steer(b.x + b.vx * tt - me.x, b.y + b.vy * tt - me.y, 0.2);
+      } else if (st.stage === 'break') {
+        const d = Math.hypot(F.rimX - me.x, me.y);
+        this.steer(1, O.lane - me.y, 0.45);
+        if (me.state === 'free' && d < 2.9) { st.stage = 'dunk'; st.shot = t; st.u = 0; this.steer(0, 0); key('Space', true); key('Space', false); ev.push('jump'); }
+      } else if (st.stage === 'dunk') {
+        slow = !st.scored || t - st.scored < 0.55 ? 0.3 : 1;
+        st.u = Math.min(1, st.u + DT * slow / 1.5);
+      } else if (st.stage === 'out') st.outT += DT;
       this.cam(t);
-      step();
-      show('scrim', 'scrim', '', t, 0, 999, { slide: 0 });
-      show('title', 'title', '<b>농구 시합</b><span>대강당 앞 농구장에서 하는 농구 시합</span><small>신촌 캠퍼스 1997 · 미니 게임</small>', t, 0.4, 6.3, { fade: 0.5 });
-      return { mark: marks() };
+      step(DT * slow);
+      // 한 프레임 뒤: 넘어가는 때
+      if (st.stage === 'lay' && b.state === 'loose') {
+        st.stage = 'loose'; st.sinceBlock = 0; ev.push('block');
+        Object.assign(b, { vx: O.pop[0], vy: O.pop[1], vz: O.pop[2] });
+      } else if (st.stage === 'lay' && b.state !== 'held') { st.stage = 'fail'; ev.push(`ev_noblock_${b.state}`); }
+      if (st.stage === 'loose' && b.state === 'held') {
+        if (b.holder === me) {
+          st.stage = 'break'; ev.push('ev_catch');
+          for (const o of g.teamsP[1]) { o.stun = Math.max(o.stun, O.lag + (o === drv ? 0.5 : 0)); o.speed *= O.slowBy; }
+        } else { st.stage = 'fail'; ev.push(`ev_lost_${b.holder?.id}`); }
+      }
+      if (st.stage === 'dunk' && !st.said) { st.said = true; ev.push(`ev_shot_${me.state}`); }
+      if (st.stage === 'dunk' && !st.scored && b.state === 'net') { st.scored = t; ev.push('dunk'); }
+      if (st.stage === 'dunk' && st.scored && t - st.scored >= 0.55) { st.stage = 'out'; st.outT = 0; g.auto = true; hud(WALK_OFF + PK_OFF); ev.push('ev_out'); }
+      if (st.stage === 'dunk' && !st.scored && t - st.shot > 6) { st.stage = 'fail'; ev.push(`ev_nodunk_${me.state}_${b.state}`); }
+      const ot = st.stage === 'out' ? st.outT : -1;
+      show('scrim', 'shade', '', ot, 1.6, 999, { slide: 0, fade: 1.0 }).style.background = 'rgba(8,14,30,.24)';
+      show('title', 'title', '<b>농구 시합</b><span>대강당 앞 농구장에서 하는 농구 시합</span><small>신촌 캠퍼스 1997 · 미니 게임</small>', ot, 1.8, 999, { fade: 0.5 });
+      const done = (st.stage === 'out' && st.outT >= O.out) || st.stage === 'fail';
+      return { mark: marks(...ev), done, note: `${st.stage} me ${me.x.toFixed(1)},${me.y.toFixed(1)} ${me.state} ball ${b.state} x${slow}` };
     },
   };
 
@@ -194,8 +326,8 @@
     },
   };
 
-  // ---------------------------------------------------------------- 5. 점프슛과 게이지: 지은(올라가며 빨리) · 성구(꼭대기에서) · 수비가 붙은 슛
-  // k: 0 지은, 1 성구, 2 수비가 붙은 지은. 0.5 s 에 Space 를 누르고 그 선수의 「놓기 좋은 때」에 뗌(들어가는 슛)
+  // ---------------------------------------------------------------- 5. 점프슛과 게이지: 지은의 슛 · 수비가 붙은 슛
+  // k: 0 지은, 1 성구(지금은 안 씀), 2 수비가 붙은 지은. 0.5 s 에 Space 를 누르고 그 선수의 「놓기 좋은 때」에 뗌(들어가는 슛)
   const shotSeg = (k, cap) => ({
     n: Math.round(3.7 * FPS),
     async init() {
@@ -228,7 +360,6 @@
     },
   });
   seg.p_shot1 = shotSeg(0, '<i>Space</i> 를 누르고 있다가 게이지가 <i>초록</i>일 때 떼요');
-  seg.p_shot2 = shotSeg(1, '가드는 올라가며 빨리, 센터는 꼭대기에서 놓아요');
   seg.p_shot3 = shotSeg(2, '수비가 붙으면 초록 칸이 좁아져요');
 
   // ---------------------------------------------------------------- 6. 림 · 백보드에 맞고 튐(길게 빗나가는 슛)
@@ -381,66 +512,7 @@
     },
   };
 
-  // ---------------------------------------------------------------- 11. 성구의 덩크: 골대 밑에서 올려다보며 도는 느린 화면
-  // 달려드는 동안은 보통 빠르기, 뛰어오르면 0.3 배로 느리게(덩크가 들어가고 0.5 s 뒤까지), 착지 뒤 보통 빠르기로
-  const dunkSetup = async (self) => {
-    hud(WALK_OFF);
-    const g = self.g = await game({ hero: 'p04', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
-    luck(g, 'dunk', () => [0.0, 0.0]);
-    const F = g.F, me = who(g, 'p04');
-    away(g, [me]);
-    put(me, F.rimX - 8.2, -2.6, Math.atan2(2.6, 8.2));
-    hand(g, me);
-    self.me = me;
-    self.st = {};
-    prime(self);
-  };
-  const dunkDrive = (self, t) => {
-    const g = self.g, F = g.F, me = self.me, st = self.st;
-    const d = Math.hypot(F.rimX - me.x, me.y);
-    if (!st.run && t > 0.3) { st.run = true; key('KeyD', true); key('KeyW', true); }
-    if (st.run && !st.w && me.y > -0.6) { st.w = true; key('KeyW', false); }
-    if (!st.shot && me.state === 'free' && d < 2.9) { st.shot = t; key('Space', true); key('Space', false); key('KeyD', false); key('KeyW', false); }
-    if (st.shot && !st.scored && g.ball.state === 'net') st.scored = t;
-    return d;
-  };
-  seg.p_dunk = {
-    n: Math.round(10 * FPS),
-    async init() { await dunkSetup(this); },
-    // 카메라: 달려드는 동안은 옆 앞에서 낮게 따라가고, 뛰어오르면 성구와 림 사이를 가운데로 반지름 2.7 m 를 돌며 올려다봄
-    cam() {
-      const g = this.g, F = g.F, me = this.me, st = this.st || {};
-      if (!st.shot) { g.view = { pos: [me.x + 2.6, me.y - 3.0, 0.8], look: [me.x + 0.4, me.y, 1.5], fov: 50 }; return; }
-      if (!st.c) st.c = [lerp(me.x, F.rimX, 0.5), me.y * 0.5];
-      const e = smooth(st.u), a = lerp(-2.35, -0.95, e), r = 2.7;
-      g.view = { pos: [st.c[0] + Math.cos(a) * r, st.c[1] + Math.sin(a) * r, lerp(0.6, 1.0, e)], look: [st.c[0], st.c[1], lerp(2.0, 2.75, e)], fov: 54 };
-    },
-    step(i, t) {
-      const g = this.g, me = this.me, st = this.st;
-      const d = dunkDrive(this, t);
-      const slow = st.shot && (!st.scored || t - st.scored < 0.55) ? 0.3 : 1;
-      if (st.shot) st.u = Math.min(1, (st.u || 0) + DT * slow / 1.5);
-      this.cam(t);
-      step(DT * slow);
-      line('l', '덩크는 <i>성구</i>만 할 수 있어요', t, 0.3, st.shot ? st.shot + 0.2 : 99);
-      const done = st.scored && t - st.scored > 1.6;
-      return { mark: marks(st.shot && !this.mk1 && (this.mk1 = 1) ? 'jump' : null, st.scored && !this.mk2 && (this.mk2 = 1) ? 'dunk' : null), done, note: `d ${d.toFixed(1)} ${me.state} ${g.ball.state} x${slow}` };
-    },
-  };
-  seg.p_dunk2 = {
-    n: Math.round(5.5 * FPS),
-    async init() { await dunkSetup(this); },
-    cam() { this.g.view = null; },   // (게임의 카메라 그대로: 옆줄 밖)
-    step(i, t) {
-      const g = this.g, st = this.st;
-      dunkDrive(this, t);
-      step();
-      line('l', '앞이 비었을 때 골대로 달려들며 <i>Space</i>', t, 0.3, 5.3);
-      return { mark: marks(st.scored && !this.mk && (this.mk = 1) ? 'dunk' : null), note: `${this.me.state} ${g.ball.state}` };
-    },
-  };
-
-  // ---------------------------------------------------------------- 12. 끝: 대강당 앞 농구장 위로 올라가며 → 제목과 주소
+  // ---------------------------------------------------------------- 11. 끝: 대강당 앞 농구장 위로 올라가며 → 제목과 주소
   seg.p_end = {
     n: Math.round(7.5 * FPS),
     async init() {
