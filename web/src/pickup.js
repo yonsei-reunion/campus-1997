@@ -1,8 +1,8 @@
 // 농구 시합 (the title card's game, or ./?game=pickup): a game of basketball on the court before 대강당 -- the yard
 // with its two portable hoops facing each other, 20 m apart (campus.json statues.court; no lines on the asphalt in
 // 1997: reference/고증/4.5). Three to six a side on the whole court, or three or four a side on one hoop (하프코트);
-// the twelve you can walk as other than 서연 (her skirt), each with a position and abilities of their own
-// (pickuprules.js), 성구 alone dunks. Two halves; a tie goes on till the next basket.
+// twelve to pick from -- all nine men's models (the professor and a staff member too) and three of the women --
+// each with a position and abilities of their own (pickuprules.js), 성구 alone dunks. Two halves; a tie goes on till the next basket.
 //
 // The view is one camera from 대강당's side, looking across the court towards 백양로, as the side view of the
 // basketball games of the PCs of the day; you play one of your team at a time (whoever has the ball; in defence the
@@ -17,7 +17,7 @@
 //
 // Loaded only when the game is opened (main.js loadPickup).
 import * as THREE from 'three';
-import { HERO, heroScale, play, locomotion } from './characters.js';
+import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
 import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, slamAt, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
@@ -29,11 +29,13 @@ import './pickup.css';
 const G = 9.8;
 const TEAMS = [{ name: '청팀', vest: '#1c3f94', css: 'blue' }, { name: '백팀', vest: '#f1eee4', css: 'white' }];
 // the parts of each model's top (its materials' names: blender/characters.py), worn in the team's colour
-const TOPS = { p01: ['LightBrown'], p02: ['Check', 'LightGreen'], p03: ['Purple'], p04: ['Purple'], p06: ['Suit'], p09: ['White'], p10: ['White'],
-  p12: ['LimeGreen', 'Rib'], p13: ['Black'], p15: ['LimeGreen', 'Stripe'], p16: ['Green', 'LightGreen'], p17: ['Black'] };
+// (`/top`: that material without the trousers of it, characters.js dressed: the professor's suit is one material)
+const TOPS = { p01: ['LightBrown'], p02: ['Check', 'LightGreen'], p03: ['Purple'], p04: ['Purple'], p05: ['LightBrown', 'Stripe', 'Stripe2'], p06: ['Suit'],
+  p07: ['Suit/top'], p08: ['Worker_Vest'], p09: ['White'], p13: ['Black'], p15: ['LimeGreen', 'Stripe'], p16: ['Green', 'LightGreen'] };
 const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'],
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
 const RECORDS = 'y97-pickup-records', PREFS = 'y97-pickup-prefs';
+export { IDS };       // (main.js: whose portraits the picker wants)
 // the view: metres behind the near sideline and over the yard, where it looks (across the court, up), its angle (16 : 9),
 // how far either side of the middle it shows without moving
 const VIEW = { back: 6.5, up: 5.2, ly: -0.3, lz: 0.6, fov: 44, span: 8 };
@@ -214,7 +216,7 @@ export class Pickup {
       // (their shadows: the walk's own, the sun's map or the phones' blobs)
       o.shadows?.addDynamic(a.holder);
       o.blobs?.addPerson(a);
-      const p = { id, name: HERO[id]?.name ?? id, team: t, idx: i, rank: rankOf(id), pos: st.pos, st, a, h, meta: rig.meta,
+      const p = { id, name: nameOf(id), team: t, idx: i, rank: rankOf(id), pos: st.pos, st, a, h, meta: rig.meta,
         form: new BallForm(a), keep: new ArmKeep(a.root), woman: isWoman(id),
         x: 0, y: 0, z: 0, vx: 0, vy: 0, dir: 0, state: 'free', t: 0, tr: null, cool: 0, stun: 0, posed: false,
         top: SHOT.TOP + (st.rel || 0),       // (when this one lets a jump shot go best)
@@ -1706,14 +1708,17 @@ export class Pickup {
     if (!ROSTER[this.hero]) this.hero = ROSTER[walking] ? walking : ROSTER[this.prefs.hero] ? this.prefs.hero : 'p04';
     this.pickOpen = true;
     const H = this.pickEl.querySelector('.heroes');
-    H.innerHTML = IDS.map((id) => `<button type="button" data-id="${id}" title="${HERO[id]?.name ?? id}"><canvas width="96" height="96"></canvas><b>${HERO[id]?.name ?? id}</b><small>${ROSTER[id].pos}</small></button>`).join('');
-    for (const b of H.querySelectorAll('button')) {
-      const src = this.o.portrait?.(b.dataset.id), c = b.querySelector('canvas');
-      try { if (src?.width) c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); } catch { /* blank */ }
-    }
+    H.innerHTML = IDS.map((id) => `<button type="button" data-id="${id}" title="${nameOf(id)}"><canvas width="96" height="96"></canvas><b>${nameOf(id)}</b><small>${ROSTER[id].pos}</small></button>`).join('');
+    for (const id of IDS) this.drawFace(id);
     this.redraft();
     this.pickEl.hidden = false;
     this.pickEl.querySelector('.go').focus({ preventScroll: true });
+  }
+  // a face of the picker, from the page's portrait of them (again when one comes in late: main.js draws those who
+  // are nobody to walk as when the game is first asked for)
+  drawFace(id) {
+    const c = this.pickEl?.querySelector(`.heroes button[data-id=${id}] canvas`), src = this.o.portrait?.(id);
+    try { if (c && src?.width) { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); } } catch { /* blank */ }
   }
   closePicker(keep = false) {
     if (!this.pickOpen) return;
@@ -1745,7 +1750,7 @@ export class Pickup {
   drawPicker() {
     const P = this.pickEl, pr = this.prefs, st = ROSTER[this.hero], q = (s) => P.querySelector(s);
     for (const b of P.querySelectorAll('.heroes button')) b.classList.toggle('on', b.dataset.id === this.hero);
-    q('.stat').innerHTML = `<p><b>${HERO[this.hero]?.name ?? this.hero}</b> ${POS[st.pos].name}${st.dunk ? ' <em>덩크 가능</em>' : ''}</p>`
+    q('.stat').innerHTML = `<p><b>${nameOf(this.hero)}</b> ${POS[st.pos].name}${st.dunk ? ' <em>덩크 가능</em>' : ''}</p>`
       + STATS.map(([k, name]) => `<div class="bar"><span>${name}</span><i><u style="width:${st[k]}%"></u></i><b>${st[k]}</b></div>`).join('')
       + `<p class="rel">슛을 놓는 때: <b>${releaseName(st.rel || 0)}</b></p>`;
     const seg = (cls, list, on) => { q(`.seg.${cls}`).innerHTML = list.map(([attr, v, name, dis]) => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}"${dis ? ' disabled' : ''}>${name}</button>`).join(''); };
@@ -1755,7 +1760,7 @@ export class Pickup {
     seg('mins', LENGTHS.map((m) => ['mins', m, `${m}분씩`, !!pr.goal]), pr.goal ? -1 : pr.mins);
     seg('level', Object.entries(LEVELS).map(([k, l]) => ['level', k, l.name]), pr.level);
     const row = (id) => `<li><button type="button" data-who="${id}" class="${id === this.hero ? 'me' : id === this.pickSel ? 'sel' : ''}"${id === this.hero ? ' disabled' : ''}>`
-      + `<b>${HERO[id]?.name ?? id}</b><small>${POS[ROSTER[id].pos].name}${ROSTER[id].dunk ? ' · 덩크' : ''}</small></button></li>`;
+      + `<b>${nameOf(id)}</b><small>${POS[ROSTER[id].pos].name}${ROSTER[id].dunk ? ' · 덩크' : ''}</small></button></li>`;
     q('.teams').innerHTML = this.teams.map((t, i) => `<div class="${TEAMS[i].css}"><h4>${TEAMS[i].name}${i ? '' : ' · 우리 팀'}</h4><ul>${t.map(row).join('')}</ul></div>`).join('');
     const rest = this.bench();
     q('.bench').innerHTML = rest.length ? `<h4>쉬는 선수</h4><ul>${rest.map(row).join('')}</ul>` : '';

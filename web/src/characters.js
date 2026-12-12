@@ -13,7 +13,7 @@ import { loadGLB } from './world.js';
 import { pcss, windTime, imageTexture } from './materials.js';
 import { HERO_BAGS, baggedGeometry } from './bags.js';
 import { MOBILE, mulberry, versioned } from './util.js';
-import { tallOf, statureOf } from './who.js';
+import { tallOf, statureOf, kindOf } from './who.js';
 import { girdleClip } from './armpose.js';
 
 export const PEOPLE = {
@@ -59,6 +59,10 @@ export const HERO = {
   'p16': { name: '정우', college: '신과대학', short: '신과대', place: '아펜젤러관' },
   'p17': { name: '현정', college: '치과대학', short: '치대', place: '치과대학' },
 };
+// a name and a college: the thirteen's, and of the others whoever has one (민수 walks in the crowd only)
+export const NAMED = { ...HERO, 'p05': { name: '민수', college: '공과대학' } };
+// what to call anybody (농구 시합 lists all the men): a name, or what they are
+export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? '교수님' : kindOf(id) === 'staff' ? '교직원' : id);
 
 // Every part of a person (skin, clothes, hair ...) is a flat colour, so one vertex-coloured material serves
 // everyone and each person is a single SkinnedMesh: one draw call (and one in the shadow pass) instead of 6-10.
@@ -1063,9 +1067,13 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
   }
   const col = geo.attributes.color.clone(), c = new THREE.Color();
   for (const p of ranges) {
-    if (!colors[p.name]) continue;
-    c.set(colors[p.name]);
-    for (let i = p.start; i < p.start + p.count; i++) col.setXYZ(i, c.r, c.g, c.b);
+    // (`<material>/top`: that material but for the trousers of it -- a suit's jacket and trousers are one material,
+    // and the attribute `leg` says which vertices are trousers: its fourth byte, 255)
+    const top = !colors[p.name] && colors[p.name + '/top'];
+    if (!colors[p.name] && !top) continue;
+    c.set(colors[p.name] || top);
+    const leg = top && p.legs ? geo.attributes.leg.array : null;
+    for (let i = p.start; i < p.start + p.count; i++) if (!leg || leg[i * 4 + 3] !== 255) col.setXYZ(i, c.r, c.g, c.b);
   }
   g.setAttribute('color', col);
   g.boundingSphere = geo.boundingSphere;

@@ -11,7 +11,7 @@
 // its clips (hoops-*.glb) and the arms over them (hoopspose.js), loaded when one is picked; the lay-up and the dunk go
 // up at a ring before the person, without the run up to it (the clip's strides on the spot).
 import * as THREE from 'three';
-import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, crowdLook, play, speaks, faceClock } from './characters.js';
+import { Cast, PEOPLE, STUDENTS, HEROES, HERO, NAMED, heroScale, crowdLook, play, speaks, faceClock } from './characters.js';
 import { lineTime } from './talk.js';
 import { HERO_BAGS, crowdBag } from './bags.js';
 import { windTime } from './materials.js';
@@ -20,8 +20,6 @@ import './people.css';
 
 // the thirteen you can walk as first (by their names and colleges), then the others
 const IDS = [...HEROES, ...Object.keys(PEOPLE).filter((id) => !HEROES.includes(id))];
-// a name and a college: the thirteen's, and of the others whoever has one (in the crowd only)
-const NAMED = { ...HERO, 'p05': { name: '민수', college: '공과대학' } };
 const title = (id) => (NAMED[id] ? `${NAMED[id].name} [${NAMED[id].college}]` : kind(id));
 const sub = (id) => (!HERO[id] && NAMED[id] ? kind(id) : '');
 const kind = (id) => (STUDENTS.includes(id) ? (isWoman(id) ? '여학생' : '남학생') : kindOf(id) === 'prof' ? '교수님' : '교직원');

@@ -11,7 +11,9 @@ export const POS = {
 };
 // 능력치의 이름(선수 고르는 창의 막대)
 export const STATS = [['spd', '스피드'], ['sht', '중거리슛'], ['tre', '3점슛'], ['pas', '패스'], ['def', '수비'], ['reb', '리바운드']];
-// 고를 수 있는 열둘(주인공 열셋에서 서연 p11 을 뺌: 치마의 움직임). 덩크는 성구(p04)만
+// 고를 수 있는 열둘: 남자 모델 아홉 모두(걷는 화면의 주인공 여섯과 민수 p05 · 교수님 p07 · 교직원 p08)와 여자 셋
+// (지은 p09 · 은정 p13 · 혜진 p15). 서연 p11(치마)과 지영 p10(통굽) · 수진 p12 · 현정 p17 은 없음.
+// 덩크는 성구(p04)만. 교수님은 가장 느리지만 중거리슛 · 패스가 좋음
 //   spd 달리는 빠르기, sht 3점 라인 안의 슛, tre 3점슛, pas 패스의 빠르기 · 가로채이지 않기 · 공 지키기,
 //   def 가로채기 · 슛 막기, reb 뛰어오르는 높이(리바운드 · 블록)
 //   rel 점프슛을 놓기 좋은 때: 점프 꼭대기(0.62 s)에서 몇 초 앞뒤(-: 올라가며 빨리 놓음, +: 꼭대기에서 버티다 놓음)
@@ -21,11 +23,11 @@ export const ROSTER = {
   p15: { pos: 'PG', spd: 80, sht: 68, tre: 72, pas: 90, def: 74, reb: 50, rel: -0.05 },
   p02: { pos: 'SG', spd: 78, sht: 84, tre: 90, pas: 68, def: 60, reb: 58, rel: -0.1 },
   p13: { pos: 'SG', spd: 76, sht: 82, tre: 86, pas: 72, def: 64, reb: 52, rel: -0.08 },
-  p12: { pos: 'SF', spd: 80, sht: 78, tre: 72, pas: 70, def: 78, reb: 64, rel: -0.05 },
+  p05: { pos: 'SF', spd: 84, sht: 74, tre: 66, pas: 74, def: 80, reb: 64, rel: -0.05 },
   p03: { pos: 'SF', spd: 74, sht: 80, tre: 68, pas: 74, def: 72, reb: 72, rel: 0 },
-  p10: { pos: 'SF', spd: 84, sht: 72, tre: 66, pas: 76, def: 82, reb: 60, rel: -0.05 },
+  p08: { pos: 'SF', spd: 72, sht: 78, tre: 74, pas: 72, def: 76, reb: 68, rel: 0 },
   p16: { pos: 'PF', spd: 70, sht: 74, tre: 52, pas: 66, def: 80, reb: 84, rel: 0 },
-  p17: { pos: 'PF', spd: 72, sht: 76, tre: 58, pas: 68, def: 76, reb: 80, rel: 0 },
+  p07: { pos: 'PF', spd: 58, sht: 84, tre: 68, pas: 86, def: 64, reb: 70, rel: 0.03 },
   p06: { pos: 'C', spd: 62, sht: 70, tre: 40, pas: 60, def: 84, reb: 90, rel: 0.03 },
   p04: { pos: 'C', spd: 76, sht: 78, tre: 45, pas: 62, def: 80, reb: 92, rel: 0.03, dunk: true },
 };

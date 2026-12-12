@@ -143,7 +143,7 @@
     n: Math.round(7 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p12', 'p04'], theirs: ['p01', 'p10', 'p06'], goal: 21, ready: false });
+      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p03', 'p04'], theirs: ['p01', 'p05', 'p06'], goal: 21, ready: false });
       g.auto = true;
       await untilDo(() => g.phase === 'ready' && g.readyT < 0.5, 200);
       g.el.msg.hidden = true; g.msgT = 0;

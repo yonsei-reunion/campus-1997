@@ -3,14 +3,30 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { POS, STATS, ROSTER, IDS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally, releaseName } from '../src/pickuprules.js';
 import { mulberry32 } from '../src/prng.js';
+import { isWoman } from '../src/who.js';
 import { GAME_LIST, NO_RANK } from '../src/games.js';
 
 describe('선수', () => {
   test('열둘이고 서연(p11)은 없음', () => {
     assert.equal(IDS.length, 12);
     assert.ok(!IDS.includes('p11'));
-    // (교수 p07 · 직원 p08 · p14, 주인공이 아닌 p05 도 없음)
-    for (const id of ['p05', 'p07', 'p08', 'p14']) assert.ok(!IDS.includes(id), id);
+  });
+  test('남자 모델 아홉이 모두 있고 여자는 셋', () => {
+    const men = ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p16'];
+    for (const id of men) assert.ok(IDS.includes(id) && !isWoman(id), id);
+    assert.deepEqual(IDS.filter(isWoman).sort(), ['p09', 'p13', 'p15']);
+    assert.equal(IDS.length, men.length + 3);
+  });
+  test('교수님(p07)은 가장 느리고, 중거리슛 · 패스는 위에서 셋 안', () => {
+    const top3 = (k) => IDS.map((id) => ROSTER[id][k]).sort((a, b) => b - a)[2];
+    assert.equal(Math.min(...IDS.map((id) => ROSTER[id].spd)), ROSTER.p07.spd);
+    assert.ok(ROSTER.p07.sht >= top3('sht') && ROSTER.p07.pas >= top3('pas'));
+  });
+  test('포지션마다 둘이나 셋', () => {
+    for (const pos of Object.keys(POS)) {
+      const n = IDS.filter((id) => ROSTER[id].pos === pos).length;
+      assert.ok(n === 2 || n === 3, `${pos}: ${n}`);
+    }
   });
   test('덩크는 성구(p04)만', () => {
     assert.deepEqual(IDS.filter((id) => ROSTER[id].dunk), ['p04']);
@@ -95,7 +111,7 @@ describe('draft', () => {
     assert.deepEqual(draft('p09', 4, mulberry32(42)), draft('p09', 4, mulberry32(42)));
   });
   test('두 팀에 가드와 골 밑 선수가 하나씩은 있음(3 : 3 도)', () => {
-    for (let seed = 1; seed <= 20; seed++) for (const t of draft('p12', 3, mulberry32(seed))) {
+    for (let seed = 1; seed <= 20; seed++) for (const t of draft('p05', 3, mulberry32(seed))) {
       assert.ok(t.some((id) => rankOf(id) <= 1), `가드 없음: ${t}`);
       assert.ok(t.some((id) => rankOf(id) >= 3), `골 밑 없음: ${t}`);
     }

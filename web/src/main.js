@@ -1998,10 +1998,17 @@ async function main() {
     update: (dt, t, p) => { if (pickup?.active && ball?.free.mesh.visible) courtBalls(false); pickup?.update(dt, t, p); },
     pauseButtons: (game) => { $('#pickup-go').hidden = game || !S.court; $('#pickup-quit').hidden = !pickup?.on; } };
   games.push(pickupGame);
-  const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup }) => (pickup = new Pickup({
+  // (its players who are nobody to walk as -- 민수, the professor, a staff member -- have no portrait on the title card:
+  // theirs are drawn on canvases of their own when the game is first asked for, and its picker told as each comes in)
+  const benchPics = new Map();
+  const benchFaces = (ids) => {
+    for (const id of ids) benchPics.set(id, Object.assign(document.createElement('canvas'), { width: 150, height: 190 }));
+    if (ids.length) portraits(cast, ids, (id, bmp) => { benchPics.get(id).getContext('2d').drawImage(bmp, 0, 0); bmp.close(); pickup?.drawFace(id); });
+  };
+  const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup, IDS }) => (benchFaces(IDS.filter((id) => !HEROES.includes(id))), pickup = new Pickup({
     scene, camera, player, cast, sound, crowd, shadows, blobs, mobile: MOBILE, court: S.court, hero: () => heroId,
     ensure: (x, y) => chunks.ensure(x, y),
-    portrait: (id) => pickEl.querySelector(`button[data-id=${id}] canvas`),
+    portrait: (id) => pickEl.querySelector(`button[data-id=${id}] canvas`) ?? benchPics.get(id),
     fade: (on, text = null) => { if (text) $('#fade').dataset.wait = text; return fadeTo(on, !!text); },
     // (under the black: whatever else is on is let go of)
     onStart: async () => {
