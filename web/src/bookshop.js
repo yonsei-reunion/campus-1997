@@ -622,7 +622,8 @@ export class Bookshop {
     return TABLES.some(([u0, u1, v0, v1]) => Math.max(0, u0 - u, u - u1) ** 2 + Math.max(0, v0 - v, v - v1) ** 2 < TABLE_REACH ** 2);
   }
   prompt(player, mobile) {
-    return this.tableNear(player) ? `${mobile ? '눌러서 ' : ''}평대의 책 보기 · 연세춘추에 나온 책 ${booksFor(this.o.season).length}권` : null;
+    if (!this.tableNear(player)) return null;
+    return mobile ? '눌러서 평대의 책 보기' : `평대의 책 보기 · 연세춘추에 나온 책 ${booksFor(this.o.season).length}권`;     // (a phone's line is short)
   }
   action(player) {
     if (!this.tableNear(player)) return false;
