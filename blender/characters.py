@@ -150,11 +150,11 @@ def canvas(upper, rubber):
 # eyelid's fold nearer the lashes or further) and lip_tint (the lips' own colour).
 PEOPLE = {
     # 승민 (the film 건축학개론, 2012: a first-year of 1996 in the knock-off sweatshirt): a long oval face, narrow
-    # gentle eyes (the lids' fold only at the outer corner) under straight heavy brows that fall a little outward, a
+    # gentle eyes (the lids' fold only at the outer corner) under full, nearly level brows, a
     # straight nose, a full lower lip and a shy smile
     'p01': man('fringe', 'Casual_2', 'Casual_2', 'Casual_2',
                    {'LightBrown': '#f1efe8', 'LightBlue': JEANS['light'], 'Red_Dark': '#e8e6e0', 'feet:White': '#c9c6be',
-                    'feet:Bar': '#27345a', 'feet:Lace': '#cfccc4', 'Skin': SKIN['b'], 'Hair': HAIR['black']},
+                    'feet:Bar': '#27345a', 'feet:Lace': '#cfccc4', 'Skin': '#ebbf9d', 'Hair': '#201915', 'Brow': '#392820'},
                    'white long-sleeved tee with the GEUSS triangle, baggy light jeans, white trainers; short hair, the '
                    'fringe down over the forehead',
                    paint={'body': [dict(of=('Skin',), to='LightBrown', x=(0, .592)), neckline(('LightBrown',))],
@@ -162,10 +162,13 @@ PEOPLE = {
                    prints={'body': [dict(name='geuss', of=('LightBrown',), w=.28, z=1.33)]}, cut='wide',
                    fit=dict(start=.19, sleeve=(.008, .014)),
                    neck=.85, shoulders=dict(square=.8, broad=-.004),
-                   face=dict(malar=.9, hollow=.6, plump=.25, apple=.5, cheer=.40, eye_smile=0.9, lid='inner', slant=.0, eye=.96, eye_open=.80, jaw=.95, chin=1.05, taper=.10, gonial=.8, chin_out=1.1, chin_wide=-.06, brow=1.35, brow_tilt=-.05,
-                             arch=.3, brow_len=1.02, brow_taper=1.3, brow_soft=1.6, brow_up=-.0012, smile=.0018, mouth=1.24,
-                             lip=1.6, nose=1.04, tip_up=.95, tip_round=.9, bridge=.27, nose_w=.98,
-                             aegyo=.7, lip_up=.8, lip_ink=1.7, lip_tint=(.80, .44, .45), bow=1.25, iris_tone=.8)),
+                   face=dict(malar=.93, hollow=.35, plump=.50, apple=.8, cheer=.63, eye_smile=.9,
+                             lid='inner', slant=.055, eye=.98, eye_open=.81, iris=1.08, iris_tone=.55,
+                             jaw=.93, chin=1.08, taper=.14, gonial=.55, chin_out=1.05, chin_wide=-.09,
+                             brow=1.48, brow_tilt=.015, arch=.45, brow_len=1.01, brow_taper=1.5,
+                             brow_soft=2.1, brow_up=-.0030, smile=.0027, mouth=1.31, mouth_line=.95,
+                             lip=1.72, nose=1.04, tip_up=.95, tip_round=1.02, bridge=.29, nose_w=1.06,
+                             aegyo=1.0, lip_up=.77, lip_ink=1.55, lip_tint=(.82, .38, .40), bow=.85)),
     # 성훈: a beige checked shirt (체크 남방) worn open over a white tee, its long sleeves down (the pack's short-sleeved
     # shirt and the bare arms to the wrists).  The checks are not in the model: the game draws them on whatever is of
     # the material 'Check' (web/src/characters.js)
@@ -2709,13 +2712,15 @@ HAIR_STYLES = {
     'short': dict(tip=_both([(-48, .024), (-28, .014), (-8, .012), (14, .018), (34, .030), (48, .032)], _MEN_EAR),
                   vol=[(-180, .011), (-60, .008), (-20, .014), (20, .012), (60, .008), (180, .011)], top=.026, edge=.004,
                   rows=7, rough=.25, ragged=.005),
-    # short all round, the fringe combed down over the forehead and across it to the person's right (the film's
-    # first-year of 1996): its ends on the right brow, a little higher towards the left, and open over the left
-    # eye, where the locks part (the notch at 24)
-    'fringe': dict(tip=_both([(-50, .015), (-42, .002), (-30, .000), (-18, .001), (-6, .003), (6, .006), (12, .009), (18, .016),
-                              (24, .029), (30, .013), (36, .010), (42, .012), (50, .022)], _MEN_EAR),
-                   vol=[(0, .017), (40, .015), (70, .009), (180, .010)], top=.027, edge=[(0, .008), (48, .006), (60, .004), (180, .004)],
-                   rows=8, rough=.2, ragged=.004),
+    # A soft opening over the right brow. Let individual strands end at different heights over
+    # the forehead while keeping a close cut around the ears.
+    'fringe': dict(tip=_both([(-50, .003), (-42, -.001), (-30, -.003), (-24, .001), (-18, .006),
+                              (-12, .004), (0, -.005), (12, -.006), (24, -.004), (36, -.002), (50, .007)],
+                             _ear(burn=-.044, temple=.006)),
+                   vol=[(0, .014), (40, .014), (70, .010), (180, .011)], top=.023,
+                   edge=[(0, .002), (48, .002), (70, .004), (180, .004)], part=(-18, .004, 10),
+                   wisp=[(0, .017), (24, .016), (42, .010), (52, .006), (72, .004), (180, .004)],
+                   rows=10, rough=.12, ragged=.002, gloss=.64, sheer=52),
     'curtain': dict(tip=_parted(0), vol=[(0, .013), (30, .017), (60, .014), (180, .014)], top=.027, edge=.006,
                     part=(0, .010, 7), rows=8, rough=.3, ragged=.005),
     'curtain-64': dict(tip=_parted(12), vol=[(0, .014), (30, .017), (60, .014), (180, .014)], top=.027, edge=.006,
@@ -4089,7 +4094,11 @@ def hair_grow(pid, surf, st):
         for k in (j - 1, (j + 1) % NA):
             way = Rn * max(0.4, math.sin(min(hems[j], hems[k], s_eq) / Rn)) * abs((cols[j] - cols[k] + math.pi) % (2 * math.pi) - math.pi)
             run = max(run, abs(hems[j] - hems[k]) / max(way, 1e-4))
-        keep.append(1 / (1 + (run / WISP_RUN) ** 2))
+        # A wispy fringe retains its individual ends on either side of the parting too.
+        limit = WISP_RUN
+        if st.get('sheer') and min(cols[j], 2 * math.pi - cols[j]) < math.radians(surf.from_style(st['sheer'])):
+            limit = 1.6
+        keep.append(1 / (1 + (run / limit) ** 2))
     for j in range(NA):
         a = cols[j]
         deg = math.degrees(a if a <= math.pi else a - 2 * math.pi)
@@ -4108,6 +4117,7 @@ def hair_grow(pid, surf, st):
         hang = dz_tip < -0.08
         # hair beside the face lies on the cheek (`hug`), not out at the temple's width
         hug_w = 1 - _smooth(hug['az'][0], hug['az'][1], abs(ap)) if hug else 0.0
+        temple = st.get('sheer') and 40 <= abs(ap) <= 62
         wisp = st.get('wisp', WISP['clip' if clip else 'hang' if hang else 'cut'])
         wisp = (wisp if isinstance(wisp, float) else _by_azimuth(wisp, ap)) * keep[j]
         tip = lambda s: (min(1.0, (s_end - s) / TIP_FAR), gloss, max(1 / 255, min(1.0, wisp / WISP_FAR)))    # noqa: E731
@@ -4158,7 +4168,7 @@ def hair_grow(pid, surf, st):
             pts.append(Vector((C.x + rho * math.sin(a), C.y - rho * math.cos(a), z)))
             # At the temples the edge turns in to meet the skin. Keep both sides of that short
             # return beyond the shader's strand cutoff, or the background shows through the join.
-            turn_in = hug and i == NR - 1 and dz_tip > hug['jaw']
+            turn_in = i == NR - 1 and (temple or (hug and dz_tip > hug['jaw']))
             mark = tip(s - wisp - .0003 if turn_in else s)
             tips.append(mark)
             if i == 1:
@@ -4559,6 +4569,13 @@ def head_trim(ob, surf, st, ends, shells=(), low=-0.03, paint=None):
 
     for f in bm.faces:
         if f in gone:
+            continue
+        # Keep skin behind the see-through ends of the fringe. The usual scalp colour would
+        # fill the spaces cut out by the shader more than 6 mm above the hem.
+        if st.get('sheer') and any(abs(surf.style_azimuth(a)) < st['sheer'] and s > here - _by_azimuth(st['wisp'], surf.style_azimuth(a))
+                                   for a, _, s, _, here, _, _ in info[f]):
+            if f.material_index == hair:
+                f.material_index = skin
             continue
         steep = any(i[6] > HEM_STEEP for i in info[f])
         if f.material_index == hair:
