@@ -98,6 +98,19 @@
 .cs-btns button:active { transform: translateY(2px); box-shadow: none; }
 .cs-btns .cs-play { background: #ffcf5a; }
 .cs-vol { flex: 1; min-width: 40px; accent-color: #ffcf5a; }
+/* the tape's tracks: A side and B side side by side, the one playing marked; a tap plays it */
+.cs-head .cs-lt.on { background: #ffcf5a; color: #222; }
+.cs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; max-height: 190px; overflow-y: auto; }
+.cs-list[hidden] { display: none; }
+.cs-list b { display: block; font-size: 11px; color: #ffcf5a; letter-spacing: .1em; border-bottom: 1px solid #555963; margin-bottom: 2px; }
+.cs-list ol { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.35; }
+.cs-list li { cursor: pointer; padding: 2px 2px; border-radius: 4px; }
+.cs-list li:hover { background: rgba(255, 255, 255, .08); }
+.cs-list li span { word-break: keep-all; }
+.cs-list li i { font-style: normal; font-size: 10.5px; opacity: .6; margin-left: 4px; }
+.cs-list li.now { color: #ffcf5a; font-weight: 700; background: rgba(255, 207, 90, .12); }
+.cs-list li.yt { cursor: default; opacity: .55; }
+.cs-list li a { margin-left: 4px; font-size: 10.5px; color: #ff8a80; white-space: nowrap; }
 .cs-shelf { margin-top: 8px; }
 .cs-shelf[hidden] { display: none; }
 .cs-shelf p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
@@ -121,7 +134,7 @@ body.birds #hudbtns #tapebtn { display: none; }
   .tp-player { display: grid; grid-template-columns: 200px 54px; column-gap: 6px; width: auto; padding: 6px; }
   .cs-head { grid-column: 1 / -1; margin-bottom: 4px; }
   .cs-deck { grid-column: 1; grid-row: 2; }
-  .cs-tape, .cs-yt small, .cs-bar, .cs-vol { display: none !important; }
+  .cs-tape, .cs-yt small, .cs-bar, .cs-vol, .cs-list, .cs-lt { display: none !important; }
   .cs-btns { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; gap: 4px; }
   .cs-btns button { min-width: 0; padding: 6px 2px; font-size: 12px; flex: 1; }
   .cs-shelf { grid-column: 1 / -1; max-width: 360px; }

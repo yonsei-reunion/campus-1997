@@ -16,6 +16,7 @@ import './tapes.css';
 const OWN = 'y97-tapes';            // 산 테이프의 id 목록
 const AT = 'y97-tape-at';           // 플레이어에 든 테이프: { id, side, i, t }
 const VOL = 'y97-tape-vol';
+const LIST = 'y97-tape-list';       // 플레이어의 곡 목록을 접어 두었으면 '0'
 
 let data = null;
 export function loadTapes() {
@@ -132,7 +133,7 @@ export class Cassette {
   constructor(opts) {
     this.o = opts;
     this.root = el(`<div id="cassette" class="tp-player" hidden role="region" aria-label="카세트 플레이어">
-      <div class="cs-head"><b>카세트</b><span class="cs-now"></span><button type="button" class="cs-x" aria-label="카세트 닫기">닫기</button></div>
+      <div class="cs-head"><b>카세트</b><span class="cs-now"></span><button type="button" class="cs-lt" aria-expanded="true">곡 목록</button><button type="button" class="cs-x" aria-label="카세트 닫기">닫기</button></div>
       <div class="cs-deck">
         <div class="cs-tape"><div class="cs-label"></div><div class="cs-win"><i class="cs-reel l"></i><i class="cs-reel r"></i></div><b class="cs-sideL">A</b></div>
         <div class="cs-yt"><div class="cs-ytbox"></div><small>YouTube</small></div>
@@ -146,6 +147,7 @@ export class Cassette {
         <button type="button" data-k="eject" title="테이프 꺼내기 · 바꾸기">꺼내기</button>
         <input type="range" min="0" max="100" class="cs-vol" aria-label="소리 크기">
       </div>
+      <div class="cs-list"></div>
       <div class="cs-shelf" hidden></div>
     </div>`);
     document.body.appendChild(this.root);
@@ -154,6 +156,13 @@ export class Cassette {
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.root.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') e.stopPropagation(); if (e.key === 'Escape') this.close(); });
     $('.cs-x').onclick = () => this.close();
+    // 곡 목록: 넣은 테이프의 A면 · B면. 곡을 누르면 그 곡부터 틈. 「곡 목록」 단추로 접고 펼침(이 브라우저에 남김)
+    $('.cs-lt').onclick = (e) => { e.currentTarget.blur(); safeSet(LIST, safeGet(LIST) === '0' ? '1' : '0'); this.list(); };
+    $('.cs-list').onclick = (e) => {
+      const li = e.target.closest('li[data-i]');
+      if (!li || e.target.closest('a')) return;
+      this.jump(li.dataset.s, +li.dataset.i);
+    };
     for (const b of this.root.querySelectorAll('[data-k]')) b.onclick = (e) => { e.currentTarget.blur(); this[b.dataset.k](); };
     const vol = $('.cs-vol');
     vol.value = +(safeGet(VOL) ?? 80);
@@ -186,6 +195,7 @@ export class Cassette {
     this.tape = t; this.side = side; this.i = i; this.sec = sec;
     this.$('.cs-shelf').hidden = true;
     this.$('.cs-deck').hidden = this.$('.cs-bar').hidden = false;
+    this._listFor = null;
     const [bg, fg] = ink(t.id);
     const lab = this.$('.cs-label');
     lab.style.setProperty('--bg', bg); lab.style.setProperty('--fg', fg);
@@ -299,6 +309,7 @@ export class Cassette {
     const box = this.$('.cs-shelf');
     this.$('.cs-deck').hidden = this.$('.cs-bar').hidden = !this.tape;
     box.hidden = false;
+    this.$('.cs-list').hidden = true;
     box.innerHTML = mine.length
       ? `<p>내 테이프 ${mine.length}개 · 눌러서 넣기</p><div class="cs-mine">${mine.map((t) => `<button type="button" data-id="${t.id}"${t === this.tape ? ' class="in"' : ''}>${jcard(t)}</button>`).join('')}</div>`
       : `<p>아직 산 테이프가 없어요. 정문 밖 신촌 거리(연세로4길 모퉁이)의 <b>태림레코드</b>에서 가요 테이프를 살 수 있어요.</p>${this.o.goShop ? '<button type="button" class="cs-goshop">태림레코드 안으로 가기</button>' : ''}`;
@@ -322,7 +333,7 @@ export class Cassette {
   // 101 · 150: 이 곡은 퍼 간 플레이어에서 안 됨(음반사가 막음), 100: 없어진 영상. 다음 곡으로
   error(code) {
     const tr = this.track();
-    if (tr) tr.y = 1;
+    if (tr) { tr.y = 1; this._listFor = null; this.list(); }
     this.o.toast?.(`「${tr?.t ?? '이 곡'}」은 YouTube 에서만 들을 수 있어 넘어가요`, 2400);
     if (this.want) this.next();
   }
@@ -330,7 +341,32 @@ export class Cassette {
     if (!this.tape) return;
     safeSet(AT, JSON.stringify({ id: this.tape.id, side: this.side, i: this.i, t: Math.floor(this.sec || 0) }));
   }
+  // 목록에서 고른 곡부터 틀기(퍼 가기를 막은 곡이면 그 뒤의 곡부터)
+  async jump(side, i) {
+    if (!this.tape) return;
+    this.side = side; this.i = i; this.sec = 0;
+    if (!this.skipPlayable(1)) { this.o.toast?.('이 곡은 YouTube 에서만 들을 수 있어요', 2000); this.i = i; this.show(); return; }
+    this.save(); this.show();
+    await this.ensure();
+    this.yt.loadVideoById(this.track().v);
+    this.setWant(true);
+  }
+  // 곡 목록(테이프가 바뀔 때만 다시 그리고, 지금 곡의 표시는 show 가 옮김)
+  list() {
+    const box = this.$('.cs-list'), open = safeGet(LIST) !== '0', t = this.tape;
+    this.$('.cs-lt').setAttribute('aria-expanded', String(open));
+    this.$('.cs-lt').classList.toggle('on', open);
+    box.hidden = !open || !t || !this.$('.cs-shelf').hidden;
+    if (!t || box.hidden) return;
+    if (this._listFor !== t) {
+      this._listFor = t;
+      const rows = (side, tr) => `<div><b>${side.toUpperCase()}면</b><ol>${tr.map((x, i) => `<li data-s="${side}" data-i="${i}"${x.y ? ' class="yt"' : ''} title="${esc(x.t)}${x.n ? ` (${esc(x.n)})` : ''}"><span>${esc(x.t)}</span>${x.y ? `<a href="${ytUrl(x.v)}" target="_blank" rel="noopener">YouTube ↗</a>` : `<i>${mmss(x.s)}</i>`}</li>`).join('')}</ol></div>`;
+      box.innerHTML = rows('a', t.a) + rows('b', t.b);
+    }
+    for (const li of box.querySelectorAll('li')) li.classList.toggle('now', li.dataset.s === this.side && +li.dataset.i === this.i);
+  }
   show() {
+    this.list();
     const tr = this.track();
     this.$('.cs-sideL').textContent = this.side.toUpperCase();
     this.$('.cs-now').textContent = tr ? `${this.side === 'a' ? 'A' : 'B'}면 ${this.i + 1} · ${tr.t}${tr.n ? ` (${tr.n})` : ''}` : '';
