@@ -6,7 +6,7 @@
 // court, or turning on a card of the page.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { R } from './ballpose.js';
+import { R, ON, PALM, OPEN } from './ballpose.js';
 import { DIM } from './pickuprules.js';
 import { versioned } from './util.js';
 
@@ -248,11 +248,11 @@ export function poseDribble(p, X, floor, dt, sp) {
   form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 } : { lean: 0.1 });
   p.a.holder.updateMatrixWorld(true);
   const hz = Math.max(zb, top - 0.22), W = ball.clone();
-  W.y = floor + hz + R + 0.012;
-  W.addScaledVector(X.f, -0.075);
+  W.y = floor + hz + ON;
+  W.addScaledVector(X.f, -PALM);
   form.arms.applyArm(1, W, _v.copy(X.r).multiplyScalar(0.9).addScaledVector(X.f, -0.5).addScaledVector(UP, -0.3).normalize().clone(), 1);
   const t = 0.35, hd = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, -Math.sin(t)), n = UP.clone().multiplyScalar(-Math.cos(t)).addScaledVector(X.f, -Math.sin(t));
-  layHand(form.hands, 1, hd, n, 1, 0.2);
+  layHand(form.hands, 1, hd, n, 1, OPEN);
   return { ball, bounced };
 }
 
@@ -282,7 +282,7 @@ export function poseLay(p, X, rimAt, dunk, held) {
       hd.lerp(h2, k).addScaledVector(n, -hd.dot(n)).normalize();
     }
     const [n1, h1] = pal(1.25, 1);
-    const W0 = rimAt(DUNK.ahead, DIM.rimZ + DUNK.over).addScaledVector(n1, -(R + 0.012)).addScaledVector(h1, -0.075);
+    const W0 = rimAt(DUNK.ahead, DIM.rimZ + DUNK.over).addScaledVector(n1, -ON).addScaledVector(h1, -PALM);
     if (!p.gone) W.lerp(W0, ease(clamp((u - 0.05) / (DUNK.rel - 0.05), 0, 1)));
     else {
       W = W0.lerp(rimAt(0.2, DIM.rimZ + 0.06), k);
@@ -312,14 +312,15 @@ export function poseLay(p, X, rimAt, dunk, held) {
     hd.lerp(X.f.clone().multiplyScalar(0.3).addScaledVector(UP, -1).normalize(), k2).normalize();
     n.lerp(X.r.clone().negate(), k2).addScaledVector(hd, -n.dot(hd)).normalize();
   }
-  layHand(form.hands, 1, hd, n, 1, 0.2);
+  // (the fingers along the ball while it is held, a relaxed hand again once it is gone)
+  layHand(form.hands, 1, hd, n, 1, lerp(OPEN, 0.2, p.gone ? (Number.isFinite(p.relT) ? ease((p.t - p.relT) / 0.25) : 1) : 0));
   // the head: off the ring once the ball is gone through it (the dunk) or there (the lay-up)
   headRest(p.a, dunk ? (p.gone ? 0.8 * ease((p.t - p.relT) / 0.3) : 0) : 0.8 * ease((u - 0.75) / 0.25));
   // the legs: the right knee up from the take-off, down again for the landing
   legLift(p, X, ease(u / 0.28) * (1 - ease((u - 0.62) / 0.33)));
   if (!held) return null;
   const wr = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3());
-  return wr.addScaledVector(n, R + 0.012).addScaledVector(hd, 0.075);
+  return wr.addScaledVector(n, ON).addScaledVector(hd, PALM);
 }
 
 // up for a block or a rebound: both arms up (the clip's arms, or these), at the ball (world) if it is near

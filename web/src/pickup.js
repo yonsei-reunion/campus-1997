@@ -898,7 +898,7 @@ export class Pickup {
         p.x = nx; p.y = ny;
         p.z = layZ(Y, u, p.state === 'dunk');
         if (!has && !p.gone) { p.vx = p.vy = 0; free(); break; }
-        if (!p.gone && p.state === 'layup' && u >= 0.4) { p.gone = true; this.shoot(p, 'layup', p.q); }
+        if (!p.gone && p.state === 'layup' && u >= 0.4) { p.gone = true; p.relT = p.t; this.shoot(p, 'layup', p.q); }
         if (!p.gone && p.state === 'dunk' && u >= DUNK.rel) { p.gone = true; p.relT = p.t; this.dunk(p); }
         if (u >= 1) { p.vx = p.vy = 0; free(0.15); }
         break;

@@ -15,9 +15,15 @@ import { ArmPose, Stance, Hands } from './armpose.js';
 import { isWoman } from './who.js';
 
 export const R = 0.12, G = 9.8;
-const PALM = 0.075;                  // wrist to the middle of the palm
-const ON = R + 0.012;                // the middle of a palm on the ball from its centre
-const CURL = 0.22;                   // the fingers spread round the ball, a little bent
+export const PALM = 0.075;           // wrist to the middle of the palm
+// the middle of a palm on the ball from its centre: the palm's skin lies 2.1 cm (men) - 2.3 cm (women) off the line
+// of the wrist and the knuckles' bones. R + 0.012 sank the palm 1 cm into the ball and, with the fingers bent
+// (0.2), their tips 3 - 5 cm: under the ball only the back of the hand showed, as if it lay on that
+export const ON = R + 0.018;
+// the fingers along the ball (armpose.js Hands.curl: under 0 opens the rest hand's bend, characters.py FINGER_CURL):
+// measured on a dunk, the palm's knuckle end and the fingers' middle on the ball, the tips 1 - 2 cm in it
+export const OPEN = -0.1;
+const CURL = OPEN;
 // men shoot one-handed, women the two-handed set shot
 export const oneHanded = (id) => !isWoman(id);
 // the shot, in seconds from the press: the dip (ball to the waist, knees bend), the ball up to the set point as the
