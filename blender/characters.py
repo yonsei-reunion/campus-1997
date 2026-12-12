@@ -4517,6 +4517,23 @@ class HeadSurface:
     behind = False
     BEHIND = (70, 116)
 
+    def under_ear(self, a, z):
+        """How far over the head the ear's nearest face lies at height z in direction a (radians), looked for 2 degrees
+        and 3 mm either way: hair drawn back behind the ear stays under that.  Where the ear grows from the head it
+        is a millimetre or two, and under the rim the width of the gap.  None: no ear there."""
+        best = None
+        for da in (0, 0.035, -0.035):
+            for dz in (0, 0.003, -0.003):
+                d = Vector((math.sin(a + da), -math.cos(a + da), 0))
+                o = Vector((self.C.x, self.C.y, z + dz))
+                hit = self.scalp.ray_cast(o + d * 0.3, -d, 0.3)
+                if hit[0] is None:
+                    continue
+                out = self.head.ray_cast(hit[0] + d * 0.0003, d, 0.03)
+                if out[0] is not None:
+                    best = out[3] if best is None else min(best, out[3])
+        return best
+
     def tucked(self, a):
         ap = self.style_azimuth(math.degrees((a + math.pi) % (2 * math.pi) - math.pi))
         return self.behind and self.BEHIND[0] <= abs(ap) <= self.BEHIND[1] and (self.behind is True or ap > 0)
@@ -4680,6 +4697,13 @@ def hair_grow(pid, surf, st):
                     rho = min(rho, prev[0] + st.get('flare', 0.12) * drop)     # and does not ride out over a shoulder (T pose)
             if curl:
                 rho = max(rs + 0.003, rho - curl * _smooth(0.62, 1.0, u) ** 2)
+            if surf.tucked(a):
+                # (behind an ear the hair lies under the ear: in the gap under its rim, and where the ear grows from
+                # the head, a millimetre off it, down in the head - 3 mm of hair there came out through the ear's
+                # front as a dark sliver)
+                gap = surf.under_ear(a, z)
+                if gap is not None:
+                    rho = min(rho, rs + gap - 0.0025)
             prev = (rho, z, rs)
             grid[j, i] = len(pts)
             pts.append(Vector((C.x + rho * math.sin(a), C.y - rho * math.cos(a), z)))
