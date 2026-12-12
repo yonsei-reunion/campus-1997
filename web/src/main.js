@@ -2246,26 +2246,44 @@ async function main() {
   // a note inside 신촌역 (memos.js zone): under the junction (its stairs, halls and platforms: ST_BOX) and below the
   // street's walk; seen from both sides on the stairs, from inside only once 2 m below the street
   const ST_BOX = [-210, 15, -1005, -920];
-  // a note inside the library (zone 3): over the terrace's floor and within the hall's walls -- on the ground floor
-  // 2.85 m in from the piers' face (the arcade and the doors' glass, 2.7 m in, are outside), upstairs 2.45 m in (the
-  // reading room's windows and curtains 2.55 - 2.7 m in)
-  const libInside = (x, y, z) => {
-    if (!LIB_DOOR || z < LIB_DOOR.z + 0.3) return false;
-    const P = LIB_DOOR.foot, inset = z > LIB_DOOR.z + 3.4 ? 2.45 : 2.85;
+  // which way a note's paper faces (east, north): towards the walker who put it (memos.js spot: a wall note faces off
+  // its wall, a stake's paper back to the walker). So by a front with glass, a note not facing out was put from inside:
+  // a walker outside meets the front's wall first (a note on it, facing out) or puts a stake facing out; a note on a
+  // side wall by the glass faces along the front. below: the facing's share outwards under which it counts
+  const facesIn = (n, out, below = 0.3) => {
+    if (!Number.isFinite(+n.yaw)) return false;
+    return Math.sin(+n.yaw) * out[0] + Math.cos(+n.yaw) * out[1] < below;
+  };
+  // a note inside the library (zone 3): within the hall's footprint (the piers' face). On the ground floor the arcade
+  // and the doors' glass (2.7 m in) can be reached from the terrace: there (under 2.85 m in) only a note facing in
+  // (put from the lobby: on the glass), from 2.5 m in one facing along too (the lobby's walls by the glass), but not
+  // under 2.5 m (a pier's side, put from the terrace between the piers, faces along the front); over the terrace's
+  // floor but 4 m in (steps down inside).
+  // Upstairs (no walker outside comes there) the whole footprint: the reading rooms' walls and curtains are 2.4 -
+  // 2.7 m in (2026-12-13: 2.85 / 2.45 m in left a quarter of the lobby's wall notes outside)
+  const libInside = (x, y, z, n) => {
+    if (!LIB_DOOR || z < LIB_DOOR.z - 3) return false;
+    const P = LIB_DOOR.foot;
+    let d = Infinity, out = null;
     for (let i = 0; i < P.length; i++) {
       const a = P[i], c = P[(i + 1) % P.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (((c[0] - a[0]) * (y - a[1]) - (c[1] - a[1]) * (x - a[0])) / len < inset) return false;    // (left of each side)
+      const di = ((c[0] - a[0]) * (y - a[1]) - (c[1] - a[1]) * (x - a[0])) / len;                // (left of each side)
+      if (di < d) { d = di; out = [(c[1] - a[1]) / len, -(c[0] - a[0]) / len]; }
     }
-    return true;
+    if (d <= 0) return false;
+    if (z > LIB_DOOR.z + 3.4) return true;
+    if (z < LIB_DOOR.z + 0.3 && d < 4) return false;
+    return d > 2.85 || (d > 2.5 && facesIn(n, out)) || (d > 0.3 && facesIn(n, out, -0.3));
   };
   // a note inside 대강당 (zone 4): within the hall's walls (0.35 m in from the front, the long sides and the back of the
   // hall's body, blender/landmarks.py auditorium: 34 m wide, AUD_DOOR.depth deep; the walker outside cannot come
   // there, and auditorium.js keeps every wall a note can go on further in than that)
-  const audInside = (x, y, z) => {
+  const audInside = (x, y, z, m) => {
     if (!AUD_DOOR || z < AUD_DOOR.z - 2.6 || z > AUD_DOOR.z + 11.3) return false;
     const { t, n, len } = AUD_DOOR.front, dx = x - AUD_DOOR.mx, dy = y - AUD_DOOR.my;
     const s = dx * t[0] + dy * t[1], d = -(dx * n[0] + dy * n[1]);
-    return Math.abs(s) < len / 2 - 0.35 && d > 0.35 && d < AUD_DOOR.depth - 0.35;
+    // (a stake put from the porch stands 1.2 m before the walker, through the open doors, facing out: the street's)
+    return Math.abs(s) < len / 2 - 0.35 && d > 0.35 && d < AUD_DOOR.depth - 0.35 && (d > 1.25 || facesIn(m, n));
   };
   // a note inside 독수리당구장 (zone 6): within the house's walls (its stair hall and the hall over the arcade: the
   // walker outside cannot come there). Upstairs (a note's top over 3.5 m: the hall's floor is at 3.15 m, a note from
@@ -2281,29 +2299,31 @@ async function main() {
     return u > (kind === 'wall' ? 0.25 : 1.0) && u < L - 0.4 && v > W - 1.6 && v < W - 0.1;
   };
   // a note inside 오늘의 책 (zone 5): over its floor and within its walls (bookshop.js: the bay 3.45 - 8.08 m along the
-  // front from 0.08 m in, the back room behind the stair hall from 4.05 m in, 6.45 m deep), 0.3 m in from them; but
-  // the first metre behind the glass is the street's (a note put from the alley stands 1.2 m before the walker: one
-  // stuck into the shop's front, 2026-12-01, is 0.42 m in)
-  const onulInside = (x, y, z) => {
+  // front from 0.08 m in, the back room behind the stair hall from 4.05 m in, 6.45 m deep), up to 5 cm past them (a
+  // wall note stands 1.2 cm off its wall: 0.3 m in from them left most of the shop's wall notes outside, 2026-12-13);
+  // in the first metre behind the glass only a note not facing out (facesIn: a stake put from the alley stands 1.2 m
+  // before the walker, facing out: one stuck into the shop's front, 2026-12-01, is 0.42 m in)
+  const onulInside = (x, y, z, n) => {
     if (!ONUL_DOOR || z < ONUL_DOOR.z || z > ONUL_DOOR.z + 3.0) return false;
     const { a, t } = ONUL_DOOR.front, dx = x - a[0], dy = y - a[1], u = dx * t[0] + dy * t[1], v = -dx * t[1] + dy * t[0];
-    return v > 1.0 && v < 6.15 && u < 7.78 && (u > 3.75 || (v > 4.35 && u > 0.55));
+    return v > 0 && v < 6.5 && u < 8.13 && (u > 3.4 || (v > 4.0 && u > 0.2)) && (v > 1.0 || facesIn(n, ONUL_DOOR.front.n));
   };
   // a note inside 태림레코드 (zone 7): over its floor (recordshop.js: 0.08 - 8.4 m in from the front, from the stair
   // hall's wall, W / 3 + 0.12, to the north wall, W - 0.25), up to 5 cm past those walls: a note stuck on a wall or
   // its racks stands 1.2 cm off them (memos.js spot; walls 0.3 m in left every rack's notes outside, 2026-12-13);
-  // the first metre behind the glass the street's
-  const recInside = (x, y, z) => {
+  // in the first metre behind the glass only a note not facing out (facesIn: put from inside, on the glass, the show
+  // windows, the side walls by them)
+  const recInside = (x, y, z, m) => {
     if (!REC_DOOR || z < REC_DOOR.z || z > REC_DOOR.z + 3.0) return false;
     const { a, t, n } = REC_DOOR.front, dx = x - a[0], dy = y - a[1], u = -(dx * n[0] + dy * n[1]), v = dx * t[0] + dy * t[1];
-    return u > 1.0 && u < 8.45 && v > REC_DOOR.W / 3 + 0.07 && v < REC_DOOR.W - 0.2;
+    return u > 0 && u < 8.45 && v > REC_DOOR.W / 3 + 0.07 && v < REC_DOOR.W - 0.2 && (u > 1.0 || facesIn(m, n));
   };
   const stationZone = (n) => {
-    if (libInside(n.x, n.y, n.z)) return 3;
-    if (audInside(n.x, n.y, n.z)) return 4;
-    if (onulInside(n.x, n.y, n.z)) return 5;
+    if (libInside(n.x, n.y, n.z, n)) return 3;
+    if (audInside(n.x, n.y, n.z, n)) return 4;
+    if (onulInside(n.x, n.y, n.z, n)) return 5;
     if (poolInside(n.x, n.y, n.z, n.kind)) return 6;
-    if (recInside(n.x, n.y, n.z)) return 7;
+    if (recInside(n.x, n.y, n.z, n)) return 7;
     if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
     const g = hfNear.height(n.x, n.y);
     return n.z < g - 2 ? 1 : n.z < g + 0.5 ? 2 : 0;
