@@ -145,6 +145,19 @@ def height(U, V):
     return edge * (1 - e) + h * (0.35 + 0.65 * e)
 
 
+def warp(u, v, h, shape):
+    """A person's own ear (characters.py PEOPLE `ear`): where the point (u, v, h) of the one ear stands.  `wide`: so
+    much broader all the way up, and `crown` more than that over its upper half (a broad round top); `lobe`: the part
+    of the lowest quarter taken off its length (a short round lobe where the one ear's is long and narrow); `relief`:
+    the forms so much higher.  The ear's picture (paint) goes by (u, v) as they were."""
+    if not shape:
+        return u, v, h
+    u = u * shape.get('wide', 1.0) * (1 + shape.get('crown', 0.0) * float(_smooth(0.40, 0.80, v)))
+    if v < 0.25:
+        v = 0.25 - (0.25 - v) * (1 - shape.get('lobe', 0.0))
+    return u, v, h * shape.get('relief', 1.0)
+
+
 SHADE = (0.010, 0.120, 1.0)     # how shut in the ear's hollows are (the game shades by it as by the rest of a person's
 #                                 occlusion, characters.py occlude: its rays start too far off the skin to find a
 #                                 bowl 7 mm deep): none from this height down to all of it so much lower, eased by the

@@ -262,15 +262,21 @@ PEOPLE = {
     # low brown brows, a soft smile. Long straight hair tucked behind the left ear (reference/고증 4.9.16).
     'p11': woman('long', 'Formal', 'Formal', 'Formal',
                          {'LimeGreen': '#a3202c', 'Yoke': '#eadfc8', 'Tee': '#f3f0e8', 'Skirt': JEANS['mid'], 'feet:Red': '#1c1c1f',
-                          'Skin': '#f5d5c2', 'Hair': '#251a17', 'Band': '#251a17', 'Brow': '#50382f'},
+                          'Skin': '#f5d5c2', 'Hair': '#251a17', 'Band': '#a87a34', 'Brow': '#50382f'},
                          'red knit with a cream band across the chest and the sleeves over a white tee, denim skirt to above '
-                         'the knee, black shoes; long straight dark brown hair, a side-swept fringe tucked behind the left ear',
+                         'the knee, black shoes; long straight dark brown hair, a side-swept fringe tucked behind the left ear, '
+                         'an amber hairband',
                          paint={'body': [dict(of=('Skin',), to='LimeGreen', x=(0, .585)),       # (the sleeves, and a round neck)
                                          # the tee's collar in it: behind the neck a band, in front a round neck
-                                         # under the knit's, and skin in that
-                                         dict(of=('LimeGreen',), to='Tee', x=(0, .075), y=(-.045, None), z=(1.488, None)),
+                                         # under the knit's, and skin in that.  Behind the neck and at its sides the
+                                         # collar lies at the neck's foot, level with where the front's line ends
+                                         # (the top's own rim stands 6 cm up the back of the neck: with the hair
+                                         # behind the ear it showed as a white patch on the neck)
+                                         dict(of=('LimeGreen',), to='Tee', x=(0, .075), y=(-.045, None), z=(1.502, None)),
                                          neckline(('LimeGreen',), to='Tee', drop=.040, half=.085, side=.06),
                                          neckline(('Tee',), drop=.024, half=.068, side=.06),
+                                         dict(of=('Tee',), to='Skin', y=(-.045, None), z=(1.517, None)),
+                                         dict(of=('Tee',), to='Skin', x=(.045, None), z=(1.517, None)),
                                          dict(of=('Gold',), to='LimeGreen'),            # (no belt: the knit hangs over the skirt)
                                          # the knit's band: across the chest, and round the sleeves where the arms, let
                                          # down, bring it level with that; a thin line under it, and one at the cuffs
@@ -279,9 +285,12 @@ PEOPLE = {
                                          dict(of=('LimeGreen',), to='Yoke', x=(.246, .259)),
                                          dict(of=('LimeGreen',), to='Yoke', x=(.553, .570))],
                                 'legs': [dict(of=('LimeGreen',), to='Skirt')]},
-                         hairband=dict(y=.012, back=.038, to=98, w=.008, t=.0015),
+                         hairband=dict(y=.028, back=.034, to=98, w=.013, t=.003),
+                         # (her ear, from photographs of the actress: it stands out from the head more, its top is
+                         # broad and round, its lobe short; reference/고증 4.9.17)
+                         ear=dict(out=33, long=.057, wide=1.04, crown=.10, lobe=.35, relief=1.15),
                          skirt='denim', shoulders=dict(square=1.1), neck=.6,
-                         face=dict(cheer=.40, eye_smile=1.0, lid='double', slant=.055, eye=1.0, eyes_apart=.0014,
+                         face=dict(neck_side=1.0, cheer=.40, eye_smile=1.0, lid='double', slant=.055, eye=1.0, eyes_apart=.0014,
                                    eye_open=.91, iris=1.10, lash=1.02, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7,
                                    oval=dict(n=1.9, m=2.0), underjaw=1.0, taper=.75, gonial=0.0, chin_wide=0.0,
                                    malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0,
@@ -2743,14 +2752,17 @@ HAIR_STYLES = {
                  part=(34, .006, 8), rows=6, rough=.12),
     # The right side falls close to the cheek (hug). The left sweeps past the brow and over the ear as in
     # 'tuck', then hangs long behind it. Keep the ragged ends below the ear, away from the part and temple.
+    # Round the ear the hair lies close on the head (`vol`, `edge`: 4 mm and 3): the ear's rim stands over it
+    # (9 mm off the head, the hair cut across the ear's top and back).
     'long': dict(tip=[(-180, -.350), (-135, -.330), (-108, -.215), (-90, -.180), (-84, -.215), (-78, -.175), (-72, -.120),
                       (-62, -.070), (-53, -.038), (-46, -.013), (-39, .006), (-31, .030), (-25, .040), (-16, .046),
                       (-9, .044), (0, .036), (12, .022), (24, .009), (36, -.002), (48, -.010), (58, -.015),
                       (68, -.026), (74, -.035), (80, -.030), (86, -.027), (97, -.027), (102, -.052),
                       (106, -.100), (111, -.215), (135, -.330), (180, -.350)],
                  vol=[(-180, .017), (-90, .017), (-78, .012), (-62, .007), (-45, .009), (-16, .013), (10, .016),
-                      (36, .014), (60, .010), (97, .009), (114, .016), (180, .017)], top=.019,
-                 edge=[(-180, .010), (-76, .010), (-66, .003), (-40, .003), (-16, .003), (36, .003), (74, .007), (180, .010)],
+                      (36, .014), (60, .010), (84, .007), (97, .004), (105, .005), (116, .014), (180, .017)], top=.019,
+                 edge=[(-180, .010), (-76, .010), (-66, .003), (-40, .003), (-16, .003), (36, .003), (74, .005), (84, .003),
+                       (106, .003), (118, .010), (180, .010)],
                  part=(-16, .007, 7), hug=dict(az=(66, 78), ease=.018, jaw=-.115, t=.003, fall=1.0),
                  wisp=[(-180, .022), (-80, .022), (-66, .003), (97, .003), (111, .022), (180, .022)],
                  fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left'),
@@ -3578,6 +3590,125 @@ def underjaw(mesh, face, line, z1):
     bm.free()
 
 
+# The neck's side under an ear (reference/고증 4.9.18 「귀 밑의 목선」).  The packs' neck is a post 7 cm across under a
+# head 12.4 cm across at the ears' lobes (shape_body widens it at its foot, less under the jaw; a grown woman's is
+# about 0.7 of that breadth): from under the lobe the skin runs in by nearly 2 cm in 3 to the neck, at 30 degrees
+# off upright, and seen turned half away the head's side stands out over the neck as a corner.  Hair hanging beside
+# the face hid it; with the hair behind the ear it shows.  neck_side (a person's own `neck_side`: so much of `more`),
+# on the one mesh after neck_seam, by direction round the head's joint (0 the front, 90 the side) and height:
+#   - the neck's column, from `col` (m over the joint) down, stands `more` further out; less of it toward the neck's
+#     foot (none within `foot` of where the skin ends at a collar) and none where the skin already lies `out` from
+#     the axis (the shoulders' slope);
+#   - from `top` (under the lobe) the skin runs to the column in a straight line, where it lay in a hollow one;
+#   - all of that from behind the jaw's corner to short of the nape (`az`: none before the first direction, `side`
+#     of it straight to the side, all between the third and the fourth, `nape` of it at the last): the front, under
+#     the jaw, is as it was, and seen from the front the neck is as wide as the other women's.
+# The faces there are cut first (`cut`) and what moved is eased without shrinking (`settle`).
+NECK_SIDE = dict(top=0.030, col=-0.005, low=-0.070, dz=0.0025, az=(60, 90, 105, 150, 176), side=0.75, nape=0.3, step=4,
+                 more=0.008, out=(0.044, 0.054), foot=0.012, near=0.008, cut=0.009, settle=8, lam=0.55, mu=-0.58)
+
+
+def neck_side(mesh, arm, k):
+    """The neck's sides and back wider, and a straight line from under the ear's lobe down to it (see NECK_SIDE); on
+    the person's one mesh."""
+    if not k:
+        return
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    N = NECK_SIDE
+    me, mw = mesh.data, mesh.matrix_world
+    inv = mw.inverted()
+    H = arm.matrix_world @ arm.data.bones['Head'].head_local
+    skin = {i for i, m in enumerate(me.materials) if m and m.name.split('~')[0].split('.')[0] == 'Skin'}
+    a0, a1, a2, a3, a4 = N['az']
+    zs = [H.z + N['low'] + N['dz'] * j for j in range(int(round((N['top'] - N['low']) / N['dz'])) + 1)]
+    jc, jt = (min(range(len(zs)), key=lambda j: abs(zs[j] - H.z - N[n])) for n in ('col', 'top'))
+    azs = list(range(a0, a4 + 1, N['step']))
+
+    def share(a):
+        if a <= a2:
+            return N['side'] * _smooth(a0, a1, a) + (1 - N['side']) * _smooth(a1, a2, a)
+        return 1 - (1 - N['nape']) * _smooth(a3, a4, a)
+
+    def polar(p):
+        return math.degrees(math.atan2(abs(p.x - H.x), -(p.y - H.y))), math.hypot(p.x - H.x, p.y - H.y)
+
+    def read(bm):
+        faces_ = [f for f in bm.faces if f.material_index in skin]
+        vs = sorted({v for f in faces_ for v in f.verts}, key=lambda v: v.index)
+        P = {v: mw @ v.co for v in vs}
+        at = {v: i for i, v in enumerate(vs)}
+        tree = BVHTree.FromPolygons([P[v] for v in vs], [[at[v] for v in f.verts] for f in faces_])
+        now, gain = {}, {}
+        for sd in (1, -1):
+            for a in azs:
+                d = Vector((sd * math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
+                r = []
+                for z in zs:
+                    hit = tree.ray_cast(Vector((H.x, H.y, z)), d, 0.2)[0]
+                    r.append(None if hit is None else math.hypot(hit.x - H.x, hit.y - H.y))
+                g = [0.0] * len(zs)
+                if r[jt] is not None and r[jc] is not None:
+                    j = jt
+                    while j > 0 and r[j - 1] is not None:   # (down the skin, as far as it goes: a collar ends it)
+                        j -= 1
+                    more = N['more'] * k * share(a)
+                    for i in range(j, jc + 1):
+                        g[i] = more * _smooth(zs[j], zs[j] + N['foot'], zs[i]) * (1 - _smooth(N['out'][0], N['out'][1], r[i]))
+                    for i in range(jc + 1, jt + 1):         # (and the line up to under the lobe)
+                        g[i] = max(0.0, r[jc] + g[jc] + (r[jt] - r[jc] - g[jc]) * (zs[i] - zs[jc]) / (zs[jt] - zs[jc]) - r[i])
+                now[sd, a], gain[sd, a] = r, _eased(g, 1)
+        return faces_, P, now, gain
+
+    def at_(tab, sd, a, z):
+        u = min(max((a - azs[0]) / N['step'], 0.0), len(azs) - 1.001)
+        w = min(max((z - zs[0]) / N['dz'], 0.0), len(zs) - 1.001)
+        i, j = int(u), int(w)
+        q = [tab[sd, azs[i + di]][j + dj] for di in (0, 1) for dj in (0, 1)]
+        if any(x is None for x in q):
+            return None
+        fu, fw = u - i, w - j
+        return (q[0] * (1 - fw) + q[1] * fw) * (1 - fu) + (q[2] * (1 - fw) + q[3] * fw) * fu
+
+    def moves(P, now, gain):
+        out = {}
+        for v, p in P.items():
+            if not zs[0] <= p.z <= zs[-1]:
+                continue
+            a, r = polar(p)
+            if not a0 <= a <= a4:
+                continue
+            sd = 1 if p.x >= H.x else -1
+            n, g = at_(now, sd, a, p.z), at_(gain, sd, a, p.z)
+            if n is None or not g or abs(r - n) > N['near']:
+                continue
+            out[v] = g
+        return out
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    faces_, P, now, gain = read(bm)
+    go = moves(P, now, gain)
+    edges = {e for f in faces_ if any(go.get(v, 0.0) > 0.001 for v in f.verts) for e in f.edges
+             if (P[e.verts[0]] - P[e.verts[1]]).length > N['cut'] and all(g.material_index in skin for g in e.link_faces)}
+    if edges:
+        bm.normal_update()
+        bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.0, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.verts.ensure_lookup_table()
+        faces_, P, now, gain = read(bm)
+        go = moves(P, now, gain)
+    moved = []
+    for v, g in sorted(go.items(), key=lambda q: q[0].index):
+        p = P[v]
+        r = math.hypot(p.x - H.x, p.y - H.y)
+        p.x, p.y = H.x + (p.x - H.x) * (r + g) / r, H.y + (p.y - H.y) * (r + g) / r
+        moved.append(v)
+    for v in _settle(bm.verts, P, moved, N['settle'], N['lam'], N['mu']) + moved:
+        v.co = inv @ P[v]
+    bm.to_mesh(me)
+    bm.free()
+
+
 def _inside(poly, x, z):
     """Whether (x, z) lies in the polygon [(x, z), ...]."""
     n, hit = len(poly), False
@@ -3823,6 +3954,8 @@ def head_nose(ob, L, face, rig):
 # `inside` of the way out to its outline): the bowl is deeper than the ear stands off the head, and the head's side
 # came through its floor.  The ear's hollows are darker than a person's occlusion finds them (EAR_SHADE: ears.py
 # shade, kept on the points for occlude).
+# A person's own ear (PEOPLE `ear`): any of those, and the outline's own measures (ears.py warp: wide, crown, lobe,
+# relief).
 EAR = {'umc': dict(long=0.057, top=0.004, front=-0.004, out=23, lean=9, rise=0.002, slope=(0.004, 0.030)),
        'women': dict(long=0.055, top=0.004, front=-0.002, out=23, lean=9, rise=0.002, slope=(0.004, 0.030))}
 EAR_UNDER = dict(under=0.0035, inside=0.86, join=0.0012)
@@ -3830,12 +3963,14 @@ EAR_SHADE = 'ear_shade'
 EAR_UV = ('ear_on', 'ear_u', 'ear_v')        # (the ear's own coordinates on the points of its face, for face_map)
 
 
-def head_ears(ob, rig):
-    """The packs' ears (the islands of skin either side of the skull that head_clean left) made over: see EAR."""
+def head_ears(ob, rig, own=None):
+    """The packs' ears (the islands of skin either side of the skull that head_clean left) made over: see EAR.
+    `own`: a person's own ear (PEOPLE `ear`)."""
     import bmesh
     import numpy as np
     from mathutils.bvhtree import BVHTree
-    E = EAR[rig]
+    own = own or {}
+    E = dict(EAR[rig], **{k: v for k, v in own.items() if k in EAR[rig]})
     mw = ob.matrix_world
     inv = mw.inverted()
     bm = bmesh.new()
@@ -3897,7 +4032,8 @@ def head_ears(ob, rig):
                     q.co = q.co + inv.to_3x3() @ (en * float(t - w))
         new = []
         for i, (u, v, h, dark, join) in enumerate(pts):
-            at = O + eu * (u * Ln) + ev * (v * Ln) + en * (h * Ln)
+            wu, wv, wh = ears_mod.warp(u, v, h, own)
+            at = O + eu * (wu * Ln) + ev * (wv * Ln) + en * (wh * Ln)
             if join > 0.02:                                  # (the front edge: on the head's skin, a little under it)
                 hit = tree.ray_cast(at + en * 0.03, -en, 0.06)[0]
                 if hit is not None:
@@ -4491,12 +4627,14 @@ def head_trim(ob, surf, st, ends, shells=(), low=-0.03, paint=None):
         slope = abs(near[2] - near[1]) / (Rn * max(0.4, math.sin(min(near[1], near[2], s_eq) / Rn)) * span)
         return math.degrees(a), dz, s, min(near), near[1] + (near[2] - near[1]) * t, min(near[1:3]), slope
 
-    back = 118 if st.get('ears', True) is True else 100     # (hair over the ears hides the sides of the head too)
+    def back(a):                                            # (hair over an ear hides the side of the head too)
+        shown = st.get('ears', True)
+        return 118 if shown is True or shown == 'left' and a > 0 else 100
     bm = bmesh.new()
     bm.from_mesh(me)
     info = {f: [where(mw @ v.co) for v in f.verts] for f in bm.faces}
     kill = [f for f in bm.faces
-            if all(s < lo - 0.03 and (dz > 0.0 or (abs(surf.style_azimuth(a)) > back and dz > -0.07))
+            if all(s < lo - 0.03 and (dz > 0.0 or (abs(surf.style_azimuth(a)) > back(surf.style_azimuth(a)) and dz > -0.07))
                    for a, dz, s, lo, _, _, _ in info[f])]
     gone = set(kill)
     # Where the hem drops steeply between two columns (the temples of hair worn down), the line drawn between
@@ -4653,7 +4791,7 @@ def head_1997(pid, head, body, arm, spec):
     sunk = head_face(head, L, face, rig)
     head_chin(head, L, face, rig)
     head_nose(head, L, face, rig)
-    head_ears(head, rig)
+    head_ears(head, rig, spec.get('ear'))
     surf = HeadSurface(head, body, L)
     surf.bare = rig == 'umc'                                 # (the men's cuts all go round the ear: _ear)
     if spec.get('bridge'):
@@ -5446,6 +5584,7 @@ def finish_person(pid, arm, parts, s, rig, glasses, face):
     if cut is not None:
         neck_seam(mesh, arm, cut)
     underjaw(mesh, face, line, cut)
+    neck_side(mesh, arm, face.get('neck_side'))
     atlas_layer(mesh)
     for a in list(me.color_attributes):
         me.color_attributes.remove(a)
