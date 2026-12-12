@@ -170,7 +170,7 @@ memos.openFromUrl();          // (./?memos: the list at once; ./?memo=<id>: the 
 for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'], ['#game-url-pause', '#game-url-pause-text', '#game-copy-pause']]) {
   const sel = $(pick);
   for (const [k, name] of Object.entries(GAMES)) sel.appendChild(new Option(name, k));
-  sel.value = GAMES[GAME_PARAM] ? GAME_PARAM : 'shoot';
+  sel.value = GAMES[GAME_PARAM] ? GAME_PARAM : Object.keys(GAMES)[0];        // (목록의 첫 게임: src/games.js 순서)
   const show = () => { $(text).textContent = gameUrl(sel.value); };
   sel.addEventListener('change', show);
   show();
@@ -1819,7 +1819,7 @@ async function main() {
   }
   // (the title card's buttons too: the record in a line under the name, none while there is none)
   for (const [key] of GAME_LIST) {
-    const b = key !== 'shoot' && $(`#${key}-start`);
+    const b = $(`#${key}-start`);
     if (b) b.append(Object.assign(document.createElement('small'), { className: 'rec' }));
   }
   // the records in a line (src/myrecords.js: the course · timetable · song named where each has its own)

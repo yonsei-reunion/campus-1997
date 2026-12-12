@@ -372,9 +372,7 @@ body.birds #stamps { display: none; }
 .mg-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0 0; font-size: 13px; }
 .mg-head:has(#shoot-best:empty):has(#shoot-rank[hidden]) { display: none; }
 .mg-head .newsbtn { margin: 0; }
-#shoot-best { font-weight: 700; color: var(--mint-ink); }
-#shoot-start { display: block; width: 100%; border: 2px solid var(--ink); background: var(--yellow); color: var(--ink); border-radius: 10px; padding: 10px; font-size: 16px; font-family: var(--title); }
-#shoot-start:disabled { opacity: .45; cursor: progress; }
+#shoot-best { display: none; }        /* (1분 슛의 최고 기록: 출발 창의 버튼 안 줄(main.js menuGameRecords)이 이 글을 읽어 씀) */
 /* the other mini games, two to a row (each game's own css comes with it when it starts) */
 .mg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .mg-grid button { border: 2px solid var(--ink); color: var(--ink); border-radius: 10px; padding: 10px 6px; font-size: 15px; font-family: var(--title);
@@ -384,6 +382,8 @@ body.birds #stamps { display: none; }
 /* this browser's record under the name (main.js menuGameRecords), gone while there is none */
 .mg-grid button .rec { display: block; margin-top: 3px; font: 700 11px/1.3 var(--font); color: var(--mint-ink); }
 .mg-grid button .rec:empty { display: none; }
+#billiards-start { background: #9fd4ae; }
+#shoot-start { background: var(--yellow); }
 #run-start { background: var(--mint, #bfe8d9); }
 #photo-start { background: #ffe2a8; }
 #pager-start { background: #c9ecc0; }
@@ -411,7 +411,7 @@ body.birds #stamps { display: none; }
 #pause .go-row button b { font: 400 16px var(--title); }
 #pause .go-row button small { font: 500 12px/1.35 var(--font); color: #34404f; }
 #pause .go-row button .rec { font: 700 11.5px var(--font); font-style: normal; color: var(--mint-ink); }
-#shoot-go { background: var(--yellow); } #run-go { background: var(--mint); } #photo-go { background: #ffe2a8; } #pager-go { background: #c9ecc0; }
+#billiards-go { background: #9fd4ae; } #shoot-go { background: var(--yellow); } #run-go { background: var(--mint); } #photo-go { background: #ffe2a8; } #pager-go { background: #c9ecc0; }
 #cheer-go { background: #ffd0c8; } #class-go { background: #d6e6ff; } #bday-go { background: #f2d4f0; } #pickup-go { background: #ffe2b8; }
 @media (hover: hover) { #pause .go-row button:not(.quit):hover:not(:disabled) { background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)); } }
 /* the 캐릭터 tab: the picker in two rows of larger cards (the menu is wider than its share of the title card's row) */

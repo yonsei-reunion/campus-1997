@@ -91,17 +91,17 @@
         </div>
       </div>
       <div id="minigame" class="intro-panel" role="tabpanel" aria-labelledby="tab-games" hidden>
-        <button id="shoot-start" disabled title="대강당 앞 농구장에서 1분 동안 슛을 몇 개나 넣는지 겨뤄 봅니다 (주소: ?game=shoot)">농구 1분 슛 게임</button>
         <p class="mg-head"><span id="shoot-best"></span><a id="shoot-rank" class="newsbtn page" href="ranks.html" target="_blank" rel="noopener" title="미니 게임 일곱 가지의 전체 순위 (새 탭)">미니 게임 순위</a></p>
         <div class="mg-grid">
-          <button id="run-start" type="button" disabled title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
-          <button id="photo-start" type="button" disabled title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다 (주소: ?game=photo)">이곳은 어디?</button>
-          <button id="pager-start" type="button" disabled title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
-          <button id="cheer-start" type="button" disabled title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
-          <button id="class-start" type="button" disabled title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
-          <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
-          <button id="pickup-start" type="button" disabled title="대강당 앞 농구장에서 3 : 3 부터 6 : 6 까지, 하프코트나 풀코트로 농구 시합을 합니다 (주소: ?game=pickup)">농구 시합</button>
           <button id="billiards-start" type="button" disabled title="정문 밖 독수리당구장 2층에서 4구 · 3쿠션 · 포켓볼을 컴퓨터나 친구와 칩니다 (주소: ?game=billiards)">당구</button>
+          <button id="shoot-start" type="button" disabled title="대강당 앞 농구장에서 1분 동안 슛을 몇 개나 넣는지 겨뤄 봅니다 (주소: ?game=shoot)">농구 1분 슛 게임</button>
+          <button id="pickup-start" type="button" disabled title="대강당 앞 농구장에서 3 : 3 부터 6 : 6 까지, 하프코트나 풀코트로 농구 시합을 합니다 (주소: ?game=pickup)">농구 시합</button>
+          <button id="cheer-start" type="button" disabled title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
+          <button id="bday-start" type="button" disabled title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
+          <button id="pager-start" type="button" disabled title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
+          <button id="run-start" type="button" disabled title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
+          <button id="class-start" type="button" disabled title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
+          <button id="photo-start" type="button" disabled title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다 (주소: ?game=photo)">이곳은 어디?</button>
         </div>
         <p class="mg-url"><span>게임 주소</span> <select id="game-url-pick" aria-label="주소를 볼 미니 게임"></select> <code id="shoot-url"></code><button type="button" id="shoot-copy" class="newsbtn">주소 복사</button></p>
       </div>
@@ -277,23 +277,23 @@
       <div class="menu-body">
         <section id="mpanel-games" class="menu-panel" role="tabpanel" aria-labelledby="mtab-games">
           <div class="go-row">
+            <button id="billiards-go" type="button" title="정문 밖 독수리당구장 2층에서 4구 · 3쿠션 · 포켓볼을 컴퓨터나 친구와 칩니다">당구</button>
             <button id="shoot-go" type="button" title="대강당 앞 농구장에서 1분 동안 슛을 몇 개나 넣는지 겨뤄 봅니다">농구 1분 슛 게임</button>
             <button id="shoot-quit" type="button" class="quit" hidden>1분 슛 게임 그만하기</button>
-            <button id="run-go" type="button" title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
-            <button id="run-quit" type="button" class="quit" hidden>달리기 그만하기</button>
-            <button id="photo-go" type="button" title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다">이곳은 어디?</button>
-            <button id="photo-quit" type="button" class="quit" hidden>사진 찾기 그만하기</button>
-            <button id="pager-go" type="button" title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
-            <button id="pager-quit" type="button" class="quit" hidden>삐삐 호출 그만하기</button>
-            <button id="cheer-go" type="button" title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
-            <button id="cheer-quit" type="button" class="quit" hidden>응원 연습 그만하기</button>
-            <button id="class-go" type="button" title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
-            <button id="class-quit" type="button" class="quit" hidden>강의실 찾기 그만하기</button>
-            <button id="bday-go" type="button" title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
-            <button id="bday-quit" type="button" class="quit" hidden>생일 축하 그만하기</button>
             <button id="pickup-go" type="button" title="대강당 앞 농구장에서 3 : 3 부터 6 : 6 까지, 하프코트나 풀코트로 농구 시합을 합니다">농구 시합</button>
             <button id="pickup-quit" type="button" class="quit" hidden>농구 시합 그만하기</button>
-            <button id="billiards-go" type="button" title="정문 밖 독수리당구장 2층에서 4구 · 3쿠션 · 포켓볼을 컴퓨터나 친구와 칩니다">당구</button>
+            <button id="cheer-go" type="button" title="9월 대강당 앞마당에서 응원단장을 따라 박자에 맞춰 응원 동작을 합니다">연고전 응원 연습</button>
+            <button id="cheer-quit" type="button" class="quit" hidden>응원 연습 그만하기</button>
+            <button id="bday-go" type="button" title="5분 안에 캠퍼스의 친구 넷을 찾아 활천대로 데려와 생일인 친구를 분수에 빠뜨립니다">생일 축하</button>
+            <button id="bday-quit" type="button" class="quit" hidden>생일 축하 그만하기</button>
+            <button id="pager-go" type="button" title="삐삐가 울리면 공중전화까지 달려가 번호를 눌러요">삐삐 호출</button>
+            <button id="pager-quit" type="button" class="quit" hidden>삐삐 호출 그만하기</button>
+            <button id="run-go" type="button" title="코스를 골라 캠퍼스를 달리며 기록을 겨뤄 봅니다">캠퍼스 달리기</button>
+            <button id="run-quit" type="button" class="quit" hidden>달리기 그만하기</button>
+            <button id="class-go" type="button" title="시간표대로 쉬는 시간 안에 다음 수업 건물을 찾아갑니다">강의실 찾기</button>
+            <button id="class-quit" type="button" class="quit" hidden>강의실 찾기 그만하기</button>
+            <button id="photo-go" type="button" title="옛 사진을 찍은 자리를 찾아가 같은 쪽을 봅니다">이곳은 어디?</button>
+            <button id="photo-quit" type="button" class="quit" hidden>사진 찾기 그만하기</button>
           </div>
           <p class="mg-url">게임 주소 <select id="game-url-pause" aria-label="주소를 볼 미니 게임"></select> <code id="game-url-pause-text"></code><button type="button" id="game-copy-pause" class="newsbtn">주소 복사</button></p>
         </section>
