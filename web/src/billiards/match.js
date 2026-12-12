@@ -1,13 +1,14 @@
 // 당구 한 경기: casual-games 의 billiards/js/main.js 를 옮긴 것. 규칙(game.js) · 물리(physics.js) · 컴퓨터(ai.js)와 당구대
 // 그림(view.js)을 잇고, HUD(점수판 · 세기 막대 · 회전 · 메뉴 카드)와 조준 입력을 맡는다. 독수리당구장(src/poolhall.js)에서
 // 대 앞에서 「당구 치기」를 누르면 그 대 하나로 시작한다. 종목은 대가 정한다(중대 4구 · 대대 3쿠션 · 포켓볼).
+// 미니 게임 목록의 「당구」로 왔을 때만 메뉴 카드에 「종목」 줄이 있고, 고르면 poolhall.js 가 그 종목의 빈 대로 옮긴다(kinds · onKind).
 //
 // 조준: 당구대를 누르면 그곳을 겨누고, 끌면 수구를 중심으로 천천히 돈다(큐 시점에서는 좌우로 끈다).
 // 세기: 오른쪽 막대를 아래로 당긴 만큼 세지고, 놓으면 친다. 회전: 왼쪽 아래 공에서 큐 끝이 닿을 자리를 고른다.
 // 카메라 · 키: poolhall.js 가 매 프레임 placeCamera, 키는 main.js 가 key(e) 에 먼저 넘긴다.
 import * as THREE from 'three';
 import { BilliardsGame } from './game.js';
-import { VARIANTS, LEVEL_IDS } from './variants.js';
+import { VARIANTS, VARIANT_IDS, LEVEL_IDS } from './variants.js';
 import { Simulation } from './physics.js';
 import { think, perturb, LEVELS } from './ai.js';
 import { shortGuide, longGuide } from './guide.js';
@@ -57,8 +58,10 @@ function loadSettings() {
   return {
     opponent: pick(d.opponent, ['cpu', 'friend'], 'cpu'), level: pick(d.level, LEVEL_IDS, 'normal'), targets,
     guide: pick(d.guide, ['long', 'short'], 'long'), camera: pick(d.camera, ['top', 'cue'], 'top'),
+    variant: pick(d.variant, VARIANT_IDS, 'fourball'),      // (마지막에 친 종목: 미니 게임 목록의 「당구」가 이 종목의 대에서 연다)
   };
 }
+export const lastVariant = () => loadSettings().variant;
 // 컴퓨터와 둔 전적: 종목 · 실력마다 { wins, losses, bestRun }
 export function loadRecords() {
   const d = read(RECORD_KEY), out = {};
@@ -145,6 +148,7 @@ const HTML = `<div class="top"><button type="button" class="quit">그만 치기<
   <div class="toast"></div>
   <div class="card-wrap menu-card" hidden><div class="card" role="dialog" aria-label="당구">
     <h2></h2><p class="lead"></p>
+    <div class="row kd" hidden><span>종목</span><div class="seg kind"></div></div>
     <div class="row"><span>상대</span><div class="seg opp"></div></div>
     <div class="row lv"><span>컴퓨터 실력</span><div class="seg level"></div></div>
     <div class="row"><span class="tl">목표 점수</span><div class="seg target"></div></div>
@@ -164,8 +168,9 @@ const HTML = `<div class="top"><button type="button" class="quit">그만 치기<
 export class Match {
   // view: view.js BilliardTable (이 경기의 대), camera · dom: 게임의 카메라와 캔버스, sound: src/audio.js Sound, hush: 실내의
   // 바깥 소리 줄임(poolhall.js), say: 알림(main.js ui.toast), onQuit: 그만 치기
-  constructor({ view, camera, dom, sound, hush = 1, mobile = false, onQuit, maxH = 1.6, label = '' }) {
-    Object.assign(this, { view, camera, dom, mobile, onQuit, maxH, label });
+  // kinds: 메뉴에서 고를 수 있는 종목 [[id, 대 이름], …] (없으면 「종목」 줄이 없다), onKind(id): 다른 종목을 골랐을 때
+  constructor({ view, camera, dom, sound, hush = 1, mobile = false, onQuit, maxH = 1.6, label = '', kinds = null, onKind = null }) {
+    Object.assign(this, { view, camera, dom, mobile, onQuit, maxH, label, kinds, onKind });
     this.variant = view.variant;
     this.sfx = new Sfx(sound, hush);
     this.settings = loadSettings();
@@ -306,6 +311,14 @@ export class Match {
     this.q('.menu-card .lead').textContent = LEADS[id];
     this.q('.menu-card .rules').textContent = RULES[id];
     const save = () => { write(SETTINGS_KEY, this.settings); this.renderMenu(); };
+    const kinds = this.onKind && this.kinds?.length > 1 ? this.kinds : null;
+    this.q('.menu-card .kd').hidden = !kinds;
+    if (kinds) this.seg('.seg.kind', kinds.map(([k, table]) => [k, NAMES[k], table]), id, (k) => {
+      if (k === id) return;
+      S.variant = k;
+      write(SETTINGS_KEY, S);
+      this.onKind(k);
+    });
     this.seg('.seg.opp', [['cpu', '컴퓨터', '혼자서 1:1'], ['friend', '2인 대전', '한 기기로 번갈아']], S.opponent, (o) => { S.opponent = o; save(); });
     this.q('.menu-card .lv').hidden = S.opponent !== 'cpu';
     this.seg('.seg.level', LEVEL_IDS.map((l) => [l, LEVEL_NAMES[l]]), S.level, (l) => { S.level = l; save(); });
@@ -355,6 +368,7 @@ export class Match {
     }
   }
   start() {
+    this.settings.variant = this.v.id;
     write(SETTINGS_KEY, this.settings);
     this.starter = 0;
     this.newGame();

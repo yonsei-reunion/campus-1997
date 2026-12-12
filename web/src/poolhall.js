@@ -2,6 +2,7 @@
 // 2층 판 「독수리당구장」)의 2층. 연세로 쪽 앞면 남쪽 끝의 문으로 들어가 좁은 일자 계단을 올라 홀로 간다. 다른 실내처럼
 // main.js enterIndoor 가 「독수리당구장 안으로 들어가시겠습니까?」 뒤에 불러오고(동적 import), 모든 면을 여기서 그린다.
 // 대 앞에 서서 「당구 치기」를 누르면 그 대에서 당구 한 경기(src/billiards/match.js: casual-games 의 당구를 옮긴 것)를 친다.
+// 미니 게임 목록의 「당구」로 오면 경기 메뉴에서 종목(3쿠션 · 4구 · 포켓볼)을 고르고, 고른 종목의 빈 대로 옮겨 간다(playKind).
 //
 // 근거와 짐작 (고증 4.10.10.1):
 // - 자리 · 이름: 문집 그림 지도(1990 · 1993 · 2019 · 2022)의 「독수리당구장」(연세로11길 모퉁이 집 2층). 집의 크기 · 층 높이
@@ -18,7 +19,7 @@ import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, board, canvas, rnd, tex, tiles } from './indoorkit.js';
 import { VARIANTS } from './billiards/variants.js';
 import { BilliardTable, TableKit, TABLE_HEIGHT } from './billiards/view.js';
-import { Match, Sfx, VARIANT_NAMES } from './billiards/match.js';
+import { Match, Sfx, VARIANT_NAMES, lastVariant } from './billiards/match.js';
 import { createRng } from './billiards/util.js';
 
 const FW = 0.25;                     // 앞벽 안쪽 면
@@ -42,6 +43,7 @@ const TABLES = [
   { k: 'fourball', u: 2.9, v: 7.3, busy: true, name: '중대' },
   { k: 'eightball', u: 12.0, v: 7.3, name: '포켓' },
 ];
+const KIND_ORDER = ['threecushion', 'fourball', 'eightball'];      // 메뉴 카드의 「종목」에 늘어서는 순서
 
 export class Poolhall {
   // door: main.js POOL_DOOR ({ frame: { x, y, c, s }, L, W, mx, my, front: { t, n }, z }); opts: { renderer, camera, player, mobile, cast, audio }
@@ -656,7 +658,8 @@ export class Poolhall {
   keys(e) { return !!this.playing && this.playing.match.key(e); }
 
   // ---------------------------------------------------------------- a game at a table
-  play(t) {
+  // pick: 메뉴 카드에서 종목을 고를 수 있다(미니 게임 목록에서 왔을 때: 종목마다 빈 대 하나)
+  play(t, pick = false) {
     const { player: p, camera, renderer, audio, mobile } = this.o;
     if (this.playing || !p || !camera) return;
     p.goal = null;
@@ -668,10 +671,28 @@ export class Poolhall {
     // (the walker set at the table's near side: where it stands again after)
     const [u, v] = this.uv(p.pos.x, -p.pos.z);
     this.playing = { t, back: { u, v, yaw: p.heading }, snap: true };
+    const kinds = pick ? KIND_ORDER.map((k) => this.freeTable(k)).filter(Boolean).map((q) => [q.k, q.name]) : null;
     this.playing.match = new Match({
       view: t.view, camera, dom: renderer.domElement, sound: audio, hush: this.hush, mobile, label: `${t.name} · `,
-      maxH: CEIL - H2 - TABLE_HEIGHT - 0.12, onQuit: () => this.stopPlay(),
+      maxH: CEIL - H2 - TABLE_HEIGHT - 0.12, onQuit: () => this.stopPlay(), kinds, onKind: (k) => this.playKind(k),
     });
+  }
+  freeTable(k) { return this.tables.find((q) => !q.busy && q.k === k) ?? null; }
+  // the walker set at a table's street-side end, facing along it (where it stands again after the game)
+  standAt(t) {
+    const p = this.o.player, [x, y] = this.cxy(t.u - t.ex.x - 0.5, t.v);
+    p.teleport(x, y, this.yawFor(1, 0));
+    p.pos.y = this.f.z + H2;
+  }
+  // 메뉴 카드의 「종목」에서 다른 종목을 골랐을 때: 지금 대의 경기를 접고 그 종목의 빈 대에서 메뉴를 다시 연다
+  playKind(k) {
+    const P = this.playing, t = this.freeTable(k);
+    if (!P || !t || t === P.t) return;
+    this.playing = null;
+    P.match.close();
+    P.t.hood.visible = P.t.beads.visible = true;
+    this.standAt(t);
+    this.play(t, true);
   }
   stopPlay() {
     const P = this.playing, p = this.o.player;
@@ -692,15 +713,13 @@ export class Poolhall {
       p.enabled = true;
     }
   }
-  // main.js 의 미니 게임 목록(?game=billiards)에서: 빈 대 하나 앞에 서서 바로 경기 메뉴를 연다
+  // main.js 의 미니 게임 목록(?game=billiards)에서: 마지막에 친 종목(처음은 4구)의 빈 대 앞에 서서 바로 경기 메뉴를 열고,
+  // 그 메뉴에서 종목을 고른다
   playFirstFree() {
-    const t = this.tables.find((q) => !q.busy && q.k === 'fourball') ?? this.tables.find((q) => !q.busy);
-    const p = this.o.player;
-    if (!t || !p) return;
-    const [x, y] = this.cxy(t.u - t.ex.x - 0.5, t.v);
-    p.teleport(x, y, this.yawFor(1, 0));
-    p.pos.y = this.f.z + H2;
-    this.play(t);
+    const t = this.freeTable(lastVariant()) ?? this.freeTable('fourball') ?? this.tables.find((q) => !q.busy);
+    if (!t || !this.o.player) return;
+    this.standAt(t);
+    this.play(t, true);
   }
 
   camClip(head, cam) {

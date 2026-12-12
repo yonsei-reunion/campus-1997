@@ -2268,11 +2268,17 @@ async function main() {
     return Math.abs(s) < len / 2 - 0.35 && d > 0.35 && d < AUD_DOOR.depth - 0.35;
   };
   // a note inside 독수리당구장 (zone 6): within the house's walls (its stair hall and the hall over the arcade: the
-  // walker outside cannot come there; 0.6 m in from the front, a note stuck onto it from 연세로 is the street's)
-  const poolInside = (x, y, z) => {
+  // walker outside cannot come there). Upstairs (a note's top over 3.5 m: the hall's floor is at 3.15 m, a note from
+  // the street stays under 2 m) the whole house: the hall's walls and window glass are 0.08 - 0.25 m in from its
+  // outline (poolhall.js FW · NW · BW · SW), and a note on them 12 mm before that. Below, the stair hall along the
+  // south wall, to the party wall: a note on a wall from the front wall's inner face (0.25 m in: one on the street
+  // door's inside is 0.29 m in), a stake from 1 m in (one set from 연세로 before the door comes 0.2 - 0.9 m in: the
+  // street's; inside, the walker facing the door reaches it and sticks the note on it)
+  const poolInside = (x, y, z, kind) => {
     if (!POOL_DOOR || z < POOL_DOOR.z - 0.5 || z > POOL_DOOR.z + 6.0) return false;
     const { frame: f, L, W } = POOL_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
-    return u > 0.6 && u < L - 0.4 && v > 0.4 && v < W - 0.35;
+    if (z > POOL_DOOR.z + 3.5) return u > 0 && u < L && v > 0 && v < W;
+    return u > (kind === 'wall' ? 0.25 : 1.0) && u < L - 0.4 && v > W - 1.6 && v < W - 0.1;
   };
   // a note inside 오늘의 책 (zone 5): over its floor and within its walls (bookshop.js: the bay 3.45 - 8.08 m along the
   // front from 0.08 m in, the back room behind the stair hall from 4.05 m in, 6.45 m deep), 0.3 m in from them; but
@@ -2295,7 +2301,7 @@ async function main() {
     if (libInside(n.x, n.y, n.z)) return 3;
     if (audInside(n.x, n.y, n.z)) return 4;
     if (onulInside(n.x, n.y, n.z)) return 5;
-    if (poolInside(n.x, n.y, n.z)) return 6;
+    if (poolInside(n.x, n.y, n.z, n.kind)) return 6;
     if (recInside(n.x, n.y, n.z)) return 7;
     if (n.x < ST_BOX[0] || n.x > ST_BOX[1] || n.y < ST_BOX[2] || n.y > ST_BOX[3]) return 0;
     const g = hfNear.height(n.x, n.y);

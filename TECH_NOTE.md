@@ -924,13 +924,18 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - `match.js`: 원래 `main.js` 의 진행 · 입력 · HUD 를 클래스 하나로. 문구는 한국어만, 설정 · 전적은 `localStorage` 의 `y97-billiards` · `y97-billiards-records`. 소리는 `audio.js` 의 합성(`_tone` · `_burst`)으로, 실내의 바깥 소리 줄임(`hush`)만큼 키워 `master` 에 냄
   - 카메라: `poolhall.update` 가 `player.update` 뒤에 `match.placeCamera` 로 게임 카메라의 자리 · `up` · `fov` 를 바꾸고, 끝나면 되돌림. 천장이 낮아 위에서 보는 높이가 모자라면 화각을 넓히고, HUD 가 가린 만큼은 카메라를 옆으로 밀어 맞춤(`setViewOffset` 은 TAA 떨림과 겹쳐 쓰지 않음). 위에서 볼 때 그 대의 등갓 · 점수 주판을 감춤
   - 키: `main.js` 의 keydown 이 `indoor.keys(e)` 를 먼저 묻고, 치는 중이면 그 키를 더 보지 않음(<kbd>Esc</kbd> 는 경기 메뉴, <kbd>C</kbd> 는 시점). 치는 동안 `player.scripted` · `hideBody`, `player.enabled = false`
-  - 미니 게임 목록의 「당구」(`?game=billiards`, `games.js` `NO_RANK`): 당구장에 들어가 빈 중대 앞에서 경기 메뉴를 엶(`playFirstFree`)
+  - 미니 게임 목록의 「당구」(`?game=billiards`, `games.js` `NO_RANK`): 당구장에 들어가 마지막에 친 종목(처음은 4구)의 빈 대 앞에서 경기 메뉴를 엶(`playFirstFree`)
+    - 이때만 메뉴 카드에 「종목」 줄(3쿠션 · 4구 · 포켓볼)이 있음(`Match` 의 `kinds` · `onKind`). 다른 종목을 고르면 `poolhall.playKind` 가 지금 대의 `Match` 를 닫고 그 종목의 빈 대 앞에 세운 뒤 새 `Match` 를 엶. 걸어가서 대 앞에서 시작하면 종목은 그 대의 것
+    - 마지막에 친 종목은 `y97-billiards` 의 `variant` 에 남김
 - 문(`main.js` `POOL_DOOR`): 집 상자(`campus.json` `town.blocks`)에서 앞면(u = −L/2 쪽)의 북쪽 모서리와 방향을 읽음. 문은 남쪽 끝에서 0.8 m, 높이는 문 앞 0.5 m 의 땅. 앞면 그림(`yrofront.py`)의 1층 남쪽 끝에 이미 좁은 어두운 문이 있어 그 자리에 맞춤
 - 틀: u 는 앞면 바깥에서 안쪽(서), v 는 북쪽 바깥면에서 남쪽. 2층 바닥은 보도 위 3.15 m(`yro97.front_levels`), 천장은 그 위 2.5 m
 - 걷는 이의 벽: 한 벌. 계단실이 홀과 겹치지 않는 남쪽 띠라 높이로 나눌 것이 없음. 계단은 디딤판 가운데를 지나는 경사면 하나(오르는 쪽을 보게 감음: 처음에 아래를 보게 감아 첫 단에서 멈췄음)
 - 유리: 앞벽 · 북벽의 띠창 모두 연세로 위 2층 눈높이의 큐브 하나를 시선으로 읽음(`backdrop`)
 - 조명: 반구광과 대마다 등갓 밑 스폿(넓은 각, 감쇠 1: 천이 고르게 밝음). 공 · 레일만 `RoomEnvironment` 의 PMREM 을 비침으로 씀. 폰은 치는 중인 대의 스폿을 뺌
-- 쪽지: 구역 6(`main.js` `poolInside`). 집 상자 안, 앞면에서 0.6 m 안쪽부터
+- 쪽지: 구역 6(`main.js` `poolInside`)
+  - 2층(쪽지 윗변이 문 앞 보도 위 3.5 m 넘음): 집 상자 전체. 홀의 벽 · 띠창 유리는 상자의 변에서 0.08 ~ 0.25 m 안쪽이라, 여백을 두면 벽에 붙인 쪽지가 「바깥」이 되어 안에서 보이지 않음(2026-12-13 고침)
+  - 그 아래(계단실): 남쪽 띠만. 벽에 붙인 쪽지는 앞벽 안쪽 면(0.25 m)부터, 말뚝은 1 m 안쪽부터(거리에서 문 앞에 꽂은 말뚝은 0.2 ~ 0.9 m 안쪽에 옴)
+  - 점검(헤드리스): 걸을 수 있는 자리 631곳 × 여덟 방향의 `memos.spot()` 이 모두 구역 6, 거리의 문 앞 48가지는 모두 구역 0
 - 걷기 시험(헤드리스): 문 안 → 계단 → 2층 참 → 홀 문 → 홀 가운데 → 빈 대 앞에서 E → 메뉴 → 시작 → 한 번 치기 → 컴퓨터 차례 → 큐 시점 → 그만 치기 → 계단으로 내려와 문으로 나감. `?game=billiards` 로 바로 시작(데스크톱 · 폰 세로 `?touch`). 콘솔 오류 없음
 
 ### 3D 엔진 검토 이력
