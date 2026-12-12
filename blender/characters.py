@@ -50,7 +50,11 @@ WOMEN = os.path.join(ROOT, 'assets_src', 'quaternius', 'ultimate-modular-women')
 OUT = os.path.join(ROOT, 'web', 'public', 'assets', 'models', 'people')
 
 SRC = {'umc': (UMC, '.gltf'), 'women': (WOMEN, '.glb')}     # rig -> source folder and file type
-HEIGHT = {'umc': 1.73, 'women': 1.61}      # metres: 1997 Korean students (top of the hair)
+# The size of a rig: HEIGHT / TOP is the scale from the source to the game's metres.  Set by the eyes' height, the
+# one landmark of the head that neither hair nor shoes hide (고증 4.13.7): the 1997 survey's men of 20 - 24 stand
+# 171.3 cm barefoot and the women 160.2, their eyes 0.929 and 0.926 of that up.  At 1.73 the men's eyes were 156.0 cm
+# over the soles of their feet (a man of 167.9 cm), at 1.61 the women's 149.5 (161.3 cm).
+HEIGHT = {'umc': 1.765, 'women': 1.60}     # metres (the source's TOP in the game: about the top of the hair, in shoes)
 TOP = {'umc': 1.856, 'women': 1.797}       # top of the hair in the source (Suit / Casual head, Blender units); the
 #                                            hair grown here ends within 1.5 cm of it (shorter cuts lower)
 FBX_FPS = 24 / 30                          # women: the FBX2glTF keys' time scale (see normalize_fbx)
@@ -266,6 +270,7 @@ PEOPLE = {
                          'red knit with a cream band across the chest and the sleeves over a white tee, denim skirt to above '
                          'the knee, black shoes; long straight dark brown hair, a side-swept fringe tucked behind the left ear, '
                          'a yellow hairband',
+                         fit='knit',
                          paint={'body': [dict(of=('Skin',), to='LimeGreen', x=(0, .585)),       # (the sleeves, and a round neck)
                                          # the tee's collar in it: behind the neck a band, in front a round neck
                                          # under the knit's, and skin in that.  Behind the neck and at its sides the
@@ -584,12 +589,31 @@ FINGER_MORE = {'Index': .8, 'Middle': 1.0, 'Ring': 1.12, 'Pinky': 1.25, 'Thumb':
 # at the hips' height.  By place, as the rest: a tee's hem, the waistband under it and the thighs' tops move as one,
 # and the trousers are cut on what comes of it (cut_trousers).  The women: wider hips and more of a seat under a
 # waist left narrow (`waist` less than it was).
-BUILD = {'umc': dict(shoulder=.020, up=.020, hip=-.022, arm=(1.38, 1.15), hand=.80, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
+# By the surveys' people (고증 4.13.7), not the packs' long-legged dolls nor the Western ratios used before:
+# - legs: the crotch 0.456 (men) and 0.452 (women) of the height up, the knees 0.267 and 0.263: the men's knees and
+#   hip joints lower too now, the women's further (the trousers' crotch stood 4 cm higher than a person's).
+# - arm: the forearm was 1.5 cm longer than a person's (24.2 and 22.7 cm, elbow to wrist) over a short upper arm:
+#   the elbow lower by as much, the wrist where it was.
+# - thick: the arms thicker about their own line (thicken_arms).  A woman's forearm was 16.6 - 19.3 cm round (22.9)
+#   and her wrist 11.8 - 12.8 (14.7); a man's bare forearm 24.8 (26.5).  Lengthened as they were, thin arms read as
+#   long ones.  The men's sleeves are wide enough: bare skin alone (`cloth` 0).
+# - the women's trunk: 72 - 74 cm round the bust (81.4): `chest` wider and deeper.  The waist and the hips are the
+#   packs' as they were before (0.60 - 0.63 of the hips round the waist, the surveys' mean 0.73: the maker, 2026-12-13,
+#   after a day at 0.69: 「허리, 엉덩이 비는 이전으로」).  `waist` is less than its old 0.08 and thinner from front to
+#   back, for the wider chest reaches down to it: so the waist measures what it did.
+BUILD = {'umc': dict(shoulder=.020, up=.020, hip=-.022, arm=(1.468, 1.081), hand=.80, finger=.88, neck=.25, waist=0.0, trap=(.030, .056, .140),
                      girth=[(-.24, 0), (-.16, .06), (-.08, .16), (-.02, .26), (.03, .26), (.08, .20), (.16, .15), (.26, .13),
-                            (.34, .06), (.42, 0)], deep=.35, seat=.06),
-         'women': dict(shoulder=.030, hip=0.0, arm=(1.20, 1.15), hand=.80, finger=.88, neck=.22, waist=.08, trap=(.024, .044, .125, 1.8),
+                            (.34, .06), (.42, 0)], deep=.35, seat=.06, legs=(.020, .034),
+                     thick=dict(by=(1.0, 1.0, 1.07, 1.06, 1.04), cloth=0.0)),
+         'women': dict(shoulder=.030, hip=0.0, arm=(1.277, 1.081), hand=.80, finger=.88, neck=.22, waist=(.038, -.035), trap=(.024, .044, .125, 1.8),
                        girth=[(-.26, 0), (-.16, .06), (-.08, .11), (.0, .11), (.07, .05), (.13, 0)], deep=.2, seat=.20,
-                       chest=(.15, .12, .09), collar=(.075, .01, .12), legs=(.026, .050))}
+                       chest=(.29, .12, .09, .92), collar=(.075, .01, .12), legs=(.049, .080),
+                       thick=dict(by=(1.0, 1.14, 1.14, 1.21, 1.15)))}
+# The outfits' arms are not of one thickness: a body's own `thick` in place of the rig's (the women's sleeveless
+# `Formal` top has the thinnest arms of the pack, 20.9 cm round the upper arm and 16.6 round the forearm; the men's
+# `Adventurer` shirt has bare forearms of 22.8 cm where the polo shirts' are 24.8)
+ARM_THICK = {('women', 'Formal'): dict(by=(1.0, 1.23, 1.26, 1.33, 1.25)),
+             ('umc', 'Adventurer'): dict(by=(1.0, 1.0, 1.14, 1.15, 1.11), cloth=0.0)}
 # The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
 # blender/mocap.py; the pack's wave and reach are kept).  The arm that is not gesturing in toward the body, as the
 # standing clips hold it: clip -> the side, degrees in, degrees the forearm is turned about its length
@@ -606,7 +630,7 @@ def _shift(pb, v):
     bpy.context.view_layer.update()
 
 
-def relax_fingers(arm, meshes, rig, s):
+def relax_fingers(arm, meshes, rig, s, thick=None):
     """Make the fingers' pose in the first idle frame (a relaxed hand), bent further (FINGER_CURL), their rest pose, and
     the build of BUILD the rest of the shoulders, arms, hips and feet: in the meshes and the bones.  The clips need no
     finger channels (the rig drops them), and the rig and every person of it do the same, so they match.
@@ -674,6 +698,7 @@ def relax_fingers(arm, meshes, rig, s):
         pb.matrix_basis = Matrix.Identity(4)
     shorten_legs(arm, meshes, b.get('legs'), s)
     stretch_arms(arm, meshes, b['arm'])
+    thicken_arms(arm, meshes, thick or b.get('thick'))
     raise_joints(arm, meshes, rig, s)
 
 
@@ -863,6 +888,49 @@ def stretch_arms(arm, meshes, k):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def thicken_arms(arm, meshes, thick):
+    """The arms thicker about their own line by thick = `by` (at the shoulder joint, half way down the upper arm, at the
+    elbow, a third down the forearm, at the wrist; times what they are): in the rest pose every point of an arm goes out from the line shoulder joint - elbow - wrist by the gain
+    where it lies along it, times its weight on the arm's bones (so nothing at the shoulder, where the trunk's weight
+    takes over; the hand, beyond the wrist, by the wrist's).  `bare`, `cloth`: how much of the gain bare skin and
+    cloth take (a man's sleeve is wide enough as it is)."""
+    if not thick:
+        return
+    aw = arm.matrix_world.copy()
+    B = arm.data.bones
+    k0, k1, k2, k3, k4 = thick['by']
+    bare, cloth = thick.get('bare', 1.0), thick.get('cloth', 1.0)
+    for ob in meshes:
+        mw = ob.matrix_world.copy()
+        mi = mw.inverted()
+        skin = _skin_verts(ob.data)
+        for side in 'LR':
+            S, E, W = (aw @ B[n + side].head_local for n in ('UpperArm.', 'LowerArm.', 'Wrist.'))
+            held = {g.index for g in ob.vertex_groups if g.name in ('UpperArm.' + side, 'LowerArm.' + side)}
+            hand = {g.index for g in ob.vertex_groups if g.name == 'Wrist.' + side or (is_umc_finger(g.name) and g.name.endswith(side))}
+            for v in ob.data.vertices:
+                w = sum(g.weight for g in v.groups if g.group in held)
+                wh = sum(g.weight for g in v.groups if g.group in hand)
+                if w + wh <= 0:
+                    continue
+                c = mw @ v.co
+                t1 = (c - S).dot(E - S) / (E - S).length_squared
+                t2 = (c - E).dot(W - E) / (W - E).length_squared
+                if t2 <= 0:
+                    t = max(0.0, min(1.0, t1))
+                    q = S.lerp(E, t)
+                    k = k0 + (k1 - k0) * _smooth(0.0, 0.5, t) if t < 0.5 else k1 + (k2 - k1) * _smooth(0.5, 1.0, t)
+                else:
+                    t = min(1.0, t2)
+                    q = E.lerp(W, t)
+                    k = k2 + (k3 - k2) * _smooth(0.0, 0.33, t) if t < 0.33 else k3 + (k4 - k3) * _smooth(0.33, 1.0, t)
+                    if t2 > 1:                 # (the hand: the wrist's gain where it leaves the wrist, none past it)
+                        k = 1 + (k4 - 1) * (1 - _smooth(1.0, 1.0 + 0.03 / (W - E).length, t2))
+                gain = (k - 1) * (bare if v.index in skin else cloth) * min(1.0, w + wh)
+                v.co = mi @ (q + (c - q) * (1 + gain))
+        ob.data.update()
+
+
 def hold_chest(ob, arm, C):
     """The women's pack hangs the upper chest on the collar bones (at the armpits' height 0.8 of a vertex is theirs,
     the men's far less): with the arms let down the collar bones tip down and draw the chest in (25.6 cm in the T pose,
@@ -1000,7 +1068,7 @@ def round_bust(ob, arm, size=1.0):
     me.update()
 
 
-def shape_body(ob, arm, rig, neck=1.0):
+def shape_body(ob, arm, rig, neck=1.0, trunk=1.0):
     """The neck, the trapezius, the waist and the trunk's girth of BUILD on one part of a person, in the source's T
     pose: the bones stay where they are.  Both by place alone (the height, and for the neck how far from its axis), so that the head's neck, the neck's
     foot on the body, the collar round it and the hair on it move as one: by the bones' weights the neck stood out
@@ -1016,24 +1084,29 @@ def shape_body(ob, arm, rig, neck=1.0):
     arms = {g.index for g in ob.vertex_groups if g.name.startswith(('UpperArm.', 'LowerArm.', 'Wrist.'))}
     girth, zj = b.get('girth'), head('UpperLeg.L').z
     chest, js = b.get('chest'), head('UpperArm.L')
+    waist = b['waist'] if isinstance(b['waist'], tuple) else (b['waist'], .3 * b['waist'])      # (wider, deeper)
+    if trunk != 1.0:               # (a person's own: so much of the rig's widening of the chest and the waist)
+        chest = chest and (chest[0] * trunk,) + tuple(chest[1:])
+        waist = (waist[0] * trunk, waist[1] * trunk)
     hold_chest(ob, arm, b.get('collar'))
     for v in me.vertices:
         c = mw @ v.co
         if chest and abs(c.x) < .3:
-            # the rib cage wider about the bust's height (not the arms: nothing past the shoulder joints)
+            # the rib cage wider about the bust's height (not the arms: nothing past the shoulder joints), and deeper
+            # by chest[3] of that
             f = chest[0] * math.exp(-((c.z - (js.z - chest[1])) / chest[2]) ** 2) * (1 - _smooth(abs(js.x), abs(js.x) + .05, abs(c.x)))
             c.x *= 1 + f
-            c.y = cn.y + (c.y - cn.y) * (1 + .25 * f)
+            c.y = cn.y + (c.y - cn.y) * (1 + (chest[3] if len(chest) > 3 else .25) * f)
         if girth and abs(c.x) < .3 and girth[0][0] < c.z - zj < girth[-1][0]:
             f = _cos_interp(girth, c.z - zj)
             c.x *= 1 + f
             c.y = cn.y + (c.y - cn.y) * (1 + b['deep'] * f)
             if c.y > cn.y:                          # (the buttocks: behind the middle, about the hip joints' height)
                 c.y = cn.y + (c.y - cn.y) * (1 + b['seat'] * _smooth(-.20, -.06, c.z - zj) * (1 - _smooth(.02, .14, c.z - zj)))
-        if b['waist'] and abs(c.x) < .3:
-            f = b['waist'] * math.exp(-((c.z - zw) / sw) ** 2)
-            c.x *= 1 + f
-            c.y = cn.y + (c.y - cn.y) * (1 + .3 * f)
+        if waist[0] and abs(c.x) < .3:
+            f = math.exp(-((c.z - zw) / sw) ** 2)
+            c.x *= 1 + waist[0] * f
+            c.y = cn.y + (c.y - cn.y) * (1 + waist[1] * f)
         if b['neck'] and zn - .05 < c.z < zh + .02:
             # all of it from the collarbone up, less under the jaw (the head keeps its size), nothing a hand's width out
             up = _smooth(zn - .05, zn - .015, c.z) * (1 - .7 * _smooth((zn + zh) / 2, zh, c.z)) * (1 - _smooth(zh, zh + .02, c.z))
@@ -1430,6 +1503,9 @@ FIT = {
     'hood': dict(hang=.6, ease=(.0, .004), side=.5, hem=None, start=.07, turn=.020, sleeve=None, cap=False),
     'jacket': dict(hang=.8, ease=(.004, .016), side=.5, hem=-.050, start=.09, turn=.020, sleeve=(.002, .008)),
     'vest': dict(hang=.8, ease=(.004, .012), side=.5, hem=-.010, start=.07, turn=.020, sleeve=(.004, .016)),
+    # a woman's knit (서연: the maker, 2026-12-13, 「니트임을 감안해서 덜 달라붙는 느낌으로」): it does not cling to the
+    # waist under the bust but hangs some of the way across the hollow to the hips, its hem where it was
+    'knit': dict(hang=.42, ease=(.0, .006), side=.5, hem=None, start=.07, turn=.020, sleeve=None),
 }
 # The men's tops only.  The women's were hung the same way for a day (2026-11-26: tees, knits, a sweatshirt and
 # cardigans, the values in reference/고증 4.11) and taken back at the maker's word (「여자 캐릭터들은 이전 핏이 나은 것
@@ -1438,6 +1514,53 @@ FITS = {('umc', 'Casual_2'): 'tee', ('umc', 'Adventurer'): 'shirt', ('umc', 'Cas
         ('umc', 'Worker'): 'vest'}
 HANG_RAYS = 96                # directions round the trunk
 HANG_ARM = (0.3, 0.7)         # what the arms hold so much of is a sleeve: none of it moves with the trunk
+
+
+def lap_hem(body, legs, arm, lap):
+    """A top whose hem ends at the trousers' top without lying over it (the women's `Suit` jacket over the `Casual`
+    trousers: the pack's own trousers come higher): the trousers' top is drawn up inside the hem until the hem laps
+    it by `lap` all round, and in from the top's cloth there.  Nothing lies under such a hem, and the longer trunk of
+    BUILD's `legs` drew the two apart: the ground showed between them.  (Letting the hem down over the trousers
+    instead left the waistband cutting through the top's wide faces, more as the legs moved.)  In the T pose, the
+    source's units.  Returns how far the top of the trousers went up (0: the hem lapped it already)."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    js = arm.matrix_world @ arm.data.bones['UpperArm.L'].head_local
+    mw, lw = body.matrix_world.copy(), legs.matrix_world.copy()
+    skin = _skin_verts(body.data)
+    co = [mw @ v.co for v in body.data.vertices]
+    cloth = [i for i in range(len(co)) if i not in skin and abs(co[i].x) < abs(js.x) + .03 and co[i].z < js.z]
+    top = [lw @ v.co for v in legs.data.vertices]
+    if not cloth or not top:
+        return 0.0
+    # the hem: the cloth's lowest points, as high as they come round the trunk; the trousers' top likewise (the dip
+    # of the fly, 3 cm down, is not of it)
+    low = min(co[i].z for i in cloth)
+    hem = max(co[i].z for i in cloth if co[i].z < low + .015)
+    zt = max(c.z for c in top)
+    ring = [i for i, c in enumerate(top) if c.z > zt - .012]
+    need = hem + lap - min(top[i].z for i in ring)
+    if need <= 0:
+        return 0.0
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.transform(mw)
+    tree = BVHTree.FromBMesh(bm)
+    cy = sum(top[i].y for i in ring) / len(ring)
+    inv = lw.inverted()
+    for i in ring:
+        c = Vector((top[i].x, top[i].y, top[i].z + need))
+        axis = Vector((0, cy, c.z))
+        out = c - axis
+        r = out.length
+        out /= r
+        hit = tree.ray_cast(axis, out, 1.0)[0]             # (the top's cloth from inside)
+        if hit is not None:
+            r = min(r, (hit - axis).length - .018)
+        legs.data.vertices[i].co = inv @ (axis + out * r)
+    bm.free()
+    legs.data.update()
+    return need
 
 
 def fit_of(spec):
@@ -1886,6 +2009,39 @@ def platform_shoes(ob, P=PLATFORM):
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
+
+
+# ---------- shoes: how high they stand a person ----------
+# Every person of a rig stands on the same bones, the foot's joint (the sole of the bare foot) 2.1 cm over the
+# ground whatever the shoe (the packs' shoes 1.9 - 2.8 cm under it: the women's trainers 0.8 cm into the ground): a
+# platform's wearer was no taller than one in flats, the foot inside the sole.  SOLE: what
+# is under the heel of the foot in each one's shoes (m; trainers 2.5 cm, canvas shoes 2, a man's dress shoes 3, flats
+# 1, a woman's office shoes 3.5, loafers 3, the platforms 6: 고증 4.13.7).  The shoe is made to that, downward
+# from the foot (lift_shoes): its bottom comes to lie `lift` under the model's ground, and the game stands the model
+# that much higher (the armature's `lift`: web/src/characters.js Cast.make).  The trousers' hems go down as far.
+SOLE = {'p01': .025, 'p02': .020, 'p03': .020, 'p04': .025, 'p05': .025, 'p06': .030, 'p07': .030, 'p08': .030, 'p16': .025,
+        'p09': .025, 'p10': .060, 'p11': .010, 'p12': .025, 'p13': .025, 'p14': .035, 'p15': .025, 'p17': .030}
+
+
+def lift_shoes(ob, arm, sole, whole=False):
+    """The shoes of the part `ob` made `sole` high under the foot (the source's units): what lies under the foot's
+    joint is drawn out (or in) from there, the bottom to `sole` under it.  `whole` (the platforms, whose sole the pack
+    drew up round the foot, its top 5.9 cm over the ground): the whole shoe goes down, less up the shaft inside the
+    trouser leg.  Returns how far under the model's ground the bottom lies now."""
+    zs = (arm.matrix_world @ arm.data.bones['Foot.L'].head_local).z
+    mw = ob.matrix_world.copy()
+    inv = mw.inverted()
+    co = [mw @ v.co for v in ob.data.vertices]
+    z0 = min(c.z for c in co)
+    k = sole / (zs - z0)
+    for v, c in zip(ob.data.vertices, co):
+        if whole:
+            c.z -= (z0 - (zs - sole)) * (1 - _smooth(0.12, 0.24, c.z))
+        elif c.z < zs:
+            c.z = zs - (zs - c.z) * k
+        v.co = inv @ c
+    ob.data.update()
+    return sole - zs
 
 
 # ---------- 1997 wardrobe: parts of an outfit in a colour of their own ----------
@@ -5593,7 +5749,7 @@ def build_person(pid, spec):
         recolour(ob, part, spec['colors'])
         # (the neck is the head's, the waist the body's and the legs'; a person's own `neck`: how much of the
         # rig's widening of it, for a narrow jaw over which the neck stood as wide as the face)
-        shape_body(ob, arm, rig, spec.get('neck', 1.0))
+        shape_body(ob, arm, rig, spec.get('neck', 1.0), spec.get('trunk', 1.0))
         if part == 'head':
             head_throat(ob, rig)
             head_chin_round(ob, spec.get('face', {}))
@@ -5628,15 +5784,22 @@ def build_person(pid, spec):
         if o not in keep:
             bpy.data.objects.remove(o, do_unlink=True)
     clear_anim(arm)
-    relax_fingers(arm, parts, rig, s)
+    relax_fingers(arm, parts, rig, s, spec.get('thick') or ARM_THICK.get((rig, spec['parts']['body'])))
     shoulder_line([o for o in parts if o.name.endswith(('-body', '-head'))], arm, rig, s, spec.get('shoulders'))
+    lift = lift_shoes(next(o for o in parts if o.name.endswith('-feet')), arm, SOLE[pid] / s, bool(spec.get('platform'))) if pid in SOLE else 0.0
+    arm['lift'] = round(lift * s, 4)
     cut = spec.get('cut') or TROUSERS.get(spec['parts']['legs'])
     if cut:
-        cut_trousers(next(o for o in parts if o.name.endswith('-legs')), arm, CUTS[rig][cut])
+        cut_trousers(next(o for o in parts if o.name.endswith('-legs')), arm, dict(CUTS[rig][cut], floor=CUTS[rig][cut]['floor'] - lift))
     fit = fit_of(spec)
     if fit:
         ease_sleeves(body, arm, fit)
         hang_top(body, next(o for o in parts if o.name.endswith('-legs')), arm, fit)
+    if rig == 'women' and (fit or spec['parts']['body'] == 'Suit' and spec['parts']['legs'] != 'Suit'):
+        # (a top let out from the waist, too: its hem stands off what is under it)
+        up = lap_hem(body, next(o for o in parts if o.name.endswith('-legs')), arm, .02 / s)
+        if up:
+            print(f"{pid}: the trousers' top drawn up {up * s * 100:.1f} cm inside the hem")
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
     return finish_person(pid, arm, parts, s, 'rig-' + rig, bool(spec.get('face', {}).get('glasses')), spec.get('face', {}))

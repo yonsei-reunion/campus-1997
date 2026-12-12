@@ -13,7 +13,7 @@ import { loadGLB } from './world.js';
 import { pcss, windTime, imageTexture } from './materials.js';
 import { HERO_BAGS, baggedGeometry } from './bags.js';
 import { MOBILE, mulberry, versioned } from './util.js';
-import { tallOf } from './who.js';
+import { tallOf, statureOf } from './who.js';
 import { girdleClip } from './armpose.js';
 
 export const PEOPLE = {
@@ -41,12 +41,12 @@ export const HEROES = ['p01', 'p11', 'p04', 'p09', 'p02', 'p13', 'p06', 'p10',
   'p12', 'p03', 'p15', 'p16', 'p17'];
 // the thirteen you can walk as: a name of the class of 1997 (the first two from the film 건축학개론, 2012, whose first half
 // is a campus of 1996), the college they are of, and the hall their walk starts at (a name of campus.json's markers
-// or landmarks: places.js startPlaces); height: taller or shorter than the model (men 1.73 m, women 1.61 m)
+// or landmarks: places.js startPlaces); height: their own, barefoot (the model: men 1.713 m, women 1.602 m)
 // short: the college as students called it (the title card's thirteen buttons have room for no more)
 export const HERO = {
   'p01': { name: '승민', college: '공과대학', short: '공대', place: '제1공학관' },
   'p11': { name: '서연', college: '음악대학', short: '음대', place: '음악대학' },
-  'p04': { name: '성구', college: '상경대학', short: '상경대', place: '상대신관', height: 1.79 },
+  'p04': { name: '성구', college: '상경대학', short: '상경대', place: '상대신관', height: 1.80 },
   'p09': { name: '지은', college: '문과대학', short: '문과대', place: '인문관' },
   'p02': { name: '성훈', college: '이과대학', short: '이과대', place: '과학관' },
   'p13': { name: '은정', college: '사회과학대학', short: '사과대', place: '연희관' },
@@ -889,7 +889,7 @@ function mergeParts(root, sweptFringe) {
 // The crowd is drawn from 14 models, so the same burgundy shirt came by every half minute. Each person of the crowd
 // takes the model's cut in colours of their own (the 1997 wardrobe of blender/characters.py: stone-washed and dark
 // denim, khaki and grey slacks, white, navy, forest green, burgundy, mustard tops), a skin tone, now and then dark
-// brown hair, and a height and build of their own: heights spread about the model's (men 1.73 m, women 1.61 m) by
+// brown hair, and a height and build of their own: heights spread about the model's (men 1.713 m, women 1.602 m barefoot) by
 // 3.2 %, about 5.5 cm (6 % at most), builds by a couple of per cent. Every model has a pair of thin-rimmed glasses
 // (blender/characters.py): about three in ten of the crowd wear theirs, whatever they wear else (four of the eleven
 // students in the anthology's photographs of 1997-2002 do: reference/고증 4.9), most professors, in metal rims or,
@@ -996,7 +996,7 @@ export function crowdLook(id, n) {
 export function heroScale(id) {
   const h = HERO[id]?.height;
   if (!h) return null;
-  const tall = h / tallOf(id);
+  const tall = h / statureOf(id);
   return [1 + (tall - 1) / 2, tall];
 }
 
@@ -1298,9 +1298,9 @@ export class Cast {
     }));
     await Promise.all(ids.map(async (id) => {
       const g = await loadGLB(base + id + '.glb');
-      let rig = 'rig-umc', glasses = false, face = null;
+      let rig = 'rig-umc', glasses = false, face = null, lift = 0;
       g.scene.traverse((o) => {
-        if (o.userData && typeof o.userData.rig === 'string') { rig = o.userData.rig; glasses = !!o.userData.glasses; face = o.userData.face; }
+        if (o.userData && typeof o.userData.rig === 'string') { rig = o.userData.rig; glasses = !!o.userData.glasses; face = o.userData.face; lift = +o.userData.lift || 0; }
       });
       // where the model's mouth is on its face's cell, and how readily it smiles (blender/faces.py mouth_frame; a
       // model without it keeps a still face)
@@ -1311,7 +1311,7 @@ export class Cast {
       const ranges = mergeParts(g.scene, id === 'p11');
       let far = null;
       if (await simplifier) g.scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index && !far) far = farIndexOf(o.geometry, ranges); });
-      this.models[id] = { scene: g.scene, rig, ranges, glasses, far };
+      this.models[id] = { scene: g.scene, rig, ranges, glasses, far, lift };
       onEach?.();
     }));
     await drawn;
@@ -1342,6 +1342,8 @@ export class Cast {
     holder.scale.set(wide, tall, wide);
     // frustum culled by the posed bounds above (off-screen people cost nothing, in the shadow pass too)
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // (the shoes' soles reach `lift` under the model's ground, by how high they are: blender/characters.py SOLE)
+    root.position.y = src.lift;
     holder.add(root);
     const rig = this.rigs[src.rig];
     const mixer = new THREE.AnimationMixer(root);

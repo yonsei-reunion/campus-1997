@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nose_profile import measure
 MEN = ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p16']
 WOMEN = ['p09', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p17']
-S = {'m': 1.73 / 1.856, 'w': 1.61 / 1.797}
+S = {'m': 1.765 / 1.856, 'w': 1.60 / 1.797}
 MOUTH = {'m': -.0747, 'w': -.0793}
 def low(path, rig):
     m = measure(path)

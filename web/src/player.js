@@ -19,7 +19,7 @@ import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { locomotion, turnStep } from './characters.js';
 import { HeadLook } from './headlook.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
-import { tallOf } from './who.js';
+import { eyeOf } from './who.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 // A wall's BVH is built when it is first needed (lazyBVH): a ray through its bounding sphere, a push-out's box reaching
@@ -97,9 +97,9 @@ const STICK_RUN = 0.9, STICK_WALK = 0.75, STICK_AHEAD = 0.12;
 const sink = (u) => { const t = Math.min(1, u / 0.6); return 1 - (1 - t) * (1 - t); };
 const DIST_MIN = 2.4, DIST_MAX = 16;
 // First person. The eye is on the walker's own axis (never nearer a wall than the walker's circle: the near plane's
-// corners are 0.19 m out), EYE of their height up. cam.lift is the vertical axis here too: the view tips FP_UP rad
+// corners are 0.19 m out), at their eyes (who.js eyeOf). cam.lift is the vertical axis here too: the view tips FP_UP rad
 // up at lift -1 and FP_DOWN rad down per unit of lift (72 degrees down at LIFT_MAX).
-const EYE = 0.93, FP_UP = 1.3, FP_DOWN = 1.14;
+const FP_UP = 1.3, FP_DOWN = 1.14;
 // walking, a steep look comes back slowly as far as FP_EASY_UP / FP_EASY_DOWN rad (you see where you go); less
 // than that stays where you left it: looking up at the trees and the roofs as you walk is what the view is for
 const FP_EASY_UP = 0.45, FP_EASY_DOWN = 0.3, FP_EASY_RATE = 0.8;
@@ -110,7 +110,7 @@ const FP_BODY = 0.45;    // the body is not drawn while the camera is this close
 // as a foot lands), this share of it: 1.3 cm walking, 2 cm running. BOB_MAX: never more than this off the middle
 const BOB_WALK = 0.25, BOB_RUN = 0.42, BOB_MAX = 0.02;
 const VIEW_LAYER = 0;    // (the hidden body leaves the layer the view draws; shadows.js draws its shadow from layer 1)
-const eyeHeight = (a) => tallOf(a.id) * (a.tall || 1) * EYE;
+const eyeHeight = (a) => eyeOf(a.id) * (a.tall || 1);
 const fpPitch = (lift) => (lift < 0 ? -lift * FP_UP : -lift * FP_DOWN);
 const fpLift = (pitch) => (pitch > 0 ? -pitch / FP_UP : -pitch / FP_DOWN);
 const smooth = (u) => u * u * (3 - 2 * u);
