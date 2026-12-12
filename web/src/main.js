@@ -2290,12 +2290,13 @@ async function main() {
     return v > 1.0 && v < 6.15 && u < 7.78 && (u > 3.75 || (v > 4.35 && u > 0.55));
   };
   // a note inside 태림레코드 (zone 7): over its floor (recordshop.js: 0.08 - 8.4 m in from the front, from the stair
-  // hall's wall a third of the way along to 0.25 m in from the north wall), 0.3 m in from them; the first metre behind
-  // the glass the street's
+  // hall's wall, W / 3 + 0.12, to the north wall, W - 0.25), up to 5 cm past those walls: a note stuck on a wall or
+  // its racks stands 1.2 cm off them (memos.js spot; walls 0.3 m in left every rack's notes outside, 2026-12-13);
+  // the first metre behind the glass the street's
   const recInside = (x, y, z) => {
     if (!REC_DOOR || z < REC_DOOR.z || z > REC_DOOR.z + 3.0) return false;
     const { a, t, n } = REC_DOOR.front, dx = x - a[0], dy = y - a[1], u = -(dx * n[0] + dy * n[1]), v = dx * t[0] + dy * t[1];
-    return u > 1.0 && u < 8.1 && v > REC_DOOR.W / 3 + 0.42 && v < REC_DOOR.W - 0.55;
+    return u > 1.0 && u < 8.45 && v > REC_DOOR.W / 3 + 0.07 && v < REC_DOOR.W - 0.2;
   };
   const stationZone = (n) => {
     if (libInside(n.x, n.y, n.z)) return 3;

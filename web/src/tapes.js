@@ -4,7 +4,10 @@
 // - 테이프: data/tapes.json(tools/tapes.py). 1997년 7월까지 나온 앨범 스무 장, 곡은 앨범 순서대로 A면 · B면
 // - 소리: YouTube 의 공식 플레이어(IFrame API)가 낸다. 음반사 · 가수가 올린 음원만(tools/tapes.py). YouTube 의
 //   규칙대로 플레이어는 가리지 않고 200 × 200 px 로 보이게 둔다: 플레이어 창의 「속지」 자리. 창을 닫으면 멈춘다
-// - 퍼 가기를 막은 곡(y: 1)은 건너뛰고, 속지에 「YouTube에서 듣기」 링크를 단다
+// - 퍼 가기를 막은 곡(y: 1)은 건너뛰고, 속지에 「YouTube에서 듣기」 링크를 단다. 같은 곡의 다른 공식 녹음으로 트는
+//   곡(n: 「1994 MBC 대학가요제 무대」 같은 말)은 속지에 그 말을 적는다
+// - 앨범 표지(c): YouTube Music 의 표지 그림 주소(tools/tapes.py). 저장소에 두지 않고 그 주소에서 받는다. 못 받으면
+//   속지의 색과 글자만
 // - 테이프처럼: 멈춘 데서 다시(테이프 · 면 · 곡 · 초를 이 브라우저에 남김), A면이 끝나면 B면으로(오토 리버스),
 //   B면이 끝나면 멈추고 A면 처음으로 감는다. 「뒤집기」는 다른 면의 처음으로
 import { safeGet, safeSet, versioned } from './util.js';
@@ -27,7 +30,7 @@ function buyTape(id) {
   if (!a.includes(id)) { a.push(id); safeSet(OWN, JSON.stringify(a)); }
 }
 
-// 속지의 색: 테이프마다 하나(앨범 표지 그림은 쓰지 않음)
+// 속지의 색: 테이프마다 하나(표지 그림 아래의 띠, 표지를 못 받을 때의 바탕)
 const INKS = [['#1f3b63', '#f4efe2'], ['#8c2f2b', '#f8eedc'], ['#2f5a46', '#f1ecd8'], ['#efe3c4', '#2a2a2e'], ['#3a3340', '#e9d9a8'],
   ['#c9a347', '#25222a'], ['#5d7896', '#fbf7ec'], ['#20232a', '#e4c48a'], ['#d8d2c4', '#7a2a2a'], ['#6a3f5f', '#f3e8f0'],
   ['#b85a32', '#fff4e4'], ['#264d5c', '#d9efe9']];
@@ -37,13 +40,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const sideTime = (tracks) => tracks.reduce((a, t) => a + t.s, 0);
 const ytUrl = (v) => `https://www.youtube.com/watch?v=${v}`;
+// 표지 그림의 주소(size px 정사각형). recordshop.js 의 「가요 신보」 칸도 씀
+export const coverUrl = (t, size) => (t.c ? `${t.c}=w${size}-h${size}-l90-rj` : null);
 
 // 속지(J-card): 앞면(가수 · 앨범 · 몇 집)과 A면 · B면 곡 목록
 function jcard(t, { list = false } = {}) {
   const [bg, fg] = ink(t.id);
-  const rows = (side, tr) => `<div class="tp-side"><b>${side}</b><ol>${tr.map((x) => `<li${x.y ? ' class="yt"' : ''}><span>${esc(x.t)}</span>${x.y ? `<a href="${ytUrl(x.v)}" target="_blank" rel="noopener">YouTube에서 듣기 ↗</a>` : `<i>${mmss(x.s)}</i>`}</li>`).join('')}</ol></div>`;
+  const rows = (side, tr) => `<div class="tp-side"><b>${side}</b><ol>${tr.map((x) => `<li${x.y ? ' class="yt"' : ''}><span>${esc(x.t)}</span>${x.n ? `<small>${esc(x.n)}</small>` : ''}${x.y ? `<a href="${ytUrl(x.v)}" target="_blank" rel="noopener">YouTube에서 듣기 ↗</a>` : `<i>${mmss(x.s)}</i>`}</li>`).join('')}</ol></div>`;
+  // (표지가 있으면: 위에 표지, 아래 띠에 가수 · 앨범. 그림을 못 받으면 그림만 빠짐)
+  const front = t.c
+    ? `<div class="tp-front tp-art"><img src="${coverUrl(t, 240)}" alt="${esc(t.artist)} 「${esc(t.album)}」 표지" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><b>${esc(t.artist)}</b><span>${esc(t.album)}</span></div>`
+    : `<div class="tp-front"><small>${esc(t.no)} · ${esc(t.released.replace('-', '. '))}</small><b>${esc(t.artist)}</b><span>${esc(t.album)}</span><em>STEREO CASSETTE</em></div>`;
   return `<div class="tp-jcard" style="--bg:${bg};--fg:${fg}">
-    <div class="tp-front"><small>${esc(t.no)} · ${esc(t.released.replace('-', '. '))}</small><b>${esc(t.artist)}</b><span>${esc(t.album)}</span><em>STEREO CASSETTE</em></div>
+    ${front}
     ${list ? `<div class="tp-list">${rows('A면', t.a)}${rows('B면', t.b)}</div>` : ''}
   </div>`;
 }
@@ -324,7 +333,7 @@ export class Cassette {
   show() {
     const tr = this.track();
     this.$('.cs-sideL').textContent = this.side.toUpperCase();
-    this.$('.cs-now').textContent = tr ? `${this.side === 'a' ? 'A' : 'B'}면 ${this.i + 1} · ${tr.t}` : '';
+    this.$('.cs-now').textContent = tr ? `${this.side === 'a' ? 'A' : 'B'}면 ${this.i + 1} · ${tr.t}${tr.n ? ` (${tr.n})` : ''}` : '';
   }
   // 0.5초마다: 감긴 양(왼쪽 릴이 줄고 오른쪽이 늚), 곡의 진행
   tick() {

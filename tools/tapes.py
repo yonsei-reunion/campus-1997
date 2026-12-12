@@ -2,10 +2,14 @@
 
 게임(src/tapes.js)은 산 테이프를 카세트 플레이어에서 YouTube 의 공식 플레이어(IFrame API)로 튼다. 영상은
 음반사 · 가수가 올린 것만 쓴다: YouTube Music 의 앨범(자동 생성 「- Topic」 채널의 음원)이 먼저, 그 곡이 퍼 가기를
-막아 두었으면 ALT 의 공식 영상(음반사 · 가수 채널)으로. 그것도 없으면 곡은 속지에 남기고 "y": 1(YouTube 에서만:
+막아 두었으면 ALT 의 공식 영상(음반사 · 가수 · 방송사 채널)으로. 그것도 없으면 곡은 속지에 남기고 "y": 1(YouTube 에서만:
 게임은 건너뛰고 속지에 YouTube 링크를 단다).
 
-    python tools/tapes.py fetch            # YouTube Music 에서 앨범마다 곡 목록 → .cache/tapes_raw.json
+앨범 표지("c"): YouTube Music 앨범 쪽의 표지 그림 주소(yt3.googleusercontent.com, 크기 꼬리표 「=w…」를 뗀 것). 그림은
+저장소에 넣지 않고 게임이 그 주소에서 바로 받는다(src/tapes.js cover).
+
+    python tools/tapes.py fetch            # YouTube Music 에서 앨범마다 곡 목록 · 표지 → .cache/tapes_raw.json
+    python tools/tapes.py covers           # (곡 목록은 두고 표지 주소만 다시 받아 .cache/tapes_raw.json 에)
     node tools/tapes_embed.mjs             # 곡마다 퍼 간 플레이어에서 재생되는지 → .cache/tapes_check.json
     python tools/tapes.py build            # 둘을 합쳐 web/public/data/tapes.json
 
@@ -52,6 +56,12 @@ ALT = {
     '8Ch_vB167Ew': 'V20kfzhjVw8',     # 김광석 「바람이 불어오는 곳」: 김광석 채널의 2022년 리마스터
     'OFwMzwBSMm0': 'NASQB-oJ6dI',     # 김광석 「너무 아픈 사랑은 사랑이 아니었음을」: 김광석 채널의 2022년 리마스터
 }
+# 같은 녹음의 공식 영상이 모두 막혀 있으면 → 그 곡의 다른 공식 녹음(방송사 채널): 영상 id, 길이(초), 속지에 적는 말.
+# 전람회 「기억의 습작」: 음반의 음원(Exhibition - Topic 두 개, 김동률 채널, 다날엔터테인먼트)은 모두 퍼 가기를 막음
+# (2026-12-13 tapes_embed.mjs). MBC 의 옛 음악 방송 채널(엠픽쓰리 MPICK3)에 있는 1994년 10월 대학가요제 무대는 됨
+ALT_LIVE = {
+    'kRfqsYQSSvY': ('y5DtJ929kY4', 309, '1994 MBC 대학가요제 무대'),
+}
 
 CTX = {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20251201.01.00', 'hl': 'ko', 'gl': 'KR'}}
 
@@ -67,6 +77,8 @@ def ytm(ep, body):
 def album_tracks(bid):
     d = ytm('browse', {'browseId': bid})
     out = []
+    th = d.get('microformat', {}).get('microformatDataRenderer', {}).get('thumbnail', {}).get('thumbnails', [])
+    cover = th[-1]['url'].split('=w')[0] if th else None
 
     def walk(o):
         if isinstance(o, dict):
@@ -84,17 +96,27 @@ def album_tracks(bid):
             for v in o:
                 walk(v)
     walk(d.get('contents', {}))
-    return out
+    return out, cover
 
 
 def fetch():
     raw = []
     for key, bid, artist, album, no, ym in ALBUMS:
-        tr = album_tracks(bid)
-        print(f'{artist} {album}: {len(tr)}')
-        raw.append({'id': key, 'tracks': tr})
+        tr, cover = album_tracks(bid)
+        print(f'{artist} {album}: {len(tr)}{"" if cover else " (표지 없음)"}')
+        raw.append({'id': key, 'tracks': tr, 'cover': cover})
         time.sleep(0.4)
     os.makedirs(os.path.dirname(RAW), exist_ok=True)
+    json.dump(raw, open(RAW, 'w'), ensure_ascii=False, indent=1)
+
+
+def covers():
+    raw = json.load(open(RAW))
+    bids = {key: bid for key, bid, *_ in ALBUMS}
+    for a in raw:
+        a['cover'] = album_tracks(bids[a['id']])[1]
+        print(a['id'], a['cover'] or '(표지 없음)')
+        time.sleep(0.4)
     json.dump(raw, open(RAW, 'w'), ensure_ascii=False, indent=1)
 
 
@@ -132,7 +154,9 @@ def sides(tracks):
 
 
 def build():
-    raw = {a['id']: a['tracks'] for a in json.load(open(RAW))}
+    rawl = json.load(open(RAW))
+    raw = {a['id']: a['tracks'] for a in rawl}
+    covers = {a['id']: a.get('cover') for a in rawl}
     ok = {}
     if os.path.exists(CHECK):
         for r in json.load(open(CHECK)):
@@ -143,20 +167,23 @@ def build():
         for i, t in enumerate(raw[key]):
             if i in DROP.get(key, []):
                 continue
-            v, y = t['v'], 0
+            v, y, s, note = t['v'], 0, t['s'], None
             if ok.get(v) is False:
                 if v in ALT and ok.get(ALT[v]) is not False:
                     v = ALT[v]
+                elif v in ALT_LIVE and ok.get(ALT_LIVE[v][0]) is not False:
+                    v, s, note = ALT_LIVE[v]
                 else:
                     y = 1
                     print(f'  YouTube 에서만: {artist} 「{t["t"]}」 ({v})')
-            tr.append({'t': clean(t['t']), 'v': v, 's': t['s'], **({'y': 1} if y else {})})
+            tr.append({'t': clean(t['t']), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {})})
         a, b = sides(tr)
-        tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym, 'a': a, 'b': b})
+        tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym,
+                      **({'c': covers[key]} if covers.get(key) else {}), 'a': a, 'b': b})
         print(f'{artist} {album}: A {len(a)} · B {len(b)}')
     json.dump({'tapes': tapes}, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
     print(OUT)
 
 
 if __name__ == '__main__':
-    {'fetch': fetch, 'build': build}[sys.argv[1]]()
+    {'fetch': fetch, 'covers': covers, 'build': build}[sys.argv[1]]()

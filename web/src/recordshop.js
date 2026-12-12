@@ -5,7 +5,8 @@
 // 고증 4.10.8.6: 가게 안을 찍은 자료는 없다. 1996년 사진(서울연구원 52006 · 52106)은 집의 남쪽 면과 간판만 보인다.
 // 그래서 안은 그 무렵 음반 가게의 흔한 꾸밈으로 지어 넣었다: 벽을 두른 테이프 진열장(꽂힌 테이프의 옆면), 가운데
 // 허리 높이의 진열대 둘, 문 옆 계산대와 그 뒤의 오디오, 진열장 위의 갈래 이름 판(가요 · POP · 클래식 · OST).
-// 뒷벽 가운데의 「가요 신보」 칸에만 실제 앨범의 속지(가수 · 앨범 이름, 그림 없이 글자만: src/tapes.js)를 세워 둔다.
+// 뒷벽 가운데의 「가요 신보」 칸에만 실제 앨범의 속지(앨범 표지: src/tapes.js, 표지를 못 받으면 가수 · 앨범 이름의
+// 글자)를 세워 둔다.
 // 그 칸 앞(또는 진열대 · 진열장 앞)에서 「테이프 고르기」로 그 스무 장을 고르고 산다(src/tapes.js TapeShop).
 //
 // Coordinates (indoorkit.js Builder): u inwards from the front's outer face (eastwards), v along the front from the
@@ -15,6 +16,7 @@ import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { coverUrl } from './tapes.js';
 
 const STEP = 0.1;
 const V_G = 0.08;                    // the glass, set back in the opening
@@ -159,8 +161,10 @@ export class Recordshop {
       }
     })), color: 0xffffff });
     // 「가요 신보」: the twenty tapes of tapes.json face out, their fronts as the game's cards (tapes.js jcard: the
-    // artist and the album in letters, no picture), five across, four high
-    M.newTapes = std({ roughness: 0.35, map: tex(canvas(mob ? 1024 : 2048, mob ? 512 : 1024, (x, w, h) => this.drawNew(x, w, h)), 1, 1) });
+    // artist and the album in letters, then the album's cover over them as each comes in), five across, four high
+    const newC = canvas(mob ? 1024 : 2048, mob ? 512 : 1024, (x, w, h) => this.drawNew(x, w, h));
+    M.newTapes = std({ roughness: 0.35, map: tex(newC, 1, 1) });
+    this.drawCovers(newC, M.newTapes.map);
     // the boards over the racks: the kinds of music
     const sign = (t, bg = '#1f1d22', fg = '#f6e7b0') => std({ roughness: 0.7, map: tex(board(512, 128, bg, [{ t, size: 72, color: fg, y: 66 }]), 1, 1) });
     M.signK = sign('가요 TAPE');
@@ -171,19 +175,25 @@ export class Recordshop {
     this.M = M;
     return M;
   }
+  // the k-th card of the 「가요 신보」 picture (w x h px): [x0, y0, width, height] in px, square on the board (2.8 m
+  // along, 0.98 m up its slant: the picture's px are not square there)
+  newCard(k, w, h) {
+    const cols = 5, rows = 4, cw = w / cols, ch = h / rows, i = k % cols, j = Math.floor(k / cols);
+    const ph = ch * 0.86, pw = ph * (w / (this.NEW[1] - this.NEW[0])) / (h / Math.hypot(0.16, 0.97));
+    return [i * cw + (cw - pw) / 2, j * ch + ch * 0.07, pw, ph];
+  }
   // the 「가요 신보」 picture: 5 x 4 cards (tapes.js INKS by the same hash)
   drawNew(x, w, h) {
     const tapes = this.o.tapes ?? [];
     x.fillStyle = '#18161a'; x.fillRect(0, 0, w, h);
-    const cols = 5, rows = 4, cw = w / cols, ch = h / rows;
+    const cols = 5, rows = 4;
     const INKS = [['#1f3b63', '#f4efe2'], ['#8c2f2b', '#f8eedc'], ['#2f5a46', '#f1ecd8'], ['#efe3c4', '#2a2a2e'], ['#3a3340', '#e9d9a8'],
       ['#c9a347', '#25222a'], ['#5d7896', '#fbf7ec'], ['#20232a', '#e4c48a'], ['#d8d2c4', '#7a2a2a'], ['#6a3f5f', '#f3e8f0'],
       ['#b85a32', '#fff4e4'], ['#264d5c', '#d9efe9']];
     const ink = (id) => { let q = 0; for (const c of id) q = (q * 31 + c.charCodeAt(0)) >>> 0; return INKS[q % INKS.length]; };
     const fit = (t, max, size, weight) => { let s = size; x.font = `${weight} ${s}px ${FONT}`; while (x.measureText(t).width > max && s > 8) { s -= 1; x.font = `${weight} ${s}px ${FONT}`; } };
     for (let k = 0; k < rows * cols; k++) {
-      const t = tapes[k], i = k % cols, j = Math.floor(k / cols);
-      const pw = cw * 0.62, ph = ch * 0.86, x0 = i * cw + (cw - pw) / 2, y0 = j * ch + ch * 0.07;
+      const t = tapes[k], [x0, y0, pw, ph] = this.newCard(k, w, h);
       if (!t) continue;
       const [bg, fg] = ink(t.id);
       x.fillStyle = bg; x.fillRect(x0, y0, pw, ph);
@@ -203,6 +213,27 @@ export class Recordshop {
       x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0, y0, pw, ph * 0.04);        // (the case's shine)
       x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, pw - 2, ph - 2);
     }
+  }
+
+  // the covers (tapes.js coverUrl: YouTube Music's picture, served with CORS) over the cards, each as it comes in;
+  // a cover that does not come leaves its card's letters
+  drawCovers(c, map) {
+    const tapes = this.o.tapes ?? [], x = c.getContext('2d'), w = c.width, h = c.height;
+    tapes.slice(0, 20).forEach((t, k) => {
+      const [x0, y0, pw, ph] = this.newCard(k, w, h), url = coverUrl(t, Math.ceil(ph / 16) * 16);
+      if (!url) return;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        if (this.gone) return;
+        x.drawImage(img, x0, y0, pw, ph);
+        x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0, y0, pw, ph * 0.04);        // (the case's shine)
+        x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, pw - 2, ph - 2);
+        map.needsUpdate = true;
+      };
+      img.src = url;
+    });
   }
 
   // ---------------------------------------------------------------- the whole
@@ -518,6 +549,7 @@ export class Recordshop {
     return { x: mx + n[0] * 1.1, y: my + n[1] * 1.1, yaw: Math.atan2(n[0], -n[1]) - Math.PI };
   }
   dispose() {
+    this.gone = true;
     const p = this.o.player;
     if (p) { p.camTop = null; p.camDistMax = null; }
     this.scene.traverse((o) => {
