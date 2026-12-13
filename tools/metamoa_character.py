@@ -9,7 +9,8 @@
 - 얼굴: 그 사람의 칸과 빈 칸만 잘라 피부색을 곱해 굽는다. 흰자는 게임의
   EYE_WHITE. 피부 재질은 그 텍스처 하나를 쓴다.
 - 안경: 쓰지 않은 사람은 안경 조각을 뺀다.
-- 몸짓: rig 의 `idle` 하나만 뼈 이름으로 옮긴다.
+- 몸짓: rig 의 `idle` 하나만 뼈 이름으로 옮긴다. 어깨 보조 뼈(`Cap.*`)는
+  위팔 회전의 절반을 채널로 더한다.
 - 게임 전용 속성(`_OCC` · `_LEG`)과 노드 extras 는 뺀다.
 
 인쇄가 있는 옷(게스 · 연세 글자: 텍스처 좌표가 피부 밖에도 있음)은 메타모아가
@@ -215,6 +216,24 @@ def build(pid, out):
     for c in idle['channels']:
         bone = rig_g['nodes'][c['target']['node']]['name']
         channels.append({'sampler': c['sampler'], 'target': {'node': by_name[bone], 'path': c['target']['path']}})
+
+    # 어깨 보조 뼈(Cap.L · Cap.R, blender/characters.py shoulder_caps): 몸짓에 없고
+    # 게임이 매 프레임 위팔 회전의 절반으로 돌린다. 여기서는 그 값을 미리 넣는다.
+    for side in 'LR':
+        cap = by_name.get('Cap.' + side)
+        ch = next((c for c in idle['channels'] if c['target']['path'] == 'rotation'
+                   and rig_g['nodes'][c['target']['node']]['name'] == 'UpperArm.' + side), None)
+        if cap is None or ch is None:
+            continue
+        smp = idle['samplers'][ch['sampler']]
+        q = accessor(rig_g, rig_bin, smp['output']).astype(np.float64)
+        r = np.array(nodes[cap].get('rotation', [0, 0, 0, 1]), dtype=np.float64)
+        q = np.where((q @ r)[:, None] < 0, -q, q)
+        half = q + r                       # 두 단위 사원수의 가운데(slerp 0.5)
+        half /= np.linalg.norm(half, axis=1, keepdims=True)
+        samplers.append({'input': cache[smp['input']], 'output': w.add(half.astype(np.float32), 'VEC4'),
+                         'interpolation': smp.get('interpolation', 'LINEAR')})
+        channels.append({'sampler': len(samplers) - 1, 'target': {'node': cap, 'path': 'rotation'}})
 
     out_g = {
         'asset': {'version': '2.0', 'generator': 'yonsei-1997 tools/metamoa_character.py'},

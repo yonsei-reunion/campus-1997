@@ -1217,6 +1217,34 @@ function skirtTube(root, meshes) {
   }
 }
 
+// The shoulders' caps (blender/characters.py shoulder_caps): a person's bones CapL / CapR lie where the upper arms
+// do, on the same collar, and hold the shoulder's round between the trunk and the sleeve. No clip moves them: every
+// frame, before the skeleton's matrices are read, each is turned half as far from where it lies as its upper arm is
+// (so a point of the shoulder is never shared between two bones a right angle apart, which drew it in toward the
+// joint with the arms down and overhead and let it stand out as a knob between). Whatever moves the arm (a clip, the
+// arms of the ball games, the collar's lift of armpose.js) moves the cap.
+const CAP_REST = new WeakMap();
+function capTurn(cap, arm) {
+  let q0 = CAP_REST.get(cap);
+  if (!q0) CAP_REST.set(cap, q0 = cap.quaternion.clone());       // (as the model has it: the upper arm's own, at rest)
+  cap.quaternion.copy(q0).slerp(arm.quaternion, 0.5);
+  cap.position.copy(arm.position);
+  cap.updateMatrix();
+  cap.matrixWorld.multiplyMatrices(cap.parent.matrixWorld, cap.matrix);
+}
+const capsOf = (root) => ['L', 'R'].map((S) => [root.getObjectByName('Cap' + S), root.getObjectByName('UpperArm' + S)]).filter(([c, a]) => c && a);
+// the caps of a figure set as its arms are now (its bones' world matrices current): for what reads the bones itself
+export function setCaps(root) { for (const [cap, arm] of capsOf(root)) capTurn(cap, arm); }
+function shoulderCaps(root, meshes) {
+  const caps = capsOf(root);
+  if (!caps.length) return;
+  for (const [cap] of caps) if (!CAP_REST.has(cap)) CAP_REST.set(cap, cap.quaternion.clone());
+  for (const sk of new Set(meshes.map((m) => m.skeleton))) {
+    const update = sk.update;
+    sk.update = function () { for (const [cap, arm] of caps) capTurn(cap, arm); update.call(this); };
+  }
+}
+
 // ---------------------------------------------------------------- from some way off: fewer triangles
 // A person is about ten thousand triangles; past FAR_AT metres from the view they are drawn from the same corners with
 // about a third of them (meshoptimizer's simplify, run on each model once as it loads): a second index over the very
@@ -1346,6 +1374,7 @@ export class Cast {
       if (src.far && full.index) withFar(o, full, src.far);
     }
     skirtTube(root, meshes);
+    shoulderCaps(root, meshes);
     const [wide, tall] = scale || look?.scale || [1, 1];
     holder.scale.set(wide, tall, wide);
     // frustum culled by the posed bounds above (off-screen people cost nothing, in the shadow pass too)
@@ -1389,6 +1418,7 @@ export class Cast {
       const m = new THREE.AnimationMixer(root), clip = this.rigs[src.rig].clips.find((c) => c.name === 'idle');
       if (clip) { m.clipAction(clip).play(); m.setTime(0); }
       root.updateMatrixWorld(true);
+      setCaps(root);               // (the shoulders' caps: the bag is fitted to the bones as they stand)
       return () => { m.stopAllAction(); m.uncacheRoot(root); root.updateMatrixWorld(true); };
     };
   }

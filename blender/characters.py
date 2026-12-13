@@ -5768,6 +5768,137 @@ def shoulder_line(parts, arm, rig, s, own=None):
     bpy.context.view_layer.update()
 
 
+# ---------- the shoulder's cap: a bone that turns half as far as the upper arm ----------
+# The packs hang the shoulder between the collar and the upper arm alone. A point shared half and half between two
+# bones 90 degrees apart lies at 0.7 of its distance from the joint: the sleeve's top drew in toward the joint with
+# the arms down, stood out at full size as the arm came level (a knob over the joint, a ledge where the sleeve met
+# the trunk) and drew in again overhead: from behind the arm looked stuck on the trunk. `Cap.L` / `Cap.R` lie where
+# the upper arms do, on the same parent; no clip moves them: the game turns each half as far as its upper arm every
+# frame (web/src/characters.js shoulderCaps). What a point had of the arm against the trunk (s: 0 the trunk's, 1 the
+# arm's) is now shared with the cap between: under a half, trunk and cap (2 s); over it, cap and arm. So no two of a
+# point's bones are more than half the arm's turn apart.
+# The shape is solved again for the arms down (_hang), where shoulder_line and the tops' fit were made: there every
+# point stands where it did. The T pose and the arm overhead are what change.
+CAP_BONES = {'L': 'Cap.L', 'R': 'Cap.R'}
+
+
+def shoulder_caps(parts, arm, rig):
+    P = arm.pose.bones
+
+    def posed():
+        bpy.context.view_layer.update()
+        return {pb.name: pb.matrix @ pb.bone.matrix_local.inverted() for pb in arm.pose.bones}
+
+    def blend(ob, v, M):
+        B, tot = Matrix.Diagonal((0, 0, 0, 0)), 0.0
+        for g in v.groups:
+            n = ob.vertex_groups[g.group].name
+            if g.weight > 0 and n in M:
+                B += M[n] * g.weight
+                tot += g.weight
+        return B * (1 / tot) if tot > 1e-6 else None
+
+    chain = {side: {'UpperArm.' + side} | {b.name for b in arm.data.bones['UpperArm.' + side].children_recursive} for side in 'LR'}
+    # (a point of the arm's with more than four bones: the four the file would keep, as the game has drawn it so far)
+    for ob in parts:
+        ua = {ob.vertex_groups[n].index for n in ('UpperArm.L', 'UpperArm.R') if ob.vertex_groups.get(n)}
+        bones = {g.index for g in ob.vertex_groups if g.name in arm.data.bones}
+        for v in ob.data.vertices:
+            gs = sorted(((g.weight, g.group) for g in v.groups if g.group in bones and g.weight > 0), reverse=True)
+            if len(gs) > 4 and any(gi in ua for _, gi in gs):
+                tot = sum(w for w, _ in gs[:4])
+                for w, gi in gs[4:]:
+                    ob.vertex_groups[gi].remove([v.index])
+                for w, gi in gs[:4]:
+                    ob.vertex_groups[gi].add([v.index], w / tot, 'REPLACE')
+    _hang(arm, rig)
+    M0 = posed()
+    aw = arm.matrix_world
+    stood = {}
+    for ob in parts:
+        to_arm = aw.inverted() @ ob.matrix_world
+        idx = {ob.vertex_groups[n].index: side for side in 'LR' for n in ('UpperArm.' + side,) if ob.vertex_groups.get(n)}
+        for v in ob.data.vertices:
+            if any(g.group in idx and g.weight > 0 for g in v.groups):
+                B = blend(ob, v, M0)
+                if B is not None:
+                    stood[(ob.name, v.index)] = B @ (to_arm @ v.co)
+    for pb in P:
+        pb.matrix_basis = Matrix.Identity(4)
+    # the bones
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    for side, name in CAP_BONES.items():
+        ua = eb['UpperArm.' + side]
+        b = eb.new(name)
+        b.head, b.tail, b.roll = ua.head.copy(), ua.tail.copy(), ua.roll
+        b.parent, b.use_connect, b.use_deform = ua.parent, False, True
+    bpy.ops.object.mode_set(mode='OBJECT')
+    P = arm.pose.bones
+    # the weights
+    moved = 0
+    for ob in parts:
+        for side, name in CAP_BONES.items():
+            ga = ob.vertex_groups.get('UpperArm.' + side)
+            if ga is None:
+                continue
+            gc = ob.vertex_groups.new(name=name)
+            names = {g.index: g.name for g in ob.vertex_groups}
+            for v in ob.data.vertices:
+                if (ob.name, v.index) not in stood:
+                    continue
+                wa = next((g.weight for g in v.groups if g.group == ga.index), 0.0)
+                trunk = [(g.group, g.weight) for g in v.groups if g.weight > 0 and names[g.group] in arm.data.bones and names[g.group] not in chain[side]
+                         and names[g.group] not in chain['R' if side == 'L' else 'L']]
+                tw = sum(w for _, w in trunk)
+                if wa <= 0 or tw < 1e-5:
+                    continue
+                m, sh = wa + tw, wa / (wa + tw)
+                if sh <= 0.5:
+                    for gi, w in trunk:
+                        ob.vertex_groups[gi].add([v.index], w * (1 - 2 * sh) * m / tw, 'REPLACE')
+                    ga.remove([v.index])
+                    gc.add([v.index], 2 * sh * m, 'REPLACE')
+                else:
+                    for gi, _ in trunk:
+                        ob.vertex_groups[gi].remove([v.index])
+                    ga.add([v.index], (2 * sh - 1) * m, 'REPLACE')
+                    gc.add([v.index], 2 * (1 - sh) * m, 'REPLACE')
+                moved += 1
+    # the shape again, the arms down: each cap half way to its arm
+    _hang(arm, rig)
+    bpy.context.view_layer.update()
+    for side, name in CAP_BONES.items():
+        ua, cb = P['UpperArm.' + side], P[name]
+        loc, rot, _ = ua.matrix_basis.decompose()
+        cb.rotation_mode = 'QUATERNION'
+        cb.rotation_quaternion = Quaternion().slerp(rot, 0.5)
+        cb.location = loc
+    M1 = posed()
+    worst = 0.0
+    for ob in parts:
+        me = ob.data
+        back = (aw.inverted() @ ob.matrix_world).inverted()
+        was = me.attributes.get(WAS) or me.attributes.new(WAS, 'FLOAT_VECTOR', 'POINT')
+        for v in me.vertices:
+            p = stood.get((ob.name, v.index))
+            if p is None:
+                continue
+            B = blend(ob, v, M1)
+            old = v.co.copy()
+            v.co = back @ (B.inverted() @ p)
+            was.data[v.index].vector = Vector(was.data[v.index].vector) + (old - v.co)
+            worst = max(worst, (old - v.co).length)
+        me.update()
+    for pb in P:
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    return moved, worst
+
+
 def build_person(pid, spec):
     rig = spec['rig']
     s = HEIGHT[rig] / TOP[rig]
@@ -5855,6 +5986,9 @@ def build_person(pid, spec):
         up = lap_hem(body, next(o for o in parts if o.name.endswith('-legs')), arm, .02 / s)
         if up:
             print(f"{pid}: the trousers' top drawn up {up * s * 100:.1f} cm inside the hem")
+    if spec.get('cap', True):
+        n, far = shoulder_caps([o for o in parts if o.name.endswith(('-body', '-head'))], arm, rig)
+        print(f"{pid}: the shoulders' caps hold {n} points, the T pose moved up to {far * s * 100:.1f} cm")
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
     return finish_person(pid, arm, parts, s, 'rig-' + rig, bool(spec.get('face', {}).get('glasses')), spec.get('face', {}))
