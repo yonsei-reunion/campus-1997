@@ -130,6 +130,22 @@ node tools/trailer/intro.mjs $W/take --port 5231 --segments pickup_segments.js >
 - 조작 설명에서 골대로 달려드는 슛은 레이업만 보인다(덩크는 도입에 나옴). 가드와 센터가 슛을 놓는 때의 차이는 다루지 않는다.
 - 게임의 소리는 녹음하지 않는다. 장면이 `g.sfx` 를 감싸 프레임마다 표시(`sfx_bounce@0.55` …)로 남기고 `pickup_video.py` 가 같은 소리를 합성해 그 때에 놓는다.
 
+## 실내 소개 영상 (80초 안팎)
+
+건물 안(실내)을 몇 곳 골라 바깥 → 안 → 그곳에서 하는 일 차례로 보인다. 장면은 `tools/trailer/places_segments.js`(이름 `v_*`), 순서는 `intro_video.py` 의 `CLIPS_PLACES`(`--places`).
+```bash
+TMPDIR=$HOME/.cache/<작업>/tmp node tools/trailer/intro.mjs $W/take --segments intro_segments.js,places_segments.js > $W/take/log.txt 2>&1   # 약 8분
+TMPDIR=$HOME/.cache/<작업>/tmp node tools/trailer/intro_audio.mjs $W/take --only walk
+.venv/bin/python tools/trailer/intro_video.py $W/take trailer/places.mp4 --places
+```
+- 자막에 실내의 수(「네 곳」)를 적지 않는다: 실내는 더 늘어난다(사용자 2026-12-14). 끝 화면에서 다른 실내와 첫 페이지의 「실내」 탭을 알린다.
+- `/tmp` 쿼터가 차면 헤드리스 Chrome 이 `ERR_INSUFFICIENT_RESOURCES` · WebGL 을 만들지 못하고 죽는다: 작업 폴더 · `TMPDIR` 를 `~/.cache` 에 둔다.
+- 바깥은 하늘의 카메라로 문 앞까지(`outside(kind, { from, to, look })`: 문 가운데에서 바깥 n · 앞면 t · 땅 위 h). 길가 나무 · 가로등 · 세운 차를 지나지 않게 나무 위에서 내려오거나 골목을 따라 들어온다.
+- 안은 그 실내의 틀(u, v, 바닥 위 h)로 고정 카메라(`camAt`, `mixCam`). 들어가기는 `y.enterAuditorium(null)` 들(`into`).
+- 당구: `L.standAt(t)` + `L.play(t)` → 메뉴의 `.go` → `toggleCamera()` 로 「큐 시점」 → `match.shoot(세기)`. 「위에서」 시점은 큐가 안 보여 밋밋하다.
+- 테이프 · 평대의 창: `L.o.openShop()` 뒤 표지 그림이 다 올 때까지 기다린다(`pics`). 창은 영상에서만 줄여(scale .84) 아래 자막과 겹치지 않게.
+- 「카세트」 버튼은 `#hud > #hudside > #hudbtns` 안: 그것만 남기는 CSS 는 `#hudside` 를 살리고 그 안의 다른 것을 숨긴다.
+
 ## 장면을 고칠 때
 
 - 장면 하나 = `seg.<이름> = { n, season?, files?, init(arg), step(i, t) }`. `step` 이 카메라 · 자막을 놓고 `step()`(게임 한 프레임)을 부른다. 끝나는 때가 정해지지 않은 장면은 `{ done: true }` 를 돌려준다. `{ mark: '이름' }` 은 `meta.json` 에 남아 `intro_video.py` 의 `CLIPS` 가 그 때로 자른다(활천대 생일 장면).
