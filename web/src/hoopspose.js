@@ -19,7 +19,7 @@ export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // Then the hand takes the front of the ring (`grab` s) and he hangs on it `hang` s, as dunkers do: the body let down
 // `sag` m onto the arm and swung `swing` m on under the ring (and `dip` m lower at the bottom of the swing), before he
 // lets go and comes down in `fall` s
-export const DUNK = { stop: 0.48, over: 0.13, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.2, fall: 0.32, sag: 0.12, dip: 0.07, swing: 0.16,
+export const DUNK = { stop: 0.48, over: 0.13, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.15, fall: 0.32, sag: 0.12, dip: 0.07, swing: 0.16,
   sink: 0.05, carry: 0.6, cock: 2.15, flush: 0.4 };
 // the dunk's times after the take-off (s) for a lay Y: the ball gone (t1), hanging (t2), letting go (t3), down (t4:
 // its time in the air). Y.hang: how long he hangs (0: not at all, the ball knocked off him)
@@ -382,18 +382,21 @@ export function poseDunk(p, X, rimAt, held) {
   // (the fingers along the ball, shut round the ring, a relaxed hand again)
   layHand(form.hands, 1, hd, n, 1, lerp(lerp(OPEN, 0.2, ease(after / 0.25)), 0.75, grip));
   const ball = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3()).addScaledVector(n, ON).addScaledVector(hd, PALM);
-  // the other hand: under the ball's near side as it is gathered and comes up past the chest, then out to the side
-  // and down, for balance; down by the side, the arm long, for the landing
-  const sh = p.reachW - 0.97 * form.A * p.a.tall + up, g = ease((s + 0.02) / 0.2);
+  // the other hand: under the ball's near side as it is gathered and comes up past the chest, then the arm straight
+  // out to the side, a little down and back, for balance (the hand along it, the palm down); down by the side for
+  // the landing
+  // (from where its shoulder is: the body leans in the air, and a point nearer than the arm is long bends the elbow)
+  const arm = form.A * p.a.tall, g = ease((s + 0.02) / 0.2);
   const nL = X.r.clone().multiplyScalar(0.8).addScaledVector(UP, 0.55).addScaledVector(X.f, 0.2).normalize();
   const hL = X.f.clone().multiplyScalar(0.8).addScaledVector(UP, 0.5);
   hL.addScaledVector(nL, -hL.dot(nL)).normalize();
+  const out = X.r.clone().multiplyScalar(-0.84).addScaledVector(UP, -0.52).addScaledVector(X.f, -0.15).normalize();
   const WL = ball.clone().addScaledVector(nL, -ON).addScaledVector(hL, -PALM)
-    .lerp(at(X, 0.08, -0.4, sh - 0.32), g).lerp(at(X, 0.03, -0.25, 0.47 * p.h + up), down);
-  form.arms.applyArm(0, WL, _v.copy(X.r).multiplyScalar(-0.9).addScaledVector(UP, -0.8).normalize().clone(), lerp(1, 0.85, g));
+    .lerp(form.arms.arms[0].up.getWorldPosition(new THREE.Vector3()).addScaledVector(out, arm * 1.1), g).lerp(at(X, 0.03, -0.25, 0.47 * p.h + up), down);
+  form.arms.applyArm(0, WL, _v.copy(X.r).multiplyScalar(-0.5).addScaledVector(UP, -0.6).addScaledVector(X.f, -0.6).normalize().clone(), 1);
   const hang = [X.f.clone().multiplyScalar(0.3).addScaledVector(UP, -1).normalize(), X.r.clone()];        // (the left hand hanging, the palm in)
-  const h0 = hL.lerp(X.f, g).lerp(hang[0], down).normalize(), n0 = nL.lerp(_w.copy(UP).negate(), g).lerp(hang[1], down);
-  layHand(form.hands, 0, h0, n0.addScaledVector(h0, -n0.dot(h0)).normalize(), lerp(1, 0.8, g), lerp(OPEN, 0.3, g));
+  const h0 = hL.lerp(out, g).lerp(hang[0], down).normalize(), n0 = nL.lerp(_w.copy(UP).negate(), g).lerp(hang[1], down);
+  layHand(form.hands, 0, h0, n0.addScaledVector(h0, -n0.dot(h0)).normalize(), 1, lerp(OPEN, 0.15, g));
   // the head: off the ring once the ball is through it
   headRest(p.a, 0.8 * ease(after / 0.3));
   // the legs: the right knee up from the take-off and down again once the ball is in; hanging, both swing through
