@@ -93,7 +93,12 @@ html.touch #pickuphud .how { display: none; }
 #pickuppick h3 { margin: 0 0 6px; font: 800 14px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); display: flex; align-items: center; justify-content: space-between; }
 #pickuppick .heroes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 #pickuppick .heroes button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px 4px; border-radius: 8px; border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); min-width: 0; }
-#pickuppick .heroes button.on { border-color: var(--blue, #143c8c); background: #e7eefc; }
+/* (the team each is in: 청팀 · 백팀 strips as on the teams' boxes, those resting greyed) */
+#pickuppick .heroes button.blue { border-top: 5px solid #1c3f94; }
+#pickuppick .heroes button.white { border-top: 5px solid #b9b3a2; }
+#pickuppick .heroes button.rest { border-top: 5px solid #e6e1d4; background: #f3f1ec; }
+#pickuppick .heroes button.rest :is(canvas, b) { opacity: .55; }
+#pickuppick .heroes button.on { border-color: var(--blue, #143c8c); border-top-color: #1c3f94; background: #e7eefc; }
 #pickuppick .heroes canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #e9e3d2; }
 #pickuppick .heroes b { font-size: 12.5px; white-space: nowrap; }
 #pickuppick .heroes small { font-size: 10.5px; font-weight: 700; color: #6a7380; }

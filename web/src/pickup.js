@@ -2034,7 +2034,17 @@ export class Pickup {
   }
   drawPicker() {
     const P = this.pickEl, pr = this.prefs, st = ROSTER[this.hero], q = (s) => P.querySelector(s);
-    for (const b of P.querySelectorAll('.heroes button')) b.classList.toggle('on', b.dataset.id === this.hero);
+    // (the faces in the teams' order, 청팀 · 백팀 · 쉬는 선수, each with its team's colour: the buttons are moved, their
+    // portraits kept)
+    const H = q('.heroes'), side = (id) => this.teams.findIndex((t) => t.includes(id));
+    for (const id of [...this.teams[0], ...this.teams[1], ...this.bench()]) {
+      const b = H.querySelector(`button[data-id=${id}]`), t = side(id);
+      if (!b) continue;
+      b.classList.toggle('on', id === this.hero);
+      b.classList.toggle('blue', t === 0); b.classList.toggle('white', t === 1); b.classList.toggle('rest', t < 0);
+      b.title = `${nameOf(id)} · ${t < 0 ? '쉬는 선수' : TEAMS[t].name}`;
+      H.appendChild(b);
+    }
     q('.stat').innerHTML = `<p><b>${nameOf(this.hero)}</b> ${POS[st.pos].name}${st.dunk ? ' <em>덩크 가능</em>' : ''}</p>`
       + STATS.map(([k, name]) => `<div class="bar"><span>${name}</span><i><u style="width:${st[k]}%"></u></i><b>${st[k]}</b></div>`).join('')
       + `<p class="rel">슛을 놓는 때: <b>${releaseName(st.rel || 0)}</b></p>`;
