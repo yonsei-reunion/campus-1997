@@ -2,9 +2,10 @@
 // 이름이 나온 것만(books97.js, 고증 4.10.12.2). 한 권을 누르면 지은이 · 출판사 · 그해 값 · 한 줄 소개 · 실린 호가 나오고
 // 「이 책 사기」로 책가방에 담는다(이 브라우저에 남음, 값은 내지 않음). 담은 책은 주소로 보낸다
 // (play.html?indoor=bookshop&books=<id>.<id>…: 그 주소로 들어온 사람의 창 맨 위에 「친구가 고른 책」).
-// 본문 · 표지 그림은 싣지 않는다: 표지 자리는 제목을 얹은 빈 표지(색은 id 에서).
+// 본문은 싣지 않는다. 표지는 그 무렵 판의 그림을 서점 사이트에서 불러오고(books97.js c), 그림이 없거나 못 받으면
+// 제목을 얹은 빈 표지(색은 id 에서).
 import { safeGet, safeSet, copyButton } from './util.js';
-import { BOOKS, SHOP_NEWS, booksFor, inkOf, issueOf, namesOf, won } from './books97.js';
+import { BOOKS, SHOP_NEWS, booksFor, coverSite, coverUrl, inkOf, issueOf, namesOf, won } from './books97.js';
 import './books.css';
 
 const KEY = 'y97-books';
@@ -16,9 +17,11 @@ function buyBook(id) { const a = ownedBooks(); if (!a.includes(id)) { a.push(id)
 function dropBook(id) { safeSet(KEY, JSON.stringify(ownedBooks().filter((q) => q !== id))); }
 export const bagUrl = (ids) => `${location.origin}${location.pathname}?indoor=bookshop&books=${ids.join('.')}`;
 
+// (그림은 글자 표지 위에 덮고, 못 받으면 그림만 빠져 글자 표지가 남음)
 const cover = (b) => {
-  const [bg, fg] = inkOf(b.id);
-  return `<span class="bs-cover" style="--bg:${bg};--fg:${fg}"><b>${esc(b.t)}</b>${b.alt ? `<i>${esc(b.alt)}</i>` : ''}<small>${esc(namesOf(b))}</small><em>${esc(b.pub)}</em></span>`;
+  const [bg, fg] = inkOf(b.id), url = coverUrl(b, 200);
+  const art = url ? `<img src="${esc(url)}" alt="「${esc(b.t)}」 표지" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  return `<span class="bs-cover" style="--bg:${bg};--fg:${fg}"><b>${esc(b.t)}</b>${b.alt ? `<i>${esc(b.alt)}</i>` : ''}<small>${esc(namesOf(b))}</small><em>${esc(b.pub)}</em>${art}</span>`;
 };
 
 // opts: { season(): 게임의 계절, onBuy(book), onClose() }
@@ -61,7 +64,7 @@ export class BookTable {
         ${mine.length ? `<div class="bs-rack">${row(mine)}</div><p class="bs-bag"><button type="button" class="bs-copy">책가방 주소 복사</button> 이 주소를 받은 친구는 서점에 들어와 내가 고른 책을 봐요</p>`
     : '<p class="bs-none">아직 산 책이 없어요. 책을 누르고 「이 책 사기」를 눌러 보세요.</p>'}
       </div>
-      <footer>표지 그림과 본문은 싣지 않았어요. 값은 기사에 적힌 1997년 값이에요.</footer>
+      <footer>표지는 그 무렵 판의 그림을 서점 사이트(알라딘 · 예스24)에서 불러와요. 그림이 없는 책은 제목만 적은 표지예요. 본문은 싣지 않았어요. 값은 기사에 적힌 1997년 값이에요.</footer>
     </div>`;
     this.root.querySelector('.bs-x').onclick = () => this.close();
     for (const b of this.root.querySelectorAll('.bs-book')) b.onclick = () => this.detail(BOOKS.find((q) => q.id === b.dataset.id));
@@ -79,6 +82,7 @@ export class BookTable {
           <dl>
             <div><dt>실린 곳</dt><dd>${esc(issueOf(b))} · ${esc(b.at[2])}</dd></div>
             ${b.won ? `<div><dt>1997년 값</dt><dd>${won(b.won)}</dd></div>` : ''}
+            ${b.c ? `<div><dt>표지의 판</dt><dd>${esc(b.ed)} (${coverSite(b)})</dd></div>` : ''}
           </dl>
         </div>
       </div>

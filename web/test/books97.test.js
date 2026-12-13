@@ -1,7 +1,7 @@
 // 오늘의 책 평대의 책 (src/books97.js): 책 자료와 계절 · 주소 규칙.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOOKS, SEASON_DAY, booksFor, pickBooks, issueOf, namesOf, inkOf, won } from '../src/books97.js';
+import { BOOKS, SEASON_DAY, booksFor, pickBooks, issueOf, namesOf, inkOf, won, coverUrl, coverSite } from '../src/books97.js';
 import { onulBoards } from '../src/onulboards.js';
 
 test('책마다 id 가 다르고, 제목 · 지은이 · 실린 지면 · 소개가 있다', () => {
@@ -35,6 +35,27 @@ test('책가방 주소의 책: 아는 id 만, 한 번씩, 적힌 차례로', () 
   assert.deepEqual(pickBooks('walden,toji').map((b) => b.id), ['walden', 'toji']);
   assert.deepEqual(pickBooks(null), []);
   assert.deepEqual(pickBooks(''), []);
+});
+
+test('표지 그림: CORS 로 주는 두 곳(알라딘 · 예스24)의 주소와 1997년이나 그 전의 판', () => {
+  const withArt = BOOKS.filter((b) => b.c);
+  assert.ok(withArt.length >= 20, `표지 ${withArt.length}권`);
+  for (const b of BOOKS) {
+    if (!b.c) { assert.equal(coverUrl(b), null, b.id); assert.equal(b.ed, undefined, b.id); continue; }
+    assert.match(b.c, /^https:\/\/(image\.aladin\.co\.kr\/product\/\d+\/\d+\/cover200\/[0-9A-Za-z_]+\.(jpg|gif)|image\.yes24\.com\/goods\/\d+\/L)$/, b.id);
+    const y = Number(b.ed?.match(/(\d{4})년/)?.[1]);
+    assert.ok(y >= 1980 && y <= 1997, `${b.id}: ${b.ed}`);
+    assert.ok(coverSite(b), b.id);
+  }
+  assert.equal(new Set(withArt.map((b) => b.c)).size, withArt.length);
+});
+
+test('표지 그림의 크기: 그릴 너비에 맞게', () => {
+  const al = BOOKS.find((b) => b.c?.includes('aladin')), ye = BOOKS.find((b) => b.c?.includes('yes24'));
+  assert.match(coverUrl(al, 96), /\/cover150\//);
+  assert.match(coverUrl(al, 192), /\/cover200\//);
+  assert.match(coverUrl(ye, 96), /\/M$/);
+  assert.match(coverUrl(ye, 192), /\/L$/);
 });
 
 test('실린 곳과 값의 글', () => {

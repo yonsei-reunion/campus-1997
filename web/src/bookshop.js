@@ -17,7 +17,8 @@
 //   (4.6 m x 6.7 m): here it goes on behind the house's own stair hall (east of the bay) to the house's east wall
 // The tables' books (books97.js, 고증 4.10.12.2): the books named in the 연세춘추 of 1997 (its reviews, 「새로 나온 책」,
 // the books it recommended to freshmen, the two named among those seized here on 1997-10-29), each on a pile's top with
-// its name on a plain cover; within reach of a table 「평대의 책 보기」 (src/books.js) to look at one and buy it.
+// its name on a plain cover and over it the cover's picture of an edition of 1997 or before where one is found (books97.js c:
+// fetched from the bookshops' sites, not kept in the repository); within reach of a table 「평대의 책 보기」 (src/books.js) to look at one and buy it.
 // Guessed (고증 4.10.12 「남은 한계」): how many tables and where (the three shots do not join into a plan), the stair
 // hall's size and so the back room's, the floor, the chairs, the counter's shape. The stairs down to the basement
 // (「지하틈새」) are left out: no source says whether they were in the shop or behind a door of their own (#279).
@@ -28,7 +29,7 @@ import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, FONT, canvas, rnd, tex, tiles } from './indoorkit.js';
-import { BOOKS, booksFor, inkOf, namesOf } from './books97.js';
+import { BOOKS, booksFor, coverUrl, inkOf, namesOf } from './books97.js';
 
 const STEP = 0.12;                   // the floor over the alley (the stone step along the front)
 const V_G = 0.08;                    // the glass, set back in the opening
@@ -197,7 +198,8 @@ export class Bookshop {
       }
     })) });
     // the tops of the piles that are books of books97.js: the name, who wrote it, the publisher on a plain cover of
-    // the book's colour (no cover art); a book not yet out in the game's season: a cover without words (setSeason)
+    // the book's colour, and the cover's picture over it as it comes in (drawCovers); a book not yet out in the game's
+    // season: a cover without words (setSeason)
     this.titleCv = canvas(T_COLS * (mob ? 96 : 192), T_ROWS * (mob ? 128 : 256), () => {});
     M.titles = std({ roughness: 0.6, map: tex(this.titleCv) });
     this.drawTitles();
@@ -244,8 +246,42 @@ export class Bookshop {
       lines(namesOf(b), cw - pad * 2).slice(0, 2).forEach((l, k) => { if (y1 + (k + 1) * ch * 0.07 < y0 + ch * 0.84) x.fillText(l, x0 + pad, y1 + k * ch * 0.07); });
       x.fillRect(x0 + pad, y0 + ch * 0.87, cw - pad * 2, Math.max(1, ch * 0.006));
       if (b.pub) { x.font = `500 ${Math.round(ch * 0.048)}px ${FONT}`; x.fillText(b.pub, x0 + pad, y0 + ch * 0.895); }
+      if (this.art?.[b.id]) this.drawArt(i, this.art[b.id]);
     });
     if (this.M?.titles) this.M.titles.map.needsUpdate = true;
+    this.drawCovers();
+  }
+  // the covers' pictures (books97.js coverUrl: 알라딘 · 예스24, served with CORS) over the plain covers, each as it comes
+  // in; a picture that does not come leaves the plain cover
+  drawCovers() {
+    const cw = this.titleCv.width / T_COLS;
+    this.art ??= {};
+    this.asked ??= new Set();
+    for (const b of BOOKS) {
+      const url = coverUrl(b, cw);
+      if (!url || this.asked.has(b.id)) continue;
+      this.asked.add(b.id);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        if (this.gone) return;
+        this.art[b.id] = img;
+        if (!booksFor(this.o.season).includes(b)) return;            // (not out yet: drawn when its season comes)
+        this.drawArt(BOOKS.indexOf(b), img);
+        if (this.M?.titles) this.M.titles.map.needsUpdate = true;
+      };
+      img.src = url;
+    }
+  }
+  // one picture into its book's cell, cut to the cell's shape (not stretched), the spine's side shaded as on the plain cover
+  drawArt(i, img) {
+    const cv = this.titleCv, x = cv.getContext('2d'), cw = cv.width / T_COLS, ch = cv.height / T_ROWS;
+    const x0 = (i % T_COLS) * cw, y0 = Math.floor(i / T_COLS) * ch, iw = img.naturalWidth, ih = img.naturalHeight;
+    if (!iw || !ih) return;
+    const k = Math.min(iw / cw, ih / ch), sw = cw * k, sh = ch * k;
+    x.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x0, y0, cw, ch);
+    x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(x0, y0, cw * 0.035, ch);
   }
   // the game's season changed: the books out by that day (books97.js booksFor)
   setSeason(v) {
@@ -673,6 +709,7 @@ export class Bookshop {
   }
 
   dispose() {
+    this.gone = true;
     const p = this.o.player;
     if (p) { p.camTop = null; p.camDistMax = null; }
     this.scene.traverse((o) => {

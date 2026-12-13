@@ -28,6 +28,8 @@
 .bs-cover em { position: absolute; left: 9px; right: 9px; bottom: 8px; font-style: normal; font-size: 9.5px; opacity: .7; border-top: 1px solid currentColor; padding-top: 3px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bs-cover em:empty { display: none; }
+/* 표지 그림: 글자 표지를 덮음(비율이 조금 다르면 가장자리를 잘라 늘리지 않음) */
+.bs-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--bg); }
 .bs-bag { margin: 10px 0 0; font-size: 12.5px; color: #6a6458; }
 .bs-bag button { border: 0; border-radius: 8px; padding: 7px 11px; margin-right: 6px; background: #e5ded0; font: inherit; font-weight: 700; cursor: pointer; color: #1c1c22; }
 .bs-bag button.done { background: var(--yellow, #ffe76a); }
