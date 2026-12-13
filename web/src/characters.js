@@ -422,10 +422,9 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         pStrand = 0.4 * pLock + 0.6 * pFine;
         if ( vLeg.w > 0.5 ) {
           // hair that hangs thins out to its ends: the longest strands reach the hem, few and thin, most end short
-          // of it. A cut that lies on the head (a fringe, a hairline: a shallow raggedness) keeps its line: nearly
-          // every hair ends at it, and single thin ones short of it
+          // of it. At a fringe or hairline let fine strands end a little earlier to soften the edge against skin.
           float hEnd = clamp( ( 0.15 * pLock + 0.40 * pFine + 0.45 * hThin - 0.3 ) * 2.5, 0.0, 1.0 );
-          float hCut = vLeg.z * ${HAIR.wisp.toFixed(3)} * pow( 1.0 - hEnd, mix( 2.4, 1.0, smoothstep( 0.25, 0.5, vLeg.z ) ) ) * pHairN;
+          float hCut = vLeg.z * ${HAIR.wisp.toFixed(3)} * pow( 1.0 - hEnd, mix( 1.65, 1.0, smoothstep( 0.25, 0.5, vLeg.z ) ) ) * pHairN;
           if ( vLeg.x * ${HAIR.tip.toFixed(3)} < hCut ) discard;
         }
         diffuseColor.rgb *= mix( 1.0, 0.66 + 0.68 * pStrand, pHairN );

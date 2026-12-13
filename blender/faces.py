@@ -395,9 +395,9 @@ def draw_face(rig, face, skin, brow):
         ts2 = np.linspace(-0.36, 0.36, 12)
         cv.ink(cv.stroke([(mw * t, mz - lip * 1.12 + 0.0012 * t * t / 0.13) for t in ts2], 0.0004, soft=1.5), LINE, 0.45)
     half = mt / 2 * (0.55 + 0.45 * (1 - ts * ts) ** 0.5)
-    cv.ink(cv.stroke([(mw * t, curve(t)) for t in ts], half), MOUTH)
+    cv.ink(cv.stroke([(mw * t, curve(t)) for t in ts], half), MOUTH, 0.84)
     for sx in (1, -1):
-        cv.ink(cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.62), MOUTH, 0.9)
+        cv.ink(cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.62), MOUTH, 0.70)
     # the nostrils, and the face's soft shades and colours as the near picture has them (under the white of the eye
     # they do not show)
     cv.rgb *= 1 - NOSTRIL['far'] * nostrils(rig, face, cv.X, cv.Z)[0][..., None] * (1 - np.asarray(NOSTRIL['ink']))
@@ -687,6 +687,9 @@ def skin_shade(rig, face, X, Z, px, window=False):
         tint(np.exp(-np.maximum(Z - zt, 0.0) / 0.0034) * (Z > zt - px) * beside, SHADE, min(0.5, 0.30 * deep))
         v = np.maximum(zb - Z, 0.0)
         tint((1 - np.exp(-v / 0.0012)) * np.exp(-v / 0.0050) * beside, (.82, .70, .70), 0.13 if age != 'old' else 0.36)
+        # Cool half-tone below the inner lid, fading into the warmer cheek.
+        tint(_gauss(T, v, -0.28, 0.006, 0.72, 0.005) * _smooth(0, 0.003, v),
+             (.74, .70, .84), min(0.38, 0.23 * deep))
     mz = f['mouth_dz']
     nz = f['nose_dz'] + face.get('nose_foot', 0.0)
     mw, lip, _, _ = lip_edges(rig, face, [0.0])[4]
@@ -697,14 +700,17 @@ def skin_shade(rig, face, X, Z, px, window=False):
     tint(_gauss(X, Z, 0.0, mz - lip - 0.0040, 0.60 * mw, 0.0030), SHADE, 0.32)
     tint(_gauss(X, Z, 0.0, nz - 0.0030, 0.0110, 0.0040), SHADE, 0.12)
     tint(nostrils(rig, face, X, Z)[1], SHADE, NOSTRIL['groove'])
-    # a little colour on the cheeks and the nose (a young woman's cheeks more)
-    for sx in (1, -1):
-        if woman and not age:
-            to2, s2 = BLUSH
-            dd = np.hypot((X - sx * 0.043) / 0.017, (Z - (nz + 0.012)) / 0.011)
-            tint(_smooth(1.0, 0.25, dd), to2, s2)
-        tint(_gauss(X, Z, sx * 0.040, nz + 0.012, 0.020, 0.015), (1.0, .88, .86), min(0.6, (0.20 if woman else 0.26) * face.get('flush', 1.0)))
-    tint(_gauss(X, Z, 0.0, nz + 0.009, 0.012, 0.010), (1.0, .88, .86), 0.22)
+    # The same colour on both sides and at both distances. The flush follows the cheekbone
+    # up towards the temple, with a softer patch closer to the nose.
+    x = np.abs(X)
+    flush = face.get('flush', 1.0)
+    cheek = Z - (nz + 0.015 + 0.34 * (x - 0.040))
+    if woman and not age:
+        tint(_gauss(x, cheek, 0.043, 0, 0.015, 0.010), *BLUSH)
+    tint(_gauss(x, cheek, 0.037, 0, 0.022, 0.017), (1.0, .80, .78), min(0.6, 0.34 * flush))
+    tint(_gauss(x, Z, 0.015, nz + 0.003, 0.006, 0.006), (.95, .76, .73), 0.34)
+    tint(_gauss(x, Z, 0.0, nz + 0.009, 0.012, 0.010), (1.0, .82, .80), 0.32)
+    tint(_gauss(x, Z, 0.0, 0.030, 0.036, 0.017), (1.0, .95, .84), 0.23)
     if window:
         edge = np.minimum(np.minimum(X + HALF, HALF - X), np.minimum(TOP - Z, Z - (TOP - 2 * HALF)))
         mul = 1 + (mul - 1) * _smooth(MARGIN, MARGIN + 0.005, edge)[..., None]
@@ -1061,7 +1067,6 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     strength = min(1.0, strength * face.get('lip_ink', 1.0))
     tx, cz, up_edge, lo_edge, (mw, lip, hu, _) = lip_edges(rig, face, X)
     curve = lambda t: lip_edges(rig, face, mw * np.asarray(t, float))[1]                       # noqa: E731
-    bow = face.get('bow', 1.0)
     upper = np.clip(0.5 + (up_edge - Z) / (4.0 * px), 0.0, 1.0) * np.clip(0.5 + (Z - cz) / (1.5 * px), 0.0, 1.0) * (np.abs(tx) < 0.9)
     lower = np.clip(0.5 + (cz - Z) / (1.5 * px), 0.0, 1.0) * np.clip(0.5 + (Z - lo_edge) / (8.0 * px), 0.0, 1.0) * (np.abs(tx) < 0.82)
     vu = np.clip((Z - cz) / np.maximum(up_edge - cz, 1e-5), 0.0, 1.0)
@@ -1071,14 +1076,18 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     base = 1 - strength + strength * np.asarray(to)
     shade_u = (0.80 + 0.12 * vu) * (1 + 0.035 * lines)
     shade_l = (0.93 + 0.20 * np.exp(-((vl - 0.36) / 0.22) ** 2) * np.exp(-(tx / 0.45) ** 2) - 0.10 * _smooth(0.6, 1.0, vl)) * (1 + 0.045 * lines)
-    for cover, shade in ((upper, shade_u), (lower, shade_l)):
+    # Let the colour fade into the skin before the lip's rim. Keep the wet area and
+    # the line that opens when speaking in their original places.
+    upper_ink = upper * (1 - 0.60 * _smooth(0.52, 1.0, vu)) * _smooth(0.90, 0.66, np.abs(tx))
+    lower_ink = lower * (1 - 0.75 * _smooth(0.48, 1.0, vl)) * _smooth(0.82, 0.60, np.abs(tx))
+    for cover, shade in ((upper_ink, shade_u), (lower_ink, shade_l)):
         a = cover[..., None]
         mul *= 1 - a + a * np.clip(base * shade[..., None], 0.0, 1.2)
     ts = np.linspace(-1.0, 1.0, 81)
     half = mt / 2 * (0.55 + 0.45 * (1 - ts * ts) ** 0.5)
     mouth = [(mw * t, curve(t)) for t in ts]
-    tint(ink, cv.stroke(mouth, half, soft=1.5 * fine), MOUTH, 0.45)
-    tint(ink, cv.stroke(mouth, half * 0.5, soft=2.0), MOUTH, 0.9)
+    tint(ink, cv.stroke(mouth, half, soft=1.5 * fine), MOUTH, 0.36)
+    tint(ink, cv.stroke(mouth, half * 0.5, soft=2.0), MOUTH, 0.72)
     for sx in (1, -1):
         tint(ink, cv.disc(sx * mw, curve(1.0) + 0.0002, mt * 0.40, soft=4.0), MOUTH, 0.45)
     # (the shade under the lower lip, under the nose and round its wings, the colour on the cheeks: skin_shade)

@@ -3,6 +3,7 @@ near (assets/models/people/faces/*.png: blender/characters.py -- faces writes th
 relief <id>_n.png goes lossless: lossy colour halves the resolution of two of its three channels, which are a normal's
 x and y and the gloss, and leaves errors of up to a half at the lids' edges).
 
+The shared face atlas (assets/models/people/faces.png) also goes lossless to keep the eyes and lettering exact.
 The PNGs stay the source (Blender reads leaf_<name>.png, the texture tools write them). Beside each one this writes
 <name>.webp, lossy colour (q90) with lossless alpha, and records the PNG's sha1 in tools/webp_sources.json.
 web/vite.config.js serves the .webp in place of the .png only while that sha1 still matches: a PNG rewritten without
@@ -44,7 +45,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEX = os.path.join(ROOT, 'web/public/assets/textures')
 RECORD = os.path.join(ROOT, 'tools/webp_sources.json')
 PATTERNS = ('leaf_*.png', 'litter_*.png')
-FACES = os.path.join(ROOT, 'web/public/assets/models/people/faces/*.png')     # (a face's colour under its alpha 0 is the eye: exact)
+FACE_ATLAS = os.path.join(ROOT, 'web/public/assets/models/people/faces.png')
+FACES = os.path.join(ROOT, 'web/public/assets/models/people/faces/*.png')
 LOSSLESS = ('sun_shadow.png', 'sun_ground.png')
 # the town's sign atlases and shop fronts (tools/make_textures.py): lettering, so lossless (lossy colour blurs the
 # strokes' edges and halves the colour's resolution), 2.73 → 1.70 MB of what comes after the start button
@@ -88,7 +90,8 @@ def to_webp(png, rec=None):
     im.load()
     relief = os.path.basename(os.path.dirname(png)) == 'faces' and png.endswith('_n.png')
     base = os.path.basename(png)
-    if base in LOSSLESS + SIGNS or base.replace('_1k.png', '.png') in SIGNS or relief:     # (a sign's phone copy too)
+    # The shared face atlas uses alpha for the whites of the eyes and lettering. Preserve RGB even at alpha zero.
+    if base in LOSSLESS + SIGNS or base.replace('_1k.png', '.png') in SIGNS or relief or os.path.abspath(png) == FACE_ATLAS:
         im.save(png[:-4] + '.webp', 'WEBP', lossless=True, quality=100, method=4, exact=True)
     else:
         # exact: keep the colour under transparent pixels (the atlases bleed their edge colour there for the mip maps)
@@ -169,8 +172,8 @@ def main(args):
     else:
         files = sorted(glob.glob(PBR))
         if '--pbr' not in args:
-            files = (sorted(p for pat in PATTERNS + LOSSLESS + SIGNS for p in glob.glob(os.path.join(TEX, pat))) + sorted(glob.glob(FACES))
-                     + sorted(glob.glob(STATUES)) + files)
+            files = (sorted(p for pat in PATTERNS + LOSSLESS + SIGNS for p in glob.glob(os.path.join(TEX, pat)))
+                     + glob.glob(FACE_ATLAS) + sorted(glob.glob(FACES)) + sorted(glob.glob(STATUES)) + files)
         if '--all' not in args:
             stale = lambda p: rec.get(_key(p)) != 'jpg:' + _sha1(p) and (
                 not os.path.exists(p[:-4] + '.webp') or rec.get(_key(p)) != _sha1(p))
