@@ -278,6 +278,8 @@
       // 한 프레임 뒤: 넘어가는 때
       if (st.stage === 'lay' && b.state === 'loose') {
         st.stage = 'loose'; st.sinceBlock = 0; st.blockT = t; ev.push('block');
+        // (막힌 손은 카메라 쪽(슛하는 선수의 왼쪽)으로 공을 돌아 나옴: 반대쪽이면 공 뒤에 가려 보이지 않음)
+        if (drv.hit) drv.hit.side = -1;
         // (손에 걸린 공이 손을 떠날 때의 빠르기: 게임은 걸려 있는 동안 b.stick.v 에 두었다가 씀)
         Object.assign(b.stick ? b.stick.v : b, { vx: O.pop[0], vy: O.pop[1], vz: O.pop[2] });
       } else if (st.stage === 'lay' && b.state !== 'held') { st.stage = 'fail'; ev.push(`ev_noblock_${b.state}`); }

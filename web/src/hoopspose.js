@@ -57,7 +57,7 @@ export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ?
 // a lay-up's take-off before the ring, its time in the air; the dunk's (with the hang)
 // (top: how far up from the way to the ring the palm of a lay-up faces at the top, rad; flick: how far over level
 // its fingers point once the ball is gone)
-export const LAY = { stop: 0.95, TJ: 0.62, top: 0.45, flick: 0.3, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
+export const LAY = { stop: 0.95, TJ: 0.62, top: 0.45, flick: 0.3, slip: 1.4, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, u) => a + (b - a) * u;
@@ -317,9 +317,10 @@ export function poseDribble(p, X, floor, dt, sp, back = 0) {
 // p.lay: { tg, TJ, ux, uy }, p.gone / p.relT: let go (then); rimAt(back, z): the world point `back` m before the
 // ring's centre (on the way the run came in), z m over the floor; held: the ball still in the hand. Gives the ball
 // (world), or null once it is gone. (dunk: the dunk instead, poseDunk)
-// hit: the lay-up was blocked ({ k: s ago, dir: the way the ball was sent, world }). While the ball is held on the
-// blocker's hand (BLOCK.stick) the shooter's hand is pushed back with it, the wrist bent back; as it leaves, the
-// hand swings out of its way to a side and turns over. Without it the ball went off through the hand that stood
+// hit: the lay-up was blocked ({ k: s ago, dir: the way the ball was sent, ball: where it is while it is held on the
+// blocker's hand, side: 1 | -1 to choose the side; all world }). While it is held (BLOCK.stick) the shooter's hand
+// slips round the ball's skin from behind it to its side (LAY.slip rad), then on out of its way. A hand that stood
+// was swallowed by the ball pushed back onto it, and the ball went off through it
 export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   if (dunk) return poseDunk(p, X, rimAt, held);
   p.form.last = null;
@@ -340,13 +341,21 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   // (once the ball is gone the wrist goes over after it: the fingers from up to forward (LAY.flick rad over level),
   //  the palm down. Left where it was, the hand stood bent back on the arm all the way down)
   const rel = p.gone ? (Number.isFinite(p.relT) ? ease((p.t - p.relT) / 0.18) : 1) : 0;
-  const kb = hit ? ease(hit.k / BLOCK.stick) : 0, sw = hit ? ease((hit.k - 0.6 * BLOCK.stick) / 0.22) : 0;
-  const aside = hit && hit.dir.dot(X.r) > 0.15 ? -1 : 1;                 // (the side the ball does not go to)
   if (hit) {
-    const ph = Math.PI / 2 + t1 + 0.6 * kb, turn = aside * 1.0 * sw * (_v.copy(X.f).applyAxisAngle(UP, 0.1).dot(X.r) > 0 ? 1 : -1);
+    // (the side the ball does not go to, or the one asked for)
+    const aside = hit.side || (hit.dir.dot(X.r) > 0.15 ? -1 : 1), kb = ease(hit.k / BLOCK.stick);
+    const ph = Math.PI / 2 + t1 + 0.25 * kb, turn = aside * LAY.slip * kb * (_v.copy(X.f).applyAxisAngle(UP, 0.1).dot(X.r) > 0 ? 1 : -1);
     hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph)).applyAxisAngle(UP, turn);
     n.copy(X.f).multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph)).applyAxisAngle(UP, turn);
-    W.addScaledVector(hit.dir, 0.1 * kb + 0.14 * sw).addScaledVector(X.r, aside * 0.26 * sw).addScaledVector(UP, -0.05 * sw);
+    if (hit.ball) {
+      // (on the ball's skin, from behind it round to its side, while the blocker's hand holds it)
+      W.copy(hit.ball).addScaledVector(n, -ON).addScaledVector(hd, -PALM);
+      p.hitW = W.clone();
+    } else if (p.hitW) {
+      // (the ball gone: on out to that side and down, off its way)
+      const go = ease((hit.k - BLOCK.stick) / 0.2);
+      W.copy(p.hitW).addScaledVector(X.r, aside * 0.16 * go).addScaledVector(UP, -0.1 * go);
+    }
   } else if (rel > 0) {
     const ph = lerp(Math.PI / 2 + t1, LAY.flick, rel);
     hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph));

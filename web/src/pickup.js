@@ -1666,7 +1666,7 @@ export class Pickup {
     let hit = null;
     if (p.hit && p.hit.t0 >= this.tNow - p.t - 1e-3) {
       const v = p.hit.v, o = this.world(p.x, p.y, 0);
-      hit = { k: this.tNow - p.hit.t0, dir: this.world(p.x + v.vx, p.y + v.vy, v.vz).sub(o).normalize() };
+      hit = { k: this.tNow - p.hit.t0, dir: this.world(p.x + v.vx, p.y + v.vy, v.vz).sub(o).normalize(), side: p.hit.side || 0, ball: b.stick && b.stick.v === v ? this.world(b.x, b.y, b.z) : null };
     }
     return poseLay(p, this.axes(p), (back, z) => this.world(rim.x - Y.ux * back, rim.y - Y.uy * back, z), p.state === 'dunk', (b.holder === p && b.state === 'held') || (b.state === 'slam' && b.slam.S.by === p), hit);
   }
