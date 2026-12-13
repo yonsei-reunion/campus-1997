@@ -938,7 +938,7 @@ export class Pickup {
   startJump(p) {
     if (p.state !== 'free' || p.cool > 0 || p.stun > 0) return;
     const T = 2 * Math.sqrt(2 * p.jumpH / G);
-    Object.assign(p, { state: 'jump', t: 0, jT: T, bw: 0 });
+    Object.assign(p, { state: 'jump', t: 0, jT: T, bw: 0, swat: null });
     p.vx *= 0.5; p.vy *= 0.5;
   }
   startSteal(p) {
@@ -1708,8 +1708,24 @@ export class Pickup {
     const s = b.state === 'held' ? b.holder : b.state === 'slam' ? b.slam.S.by : null;
     const at = K || (s && s.team !== p.team && (s.state === 'shoot' || s.state === 'layup' || s.state === 'dunk') && this.blockerOf(s) === p);
     p.bw = lerp(p.bw || 0, at ? 1 : 0, 1 - Math.exp(-dt / 0.05));
-    const block = p.bw > 0.02 ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? ease(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
-    poseJump(p, this.axes(p), !block && b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null, block);
+    // (a jump at a shot: one swing of the hand, hoopspose.js SWAT. It goes on through once the ball is off the hand,
+    //  or once the shot is gone past it: not back up)
+    // (up at one who has the ball, near: a block from the start, one hand. The right, unless he is well over on the left)
+    const X = this.axes(p), h = b.state === 'held' && b.holder?.team !== p.team && d2(b.holder, p) < 2.5 ? b.holder : null;
+    if ((at || h) && !p.swat) {
+      const o = at ? b : h, side = this.world(o.x, o.y, 0).sub(this.world(p.x, p.y, 0)).dot(X.r) < -0.3 ? 0 : 1;
+      p.swat = { side, hit: null };
+    }
+    const S = p.swat;
+    if (S && !S.hit && (K || (!at && S.W0))) {
+      const v = K?.v, o = this.world(p.x, p.y, 0);
+      const dir = v ? this.world(p.x + v.vx, p.y + v.vy, v.vz).sub(o) : X.f.clone();
+      dir.y = Math.min(dir.y, 0);
+      S.hit = { t0: this.tNow - (K ? K.t : BLOCK.stick), dir: dir.lengthSq() > 1e-6 ? dir.normalize() : X.f.clone() };
+    }
+    if (S?.hit) S.hit.k = this.tNow - S.hit.t0;
+    const block = p.bw > 0.02 && !(S?.hit && S.hit.k > BLOCK.stick) ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? ease(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
+    poseJump(p, X, !block && !S && b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null, block, S);
   }
   poseSteal(p) {
     const b = this.ball;
