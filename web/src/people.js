@@ -370,7 +370,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       const { stick, close } = HP.BLOCK, tc = 0.1 + p.jT / 2 - 0.05, k = p.t - tc, ez = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
       // (before his right shoulder, out in front: where a right hand goes up to)
       const rl = pv.worldToLocal(X.o.clone().add(X.r)).sub(pv.worldToLocal(X.o.clone()));
-      const L0 = new THREE.Vector3(0, p.reachW + 0.35, 0.75).addScaledVector(rl, 0.22), dl = new THREE.Vector3(0, -0.45, 1).normalize();
+      const L0 = new THREE.Vector3(0, p.reachW + 0.4, 0.9).addScaledVector(rl, 0.22), dl = new THREE.Vector3(0, -0.45, 1).normalize();
       let bl;
       if (k < 0) bl = new THREE.Vector3(0, 1.9, 2.2).lerp(L0, ez(1 + k / 0.45));
       else if (k < stick) bl = L0.clone().addScaledVector(dl, 0.1 * (k / stick) ** 2);

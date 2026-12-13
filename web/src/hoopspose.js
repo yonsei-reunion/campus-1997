@@ -515,9 +515,14 @@ export const SWAT = { raise: 0.8, wide: 0.2, cock: 0.12, end: 0.55, snap: 0.6, f
 function armUp(form, X, p, i, sd, W, hd, n) {
   const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), A = form.A * (p.a.tall || 1);
   const dir = UP.clone().addScaledVector(X.f, SWAT.raise).addScaledVector(X.r, sd * SWAT.wide).normalize();
-  W.copy(S0).addScaledVector(dir, A * 0.97);
+  // (a little past the arm's length: the girdle comes up and forward under a raised arm, and a target at the
+  //  length from where the shoulder was bent the arm, the elbow out)
+  W.copy(S0).addScaledVector(dir, A * 1.08);
   hd.copy(dir); n.copy(X.f).addScaledVector(hd, -X.f.dot(hd)).normalize();
 }
+// (how far a block's arms are its own, not the jump clip's: from the start of the crouch, so the clip's arms do not
+//  swing in together before the face first)
+const SWAT_IN = (p) => ease((p.t + 0.06) / 0.12);
 // (a hand down by the side `sd`: the arm hanging nearly straight, a little out and forward)
 const lowHand = (form, X, i, sd, p) => form.arms.arms[i].up.getWorldPosition(new THREE.Vector3())
   .addScaledVector(UP.clone().negate().addScaledVector(X.f, 0.25).addScaledVector(X.r, sd * 0.18).normalize(), SWAT.low * form.A * (p.a.tall || 1));
@@ -555,17 +560,17 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
       const ax = X.r.clone();
       if (v0.clone().applyAxisAngle(ax, 0.05).y > v0.y) ax.negate();
       // (and straightens as it goes: a swing is made with the arm out)
-      const v = v0.clone().applyAxisAngle(ax, (Math.asin(clamp(v0.y / L, -1, 1)) + SWAT.end) * f).setLength(lerp(L, Math.max(L, 0.95 * form.A * (p.a.tall || 1)), f));
+      const v = v0.clone().applyAxisAngle(ax, (Math.asin(clamp(v0.y / L, -1, 1)) + SWAT.end) * f).setLength(lerp(L, Math.max(L, 1.05 * form.A * (p.a.tall || 1)), f));
       W.copy(S0).add(v).lerp(lowHand(form, X, i, sd, p), g);
       const dir = v.normalize(), fing = dir.clone().applyAxisAngle(ax, SWAT.snap * f), palm = ax.clone().cross(fing).normalize();
       const k0 = ease(k / 0.06);
       hd.copy(swat.hd0).lerp(fing, k0).lerp(UP.clone().negate().addScaledVector(X.f, 0.35), g).normalize();
       n.copy(swat.n0).lerp(palm, k0).lerp(X.r.clone().multiplyScalar(-sd), g).addScaledVector(hd, -n.dot(hd)).normalize();
-      wi = ease(p.t / 0.16);
+      wi = SWAT_IN(p);
     } else if (i === swat?.side && !(sh && i === hand)) {
       // (on the way up, before the hand goes out to the ball)
       armUp(form, X, p, i, sd, W, hd, n);
-      wi = ease(p.t / 0.16);
+      wi = SWAT_IN(p);
     } else if (i === off) {
       // (the other arm up with it, and down by his side, a little out and forward, once the ball is on the one hand)
       armUp(form, X, p, i, sd, W, hd, n);
@@ -578,7 +583,7 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
         hd.lerp(UP.clone().negate().addScaledVector(X.f, 0.35), d).normalize();
         n.lerp(X.r.clone().multiplyScalar(-sd), d).addScaledVector(hd, -n.dot(hd)).normalize();
       }
-      wi = ease(p.t / 0.16);
+      wi = SWAT_IN(p);
     } else if (i === hand) {
       const bw = block.w, to = block.ball.clone().sub(sh[i]).normalize();
       const up = UP.clone().addScaledVector(to, -to.y);
@@ -594,13 +599,14 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
         // (cocked over the ball till it is on it; where it met the ball kept for the follow-through)
         W.addScaledVector(up, SWAT.cock * (1 - block.on) * bw);
         swat.W0 = W.clone(); swat.hd0 = hd.clone(); swat.n0 = n.clone();
-        wi = Math.max(w, ease(p.t / 0.16));
+        wi = Math.max(w, SWAT_IN(p));
       }
     }
     // (a block's arms let go to the body's own once he is down)
     if (swat?.side != null) wi *= 1 - ease((p.t - 0.1 - p.jT - 0.05) / 0.35);
-    // (the elbow: out and forward; in a block out and down, so it bends the way an arm does)
-    const pole = swat?.side != null ? _v.copy(X.r).multiplyScalar(sd).addScaledVector(UP, -0.5) : _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4);
+    // (the elbow: out and forward; in a block mostly down and a little out, so an arm bent to a ball near the head
+    //  drops its elbow under the hand, not out level with the shoulder)
+    const pole = swat?.side != null ? _v.copy(X.r).multiplyScalar(sd * 0.45).addScaledVector(UP, -0.9) : _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4);
     form.arms.applyArm(i, W, pole.normalize().clone(), wi);
     layHand(form.hands, i, hd, n, wi, 0.1);
   }
