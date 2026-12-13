@@ -221,6 +221,7 @@ def music(n, slow, dunk, hits=()):
     quiet = lambda t: slow[0] - 0.1 <= t < dunk
     b = 0
     t0 = 0.3
+    synced = False
     while t0 < n / SR - 1.5 * BAR:
         bass, ch = PROG[b % 4]
         drums = not quiet(t0)
@@ -252,10 +253,12 @@ def music(n, slow, dunk, hits=()):
         b += 1
         t0 += BAR
         # (덩크가 들어가면 그 자리에서 다시: 마디를 덩크에 맞춤)
-        if t0 > dunk > t0 - BAR and dunk > slow[0]:
+        # 한 번만: t0 = dunk 뒤의 dunk + BAR - BAR 가 반올림으로 dunk 보다 작으면 끝없이 되돌아감
+        if not synced and t0 > dunk > t0 - BAR and dunk > slow[0]:
             put(inst('crash'), dunk, 0.45)
             put(inst('kick'), dunk, 0.6)
             t0 = dunk
+            synced = True
     # (블록: 북을 한 번 세게)
     for h in hits:
         put(inst('kick'), h, 0.7)
