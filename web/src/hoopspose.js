@@ -510,7 +510,7 @@ export const BLOCK = { stick: 0.12, push: 0.1, short: 0.14, close: 0.35, finger:
 // forward and down to `end` rad under level in `follow` s, the wrist snapping over `snap` rad more, the palm leading;
 // then down by his side in `relax` s. The other arm goes up with it the same way, and once the ball is on the one
 // hand comes down to his side (the arm `low` of its length out, nearly straight) in `drop` s
-export const SWAT = { raise: 0.35, wide: 0.12, cock: 0.12, end: 0.55, snap: 0.6, follow: 0.18, relax: 0.25, low: 0.9, drop: 0.4 };
+export const SWAT = { raise: 0.8, wide: 0.2, cock: 0.12, end: 0.55, snap: 0.6, follow: 0.18, relax: 0.25, low: 0.9, drop: 0.4 };
 // (an arm up before him, straight, the palm forward: the swing's before the hand goes out to the ball, the other's)
 function armUp(form, X, p, i, sd, W, hd, n) {
   const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), A = form.A * (p.a.tall || 1);
