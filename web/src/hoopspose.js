@@ -19,7 +19,7 @@ export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // Then the hand takes the front of the ring (`grab` s) and he hangs on it `hang` s, as dunkers do: the body let down
 // `sag` m onto the arm and swung `swing` m on under the ring (and `dip` m lower at the bottom of the swing), before he
 // lets go and comes down in `fall` s
-export const DUNK = { stop: 0.48, over: 0.13, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.3, fall: 0.32, sag: 0.12, dip: 0.07, swing: 0.16,
+export const DUNK = { stop: 0.48, over: 0.13, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.2, fall: 0.32, sag: 0.12, dip: 0.07, swing: 0.16,
   sink: 0.05, carry: 0.6, cock: 2.15, flush: 0.4 };
 // the dunk's times after the take-off (s) for a lay Y: the ball gone (t1), hanging (t2), letting go (t3), down (t4:
 // its time in the air). Y.hang: how long he hangs (0: not at all, the ball knocked off him)
@@ -28,7 +28,7 @@ export function dunkTimes(Y) {
   return { hang, t1, t2, t3, t4: t3 + DUNK.fall };
 }
 // how far the swing under the ring has gone at s (0..1; 0 without the hang)
-export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ? ease((s - D.t1) / (DUNK.grab + 0.22)) : 0; };
+export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ? ease((s - D.t1) / (DUNK.grab + 0.75 * D.hang)) : 0; };
 // a lay-up's take-off before the ring, its time in the air; the dunk's (with the hang)
 export const LAY = { stop: 0.95, TJ: 0.62, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
 
