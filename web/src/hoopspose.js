@@ -28,7 +28,7 @@ export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // He hangs on it `hang` s, as dunkers do: the body let down
 // `sag` m onto the arm and swung `swing` m on under the ring (and `dip` m lower at the bottom of the swing), before he
 // lets go and comes down in `fall` s
-export const DUNK = { stop: 0.48, over: 0.15, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.12, hang: 0.15, fall: 0.32, sag: 0.165, dip: 0.07, swing: 0.16,
+export const DUNK = { stop: 0.48, over: 0.15, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.12, hang: 0.10, fall: 0.32, sag: 0.165, dip: 0.07, swing: 0.16,
   sink: 0, short: 0.082, drift: 0.7, carry: 0.6, cock: 2.15, flush: 0.25, snap: -0.12, off: 60, offF: -0.05 };
 // the dunk's times after the take-off (s) for a lay Y: the ball gone (t1), hanging (t2), letting go (t3), down (t4:
 // its time in the air). Y.hang: how long he hangs (0: not at all, the ball knocked off him)

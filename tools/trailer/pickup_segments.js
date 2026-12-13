@@ -120,7 +120,7 @@
     fall: 1.3,             // 블록 뒤 손과 공을 당겨 보는 시간(장면의 초: 걸린 공이 손을 떠나 떨어지기 시작할 때까지)
     lag: 0.8, slowBy: 0.74, // 공을 뺏긴 상대가 멈칫하는 시간(초)과 따라오는 빠르기의 배
     lane: -0.5,            // 몰고 가는 줄(y)
-    hang: 0.95,             // 덩크가 들어간 뒤 느린 화면을 이어 가는 시간(장면의 초: 림에 매달렸다 손을 놓을 때까지)
+    hang: 0.8,              // 덩크가 들어간 뒤 느린 화면을 이어 가는 시간(장면의 초: 림에 매달렸다 손을 놓을 때까지)
     out: 6.8,              // 덩크 뒤 카메라가 물러나는 시간(초)
   };
   const MSG_ONLY = '#pickuphud .bar, #pickuphud .how, #pickuphud .hint, #pickuplabel, #pickupgauge, #pickuptouch { display: none !important; }';
