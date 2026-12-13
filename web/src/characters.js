@@ -1223,12 +1223,34 @@ function skirtTube(root, meshes) {
 // (so a point of the shoulder is never shared between two bones a right angle apart, which drew it in toward the
 // joint with the arms down and overhead and let it stand out as a knob between). Whatever moves the arm (a clip, the
 // arms of the ball games, the collar's lift of armpose.js) moves the cap.
-const CAP_REST = new WeakMap();
+// The cap also swells across its length as the arm leaves where it hangs (the node's `hang`: the hanging arm's line
+// in the collar's frame, where the shoulder's shape was made): points shared between bones still draw in a little
+// (the cosine of a quarter of the arm's turn), and a raised arm's root looked thin where it met the trunk.
+//  gain  the swell per (1 - cos) of the angle between the arm and where it hangs;  max  the most
+//  lift  how far (m) the cap moves across its length, away from where the arm hangs (up, for an arm raised to the
+//        side or the front): the top of the shoulder beside the joint stays with the trunk while the sleeve's top
+//        turns in under it, which left a notch between hood and arm and the arm's root thinner than the arm.
+//        It grows as the square of the turn and is all there by `full` (1 - cos of the turn: 1.3 is 107 degrees
+//        from hanging, an arm 30 degrees above level), so a level arm has a third of it and a walking arm none
+export const CAP = { gain: 0.2, max: 1.3, lift: 0.032, full: 1.3 };
+const CAP_REST = new WeakMap(), _cv = new THREE.Vector3(), _cc = new THREE.Vector3();
 function capTurn(cap, arm) {
   let q0 = CAP_REST.get(cap);
   if (!q0) CAP_REST.set(cap, q0 = cap.quaternion.clone());       // (as the model has it: the upper arm's own, at rest)
   cap.quaternion.copy(q0).slerp(arm.quaternion, 0.5);
   cap.position.copy(arm.position);
+  const h = cap.userData.hang;
+  if (h) {
+    _cv.set(0, 1, 0).applyQuaternion(arm.quaternion);
+    const far = 1 - (_cv.x * h[0] + _cv.y * h[1] + _cv.z * h[2]);        // (0 hanging, 2 turned right round)
+    const k = Math.min(CAP.max, 1 + CAP.gain * far);
+    cap.scale.set(k, 1, k);
+    _cc.set(0, 1, 0).applyQuaternion(cap.quaternion);
+    const along = _cc.x * h[0] + _cc.y * h[1] + _cc.z * h[2];
+    _cv.set(along * _cc.x - h[0], along * _cc.y - h[1], along * _cc.z - h[2]);
+    const len = _cv.length();
+    if (len > 1e-4) cap.position.addScaledVector(_cv, CAP.lift * Math.min(1, (far / CAP.full) ** 2) / len);
+  }
   cap.updateMatrix();
   cap.matrixWorld.multiplyMatrices(cap.parent.matrixWorld, cap.matrix);
 }

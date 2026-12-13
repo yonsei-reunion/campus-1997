@@ -5878,6 +5878,12 @@ def shoulder_caps(parts, arm, rig):
         cb.rotation_quaternion = Quaternion().slerp(rot, 0.5)
         cb.location = loc
     M1 = posed()
+    # where the arm hangs, in the collar's own frame: the game reads how far the arm has turned from it (the node's
+    # extras `hang`) and swells the cap by that (web/src/characters.js CAP)
+    for side, name in CAP_BONES.items():
+        ua = P['UpperArm.' + side]
+        d = ((ua.parent.matrix.inverted() @ ua.matrix).to_3x3() @ Vector((0, 1, 0))).normalized()
+        arm.data.bones[name]['hang'] = [round(v, 5) for v in d]
     worst = 0.0
     for ob in parts:
         me = ob.data
