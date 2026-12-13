@@ -67,9 +67,11 @@ export class Builder {
     this.f = frame;
     this.parts = new Map();
   }
+  // frame.k -1: a mirrored frame, v to the right of u (recordshop.js). quad() keeps the order it is given, so of the
+  // helpers below only flat(), floor() and ceil() turn their corners for it; walls and boxes are the caller's
   w(u, v, h) {
-    const { x, y, z, c, s } = this.f;
-    return [x + u * c - v * s, z + h, -(y + u * s + v * c)];
+    const { x, y, z, c, s, k = 1 } = this.f;
+    return [x + u * c - v * k * s, z + h, -(y + u * s + v * k * c)];
   }
   part(m) {
     if (!this.parts.has(m)) this.parts.set(m, { p: [], n: [], uv: [], i: [] });
@@ -96,7 +98,7 @@ export class Builder {
   // ceilings of rooms that overlap); up: facing up (a floor) or down (a ceiling)
   flat(m, pts, h, s, up = true) {
     const W = pts.map(([u, v, hh]) => { const q = this.w(u, v, hh ?? h); return [q[0] / s, -q[2] / s]; });
-    const o = up ? [0, 1, 2, 3] : [3, 2, 1, 0];
+    const o = up === !(this.f.k < 0) ? [0, 1, 2, 3] : [3, 2, 1, 0];
     const P = o.map((i) => [pts[i][0], pts[i][1], pts[i][2] ?? h]);
     this.quad(m, P[0], P[1], P[2], P[3], 1, 1, null, o.flatMap((i) => W[i]));
   }
@@ -134,8 +136,14 @@ export class Builder {
     if (u0 > u1) [u0, h0, u1, h1] = [u1, h1, u0, h0];
     this.quad(m, [u0, v1, h0], [u1, v1, h1], [u1, v0, h1], [u0, v0, h0], s, s);
   }
-  floor(m, u0, u1, v0, v1, h, s = 1) { this.quad(m, [u0, v0, h], [u1, v0, h], [u1, v1, h], [u0, v1, h], s, s); }
-  ceil(m, u0, u1, v0, v1, h, s = 1) { this.quad(m, [u0, v1, h], [u1, v1, h], [u1, v0, h], [u0, v0, h], s, s); }
+  floor(m, u0, u1, v0, v1, h, s = 1) {
+    if (this.f.k < 0) this.quad(m, [u0, v1, h], [u1, v1, h], [u1, v0, h], [u0, v0, h], s, s);
+    else this.quad(m, [u0, v0, h], [u1, v0, h], [u1, v1, h], [u0, v1, h], s, s);
+  }
+  ceil(m, u0, u1, v0, v1, h, s = 1) {
+    if (this.f.k < 0) this.quad(m, [u0, v0, h], [u1, v0, h], [u1, v1, h], [u0, v1, h], s, s);
+    else this.quad(m, [u0, v1, h], [u1, v1, h], [u1, v0, h], [u0, v0, h], s, s);
+  }
   geometry(m) {
     const P = this.parts.get(m);
     if (!P || !P.i.length) return null;

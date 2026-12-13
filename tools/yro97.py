@@ -26,6 +26,13 @@ tools/sinchon_rotary.py's (YRO_FIXED: the 1996 photos, the corner's landmarks).
 # 8 + this): grimy where the 1996 photos have them so, streaked from the sills and the parapet
 WALLS97 = ['붉은 벽돌', '갈색 벽돌', '크림', '회색', '흰 타일', '분홍', '연보라']
 
+# a house whose front stands behind its row's: (side, y of its north wall) -> m.  태림레코드's house (2026-12-13,
+# reference/고증/4.10.8.7): the roof's front edge in the scans of July 1997 and of the winter of 1996 is 12.2 m from the
+# street's middle line where the row's is 9.5 m, 3.0 m behind the corner house's south of 연세로4길 in the same frames
+# (2.5 m in the survey map of 2006); 52006's camera, tied to the middle line's paint, has that corner 1.7 m behind the
+# row's.  2.6 m: between the three
+SETBACK = {(1, -761.1): 2.6}
+
 ROWS = {
     1: [
         # 연세로 (the lane east along the bank's foot, y -516) to 연세로12길: one house in two parts, five storeys with
@@ -62,7 +69,8 @@ ROWS = {
         (-715.1, -729.0, 3, 4, 10.0, [('아트박스', 1), ('동화은행', 1), ('부성한의원', 2), ('김안과의원', 3)]),
         # 명물길 to 연세로4길
         (-755.5, -761.0, 4, 4, 11.0, [('비잔틴', 1)]),
-        (-761.1, -770.6, 5, 4, 12.0, [('태림레코드', 1)]),       # (52006 · 52106: its south face of white tile)
+        (-761.1, -770.6, 5, 4, 15.35, [('태림레코드', 1)]),      # (the scans' roof: 15.35 m deep, its front 2.6 m behind the
+                                                              # row's, SETBACK; its walls FRONTS · blender/taerim97.py)
         # 연세로4길 to 연세로2길: three low houses, then three- and four-storey ones (the towers of today came later);
         # the four at its south end are YRO_FIXED's
         (-779.5, -788.3, 2, 4, 10.0, [('프리타임', 1), ('영당구장', 2)]),
@@ -773,6 +781,10 @@ VS_OWN.append((-1, -879.0, -883.5, [(-882.5, 0.723, 0.897, 28)]))
 # board's fifth value: m it stands off before the wall
 VS_OWN.append((-1, -639.5, -645.5, [(-642.6, 0.979, 1.175, 6), (-642.6, 0.600, 0.717, 5), (-642.6, 0.488, 0.600, VS_LASPIGA)]))
 VS_OWN.append((-1, -652.0, -659.6, [(-657.7, 0.995, 1.148, 7, 1.9), (-657.7, 0.710, 0.814, 8, 1.9), (-657.7, 0.562, 0.705, 9, 1.9)]))
+# 태림레코드's house (2026-12-13, 52106 · 52006 at 1600 px): the red 「안재훈 성형외과」 and the navy 「이발관」 stand south
+# of 연세로4길 in the photos, not on this front, where the run had put them by its order; the uprights at this house's
+# own corners (red and white, 51992 · 52192) are not read, so none is hung (reference/고증/4.10.8.7)
+VS_OWN.append((1, -761.1, -770.6, []))
 # (east: 도연 under 이발관, 52106.  West (2026-12-04): what 51979 has north of the eight storeys, in its order from the
 # north: 독수리 비디오방 · TJ 포켓 당구장 · Y 당구장 · 연세 비디오방 4F, from y -530 south (the row's north end is at the
 # frame's u 270); which house each is on the photo does not tell (± 20 m).  Till 2026-12-04 the run went from y -700
@@ -924,10 +936,22 @@ FRONTS = {
     # small white tiles, bands of windows (52009 · 52173)
     (1, -722.0): dict(src='ph', top=9.8, win=('band', 1.4, 0.9, 1)),
     (1, -758.0): dict(src='rv', top=13.8, win=('punch', 1, 2.8, 1.5)),
-    # 태림레코드 (52006 · 52106, 1600 px: its south face of pale tile, the top floor's windows under gabled heads; the
-    # roadview of 2009: four narrow windows there, wide ones below)
-    (1, -766.0): dict(src='ph', top=16.3, win=('band', 1.5, 0.9, 1), floors={5: ('ped', 4, 0.9, 1.3)},
-                      side_win=('punch', 2, 1.6, 1.3)),
+    # 태림레코드's house (52006 · 52106 · 51992 · 52192 at 1600 px, the roadview of 2008 · 2009, the scans of 1996 · 1997;
+    # reference/고증/4.10.8.7): four storeys of grey stone panels, the top one's walls under white panels, the south one
+    # leaning far in with two wide windows and a small gable of green glass over each, narrow slits over 연세로.
+    # Drawn by blender/taerim97.py.
+    # lev: the floors over the walk and the roof's slab.  The scans: the white panels' foot 12.3 m over the walk (five
+    #   pairs 30.13 - 31.08 m asl), the leaning wall's top 16.0 m (nine pairs), the roof's front edge 16.35 m; 52006:
+    #   the two storeys under the panels 2.95 and 3.0 m
+    # lean: the top storey's walls' lean over its height (west, south, east).  South: the scans' top edge 2.0 m behind
+    #   the foot (60 +- 5 deg), 51992's hip the same; west and east: the hips in 52006, seen from the south
+    # proud: the panels' foot standing out of the stone (the scans' cornice line, to 0.85 m south of the wall's)
+    # stair: the stair's bay at the front's north end (the roadview), m
+    # roof: [(from the front, to; from the south wall, to; height over the slab; walls; top)]: the room at the roof's
+    #   north edge (the scans: 7 x 3.6 m, 17.45 m over the walk; brown with plants over it in 52006)
+    (1, -766.0): dict(src='ph', kind='taerim', top=16.2, lev=[0.0, 3.5, 6.35, 9.35, 12.3, 15.4], wall='taerim_stone',
+                      top_wall='panel_white', frame='frame_dark', lean=(0.15, 2.2, 0.2), proud=0.4, stair=3.13, slits=5,
+                      roof=[(1.15, 8.15, 5.75, 9.35, 2.05, 'wood_dark', 'roof_flat')]),
     (1, -784.0): dict(src='rv', top=5.9, par=0.3, win=('band', 1.3, 0.8)),
     (1, -793.0): dict(src='rv', top=7.0, par=0.6, win=('punch', 3, 1.8, 1.3)),
     (1, -804.0): dict(src='rv', top=7.2, par=0.6, win=('band', 1.4, 0.85)),
@@ -1023,6 +1047,8 @@ def front_levels(b):
     if sp is None:
         return None
     lv, top, par = b[6], sp['top'], sp.get('par', 0.8)
+    if sp.get('lev'):
+        return list(sp['lev'])
     if lv <= 1:
         return [0.0, top - par]
     g = sp.get('g', 3.7)

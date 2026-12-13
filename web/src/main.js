@@ -1380,12 +1380,12 @@ async function main() {
     return { kind: 'poolhall', frame: { x: a[0], y: a[1], c, s }, L, W, front: { a, t, n, len: W }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
       z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.55, ask: '독수리당구장(2층) 안으로 들어가시겠습니까?', name: '독수리당구장' };
   })();
-  // 태림레코드 (신촌 거리 동쪽 줄, 연세로4길 북쪽 모퉁이의 흰 타일 5층 집 1층, src/recordshop.js): its glass double
-  // door in the middle of the front's three bays (blender/town.py _lane_front: the stair up in the south one). The
-  // house: campus.json town.blocks (tools/yro97.py, y -761.1 ~ -770.6, five storeys, the sign 태림레코드); its front
-  // the block's side at u = -L/2. z: the walk before the door
+  // 태림레코드 (신촌 거리 동쪽 줄, 연세로4길 북쪽 모퉁이의 5층 집 1층, src/recordshop.js): its glass double door in
+  // the middle of the front's three bays (blender/taerim97.py: the stair up in the north one). The house:
+  // campus.json town.blocks (tools/yro97.py, y -761.1 ~ -770.6, five storeys, the sign 태림레코드); its front the
+  // block's side at u = -L/2, 2.6 m behind the row's (yro97.SETBACK). z: the walk before the door
   const REC_DOOR = (() => {
-    const b = campus.town?.blocks?.find((q) => Math.abs(q[0] + 78.84) < 0.8 && Math.abs(q[1] + 765.89) < 0.8 && q[6] === 5);
+    const b = campus.town?.blocks?.find((q) => Math.abs(q[0] + 74.6) < 1.5 && Math.abs(q[1] + 765.89) < 0.8 && q[6] === 5);
     if (!b) return null;
     const [cx, cy, L, W, ang] = b, c = Math.cos(ang), s = Math.sin(ang);
     const P = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
@@ -2322,15 +2322,16 @@ async function main() {
     const { a, t } = ONUL_DOOR.front, dx = x - a[0], dy = y - a[1], u = dx * t[0] + dy * t[1], v = -dx * t[1] + dy * t[0];
     return v > 0 && v < 6.5 && u < 8.13 && (u > 3.4 || (v > 4.0 && u > 0.2)) && (v > 1.0 || facesIn(n, ONUL_DOOR.front.n));
   };
-  // a note inside 태림레코드 (zone 7): over its floor (recordshop.js: 0.08 - 8.4 m in from the front, from the stair
-  // hall's wall, W / 3 + 0.12, to the north wall, W - 0.25), up to 5 cm past those walls: a note stuck on a wall or
+  // a note inside 태림레코드 (zone 7): over its floor (recordshop.js: 0.08 - 8.4 m in from the front, from the
+  // corner's wall, 0.25 m from the house's south corner, to the stair hall's, W * 2 / 3 - 0.12), up to 5 cm past
+  // those walls: a note stuck on a wall or
   // its racks stands 1.2 cm off them (memos.js spot; walls 0.3 m in left every rack's notes outside, 2026-12-13);
   // in the first metre behind the glass only a note not facing out (facesIn: put from inside, on the glass, the show
   // windows, the side walls by them)
   const recInside = (x, y, z, m) => {
     if (!REC_DOOR || z < REC_DOOR.z || z > REC_DOOR.z + 3.0) return false;
     const { a, t, n } = REC_DOOR.front, dx = x - a[0], dy = y - a[1], u = -(dx * n[0] + dy * n[1]), v = dx * t[0] + dy * t[1];
-    return u > 0 && u < 8.45 && v > REC_DOOR.W / 3 + 0.07 && v < REC_DOOR.W - 0.2 && (u > 1.0 || facesIn(m, n));
+    return u > 0 && u < 8.45 && v > 0.2 && v < REC_DOOR.W * 2 / 3 - 0.07 && (u > 1.0 || facesIn(m, n));
   };
   const stationZone = (n) => {
     if (libInside(n.x, n.y, n.z, n)) return 3;

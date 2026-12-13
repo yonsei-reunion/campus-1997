@@ -1118,5 +1118,7 @@
  "subway_in_nosing": {"_doc": "보도 밑 계단의 계단코 띠", "color": [0.04, 0.04, 0.04], "rough": 0.9},
  "subway_in_ceil": {"_doc": "보도 밑 계단의 비스듬한 천장", "color": [0.15, 0.15, 0.14], "rough": 0.9, "emissive": [0.8, 0.8, 0.76], "emissiveIntensity": 0.03},
  "subway_step": {"_doc": "신촌역 출입구 계단의 디딤판 · 참: 밝은 회색 돌 (역 안의 계단과 같은 밝기, web/src/subway.js)", "weather": 0.15, "tex": "granite_tile", "tile": 1.1, "tint": [3.3, 3.2, 3.05], "sat": 0.3, "rough": 0.72},
- "roof_tile_dark": {"_doc": "연세로13길 오늘의 책 맞은편 집의 어두운 지붕 (1997년 7월 원본 스캔에서 이웃 기와의 절반쯤 밝기: 고증 4.10.12 「맞은편 집 N6」)", "tex": "grey_roof_tiles_02", "tile": 1.2, "tint": [0.25, 0.25, 0.26], "rough": 0.7}
+ "roof_tile_dark": {"_doc": "연세로13길 오늘의 책 맞은편 집의 어두운 지붕 (1997년 7월 원본 스캔에서 이웃 기와의 절반쯤 밝기: 고증 4.10.12 「맞은편 집 N6」)", "tex": "grey_roof_tiles_02", "tile": 1.2, "tint": [0.25, 0.25, 0.26], "rough": 0.7},
+ "taerim_stone": {"_doc": "태림레코드 집의 2 ~ 4층 벽: 가로로 긴 회색 돌판, 흰 판의 5층보다 어두움 (서울연구원 52006 · 52106 · 51992, 고증 4.10.8.7)", "weather": 0.3, "streak": 0.45, "tex": "concrete_wall_008", "tile": 2.0, "uv": "swap", "tint": [0.8, 0.85, 0.92], "sat": 0.1, "rough": 0.7},
+ "taerim97": {"_doc": "태림레코드 집의 창에 붙인 표 · 글자 (서울연구원 52006 · 52106, tools/make_textures.py taerim97_tex, blender/taerim97.py): taerim97.png", "image": "taerim97.png", "rough": 0.35}
 }

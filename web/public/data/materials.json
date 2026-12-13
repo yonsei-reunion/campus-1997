@@ -1970,5 +1970,25 @@
    0.26
   ],
   "rough": 0.7
+ },
+ "taerim_stone": {
+  "_doc": "태림레코드 집의 2 ~ 4층 벽: 가로로 긴 회색 돌판, 흰 판의 5층보다 어두움 (서울연구원 52006 · 52106 · 51992, 고증 4.10.8.7)",
+  "weather": 0.3,
+  "streak": 0.45,
+  "tex": "concrete_wall_008",
+  "tile": 2.0,
+  "uv": "swap",
+  "tint": [
+   0.8,
+   0.85,
+   0.92
+  ],
+  "sat": 0.1,
+  "rough": 0.7
+ },
+ "taerim97": {
+  "_doc": "태림레코드 집의 창에 붙인 표 · 글자 (서울연구원 52006 · 52106, tools/make_textures.py taerim97_tex, blender/taerim97.py): taerim97.png",
+  "image": "taerim97.png",
+  "rough": 0.35
  }
 }

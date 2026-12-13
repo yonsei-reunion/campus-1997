@@ -1,17 +1,20 @@
-// 태림레코드 안 (2026-12-12): 신촌 거리(연세로) 동쪽 줄, 연세로4길 북쪽 모퉁이의 흰 타일 5층 집(tools/yro97.py,
-// 고증 4.10.8) 1층의 음반 가게. 따로 그린 장면(main.js enterIndoor: 「태림레코드 안으로 들어가시겠습니까?」 뒤에
+// 태림레코드 안 (2026-12-12): 신촌 거리(연세로) 동쪽 줄, 연세로4길 북쪽 모퉁이의 5층 집(회색 돌판 벽 위에 흰 판의
+// 기운 벽: blender/taerim97.py, 고증 4.10.8.7) 1층의 음반 가게. 따로 그린 장면(main.js enterIndoor: 「태림레코드 안으로 들어가시겠습니까?」 뒤에
 // 불러옴; 안에 있는 동안 거리는 그리지 않음).
 //
-// 고증 4.10.8.6: 가게 안을 찍은 자료는 없다. 1996년 사진(서울연구원 52006 · 52106)은 집의 남쪽 면과 간판만 보인다.
+// 고증 4.10.8.6: 가게 안을 찍은 자료는 없다. 1996년 사진(서울연구원 52006 · 52106)은 집의 남쪽 면만 보인다.
 // 그래서 안은 그 무렵 음반 가게의 흔한 꾸밈으로 지어 넣었다: 벽을 두른 테이프 진열장(꽂힌 테이프의 옆면), 가운데
 // 허리 높이의 진열대 둘, 문 옆 계산대와 그 뒤의 오디오, 진열장 위의 갈래 이름 판(가요 · POP · 클래식 · OST).
 // 뒷벽 가운데의 「가요 신보」 칸에만 실제 앨범의 속지(앨범 표지: src/tapes.js, 표지를 못 받으면 가수 · 앨범 이름의
 // 글자)를 세워 둔다.
 // 그 칸 앞(또는 진열대 · 진열장 앞)에서 「테이프 고르기」로 그 스무 장을 고르고 산다(src/tapes.js TapeShop).
 //
-// Coordinates (indoorkit.js Builder): u inwards from the front's outer face (eastwards), v along the front from the
-// house's south corner (by 연세로4길) northwards (the shop from the stair hall's wall, a third of the way along), h over the shop's floor (a step over the walk before the door:
-// main.js REC_DOOR.z). The house: campus.json town.blocks (12.0 m deep, 9.39 m along the front).
+// Coordinates (indoorkit.js Builder, a mirrored frame: k -1): u inwards from the front's outer face (eastwards), v
+// along the front from the house's north corner southwards (the shop from the stair hall's wall, a third of the way
+// along, to the corner of 연세로4길), h over the shop's floor (a step over the walk before the door: main.js
+// REC_DOOR.z). The house: campus.json town.blocks (15.35 m deep, 9.35 m along the front). The stair up to the floors
+// over the shop is at the front's north end (the roadview of 2009-03: 고증 4.10.8.7), so the shop is the two bays
+// by the corner.
 import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
@@ -35,25 +38,25 @@ export class Recordshop {
     this.o = opts;
     this.door = door;
     Object.assign(this, { kind: 'recordshop', title: '태림레코드', hush: 0.3, zone: 7, camLift: 0 });
-    const { a, n } = door.front;
+    const { a, t, n } = door.front;
     this.W = door.W;
-    // (u: inwards, -n; v: to its left, along the front)
-    this.f = { x: a[0], y: a[1], z: door.z + STEP, c: -n[0], s: -n[1] };
     const W = this.W;
-    // The front as the town has it (blender/town.py _lane_front: three bays of 3.13 m): the stair up to the floors over
-    // the shop in the south bay (walled off here), the glass double door in the middle of the middle one, a show
-    // window in the north one
+    // (u: inwards, -n; v: from the north corner southwards, to the right of u: k -1, a mirrored frame)
+    this.f = { x: a[0] + t[0] * W, y: a[1] + t[1] * W, z: door.z + STEP, c: -n[0], s: -n[1], k: -1 };
+    // The front as the town has it (blender/taerim97.py: three bays of 3.13 m): the stair up to the floors over the
+    // shop in the north bay (walled off here), the glass double door in the middle of the middle one, a show window
+    // in the one by the corner
     const BAY = W / 3;
-    this.SW = BAY + 0.12; this.NW = W - 0.25;             // the side walls' inner faces (the south one the stair hall's)
-    this.O0 = this.SW + 0.05; this.O1 = W - 0.35;          // the opening in the front
+    this.HW = BAY + 0.12; this.CW = W - 0.25;             // the side walls' inner faces: the stair hall's, the corner's (연세로4길)
+    this.O0 = this.HW + 0.05; this.O1 = W - 0.35;          // the opening in the front
     this.D0 = BAY * 1.5 - 0.7; this.D1 = BAY * 1.5 + 0.7;  // the glass double door
     this.O_TOP = 2.55;
-    const MID = (this.SW + this.NW) / 2;
-    this.COUNTER = [0.95, 2.75, this.NW - 1.75, this.NW - 1.15];
-    this.SEAT = [1.85, this.NW - 0.75];
+    const MID = (this.HW + this.CW) / 2;
+    this.COUNTER = [0.95, 2.75, this.CW - 1.75, this.CW - 1.15];
+    this.SEAT = [1.85, this.CW - 0.75];
     this.ISLES = [[3.4, 6.4, MID - 0.6, MID + 0.6]];
-    this.NEW = [this.SW + 1.35, this.SW + 4.15];           // 「가요 신보」 on the back wall
-    this.STORE = [this.SW + 0.1, this.SW + 1.0];           // the store room's door in the back wall (shut)
+    this.NEW = [this.HW + 1.35, this.HW + 4.15];           // 「가요 신보」 on the back wall
+    this.STORE = [this.HW + 0.1, this.HW + 1.0];           // the store room's door in the back wall (shut)
     this.scene = new THREE.Scene();
     this.scene.name = 'recordshop';
     this.col = new Colliders();
@@ -62,10 +65,10 @@ export class Recordshop {
     this.build();
   }
 
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
-  dir(du, dv, dh) { const f = this.f; return [du * f.c - dv * f.s, dh, -(du * f.s + dv * f.c)]; }
+  cxy(u, v) { const f = this.f, w = v * f.k; return [f.x + u * f.c - w * f.s, f.y + u * f.s + w * f.c]; }
+  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * f.k]; }
+  yawFor(du, dv) { const f = this.f, w = dv * f.k, dx = du * f.c - w * f.s, dy = du * f.s + w * f.c; return Math.atan2(dx, -dy) - Math.PI; }
+  dir(du, dv, dh) { const f = this.f, w = dv * f.k; return [du * f.c - w * f.s, dh, -(du * f.s + w * f.c)]; }
   // a quad of four (u, v, h) corners facing the shop's way `want` (bookshop.js face)
   face(m, P, want, uvs = null, su = 1, sv = 1) {
     const W = P.map((p) => this.b.w(...p));
@@ -272,32 +275,32 @@ export class Recordshop {
 
   // ---------------------------------------------------------------- the room
   room() {
-    const { b, wb, SW, NW } = this;
-    b.flat('floor', [[V_G, SW], [BACK, SW], [BACK, NW], [V_G, NW]], 0, 1.6);
-    b.flat('ceil', [[V_G, SW], [BACK, SW], [BACK, NW], [V_G, NW]], CEIL, 2, false);
-    wb.floor('w', V_G, BACK, SW, NW, 0);
+    const { b, wb, HW, CW } = this;
+    b.flat('floor', [[V_G, HW], [BACK, HW], [BACK, CW], [V_G, CW]], 0, 1.6);
+    b.flat('ceil', [[V_G, HW], [BACK, HW], [BACK, CW], [V_G, CW]], CEIL, 2, false);
+    wb.floor('w', V_G, BACK, HW, CW, 0);
     const wall = (p, q, want) => this.face('wall', [[p[0], p[1], 0], [q[0], q[1], 0], [q[0], q[1], CEIL], [p[0], p[1], CEIL]], want, null, 2, 2);
-    wall([FRONT, SW], [BACK, SW], [0, 1, 0]);
-    wall([FRONT, NW], [BACK, NW], [0, -1, 0]);
-    wall([BACK, SW], [BACK, NW], [-1, 0, 0]);
+    wall([FRONT, HW], [BACK, HW], [0, 1, 0]);
+    wall([FRONT, CW], [BACK, CW], [0, -1, 0]);
+    wall([BACK, HW], [BACK, CW], [-1, 0, 0]);
     // the front: beside the opening, over it; the reveals from the glass to the wall
     const { O0, O1, O_TOP } = this;
-    this.face('wall', [[FRONT, SW, 0], [FRONT, O0, 0], [FRONT, O0, CEIL], [FRONT, SW, CEIL]], [1, 0, 0]);
-    this.face('wall', [[FRONT, O1, 0], [FRONT, NW, 0], [FRONT, NW, CEIL], [FRONT, O1, CEIL]], [1, 0, 0]);
+    this.face('wall', [[FRONT, HW, 0], [FRONT, O0, 0], [FRONT, O0, CEIL], [FRONT, HW, CEIL]], [1, 0, 0]);
+    this.face('wall', [[FRONT, O1, 0], [FRONT, CW, 0], [FRONT, CW, CEIL], [FRONT, O1, CEIL]], [1, 0, 0]);
     this.face('wall', [[FRONT, O0, O_TOP], [FRONT, O1, O_TOP], [FRONT, O1, CEIL], [FRONT, O0, CEIL]], [1, 0, 0]);
     this.face('wall', [[V_G, O0, 0], [FRONT, O0, 0], [FRONT, O0, O_TOP], [V_G, O0, O_TOP]], [0, 1, 0]);
     this.face('wall', [[V_G, O1, 0], [FRONT, O1, 0], [FRONT, O1, O_TOP], [V_G, O1, O_TOP]], [0, -1, 0]);
     this.face('wall', [[V_G, O0, O_TOP], [V_G, O1, O_TOP], [FRONT, O1, O_TOP], [FRONT, O0, O_TOP]], [0, 0, -1]);
-    // the store room's door in the back wall, by the south corner (shut)
+    // the store room's door in the back wall, by the stair hall's wall (shut)
     const [s0, s1] = this.STORE;
     this.ubox('jamb', BACK - 0.04, BACK, s0, s1, 0, 2.05, 'sfk');
     this.ubox('steel', BACK - 0.1, BACK - 0.04, s1 - 0.15, s1 - 0.05, 0.98, 1.02, 'sfkt');
     // the lamps: bare tubes in two rows across the shop
     for (let u = 1.6; u < BACK - 0.5; u += 1.7) {
-      for (const v of [SW + (NW - SW) * 0.28, SW + (NW - SW) * 0.72]) this.face('lamp', [[u - 0.06, v - 0.62, CEIL - 0.01], [u + 0.06, v - 0.62, CEIL - 0.01], [u + 0.06, v + 0.62, CEIL - 0.01], [u - 0.06, v + 0.62, CEIL - 0.01]], [0, 0, -1], UV1);
+      for (const v of [HW + (CW - HW) * 0.28, HW + (CW - HW) * 0.72]) this.face('lamp', [[u - 0.06, v - 0.62, CEIL - 0.01], [u + 0.06, v - 0.62, CEIL - 0.01], [u + 0.06, v + 0.62, CEIL - 0.01], [u - 0.06, v + 0.62, CEIL - 0.01]], [0, 0, -1], UV1);
     }
     // the walker's walls: the room's outline (the glass door shut: out by walking up to it, update)
-    const Wl = [[V_G, SW], [BACK, SW], [BACK, NW], [V_G, NW]];
+    const Wl = [[V_G, HW], [BACK, HW], [BACK, CW], [V_G, CW]];
     for (let i = 0; i < Wl.length; i++) {
       const [u0, v0] = Wl[i], [u1, v1] = Wl[(i + 1) % Wl.length], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), nu = -dv / l * 0.1, nv = du / l * 0.1;
       this.block([[u0 - nu, v0 - nv], [u1 - nu, v1 - nv], [u1 + nu, v1 + nv], [u0 + nu, v0 + nv]]);
@@ -357,10 +360,10 @@ export class Recordshop {
   racks() {
     this.rr = rnd(1997);
     this.runs = [];
-    const { SW, NW, NEW } = this;
-    this.run([3.1, NW], [1, 0], [0, -1], BACK - 0.05 - SD - 3.1, 'signP');            // the north wall, behind the counter's end
-    this.run([1.7, SW], [1, 0], [0, 1], BACK - 0.05 - SD - 1.7, 'signC');             // the south wall (the stair hall's)
-    this.run([BACK, NEW[1] + 0.05], [0, 1], [-1, 0], NW - SD - 0.05 - NEW[1] - 0.05, 'signK'); // the back wall, north of 「가요 신보」
+    const { HW, CW, NEW } = this;
+    this.run([3.1, CW], [1, 0], [0, -1], BACK - 0.05 - SD - 3.1, 'signP');            // the corner's wall (연세로4길), behind the counter's end
+    this.run([1.7, HW], [1, 0], [0, 1], BACK - 0.05 - SD - 1.7, 'signC');             // the stair hall's wall
+    this.run([BACK, NEW[1] + 0.05], [0, 1], [-1, 0], CW - SD - 0.05 - NEW[1] - 0.05, 'signK'); // the back wall, from 「가요 신보」 to the corner's wall
     // 「가요 신보」: a slanting board of the twenty tapes face out at eye height, the rack's dark sides, the board over it
     const [v0, v1] = NEW, u = BACK - 0.02;
     this.ubox('rack', u - 0.3, u, v0, v1, 0, 0.95, 'tsfk');
@@ -389,31 +392,31 @@ export class Recordshop {
     }
   }
 
-  // ---------------------------------------------------------------- the counter by the north wall, the stereo behind it
+  // ---------------------------------------------------------------- the counter by the corner's wall, the stereo behind it
   counter() {
-    const [u0, u1, v0, v1] = this.COUNTER, H = 1.0, NW = this.NW;
+    const [u0, u1, v0, v1] = this.COUNTER, H = 1.0, CW = this.CW;
     this.ubox('counter', u0, u1, v0, v1, 0.06, H - 0.03, 'kse');
     this.ubox('jamb', u0 + 0.02, u1 - 0.02, v0 + 0.02, v1 - 0.02, 0, 0.06, 'kse');
     this.ubox('top', u0 - 0.03, u1 + 0.03, v0 - 0.04, v1 + 0.02, H - 0.03, H, 'tbfkse');
     const t = H, cu = u0 + 0.5;
     this.ubox('register', cu - 0.2, cu + 0.2, v0 + 0.1, v0 + 0.48, t, t + 0.1, 'tfkse');
     this.face('keys', [[cu - 0.17, v0 + 0.12, t + 0.1], [cu + 0.17, v0 + 0.12, t + 0.1], [cu + 0.17, v0 + 0.2, t + 0.16], [cu - 0.17, v0 + 0.2, t + 0.16]], [0, -0.6, 1]);
-    // the stereo on a shelf on the north wall behind the counter: amplifier, a double cassette deck, a CD player;
+    // the stereo on a shelf on the corner's wall behind the counter: amplifier, a double cassette deck, a CD player;
     // two speakers on brackets high up
-    const sv = NW - 0.4;
-    this.ubox('top', 1.0, 2.6, sv, NW, 1.1, 1.13, 'tbk');
+    const sv = CW - 0.4;
+    this.ubox('top', 1.0, 2.6, sv, CW, 1.1, 1.13, 'tbk');
     let h = 1.13;
     for (const [hh, m] of [[0.12, 'black'], [0.13, 'silver'], [0.1, 'black']]) {
-      this.ubox(m, 1.25, 1.95, sv + 0.02, NW - 0.02, h, h + hh - 0.005, 'tkse');
+      this.ubox(m, 1.25, 1.95, sv + 0.02, CW - 0.02, h, h + hh - 0.005, 'tkse');
       h += hh;
     }
     for (const u of [0.55, 2.75]) {
-      this.ubox('black', u - 0.16, u + 0.16, NW - 0.28, NW, 2.1, 2.55, 'tbkse');
-      this.face('cone', [[u - 0.11, NW - 0.285, 2.18], [u + 0.11, NW - 0.285, 2.18], [u + 0.11, NW - 0.285, 2.4], [u - 0.11, NW - 0.285, 2.4]], [0, -1, 0]);
+      this.ubox('black', u - 0.16, u + 0.16, CW - 0.28, CW, 2.1, 2.55, 'tbkse');
+      this.face('cone', [[u - 0.11, CW - 0.285, 2.18], [u + 0.11, CW - 0.285, 2.18], [u + 0.11, CW - 0.285, 2.4], [u - 0.11, CW - 0.285, 2.4]], [0, -1, 0]);
     }
     this.block([[u0 - 0.04, v0 - 0.06], [u1 + 0.04, v0 - 0.06], [u1 + 0.04, v1 + 0.03], [u0 - 0.04, v1 + 0.03]]);
-    this.block([[1.0, sv - 0.02], [2.6, sv - 0.02], [2.6, NW], [1.0, NW]]);
-    this.block([[0.95, v1], [u1 + 0.04, v1], [u1 + 0.04, NW], [0.95, NW]]);      // (behind the counter: the shopkeeper's)
+    this.block([[1.0, sv - 0.02], [2.6, sv - 0.02], [2.6, CW], [1.0, CW]]);
+    this.block([[0.95, v1], [u1 + 0.04, v1], [u1 + 0.04, CW], [0.95, CW]]);      // (behind the counter: the shopkeeper's)
   }
 
   // ---------------------------------------------------------------- the street through the glass (bookshop.js backdrop)
@@ -452,8 +455,8 @@ export class Recordshop {
   async populate() {
     const { cast } = this.o;
     if (!cast) return;
-    const r = rnd(1997), mob = this.o.mobile, { SW, NW, NEW } = this;
-    const stands = [[BACK - 1.0, (NEW[0] + NEW[1]) / 2 + 0.6, 1, 0], [5.0, NW - 0.75, 0, 1], [4.4, (SW + NW) / 2 - 1.05, 0, 1], [6.6, SW + 0.75, 0, -1]].slice(0, mob ? 2 : 4);
+    const r = rnd(1997), mob = this.o.mobile, { HW, CW, NEW } = this;
+    const stands = [[BACK - 1.0, (NEW[0] + NEW[1]) / 2 + 0.6, 1, 0], [5.0, CW - 0.75, 0, 1], [4.4, (HW + CW) / 2 - 1.05, 0, 1], [6.6, HW + 0.75, 0, -1]].slice(0, mob ? 2 : 4);
     const list = [{ sit: true, u: this.SEAT[0], v: this.SEAT[1], du: 0, dv: -1 }, ...stands.map(([u, v, du, dv]) => ({ u, v, du, dv }))];
     for (let k = 0; k < list.length; k++) {
       const q = list[k], id = STUDENTS[(k * 5 + 3) % STUDENTS.length];
@@ -532,7 +535,7 @@ export class Recordshop {
       const n = r ? Math.ceil(r * 14) : 1;
       for (let k = 0; k < n; k++) {
         const x = at.x + r * Math.cos(k / n * Math.PI * 2), y = at.y + r * Math.sin(k / n * Math.PI * 2), [u, v] = this.uv(x, y);
-        const inside = u > FRONT + 0.4 && u < BACK - 0.3 && v > this.SW + 0.3 && v < this.NW - 0.3;
+        const inside = u > FRONT + 0.4 && u < BACK - 0.3 && v > this.HW + 0.3 && v < this.CW - 0.3;
         if (inside && this.col.clear(x, y, 0.32)) return { ...at, x, y, z: this.f.z + 0.4 };
       }
     }

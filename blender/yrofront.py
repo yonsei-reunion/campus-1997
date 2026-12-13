@@ -76,7 +76,7 @@ def _st(sp):
     return dict(wall=sp['wall'], glass=sp['glass'], frame=sp['frame'], mull=1, trim=sp.get('reveal', sp['wall']), name='yro')
 
 
-def window(mb, F, w0, w1, zs, zh, sp, lights=2, sash=True, sill=True, d=0.14, glass=None):
+def window(mb, F, w0, w1, zs, zh, sp, lights=2, sash=True, sill=True, d=0.14, glass=None, dark=False):
     """a window in the wall F over [w0, w1] x [zs, zh]: the reveals, the glass (a sash window: blender/windows.py, or a
     fixed light of several panes), its frame and mullions, the sill standing out under it"""
     wall, frame = sp.get('reveal', sp['wall']), sp['frame']
@@ -94,6 +94,8 @@ def window(mb, F, w0, w1, zs, zh, sp, lights=2, sash=True, sill=True, d=0.14, gl
         windows.glass(mb, F.P, w0, w1, zs, zh, d, st, False)
         zt = zs + (zh - zs) * windows.TRANSOM_AT
         rect(mb, F, w0, w1, zt - fw, zt + fw, frame, dd)
+    elif dark:                                                # (no room behind the glass: blacked out, or too dark to see into)
+        mb.quad(F.P(w0, zs, -d), F.P(w1, zs, -d), F.P(w1, zh, -d), F.P(w0, zh, -d), g, uvs=[windows.DARK] * 4)
     else:
         mb.quad(F.P(w0, zs, -d), F.P(w1, zs, -d), F.P(w1, zh, -d), F.P(w0, zh, -d), g, panes=(max(1, lights), 1))
     for m in range(1, lights):
@@ -303,6 +305,8 @@ def eave(mb, F, sa, sb, z, out=0.75, drop=0.32, mat='roof_giwa'):
 def levels(sp, lv, top):
     """the floors' levels over the walk: [0, the first floor's slab, ..., the roof's slab] (lv + 1 of them)"""
     par = sp.get('par', 0.8)
+    if sp.get('lev'):                                         # (the floors as read off a photo: tools/yro97.py FRONTS)
+        return list(sp['lev'])
     if lv <= 1:
         return [0.0, top - par]
     g = sp.get('g', 3.7)
@@ -605,7 +609,11 @@ def build(T, aircon=None):
                 side.append((y, not covered(x, y)))
             side.sort(reverse=True)                           # (the north side first)
             sp['open'] = (side[0][1], side[1][1])
-        house(mb, b, sp, aircon)
+        if sp.get('kind') == 'taerim':                       # (태림레코드's house: blender/taerim97.py)
+            import taerim97
+            taerim97.house(mb, b, sp, aircon)
+        else:
+            house(mb, b, sp, aircon)
         mine[i] = sp
     import lane13                                             # (연세로13길's houses: the same baked mesh)
     mine.update(lane13.build(mb, T, aircon))

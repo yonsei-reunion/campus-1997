@@ -1426,6 +1426,85 @@ def lane13_tex():
 lane13_tex()
 
 
+# taerim97.png (material taerim97; blender/taerim97.py, tools/yro97.py FRONTS kind 'taerim'): the windows of 태림레코드's
+# house on the north corner of 연세로4길 (reference/고증/4.10.8.7).  1024 x 512 (its top strip is not used):
+#   (2, 178) - (510, 326)     a third-floor window over 연세로4길: blacked-out glass, 「영상」 small in yellow, 「비디오방」 in red
+#   (514, 178) - (682, 326)   the fourth floor's small window by the corner: a white three-cornered badge
+#   (2, 344) - (510, 492) and (514, 344) - (1022, 492)   the fourth floor's two wide windows: three badges each
+# The windows are 서울연구원 52006 · 52106 (1996, 1600 px): what the badges show is not read, only their shapes and the
+# colour of their rims.
+def taerim97_tex():
+    if ONLY and 'taerim97' not in ONLY:
+        return
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
+    fk = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+
+    def fnt(path, size):
+        for i in (1, 0, 2, 3):
+            try:
+                return ImageFont.truetype(path, size, index=i)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    K = 2
+    img = Image.new('RGB', (1024, 512), (20, 24, 24))
+    dark = (13, 20, 19)
+
+    def pane(w, h):
+        p = Image.new('RGB', (w * K, h * K), dark)
+        a = np.asarray(p).astype(np.float32)
+        a += np.linspace(9, 0, h * K)[:, None, None]                          # (the sky's light on the glass towards its top)
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+
+    def badge(g, cx, cy, r, rim):
+        g.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rim)
+        r1 = r * 0.74
+        g.ellipse([cx - r1, cy - r1, cx + r1, cy + r1], fill=(206, 204, 190))
+        r2 = r * 0.52
+        g.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(46, 62, 56))
+        g.ellipse([cx - r2 * 0.5, cy - r2 * 0.55, cx + r2 * 0.6, cy + r2 * 0.25], fill=(120, 132, 110))
+
+    def tri(g, cx, cy, r):
+        pts = [(cx, cy - r), (cx + r * 1.05, cy + r * 0.8), (cx - r * 1.05, cy + r * 0.8)]
+        g.polygon(pts, fill=(236, 236, 230))
+        q = [(cx, cy - r * 0.45), (cx + r * 0.5, cy + r * 0.42), (cx - r * 0.5, cy + r * 0.42)]
+        g.polygon(q, fill=(70, 84, 110))
+        g.rectangle([cx - r * 0.8, cy + r * 0.5, cx + r * 0.8, cy + r * 0.7], fill=(196, 70, 80))
+
+    # ---- 「영상 비디오방」
+    w, h = 508, 148
+    p = pane(w, h)
+    g = ImageDraw.Draw(p)
+    fy = fnt(fb, int(h * K * 0.26))
+    for i, ch in enumerate('영상'):
+        g.text((int(w * K * 0.085), int(h * K * (0.36 + 0.28 * i))), ch, font=fy, fill=(186, 190, 84), anchor='mm')
+    fr = fnt(fk, int(h * K * 0.5))
+    g.text((int(w * K * 0.47), int(h * K * 0.5)), '비디오방', font=fr, fill=(206, 62, 66), anchor='mm')
+    img.paste(p.resize((w, h), Image.LANCZOS), (2, 178))
+    # ---- the badges
+    w = 168
+    p = pane(w, h)
+    tri(ImageDraw.Draw(p), w * K * 0.5, h * K * 0.5, h * K * 0.27)
+    img.paste(p.resize((w, h), Image.LANCZOS), (514, 178))
+    w = 508
+    for x0, row in ((2, [('d', (186, 70, 70)), ('t', None), ('d', (204, 176, 84))]), (514, [('d', (50, 96, 176)), ('d', (192, 84, 84)), ('d', (206, 196, 110))])):
+        p = pane(w, h)
+        g = ImageDraw.Draw(p)
+        for k, (kind, rim) in enumerate(row):
+            cx, cy, r = w * K * (0.27 + 0.225 * k), h * K * 0.5, h * K * 0.235
+            if kind == 'd':
+                badge(g, cx, cy, r, rim)
+            else:
+                tri(g, cx, cy, r * 1.05)
+        img.paste(p.resize((w, h), Image.LANCZOS), (x0, 344))
+    img.save(os.path.join(OUT, 'taerim97.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'taerim97.png'))         # (lossless: tools/webp_textures.py SIGNS)
+    print('taerim97')
+
+
+taerim97_tex()
+
+
 # town_yro.jpg (blender/town.py, material town_yro): the walls of 연세로's shop rows only (tools/yro97.py WALLS97), so
 # that the town's own atlas (town_atlas.jpg, 창천동's houses) stays as it is.  1024 x 2048, sixteen bands of 128 px laid
 # as town_atlas's (a band one storey of 3 m, four bays of a window each across, tiling along u): bands 0 - 6 a middle

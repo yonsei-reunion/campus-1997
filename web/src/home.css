@@ -110,6 +110,7 @@ main { max-width: 960px; margin: 0 auto; padding: 30px 16px 40px; }
 }
 .more:disabled { opacity: .5; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel-head .acts { margin-top: 10px; }
 .act {
   display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #c9c6bc;
   background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none;

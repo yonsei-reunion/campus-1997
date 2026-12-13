@@ -1745,6 +1745,9 @@ def layout(geo, town, extras, ground, taken_z):
     # both walks, open along the north kerb (the campus's side) as west of x 340, walled at its east end and along the
     # south walk's back (the footbridges' flights stay walls)
     W_parts.append(extras['ext_poly'])
+    # before a rows' house that stands behind its row's front (yro97.SETBACK; 2026-12-13, 태림레코드's): from the walk in
+    # to its wall, as the walk's back is the other houses' fronts
+    W_parts += yro_forecourts(blocks, 0.3, 0.0, 0.0)
     Wk = unary_union(W_parts).buffer(0.05).buffer(-0.05)
     walk_open, walk_holes, barrier = [], [], []
     kn_ = extras['kerb_n'][np.argsort(extras['kerb_n'][:, 0])]
@@ -2039,9 +2042,11 @@ def layout(geo, town, extras, ground, taken_z):
     # gate_town paints it, the sidewalks paved
     # (the island's lawn left unpainted: the ground's grass; the stairwells cut out of the ground, B: web/src/terrain.js)
     holes = [_box([e[0], e[1], e[3] - 0.25, e[4] - 0.45, e[2]]) for e in entrances]
+    # (a rows' house standing behind its row's front, yro97.SETBACK: the walk's paving runs on to its wall)
+    fore = yro_forecourts(blocks, 0.25, 0.25, 0.15)
     paints = dict(asphalt=[box(TSPLAT['x0'], TSPLAT['y0'], TSPLAT['x1'], TSPLAT['y1']).difference(
                       Point(*ISLAND['c']).buffer(ISLAND['r'] - 0.1))],
-                  pavers=[walk, yard, unary_union([Polygon(e_).buffer(0.6) for e_ in [[(x_, y_) for x_, y_ in c_] for c_ in coll]])],
+                  pavers=[walk, yard] + fore + [unary_union([Polygon(e_).buffer(0.6) for e_ in [[(x_, y_) for x_, y_ in c_] for c_ in coll]])],
                   hole=holes)
     # 연세로's own rows (kind 2 in the rows' atlas): their ground floor as 연세로11길's, lane97.png's bays in place of the
     # band of blank boards (the 16th field, blender/town.py _lane_front; 2026-11-29: the boards showed as squares in
@@ -2426,6 +2431,19 @@ def yro_walk_poly(a, s_kerb, yx=None, old=False):
                         a.poly(-a.half - wn, a.half + wn, s640, s_kerb)])
 
 
+def yro_forecourts(blocks, out_=0.0, in_=0.0, wide=0.0):
+    """the ground before each rows' house that stands behind its row's front (yro97.SETBACK), from out_ m over the
+    row's front line to in_ m behind the house's, `wide` more along the front"""
+    fore = []
+    for (sd, yn), bk in yro97.SETBACK.items():
+        b = next(b for b in blocks if b[6] > 0 and len(b) > 10 and b[10] == 2 and b[7] >= YRO_WALL and (b[0] > -95.0) == (sd > 0)
+                 and abs(b[1] + (b[3] + 0.15) / 2 - yn) < 0.6)
+        ux, uy = math.cos(b[4]), math.sin(b[4])
+        m = b[2] / 2 + (bk + out_ - in_) / 2                  # (the strip's middle, from the house's)
+        fore.append(_box([b[0] - ux * m, b[1] - uy * m, bk + out_ + in_, b[3] + wide, b[4]]))
+    return fore
+
+
 def yro_rows(geo, blocks, ground):
     """연세로's rows from the bridge to the junction, house by house as the July 1997 scans, the roadview and the
     anthologies' street maps have them (tools/yro97.py ROWS; 고증 4.10.8), appended to blocks; south of the last side
@@ -2446,9 +2464,9 @@ def yro_rows(geo, blocks, ground):
             return ya.half + gt.YONSEI_WALK                 # (gate_town's walks north of y -640)
         return ya.half + (YRO_WALK_E if side > 0 else YRO_WALK_W)
 
-    def mk(s_mid, wdt, lv, wall, dep, side, draw=True):
+    def mk(s_mid, wdt, lv, wall, dep, side, draw=True, back=0.0):
         p, t, n = ya.at(s_mid)
-        c = p - n * side * (face(s_mid, side) + dep / 2)
+        c = p - n * side * (face(s_mid, side) + back + dep / 2)     # (back: its front behind the row's, yro97.SETBACK)
         ang = math.atan2(-n[1] * side, -n[0] * side)
         b = [round(float(c[0]), 2), round(float(c[1]), 2), round(dep, 2), round(wdt - 0.15, 2), round(ang, 4), 0.0, int(lv),
              YRO_WALL + int(wall), (3 if rnd.random() < 0.6 else 2) if draw else 3, 0, 2, int(rnd.random() < 0.7) if draw else 0]
@@ -2459,7 +2477,7 @@ def yro_rows(geo, blocks, ground):
     for side in (1, -1):
         for yn, ys, lv, wall, dep, shops in yro97.ROWS[side]:
             s_n, s_s = S(yn), S(ys)
-            b = mk((s_n + s_s) / 2, s_n - s_s, lv, wall, dep, side)
+            b = mk((s_n + s_s) / 2, s_n - s_s, lv, wall, dep, side, back=yro97.SETBACK.get((side, yn), 0.0))
             fronts[side].append(b)
             named.append((b, shops))
         # the corner's segment (and, east, the one north of it): YRO_FIXED from each segment's south end
@@ -2522,11 +2540,12 @@ def yro_rows(geo, blocks, ground):
         lev = yro97.front_levels(b)
         zg0, zg1 = 2.6, (lev[1] if lv > 1 else lev[1] + 0.6)
         down = [n_ for n_, f_ in shops if f_ == 1]
+        st_ = (yro97.front(b) or {}).get('stair', 0.0)        # (a stair's bay at the front's north end: no shop's)
         for i, name in enumerate(down):
-            share = W / len(down)
+            share = (W - st_) / len(down)
             h = round(min(1.05, zg1 - zg0 - 0.12), 2)
             w = min(share - 0.4, 4.0 * h)
-            q = np.array([cx, cy]) - u * (L / 2 + 0.14) + nd * (W / 2 - W * (i + 0.5) / len(down))
+            q = np.array([cx, cy]) - u * (L / 2 + 0.14) + nd * (W / 2 - st_ - share * (i + 0.5))
             z = base + 0.3 + (zg0 + zg1) / 2
             boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(z, 2), round(fa, 4), round(w, 2), h, yro97.CELL[name],
                            round(share - 0.3, 2)])
