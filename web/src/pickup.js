@@ -24,6 +24,7 @@ import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from '
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
 import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
+import * as dunkSynth from './dunksynth.js';
 import './pickup.css';
 
 const G = 9.8;
@@ -70,19 +71,49 @@ const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const J0 = (J) => J.delay > 0;          // (a joy still waiting to begin)
+const DUNK_SFX = ['made/0', 'made/1', 'miss/0', 'miss/1', 'let/0', 'let/1', 'land/0', 'land/1'];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- sounds (the game's own, not through the walk's
 // master: that is turned down as in any interior)
 class Sfx {
-  constructor(sound) { this.s = sound; this.g = null; this.bedG = null; }
+  constructor(sound) { this.s = sound; this.g = null; this.bedG = null; this.bufs = new Map(); }
   get out() {
     const s = this.s;
     if (!s?.ctx || s.ctx.state !== 'running') return null;
-    if (!this.g) { this.g = s._gain(0.9); this.g.connect(s.ctx.destination); }
+    if (!this.g) {
+      this.g = s._gain(0.9); this.g.connect(s.ctx.destination);
+      // (the dunk's buffers, a few ms each: made one a frame, ahead of the first dunk)
+      DUNK_SFX.forEach((k, i) => setTimeout(() => this.buf(k), 50 * (i + 1)));
+    }
     this.g.gain.value = s.on ? 0.9 : 0;
     return this.g;
   }
+  // a dunk sound (dunksynth.js) by its key `kind/variant`, made the first time it is asked for
+  buf(key) {
+    let b = this.bufs.get(key);
+    if (b || !this.s?.ctx) return b;
+    const ctx = this.s.ctx, sr = ctx.sampleRate, [kind, v] = key.split('/'), seed = +v + 1, D = dunkTimes();
+    const ch = kind === 'made' || kind === 'miss' ? dunkSynth.slam(sr, { made: kind === 'made', hang: D.t3 - D.t1, seed })
+      : kind === 'let' ? dunkSynth.release(sr, { hz: RIM.hz, fade: RIM.fade, seed }) : dunkSynth.land(sr, { seed });
+    b = ctx.createBuffer(2, ch[0].length, sr);
+    b.copyToChannel(ch[0], 0); b.copyToChannel(ch[1], 1);
+    this.bufs.set(key, b);
+    return b;
+  }
+  play(kind, k = 1) {
+    const o = this.out; if (!o) return;
+    const src = this.s.ctx.createBufferSource(), g = this.s._gain(k);
+    src.buffer = this.buf(`${kind}/${Math.random() < 0.5 ? 0 : 1}`);
+    src.playbackRate.value = 0.97 + 0.06 * Math.random();
+    this.s._chain(src, g, o);
+    src.start();
+  }
+  // the dunk: the hand and the ball onto the ring (the net's snap with it, made), the ring let go and rattling on its
+  // stop, the feet back on the ground
+  slam(made) { this.play(made ? 'made' : 'miss'); }
+  letGo() { this.play('let'); }
+  land(k = 1) { this.play('land', k); }
   bounce(k = 1) {
     const o = this.out; if (!o) return;
     this.s._tone(o, { f: 210, f1: 95, gain: 0.32 * k, attack: 0.002, decay: 0.11 });
@@ -380,6 +411,7 @@ export class Pickup {
     const S = this.rimShake;
     if (!S) return;
     const s = this.tNow - S.t0, end = s > dunkTimes(S.Y).t3 + RIM.fade * 6 || !(S.Y.hang > 0);
+    if (!S.let && S.Y.hang > 0 && s >= dunkTimes(S.Y).t3) { S.let = true; this.sfx.letGo(); }
     this.rimSet(S.sg, end ? 0 : rimDip(S.Y, s));
     if (end) this.rimShake = null;
   }
@@ -736,7 +768,7 @@ export class Pickup {
     const t = S.by.team;
     this.score[t] += S.pts;
     S.by.pts += S.pts; S.by.made++;
-    this.sfx.swish();
+    if (S.kind !== 'dunk') this.sfx.swish();          // (the dunk's net is in its slam)
     this.say(S.kind === 'dunk' ? `${S.by.name}의 덩크!` : S.three ? `${S.by.name} 3점!` : `${S.by.name} 2점`, 1500, t);
     if (S.kind === 'dunk') this.shake = 0.35;
     const mate = this.teamsP[t].filter((q) => q !== S.by).sort((a, c) => d2(a, S.by) - d2(c, S.by))[0];
@@ -967,12 +999,12 @@ export class Pickup {
     M.t = p.state === 'dunk' && p.gone ? p.t - p.relT : M.T;
     if (M.t < M.T) return;
     b.slam = null;
-    this.sfx.rim();
+    this.sfx.slam(S.made);
     const u = p.lay;
     if (S.made) {
       // (from where the hand let it go: before the ring's centre, going on, hoopspose.js DUNK.short)
       Object.assign(b, { state: 'net', x: rim.x - u.ux * DUNK.short, y: rim.y - u.uy * DUNK.short, z: F.rimZ - DUNK.sink,
-        vx: u.ux * DUNK.drift, vy: u.uy * DUNK.drift, vz: -5.5, t: 0 });
+        vx: u.ux * DUNK.drift, vy: u.uy * DUNK.drift, vz: -5.5, t: 0, hard: true });          // (slammed down: hard on the ground)
       this.scored(S);
     } else {
       Object.assign(b, { state: 'loose', x: rim.x + u.ux * 0.15, y: rim.y + u.uy * 0.15, z: F.rimZ + 0.115,
@@ -1031,7 +1063,7 @@ export class Pickup {
         if (this.rimShake) this.rimSet(this.rimShake.sg, 0);
         this.rimShake = { Y, sg: this.att[p.team], t0: this.tNow - (p.t - Y.tg) };
       }
-        if (u >= 1) { p.vx = p.vy = 0; free(0.15); }
+        if (u >= 1) { if (dunk) this.sfx.land(); p.vx = p.vy = 0; free(0.15); }
         break;
       }
       case 'jump': {
@@ -1463,7 +1495,7 @@ export class Pickup {
       else if (b.state === 'loose') this.flyLoose(dt);
       else if (b.state === 'net' || b.state === 'dead') {
         b.vz -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-        if (b.z < R) { b.z = R; if (b.vz < -1.5) this.sfx.bounce(0.5); b.vz = b.vz < -1.5 ? -b.vz * 0.5 : 0; b.vx *= 0.7; b.vy *= 0.7; }
+        if (b.z < R) { b.z = R; if (b.vz < -1.5) this.sfx.bounce(b.hard ? 0.95 : 0.5); b.hard = false; b.vz = b.vz < -1.5 ? -b.vz * 0.5 : 0; b.vx *= 0.7; b.vy *= 0.7; }
       }
     }
     for (const p of this.players) this.animate(p, dt);
