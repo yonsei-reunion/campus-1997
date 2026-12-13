@@ -70,8 +70,20 @@
   const put = (p, x, yy, dir = 0) => Object.assign(p, { x, y: yy, vx: 0, vy: 0, dir, state: 'free', t: 0, z: 0, stun: 0, cool: 0 });
   // 공을 p 에게(조작하는 선수로)
   const hand = (g, p) => { g.give(p); p.state = 'free'; g.ctrl = p; g.mustClear = false; };
-  // 다른 선수들을 멀리(하프라인 쪽으로) 두고 그 자리에 세워 둠: 보여 줄 둘레를 비움
-  const away = (g, keep) => g.players.forEach((p, i) => { if (!keep.includes(p)) { put(p, g.F.rimX - 11.5 - (i % 3) * 0.9, -4.5 + (i % 4) * 2.8, 0); p.stun = 1e9; } });
+  // 다른 선수들을 멀리(하프라인 쪽 두 구석으로) 두고 그 자리에 세워 둠: 보여 줄 둘레를 비움. 우리 선수와 그를 맡은
+  // 상대를 1.6 m 떼어 한 구석에 한 쌍씩(같은 자리에 둘을 놓으면 몸이 겹쳐 보임)
+  const away = (g, keep) => {
+    const out = g.players.filter((p) => !keep.includes(p)), x0 = g.F.rimX - 9.5, done = new Set();
+    const spots = [[x0, -5.0], [x0, 5.0], [x0 + 3.2, -5.0], [x0 + 3.2, 5.0]];
+    const stand = (p, x, yy, dir) => { put(p, x, yy, dir); p.stun = 1e9; };
+    let k = 0;
+    for (const p of out.filter((q) => q.team === 0)) {
+      const [x, yy] = spots[k++], m = out.find((q) => q.team === 1 && q.mark === p);
+      stand(p, x, yy, 0);
+      if (m) { done.add(m); stand(m, x + 1.6, yy, Math.PI); }
+    }
+    for (const m of out) if (m.team === 1 && !done.has(m)) { const [x, yy] = spots[k++]; stand(m, x + 1.6, yy, Math.PI); }
+  };
   // 첫 프레임의 카메라: 장면의 카메라를 놓고 두 프레임 진행(게임의 카메라는 한 프레임 늦게 놓임)
   const prime = (self) => { self.cam(0); settle(2); EV.length = 0; };
   // 그 선수의 「놓기 좋은 때」에 Space 를 뗌(다음 프레임에서 그때에 가장 가까워질 때)
@@ -147,6 +159,12 @@
           if (p.team === 1) { p.ai.wt = 9; p.ai.cut = 0; }
         }
         if (st.stage === 'loose' && p !== me) p.ai.reb = null;
+        // (성구가 공을 몰고 갈 때 동료는 저마다 옆 차선에서 조금 뒤따름: 성구와 같은 선을 뛰면 화면에서 겹쳐 보임)
+        if ((st.stage === 'break' || st.stage === 'dunk') && g.phase === 'live' && p.team === 0 && p !== me && st.lanes?.has(p)) {
+          const [dy, back] = st.lanes.get(p), lim = F.wide - 0.7;
+          Object.assign(W, { x: Math.min(me.x - back, F.rimX - 4.5), y: Math.max(-lim, Math.min(lim, O.lane + dy)), k: 1, face: null, out: false });
+          return undefined;
+        }
         // (튄 공을 성구가 잡을 때까지 다른 우리 선수는 제자리: 성구 앞에서 물러나는 카메라 앞을 지나가지 않게)
         if (st.stage === 'loose' && g.phase === 'live' && p.team === 0 && p !== me && p !== grd) { Object.assign(W, { x: p.x0, y: p.y0, k: 1, face: g.ball, out: false }); return undefined; }
         return think(p, dt);
@@ -266,6 +284,11 @@
       if (st.stage === 'loose' && b.state === 'held') {
         if (b.holder === me) {
           st.stage = 'break'; ev.push('ev_catch');
+          // (차선: 지금 선 자리의 옆 순서대로, 카메라 반대쪽(-y)에 둘 · 카메라 쪽 바깥에 하나)
+          const mates = g.teamsP[0].filter((p) => p !== me).sort((a, c) => a.y - c.y), LN = [[-5.0, 2.6], [-2.9, 1.9], [3.9, 2.8]];
+          st.lanes = new Map(mates.map((p, k) => [p, LN[k]]));
+          // (뒤처지면 화면에서 성구의 몸 뒤로 모여 보임: 속공을 함께 달려 두세 걸음 뒤를 지킴)
+          for (const p of mates) p.speed = Math.max(p.speed, me.speed * 1.12);
           for (const o of g.teamsP[1]) { o.stun = Math.max(o.stun, O.lag + (o === drv ? 0.5 : 0)); o.speed *= O.slowBy; }
         } else { st.stage = 'fail'; ev.push(`ev_lost_${b.holder?.id}`); }
       }

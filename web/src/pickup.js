@@ -54,8 +54,13 @@ const FACE = 0.17, FACE_V = 3, FACE_SLOW = 1.5;
 // the floor, out to it at FACE_V: `am` on the one who jumped)
 const BODY_AIR = 0.95;
 // the crouch of one guarding the ball has the head 0.35 m before the feet, the dribbler's as far: with him within `d`
-// (m) the defender's back comes up by `lean` (rad) over the hips, the legs as the clip has them
-const SIT = { d: 1.35, lean: 0.3 };
+// (m) the defender's back comes up by `lean` (rad) over the hips, by `more` again when they touch; the legs as the
+// clip has them
+const SIT = { d: 1.45, lean: 0.3, more: 0.12 };
+// the dribbler with a defender right before him (pressOn), going no faster than `still` m/s (none of it `fade` m/s
+// on): he turns `turn` rad to his right, the left shoulder to the defender and the ball behind his body, lower by
+// the knees, the left forearm up between them (hoopspose.js poseDribble)
+const PROTECT = { turn: 1.1, still: 0.8, fade: 1.2 };
 const PUSH = { share: 0.85, into: 0.45, time: 0.9, cover: 0.85, knock: 0.3, hold: 1.25, lane: 0.75 };
 const VIEW = { back: 6.5, up: 5.2, ly: -0.3, lz: 0.6, fov: 44, span: 8 };
 
@@ -1547,6 +1552,18 @@ export class Pickup {
     // in jerks, a frame at a time over the stance's limit, and he bobbed up into a walk and down again)
     const kS = 1 - Math.exp(-dt / 0.14);
     p.sv = p.sv ? [lerp(p.sv[0], p.vx, kS), lerp(p.sv[1], p.vy, kS)] : [p.vx, p.vy];
+    // the dribbler with a defender right before him shields the ball (PROTECT): how much (`bk`), and how fast he
+    // really goes (`av`: leant on a defender, the speed he means to go at ran his legs on the spot)
+    const pr = has && p.state === 'free' && p.z < 0.05 ? this.pressOn(p) : 0;
+    p.bk = p.bk == null ? pr : lerp(p.bk, pr, 1 - Math.exp(-dt / 0.15));
+    if (dt > 0) {
+      const av = p.lx == null ? sp : Math.min(8, Math.hypot(p.x - p.lx, p.y - p.ly) / dt);
+      p.av = p.av == null ? av : lerp(p.av, av, 1 - Math.exp(-dt / 0.2));
+      p.lx = p.x; p.ly = p.y;
+    }
+    const spd = lerp(sp, Math.min(sp, p.av ?? sp), p.bk);
+    p.spd = spd;
+    p.prot = p.bk * (1 - clamp(((p.av ?? 0) - PROTECT.still) / PROTECT.fade, 0, 1));
     // the clip
     let lift = 0;
     const loop = (name, rate = 1, fade = 0.18) => { a.gait = null; const act = play(a, name, { fade }); if (act) act.timeScale = rate; return act; };
@@ -1569,34 +1586,29 @@ export class Pickup {
       if (up && A['b-jump'] && M['b-jump']) { const m = M['b-jump'], act = loop('b-jump', 0, 0.12); act.time = lerp(m.takeoff, m.apex, clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)); lift = -(m.rise || 0) * a.tall * (1 - (1 - clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)) ** 2); }
       else locomotion(a, Math.max(2.5, sp));
     } else if (has && A['b-dribble'] && M['b-dribble']) {
-      if (sp < 0.45 && A['b-stand']) loop('b-stand', 1, 0.25);
+      if (spd < 0.45 && A['b-stand']) loop('b-stand', 1, 0.25);
       else {
         const slow = M['b-dribble'].speed * a.tall, fast = (M['b-drive']?.speed || 0) * a.tall;
-        if (fast && A['b-drive'] && sp > (a.gait2 === 'drive' ? 2.6 : 3.2)) { a.gait2 = 'drive'; loop('b-drive', clamp(sp / fast, 0.6, 1.5), 0.22); }
-        else { a.gait2 = 'dribble'; loop('b-dribble', clamp(sp / slow, 0.7, 2.1), 0.22); }
+        if (fast && A['b-drive'] && spd > (a.gait2 === 'drive' ? 2.6 : 3.2)) { a.gait2 = 'drive'; loop('b-drive', clamp(spd / fast, 0.6, 1.5), 0.22); }
+        else { a.gait2 = 'dribble'; loop('b-dribble', clamp(spd / slow, 0.7, 2.1), 0.22); }
       }
     } else if (def && sp < 3.3 && A['b-guard']) {
       // (down in the stance till he is going 0.9 m/s, once in it: not in and out of it about 0.4)
       const sf = p.sv[0] * c + p.sv[1] * s, sl = -p.sv[0] * s + p.sv[1] * c, ss = Math.hypot(sf, sl);
-      // (the one with the ball right up against him: he stands up, the arms out (poseGuard). The crouch's head and
-      //  arms are 0.35 m and more before his feet: inside the dribbler's chest and arm at BODY. In under 0.9 m, out
-      //  again past 1.15 m: where he stands off one who is still, 0.96 m (FACE) to 1.0 m, he keeps the crouch)
+      // (the one with the ball near: he stays down in the crouch, the back up over the hips as one sits back before a
+      //  dribbler (SIT). The crouch's head is 0.35 m before the feet, where the dribbler's shoulder comes)
       const bh = b.state === 'held' && b.holder && b.holder.team !== p.team && b.holder.z < 0.3 ? b.holder : null;
-      // (one driving at him: where he will be in 0.25 s, so that the guard is up before they meet)
       const dh = bh ? Math.hypot(bh.x - p.x, bh.y - p.y) || 1 : 9;
-      const closing = bh ? ((bh.vx - p.vx) * (p.x - bh.x) + (bh.vy - p.vy) * (p.y - bh.y)) / dh : 0;
-      p.tight = !!bh && dh - 0.25 * Math.max(0, closing) < (p.tight ? 1.15 : 0.9);
-      // (and within SIT of him, in the crouch: the back up over the hips, as one sits back before a dribbler)
-      p.up = p.up == null ? (bh && dh < SIT.d ? 1 : 0) : lerp(p.up, bh && dh < SIT.d ? 1 : 0, 1 - Math.exp(-dt / 0.15));
+      const sit = bh ? clamp((SIT.d - dh) / 0.35, 0, 1) * (SIT.lean + SIT.more * clamp((0.9 - dh) / 0.28, 0, 1)) : 0;
+      p.up = p.up == null ? sit : lerp(p.up, sit, 1 - Math.exp(-dt / 0.15));
       const side = Math.abs(sl) > Math.abs(sf) * 0.8 && Math.abs(sl) > (p.gd === 'side' ? 0.3 : 0.5), name = sl > 0 ? 'b-slide-l' : 'b-slide';
-      if (p.tight) { p.gd = 'up'; locomotion(a, ss > 0.35 ? (sf >= -0.3 ? Math.max(ss, 0.5) : -Math.max(ss, 0.5)) : 0); }
-      else if (side && A[name] && M[name]) { p.gd = 'side'; loop(name, clamp(Math.abs(sl) / (M[name].speed * a.tall), 0.5, 1.8), 0.2); }
+      if (side && A[name] && M[name]) { p.gd = 'side'; loop(name, clamp(Math.abs(sl) / (M[name].speed * a.tall), 0.5, 1.8), 0.2); }
       else if (ss < (p.gd === 'low' ? 0.9 : 0.4)) { p.gd = 'low'; loop('b-guard', 1, 0.3); }
       else { p.gd = 'up'; locomotion(a, sf >= -0.3 ? Math.max(ss, 0.5) : -Math.max(ss, 0.5)); }
-    } else { p.gd = null; p.tight = false; p.up = 0; locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0); }
+    } else { p.gd = null; p.up = 0; locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0); }
     this.world(p.x, p.y, Math.max(0, p.z + lift), a.holder.position);
     p.lift = lift;       // (the clip's own rise, < 0: the holder put down by it, the body up by it; the arms' targets up by it)
-    a.holder.rotation.y = this.yawOf(p.dir);
+    a.holder.rotation.y = this.yawOf(p.dir - PROTECT.turn * p.prot);
     p.keep.restore();
     a.mixer.update(dt);
     a.holder.updateMatrixWorld(true);
@@ -1612,7 +1624,7 @@ export class Pickup {
     else if (p.state === 'layup' || p.state === 'dunk') ballW = this.poseLay(p);
     else if (p.state === 'jump') this.poseJump(p, dt);
     else if (p.state === 'steal') this.poseSteal(p);
-    else if (has) ballW = this.poseDribble(p, dt, sp);
+    else if (has) ballW = this.poseDribble(p, dt, p.spd ?? sp);
     else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.45) {
       // (the hands up before the chest for it, turned to where it comes from: there by 0.15 s before it is)
       const e = this.passEnd(b);
@@ -1624,8 +1636,8 @@ export class Pickup {
       if (J.kind === 'five' && q) J.at = this.world((p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(p.h, q.h) + 0.3);
       poseJoy(p, this.axes(p), J);
     }
-    else if (def && sp < 3.3 && (!A['b-guard'] || p.tight)) this.poseGuard(p);
-    else if (def && sp < 3.3 && p.up > 0.02) { form.last = null; form.arms.release(); form.stance.apply({ lean: -SIT.lean * p.up }); }
+    else if (def && sp < 3.3 && !A['b-guard']) this.poseGuard(p);
+    else if (def && sp < 3.3 && p.up > 0.01) { form.last = null; form.arms.release(); form.stance.apply({ lean: -p.up }); }
     else if (p.freeW > 0 && form.last) form.pose('free', { w: ease(p.freeW) });
     else posed = false;
     if (!posed && p.posed && form.ok) { form.rest(); for (const i of [0, 1]) form.hands.curl(i, 0); }
@@ -1633,13 +1645,16 @@ export class Pickup {
     p.keep.mark();
     if ((has || (b.state === 'slam' && b.slam.S.by === p)) && ballW) { const q = this.court(ballW); b.x = q.x; b.y = q.y; b.z = Math.max(R, q.z); }
   }
+  // how much the dribbler p is pressed (0..1): one of the other team on the floor before him, in by 1.25 m, whole
+  // at 0.85 m
+  pressOn(p) {
+    const n = this.nearestOpp(p), o = n.o;
+    if (!o || o.z > 0.3) return 0;
+    return (((o.x - p.x) * Math.cos(p.dir) + (o.y - p.y) * Math.sin(p.dir)) / (n.d || 1)) > 0.3 ? clamp((1.25 - n.d) / 0.4, 0, 1) : 0;
+  }
   // the dribble, the lay-up and the dunk, the jump, the steal, a defender's hands: hoopspose.js
   poseDribble(p, dt, sp) {
-    // (a defender right before him: the back up, so that the heads are not in each other. In by 1.25 m, whole at 0.85)
-    const n = this.nearestOpp(p), o = n.o, c = Math.cos(p.dir), s = Math.sin(p.dir);
-    const near = o && o.z < 0.3 && ((o.x - p.x) * c + (o.y - p.y) * s) / (n.d || 1) > 0.3 ? clamp((1.25 - n.d) / 0.4, 0, 1) : 0;
-    p.bk = p.bk == null ? near : lerp(p.bk, near, 1 - Math.exp(-dt / 0.12));
-    const r = poseDribble(p, this.axes(p), this.F.o.y, dt, sp, p.bk);
+    const r = poseDribble(p, this.axes(p), this.F.o.y, dt, sp, p.prot || 0);
     if (r.bounced) this.sfx.bounce(0.55);
     return r.ball;
   }
