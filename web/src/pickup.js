@@ -1986,8 +1986,11 @@ export class Pickup {
   // ---------------------------------------------------------------- choosing: who, the court, how many, how long
   openPicker() {
     if (this.state !== 'off' || this.pickOpen) return;
+    // (the one you walk as, again when you walk as someone else since the last time: else the one picked here before)
     const walking = this.o.hero?.();
-    if (!ROSTER[this.hero]) this.hero = ROSTER[walking] ? walking : ROSTER[this.prefs.hero] ? this.prefs.hero : 'p04';
+    if (ROSTER[walking] && walking !== this.walked) this.hero = walking;
+    else if (!ROSTER[this.hero]) this.hero = ROSTER[this.prefs.hero] ? this.prefs.hero : 'p04';
+    this.walked = walking;
     this.pickOpen = true;
     const H = this.pickEl.querySelector('.heroes');
     H.innerHTML = IDS.map((id) => `<button type="button" data-id="${id}" title="${nameOf(id)}"><canvas width="96" height="96"></canvas><b>${nameOf(id)}</b><small>${ROSTER[id].pos}</small></button>`).join('');

@@ -1056,10 +1056,12 @@ async function main() {
   }
   pickHero(heroId);
   let portraitsIn = false;
+  let pickupFace = () => {};         // (the game comes further down)
   const heroPics = portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, bmp) => {
     const c = pickEl.querySelector(`button[data-id=${id}] canvas`), g = c.getContext('bitmaprenderer');
     if (g) g.transferFromImageBitmap(bmp);
     else { c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); }
+    pickupFace(id);                  // (농구 시합's picker draws from these: one that came in after it was opened)
   });
   heroPics.finally(() => { portraitsIn = true; });
   // (a phone shows the heroes in one row that scrolls sideways, style.css: the one picked in sight, the fade gone at the end)
@@ -1998,6 +2000,7 @@ async function main() {
   // 농구 시합 (src/pickup.js): basketball on the court before 대강당, three to six a side, with its own view from the
   // side and its own keys: the walker waits on the court unseen while it is on
   let pickup = null, pickupLoad = null;
+  pickupFace = (id) => pickup?.drawFace(id);
   // (the court's own balls, hoops.js, lie where they are but are not seen meanwhile)
   const courtBalls = (on) => { for (const b of ball?.balls ?? []) b.mesh.visible = on; };
   const pickupGame = { on: () => !!pickup?.on, busy: () => !!pickup?.busy, stop: () => pickup?.stop(),
