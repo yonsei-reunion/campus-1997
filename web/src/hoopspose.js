@@ -597,6 +597,8 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
         wi = Math.max(w, ease(p.t / 0.16));
       }
     }
+    // (a block's arms let go to the body's own once he is down)
+    if (swat?.side != null) wi *= 1 - ease((p.t - 0.1 - p.jT - 0.05) / 0.35);
     // (the elbow: out and forward; in a block out and down, so it bends the way an arm does)
     const pole = swat?.side != null ? _v.copy(X.r).multiplyScalar(sd).addScaledVector(UP, -0.5) : _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4);
     form.arms.applyArm(i, W, pole.normalize().clone(), wi);

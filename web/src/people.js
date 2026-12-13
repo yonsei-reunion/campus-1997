@@ -323,6 +323,13 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
         const u = (t - 0.1) / p.jT;
         z = u > 0 && u < 1 ? p.jumpH * 4 * u * (1 - u) : 0;
         if (act && p.meta[p.clip]) { const c = HP.jumpClipAt(p.meta[p.clip], t, p.jT, a.tall); act.time = c.time; lift = c.lift; }
+        // (down: up out of the landing's crouch and into standing, not held in the clip's last frame)
+        const idle = a.actions.idle, u2 = (t - 0.1 - p.jT - 0.1) / 0.45, s = u2 <= 0 ? 0 : u2 >= 1 ? 1 : u2 * u2 * (3 - 2 * u2);
+        if (act && idle && idle !== act) {
+          if (s > 0) { if (!idle.isRunning()) idle.play(); idle.enabled = true; idle.timeScale = 0; idle.time = 0; idle.setEffectiveWeight(s); }
+          else idle.stop();
+          act.setEffectiveWeight(1 - s);
+        }
       }
       a.holder.position.y = Math.max(0, z + lift);
       // (hanging from the ring after the dunk: the body swings on under it)
