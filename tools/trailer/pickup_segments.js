@@ -125,7 +125,7 @@
       for (const o of g.teamsP[1]) { const s = g.spotOf(o); put(o, s.x, s.y, Math.PI); o.ai.wt = 9; o.ai.cut = 0; }
       put(drv, rimA.x + 8.3, 0.5, Math.PI);
       for (const p of g.teamsP[0]) {
-        const m = p.mark, dx = rimA.x - m.x, dy = rimA.y - m.y, l = Math.hypot(dx, dy) || 1, gap = p === grd ? 1.0 : Math.min(1.5, l * 0.6);
+        const m = p.mark, dx = rimA.x - m.x, dy = rimA.y - m.y, l = Math.hypot(dx, dy) || 1, gap = p === grd ? 2.1 : Math.min(1.5, l * 0.6);
         put(p, m.x + dx / l * gap, m.y + dy / l * gap, Math.atan2(-dy, -dx));
         p.x0 = p.x; p.y0 = p.y;
       }
@@ -137,11 +137,13 @@
         if (pre && g.phase === 'live') {
           if (p === drv) {
             // (크로스오버로 비킨 쪽으로 우리 가드를 돌아 지난 뒤 골대로)
-            const go = st.stage !== 'set', round = st.side && p.x > grd.x - 0.4;
-            Object.assign(W, { x: go ? rimA.x + 0.9 : p.x, y: !go ? p.y : round ? grd.y + st.side * 1.1 : 0, k: go ? 1 : 0, face: null, out: false });
+            // (가드의 옆 1.5 m 를 겨눠 비스듬히: 지나칠 때 두 사람의 몸 · 팔이 겹치지 않게 0.85 m 넘게 떨어짐)
+            const go = st.stage !== 'set', round = st.side && p.x > grd.x - 0.3;
+            Object.assign(W, { x: !go ? p.x : round ? grd.x - 0.9 : rimA.x + 0.9, y: !go ? p.y : round ? grd.y + st.side * 1.5 : 0, k: go ? 1 : 0, face: null, out: false });
             return undefined;
           }
-          if (p.team === 0 && p !== grd) { Object.assign(W, { x: p.x0, y: p.y0, k: 1, face: p === me ? g.ball : p.mark, out: false }); return undefined; }
+          // (가드는 크로스오버에 걸릴 때까지 두 걸음 떨어진 제자리: 돌파하는 선수가 비켜 갈 자리가 남음)
+          if (p.team === 0 && (p !== grd || !st.crossed)) { Object.assign(W, { x: p.x0, y: p.y0, k: 1, face: p === me ? g.ball : p.mark, out: false }); return undefined; }
           if (p.team === 1) { p.ai.wt = 9; p.ai.cut = 0; }
         }
         if (st.stage === 'loose' && p !== me) p.ai.reb = null;
@@ -219,7 +221,7 @@
       if (st.stage === 'set' && t >= O.drive) st.stage = 'drive';
       if (st.stage === 'drive') {
         const sp = Math.hypot(drv.vx, drv.vy), d = Math.hypot(A.x - drv.x, drv.y);
-        if (!st.crossed && sp > 3 && Math.hypot(this.grd.x - drv.x, this.grd.y - drv.y) < 1.9) { st.crossed = true; g.startMove(drv); st.side = drv.cross ? Math.sign(drv.cross.c * drv.cross.side) || 1 : 1; ev.push('ev_cross'); }
+        if (!st.crossed && sp > 3 && Math.hypot(this.grd.x - drv.x, this.grd.y - drv.y) < 1.75) { st.crossed = true; g.startMove(drv); st.side = drv.cross ? Math.sign(drv.cross.c * drv.cross.side) || 1 : 1; if (!(this.grd.stun > 0)) { this.grd.stun = 0.55; g.call(this.grd, '앗!'); } ev.push('ev_cross'); }
         // (성구: 가드가 따돌리고 들어오면 맡은 선수 곁에서 골대 앞으로)
         if (st.crossed) this.steer(A.x + O.help[0] - me.x, O.help[1] - me.y, 0.12);
         // (성구가 길을 막고 서 있으면 AI 는 레이업을 하지 않는다: 이 장면에서만 길이 빈 것으로 보고, 부딪혀 공을 놓치는
@@ -439,9 +441,11 @@
       makeIt(g);
       const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
-      put(me, F.rimX - 6.2, 2.0, 0);
-      put(d, F.rimX - 5.1, 1.7, Math.PI);
+      // (수비는 골대 쪽(+y)에 서므로, 페이크 뒤의 두 걸음(D+S)은 수비에게서 멀어지며 카메라 쪽으로 나옴)
+      put(me, F.rimX - 6.2, -2.0, 0);
+      put(d, F.rimX - 5.1, -1.7, Math.PI);
       hand(g, me);
+      me.state = 'hold'; me.t = 0;
       this.me = me; this.x0 = me.x; this.y0 = me.y;
       this.st = {};
       prime(this);
@@ -454,6 +458,8 @@
     },
     step(i, t) {
       const g = this.g, me = this.me, st = this.st;
+      // (공을 들고 서서 시작: 드리블하다 페이크하고 다시 드리블하면 더블 드리블)
+      if (t < 0.9 && me.state !== 'fake') { me.state = 'hold'; me.t = 0; }
       this.run(t);
       if (!st.did && t >= 2.05 && me.state === 'free') { st.did = st.held = true; key('KeyD', false); key('KeyS', false); key('Space', true); }
       finish(g, me, st);
@@ -477,17 +483,31 @@
       const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
       put(me, F.rimX - 10.2, -0.8, 0);
-      put(d, F.rimX - 7.2, -0.6, Math.PI);
+      // (반코트에서 공 가진 선수는 골대에서 8.3 m 보다 뒤에 서지 못함: 수비를 그 2.7 m 앞에)
+      put(d, F.rimX - 5.6, -0.6, Math.PI);
       hand(g, me);
-      this.me = me; this.y0 = me.y;
-      this.st = {};
+      this.me = me; this.d = d; this.y0 = me.y;
+      const st = this.st = {};
+      // 수비는 크로스오버에 걸릴 때까지 제자리(세 걸음 앞): 몸을 대고 밀지 않고, 닿기 전에 방향을 바꿔 옆으로 지남
+      const think = g.think.bind(g), at = { x: d.x, y: d.y };
+      g.think = (p, dt) => {
+        if (p === d && !st.crossed && g.phase === 'live') { Object.assign(p.want, { x: at.x, y: at.y, k: 1, face: me, out: false }); return undefined; }
+        return think(p, dt);
+      };
       prime(this);
-      this.run = sched([[0.1, () => key('KeyD', true)], [1.05, () => { key('KeyL', true); key('KeyL', false); }]]);
+      this.run = sched([[0.1, () => key('KeyD', true)]]);
     },
     step(i, t) {
-      const g = this.g, me = this.me, st = this.st;
+      const g = this.g, me = this.me, d = this.d, st = this.st;
       this.run(t);
-      if (!st.did && t > 1.7 && me.state === 'free' && Math.hypot(g.F.rimX - me.x, me.y) < 2.9) { st.did = st.held = true; key('Space', true); key('KeyD', false); }
+      // (크로스오버는 수비 쪽 반대(-y)로 비킴: 그쪽으로 비스듬히 달려 수비 옆 1 m 밖으로 지난 뒤 골대로)
+      if (!st.crossed && Math.hypot(me.vx, me.vy) > 3 && Math.hypot(d.x - me.x, d.y - me.y) < 1.8) { st.crossed = st.wide = true; st.tc = t; key('KeyL', true); key('KeyL', false); key('KeyS', true); }
+      // (걸린 수비는 1초 서 있다가 뒤따라옴: 레이업하는 선수 곁에 바짝 붙어 달리지 않게)
+      if (st.tc != null && !st.late && t > st.tc + 0.1) { st.late = true; d.stun = Math.max(d.stun, 1.0); }
+      if (st.wide && me.x > d.x + 0.2) { st.wide = false; st.in = true; }
+      // (지난 뒤에는 골대를 향해: 골대로 달려들어야 레이업)
+      if (st.in && !st.did) { const dx = g.F.rimX - me.x, dy = -me.y, l = Math.hypot(dx, dy) || 1; for (const [k, on] of [['KeyD', dx / l > 0.3], ['KeyW', dy / l > 0.3], ['KeyS', dy / l < -0.3]]) if (!!st['k' + k] !== on || (k === 'KeyS' && !st.kSet)) { key(k, on); st['k' + k] = on; } st.kSet = true; }
+      if (!st.did && t > 1.2 && me.state === 'free' && Math.hypot(g.F.rimX - me.x, me.y) < 2.9) { st.did = st.held = true; key('Space', true); for (const k of ['KeyD', 'KeyS', 'KeyW']) key(k, false); }
       finish(g, me, st);
       this.cam(t);
       step();

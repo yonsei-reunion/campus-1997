@@ -281,8 +281,9 @@ export const at = (X, f, r, up) => new THREE.Vector3().copy(X.o).addScaledVector
 
 // the dribble: the ball down beside the right foot and up into the hand, the hand on it while it is high. p.drib: the
 // bounce's phase (0..1, the ball on the floor at 0.5), p.cross: a crossover ({ t, T }) or null; sp: the speed (m/s).
-// Gives the ball (world) and whether it hit the floor in this step
-export function poseDribble(p, X, floor, dt, sp) {
+// Gives the ball (world) and whether it hit the floor in this step. back (0..1): a defender right before him, so the
+// back comes up over the hips (the dribble's clips have the head 0.35 m before the feet: inside the defender at 0.62 m)
+export function poseDribble(p, X, floor, dt, sp, back = 0) {
   p.form.last = null;
   const form = p.form;
   const period = 0.6 - 0.12 * Math.min(1, sp / 6), was = p.drib;
@@ -293,7 +294,7 @@ export function poseDribble(p, X, floor, dt, sp) {
   const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = at(X, fo, 0.27 - 0.42 * cr, 0);
   ball.y = floor + zb;
   form.arms.release();
-  form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 } : { lean: 0.1 });
+  form.stance.apply(sp < 0.5 ? { drop: 0.05, lean: 0.1 - 0.4 * back } : { lean: 0.1 - 0.4 * back });
   p.a.holder.updateMatrixWorld(true);
   const hz = Math.max(zb, top - 0.22), W = ball.clone();
   W.y = floor + hz + ON;
