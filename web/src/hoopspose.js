@@ -57,7 +57,7 @@ export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ?
 // a lay-up's take-off before the ring, its time in the air; the dunk's (with the hang)
 // (top: how far up from the way to the ring the palm of a lay-up faces at the top, rad; flick: how far over level
 // its fingers point once the ball is gone)
-export const LAY = { stop: 0.95, TJ: 0.62, top: 0.45, flick: 0.3, slip: 1.4, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
+export const LAY = { stop: 0.95, TJ: 0.62, top: 0.45, flick: 0.3, slip: 1.4, twist: 0.25, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, u) => a + (b - a) * u;
@@ -345,11 +345,14 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
     // (the side the ball does not go to, or the one asked for)
     const aside = hit.side || (hit.dir.dot(X.r) > 0.15 ? -1 : 1), kb = ease(hit.k / BLOCK.stick);
     const ph = Math.PI / 2 + t1 + 0.25 * kb, turn = aside * LAY.slip * kb * (_v.copy(X.f).applyAxisAngle(UP, 0.1).dot(X.r) > 0 ? 1 : -1);
-    hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph)).applyAxisAngle(UP, turn);
-    n.copy(X.f).multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph)).applyAxisAngle(UP, turn);
+    // (where the hand is round the ball: `at`, the whole turn. The hand itself turns LAY.twist of it: all of it, on
+    //  a forearm that stands upright, wrung the wrist thin)
+    const at0 = X.f.clone().multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph)).applyAxisAngle(UP, turn);
+    hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph)).applyAxisAngle(UP, turn * LAY.twist);
+    n.copy(X.f).multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph)).applyAxisAngle(UP, turn * LAY.twist);
     if (hit.ball) {
       // (on the ball's skin, from behind it round to its side, while the blocker's hand holds it)
-      W.copy(hit.ball).addScaledVector(n, -ON).addScaledVector(hd, -PALM);
+      W.copy(hit.ball).addScaledVector(at0, -(ON + 0.03 * kb)).addScaledVector(hd, -PALM);
       p.hitW = W.clone();
     } else if (p.hitW) {
       // (the ball gone: on out to that side and down, off its way)
@@ -498,8 +501,9 @@ export function poseDunk(p, X, rimAt, held) {
 
 // a block: the ball stops on the blocker's hand for `stick` s, pushed on `push` m the way it will drop, and then
 // drops off it (pickup.js blocked · flyLoose). Up against a shot, his hand is out at the ball in the shooter's hand,
-// `short` m short of it; in a block it closes on it over the first `close` of the stick.
-export const BLOCK = { stick: 0.12, push: 0.1, short: 0.14, close: 0.35 };
+// `short` m short of it; in a block it closes on it over the first `close` of the stick. A ball past the reach of a
+// palm laid on it: the fingers point at it (`tips` of the way), their ends `finger` m from the wrist on its skin.
+export const BLOCK = { stick: 0.12, push: 0.1, short: 0.14, close: 0.35, finger: 0.15, tips: 0.9 };
 // up for a block or a rebound: both arms up (the clip's arms, or these), at the ball (world) if it is near.
 // block: { ball (world), w (0..1: how far the hand has gone out to it), on (0: `short` of it, 1: on it) } — the shot
 // he is up against: the hand nearer the ball goes out to it, the palm at its near side, the fingers up
@@ -524,9 +528,12 @@ export function poseJump(p, X, near = null, block = null) {
       const up = UP.clone().addScaledVector(to, -to.y);
       if (up.lengthSq() < 0.04) up.copy(X.f).addScaledVector(to, -X.f.dot(to));
       up.normalize();
-      W.lerp(block.ball.clone().addScaledVector(to, -(ON + BLOCK.short * (1 - block.on))).addScaledVector(up, -PALM), bw);
-      hd.lerp(up, bw).normalize();
-      n.lerp(to, bw).addScaledVector(hd, -n.dot(hd)).normalize();
+      // (the ball further than the arm with the palm on it: the fingers out at it instead, their tips on it, the palm
+      //  down. A palm kept square to the ball stopped a hand's length short of it)
+      const far = clamp((sh[i].distanceTo(block.ball) - (form.A * (p.a.tall || 1) + ON)) / 0.08, 0, 1) * BLOCK.tips;
+      W.lerp(block.ball.clone().addScaledVector(to, -(lerp(ON, R + BLOCK.finger, far) + BLOCK.short * (1 - block.on))).addScaledVector(up, -PALM * (1 - far)), bw);
+      hd.lerp(up.clone().lerp(to, far).normalize(), bw).normalize();
+      n.lerp(to.clone().lerp(up.clone().negate(), far), bw).addScaledVector(hd, -n.dot(hd)).normalize();
     }
     form.arms.applyArm(i, W, _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4).normalize().clone(), w);
     layHand(form.hands, i, hd, n, w, 0.1);
