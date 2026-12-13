@@ -189,7 +189,15 @@
         if (!st.crossed && sp > 3 && Math.hypot(this.grd.x - drv.x, this.grd.y - drv.y) < 1.9) { st.crossed = true; g.startMove(drv); st.side = drv.cross ? Math.sign(drv.cross.c * drv.cross.side) || 1 : 1; ev.push('ev_cross'); }
         // (성구: 가드가 따돌리고 들어오면 맡은 선수 곁에서 골대 앞으로)
         if (st.crossed) this.steer(A.x + O.help[0] - me.x, O.help[1] - me.y, 0.12);
-        if (drv.state === 'free' && d < 3.2 && sp > 1.6 && g.startShot(drv)) { st.stage = 'lay'; ev.push(`ev_lay_${drv.state}`); }
+        // (성구가 길을 막고 서 있으면 AI 는 레이업을 하지 않는다: 이 장면에서만 길이 빈 것으로 보고, 부딪혀 공을 놓치는
+        //  판정(bump)은 이미 난 것으로 해 둔다)
+        if (drv.state === 'free' && d < 3.2 && sp > 1.6) {
+          const way = g.clearWay;
+          g.clearWay = () => true;
+          const ok = g.startShot(drv);
+          g.clearWay = way;
+          if (ok) { drv.bump = true; st.stage = 'lay'; ev.push(`ev_lay_${drv.state}`); }
+        }
       } else if (st.stage === 'lay') {
         this.steer(0, 0);
         if (!st.jumped && drv.lay && drv.t >= drv.lay.tg - O.lead) { st.jumped = true; key('Space', true); key('Space', false); ev.push('ev_jump'); }
@@ -213,7 +221,7 @@
       step(DT * slow);
       // 한 프레임 뒤: 넘어가는 때
       if (st.stage === 'lay' && b.state === 'loose') {
-        st.stage = 'loose'; st.sinceBlock = 0; ev.push('block');
+        st.stage = 'loose'; st.sinceBlock = 0; st.blockT = t; ev.push('block');
         Object.assign(b, { vx: O.pop[0], vy: O.pop[1], vz: O.pop[2] });
       } else if (st.stage === 'lay' && b.state !== 'held') { st.stage = 'fail'; ev.push(`ev_noblock_${b.state}`); }
       if (st.stage === 'loose' && b.state === 'held') {
@@ -226,6 +234,9 @@
       if (st.stage === 'dunk' && !st.scored && b.state === 'net') { st.scored = t; ev.push('dunk'); }
       if (st.stage === 'dunk' && st.scored && t - st.scored >= 0.55) { st.stage = 'out'; st.outT = 0; g.auto = true; hud(WALK_OFF + PK_OFF); ev.push('ev_out'); }
       if (st.stage === 'dunk' && !st.scored && t - st.shot > 6) { st.stage = 'fail'; ev.push(`ev_nodunk_${me.state}_${b.state}`); }
+      // 성구의 이름과 기록: 블록한 때와 덩크가 들어간 때부터 2초쯤(제목이 나오기 전에 사라짐)
+      show('k1', 'cap', '<b>성구 <i>블록 +1</i></b>', st.blockT === undefined ? -1 : t, st.blockT ?? 0, (st.blockT ?? 0) + 2.2, { fade: 0.25 });
+      show('k2', 'cap', '<b>성구 <i>득점 +2</i></b>', st.scored ? t : -1, st.scored || 0, (st.scored || 0) + 2.0, { fade: 0.25 });
       const ot = st.stage === 'out' ? st.outT : -1;
       show('scrim', 'shade', '', ot, 1.6, 999, { slide: 0, fade: 1.0 }).style.background = 'rgba(8,14,30,.24)';
       show('title', 'title', '<b>농구 시합</b><span>대강당 앞 농구장에서 하는 농구 시합</span><small>신촌 캠퍼스 1997 · 미니 게임</small>', ot, 1.8, 999, { fade: 0.5 });

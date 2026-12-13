@@ -45,11 +45,12 @@ export const LENGTHS = [2, 3, 5];          // 전반 · 후반 각각 몇 분
 export const GOALS = [0, 11, 21];          // 동네 농구: 먼저 낼 점수(0 은 시간제)
 export const SHOT_CLOCK = 24;
 // 상대 팀(과 우리 팀 동료)의 솜씨: think 판단 사이(초), err 슛 타이밍이 어긋나는 정도, contest 슛에 뛰어오를 확률,
-// steal 공 가진 이 곁에서 1초에 손을 뻗을 확률, cut 패스 길을 끊는 정도
+// steal 공 가진 이 곁에서 1초에 손을 뻗을 확률, cut 패스 길을 끊는 정도, push 앞을 막은 수비를 드리블로 몇 초 밀면 공을
+// 뺏기는가(수비 능력 60 기준)
 export const LEVELS = {
-  easy: { name: '쉬움', think: 0.95, err: 0.71, contest: 0.3, steal: 0.1, cut: 0.55, speed: 0.93 },
-  normal: { name: '보통', think: 0.65, err: 0.61, contest: 0.55, steal: 0.22, cut: 1, speed: 1 },
-  hard: { name: '어려움', think: 0.42, err: 0.53, contest: 0.8, steal: 0.36, cut: 1.3, speed: 1.04 },
+  easy: { name: '쉬움', think: 0.95, err: 0.71, contest: 0.3, steal: 0.1, cut: 0.55, speed: 0.93, push: 1.3 },
+  normal: { name: '보통', think: 0.65, err: 0.61, contest: 0.55, steal: 0.22, cut: 1, speed: 1, push: 0.9 },
+  hard: { name: '어려움', think: 0.42, err: 0.53, contest: 0.8, steal: 0.36, cut: 1.3, speed: 1.04, push: 0.65 },
 };
 // 점프슛 게이지(q: 놓기 좋은 때에서 벗어난 정도 / 그 슛의 폭): 초록 · 노랑의 끝, 뛰기 전에 바로 뗀 슛을 치는 값,
 // 폰에서 폭을 넓히는 배(터치가 늦게 들어옴). 상대 AI 의 err 는 이 곡선에서 평균 확률이 전과 같게 맞춘 값

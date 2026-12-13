@@ -79,6 +79,8 @@ describe('코트와 인원', () => {
     assert.deepEqual(LENGTHS, [2, 3, 5]);
     assert.deepEqual(Object.keys(LEVELS), ['easy', 'normal', 'hard']);
     assert.ok(LEVELS.easy.err > LEVELS.hard.err && LEVELS.easy.contest < LEVELS.hard.contest);
+    // (앞을 막은 수비를 밀다 공을 뺏기기까지의 시간: 어려울수록 짧음)
+    assert.ok(LEVELS.easy.push > LEVELS.normal.push && LEVELS.normal.push > LEVELS.hard.push);
   });
   test('게임 목록에 있고 전체 순위는 없음', () => {
     assert.ok(GAME_LIST.some(([k]) => k === 'pickup'));

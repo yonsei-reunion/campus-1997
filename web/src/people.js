@@ -108,6 +108,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
 
   const cast = new Cast();
   const slots = [];              // { id, el, x, a, pivot, bench, look }
+  const query = new URLSearchParams(location.search), rate = Math.min(1, Math.max(0.05, +query.get('slow') || 1));
   let move = MOVES[0], yaw = 0.4, yawTo = null, spin = true, bags = false, dragUntil = 0, zoom = null, four = true, face = false;
   const _v = new THREE.Vector3();
 
@@ -350,14 +351,14 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     else {
       // the lay-up, the dunk: let go at the top (the dunk: slammed through the ring), the ball through the net and down
       const ring = new THREE.Vector3(0, RIM_Z, p.stop);
-      const held = HP.poseLay(p, X, rimAt, dunk, !p.gone);
+      // (the dunk's ball stays in the hand through the swing, into the ring)
+      const held = HP.poseLay(p, X, rimAt, dunk, dunk ? p.t < relT + HP.DUNK.slam : !p.gone);
       if (held) b.position.copy(local(held));
       else if (slot.flying) {
         const fl = { t: p.t - relT }, p0 = slot.flying.p0;
         if (dunk) {
-          const end = { x: 0, y: p.stop, z: RIM_Z - 0.16 }, s = Math.min(1, fl.t / HP.DUNK.slam), q = HP.slamAt({ x: p0.x, y: p0.z, z: p0.y }, end, s);
-          b.position.set(q.x, q.z, q.y);
-          if (s >= 1) { const k = fl.t - HP.DUNK.slam; b.position.y = Math.max(R, RIM_Z - 0.16 - 5 * k - 0.5 * G * k * k); }
+          const k = fl.t - HP.DUNK.slam, z0 = RIM_Z - HP.DUNK.sink;
+          b.position.set(0, Math.max(R, z0 - 5.5 * k - 0.5 * G * k * k), p.stop);
         } else {
           const Tf = 0.5, v = ring.clone().sub(p0).divideScalar(Tf);
           v.y += 0.5 * G * Tf;
@@ -523,7 +524,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     const open = !zoomEl.hidden;
     for (const s of slots) {
       if ((s === zoom) !== open) continue;
-      if (HOOP.has(move[3]) && s.hp) hoopStep(s, dt);
+      if (HOOP.has(move[3]) && s.hp) hoopStep(s, dt * rate);
       else {
         s.a.mixer.update(dt);
         chat(s);
@@ -556,7 +557,8 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       turnable(card.querySelector('.stage'), () => openZoom(id));
       addSlot(id, card.querySelector('.stage'));
     }
-    setMove(MOVES[0]);
+    // (people.html?move=덩크&slow=0.3#p04: that move from the start, the game's motions at that rate, one person opened)
+    setMove(MOVES.find((m) => m[0] === query.get('move')) || MOVES[0]);
     if (PEOPLE[idOf()]) openZoom(idOf(), false);
     window.__people = { slots, cast, scene, renderer, setMove, MOVES, openZoom, setFour, setFace, set yaw(v) { yaw = v; yawTo = null; }, set spin(v) { setSpin(v); },
       set ballAt(v) { ballAt = v; } };
