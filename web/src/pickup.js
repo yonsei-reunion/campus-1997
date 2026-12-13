@@ -45,6 +45,10 @@ export { IDS };       // (main.js: whose portraits the picker wants)
 // times (by the defender's ability). The one guarding the ball stands his ground `hold` m before the ring; a dunk and
 // the others' lay-ups need the way to the ring open this wide to a side (`lane`)
 const BODY = 0.62;
+// the one with the ball and an opponent, face to face, both lean in (heads 0.35 m before the feet: the standing
+// dribble, the guard's crouch): that much further apart for each one facing the other, eased in at FACE_V m/s,
+// while the one with the ball stands or moves slower than FACE_SLOW and does not mean to go into the other
+const FACE = 0.17, FACE_V = 3, FACE_SLOW = 1.5;
 const PUSH = { share: 0.85, into: 0.45, time: 0.9, cover: 0.85, knock: 0.3, hold: 1.25, lane: 0.75 };
 const VIEW = { back: 6.5, up: 5.2, ly: -0.3, lz: 0.6, fov: 44, span: 8 };
 
@@ -833,7 +837,7 @@ export class Pickup {
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
       if (d > 2 || o.stun > 0) continue;
       const front = (dx * rx + dy * ry) / (rl * (d || 1)) > 0.2 ? 1 : 0.45;
-      c = Math.max(c, (1 - d / 2) * (0.55 + 0.45 * o.st.def / 100) * front * (o.z > 0.12 ? 1.4 : 1));
+      c = Math.max(c, (1 - (d - 0.3 * (o.gap || 0)) / 2) * (0.55 + 0.45 * o.st.def / 100) * front * (o.z > 0.12 ? 1.4 : 1));
     }
     return Math.min(1, c);
   }
@@ -1346,24 +1350,39 @@ export class Pickup {
       if (this.mine(h)) { ix = this.in.x; iy = this.in.y; }
       else { ix = h.want.x - h.x; iy = h.want.y - h.y; const l = Math.hypot(ix, iy); if (l > 0.12) { ix /= l; iy /= l; } else ix = iy = 0; }
     }
+    for (const p of P) p.gap = 0;
     const run = (p) => p.state === 'layup' || p.state === 'dunk';
     const shift = (p, x, y) => { p.x += x; p.y += y; if (run(p)) { const Y = p.lay; Y.from.x += x; Y.from.y += y; Y.to.x += x; Y.to.y += y; } };
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], c = P[j];
       const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
-      if (d >= BODY || d < 1e-4) continue;
+      if (d < 1e-4) continue;
       const air = a.z > 0.3 || c.z > 0.3;
+      let min = BODY, back = null;
+      // (not while he drives: going into the defender, or at a run, they meet body to body as before)
+      if (h && dt > 0 && !air && (a === h || c === h) && a.team !== c.team && a.state === 'free' && c.state === 'free'
+        && Math.hypot(h.vx, h.vy) < FACE_SLOW && (ix * dx + iy * dy) * (a === h ? 1 : -1) / d <= PUSH.into) {
+        const fa = Math.max(0, (Math.cos(a.dir) * dx + Math.sin(a.dir) * dy) / d), fc = Math.max(0, -(Math.cos(c.dir) * dx + Math.sin(c.dir) * dy) / d);
+        min = Math.max(BODY, Math.min(BODY + FACE * (fa + fc), d + FACE_V * dt));
+        // (how far he is held off the one with the ball: coverOn counts him 0.3 of that nearer, which keeps the
+        //  shots' odds where they were: 12 simulated games each way)
+        if (d < min) { back = a === h ? c : a; back.gap = min - BODY; }
+      }
+      if (d >= min) continue;
       // (into a screen set by the other team: held up by it)
       if (!air) for (const [x, y] of [[a, c], [c, a]]) if (x.ai.screen?.set && y.team !== x.team && y.team !== this.off && !(y.hung > 0)) { y.hung = 0.6; this.count('screen'); }
       if (run(a) && run(c)) continue;
       let wa = 0.5;                                       // (how much of the way a gives; c the rest)
-      if (run(a)) wa = a.state === 'dunk' ? 0 : 0.5;
+      // (held off the one who stands with the ball: the defender alone steps back, so the ball is no further from
+      //  the basket for it)
+      if (back) wa = back === a ? 1 : 0;
+      else if (run(a)) wa = a.state === 'dunk' ? 0 : 0.5;
       else if (run(c)) wa = c.state === 'dunk' ? 1 : 0.5;
       else if (h && (a === h || c === h) && !air) {
         const o = a === h ? c : a, sg = a === h ? 1 : -1;
         if (o.team !== h.team && !(o.stun > 0) && o.state === 'free' && (ix * dx + iy * dy) * sg / d > PUSH.into) { presser = o; wa = a === h ? PUSH.share : 1 - PUSH.share; }
       }
-      const k = (BODY - d) / d;
+      const k = (min - d) / d;
       shift(a, -dx * k * wa, -dy * k * wa);
       shift(c, dx * k * (1 - wa), dy * k * (1 - wa));
       // up for a lay-up or a dunk into a defender who stands on the floor before him: the shot spoilt, the ball

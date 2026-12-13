@@ -468,7 +468,10 @@ export function poseJump(p, X, near = null, block = null) {
   form.stance.apply(!clip && p.t < 0.1 ? { drop: 0.12 * Math.sin(Math.PI * p.t / 0.1) } : undefined);
   p.a.holder.updateMatrixWorld(true);
   const sh = block?.w > 0 ? form.arms.arms.map((a) => a.up.getWorldPosition(new THREE.Vector3())) : null;
-  const hand = sh ? (sh[0].distanceToSquared(block.ball) < sh[1].distanceToSquared(block.ball) ? 0 : 1) : -1;
+  // (the right hand, unless the ball is well over on his left: kept for the jump)
+  if (!sh) p.bh = null;
+  else if (p.bh == null) p.bh = sh[0].distanceTo(block.ball) < sh[1].distanceTo(block.ball) - 0.22 ? 0 : 1;
+  const hand = sh ? p.bh : -1;
   for (const i of [0, 1]) {
     const sd = i === 1 ? 1 : -1;
     const W = near ? near.clone().addScaledVector(X.r, sd * 0.13) : at(X, 0.16, sd * 0.17, p.reachW - (p.lift || 0));

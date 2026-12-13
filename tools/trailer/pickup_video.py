@@ -30,8 +30,7 @@ FPS = 30
 XF = 12
 SR = 48000
 
-CLIPS = ['p_open', 'p_pick', 'p_check', 'p_pass', 'p_shot1', 'p_shot3', 'p_rim', 'p_fake', 'p_cross', 'p_screen', 'p_layup',
-         'p_end']
+CLIPS = ['p_open', 'p_pick', 'p_check', 'p_pass', 'p_shot1', 'p_shot3', 'p_fake', 'p_cross', 'p_screen', 'p_layup', 'p_end']
 FADE_IN, FADE_OUT = 0.4, 1.4
 
 

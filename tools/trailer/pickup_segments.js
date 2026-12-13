@@ -4,7 +4,7 @@
 // 수비, 크로스오버에 걸리는 수비)는 그 순간의 Math.random 을 정해 둔 값으로 바꿔 정한다(luck). 카메라는 코트 좌표
 // (x 골대 쪽, y 대강당 반대쪽, z 위)로 놓는다(pickup.view: { pos, look, fov } 또는 { p, dx, dy, dz, lx, lz, fov }).
 // 선수: 우리 팀은 승민(p01, 조작하는 가드) · 은정(p13) · 동현(p03) · 성구(p04), 상대는 민수(p05) · 성훈(p02) · 정우(p16) · 준호(p06).
-// 여자는 은정 한 명(림에 맞고 튀는 슛), 나머지 장면의 주인공은 남자.
+// 여자는 은정 한 명(동료), 조작하는 선수는 모두 남자.
 // 게임의 소리(공 튀김 · 림 · 그물 · 호루라기 …)는 녹음하지 않고 프레임마다 표시(sfx_*)로 남겨 pickup_video.py 가 합성한다.
 (() => {
   const I = window.__iv, y = window.__y97;
@@ -78,6 +78,18 @@
   const releaseAtTop = (g, p, st) => {
     if (st.held && p.state === 'shoot' && p.tr === null && Math.abs(p.t + DT - p.top) <= DT / 2 + 1e-6) { key('Space', false); st.held = false; }
   };
+  // 들어가는 슛 · 덩크의 운. 값의 차례: 막는 손(막지 못함) → 옆에서 뜬 레이업의 백보드 → 들어갈 슛 → 겨냥점
+  const makeIt = (g) => {
+    luck(g, 'shoot', (p, kind) => { const r = g.rimOf(p.team), d = Math.hypot(r.x - p.x, r.y - p.y) || 1, side = kind === 'layup' && Math.abs(p.y - r.y) / d > 0.42; return [...(g.blockerOf(p) ? [0.99] : []), ...(side ? [0.1] : []), 0.0, 0.45, 0.5]; });
+    luck(g, 'dunk', (p) => (g.blockerOf(p) ? [0.99, 0.0, 0.0] : [0.0, 0.0]));
+  };
+  // Space 를 누른 뒤(st.held): 점프슛이면 놓기 좋은 때에 떼고, 레이업 · 덩크면 바로 뗌(수비와 부딪혀 공을 놓치는
+  // 판정은 이미 난 것으로 해 둠)
+  const finish = (g, p, st) => {
+    if (!st.held) return;
+    if (p.state === 'shoot') releaseAtTop(g, p, st);
+    else if (p.state === 'layup' || p.state === 'dunk') { key('Space', false); st.held = false; p.bump = true; }
+  };
   const press = (code, ms, st) => { key(code, true); st.up = st.up || []; st.up.push([code, ms]); };
 
   // ---------------------------------------------------------------- 1. 도입: 성구의 블록 → 속공 드리블 → 덩크 → 대강당 앞 농구장
@@ -92,7 +104,8 @@
     lead: 0.2,             // 레이업의 발이 뜨기 몇 초 전에 성구가 뛰는가
     pop: [1.9, -0.4, 0.2], // 성구의 손에 걸린 공이 손을 떠나는 빠르기(중앙선 쪽 · 옆 · 위, m/s): 앞에 떨어짐
     stuck: 0.16,           // 공이 손에 걸려 있는 동안의 느린 화면(배)
-    fall: 1.6,             // 블록 뒤 손과 공을 당겨 보는 시간(장면의 초: 걸린 공이 손을 떠나 떨어지기 시작할 때까지)
+    swing: 2.0,            // 블록을 당겨 보던 자리에서 성구 앞의 자리로 카메라가 옮겨 가는 시간(초)
+    fall: 1.3,             // 블록 뒤 손과 공을 당겨 보는 시간(장면의 초: 걸린 공이 손을 떠나 떨어지기 시작할 때까지)
     lag: 0.8, slowBy: 0.74, // 공을 뺏긴 상대가 멈칫하는 시간(초)과 따라오는 빠르기의 배
     lane: -0.5,            // 몰고 가는 줄(y)
     hang: 0.95,             // 덩크가 들어간 뒤 느린 화면을 이어 가는 시간(장면의 초: 림에 매달렸다 손을 놓을 때까지)
@@ -163,16 +176,24 @@
         C.look = ease(C.look, to, up ? 0.2 : 0.3);
         // (멀리 탑에 있을 때는 당겨 보고, 다가오면 넓게)
         C.fov = lerp(C.fov ?? 34, tight ? 27 : up ? 56 : clamp(56 - (far - 3) * 7, 34, 56), tight ? 0.12 : 0.2);
+        C.pos = pos;
         g.view = { pos, look: C.look, fov: C.fov };
         return;
       }
       if (st.stage === 'loose' || st.stage === 'break') {
-        // 2) 성구의 앞(백양로 쪽)에서 낮게 물러나며: 뒤따르는 수비가 함께 보임
-        const px = Math.min(me.x + 4.4, F.rimX + 0.1), to = [px, me.y + 2.3, 0.9];
-        if (!C.lead) { C.lead = true; C.pos = null; C.look = null; }
-        C.pos = ease(C.pos, to, 0.16);
-        C.look = ease(C.look, [me.x - 0.2, me.y, 1.3], 0.25);
-        g.view = { pos: C.pos, look: C.look, fov: 52 };
+        // 2) 성구의 앞(백양로 쪽)에서 낮게 물러나며: 뒤따르는 수비가 함께 보임. 블록을 당겨 보던 자리에서 화면을
+        //    끊지 않고 이 자리로 옮겨 감(O.swing 초 동안, 코트 가운데 쪽으로 조금 돌아서)
+        const px = Math.min(me.x + 4.4, F.rimX + 0.1), to = [px, me.y + 2.3, 0.9], at = [me.x - 0.2, me.y, 1.3];
+        if (!C.lead) C.lead = { pos: C.pos, look: C.look, fov: C.fov ?? 52, t: 0, cur: null, lk: null };
+        const L = C.lead;
+        L.t += DT;
+        L.cur = ease(L.cur, to, 0.16);
+        L.lk = ease(L.lk, at, 0.25);
+        const u = smooth(Math.min(1, L.t / this.O.swing));
+        const mid = [lerp(L.pos[0], L.cur[0], 0.5) + 1.1, lerp(L.pos[1], L.cur[1], 0.5), lerp(L.pos[2], L.cur[2], 0.5) + 0.2];
+        C.pos = u < 1 ? I.spline([L.pos, mid, L.cur], u) : L.cur;
+        C.look = L.look.map((v, k) => lerp(v, L.lk[k], u));
+        g.view = { pos: C.pos, look: C.look, fov: lerp(L.fov, 52, u) };
         return;
       }
       if (st.stage === 'dunk') {
@@ -327,7 +348,7 @@
 
   // ---------------------------------------------------------------- 4. 패스: 흰 고리, 길게 누르면 띄우는 패스
   seg.p_pass = {
-    n: Math.round(10 * FPS),
+    n: Math.round(11.3 * FPS),
     async init() {
       hud(WALK_OFF);
       const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
@@ -335,28 +356,38 @@
       put(me, F.rimX - 7.6, 0.4); put(sg, F.rimX - 4.6, 4.6); put(c, F.rimX - 1.6, -2.8);
       for (const o of g.teamsP[1]) { const m = o.mark; put(o, m.x + 1.2, m.y * 0.85); }
       hand(g, me);
+      makeIt(g);
+      const st = this.st = {};
+      // 둘째 패스는 성구 아닌 동료에게, 띄우는 패스는 성구에게(성구가 골 밑에서 받아 바로 슛)
+      const pt = g.passTarget.bind(g);
+      g.passTarget = (p) => { const m = pt(p); if (st.lob && p !== c) return c; return st.second && m === c ? g.teamsP[0].find((o) => o !== p && o !== c) || m : m; };
       this.cam = () => { g.view = null; };
       prime(this);
-      const st = this.st = {};
       this.run = sched([
         [0.5, () => key('KeyD', true)], [1.3, () => key('KeyD', false)],
         [1.7, () => key('KeyK', true)], [1.8, () => key('KeyK', false)],
         // (받은 이가 막대를 위 · 아래로 돌리면 고리가 다른 동료에게)
         [3.6, () => key('KeyS', true)], [4.6, () => key('KeyS', false)], [4.8, () => key('KeyW', true)],
-        [5.5, () => key('KeyK', true)], [5.6, () => { key('KeyK', false); key('KeyW', false); }],
+        [5.4, () => { st.second = true; }],
+        [5.5, () => key('KeyK', true)], [5.6, () => { key('KeyK', false); key('KeyW', false); }], [5.9, () => { st.second = false; }],
         // 띄우는 패스: 골 밑으로 달려드는 동료에게(0.45 s 누름)
-        [6.4, () => { const b = g.ball.holder; const m = g.teamsP[0].filter((p) => p !== b).sort((p, q) => q.x - p.x)[0]; if (m) { m.ai.cut = 2.5; m.ai.wt = 3; this.cutter = m; } }],
-        [7.0, () => key('KeyD', true)], [7.1, () => key('KeyK', true)], [7.55, () => { key('KeyK', false); key('KeyD', false); }],
+        [6.4, () => { const b = g.ball.holder; const m = b !== c ? c : g.teamsP[0].filter((p) => p !== b).sort((p, q) => q.x - p.x)[0]; if (m) { m.ai.cut = 2.5; m.ai.wt = 3; this.cutter = m; st.lob = true; } }],
+        [7.0, () => key('KeyD', true)], [7.1, () => key('KeyK', true)], [7.55, () => { st.from = g.ball.holder; key('KeyK', false); key('KeyD', false); }],
       ]);
       void st;
     },
     step(i, t) {
       this.run(t);
+      // 띄운 패스를 받은 우리 선수는 받자마자 슛(고리가 가리킨 동료가 받으므로 찍을 때마다 다를 수 있음)
+      const g = this.g, b = g.ball, st = this.st;
+      if (!st.fin && t > 7.6 && st.from && b.state === 'held' && b.holder.team === 0 && b.holder !== st.from && b.holder.state === 'free') { st.c = b.holder; key('Space', true); st.fin = st.held = true; }
+      const c = st.c;
+      if (c) finish(g, c, st);
       step();
       line('l1', '방향키로 움직이고 <i>K</i> 로 패스', t, 0.3, 3.2);
       line('l2', '<i>흰 고리</i>가 공을 받을 동료예요', t, 3.4, 6.4);
-      line('l3', '<i>K</i> 를 길게 누르면 높이 띄우는 패스', t, 6.6, 9.9);
-      return { mark: marks(), note: `${this.g.ball.state} ${this.g.ball.kind || ''}` };
+      line('l3', '<i>K</i> 를 길게 누르면 높이 띄우는 패스', t, 6.6, 11.1);
+      return { mark: marks(...(st.fin && !st.said ? (st.said = true, [`ev_fin_${c.id}_${c.state}`]) : [])), note: `${this.g.ball.state} ${this.g.ball.kind || ''}` };
     },
   };
 
@@ -396,67 +427,44 @@
   seg.p_shot1 = shotSeg(0, '<i>Space</i> 를 누르고 있다가 게이지가 <i>초록</i>일 때 떼요');
   seg.p_shot3 = shotSeg(2, '수비가 붙으면 초록 칸이 좁아져요');
 
-  // ---------------------------------------------------------------- 6. 림 · 백보드에 맞고 튐(길게 빗나가는 슛)
-  seg.p_rim = {
-    n: Math.round(5.5 * FPS),
-    async init() {
-      hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p13', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
-      g.level = { ...g.level, contest: 0 };
-      // 빗나갈 슛, 길게(뒤 림 · 백보드), 한가운데 줄로
-      luck(g, 'shoot', () => [0.99, 0.5, 0.15, 0.5]);
-      const F = g.F, me = who(g, 'p13');
-      away(g, [me]);
-      put(me, F.rimX - 5.6, 1.6);
-      me.dir = Math.atan2(-me.y, F.rimX - me.x);
-      hand(g, me);
-      this.me = me;
-      this.go = sched([[0.2, () => g.startShot(me)]]);
-      prime(this);
-    },
-    cam() { const F = this.g.F; this.g.view = { pos: [F.rimX - 1.7, -4.6, 3.0], look: [F.rimX - 0.4, 0, 2.85], fov: 40 }; },
-    step(i, t) {
-      const g = this.g;
-      this.go(t);
-      this.cam(t);
-      step();
-      line('l', '공이 림과 백보드에 맞고 튀어요', t, 0.4, 5.3);
-      return { mark: marks(), note: `${g.ball.state} z ${g.ball.z.toFixed(2)}` };
-    },
-  };
-
-  // ---------------------------------------------------------------- 7. 서서 L: 슛 페이크(속아 뛰어오른 수비 옆으로)
+  // ---------------------------------------------------------------- 7. 서서 L: 슛 페이크(속아 뛰어오른 수비 옆으로 두 걸음 나와 점프슛)
   seg.p_fake = {
     n: Math.round(5 * FPS),
-    cam() { const me = this.me; this.cx = this.cx == null ? me.x : lerp(this.cx, me.x, 0.08); this.g.view = { pos: [this.cx + 1.4, this.y0 - 6.6, 2.2], look: [this.cx + 1.2, this.y0, 1.2], fov: 44 }; },
+    cam() { const me = this.me, to = me.x + (this.st.did ? 1.7 : 0); this.cx = this.cx == null ? to : lerp(this.cx, to, 0.08); this.g.view = { pos: [this.cx + 1.4, this.y0 - 6.6, 2.2], look: [this.cx + 1.2, this.y0, 1.2], fov: 44 }; },
     async init() {
       hud(WALK_OFF);
       const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       // 곁의 수비가 속음
       luck(g, 'startMove', () => [0.0, 0.5, 0.0, 0.5, 0.0, 0.5]);
+      makeIt(g);
       const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
       put(me, F.rimX - 6.2, 2.0, 0);
       put(d, F.rimX - 5.1, 1.7, Math.PI);
       hand(g, me);
       this.me = me; this.x0 = me.x; this.y0 = me.y;
+      this.st = {};
       prime(this);
       this.run = sched([
         [0.9, () => { key('KeyL', true); key('KeyL', false); }],
-        [1.45, () => key('KeyD', true)], [1.5, () => key('KeyS', true)], [1.9, () => key('KeyS', false)], [3.3, () => key('KeyD', false)],
+        // (속은 수비는 내려와서 다시 뛰지 않음)
+        [1.4, () => { g.level = { ...g.level, contest: 0 }; }],
+        [1.45, () => key('KeyD', true)], [1.5, () => key('KeyS', true)], [1.9, () => key('KeyS', false)],
       ]);
     },
     step(i, t) {
-      const g = this.g, me = this.me;
+      const g = this.g, me = this.me, st = this.st;
       this.run(t);
+      if (!st.did && t >= 2.05 && me.state === 'free') { st.did = st.held = true; key('KeyD', false); key('KeyS', false); key('Space', true); }
+      finish(g, me, st);
       this.cam(t);
       step();
       line('l', '서서 <i>L</i>: 슛 페이크', t, 0.3, 4.8);
-      return { mark: marks(), note: `${me.state}` };
+      return { mark: marks(...(st.did && !st.said ? (st.said = true, [`ev_fin_${me.state}`]) : [])), note: `${me.state}` };
     },
   };
 
-  // ---------------------------------------------------------------- 8. 달리며 L: 크로스오버(앞의 수비가 발이 묶임)
+  // ---------------------------------------------------------------- 8. 달리며 L: 크로스오버(앞의 수비가 발이 묶임, 그대로 달려들어 레이업)
   seg.p_cross = {
     n: Math.round(5 * FPS),
     cam() { const me = this.me; this.cx = this.cx == null ? me.x : lerp(this.cx, me.x, 0.1); this.g.view = { pos: [this.cx + 1.0, this.y0 - 6.8, 2.4], look: [this.cx + 1.2, this.y0, 1.1], fov: 46 }; },
@@ -464,31 +472,38 @@
       hud(WALK_OFF);
       const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       luck(g, 'startMove', () => [0.0]);
+      makeIt(g);
+      g.level = { ...g.level, contest: 0 };
       const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
       put(me, F.rimX - 10.2, -0.8, 0);
       put(d, F.rimX - 7.2, -0.6, Math.PI);
       hand(g, me);
       this.me = me; this.y0 = me.y;
+      this.st = {};
       prime(this);
-      this.run = sched([[0.1, () => key('KeyD', true)], [1.05, () => { key('KeyL', true); key('KeyL', false); }], [3.6, () => key('KeyD', false)]]);
+      this.run = sched([[0.1, () => key('KeyD', true)], [1.05, () => { key('KeyL', true); key('KeyL', false); }]]);
     },
     step(i, t) {
-      const g = this.g, me = this.me;
+      const g = this.g, me = this.me, st = this.st;
       this.run(t);
+      if (!st.did && t > 1.7 && me.state === 'free' && Math.hypot(g.F.rimX - me.x, me.y) < 2.9) { st.did = st.held = true; key('Space', true); key('KeyD', false); }
+      finish(g, me, st);
       this.cam(t);
       step();
       line('l', '달리며 <i>L</i>: 크로스오버', t, 0.3, 4.8);
-      return { mark: marks(), note: `${me.cross ? 'cross' : ''} stun ${g.players.filter((p) => p.stun > 0).length}` };
+      return { mark: marks(...(st.did && !st.said ? (st.said = true, [`ev_fin_${me.state}`]) : [])), note: `${me.cross ? 'cross' : ''} stun ${g.players.filter((p) => p.stun > 0).length}` };
     },
   };
 
-  // ---------------------------------------------------------------- 9. 동료의 스크린
+  // ---------------------------------------------------------------- 9. 동료의 스크린(스크린을 돌아 나와 3점슛)
   seg.p_screen = {
-    n: Math.round(6 * FPS),
+    n: Math.round(5.4 * FPS),
     async init() {
       hud(WALK_OFF);
       const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
+      makeIt(g);
+      g.level = { ...g.level, contest: 0 };
       const F = g.F, me = who(g, 'p01'), c = who(g, 'p04'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, c, d]);
       put(me, F.rimX - 7.6, -2.4, 0);
@@ -499,19 +514,24 @@
       c.ai.screen = { until: g.tNow + 3.2, side: -1, set: true };
       hand(g, me);
       this.me = me; this.c = c; this.d = d;
+      this.st = {};
       prime(this);
+      // (3점 라인 밖에서 스크린의 바깥쪽(+y)으로 돌아 나옴: 따라오던 수비가 성구에게 걸림)
       this.run = sched([
         [0.2, () => g.call(c, '스크린!')],
-        [0.9, () => { key('KeyD', true); key('KeyW', true); }], [1.7, () => key('KeyW', false)], [3.6, () => key('KeyD', false)],
+        [0.9, () => key('KeyW', true)],
       ]);
     },
-    cam() { const me = this.me; this.cx = this.cx == null ? me.x : lerp(this.cx, me.x, 0.06); this.g.view = { pos: [this.cx + 1.6, -8.6, 4.0], look: [this.cx + 1.8, -0.6, 0.9], fov: 44 }; },
+    cam() { const me = this.me, to = me.x + (this.st.did ? 2.6 : 0); this.cx = this.cx == null ? to : lerp(this.cx, to, 0.06); this.g.view = { pos: [this.cx + 1.6, -8.6, 4.0], look: [this.cx + 1.8, -0.6, 0.9], fov: 44 }; },
     step(i, t) {
+      const g = this.g, me = this.me, st = this.st;
       this.run(t);
+      if (!st.did && t >= 1.55 && me.state === 'free') { st.did = st.held = true; key('KeyW', false); key('Space', true); }
+      finish(g, me, st);
       this.cam(t);
       step();
-      line('l', '동료가 스크린을 걸어 줘요', t, 0.3, 5.8);
-      return { mark: marks(), note: `hung ${this.d.hung?.toFixed(2)} set ${!!this.c.ai.screen?.set}` };
+      line('l', '동료가 스크린을 걸어 줘요', t, 0.3, 5.2);
+      return { mark: marks(...(st.did && !st.said ? (st.said = true, [`ev_fin_${me.state}_${Math.hypot(g.F.rimX - me.x, me.y).toFixed(1)}`]) : [])), note: `hung ${this.d.hung?.toFixed(2)} set ${!!this.c.ai.screen?.set}` };
     },
   };
 
