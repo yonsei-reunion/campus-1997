@@ -3,6 +3,8 @@
 // 게임(web/src/pickup.js)은 그대로 돌고, 조작하는 선수는 키(I.key)로 움직인다. 보여 줄 장면의 결과(들어가는 슛, 속는
 // 수비, 크로스오버에 걸리는 수비)는 그 순간의 Math.random 을 정해 둔 값으로 바꿔 정한다(luck). 카메라는 코트 좌표
 // (x 골대 쪽, y 대강당 반대쪽, z 위)로 놓는다(pickup.view: { pos, look, fov } 또는 { p, dx, dy, dz, lx, lz, fov }).
+// 선수: 우리 팀은 승민(p01, 조작하는 가드) · 은정(p13) · 동현(p03) · 성구(p04), 상대는 민수(p05) · 성훈(p02) · 정우(p16) · 준호(p06).
+// 여자는 은정 한 명(림에 맞고 튀는 슛), 나머지 장면의 주인공은 남자.
 // 게임의 소리(공 튀김 · 림 · 그물 · 호루라기 …)는 녹음하지 않고 프레임마다 표시(sfx_*)로 남겨 pickup_video.py 가 합성한다.
 (() => {
   const I = window.__iv, y = window.__y97;
@@ -88,7 +90,9 @@
     drive: 0.35,           // 돌파를 시작하는 때(초)
     help: [0.72, -0.42],   // 성구가 도움 수비로 서는 자리(우리 골대에서 중앙선 쪽 · 옆)
     lead: 0.2,             // 레이업의 발이 뜨기 몇 초 전에 성구가 뛰는가
-    pop: [2.5, -0.5, 3.5], // 블록에 튄 공의 빠르기(중앙선 쪽 · 옆 · 위, m/s)
+    pop: [1.9, -0.4, 0.2], // 성구의 손에 걸린 공이 손을 떠나는 빠르기(중앙선 쪽 · 옆 · 위, m/s): 앞에 떨어짐
+    stuck: 0.16,           // 공이 손에 걸려 있는 동안의 느린 화면(배)
+    fall: 1.6,             // 블록 뒤 손과 공을 당겨 보는 시간(장면의 초: 걸린 공이 손을 떠나 떨어지기 시작할 때까지)
     lag: 0.8, slowBy: 0.74, // 공을 뺏긴 상대가 멈칫하는 시간(초)과 따라오는 빠르기의 배
     lane: -0.5,            // 몰고 가는 줄(y)
     hang: 0.95,             // 덩크가 들어간 뒤 느린 화면을 이어 가는 시간(장면의 초: 림에 매달렸다 손을 놓을 때까지)
@@ -100,8 +104,8 @@
     async init(arg) {
       const O = this.O = { ...OPEN, ...(arg || {}) };
       hud(WALK_OFF + MSG_ONLY);
-      const g = this.g = await game({ hero: 'p04', ours: ['p09', 'p13', 'p03', 'p04'], theirs: ['p01', 'p02', 'p16', 'p06'], mode: 'full', n: 4, level: 'normal' });
-      const F = g.F, me = this.me = who(g, 'p04'), drv = this.drv = who(g, 'p01'), grd = this.grd = drv.mark;
+      const g = this.g = await game({ hero: 'p04', ours: ['p01', 'p13', 'p03', 'p04'], theirs: ['p05', 'p02', 'p16', 'p06'], mode: 'full', n: 4, level: 'normal' });
+      const F = g.F, me = this.me = who(g, 'p04'), drv = this.drv = who(g, 'p05'), grd = this.grd = drv.mark;
       const st = this.st = { stage: 'set', keys: {}, ev: [] };
       const rimA = { x: -F.rimX, y: 0 };                      // (우리가 지키는 골대)
       // 상대는 공격 자리에, 가드는 탑에서 공을 들고. 우리는 저마다 맡은 선수와 골대 사이
@@ -128,6 +132,8 @@
           if (p.team === 1) { p.ai.wt = 9; p.ai.cut = 0; }
         }
         if (st.stage === 'loose' && p !== me) p.ai.reb = null;
+        // (튄 공을 성구가 잡을 때까지 다른 우리 선수는 제자리: 성구 앞에서 물러나는 카메라 앞을 지나가지 않게)
+        if (st.stage === 'loose' && g.phase === 'live' && p.team === 0 && p !== me && p !== grd) { Object.assign(W, { x: p.x0, y: p.y0, k: 1, face: g.ball, out: false }); return undefined; }
         return think(p, dt);
       };
       luck(g, 'startMove', (p) => (p === drv ? [0.0] : null));                               // (크로스오버에 우리 가드가 걸림)
@@ -144,14 +150,19 @@
     cam() {
       const g = this.g, F = g.F, me = this.me, drv = this.drv, st = this.st, A = this.rimA, C = st.cam || (st.cam = {});
       const ease = (cur, to, k) => (cur ? cur.map((v, i) => lerp(v, to[i], k)) : to);
-      if (st.stage === 'set' || st.stage === 'drive' || st.stage === 'lay' || (st.stage === 'loose' && st.sinceBlock < 0.3)) {
-        // 1) 골 밑 옆에 낮게 서서 달려드는 가드를 따라 돌아봄, 레이업이 뜨면 두 사람의 손 높이로
-        const up = st.stage === 'lay' || st.stage === 'loose';
-        const to = up ? [lerp(drv.x, me.x, 0.5), lerp(drv.y, me.y, 0.5), 2.2] : [drv.x - 0.6, drv.y, 1.25];
-        const pos = [A.x + 3.3, -2.9, 0.95], far = Math.hypot(drv.x - pos[0], drv.y - pos[1]);
+      if (st.stage === 'set' || st.stage === 'drive' || st.stage === 'lay' || (st.stage === 'loose' && st.sinceBlock < this.O.fall)) {
+        // 1) 골 밑 옆에 낮게 서서 달려드는 가드를 따라 돌아봄. 성구가 뛰어오르면 공과 막는 손을 당겨 봄(공이 손에
+        //    걸렸다 떨어지는 순간)
+        const up = st.stage === 'lay' || st.stage === 'loose', b = g.ball, tight = up && st.jumped;
+        const off = st.stage === 'loose' && !b.stick;
+        if (tight && !off) C.at = [b.x, b.y, b.z - 0.12];
+        const to = tight && off && C.at ? [lerp(C.at[0], b.x, 0.5), lerp(C.at[1], b.y, 0.5), lerp(C.at[2], b.z - 0.12, 0.5)] : tight ? C.at : up ? [lerp(drv.x, me.x, 0.5), lerp(drv.y, me.y, 0.5), 2.2] : [drv.x - 0.6, drv.y, 1.25];
+        // (당겨 볼 때는 카메라가 선 사람들의 머리 위(2.35 m)로 올라감: 곁에 선 우리 가드가 화면을 가리지 않게)
+        C.pz = lerp(C.pz ?? 0.95, tight ? 2.35 : 0.95, 0.1);
+        const pos = [A.x + 3.3, -2.9, C.pz], far = Math.hypot(drv.x - pos[0], drv.y - pos[1]);
         C.look = ease(C.look, to, up ? 0.2 : 0.3);
         // (멀리 탑에 있을 때는 당겨 보고, 다가오면 넓게)
-        C.fov = lerp(C.fov ?? 34, up ? 56 : clamp(56 - (far - 3) * 7, 34, 56), 0.2);
+        C.fov = lerp(C.fov ?? 34, tight ? 27 : up ? 56 : clamp(56 - (far - 3) * 7, 34, 56), tight ? 0.12 : 0.2);
         g.view = { pos, look: C.look, fov: C.fov };
         return;
       }
@@ -205,7 +216,10 @@
         if (st.jumped) slow = 0.35;
       } else if (st.stage === 'loose') {
         st.sinceBlock += DT;
-        if (st.sinceBlock < 0.45) slow = 0.35;
+        if (b.stick) slow = O.stuck;
+        else if (st.sinceBlock < O.fall + 0.15) slow = 0.35;
+        // (따돌려진 우리 가드는 카메라 바로 앞에 있음: 손과 공을 당겨 보는 동안 서 있게 해 화면을 가리지 않게)
+        if (st.sinceBlock < O.fall) this.grd.stun = Math.max(this.grd.stun, 0.1);
         const tt = 0.3;
         // (튄 공 곁의 다른 선수는 손을 대지 못함: 성구가 잡음)
         for (const p of g.players) if (p !== me && Math.hypot(p.x - b.x, p.y - b.y) < 1.6) p.stun = Math.max(p.stun, 0.12);
@@ -223,7 +237,8 @@
       // 한 프레임 뒤: 넘어가는 때
       if (st.stage === 'lay' && b.state === 'loose') {
         st.stage = 'loose'; st.sinceBlock = 0; st.blockT = t; ev.push('block');
-        Object.assign(b, { vx: O.pop[0], vy: O.pop[1], vz: O.pop[2] });
+        // (손에 걸린 공이 손을 떠날 때의 빠르기: 게임은 걸려 있는 동안 b.stick.v 에 두었다가 씀)
+        Object.assign(b.stick ? b.stick.v : b, { vx: O.pop[0], vy: O.pop[1], vz: O.pop[2] });
       } else if (st.stage === 'lay' && b.state !== 'held') { st.stage = 'fail'; ev.push(`ev_noblock_${b.state}`); }
       if (st.stage === 'loose' && b.state === 'held') {
         if (b.holder === me) {
@@ -264,7 +279,7 @@
       const white = () => [...g.pickEl.querySelectorAll('.teams .white button')].map((b) => b.dataset.who);
       const bench = () => [...g.pickEl.querySelectorAll('.bench button')].map((b) => b.dataset.who);
       this.run = sched([
-        [1.4, () => click('.heroes button[data-id="p09"]')],
+        [1.4, () => click('.heroes button[data-id="p01"]')],
         [5.0, () => { this.w = white()[1]; click(`button[data-who="${this.w}"]`); }],
         [6.4, () => click(`button[data-who="${bench()[0]}"]`)],
         [9.4, () => click('button[data-goal="11"]')],
@@ -287,8 +302,10 @@
     n: Math.round(7 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p03', 'p04'], theirs: ['p01', 'p05', 'p06'], goal: 21, ready: false });
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p03', 'p04'], theirs: ['p05', 'p02', 'p06'], goal: 21, ready: false });
       g.auto = true;
+      // (끝에 우리 선수의 점프슛 하나: 들어가는 슛)
+      luck(g, 'shoot', (p) => (g.blockerOf(p) ? [0.99, 0.0, 0.45, 0.5] : [0.0, 0.45, 0.5]));
       await untilDo(() => g.phase === 'ready' && g.readyT < 0.5, 200);
       g.el.msg.hidden = true; g.msgT = 0;
       prime(this);
@@ -296,10 +313,15 @@
     cam() { const x0 = this.g.F.rimX - 8.4; this.g.view = { pos: [x0 + 2.2, -6.4, 2.6], look: [x0 + 1.6, 0.3, 1.1], fov: 42 }; },
     step(i, t) {
       const g = this.g;
+      // 4.7초 뒤 공을 가진 우리 선수가 그 자리에서 점프슛(골대 3.6 m 밖: 레이업이 되지 않게)
+      const h = g.ball.state === 'held' ? g.ball.holder : null;
+      if (!this.shot && t >= 4.7 && h && h.team === 0 && h.state === 'free' && Math.hypot(g.rimOf(0).x - h.x, h.y) > 3.6 && g.startShot(h)) this.shot = h;
+      // 이 장면의 점프슛은 점프 꼭대기(0.62 s) 바로 전에 공이 손을 떠나게(누른 뒤 0.5 s 에 놓기 시작, 0.09 s 뒤에 떠남)
+      for (const p of g.players) if (p.state === 'shoot' && p.tr !== null && !p.gone) p.tr = Math.min(p.tr, 0.5);
       this.cam(t);
       step();
       line('l', '수비에게 공을 건넸다 받으며 시작해요', t, 0.5, 6.8);
-      return { mark: marks(), note: g.dead?.stage || g.phase };
+      return { mark: marks(...(this.shot && !this.said ? (this.said = true, [`ev_shot_${this.shot.id}_${this.shot.state}`]) : [])), note: g.dead?.stage || g.phase };
     },
   };
 
@@ -308,8 +330,8 @@
     n: Math.round(10 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
-      const F = g.F, me = who(g, 'p09'), sg = who(g, 'p13'), c = who(g, 'p04');
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
+      const F = g.F, me = who(g, 'p01'), sg = who(g, 'p13'), c = who(g, 'p04');
       put(me, F.rimX - 7.6, 0.4); put(sg, F.rimX - 4.6, 4.6); put(c, F.rimX - 1.6, -2.8);
       for (const o of g.teamsP[1]) { const m = o.mark; put(o, m.x + 1.2, m.y * 0.85); }
       hand(g, me);
@@ -338,17 +360,17 @@
     },
   };
 
-  // ---------------------------------------------------------------- 5. 점프슛과 게이지: 지은의 슛 · 수비가 붙은 슛
-  // k: 0 지은, 1 성구(지금은 안 씀), 2 수비가 붙은 지은. 0.5 s 에 Space 를 누르고 그 선수의 「놓기 좋은 때」에 뗌(들어가는 슛)
+  // ---------------------------------------------------------------- 5. 점프슛과 게이지: 승민의 슛 · 수비가 붙은 슛
+  // k: 0 승민, 1 성구(지금은 안 씀), 2 수비가 붙은 승민. 0.5 s 에 Space 를 누르고 그 선수의 「놓기 좋은 때」에 뗌(들어가는 슛)
   const shotSeg = (k, cap) => ({
     n: Math.round(3.7 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       g.level = { ...g.level, contest: 0 };
       // 들어가는 슛: 막는 손이 있으면 그 운부터(막지 못함), 그다음 들어갈 슛 · 겨냥점
       luck(g, 'shoot', (p) => (g.blockerOf(p) ? [0.99, 0.0, 0.45, 0.5] : [0.0, 0.45, 0.5]));
-      const F = g.F, me = who(g, k === 1 ? 'p04' : 'p09');
+      const F = g.F, me = who(g, k === 1 ? 'p04' : 'p01');
       away(g, [me]);
       put(me, F.rimX - (k === 1 ? 4.6 : 5.2), k === 1 ? -1.4 : 1.2);
       me.dir = Math.atan2(-me.y, F.rimX - me.x);
@@ -379,7 +401,7 @@
     n: Math.round(5.5 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p13', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
+      const g = this.g = await game({ hero: 'p13', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       g.level = { ...g.level, contest: 0 };
       // 빗나갈 슛, 길게(뒤 림 · 백보드), 한가운데 줄로
       luck(g, 'shoot', () => [0.99, 0.5, 0.15, 0.5]);
@@ -409,10 +431,10 @@
     cam() { const me = this.me; this.cx = this.cx == null ? me.x : lerp(this.cx, me.x, 0.08); this.g.view = { pos: [this.cx + 1.4, this.y0 - 6.6, 2.2], look: [this.cx + 1.2, this.y0, 1.2], fov: 44 }; },
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       // 곁의 수비가 속음
       luck(g, 'startMove', () => [0.0, 0.5, 0.0, 0.5, 0.0, 0.5]);
-      const F = g.F, me = who(g, 'p09'), d = g.teamsP[1].find((o) => o.mark === me);
+      const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
       put(me, F.rimX - 6.2, 2.0, 0);
       put(d, F.rimX - 5.1, 1.7, Math.PI);
@@ -440,9 +462,9 @@
     cam() { const me = this.me; this.cx = this.cx == null ? me.x : lerp(this.cx, me.x, 0.1); this.g.view = { pos: [this.cx + 1.0, this.y0 - 6.8, 2.4], look: [this.cx + 1.2, this.y0, 1.1], fov: 46 }; },
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       luck(g, 'startMove', () => [0.0]);
-      const F = g.F, me = who(g, 'p09'), d = g.teamsP[1].find((o) => o.mark === me);
+      const F = g.F, me = who(g, 'p01'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, d]);
       put(me, F.rimX - 10.2, -0.8, 0);
       put(d, F.rimX - 7.2, -0.6, Math.PI);
@@ -466,8 +488,8 @@
     n: Math.round(6 * FPS),
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p09', ours: ['p09', 'p13', 'p04'], theirs: ['p01', 'p02', 'p06'] });
-      const F = g.F, me = who(g, 'p09'), c = who(g, 'p04'), d = g.teamsP[1].find((o) => o.mark === me);
+      const g = this.g = await game({ hero: 'p01', ours: ['p01', 'p13', 'p04'], theirs: ['p05', 'p02', 'p06'] });
+      const F = g.F, me = who(g, 'p01'), c = who(g, 'p04'), d = g.teamsP[1].find((o) => o.mark === me);
       away(g, [me, c, d]);
       put(me, F.rimX - 7.6, -2.4, 0);
       put(d, F.rimX - 6.6, -2.0, Math.PI);
@@ -499,7 +521,7 @@
     cam() { const F = this.g.F; this.g.view = { pos: [F.rimX - 0.4, -6.6, 2.3], look: [F.rimX - 2.0, -0.8, 1.9], fov: 46 }; },
     async init() {
       hud(WALK_OFF);
-      const g = this.g = await game({ hero: 'p03', ours: ['p09', 'p03', 'p04'], theirs: ['p01', 'p02', 'p06'] });
+      const g = this.g = await game({ hero: 'p03', ours: ['p01', 'p03', 'p04'], theirs: ['p05', 'p02', 'p06'] });
       g.level = { ...g.level, contest: 0 };
       // 백보드로, 들어갈 슛, 겨냥점
       luck(g, 'shoot', (p) => { const r = g.rimOf(p.team), d = Math.hypot(r.x - p.x, r.y - p.y) || 1, side = Math.abs(p.y - r.y) / d > 0.42; return [...(g.blockerOf(p) ? [0.99] : []), ...(side ? [0.1] : []), 0.0, 0.45, 0.5]; });
@@ -529,7 +551,7 @@
     n: Math.round(7.5 * FPS),
     async init() {
       hud(WALK_OFF + PK_OFF);
-      const g = this.g = await game({ hero: 'p04', ours: ['p09', 'p13', 'p03', 'p04'], theirs: ['p01', 'p02', 'p16', 'p06'], mode: 'full', n: 4, level: 'normal' });
+      const g = this.g = await game({ hero: 'p04', ours: ['p01', 'p13', 'p03', 'p04'], theirs: ['p05', 'p02', 'p16', 'p06'], mode: 'full', n: 4, level: 'normal' });
       g.auto = true;
       settle(120);
       prime(this);

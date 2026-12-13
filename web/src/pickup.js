@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
+import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy, BLOCK } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -639,6 +639,14 @@ export class Pickup {
     }
   }
 
+  // a block: the ball stops on the blocker's hand (BLOCK.stick s: flyLoose holds it there, animate() has his hand on
+  // it), then drops off it at v ({ vx, vy, vz }: down, back the way it came). Before: it flew up and off at once, from
+  // wherever it was, his hands not at it
+  blocked(blocker, v) {
+    const b = this.ball;
+    Object.assign(b, { state: 'loose', holder: null, last: blocker, vx: 0, vy: 0, vz: 0, hold: BLOCK.stick + 0.25, stick: { by: blocker, t: 0, v, x: b.x, y: b.y, z: b.z, until: this.tNow + BLOCK.stick + 0.2 } });
+    this.looseStarted();
+  }
   // p lets the ball go at the basket; kind: jump | layup
   shoot(p, kind, q) {
     const b = this.ball, F = this.F, rim = this.rimOf(p.team);
@@ -652,8 +660,7 @@ export class Pickup {
       this.say('블록!', 1100, blocker.team);
       this.sfx.catch();
       const a = Math.atan2(p.y - blocker.y, p.x - blocker.x) + (Math.random() - 0.5) * 1.6;
-      Object.assign(b, { state: 'loose', holder: null, last: blocker, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, vz: 2.5, hold: 0.25 });
-      this.looseStarted();
+      this.blocked(blocker, { vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, vz: -0.6 });
       return;
     }
     // where it is aimed: in, or short / long / wide (pickupball.js); whether it goes in is the flight's. A lay-up from
@@ -763,6 +770,16 @@ export class Pickup {
   flyLoose(dt) {
     const b = this.ball, F = this.F;
     b.hold = Math.max(0, (b.hold || 0) - dt);
+    if (b.stick && this.tNow > b.stick.until) b.stick = null;       // (one cut short by a whistle: not taken up again)
+    if (b.stick) {
+      // (on the blocker's hand: pushed on a little the way it will go, then let drop)
+      const K = b.stick, l = Math.hypot(K.v.vx, K.v.vy, K.v.vz) || 1;
+      K.t += dt;
+      const u = clamp(K.t / BLOCK.stick, 0, 1), d = BLOCK.push * u * u;
+      b.x = K.x + K.v.vx / l * d; b.y = K.y + K.v.vy / l * d; b.z = K.z + K.v.vz / l * d;
+      if (u >= 1) { Object.assign(b, K.v); b.stick = null; }
+      return;
+    }
     b.vz -= G * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     // the boards
@@ -850,8 +867,9 @@ export class Pickup {
     const win = 0.16 * (0.75 + 0.5 * skill) * (1 - 0.45 * this.coverOn(p)) * (this.o.mobile ? GAUGE.phone : 1);
     Object.assign(p, { t: 0, tr: null, rel: null, gone: false, bump: false, q: 0.5, win, dirT: Math.atan2(ry, rx), state: kind === 'jump' ? 'shoot' : kind });
     if (kind === 'jump') {
-      // (the others play: let go about the top of the jump, off by their level)
-      if (p !== this.ctrl) { const q = clamp(L.err * (0.4 + 0.8 * Math.random()), 0, 1); p.q = q; p.tr = clamp(p.top + (Math.random() < 0.5 ? -1 : 1) * q * win, 0.42, SHOT.LATE - 0.05); }
+      // (the others play, and yours when the game plays itself: let go about the top of the jump, off by their level.
+      // Mostly early, on the way up; late only a little: a ball let go on the way down, by the landing, looks wrong)
+      if (!this.mine(p)) { const q = clamp(L.err * (0.4 + 0.8 * Math.random()), 0, 1); p.q = q; p.tr = clamp(p.top + (Math.random() < 0.75 ? -1 : 0.35) * q * win, 0.42, SHOT.LATE - 0.05); }
     } else {
       // (the dunk: up in front of the ring, high enough for the ball in the hand to come over the front of it; the
       // models' arms are short, so the leap is bigger than a real one)
@@ -870,7 +888,7 @@ export class Pickup {
   startJump(p) {
     if (p.state !== 'free' || p.cool > 0 || p.stun > 0) return;
     const T = 2 * Math.sqrt(2 * p.jumpH / G);
-    Object.assign(p, { state: 'jump', t: 0, jT: T });
+    Object.assign(p, { state: 'jump', t: 0, jT: T, bw: 0 });
     p.vx *= 0.5; p.vy *= 0.5;
   }
   startSteal(p) {
@@ -914,8 +932,7 @@ export class Pickup {
       p.lay.hang = 0; p.lay.TJ = dunkTimes(p.lay).t4;
       blocker.blk++;
       this.say('블록!', 1100, blocker.team);
-      Object.assign(b, { state: 'loose', holder: null, last: blocker, vx: -this.att[p.team] * 3.5, vy: (Math.random() - 0.5) * 5, vz: 2, hold: 0.25 });
-      this.looseStarted();
+      this.blocked(blocker, { vx: -this.att[p.team] * 2.5, vy: (Math.random() - 0.5) * 3.5, vz: -0.5 });
       return;
     }
     const S = { by: p, made: Math.random() < shotChance({ kind: 'dunk', st: p.st, cover: Math.max(this.coverOn(p), p.bump ? PUSH.cover : 0) }), three: false, pts: 2, kind: 'dunk' };
@@ -965,7 +982,7 @@ export class Pickup {
         const one = !p.woman, H = (one ? 1 : 0.55) * (0.2 + 0.24 * p.st.reb / 100), u = (p.t - SHOT.TOP) / (SHOT.TOP - 0.34);
         p.z = Math.abs(u) < 1 ? H * (1 - u * u) : 0;
         if (!has && !p.gone) { free(); break; }                       // (taken off them)
-        if (p.tr === null && p.t >= SHOT.LATE) { p.tr = p.t; p.q = 1; if (p === this.ctrl) this.hint('너무 늦게 놓았어요'); }
+        if (p.tr === null && p.t >= SHOT.LATE) { p.tr = p.t; p.q = 1; if (this.mine(p)) this.hint('너무 늦게 놓았어요'); }
         if (p.tr !== null && !p.gone && p.t >= p.tr + SHOT.FLICK) { p.gone = true; this.shoot(p, 'jump', p.q); }
         if (p.t >= Math.max(0.95, (p.tr ?? 9) + 0.4)) { p.freeW = 1; free(0.1); }
         break;
@@ -1492,6 +1509,10 @@ export class Pickup {
     const a = p.a, b = this.ball, A = a.actions, form = p.form, has = b.holder === p && b.state === 'held';
     const sp = Math.hypot(p.vx, p.vy), c = Math.cos(p.dir), s = Math.sin(p.dir), fwd = p.vx * c + p.vy * s, lat = -p.vx * s + p.vy * c;
     const def = p.team !== this.off && this.phase === 'live' && (b.state === 'held' || b.state === 'pass');
+    // (a defender's clip goes by his speed over the last tenth of a second or so: one leant on by the dribbler moves
+    // in jerks, a frame at a time over the stance's limit, and he bobbed up into a walk and down again)
+    const kS = 1 - Math.exp(-dt / 0.14);
+    p.sv = p.sv ? [lerp(p.sv[0], p.vx, kS), lerp(p.sv[1], p.vy, kS)] : [p.vx, p.vy];
     // the clip
     let lift = 0;
     const loop = (name, rate = 1, fade = 0.18) => { a.gait = null; const act = play(a, name, { fade }); if (act) act.timeScale = rate; return act; };
@@ -1521,11 +1542,13 @@ export class Pickup {
         else { a.gait2 = 'dribble'; loop('b-dribble', clamp(sp / slow, 0.7, 2.1), 0.22); }
       }
     } else if (def && sp < 3.3 && A['b-guard']) {
-      const side = Math.abs(lat) > Math.abs(fwd) * 0.8 && Math.abs(lat) > 0.5, name = lat > 0 ? 'b-slide-l' : 'b-slide';
-      if (sp < 0.4) loop('b-guard', 1, 0.3);
-      else if (side && A[name] && M[name]) loop(name, clamp(Math.abs(lat) / (M[name].speed * a.tall), 0.5, 1.8), 0.2);
-      else locomotion(a, fwd >= -0.3 ? Math.max(sp, 0.5) : -Math.max(sp, 0.5));
-    } else locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0);
+      // (down in the stance till he is going 0.9 m/s, once in it: not in and out of it about 0.4)
+      const sf = p.sv[0] * c + p.sv[1] * s, sl = -p.sv[0] * s + p.sv[1] * c, ss = Math.hypot(sf, sl);
+      const side = Math.abs(sl) > Math.abs(sf) * 0.8 && Math.abs(sl) > (p.gd === 'side' ? 0.3 : 0.5), name = sl > 0 ? 'b-slide-l' : 'b-slide';
+      if (side && A[name] && M[name]) { p.gd = 'side'; loop(name, clamp(Math.abs(sl) / (M[name].speed * a.tall), 0.5, 1.8), 0.2); }
+      else if (ss < (p.gd === 'low' ? 0.9 : 0.4)) { p.gd = 'low'; loop('b-guard', 1, 0.3); }
+      else { p.gd = 'up'; locomotion(a, sf >= -0.3 ? Math.max(ss, 0.5) : -Math.max(ss, 0.5)); }
+    } else { p.gd = null; locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0); }
     this.world(p.x, p.y, Math.max(0, p.z + lift), a.holder.position);
     p.lift = lift;       // (the clip's own rise, < 0: the holder put down by it, the body up by it; the arms' targets up by it)
     a.holder.rotation.y = this.yawOf(p.dir);
@@ -1542,7 +1565,7 @@ export class Pickup {
     else if (p.state === 'fake') { form.pose('shot', { t: 0.33 * Math.sin(Math.PI * clamp(p.t / 0.42, 0, 1)), tr: null }); ballW = form.ball; }
     else if (p.state === 'hold' && has) { form.pose('hold', { t: p.t }); ballW = form.ball; }
     else if (p.state === 'layup' || p.state === 'dunk') ballW = this.poseLay(p);
-    else if (p.state === 'jump') this.poseJump(p);
+    else if (p.state === 'jump') this.poseJump(p, dt);
     else if (p.state === 'steal') this.poseSteal(p);
     else if (has) ballW = this.poseDribble(p, dt, sp);
     else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.45) {
@@ -1574,9 +1597,14 @@ export class Pickup {
     const rim = this.rimOf(p.team), Y = p.lay, b = this.ball;
     return poseLay(p, this.axes(p), (back, z) => this.world(rim.x - Y.ux * back, rim.y - Y.uy * back, z), p.state === 'dunk', (b.holder === p && b.state === 'held') || (b.state === 'slam' && b.slam.S.by === p));
   }
-  poseJump(p) {
-    const b = this.ball;
-    poseJump(p, this.axes(p), b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null);
+  poseJump(p, dt = 0) {
+    const b = this.ball, K = b.state === 'loose' && b.stick?.by === p ? b.stick : null;
+    // (up against a shot: a hand out at the ball in the shooter's hand; a block: on it while it sticks there)
+    const s = b.state === 'held' ? b.holder : b.state === 'slam' ? b.slam.S.by : null;
+    const at = K || (s && s.team !== p.team && (s.state === 'shoot' || s.state === 'layup' || s.state === 'dunk') && this.blockerOf(s) === p);
+    p.bw = lerp(p.bw || 0, at ? 1 : 0, 1 - Math.exp(-dt / 0.05));
+    const block = p.bw > 0.02 ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? ease(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
+    poseJump(p, this.axes(p), !block && b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null, block);
   }
   poseSteal(p) {
     const b = this.ball;
