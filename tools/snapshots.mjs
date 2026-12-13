@@ -5,13 +5,13 @@
 // json 의 out 경로(README 의 docs/…, 이웃 저장소 ../yonsei-anthology/… 등)에 JPEG 로 쓴다.
 // --only 는 shot 이름이나 이름의 앞부분(compare/ 처럼)을 쉼표로. grid 는 고른 shot 이 들어 있으면 다시 붙인다.
 // --spec: 후보 카메라를 시험할 임시 json(같은 형식, out 을 빼면 PNG 만 남음). 기본은 tools/snapshots.json.
-// Playwright 의 Chromium 이 필요하다(tools/bake_sun_shadows.mjs 와 같은 방법으로 찾음).
-import { createRequire } from 'module';
+// Playwright 의 Chromium 이 필요하다. 여는 법 · 한 번에 한 쪽 잠금은 tools/lib/game.mjs.
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { launch, openGame } from './lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -23,40 +23,25 @@ const query = arg('query', '');
 const compose = !process.argv.includes('--no-compose');
 const specPath = path.resolve(arg('spec', path.join(here, 'snapshots.json')));
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
-
 const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
 const picked = (n) => !only || only.split(',').some((p) => n === p || n.startsWith(p));
 const shots = spec.shots.filter((s) => !s.grid && picked(s.name));
 fs.mkdirSync(raw, { recursive: true });
 
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-const errs = [];
+const browser = await launch();
+const games = [];
 
 // one page per mode: bird shots hide the UI and fly a fixed camera; walk shots keep the UI and place the walker
 async function openPage(mode) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300)); });
-  page.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
-  await page.goto(`http://localhost:${port}/play.html${query}`);
-  await page.waitForFunction(() => window.__y97 && window.__y97.bird && !document.querySelector('#start')?.disabled && window.__y97.townLoaded !== false && window.__y97.campusLoaded !== false, null, { timeout: 300000 });
-  await page.waitForTimeout(5000);
-  await page.evaluate((mode) => {
+  const g = await openGame({ browser, port, query });
+  games.push(g);
+  await g.page.evaluate((mode) => {
     const y = window.__y97;
     if (mode === 'walk') y.startWalk();
     else { y.enterBird(); y.bird.auto = false; }
   }, mode);
-  await page.waitForTimeout(2000);
-  return page;
+  await g.page.waitForTimeout(2000);
+  return g.page;
 }
 
 const pages = {};
@@ -144,8 +129,9 @@ for (const page of Object.values(pages)) {
     console.log(`texture units ${h.n} (${h.name}): ` + (h.n > 16 ? 'over 16, not drawn on Windows (ANGLE D3D11) · Metal · most Android' : 'at the limit of 16, no room for another'));
   }
 }
-const shown = errs.filter((e) => !/403|font/i.test(e));
+const shown = games.flatMap((g) => g.shownErrors());
 if (shown.length) console.log('console errors:\n' + shown.slice(0, 10).join('\n'));
+for (const g of games) await g.close();
 await browser.close();
 
 if (compose) {

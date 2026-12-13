@@ -131,7 +131,8 @@ node tools/news_db.mjs put $S/news.json           # 점검하고 씀. get 한 �
 
 - 사용자는 같은 작업 트리에서 여러 Claude 세션을 함께 돌린다. 커밋은 자기 변경만 한다(`git add <경로>`). 다른 세션의 변경이 같은 파일에 섞여 있으면 HEAD 의 임시 worktree 에서 자기 변경만 다시 적용해 커밋한다. push 한 뒤 공유 트리에서 `git reset --mixed <해시>` 한다.
 - 에이전트들에게 나눠 맡길 때 생성 파일(GLB, `campus.json`, 해 그림자 PNG, 잎 아틀라스)은 각자 커밋하지 않게 하고, 새 소식은 각자 DoltHub 에 쓰지 않고 초안만 보고하게 한다. 통합한 뒤 한 번 다시 만들고 한 번 쓴다.
-- vite 를 띄우기 전에 `ss -ltnp | grep :<포트>` 로 다른 세션이 그 포트를 쓰는지 본다. 끌 때 `pkill -f "vite --port N"` 은 자기 셸까지 죽인다. `pgrep -fa` 로 pid 를 읽어 `kill <pid>` 한다.
+- vite 는 `tools/vite.sh start [--tree <worktree>]` 로 띄우고(빈 포트 · 자기 cacheDir, 마지막 줄이 포트) `tools/vite.sh stop <포트>` 로 끈다. 다른 세션의 서버는 끄지 않는다(`tools/vite.sh list`). 손으로 끌 때 `pkill -f "vite --port N"` 은 자기 셸까지 죽인다. `pgrep -fa` 로 pid 를 읽어 `kill <pid>` 한다.
+- 게임을 헤드리스로 열 때는 `tools/lib/game.mjs`(`openGame`)나 `tools/look.mjs` 를 쓴다. Playwright 찾기 · GPU 인자 · 브라우저 임시 폴더(`/tmp` 쿼터를 피해 `~/.cache`) · 한 번에 한 쪽 잠금(게임 한 쪽에 약 3 GB)이 들어 있다.
 
 ## 시험
 

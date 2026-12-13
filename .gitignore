@@ -16,3 +16,5 @@ data/raw/copernicus/
 tools/photofit/.cache/
 .envrc
 web/public/assets/models/campus/
+# tools/vite.sh 가 쓰는 서버마다의 설정
+web/vite.y97-*.config.mjs
