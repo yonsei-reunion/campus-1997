@@ -357,7 +357,23 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       b.position.copy(local(HP.poseDribble(p, X, pv.getWorldPosition(new THREE.Vector3()).y, 0, sp).ball));
     } else if (kind === 'guard') { if (!p.clip) HP.poseGuard(p, X); else p.form.rest(); }
     else if (kind === 'steal') HP.poseSteal(p, X, null);
-    else if (kind === 'block') HP.poseJump(p, X, null);
+    else if (kind === 'block') {
+      // (a shot coming up before him: the right hand swings at it at the top of the jump, as in 농구 시합 (pickup.js
+      //  poseJump), and it drops off forward)
+      const { stick, close } = HP.BLOCK, tc = 0.1 + p.jT / 2 - 0.05, k = p.t - tc, ez = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+      const L0 = new THREE.Vector3(0, p.reachW + 0.5, 0.4), dl = new THREE.Vector3(0, -0.45, 1).normalize();
+      let bl;
+      if (k < 0) bl = new THREE.Vector3(0, 1.9, 2.2).lerp(L0, ez(1 + k / 0.45));
+      else if (k < stick) bl = L0.clone().addScaledVector(dl, 0.1 * (k / stick) ** 2);
+      else { const f = k - stick; bl = L0.clone().addScaledVector(dl, 0.1 + 2.5 * f); bl.y = Math.max(R, bl.y - 0.5 * G * f * f); }
+      b.position.copy(bl);
+      b.visible = true;
+      if (!slot.swat || p.t < slot.swatT) slot.swat = { side: 1, hit: null };
+      slot.swatT = p.t;
+      const S = slot.swat, bw = pv.localToWorld(bl.clone());
+      if (k >= 0) S.hit = { k, dir: dl.clone().transformDirection(pv.matrixWorld) };
+      HP.poseJump(p, X, null, k > stick && S.W0 ? null : { ball: bw, w: ez((p.t - 0.1) / 0.15), on: k > 0 ? ez(k / (close * stick)) : 0 }, S);
+    }
     else if (JOYS.has(kind)) { if (p.t < HP.JOY[kind]) HP.poseJoy(p, X, { kind, t: p.t }); else p.form.rest(); }
     else {
       // the lay-up, the dunk: let go at the top (the dunk: slammed through the ring), the ball through the net and down

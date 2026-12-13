@@ -508,7 +508,7 @@ export const BLOCK = { stick: 0.12, push: 0.1, short: 0.14, close: 0.35, finger:
 // the ball is off the hand, or the shot is gone past it) `reach` m the way the ball goes and `drop` m down in
 // `follow` s, and then down by his side in `relax` s. The other arm is not up: down by his side all the while, `low` m
 // under the shoulder
-export const SWAT = { cock: 0.12, reach: 0.32, drop: 0.55, follow: 0.22, relax: 0.3, low: 0.45 };
+export const SWAT = { cock: 0.12, reach: 0.25, drop: 0.85, follow: 0.22, relax: 0.3, low: 0.45 };
 // (a hand down by the side `sd`: a little out and forward)
 const lowHand = (form, X, i, sd) => form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -SWAT.low).addScaledVector(X.f, 0.16).addScaledVector(X.r, sd * 0.1);
 // up for a block or a rebound: both arms up (the clip's arms, or these), at the ball (world) if it is near.
