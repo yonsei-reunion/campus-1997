@@ -260,7 +260,14 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     net.position.y = RIM_Z - 0.2;
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.05), hoopMats.board);
     board.position.set(0, 3.425, BOARD);
-    g.add(rim, net, board);
+    // (the ring and its net hinge at the board: a dunk's hand pulls the front down, hoopspose.js rimDip)
+    const ring = new THREE.Group();
+    ring.position.set(0, RIM_Z, BOARD);
+    rim.position.set(0, 0, -BOARD);
+    net.position.set(0, -0.2, -BOARD);
+    ring.add(rim, net);
+    g.add(ring, board);
+    g.ring = ring;
     return g;
   }
   function hoopPose(slot) {
@@ -357,6 +364,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       const ring = new THREE.Vector3(0, RIM_Z, p.stop);
       // (the dunk's ball stays in the hand through the swing, into the ring)
       const held = HP.poseLay(p, X, rimAt, dunk, dunk ? p.t < relT + HP.DUNK.slam : !p.gone);
+      if (slot.hoop?.ring) slot.hoop.ring.rotation.x = -HP.rimDip(p.lay, p.t - p.lay.tg);
       if (held) b.position.copy(local(held));
       else if (slot.flying) {
         const fl = { t: p.t - relT }, p0 = slot.flying.p0;

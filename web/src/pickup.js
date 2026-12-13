@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { DUNK, LAY, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
+import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -267,6 +267,7 @@ export class Pickup {
     this.camX = this.half ? 4.5 : 0;
     this.shake = 0;
     this.msgT = 0;
+    if (this.rimShake) { this.rimSet(this.rimShake.sg, 0); this.rimShake = null; }
     this.tNow = 0;
   }
 
@@ -315,7 +316,65 @@ export class Pickup {
       this.things = null;
     }
   }
+  // ---------------------------------------------------------------- the ring under a dunk
+  // The court's hoops are part of the landmarks' merged meshes (blender/landmarks.py hoop_head): the vertices of one
+  // basket's ring, its net and the bar to the board, found once by where they are, with their places at rest (the
+  // mesh's own, and the court's: d m out from the board, y across, z up)
+  rimVerts(sg) {
+    const hit = (this.rims ||= {})[sg];
+    if (hit) return hit;
+    const F = this.F, W = this.world(sg * F.rimX, 0, F.rimZ), v = new THREE.Vector3(), c = new THREE.Vector3(), out = [];
+    this.scene?.traverse((o) => {
+      const pos = o.geometry?.attributes?.position;
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !pos || pos.isInterleavedBufferAttribute || !(pos.array instanceof Float32Array)) return;
+      const geo = o.geometry;
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      if (c.copy(geo.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(W) > geo.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() + 0.4) return;
+      const idx = [], at = [];
+      for (let i = 0; i < pos.count; i++) {
+        const q = this.court(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)), d = (sg * F.boardX - q.x) * sg;
+        if (d > RIM.root && d < RIM.root + RIM.lever + 0.06 && Math.abs(q.y) < 0.27 && q.z > F.rimZ - 0.45 && q.z < F.rimZ + 0.05) { idx.push(i); at.push(d, q.y, q.z); }
+      }
+      if (!idx.length) return;
+      const base = new Float32Array(idx.length * 3);
+      idx.forEach((i, k) => { base[3 * k] = pos.getX(i); base[3 * k + 1] = pos.getY(i); base[3 * k + 2] = pos.getZ(i); });
+      out.push({ o, pos, idx, at, base, inv: new THREE.Matrix4().copy(o.matrixWorld).invert(), lo: Math.min(...idx), hi: Math.max(...idx) });
+    });
+    return (this.rims[sg] = out);
+  }
+  // that ring's front `dip` rad down about its hinge at the board (0: as it was built)
+  rimSet(sg, dip) {
+    const F = this.F, v = new THREE.Vector3();
+    for (const M of this.rimVerts(sg)) {
+      const { pos, idx, at, base } = M;
+      for (let k = 0; k < idx.length; k++) {
+        if (!dip) { pos.setXYZ(idx[k], base[3 * k], base[3 * k + 1], base[3 * k + 2]); continue; }
+        // (the bar's first centimetres bend: its end stays on the board)
+        const d = at[3 * k] - RIM.root, z = at[3 * k + 2] - F.rimZ, a = dip * clamp(d / 0.04, 0, 1), cs = Math.cos(a), sn = Math.sin(a);
+        this.world(sg * (F.boardX - RIM.root - (d * cs + z * sn)), at[3 * k + 1], F.rimZ + z * cs - d * sn, v).applyMatrix4(M.inv);
+        pos.setXYZ(idx[k], v.x, v.y, v.z);
+      }
+      pos.clearUpdateRanges?.();
+      pos.addUpdateRange?.(M.lo * 3, (M.hi - M.lo + 1) * 3);
+      pos.needsUpdate = true;
+    }
+  }
+  // each frame: the ring of the last dunk, till it is still again
+  rimStep() {
+    const S = this.rimShake;
+    if (!S) return;
+    const s = this.tNow - S.t0, end = s > dunkTimes(S.Y).t3 + RIM.fade * 6 || !(S.Y.hang > 0);
+    this.rimSet(S.sg, end ? 0 : rimDip(S.Y, s));
+    if (end) this.rimShake = null;
+  }
+  rimRest() {
+    for (const sg of Object.keys(this.rims || {})) this.rimSet(+sg, 0);
+    this.rimShake = null;
+    this.rims = null;
+  }
+
   teardown() {
+    this.rimRest();
     this.clearGame();
     for (const hd of this.hidden) hd.visible = true;
     this.hidden.clear();
@@ -930,7 +989,11 @@ export class Pickup {
         p.z = layZ(Y, u, p.state === 'dunk');
         if (!has && !p.gone) { p.vx = p.vy = 0; free(); break; }
         if (!p.gone && p.state === 'layup' && u >= 0.4) { p.gone = true; p.relT = p.t; this.shoot(p, 'layup', p.q); }
-        if (!p.gone && dunk && p.t - Y.tg >= DUNK.rel) { p.gone = true; p.relT = p.t; this.dunk(p); }
+        if (!p.gone && dunk && p.t - Y.tg >= DUNK.rel) {
+        p.gone = true; p.relT = p.t; this.dunk(p);
+        if (this.rimShake) this.rimSet(this.rimShake.sg, 0);
+        this.rimShake = { Y, sg: this.att[p.team], t0: this.tNow - (p.t - Y.tg) };
+      }
         if (u >= 1) { p.vx = p.vy = 0; free(0.15); }
         break;
       }
@@ -1522,6 +1585,7 @@ export class Pickup {
   // ---------------------------------------------------------------- what is seen
   draw(dt) {
     const o = this.o, F = this.F, b = this.ball, c = o.camera;
+    this.rimStep();
     // the ball and its shadow
     this.world(b.x, b.y, b.z, this.ballMesh.position);
     if (dt > 0) { const v = Math.hypot(b.vx || 0, b.vy || 0) + (b.state === 'held' ? 3 : 0); this.ballMesh.rotateX(v * dt / R * 0.35); }
