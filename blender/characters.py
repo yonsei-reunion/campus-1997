@@ -612,7 +612,10 @@ BUILD = {'umc': dict(shoulder=.020, up=.020, hip=-.022, arm=(1.468, 1.081), hand
 # The outfits' arms are not of one thickness: a body's own `thick` in place of the rig's (the women's sleeveless
 # `Formal` top has the thinnest arms of the pack, 20.9 cm round the upper arm and 16.6 round the forearm; the men's
 # `Adventurer` shirt has bare forearms of 22.8 cm where the polo shirts' are 24.8)
-ARM_THICK = {('women', 'Formal'): dict(by=(1.0, 1.23, 1.26, 1.33, 1.25)),
+ARM_THICK = {('women', 'Formal'): dict(by=(1.0, 1.23, 1.26, 1.33, 1.25),
+                                       # (its heel of the hand is the thinnest too, 11.4 cm round: TAPER's own for it)
+                                       taper=dict(skin=[(0.95, 1.0), (1.0, 1.03), (1.05, 1.24), (1.1, 1.38), (1.2, 1.08), (1.3, 1.0)],
+                                                  cloth=[(0.95, 1.0), (1.0, 1.0), (1.05, 1.13), (1.1, 1.30), (1.2, 1.08), (1.3, 1.0)])),
              ('umc', 'Adventurer'): dict(by=(1.0, 1.0, 1.14, 1.15, 1.11), cloth=0.0)}
 # The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
 # blender/mocap.py; the pack's wave and reach are kept).  The arm that is not gesturing in toward the body, as the
@@ -698,7 +701,7 @@ def relax_fingers(arm, meshes, rig, s, thick=None):
         pb.matrix_basis = Matrix.Identity(4)
     shorten_legs(arm, meshes, b.get('legs'), s)
     stretch_arms(arm, meshes, b['arm'])
-    thicken_arms(arm, meshes, thick or b.get('thick'))
+    thicken_arms(arm, meshes, thick or b.get('thick'), rig)
     raise_joints(arm, meshes, rig, s)
 
 
@@ -888,7 +891,31 @@ def stretch_arms(arm, meshes, k):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def thicken_arms(arm, meshes, thick):
+# The packs' forearm is a club: a man's bare one is as thick as under the elbow down to 0.6 of its length (26 - 27 cm
+# round), comes down to the wrist (16.8 cm) over the rest, and is thinnest (15.2 cm, 3.6 cm deep) 2 - 3 cm past the
+# wrist joint, in the heel of the hand; the women's heel is 11.4 - 12.4 cm round under a wrist of 14.4.  An arm is
+# thickest under the elbow, where the muscles' bellies are, tapers evenly over the tendons to the wrist, which is its
+# thinnest place, and widens again into the heel of the hand.
+# TAPER: the girth's factor by the place along elbow (0) - wrist (1) - hand, by rig, for bare skin and for cloth (a
+# sleeve keeps its width: only what is drawn tight over the wrist and the heel is let out with them).  The survey's
+# girths at the elbow, the thickest place and the wrist stay what they were (고증 4.13.7)
+TAPER = {'umc': dict(skin=[(0.25, 1.0), (0.4, 0.93), (0.5, 0.90), (0.6, 0.88), (0.7, 0.865), (0.8, 0.86), (0.9, 0.91),
+                           (1.0, 1.0), (1.05, 1.10), (1.1, 1.14), (1.2, 1.06), (1.3, 1.0)]),
+         'women': dict(skin=[(0.3, 1.0), (0.4, 0.97), (0.5, 0.93), (0.6, 0.90), (0.7, 0.91), (0.8, 0.925), (0.9, 0.96),
+                             (1.0, 1.03), (1.05, 1.10), (1.1, 1.22), (1.2, 1.05), (1.3, 1.0)],
+                       cloth=[(0.95, 1.0), (1.0, 1.03), (1.05, 1.17), (1.1, 1.22), (1.2, 1.05), (1.3, 1.0)])}
+
+
+def _table(tab, x):
+    if x <= tab[0][0]:
+        return tab[0][1]
+    for (a, ka), (b, kb) in zip(tab, tab[1:]):
+        if x <= b:
+            return ka + (kb - ka) * (x - a) / (b - a)
+    return tab[-1][1]
+
+
+def thicken_arms(arm, meshes, thick, rig=None):
     """The arms thicker about their own line by thick = `by` (at the shoulder joint, half way down the upper arm, at the
     elbow, a third down the forearm, at the wrist; times what they are): in the rest pose every point of an arm goes out from the line shoulder joint - elbow - wrist by the gain
     where it lies along it, times its weight on the arm's bones (so nothing at the shoulder, where the trunk's weight
@@ -898,6 +925,7 @@ def thicken_arms(arm, meshes, thick):
         return
     aw = arm.matrix_world.copy()
     B = arm.data.bones
+    taper = {} if os.environ.get('SO_NO_TAPER') or thick.get('taper') is False else {**TAPER.get(rig, {}), **(thick.get('taper') or {})}
     k0, k1, k2, k3, k4 = thick['by']
     bare, cloth = thick.get('bare', 1.0), thick.get('cloth', 1.0)
     for ob in meshes:
@@ -927,7 +955,10 @@ def thicken_arms(arm, meshes, thick):
                     if t2 > 1:                 # (the hand: the wrist's gain where it leaves the wrist, none past it)
                         k = 1 + (k4 - 1) * (1 - _smooth(1.0, 1.0 + 0.03 / (W - E).length, t2))
                 gain = (k - 1) * (bare if v.index in skin else cloth) * min(1.0, w + wh)
-                v.co = mi @ (q + (c - q) * (1 + gain))
+                # (the forearm's taper: TAPER, on top of the gain)
+                tap = taper.get('skin' if v.index in skin else 'cloth')
+                m = 1 + (_table(tap, t2) - 1) * min(1.0, w + wh) if tap and t2 > 0 else 1.0
+                v.co = mi @ (q + (c - q) * (1 + gain) * m)
         ob.data.update()
 
 
