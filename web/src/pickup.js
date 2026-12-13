@@ -1717,12 +1717,7 @@ export class Pickup {
       p.swat = { side, hit: null };
     }
     const S = p.swat;
-    if (S && !S.hit && (K || (!at && S.W0))) {
-      const v = K?.v, o = this.world(p.x, p.y, 0);
-      const dir = v ? this.world(p.x + v.vx, p.y + v.vy, v.vz).sub(o) : X.f.clone();
-      dir.y = Math.min(dir.y, 0);
-      S.hit = { t0: this.tNow - (K ? K.t : BLOCK.stick), dir: dir.lengthSq() > 1e-6 ? dir.normalize() : X.f.clone() };
-    }
+    if (S && !S.hit && (K || (!at && S.W0))) S.hit = { t0: this.tNow - (K ? K.t : BLOCK.stick) };
     if (S?.hit) S.hit.k = this.tNow - S.hit.t0;
     const block = p.bw > 0.02 && !(S?.hit && S.hit.k > BLOCK.stick) ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? ease(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
     poseJump(p, X, !block && !S && b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null, block, S);

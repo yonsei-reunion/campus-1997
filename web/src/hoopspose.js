@@ -504,18 +504,28 @@ export function poseDunk(p, X, rimAt, held) {
 // `short` m short of it; in a block it closes on it over the first `close` of the stick. A ball past the reach of a
 // palm laid on it: the fingers point at it (`tips` of the way), their ends `finger` m from the wrist on its skin.
 export const BLOCK = { stick: 0.12, push: 0.1, short: 0.14, close: 0.35, finger: 0.15, tips: 0.9 };
-// a block is one swing of the hand: cocked `cock` m over the ball on the way to it, onto it, and on through it (once
-// the ball is off the hand, or the shot is gone past it) `reach` m the way the ball goes and `drop` m down in
-// `follow` s, and then down by his side in `relax` s. The other arm is not up: down by his side all the while, `low` m
-// under the shoulder
-export const SWAT = { cock: 0.12, reach: 0.25, drop: 0.85, follow: 0.22, relax: 0.3, low: 0.45 };
-// (a hand down by the side `sd`: a little out and forward)
-const lowHand = (form, X, i, sd) => form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -SWAT.low).addScaledVector(X.f, 0.16).addScaledVector(X.r, sd * 0.1);
+// a block is one swing of the hand, the arm straight from the shoulder as a real one is: up before him (`raise` of
+// the arm's length out before the shoulder, `wide` out to its side), cocked `cock` m over the ball on the way to it,
+// onto it, and on through it (once the ball is off the hand, or the shot is gone past it): turned about the shoulder
+// forward and down to `end` rad under level in `follow` s, the wrist snapping over `snap` rad more, the palm leading;
+// then down by his side in `relax` s. The other arm goes up with it the same way, and once the ball is on the one
+// hand comes down to his side (the arm `low` of its length out, nearly straight) in `drop` s
+export const SWAT = { raise: 0.35, wide: 0.12, cock: 0.12, end: 0.55, snap: 0.6, follow: 0.18, relax: 0.25, low: 0.9, drop: 0.4 };
+// (an arm up before him, straight, the palm forward: the swing's before the hand goes out to the ball, the other's)
+function armUp(form, X, p, i, sd, W, hd, n) {
+  const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), A = form.A * (p.a.tall || 1);
+  const dir = UP.clone().addScaledVector(X.f, SWAT.raise).addScaledVector(X.r, sd * SWAT.wide).normalize();
+  W.copy(S0).addScaledVector(dir, A * 0.97);
+  hd.copy(dir); n.copy(X.f).addScaledVector(hd, -X.f.dot(hd)).normalize();
+}
+// (a hand down by the side `sd`: the arm hanging nearly straight, a little out and forward)
+const lowHand = (form, X, i, sd, p) => form.arms.arms[i].up.getWorldPosition(new THREE.Vector3())
+  .addScaledVector(UP.clone().negate().addScaledVector(X.f, 0.25).addScaledVector(X.r, sd * 0.18).normalize(), SWAT.low * form.A * (p.a.tall || 1));
 // up for a block or a rebound: both arms up (the clip's arms, or these), at the ball (world) if it is near.
 // block: { ball (world), w (0..1: how far the hand has gone out to it), on (0: `short` of it, 1: on it) } — the shot
 // he is up against: the hand nearer the ball goes out to it, the palm at its near side, the fingers up.
 // swat (a jump at a shot: pickup.js poseJump): { side (the hand, once chosen), hit: { k (s since the hand met the
-// ball, or since the shot went past), dir (world, the way the ball went) } | null } — the swing (SWAT); this function
+// ball, or since the shot went past) } | null } — the swing (SWAT); this function
 // keeps on it where the hand was as it met the ball (W0, hd0, n0)
 export function poseJump(p, X, near = null, block = null, swat = null) {
   p.form.last = null;
@@ -538,18 +548,36 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
     const hd = UP.clone().multiplyScalar(0.94).addScaledVector(X.f, 0.34).normalize(), n = X.f.clone().multiplyScalar(0.94).addScaledVector(UP, -0.34).normalize();
     let wi = w;
     if (i === hand && follow) {
-      // (on through the ball and down, the fingers turning over the way it went, the palm down after it)
-      const k = swat.hit.k - BLOCK.stick, f = ease(k / SWAT.follow), g = ease((k - SWAT.follow) / SWAT.relax), d = swat.hit.dir;
-      const down = d.clone().addScaledVector(UP, -0.8).normalize();
-      W.copy(swat.W0).addScaledVector(d, SWAT.reach * f).addScaledVector(UP, -SWAT.drop * f).lerp(lowHand(form, X, i, sd), g);
-      hd.copy(swat.hd0).lerp(down, f).lerp(UP.clone().negate().addScaledVector(X.f, 0.35), g).normalize();
-      n.copy(swat.n0).lerp(UP.clone().negate().addScaledVector(d, 0.5), f).lerp(X.r.clone().multiplyScalar(-sd), g).addScaledVector(hd, -n.dot(hd)).normalize();
+      // (the arm as it met the ball turned on about the shoulder, forward and down: the hand keeps to its side, the
+      //  arm its length; the wrist snaps over the way it goes, the palm leading)
+      const k = swat.hit.k - BLOCK.stick, f = ease(k / SWAT.follow), g = ease((k - SWAT.follow) / SWAT.relax);
+      const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), v0 = swat.W0.clone().sub(S0), L = v0.length() || 1;
+      const ax = X.r.clone();
+      if (v0.clone().applyAxisAngle(ax, 0.05).y > v0.y) ax.negate();
+      // (and straightens as it goes: a swing is made with the arm out)
+      const v = v0.clone().applyAxisAngle(ax, (Math.asin(clamp(v0.y / L, -1, 1)) + SWAT.end) * f).setLength(lerp(L, Math.max(L, 0.95 * form.A * (p.a.tall || 1)), f));
+      W.copy(S0).add(v).lerp(lowHand(form, X, i, sd, p), g);
+      const dir = v.normalize(), fing = dir.clone().applyAxisAngle(ax, SWAT.snap * f), palm = ax.clone().cross(fing).normalize();
+      const k0 = ease(k / 0.06);
+      hd.copy(swat.hd0).lerp(fing, k0).lerp(UP.clone().negate().addScaledVector(X.f, 0.35), g).normalize();
+      n.copy(swat.n0).lerp(palm, k0).lerp(X.r.clone().multiplyScalar(-sd), g).addScaledVector(hd, -n.dot(hd)).normalize();
+      wi = ease(p.t / 0.16);
+    } else if (i === swat?.side && !(sh && i === hand)) {
+      // (on the way up, before the hand goes out to the ball)
+      armUp(form, X, p, i, sd, W, hd, n);
       wi = ease(p.t / 0.16);
     } else if (i === off) {
-      // (the other arm down by his side, a little out and forward)
-      W.copy(lowHand(form, X, i, sd));
-      hd.copy(UP).negate().addScaledVector(X.f, 0.35).normalize();
-      n.copy(X.r).multiplyScalar(-sd).addScaledVector(hd, X.r.dot(hd) * sd).normalize();
+      // (the other arm up with it, and down by his side, a little out and forward, once the ball is on the one hand)
+      armUp(form, X, p, i, sd, W, hd, n);
+      const d = ease((swat.hit?.k ?? 0) / SWAT.drop);
+      if (d > 0) {
+        // (turned down about the shoulder, the arm out: not drawn in past the shoulder, the elbow out)
+        const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), a = W.clone().sub(S0), b = lowHand(form, X, i, sd, p).sub(S0);
+        const q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize()), d);
+        W.copy(S0).add(a.applyQuaternion(q).setLength(lerp(a.length(), b.length(), d)));
+        hd.lerp(UP.clone().negate().addScaledVector(X.f, 0.35), d).normalize();
+        n.lerp(X.r.clone().multiplyScalar(-sd), d).addScaledVector(hd, -n.dot(hd)).normalize();
+      }
       wi = ease(p.t / 0.16);
     } else if (i === hand) {
       const bw = block.w, to = block.ball.clone().sub(sh[i]).normalize();
@@ -569,7 +597,9 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
         wi = Math.max(w, ease(p.t / 0.16));
       }
     }
-    form.arms.applyArm(i, W, _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4).normalize().clone(), wi);
+    // (the elbow: out and forward; in a block out and down, so it bends the way an arm does)
+    const pole = swat?.side != null ? _v.copy(X.r).multiplyScalar(sd).addScaledVector(UP, -0.5) : _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4);
+    form.arms.applyArm(i, W, pole.normalize().clone(), wi);
     layHand(form.hands, i, hd, n, wi, 0.1);
   }
 }
