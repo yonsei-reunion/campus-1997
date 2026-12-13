@@ -26,9 +26,10 @@
   const hookSfx = (g) => {
     if (g.sfx.__hooked) return;
     g.sfx.__hooked = true;
-    for (const k of ['bounce', 'rim', 'board', 'swish', 'catch', 'whistle', 'buzzer', 'beep', 'scuff']) {
+    // (the dunk's: slam@1 a made one, slam@0 a miss; letGo the ring let go; land the feet down)
+    for (const k of ['bounce', 'rim', 'board', 'swish', 'catch', 'whistle', 'buzzer', 'beep', 'scuff', 'slam', 'letGo', 'land']) {
       const f = g.sfx[k].bind(g.sfx);
-      g.sfx[k] = (...a) => { EV.push(`sfx_${k}${typeof a[0] === 'number' ? '@' + a[0].toFixed(2) : a[0] === true ? '@long' : ''}`); return f(...a); };
+      g.sfx[k] = (...a) => { EV.push(`sfx_${k}${k === 'slam' ? '@' + (a[0] ? 1 : 0) : typeof a[0] === 'number' ? '@' + a[0].toFixed(2) : a[0] === true ? '@long' : ''}`); return f(...a); };
     }
   };
   const marks = (...more) => { const m = [...EV.splice(0), ...more.filter(Boolean)]; return m.length ? m.join(',') : undefined; };

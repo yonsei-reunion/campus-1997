@@ -9,6 +9,7 @@
     빼고 화음만, 덩크가 들어가는 때(표시 dunk)에 심벌과 함께 다시
   - 게임의 소리(공 튀김 · 림 · 백보드 · 그물 · 받기 · 호루라기 · 운동화)는 녹음하지 않고, 장면이 프레임마다 남긴 표시
     (sfx_<이름>[@세기])에 web/src/pickup.js 의 Sfx 와 같은 소리를 합성해 놓는다
+  덩크의 소리(slam · letGo · land)는 게임과 같은 web/src/dunksynth.js 를 node 로 돌려 받는다
 - <녹화 폴더>/seq/ 에 이은 프레임(심볼릭 링크, 번지는 곳만 새 그림)을, <녹화 폴더>/pickup.wav 에 소리를 둔다.
 """
 import json
@@ -154,8 +155,29 @@ def inst(kind, m=0, dur=0.2):
     raise ValueError(kind)
 
 
+# 덩크의 소리: 게임이 쓰는 web/src/dunksynth.js 를 node 로 돌려 받음(두 채널을 섞어 한 채널로). 덩크마다 두 가지를 번갈아
+DUNK_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../web/src/dunksynth.js')
+_dunk = {}
+
+
+def dunk_sound(kind, made, seed):
+    key = (kind, made, seed)
+    if key not in _dunk:
+        call = {'slam': f'slam({SR}, {{ made: {str(made).lower()}, seed: {seed} }})', 'letGo': f'release({SR}, {{ seed: {seed} }})', 'land': f'land({SR}, {{ seed: {seed} }})'}[kind]
+        js = (f"import('{DUNK_JS}').then((m) => {{ const c = m.{call}, x = new Float32Array(c[0].length);"
+              " for (let i = 0; i < x.length; i++) x[i] = (c[0][i] + c[1][i]) / 2; process.stdout.write(Buffer.from(x.buffer)); })")
+        _dunk[key] = np.frombuffer(subprocess.run(['node', '-e', js], capture_output=True, check=True).stdout, dtype=np.float32).astype(float) * 0.9
+    return _dunk[key]
+
+
+_dunk_n = {}
+
+
 # 게임의 소리(web/src/pickup.js Sfx 를 옮김)
 def sfx(name, k=1.0):
+    if name in ('slam', 'letGo', 'land'):
+        i = _dunk_n[name] = _dunk_n.get(name, -1) + 1
+        return dunk_sound(name, k >= 0.5, i % 2 + 1)
     if name == 'bounce':
         n = int(0.16 * SR); t = np.arange(n) / SR
         ph = 2 * math.pi * np.cumsum(210 * (95 / 210) ** np.clip(t / 0.11, 0, 1)) / SR
