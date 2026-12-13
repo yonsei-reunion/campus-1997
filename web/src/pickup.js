@@ -658,8 +658,10 @@ export class Pickup {
   // a block: the ball stops on the blocker's hand (BLOCK.stick s: flyLoose holds it there, animate() has his hand on
   // it), then drops off it at v ({ vx, vy, vz }: down, back the way it came). Before: it flew up and off at once, from
   // wherever it was, his hands not at it
-  blocked(blocker, v) {
+  // (`from`: the one whose shot it was. His hand gives way to the ball: hoopspose.js poseLay `hit`)
+  blocked(blocker, v, from = null) {
     const b = this.ball;
+    if (from) from.hit = { t0: this.tNow, v };
     Object.assign(b, { state: 'loose', holder: null, last: blocker, vx: 0, vy: 0, vz: 0, hold: BLOCK.stick + 0.25, stick: { by: blocker, t: 0, v, x: b.x, y: b.y, z: b.z, until: this.tNow + BLOCK.stick + 0.2 } });
     this.looseStarted();
   }
@@ -676,7 +678,7 @@ export class Pickup {
       this.say('블록!', 1100, blocker.team);
       this.sfx.catch();
       const a = Math.atan2(p.y - blocker.y, p.x - blocker.x) + (Math.random() - 0.5) * 1.6;
-      this.blocked(blocker, { vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, vz: -0.6 });
+      this.blocked(blocker, { vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, vz: -0.6 }, p);
       return;
     }
     // where it is aimed: in, or short / long / wide (pickupball.js); whether it goes in is the flight's. A lay-up from
@@ -1660,7 +1662,13 @@ export class Pickup {
   }
   poseLay(p) {
     const rim = this.rimOf(p.team), Y = p.lay, b = this.ball;
-    return poseLay(p, this.axes(p), (back, z) => this.world(rim.x - Y.ux * back, rim.y - Y.uy * back, z), p.state === 'dunk', (b.holder === p && b.state === 'held') || (b.state === 'slam' && b.slam.S.by === p));
+    // (his lay-up blocked: how long ago, and the way the ball was sent (world))
+    let hit = null;
+    if (p.hit && p.hit.t0 >= this.tNow - p.t - 1e-3) {
+      const v = p.hit.v, o = this.world(p.x, p.y, 0);
+      hit = { k: this.tNow - p.hit.t0, dir: this.world(p.x + v.vx, p.y + v.vy, v.vz).sub(o).normalize() };
+    }
+    return poseLay(p, this.axes(p), (back, z) => this.world(rim.x - Y.ux * back, rim.y - Y.uy * back, z), p.state === 'dunk', (b.holder === p && b.state === 'held') || (b.state === 'slam' && b.slam.S.by === p), hit);
   }
   poseJump(p, dt = 0) {
     const b = this.ball, K = b.state === 'loose' && b.stick?.by === p ? b.stick : null;

@@ -317,7 +317,10 @@ export function poseDribble(p, X, floor, dt, sp, back = 0) {
 // p.lay: { tg, TJ, ux, uy }, p.gone / p.relT: let go (then); rimAt(back, z): the world point `back` m before the
 // ring's centre (on the way the run came in), z m over the floor; held: the ball still in the hand. Gives the ball
 // (world), or null once it is gone. (dunk: the dunk instead, poseDunk)
-export function poseLay(p, X, rimAt, dunk, held) {
+// hit: the lay-up was blocked ({ k: s ago, dir: the way the ball was sent, world }). While the ball is held on the
+// blocker's hand (BLOCK.stick) the shooter's hand is pushed back with it, the wrist bent back; as it leaves, the
+// hand swings out of its way to a side and turns over. Without it the ball went off through the hand that stood
+export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   if (dunk) return poseDunk(p, X, rimAt, held);
   p.form.last = null;
   const form = p.form, Y = p.lay;
@@ -337,7 +340,14 @@ export function poseLay(p, X, rimAt, dunk, held) {
   // (once the ball is gone the wrist goes over after it: the fingers from up to forward (LAY.flick rad over level),
   //  the palm down. Left where it was, the hand stood bent back on the arm all the way down)
   const rel = p.gone ? (Number.isFinite(p.relT) ? ease((p.t - p.relT) / 0.18) : 1) : 0;
-  if (rel > 0) {
+  const kb = hit ? ease(hit.k / BLOCK.stick) : 0, sw = hit ? ease((hit.k - 0.6 * BLOCK.stick) / 0.22) : 0;
+  const aside = hit && hit.dir.dot(X.r) > 0.15 ? -1 : 1;                 // (the side the ball does not go to)
+  if (hit) {
+    const ph = Math.PI / 2 + t1 + 0.6 * kb, turn = aside * 1.0 * sw * (_v.copy(X.f).applyAxisAngle(UP, 0.1).dot(X.r) > 0 ? 1 : -1);
+    hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph)).applyAxisAngle(UP, turn);
+    n.copy(X.f).multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph)).applyAxisAngle(UP, turn);
+    W.addScaledVector(hit.dir, 0.1 * kb + 0.14 * sw).addScaledVector(X.r, aside * 0.26 * sw).addScaledVector(UP, -0.05 * sw);
+  } else if (rel > 0) {
     const ph = lerp(Math.PI / 2 + t1, LAY.flick, rel);
     hd.copy(X.f).multiplyScalar(Math.cos(ph)).addScaledVector(UP, Math.sin(ph));
     n.copy(X.f).multiplyScalar(Math.sin(ph)).addScaledVector(UP, -Math.cos(ph));
