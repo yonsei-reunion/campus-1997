@@ -91,6 +91,7 @@
     pop: [2.5, -0.5, 3.5], // 블록에 튄 공의 빠르기(중앙선 쪽 · 옆 · 위, m/s)
     lag: 0.8, slowBy: 0.74, // 공을 뺏긴 상대가 멈칫하는 시간(초)과 따라오는 빠르기의 배
     lane: -0.5,            // 몰고 가는 줄(y)
+    hang: 1.4,             // 덩크가 들어간 뒤 느린 화면을 이어 가는 시간(장면의 초: 림에 매달렸다 손을 놓을 때까지)
     out: 6.8,              // 덩크 뒤 카메라가 물러나는 시간(초)
   };
   const MSG_ONLY = '#pickuphud .bar, #pickuphud .how, #pickuphud .hint, #pickuplabel, #pickupgauge, #pickuptouch { display: none !important; }';
@@ -214,7 +215,7 @@
         this.steer(1, O.lane - me.y, 0.45);
         if (me.state === 'free' && d < 2.9) { st.stage = 'dunk'; st.shot = t; st.u = 0; this.steer(0, 0); key('Space', true); key('Space', false); ev.push('jump'); }
       } else if (st.stage === 'dunk') {
-        slow = !st.scored || t - st.scored < 0.55 ? 0.3 : 1;
+        slow = !st.scored || t - st.scored < O.hang ? 0.3 : 1;
         st.u = Math.min(1, st.u + DT * slow / 1.5);
       } else if (st.stage === 'out') st.outT += DT;
       this.cam(t);
@@ -232,7 +233,7 @@
       }
       if (st.stage === 'dunk' && !st.said) { st.said = true; ev.push(`ev_shot_${me.state}`); }
       if (st.stage === 'dunk' && !st.scored && b.state === 'net') { st.scored = t; ev.push('dunk'); }
-      if (st.stage === 'dunk' && st.scored && t - st.scored >= 0.55) { st.stage = 'out'; st.outT = 0; g.auto = true; hud(WALK_OFF + PK_OFF); ev.push('ev_out'); }
+      if (st.stage === 'dunk' && st.scored && t - st.scored >= O.hang) { st.stage = 'out'; st.outT = 0; g.auto = true; hud(WALK_OFF + PK_OFF); ev.push('ev_out'); }
       if (st.stage === 'dunk' && !st.scored && t - st.shot > 6) { st.stage = 'fail'; ev.push(`ev_nodunk_${me.state}_${b.state}`); }
       // 성구의 이름과 기록: 블록한 때와 덩크가 들어간 때부터 2초쯤(제목이 나오기 전에 사라짐)
       show('k1', 'cap', '<b>성구 <i>블록 +1</i></b>', st.blockT === undefined ? -1 : t, st.blockT ?? 0, (st.blockT ?? 0) + 2.2, { fade: 0.25 });

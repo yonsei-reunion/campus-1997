@@ -135,6 +135,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     const a = slot.a, [, clip, once, ball] = move;
     slot.sayAfter = 0; slot.said = 0;
     a.holder.position.y = 0;
+    a.holder.position.z = 0;
     slot.bench.visible = clip === 'sit';
     slot.form?.rest();
     slot.form = null;
@@ -177,6 +178,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     const toWorld = (v) => pv.localToWorld(_w.copy(v));
     const put = (world) => b.position.copy(pv.worldToLocal(_l.copy(world)));
     a.holder.position.y = 0;
+    a.holder.position.z = 0;
     b.visible = true; b.scale.setScalar(1);
     if (kind === 'shoot') {
       const CATCH = 0.45, HOLD = 0.5, t = u - CATCH - HOLD, tr = SHOT.TOP;
@@ -272,7 +274,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     const meta = RIGS[src?.rig]?.meta || {}, h = tallOf(slot.id) * a.tall, reachW = form.ok ? HP.reachOf(form, a) : 1.1 * h;
     const dunk = kind === 'dunk', jumpH = 0.5;
     slot.hp = { a, form, h, reachW, meta, t: 0, z: 0, lift: 0, drib: 0, cross: null, gone: false, relT: 0, jT: 2 * Math.sqrt(2 * jumpH / BP.G), jumpH,
-      lay: AT_RING.has(kind) ? { tg: 0.42, TJ: dunk ? HP.LAY.dunkTJ : HP.LAY.TJ, H: dunk ? HP.dunkH(reachW) : HP.layH(60), ux: 0, uy: 1 } : null,
+      lay: AT_RING.has(kind) ? { tg: 0.42, TJ: dunk ? HP.LAY.dunkTJ : HP.LAY.TJ, H: dunk ? HP.dunkH(reachW) : HP.layH(60), ux: 0, uy: 1, dunk, hang: HP.DUNK.hang } : null,
       stop: dunk ? HP.DUNK.stop : HP.LAY.stop };
     if (!slot.ball) { slot.ball = BP.makeBall(); slot.pivot.add(slot.ball); }
     if (AT_RING.has(kind)) {
@@ -316,6 +318,8 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
         if (act && p.meta[p.clip]) { const c = HP.jumpClipAt(p.meta[p.clip], t, p.jT, a.tall); act.time = c.time; lift = c.lift; }
       }
       a.holder.position.y = Math.max(0, z + lift);
+      // (hanging from the ring after the dunk: the body swings on under it)
+      a.holder.position.z = kind === 'dunk' ? HP.DUNK.swing * HP.dunkSwing(p.lay, t - p.lay.tg) : 0;
       p.z = z;
       p.lift = lift;
       slot.keep.restore();
@@ -324,7 +328,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       slot.keep.capture();
     };
     // (the lay-up, the dunk: where the ball left the hand, from the pose at that time, if this step went past it)
-    const dunk = kind === 'dunk', relT = p.lay ? p.lay.tg + p.lay.TJ * (dunk ? HP.DUNK.rel : 0.4) : Infinity;
+    const dunk = kind === 'dunk', relT = p.lay ? p.lay.tg + (dunk ? HP.DUNK.rel : p.lay.TJ * 0.4) : Infinity;
     const rimAt = (back, zz) => pv.localToWorld(new THREE.Vector3(0, zz, p.stop - back));
     if (slot.bt < relT) slot.flying = null;
     else if (!slot.flying && p.form.ok) {

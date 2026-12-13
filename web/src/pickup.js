@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { DUNK, LAY, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
+import { DUNK, LAY, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -798,7 +798,7 @@ export class Pickup {
       // models' arms are short, so the leap is bigger than a real one)
       const stop = kind === 'dunk' ? DUNK.stop : LAY.stop, to = { x: rim.x - rx / d * stop, y: rim.y - ry / d * stop }, run = Math.max(0, d - stop);
       p.lay = { from: { x: p.x, y: p.y }, to, tg: clamp(run / (p.speed * 1.05), 0.14, 0.5), TJ: kind === 'dunk' ? LAY.dunkTJ : LAY.TJ,
-        H: kind === 'dunk' ? dunkH(p.reachW) : layH(p.st.reb), ux: rx / d, uy: ry / d };
+        H: kind === 'dunk' ? dunkH(p.reachW) : layH(p.st.reb), ux: rx / d, uy: ry / d, dunk: kind === 'dunk', hang: DUNK.hang };
       p.q = p === this.ctrl ? 0.3 : L.err * 0.6;
     }
     // those near go up with it, by their level
@@ -851,6 +851,8 @@ export class Pickup {
     p.tried++;
     const blocker = this.blockerOf(p);
     if (blocker && Math.random() < 0.16 + 0.24 * blocker.st.reb / 100) {
+      // (no ring to hang from: down at once)
+      p.lay.hang = 0; p.lay.TJ = dunkTimes(p.lay).t4;
       blocker.blk++;
       this.say('블록!', 1100, blocker.team);
       Object.assign(b, { state: 'loose', holder: null, last: blocker, vx: -this.att[p.team] * 3.5, vy: (Math.random() - 0.5) * 5, vz: 2, hold: 0.25 });
@@ -918,14 +920,17 @@ export class Pickup {
         break;
       case 'layup':
       case 'dunk': {
-        const Y = p.lay, u = (p.t - Y.tg) / Y.TJ, k = clamp(p.t / (Y.tg + Y.TJ * 0.55), 0, 1), e = 1 - (1 - k) * (1 - k);
-        const nx = lerp(Y.from.x, Y.to.x, e), ny = lerp(Y.from.y, Y.to.y, e);
+        const Y = p.lay, dunk = p.state === 'dunk', u = (p.t - Y.tg) / Y.TJ;
+        const k = clamp(p.t / (Y.tg + (dunk ? DUNK.rel + 0.1 : Y.TJ * 0.55)), 0, 1), e = 1 - (1 - k) * (1 - k);
+        // (hanging from the ring after a dunk: the body swings on under it)
+        const sw = dunk ? DUNK.swing * dunkSwing(Y, p.t - Y.tg) : 0;
+        const nx = lerp(Y.from.x, Y.to.x, e) + Y.ux * sw, ny = lerp(Y.from.y, Y.to.y, e) + Y.uy * sw;
         p.vx = (nx - p.x) / Math.max(dt, 1e-3); p.vy = (ny - p.y) / Math.max(dt, 1e-3);
         p.x = nx; p.y = ny;
         p.z = layZ(Y, u, p.state === 'dunk');
         if (!has && !p.gone) { p.vx = p.vy = 0; free(); break; }
         if (!p.gone && p.state === 'layup' && u >= 0.4) { p.gone = true; p.relT = p.t; this.shoot(p, 'layup', p.q); }
-        if (!p.gone && p.state === 'dunk' && u >= DUNK.rel) { p.gone = true; p.relT = p.t; this.dunk(p); }
+        if (!p.gone && dunk && p.t - Y.tg >= DUNK.rel) { p.gone = true; p.relT = p.t; this.dunk(p); }
         if (u >= 1) { p.vx = p.vy = 0; free(0.15); }
         break;
       }
