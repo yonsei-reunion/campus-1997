@@ -370,7 +370,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
         const fl = { t: p.t - relT }, p0 = slot.flying.p0;
         if (dunk) {
           const k = fl.t - HP.DUNK.slam, z0 = RIM_Z - HP.DUNK.sink;
-          b.position.set(0, Math.max(R, z0 - 5.5 * k - 0.5 * G * k * k), p.stop);
+          b.position.set(0, Math.max(R, z0 - 5.5 * k - 0.5 * G * k * k), p.stop - HP.DUNK.short + HP.DUNK.drift * Math.min(k, 0.5));
         } else {
           const Tf = 0.5, v = ring.clone().sub(p0).divideScalar(Tf);
           v.y += 0.5 * G * Tf;

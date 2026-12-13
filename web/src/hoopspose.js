@@ -13,14 +13,19 @@ import { versioned } from './util.js';
 export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // the dunk: the take-off this far before the ring (m), the wrist of an arm straight up this far over the ring at the
 // top of the jump (m); the ball stays in the hand all the way: carried up and back over the head (the feet at their
-// highest `up` s after the take-off), swung forward and down into the ring from `rel` s in `slam` s (the ball's
-// centre `sink` m under the ring when the hand lets it go: through it). `carry` · `cock` · `flush`: the hand's angle
-// from forward (rad, in the plane of the run) at the waist, over the head and at the ring.
+// highest `up` s after the take-off), swung forward and down into the ring from `rel` s in `slam` s. `carry` ·
+// `cock` · `flush`: the hand's angle from forward (rad, in the plane of the run) at the waist, over the head and at
+// the ring.
+// Where the hand lets it go: the ball's centre `short` m before the ring's (inside it: the ring is 0.235 m round,
+// the ball 0.12) and `sink` m under its plane, going on `drift` m/s as it drops. Not at the ring's centre and under
+// it: the shoulder is half a metre under the ring and a quarter before its front, so a wrist that far in took the
+// forearm through the front of the ring. Here the arm is all but straight and lies over the front of the ring, the
+// wrist a hand's breadth above it.
 // Then the hand takes the front of the ring (`grab` s) and he hangs on it `hang` s, as dunkers do: the body let down
 // `sag` m onto the arm and swung `swing` m on under the ring (and `dip` m lower at the bottom of the swing), before he
 // lets go and comes down in `fall` s
-export const DUNK = { stop: 0.48, over: 0.13, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.15, fall: 0.32, sag: 0.165, dip: 0.07, swing: 0.16,
-  sink: 0.05, carry: 0.6, cock: 2.15, flush: 0.4, off: 60, offF: -0.05 };
+export const DUNK = { stop: 0.48, over: 0.15, up: 0.36, rel: 0.336, slam: 0.18, grab: 0.1, hang: 0.15, fall: 0.32, sag: 0.165, dip: 0.07, swing: 0.16,
+  sink: 0, short: 0.082, drift: 0.7, carry: 0.6, cock: 2.15, flush: 0.25, off: 60, offF: -0.05 };
 // the dunk's times after the take-off (s) for a lay Y: the ball gone (t1), hanging (t2), letting go (t3), down (t4:
 // its time in the air). Y.hang: how long he hangs (0: not at all, the ball knocked off him)
 // The ring under a dunk: a sprung one, its front dips under the hand that hangs from it and shakes itself still when
@@ -349,6 +354,8 @@ const ballOff = (th) => [ON * Math.sin(th) + PALM * Math.cos(th), -ON * Math.cos
 // through; lets go and comes down. p.lay.miss: the ball onto the back of the ring instead. Blocked (p.gone, not held,
 // p.lay.hang 0): the same swing, the hand empty, and no hang.
 // Gives the ball (world) while it is held
+// the swing from over the head (B0) to the ring (B1) at k: forward first, then down
+const slamAt = (B0, B1, k) => { const h = 1 - (1 - k) ** 2; return new THREE.Vector3(lerp(B0.x, B1.x, h), lerp(B0.y, B1.y, k * k), lerp(B0.z, B1.z, h)); };
 export function poseDunk(p, X, rimAt, held) {
   p.form.last = null;
   const form = p.form, Y = p.lay, s = p.t - Y.tg, D = dunkTimes(Y);
@@ -373,16 +380,21 @@ export function poseDunk(p, X, rimAt, held) {
   let th = lerp(DUNK.carry, DUNK.cock, a);
   if (k > 0) {
     // the swing: forward first, then down; into the ring, or onto the back of it
-    const B1 = Y.miss ? rimAt(-0.15, DIM.rimZ + 0.115) : rimAt(0, DIM.rimZ - DUNK.sink);
-    const h = 1 - (1 - k) ** 2, v = k * k;
-    B = new THREE.Vector3(lerp(B0.x, B1.x, h), lerp(B0.y, B1.y, v), lerp(B0.z, B1.z, h));
+    // (a miss: the hand a little higher, the ball out of it over the last of the swing: below)
+    const B1 = rimAt(DUNK.short, DIM.rimZ - DUNK.sink + (Y.miss ? 0.05 : 0));
+    B = slamAt(B0, B1, k);
     // (the hand comes over the ball; once it is gone, up along the arm that hangs from the ring, or flat over it)
     th = lerp(DUNK.cock, DUNK.flush, ease(k)) + (D.hang > 0 ? (1.25 - DUNK.flush) * on : -0.3 * ease(after / 0.1));
   }
   let [hd, n] = handAt(X, th);
   const W = B.clone().addScaledVector(n, -ON).addScaledVector(hd, -PALM);
   // (the front of the ring in the palm, the fingers over it)
-  if (on > 0) W.lerp(rimAt(RIM_R, DIM.rimZ - RIM.lever * Math.sin(rimDip(Y, s))).addScaledVector(hd, -(PALM + 0.025)).addScaledVector(n, -0.015), on);
+  // (round the front of the ring and not through it: back off it first, then down)
+  if (on > 0) {
+    const G = rimAt(RIM_R, DIM.rimZ - RIM.lever * Math.sin(rimDip(Y, s))).addScaledVector(hd, -(PALM + 0.025)).addScaledVector(n, -0.015);
+    const eh = 1 - (1 - on) ** 2;
+    W.set(lerp(W.x, G.x, eh), lerp(W.y, G.y, on * on), lerp(W.z, G.z, eh));
+  }
   // (down by the side for the landing, round before the shoulder and not across the face; the hand hanging, the
   // palm in)
   W.lerp(at(X, 0.03, 0.25, 0.47 * p.h + up), down);
@@ -391,12 +403,15 @@ export function poseDunk(p, X, rimAt, held) {
     hd.lerp(X.f.clone().multiplyScalar(0.3).addScaledVector(UP, -1).normalize(), down).normalize();
     n.lerp(X.r.clone().negate(), down).addScaledVector(hd, -n.dot(hd)).normalize();
   }
-  // (the elbow: back and out at the waist, out to the side over the head and in the swing)
-  const pole = _v.copy(X.r).multiplyScalar(0.7).addScaledVector(X.f, lerp(-0.5, 0.45, a)).addScaledVector(UP, lerp(-0.6, 0.1, a)).normalize().clone();
+  // (the elbow: back and out at the waist, out to the side over the head; behind the arm as it comes over the ring:
+  // before it, the forearm lay lower over the front of the ring)
+  const pole = _v.copy(X.r).multiplyScalar(0.7).addScaledVector(X.f, lerp(lerp(-0.5, 0.45, a), -0.6, ease(k))).addScaledVector(UP, lerp(-0.6, 0.1, a)).normalize().clone();
   form.arms.applyArm(1, W, pole, 1);
   // (the fingers along the ball, shut round the ring, a relaxed hand again)
   layHand(form.hands, 1, hd, n, 1, lerp(lerp(OPEN, 0.2, ease(after / 0.25)), 0.75, grip));
   const ball = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3()).addScaledVector(n, ON).addScaledVector(hd, PALM);
+  // (a miss: it comes out of the hand, onto the back of the ring; the arm cannot follow it there over the front)
+  if (Y.miss && k > 0) ball.lerp(slamAt(B0, rimAt(-0.15, DIM.rimZ + 0.115), k), ease((k - 0.5) / 0.5));
   // the other hand: under the ball's near side as it is gathered and comes up past the chest, then the arm straight
   // out to the side, a little down and back, for balance (the hand along it, the palm down); down by the side for
   // the landing

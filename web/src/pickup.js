@@ -935,7 +935,9 @@ export class Pickup {
     this.sfx.rim();
     const u = p.lay;
     if (S.made) {
-      Object.assign(b, { state: 'net', x: rim.x, y: rim.y, z: F.rimZ - DUNK.sink, vx: 0, vy: 0, vz: -5.5, t: 0 });
+      // (from where the hand let it go: before the ring's centre, going on, hoopspose.js DUNK.short)
+      Object.assign(b, { state: 'net', x: rim.x - u.ux * DUNK.short, y: rim.y - u.uy * DUNK.short, z: F.rimZ - DUNK.sink,
+        vx: u.ux * DUNK.drift, vy: u.uy * DUNK.drift, vz: -5.5, t: 0 });
       this.scored(S);
     } else {
       Object.assign(b, { state: 'loose', x: rim.x + u.ux * 0.15, y: rim.y + u.uy * 0.15, z: F.rimZ + 0.115,
@@ -1805,7 +1807,7 @@ export class Pickup {
     this.pickEl = mk('pickuppick', `<div class="card" role="dialog" aria-label="농구 시합"><h2>농구 시합</h2>
       <p class="lead"></p>
       <div class="cols"><section class="who"><h3>내 선수</h3><div class="heroes"></div><div class="stat"></div></section>
-      <section class="set">${seg('mode', '코트')}${seg('size', '인원')}${seg('goal', '규칙')}${seg('mins', '전반 · 후반')}${seg('level', '상대 솜씨')}
+      <section class="set">${seg('mode', '코트')}${seg('size', '인원')}${seg('goal', '규칙')}${seg('mins', '전반 · 후반')}${seg('level', '난이도')}
       <h3>팀 <button type="button" class="shuffle">다시 섞기</button></h3><p class="tip">두 선수를 차례로 누르면 자리를 바꿔요(쉬는 선수와도).</p>
       <div class="teams"></div><div class="bench"></div></section></div>
       <div class="btns"><button type="button" class="go">경기 시작</button><button type="button" class="cancel">닫기</button></div></div>`);
@@ -1921,7 +1923,7 @@ export class Pickup {
     const row = (p) => `<tr class="${p === this.teamsP[0].find((x) => x.id === cfg.hero) ? 'me' : ''}"><th>${p.name}<small>${p.pos}</small></th><td>${p.pts}</td><td>${p.made}/${p.tried}</td><td>${p.rebs}</td><td>${p.stl}</td><td>${p.blk}</td></tr>`;
     const table = (t) => `<table class="${TEAMS[t].css}"><thead><tr><th>${TEAMS[t].name}${t ? '' : ' · 우리 팀'}</th><td>득점</td><td>슛</td><td>리바운드</td><td>스틸</td><td>블록</td></tr></thead><tbody>${this.teamsP[t].map(row).join('')}</tbody></table>`;
     this.resEl.firstElementChild.innerHTML = `<h2>${won ? '이겼어요!' : '졌어요'}</h2><p class="big ${won ? '' : 'lost'}">${a} : ${c}</p>
-      <p class="sub">${MODES[cfg.mode].name} ${cfg.n} : ${cfg.n} · ${this.goal ? `${this.goal}점 내기` : `전반 · 후반 ${cfg.mins}분씩`} · 상대 솜씨 ${LEVELS[cfg.level].name}${this.period > 2 ? ' · 연장' : ''}</p>
+      <p class="sub">${MODES[cfg.mode].name} ${cfg.n} : ${cfg.n} · ${this.goal ? `${this.goal}점 내기` : `전반 · 후반 ${cfg.mins}분씩`} · 난이도 ${LEVELS[cfg.level].name}${this.period > 2 ? ' · 연장' : ''}</p>
       ${table(0)}${table(1)}<p class="rec">이 브라우저의 전적 ${rec.win}승 ${rec.lose}패</p>
       <div class="btns"><button type="button" class="again">한 판 더</button><button type="button" class="pick">선수 · 코트 다시 고르기</button><button type="button" class="quit">그만하기</button></div>`;
     this.resultsOpen = true;
