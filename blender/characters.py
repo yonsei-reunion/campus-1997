@@ -2997,10 +2997,12 @@ CHIN_ROUND = dict(step=0.001, jump=0.008, back=(0.012, 0.028), ease=4)
 # the cut ran through it, and where it meets the neck the corner ran in scallops (the neck's wide faces, 1 - 1.5 cm,
 # beside the underside's fine ones, lifted in front by head_chin_round and not behind): lumps in the shade under the
 # jaw.  underjaw, on the one mesh after neck_seam (a person's own `underjaw`: 0 .. 1), cuts the faces there finer
-# (`cut`) and eases them (`turns` without shrinking, `lam` / `mu`): all the skin under the jaw's edge seen from the side
-# (head_jaw's line; `over` above it fading out) from `low` under the cut up, out to `x` from the middle and up to `back`
-# behind the jaw's corner.
-UNDERJAW = dict(cut=0.007, turns=14, lam=0.55, mu=-0.58, over=(0.0, 0.004), low=(0.030, 0.015), x=(0.055, 0.070),
+# (`cut`) and eases them: all the skin under the jaw's edge seen from the side (head_jaw's line; `over` above it
+# fading out), out to `x` from the middle and up to `back` behind the jaw's corner. Ease further down the neck
+# (`low`) than the fine faces reach (`fine`), so their last row does not leave points of shade down the throat.
+# Keep the chin's round with the full step back (`mu`), less of it toward the throat to soften the hollows there.
+UNDERJAW = dict(cut=0.007, turns=18, lam=0.55, mu=-0.58, throat_mu=-0.16, throat=(0.008, 0.032),
+                over=(0.0, 0.004), fine=(0.030, 0.015), low=(0.055, 0.029), x=(0.055, 0.070),
                 back=(0.020, 0.032))
 # A round face seen from the front (reference/고증 4.9.16).  The packs' lower face is a V: from the cheekbones the
 # outline runs in a nearly straight line to a small chin, and the levers there are (jaw, gonial, chin_wide) widen a
@@ -3991,8 +3993,8 @@ def underjaw(mesh, face, line, z1):
     def edge(y):
         return zc + rise * max(0.0, (y - yc) / (yg - yc)) ** 1.15 if y <= yg else zg + (y - yg) * up
 
-    def weight(p):
-        return (k * (1 - _smooth(U['over'][0], U['over'][1], p.z - edge(p.y))) * _smooth(z1 - U['low'][0], z1 - U['low'][1], p.z)
+    def weight(p, low):
+        return (k * (1 - _smooth(U['over'][0], U['over'][1], p.z - edge(p.y))) * _smooth(z1 - low[0], z1 - low[1], p.z)
                 * (1 - _smooth(U['x'][0], U['x'][1], abs(p.x))) * (1 - _smooth(yg + U['back'][0], yg + U['back'][1], p.y)))
     me = mesh.data
     bm = bmesh.new()
@@ -4000,23 +4002,25 @@ def underjaw(mesh, face, line, z1):
     skin = {i for i, m in enumerate(me.materials) if m and m.name.split('~')[0].split('.')[0] == 'Skin'}
     edges = set()
     for f in bm.faces:
-        if f.material_index in skin and max(weight(v.co) for v in f.verts) > 0.02:
+        if f.material_index in skin and max(weight(v.co, U['fine']) for v in f.verts) > 0.02:
             edges |= {e for e in f.edges if e.calc_length() > U['cut'] and all(g.material_index in skin for g in e.link_faces)}
     if edges:
         bm.normal_update()
         bmesh.ops.subdivide_edges(bm, edges=sorted(edges, key=lambda e: e.index), cuts=1, smooth=0.0, use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         bm.verts.ensure_lookup_table()
-    W = {v: weight(v.co) for v in bm.verts if v.link_faces and all(f.material_index in skin for f in v.link_faces) and not v.is_boundary}
+    W = {v: weight(v.co, U['low']) for v in bm.verts if v.link_faces and all(f.material_index in skin for f in v.link_faces) and not v.is_boundary}
     live = [v for v in sorted(W, key=lambda v: v.index) if W[v] > 0]
     P = {v: v.co.copy() for v in bm.verts}
     ring = {v: [e.other_vert(v) for e in v.link_edges] for v in live}
+    forward = {v: U['lam'] * W[v] for v in live}
+    back = {v: (U['mu'] + (U['throat_mu'] - U['mu']) * _smooth(*U['throat'], P[v].y - yc)) * W[v] for v in live}
     for _ in range(U['turns']):
-        for lam in (U['lam'], U['mu']):
+        for step in (forward, back):
             new = {}
             for v in live:
                 m = sum((P[u] for u in ring[v]), Vector((0, 0, 0))) / len(ring[v])
-                new[v] = P[v] + (m - P[v]) * (lam * W[v])
+                new[v] = P[v] + (m - P[v]) * step[v]
             P.update(new)
     for v in live:
         v.co = P[v]
