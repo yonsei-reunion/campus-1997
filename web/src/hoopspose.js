@@ -757,7 +757,8 @@ function poseClap(p, X, t, w) {
   const beat = t < 0.39 ? 0.26 : t < 0.66 ? 0.52 : 0.8;
   const dt = t - beat;
   const close = dt < 0 ? Math.max(0, 1 + dt / 0.12) ** 1.6 : 1 - ease((dt - 0.032) / 0.098);
-  stance.apply({ drop: 0.012 * close * w, lean: 0.045 * close * w });
+  // Keep the clip's posture and stride. Only the arms follow each clap.
+  stance.apply();
   // Solve at uniform scale so the arm lengths stay constant as they turn. Restoring the
   // player's build afterwards scales both hands and the gap between them together.
   const { holder, tall } = p.a, wide = holder.scale.x;
