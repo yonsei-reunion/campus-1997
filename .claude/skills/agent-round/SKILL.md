@@ -54,7 +54,10 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
      export default (e) => { const c = typeof base === 'function' ? base(e) : base; return { ...c, cacheDir: '<$S>/agents/<이름>/vitecache', server: { ...(c.server || {}), fs: { allow: ['/home', '/tmp'] } } }; };
      ```
      `cd <worktree>/web && npx vite --config <그 파일> --port <포트> --strictPort` (서브셸 · 백그라운드. 띄우기 전 `ss -ltnp | grep :<포트>`).
-5. **띄운다.** `Agent` 도구에 `isolation: "worktree"`, 에이전트마다 짧은 지시(「`$S/brief.md` 를 읽고 표의 <이름> 줄을 맡아라」 + 그 일에만 있는 것). 돌려받은 에이전트 id 를 곧바로 `$S/agents.txt` 에 적는다(정리와 이어 시키기에 쓴다).
+5. **에이전트를 띄운다.** 에이전트마다 `$S/brief.md` 의 어느 줄을 맡을지 알리고, 돌려받은 에이전트 id 를 곧바로 `$S/agents.txt` 에 적는다.
+   - Claude Code에서는 `Agent` 도구에 `isolation: "worktree"` 를 지정한다.
+   - Codex에서 작업 트리를 공유할 때는 통합자가 먼저 라운드와 담당자별로 고유한 `id` 를 정하고 `git worktree add -b "worktree-agent-$id" ".claude/worktrees/agent-$id" "integ-<이름>"` 으로 각자 쓸 트리를 만든다. 에이전트에게 그 절대 경로에서만 작업하도록 지시한다. 이미 통합 브랜치에서 시작하므로 brief의 `reset --hard` 는 생략한다.
+   - Codex에서는 worktree id 와 에이전트 id 를 짝지어 기록한다. 아래 병합 · 정리에는 worktree id 를 쓰고, `SendMessage` 단계에서는 에이전트 id 로 메시지를 보내거나 후속 작업을 맡긴다.
 
 ## 2. 도는 동안
 

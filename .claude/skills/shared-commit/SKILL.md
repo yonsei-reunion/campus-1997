@@ -1,6 +1,6 @@
 ---
 name: shared-commit
-description: 여러 Claude 세션이 같은 작업 트리를 쓰는 이 저장소에서 자기 변경만 골라 커밋하고 origin main 에 push 한다. 자기 파일만 git add <경로>, 다른 세션의 변경이 같은 파일에 섞였거나 main 이 앞서 있으면 임시 worktree 에서 자기 변경만 다시 적용해 커밋 → push → 공유 트리에서 git reset --mixed. 커밋 메시지 규칙(모든 줄 80자, 접두어 · 이슈 번호 · 서명 줄 없음)도 검사한다. 「커밋해줘」, 「push 해줘」, 「내 것만 커밋」, 라운드 끝에 main 에 올릴 때 쓴다.
+description: 여러 세션이 같은 작업 트리를 쓰는 이 저장소에서 자기 변경만 골라 커밋하고 origin main 에 push 한다. 자기 파일만 git add <경로>, 다른 세션의 변경이 같은 파일에 섞였거나 main 이 앞서 있으면 임시 worktree 에서 자기 변경만 다시 적용해 커밋 → push → 공유 트리에서 git reset --mixed. 커밋 메시지 규칙(모든 줄 80자, 접두어 · 이슈 번호 · 서명 줄 없음)도 검사한다. 「커밋해줘」, 「push 해줘」, 「내 것만 커밋」, 라운드 끝에 main 에 올릴 때 쓴다.
 ---
 
 # 공유 트리에서 자기 변경만 커밋

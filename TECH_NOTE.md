@@ -70,7 +70,7 @@ node tools/snapshots.mjs --port 5197               # 전부, 또는 --only compa
 python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 짝을 한 장에 모아 검토
 ```
 
-순서와 카메라 맞추는 법은 Claude Code 스킬 [`.claude/skills/update-snapshots`](.claude/skills/update-snapshots/SKILL.md) 에 있습니다.
+순서와 카메라 맞추는 법은 [`update-snapshots` 스킬](.claude/skills/update-snapshots/SKILL.md)에 있습니다(Claude Code `/update-snapshots`, Codex `$update-snapshots`).
 
 ## 저장소 구조
 
@@ -1042,7 +1042,7 @@ python3 tools/trailer/birthday_video.py /tmp/bday trailer/birthday.mp4   # 사�
 ```
 
 게임 소개 영상(약 7분: 신촌 로터리에서 상대신관까지의 비행, 네 계절, 연세로의 가게, 주인공 열세 명, 사진과 게임, 추억 카드 · 쪽지 · 미니 게임, 폰 화면, 참고 자료 · 출처)과 90초 짧은 판은
-`tools/trailer/intro*` 가 만듭니다. 순서와 점검할 것은 Claude Code 스킬 `/intro-video`(`.claude/skills/intro-video/SKILL.md`)에 있습니다.
+`tools/trailer/intro*` 가 만듭니다. 순서와 점검할 것은 [`intro-video` 스킬](.claude/skills/intro-video/SKILL.md)에 있습니다(Claude Code `/intro-video`, Codex `$intro-video`).
 
 ```bash
 cd web && npx vite build --outDir /tmp/intro/dist --emptyOutDir && npx vite preview --outDir /tmp/intro/dist --port 5231   # 빌드한 사본

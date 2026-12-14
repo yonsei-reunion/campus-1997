@@ -450,6 +450,6 @@
 
 - [`TECH_NOTE.md`](TECH_NOTE.md): 실행 · 빌드 · 배포, 저장소 구조, 구현 방식, 에셋 파이프라인
 - [`3D_GRAPHICS.md`](3D_GRAPHICS.md): 이 게임을 고칠 때 알아 두면 좋은 3D 그래픽 개념과 쓰는 라이브러리
-- [`CLAUDE.md`](CLAUDE.md): 새 소식 · 커밋 메시지 · 이슈 댓글을 쓰는 규칙
+- [`CLAUDE.md`](CLAUDE.md)와 [`.claude/skills/`](.claude/skills/)에 Claude Code와 Codex가 함께 쓰는 작업 규칙 · 스킬 · 보조 스크립트가 있습니다. Codex는 `AGENTS.md`와 `.agents/skills` 심볼릭 링크로 같은 원본을 읽습니다.
 - [`reference/고증.md`](reference/고증.md): 건물 · 길의 근거 자료와 측정한 값
-- [`tools/snapshots.json`](tools/snapshots.json): README · 문집 사이트에 쓰는 게임 화면의 카메라. `node tools/snapshots.mjs` 로 다시 찍음(Claude Code 스킬 `/update-snapshots`)
+- [`tools/snapshots.json`](tools/snapshots.json): README · 문집 사이트에 쓰는 게임 화면의 카메라. `node tools/snapshots.mjs` 로 다시 찍음(Claude Code `/update-snapshots`, Codex `$update-snapshots`)
