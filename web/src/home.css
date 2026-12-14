@@ -317,6 +317,9 @@ main { max-width: 960px; margin: 0 auto; padding: 30px 16px 40px; }
 /* ------------------------------------------------------------ 테이프: 앨범 타일(표지), 누르면 위의 플레이어에서 바로 틂(src/tapetab.js) */
 .tape-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 24px 18px; padding: 8px 10px; }
 .tape-grid .status { grid-column: 1 / -1; }
+.tape-grid .tape-sec { grid-column: 1 / -1; margin: 14px 0 -8px; font: 800 19px/1.3 var(--head); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.tape-grid .tape-sec:first-child { margin-top: 0; }
+.tape-grid .tape-sec small { font-size: 13px; font-weight: 600; color: var(--mute); }
 .tape-tile { display: flex; flex-direction: column; color: var(--ink); text-decoration: none; scroll-margin-top: calc(var(--bar) + 12px); }
 .tape-tile .art {
   position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; background: var(--bg); color: var(--fg);

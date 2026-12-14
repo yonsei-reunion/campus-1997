@@ -35,6 +35,8 @@
 .tp-panel header small { display: block; font-size: 12.5px; opacity: .8; margin-top: 2px; }
 .tp-panel header button { border: 0; border-radius: 8px; padding: 8px 12px; background: var(--yellow, #ffe76a); font: inherit; font-weight: 700; cursor: pointer; flex: none; }
 .tp-rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px 10px; padding: 16px; overflow-y: auto; }
+.tp-sec { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: 15px; color: #2b2730; border-bottom: 1px solid rgba(0, 0, 0, .15); padding-bottom: 4px; }
+.tp-sec:first-child { margin-top: 0; }
 .tp-case { position: relative; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; justify-self: center;
   transition: transform .12s; }
 .tp-case:hover { transform: translateY(-3px); }

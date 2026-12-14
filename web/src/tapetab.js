@@ -1,10 +1,10 @@
-// 첫 페이지(index.html)의 「테이프」 탭: 게임의 태림레코드에서 파는 가요 테이프 스무 장(data/tapes.json)을 앨범별로 바로 듣는다.
+// 첫 페이지(index.html)의 「테이프」 탭: 게임의 태림레코드에서 파는 가요 · 팝 테이프(data/tapes.json)를 갈래 · 앨범별로 바로 듣는다.
 // 게임에서는 사야 카세트 플레이어(src/tapes.js Cassette)로 듣지만, 여기서는 사지 않고 앨범을 누르면 곧 튼다.
 // - 소리: 게임과 같은 YouTube 공식 플레이어(IFrame API), 같은 곡별 영상. 퍼 가기를 막은 곡(y)은 건너뛰고 「YouTube ↗」
 //   링크를 달고, 다른 녹음으로 트는 곡은 그 말(n)을 적고, 여러 곡이 든 영상은 그 곡의 시작 초(o)부터 튼다
 // - 앨범 순서대로 A면 → B면, 마지막 곡이 끝나면 멈춘다. 플레이어는 YouTube 의 규칙대로 가리지 않고 200 × 200 px 로 보인다
 // - 주소: #tapes/<앨범 id>(그 앨범을 열어 둠. 누른 때만 곧 틂). 다른 탭으로 가면 멈춘다
-import { loadTapes, coverUrl, ytApi, ink, mmss, esc, ytUrl } from './tapes.js';
+import { loadTapes, coverUrl, ytApi, ink, mmss, esc, ytUrl, GENRES } from './tapes.js';
 
 export async function mountTapes(root) {
   const $ = (s) => root.querySelector(s);
@@ -13,12 +13,16 @@ export async function mountTapes(root) {
   const grid = $('#tape-grid'), now = $('#tape-now');
   if (!tapes.length) { grid.innerHTML = '<p class="status">테이프 목록을 불러오지 못했어요.</p>'; return { open() {}, stop() {} }; }
 
-  grid.innerHTML = tapes.map((t) => {
+  const tile = (t) => {
     const [bg, fg] = ink(t.id);
     const art = t.c ? `<img src="${coverUrl(t, 240)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
     return `<a class="tape-tile" href="#tapes/${t.id}" data-id="${t.id}" style="--bg:${bg};--fg:${fg}">
       <span class="art">${art}<i>${esc(t.artist)}<br>${esc(t.album)}</i></span>
       <b>${esc(t.artist)}</b><span class="sub">${esc(t.album)}</span><small>${esc(t.no)} · ${esc(t.released.replace('-', '. '))}</small></a>`;
+  };
+  grid.innerHTML = GENRES.map(([g, name]) => {
+    const list = tapes.filter((t) => (t.g ?? '') === g);
+    return list.length ? `<h3 class="tape-sec">${name} <small>${list.length}장</small></h3>${list.map(tile).join('')}` : '';
   }).join('');
 
   let tape = null, list = [], k = -1, yt = null, want = false, chk = 0;

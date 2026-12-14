@@ -7,7 +7,7 @@
 // 허리 높이의 진열대 둘, 문 옆 계산대와 그 뒤의 오디오, 진열장 위의 갈래 이름 판(가요 · POP · 클래식 · OST).
 // 뒷벽 가운데의 「가요 신보」 칸에만 실제 앨범의 속지(앨범 표지: src/tapes.js, 표지를 못 받으면 가수 · 앨범 이름의
 // 글자)를 세워 둔다.
-// 그 칸 앞(또는 진열대 · 진열장 앞)에서 「테이프 고르기」로 그 스무 장을 고르고 산다(src/tapes.js TapeShop).
+// 그 칸 앞(또는 진열대 · 진열장 앞)에서 「테이프 고르기」로 가요 · 팝 테이프를 고르고 산다(src/tapes.js TapeShop).
 //
 // Coordinates (indoorkit.js Builder, a mirrored frame: k -1): u inwards from the front's outer face (eastwards), v
 // along the front from the house's north corner southwards (the shop from the stair hall's wall, a third of the way
@@ -178,18 +178,21 @@ export class Recordshop {
     this.M = M;
     return M;
   }
+  // the 가요 tapes (not 팝: t.g) on the 「가요 신보」 board, and its grid: 5 x 4 up to twenty, then five rows
+  newTapes() { return (this.o.tapes ?? []).filter((t) => !t.g); }
+  newGrid() { const n = this.newTapes().length, rows = n > 20 ? 5 : 4; return [Math.max(5, Math.ceil(n / rows)), rows]; }
   // the k-th card of the 「가요 신보」 picture (w x h px): [x0, y0, width, height] in px, square on the board (2.8 m
   // along, 0.98 m up its slant: the picture's px are not square there)
   newCard(k, w, h) {
-    const cols = 5, rows = 4, cw = w / cols, ch = h / rows, i = k % cols, j = Math.floor(k / cols);
+    const [cols, rows] = this.newGrid(), cw = w / cols, ch = h / rows, i = k % cols, j = Math.floor(k / cols);
     const ph = ch * 0.86, pw = ph * (w / (this.NEW[1] - this.NEW[0])) / (h / Math.hypot(0.16, 0.97));
     return [i * cw + (cw - pw) / 2, j * ch + ch * 0.07, pw, ph];
   }
-  // the 「가요 신보」 picture: 5 x 4 cards (tapes.js INKS by the same hash)
+  // the 「가요 신보」 picture: the cards (tapes.js INKS by the same hash)
   drawNew(x, w, h) {
-    const tapes = this.o.tapes ?? [];
+    const tapes = this.newTapes();
     x.fillStyle = '#18161a'; x.fillRect(0, 0, w, h);
-    const cols = 5, rows = 4;
+    const [cols, rows] = this.newGrid();
     const INKS = [['#1f3b63', '#f4efe2'], ['#8c2f2b', '#f8eedc'], ['#2f5a46', '#f1ecd8'], ['#efe3c4', '#2a2a2e'], ['#3a3340', '#e9d9a8'],
       ['#c9a347', '#25222a'], ['#5d7896', '#fbf7ec'], ['#20232a', '#e4c48a'], ['#d8d2c4', '#7a2a2a'], ['#6a3f5f', '#f3e8f0'],
       ['#b85a32', '#fff4e4'], ['#264d5c', '#d9efe9']];
@@ -221,8 +224,8 @@ export class Recordshop {
   // the covers (tapes.js coverUrl: YouTube Music's picture, served with CORS) over the cards, each as it comes in;
   // a cover that does not come leaves its card's letters
   drawCovers(c, map) {
-    const tapes = this.o.tapes ?? [], x = c.getContext('2d'), w = c.width, h = c.height;
-    tapes.slice(0, 20).forEach((t, k) => {
+    const tapes = this.newTapes(), x = c.getContext('2d'), w = c.width, h = c.height;
+    tapes.forEach((t, k) => {
       const [x0, y0, pw, ph] = this.newCard(k, w, h), url = coverUrl(t, Math.ceil(ph / 16) * 16);
       if (!url) return;
       const img = new Image();
@@ -508,7 +511,7 @@ export class Recordshop {
     return false;
   }
   prompt(player, mobile) {
-    return this.rackNear(player) ? `${mobile ? '눌러서 ' : ''}테이프 고르기 · 가요 테이프 스무 장` : null;
+    return this.rackNear(player) ? `${mobile ? '눌러서 ' : ''}테이프 고르기 · 가요 · 팝 테이프` : null;
   }
   action(player) {
     if (!this.rackNear(player)) return false;

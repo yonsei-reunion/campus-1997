@@ -1,4 +1,4 @@
-"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 7월까지 나온 가요 앨범 스무 장과 그 곡의 YouTube 영상.
+"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 7월까지 나온 가요 앨범과 그 곡의 YouTube 영상.
 
 게임(src/tapes.js)은 산 테이프를 카세트 플레이어에서 YouTube 의 공식 플레이어(IFrame API)로 튼다. 영상은
 음반사 · 가수가 올린 것만 쓴다: YouTube Music 의 앨범(자동 생성 「- Topic」 채널의 음원)이 먼저, 그 곡이 퍼 가기를
@@ -9,8 +9,10 @@
 저장소에 넣지 않고 게임이 그 주소에서 바로 받는다(src/tapes.js cover).
 
     python tools/tapes.py fetch            # YouTube Music 에서 앨범마다 곡 목록 · 표지 → .cache/tapes_raw.json
+    python tools/tapes.py fetch <id>…      # (그 앨범만 받아 .cache/tapes_raw.json 에 더하거나 바꿈)
     python tools/tapes.py covers           # (곡 목록은 두고 표지 주소만 다시 받아 .cache/tapes_raw.json 에)
     node tools/tapes_embed.mjs             # 곡마다 퍼 간 플레이어에서 재생되는지 → .cache/tapes_check.json
+    node tools/tapes_embed.mjs --new       # (.cache/tapes_check.json 에 없는 곡만 보고 더함)
     python tools/tapes.py build            # 둘을 합쳐 web/public/data/tapes.json
 
 A면 · B면: 앨범의 곡 순서 그대로, 앞에서부터 길이의 합이 절반에 가장 가까운 곳에서 나눈다.
@@ -28,7 +30,7 @@ RAW = os.path.join(ROOT, '.cache', 'tapes_raw.json')
 CHECK = os.path.join(ROOT, '.cache', 'tapes_check.json')
 OUT = os.path.join(ROOT, 'web', 'public', 'data', 'tapes.json')
 
-# (게임 안 id, YouTube Music 앨범 browseId, 가수, 앨범, 몇 집, 발매 연월)
+# (게임 안 id, YouTube Music 앨범 browseId, 가수, 앨범, 몇 집, 발매 연월[, 갈래: 'pop'. 없으면 가요])
 ALBUMS = [
     ('exhibition1', 'MPREb_6P4bICP3gAb', '전람회', 'Exhibition', '1집', '1994-05'),
     ('exhibition2', 'MPREb_YdecoXrqFSD', '전람회', 'Exhibition 2', '2집', '1996-04'),
@@ -50,30 +52,46 @@ ALBUMS = [
     ('onnine1', 'MPREb_FvideC7CGbp', '언니네 이발관', '비둘기는 하늘의 쥐', '1집', '1996-11'),
     ('sechs1', 'MPREb_ayiPrIrnUBT', '젝스키스', '학원별곡', '1집', '1997'),
     ('clon1', 'MPREb_oBhqVCLfi26', '클론', 'Are You Ready?', '1집', '1996'),
+    # 2026-12-15 사용자가 고른 가수들(발매 연월의 출처는 고증 4.10.8.6)
+    ('lcj3', 'MPREb_K662GLpQsIm', '임창정', 'Again', '3집', '1997-05'),
+    ('kkh2', 'MPREb_jh1GfAp5pM3', '김경호', 'Kim:kyungho 1997', '2집', '1997-06'),
+    ('jinusean1', 'MPREb_0OxpG29GLzI', '지누션', 'Jinusean', '1집', '1997-03'),
+    ('djdoc4', 'MPREb_qgJi0uMigup', 'DJ DOC', '삐걱삐걱', '4집', '1997-04'),
+    ('up2', 'MPREb_Q1s8KpxdmY9', '유피', 'Second Birth', '2집', '1997'),
+    ('cool35', 'MPREb_OhJXzhpNcsz', '쿨', 'Summer Story', '3.5집', '1997-07'),
+    ('roora2', 'MPREb_pITqsMA2q5w', '룰라', '날개 잃은 천사', '2집', '1995-03'),
+    # 주주클럽 1집: YouTube Music 에 「JuJu Club - 16／20」(1997, Release - Topic)으로 곡 이름만 중국어로 붙어 있음. 곡 순서 ·
+    # 길이가 1집과 같아(공주병 2:46 … 이젠 아니야 2:08) 아래 TITLES 로 한글 이름을 붙임
+    ('juju1', 'MPREb_r5SqANvY73g', '주주클럽', '16/20', '1집', '1996'),
+    # S.E.S. 1집은 1997년 11월(게임의 때 뒤): 사용자가 예외로 넣기로 함(2026-12-15)
+    ('ses1', 'MPREb_PkbMNfInkOM', 'S.E.S.', "I'm Your Girl", '1집', '1997-11'),
+    # 팝(진열장의 「POP」 칸): 1997년 7월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
+    ('mj_history', 'MPREb_L7mH5RJKKdI', '마이클 잭슨', 'HIStory: Past, Present and Future, Book I', '팝', '1995-06', 'pop'),
+    ('mariah_daydream', 'MPREb_GuHtmBJvFDN', '머라이어 캐리', 'Daydream', '팝', '1995-10', 'pop'),
+    ('whitney_bodyguard', 'MPREb_xROe3voWYDT', '휘트니 휴스턴', 'The Bodyguard', '영화 음악', '1992-11', 'pop'),
+    ('kennyg_breathless', 'MPREb_0fxDmFuoggV', '케니 G', 'Breathless', '팝', '1992-11', 'pop'),
+    ('celine_falling', 'MPREb_5QAcKTMgQOt', '셀린 디온', 'Falling into You', '팝', '1996-03', 'pop'),
+    ('boyz2men_ii', 'MPREb_n2Pg2ZnIJ3J', '보이즈 투 멘', 'II', '팝', '1994-08', 'pop'),
+    ('toni_secrets', 'MPREb_y1ipkqyiD6U', '토니 브랙스턴', 'Secrets', '팝', '1996-06', 'pop'),
 ]
 # 퍼 가기를 막은 음원 → 같은 녹음의 공식 영상(음반사 · 가수 채널): tapes_embed.mjs 로 재생을 확인한 것만
 ALT = {
-    '8Ch_vB167Ew': 'V20kfzhjVw8',     # 김광석 「바람이 불어오는 곳」: 김광석 채널의 2022년 리마스터
-    'OFwMzwBSMm0': 'NASQB-oJ6dI',     # 김광석 「너무 아픈 사랑은 사랑이 아니었음을」: 김광석 채널의 2022년 리마스터
+    # 보이즈 투 멘 「II」: Boyz II Men - Topic 의 열한 곡이 막힘 → 가수 채널의 같은 녹음(길이가 1초 안으로 같음)
+    'dsdlw_E4WdI': 'HqU58QmdFfU', 'YWqbZG6nsFc': 'vvJ-P0W4Q0Q', 'qxrluU0JESU': 'G5CuRJtFhjs', 'Q5jMHgf0rQM': 'cAzrX2Vsp_E',
+    'PB2fPMsCP9k': '_0NMSM6R1rU', 'xWiiyi9xNkk': 'YdQLt9nriOU', 'l5haOvQ_EGg': '-RNwKAu0ds4', 'rKberxML1k4': 'OkPvMohZ7og',
 }
 # 같은 녹음의 공식 영상이 모두 막혀 있으면 → 그 곡의 다른 공식 녹음(음반사 · 가수 · 방송사 채널): 영상 id, 길이(초),
 # 속지에 적는 말[, 영상에서 그 곡이 시작하는 초]. 1997년 7월 전의 녹음(방송 무대 · 라이브 앨범)을 먼저, 없으면 뒤의 녹음.
-# 2026-12-13 tapes_embed.mjs 로 막힌 곡마다 후보를 시험함(막힌 후보: 「기억의 습작」 음반 음원 다섯 · 김동률 채널 · KBS 1998
-# 둘, 「이중 인격자」 · 「The Dreamer」 신해철 - Topic, 「캔디」 KBS 가요톱10 1997)
 # 시작 초가 있으면 그 영상은 여러 곡이 든 것이고, 길이는 그 초부터 영상 끝까지. 게임은 그 초부터 튼다(src/tapes.js)
+# (2026-12-13 에 가요 열한 곡을 막힌 것으로 보고 바꾸었으나, 127.0.0.1 에서 본 탓이었음: 게임 사이트에서는 모두 재생되어
+# 2026-12-15 에 앨범 음원으로 되돌림. 사용자가 고름)
 ALT_LIVE = {
-    # 전람회 「기억의 습작」: VIDEOTANK 비디오탱크(공식 표시 없는 채널, 사용자가 골랐음 2026-12-13)의 졸업 콘서트 영상
-    # (13:16, 「다짐」 · 이야기 뒤 6:53 부터). 1994 대학가요제 무대(엠픽쓰리 y5DtJ929kY4, 309초)를 바꿈. 시작 초는 미리보기
-    # 그림(5초 · 7.95초 간격)에서 서동욱의 말이 끝나고 무대가 어두워지는 6:50 ~ 6:53 사이, 7:00 에 곡 이름 자막
-    'kRfqsYQSSvY': ('8Rndion_-3c', 382, '1997년 3월 졸업 콘서트 무대', 413),
-    '0LLmMMQC4R4': ('a2aQjRlOs_s', 299, '1995 라이브 앨범'),                    # 넥스트 「이중 인격자」: The Being Live Concert
-    'XXVjj9NfCow': ('pIcZrcj-5GQ', 321, '2006 넥스트 5.5집'),                   # 넥스트 「The Dreamer」: 1997 전 녹음은 막힘
-    'dKRRMHigt8Q': ('OxKs-0EuI8k', 188, '1999 「Invincible Legend」'),          # 이승환 「부기우기」: 지니뮤직
-    '3NUaXU1d-NY': ('ZSzC0ULMGPU', 216, '1996 MBC 인기가요 베스트50 무대'),      # H.O.T. 「캔디」: MBCkpop 1996-11-30
-    'DHNIor6TyII': ('RTje3EF8z8M', 220, '1997 MBC 고별무대, 「널 사랑한 만큼」에 이어'),  # H.O.T.: MBCkpop 1997-02-21
+    # 보이즈 투 멘: 같은 녹음이 가수 채널에 없는 두 곡 → 공식 뮤직비디오(가수 채널)
+    '_ZXVH8EMQp8': ('fV8vB1BB2qc', 260, '뮤직비디오'),                         # 「I'll Make Love To You」
+    'hj4lXeF_Dvg': ('jSUSFow70no', 352, '뮤직비디오'),                         # 「On Bended Knee」
 }
-# 대체 녹음을 찾지 못한 곡(2026-12-13): 전람회 「J's Bar에서」(다날 · 김동률 채널 · KBS 2002 막힘), 신승훈 「Your Song」
-# (공식은 가수 채널 하나), 솔리드 「넌 누구니 (Techno)」(Solid - Topic 의 다른 판도 막힘)
+# 대체 녹음을 찾지 못한 곡(2026-12-15): 보이즈 투 멘 「Khalil (Interlude)」, 휘트니 휴스턴 「The Bodyguard」의 「Trust In Me」
+# (Joe Cocker · Sass Jordan)
 
 CTX = {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20251201.01.00', 'hl': 'ko', 'gl': 'KR'}}
 
@@ -111,9 +129,14 @@ def album_tracks(bid):
     return out, cover
 
 
-def fetch():
+def fetch(only=()):
+    old = {a['id']: a for a in json.load(open(RAW))} if only and os.path.exists(RAW) else {}
     raw = []
-    for key, bid, artist, album, no, ym in ALBUMS:
+    for key, bid, artist, album, *_ in ALBUMS:
+        if only and key not in only:
+            if key in old:
+                raw.append(old[key])
+            continue
         tr, cover = album_tracks(bid)
         print(f'{artist} {album}: {len(tr)}{"" if cover else " (표지 없음)"}')
         raw.append({'id': key, 'tracks': tr, 'cover': cover})
@@ -136,6 +159,19 @@ def covers():
 # (Mambo Ver.)」 → 「내 방식대로의 사랑 (Mambo Ver.)」. 판 · 장르의 꼬리표(Ver. · Remix · Inst. · R&B Ballad …)는 앨범에
 # 적힌 그대로 둔다
 KEEP = re.compile(r'\bver\b|version|remix|mix\b|inst|live|acc?apella|ballad|house|techno|funk|hip hop|latin|duet', re.I)
+
+
+# 영문 번역을 괄호 없이 이어 붙인 곡 이름(YouTube Music 의 표기) → 앨범의 한글 이름: 영상 id → 이름
+TITLES = {
+    'UUU8r4StYPo': '삐걱삐걱', '50sbbyx2Vp0': '가버려', '7-gEdTt-xpE': '해변으로 가요 Pt. 2',
+    'k_kxpxcVh5c': '거짓말이야 (Radio Version)', 'eubHa0156Is': '무아지경', 'q-goc8nDMRg': 'DOC와 춤을…',
+    'SEym8khDy1Y': '꼴통일기', 'sjAZWUSALpE': '5분 대기조', '9dOy3-qSvrw': '미안해', 'B5zA-jX1rvY': '모르겠어?',
+    '-AHin-hDGXI': '뱃놀이', 'yZDcKAZLWDE': '마음대로 해', 'a5oXuVlGYII': '삐걱삐걱 (Instrumental)',
+    # 주주클럽 1집(YouTube Music 의 중국어 이름 → 앨범의 이름)
+    '5-FSQ_yTCoc': '공주병', 'eL9J31knS9M': '16/20 (열여섯 스물)', 'EKyaH2CJnAo': '나는 나', 'Oft_v7wbKN8': '돈이 드니',
+    '1SGThjA3q-8': '내가 널 원할 때', 'eRS7_7BHVB4': '보고 싶다는', 'fFQmRUiqDKA': '내 맘대로', 'sQJTS6vPhAI': '너 정말 너무 고마워',
+    'Lq9aaeKkcgQ': '지금 생각하면', 'jJYmraxTbTs': '이젠 아니야', 'Lfv0k-bQ3Kg': '16/20 (Dance Remix)', 'rPeupRhMuQo': '공주병 (Dance Remix)',
+}
 
 
 def clean(t):
@@ -174,7 +210,7 @@ def build():
         for r in json.load(open(CHECK)):
             ok[r['v']] = r['ok']
     tapes = []
-    for key, bid, artist, album, no, ym in ALBUMS:
+    for key, bid, artist, album, no, ym, *g in ALBUMS:
         tr = []
         for i, t in enumerate(raw[key]):
             if i in DROP.get(key, []):
@@ -188,9 +224,9 @@ def build():
                 else:
                     y = 1
                     print(f'  YouTube 에서만: {artist} 「{t["t"]}」 ({v})')
-            tr.append({'t': clean(t['t']), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {}), **({'o': o[0]} if o else {})})
+            tr.append({'t': TITLES.get(t['v']) or clean(t['t']), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {}), **({'o': o[0]} if o else {})})
         a, b = sides(tr)
-        tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym,
+        tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym, **({'g': g[0]} if g else {}),
                       **({'c': covers[key]} if covers.get(key) else {}), 'a': a, 'b': b})
         print(f'{artist} {album}: A {len(a)} · B {len(b)}')
     json.dump({'tapes': tapes}, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
@@ -198,4 +234,7 @@ def build():
 
 
 if __name__ == '__main__':
-    {'fetch': fetch, 'covers': covers, 'build': build}[sys.argv[1]]()
+    if sys.argv[1] == 'fetch':
+        fetch(sys.argv[2:])
+    else:
+        {'covers': covers, 'build': build}[sys.argv[1]]()
