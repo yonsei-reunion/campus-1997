@@ -19,13 +19,13 @@ import { ArmPose, Stance, Hands, aimAxis, twoBone } from './armpose.js';
 import { lineTime } from './talk.js';
 import { wrapAngle } from './util.js';
 import { tallOf } from './who.js';
+import { G } from './ballflight.js';
 
 const BDAY = 'p03', FRIEND = 'p06';   // not among the heroes, so you never meet yourself
 const SPOT_A = -105 * Math.PI / 180;              // where they stand: bearing from the basin's centre (campus, from east)
 const SPOT_R = 5.3;                               // on the flagstones (wall's outer face 4.75, flagstones to 5.85)
 const LAND_R = 2.6;                               // where the birthday student comes down in the pool
 const SAY_NEAR = 6.5, OFFER_NEAR = 4.6, RESET_FAR = 16;
-const G = 9.8;
 const PITCH = 1.13;                               // carried: tipped back this far (rad) from upright
 const CARRY_H = 0.55;                             // hips over the flagstones while carried (they sag between the hands)
 const LEG_OUT = 0.73, LEG_UP = 0.28;              // carried: the soles from the hips, towards the feet's end and up

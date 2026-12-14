@@ -5,34 +5,21 @@
 // shot, the women's two-handed set shot, catching) are in ballpose.js; the 1-minute game (shootout.js) adds balls,
 // a friend passing them and the score.
 // The rims, backboards and nets are in the court model (blender/landmarks.py basketball_court); this file only knows
-// where they are: court-local x = ±(L/2 - 1.575) is the rim, ±(L/2 - 1.2) the backboard, rim height 3.05 m.
+// where they are (ballflight.js RIM · BOARD: court-local x = ±(L/2 - 1.575) is the rim, ±(L/2 - 1.2) the backboard's
+// face, rim height 3.05 m). The ball's flight off the rim and the board is the pickup game's (ballflight.js stepShot).
 // Loaded when the walk or the view comes near the court, or for the game (main.js), not with the page.
 import * as THREE from 'three';
-import { R, G, SHOT, PICK, BallForm, makeBall, hopAt } from './ballpose.js';
+import { R, SHOT, PICK, BallForm, makeBall, hopAt } from './ballpose.js';
+import { G, RIM, BOARD, HOOPS_STEP, stepShot, flight, missOf } from './ballflight.js';
 import { wrapAngle } from './util.js';
 import './basket.css';
 
-const RIM_R = 0.235, RIM_H = 3.05;
 export const THREE_PT = 6.25;           // the 3-point line of 1997 (FIBA: 6.75 m since 2010)
 export const FREE_THROW = 4.225;        // the free-throw line from the rim's centre (5.8 m from the baseline)
 const REACH = 16;                       // farther than this from both rims a shot is a throw
 // the timing window: half its width (s) round the top of the jump, narrower the farther (m) from the rim
 export const windowAt = (d) => Math.max(0.022, Math.min(0.08, 0.08 - 0.007 * (d - 2)));
 const PERFECT = 0.4;                    // of the window: 완벽
-// where the shot comes down off the rim's centre (m, along the line of the shot and across it) for a release q
-// windows late (- early). Coming down at 60 degrees from the free-throw line, 52 from 9 m (flight), the ball clears the
-// front of the rim (and the 2 cm the rim pushes from) 4 - 7 cm short of the centre; long, the back of the rim and the board knock it down into the
-// net more often than not (src/hoops.js step: 9 in 10 still go in 15 cm long). So early shots fall short less far
-// than late ones go long: inside the window it goes in, a little out of it it hits the rim (and may drop), farther
-// out it misses, and wider
-function miss(q, d) {
-  const a = Math.abs(q), r = () => Math.random() - 0.5;
-  const k = q < 0 ? [-0.028, -0.2] : [0.05, 0.34];
-  if (a <= 1) return [k[0] * a + 0.008 * r(), 0.02 * r()];
-  return [k[0] + k[1] * Math.min(4, a - 1) + 0.03 * r(), 2 * (0.015 + 0.06 * Math.min(3, a - 1) + 0.0015 * d) * r()];
-}
-// a shot's time in the air (s) from d m out: a high arc, so it comes down steeply into the rim
-const flight = (d) => Math.min(2.0, 0.95 + 0.07 * d);
 // what the meter says of a release q windows late
 export function verdict(q) {
   const a = Math.abs(q);
@@ -63,12 +50,14 @@ export class Basketball {
   constructor({ scene, player, ui, court, hf, shadows = null, mobile = false, patch = null }) {
     Object.assign(this, { scene, player, ui, court, hf, shadows, mobile, patch });
     this.cos = Math.cos(court.rot); this.sin = Math.sin(court.rot);
-    // rim centres in three coordinates (campus (x, y) -> three (x, h, -y)), and the backboards behind them
+    // rim centres in three coordinates (campus (x, y) -> three (x, h, -y)), and each basket in the court's own axes for
+    // stepShot (x along the court, y across, z over the court; bx the backboard's face)
     this.hoops = [-1, 1].map((sg) => {
-      const rim = this.toWorld(sg * (court.L / 2 - 1.575), 0);
-      const board = this.toWorld(sg * (court.L / 2 - 1.2), 0);
-      return { sg, rim: new THREE.Vector3(rim[0], court.h + RIM_H, -rim[1]), board: new THREE.Vector3(board[0], court.h, -board[1]) };
+      const rim = this.toWorld(sg * (court.L / 2 - RIM.in), 0);
+      return { sg, rim: new THREE.Vector3(rim[0], court.h + RIM.z, -rim[1]),
+        H: { x: sg * (court.L / 2 - RIM.in), y: 0, z: RIM.z, s: sg, bx: sg * (court.L / 2 - BOARD.in) } };
     });
+    this.fly = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, touched: false };    // (a ball in the court's axes, for stepShot)
     this.balls = [];
     // the ball lies on the court a few metres from the centre circle towards the north basket, in view of a walker
     // sent to the court (who stands in the circle, or comes up from the south).  Not off the sideline: the slab's
@@ -285,7 +274,7 @@ export class Basketball {
     b.state = 'flying'; b.pos.copy(from); b.age = 0; b.idle = 0;
     if (s.hoop) {
       const rim = s.hoop.rim, dx = rim.x - from.x, dz = rim.z - from.z, d = Math.hypot(dx, dz) || 1;
-      const [along, across] = miss(s.q, d);
+      const [along, across] = missOf(s.q, d);
       const to = _to.copy(rim);
       to.x += (dx * along - dz * across) / d; to.z += (dz * along + dx * across) / d;
       const T = flight(d);
@@ -356,11 +345,14 @@ export class Basketball {
     else if (f.last) f.rest();
     this.drawMeter();
     if (!active) return;
-    const sub = Math.ceil(dt / 0.01);
     const moving = this.balls.filter((b) => b.state === 'ground' || b.state === 'flying');
     for (const b of this.balls) if (b.state === 'pass') this.flyPass(b, dt);
-    for (let i = 0; i < sub; i++) {
-      for (const b of moving) this.step(b, dt / sub);
+    // in steps of HOOPS_STEP whatever the frame (the odds of a shot off the rim are the same on every device; a
+    // frame of more than 0.2 s is not caught up)
+    this.acc = Math.min(0.2, (this.acc || 0) + dt);
+    while (this.acc >= HOOPS_STEP) {
+      this.acc -= HOOPS_STEP;
+      for (const b of moving) this.step(b, HOOPS_STEP);
       this.collide(moving);
     }
     for (const b of moving) b.age += dt;
@@ -411,10 +403,29 @@ export class Basketball {
 
   step(b, dt) {
     if (b.state === 'ground' && b.vel.lengthSq() < 0.0004) { b.vel.set(0, 0, 0); return; }
-    const pos = b.pos, vel = b.vel;
+    const pos = b.pos, vel = b.vel, c = this.cos, s = this.sin;
     const prevY = pos.y;
-    vel.y -= G * dt;
-    pos.addScaledVector(vel, dt);
+    // the flight, off the ring and the board of the basket on the ball's half (ballflight.js stepShot), in the court's axes
+    const [lx, ly] = this.toLocal(pos), h = this.hoops[lx < 0 ? 0 : 1], H = h.H, f = this.fly;
+    f.x = lx; f.y = ly; f.z = pos.y - this.court.h;
+    f.vx = vel.x * c - vel.z * s; f.vy = -vel.x * s - vel.z * c; f.vz = vel.y;
+    let hit = null;
+    const net = stepShot(f, dt, H, (k, sp) => { hit = [k, sp]; }) === 'in';
+    const w = this.toWorld(f.x, f.y);
+    pos.set(w[0], f.z + this.court.h, -w[1]);
+    vel.set(f.vx * c - f.vy * s, f.vz, -(f.vx * s + f.vy * c));
+    if (hit && (hit[0] === 'board' || hit[1] > 0.5)) this.onSound?.(hit[0], pos, hit[1]);
+    if (net && b.shot && !b.shot.scored) {
+      b.shot.scored = true;
+      this.onSound?.('swish', pos, 3);
+      if (this.game) this.game.onScore(b);
+      else {
+        this.makes++;
+        this.ui.toast(`골인! ${b.shot.three ? '3점슛 · ' : ''}${this.makes}골 / ${this.shots}번 시도`, 3200);
+      }
+    }
+    // the net slows it
+    if (f.z < H.z && f.z > H.z - 0.5 && Math.hypot(f.x - H.x, f.y - H.y) < RIM.r) { vel.x *= 0.92; vel.z *= 0.92; vel.y *= 0.985; }
     b.mesh.rotation.x += vel.z * dt * 6; b.mesh.rotation.z -= vel.x * dt * 6;
     // ground
     const gy = this.floorAt(pos.x, pos.z, prevY + 0.3) + R;      // (from where it was: a fall through the slab's top bounces)
@@ -426,8 +437,8 @@ export class Basketball {
         b.state = 'flying';
       } else {
         vel.y = 0; b.state = 'ground';
-        const f = Math.max(0, 1 - 1.6 * dt);
-        vel.x *= f; vel.z *= f;
+        const k = Math.max(0, 1 - 1.6 * dt);
+        vel.x *= k; vel.z *= k;
       }
     } else if (b.state === 'ground') b.state = 'flying';
     // people: an upright cylinder each (the walker, and the game's friend); not the shooter as the ball leaves the hands
@@ -441,50 +452,6 @@ export class Basketball {
       pos.x = q.x + _n.x * m; pos.z = q.z + _n.z * m;
       const vn = vel.dot(_n);
       if (vn < 0) vel.addScaledVector(_n, -1.4 * vn);
-    }
-    for (const h of this.hoops) {
-      // backboard: a 1.8 x 1.05 m plate in the plane x_local = const, facing the court
-      const [lx, ly] = this.toLocal(pos);
-      const bx = h.sg * (this.court.L / 2 - 1.2);
-      const board = (lx - bx) * h.sg;                      // >0 means behind the board
-      const [plx] = this.toLocal(_to.set(pos.x - vel.x * dt, pos.y, pos.z - vel.z * dt));
-      const was = (plx - bx) * h.sg;
-      if (was < R && board >= 0 && Math.abs(ly) < 0.95 && pos.y > h.rim.y - 0.2 && pos.y < h.rim.y + 0.85 && was <= 0.06) {
-        // reflect the velocity component along the court's long axis
-        const vl = vel.x * this.cos + -vel.z * this.sin;
-        if (vl * h.sg > 0) {
-          this.onSound?.('board', pos, Math.abs(vl));
-          const k = (1 + 0.55) * vl;
-          vel.x -= k * this.cos; vel.z -= -k * this.sin;
-          const w = this.toWorld(bx - h.sg * R * 1.2, ly);
-          pos.x = w[0]; pos.z = -w[1];
-        }
-      }
-      // rim: the nearest point of the ring pushes the ball away
-      const dx = pos.x - h.rim.x, dz = pos.z - h.rim.z, dh = Math.hypot(dx, dz) || 1e-6;
-      const rp = _to.set(h.rim.x + dx / dh * RIM_R, h.rim.y, h.rim.z + dz / dh * RIM_R);
-      const nrm = _n.copy(pos).sub(rp);
-      const dist = nrm.length();
-      if (dist < R + 0.02 && dist > 1e-6) {
-        nrm.divideScalar(dist);
-        const vn = vel.dot(nrm);
-        if (vn < 0) {
-          if (vn < -0.5) this.onSound?.('rim', pos, -vn);
-          vel.addScaledVector(nrm, -(1 + 0.5) * vn);
-        }
-        pos.copy(rp).addScaledVector(nrm, R + 0.025);
-      }
-      // through the hoop, downwards
-      if (prevY >= h.rim.y && pos.y < h.rim.y && vel.y < 0 && dh < RIM_R - R * 0.6 && b.shot && !b.shot.scored) {
-        b.shot.scored = true;
-        this.onSound?.('swish', pos, 3);
-        if (this.game) this.game.onScore(b);
-        else {
-          this.makes++;
-          this.ui.toast(`골인! ${b.shot.three ? '3점슛 · ' : ''}${this.makes}골 / ${this.shots}번 시도`, 3200);
-        }
-      }
-      if (pos.y < h.rim.y && pos.y > h.rim.y - 0.5 && dh < RIM_R) { vel.x *= 0.92; vel.z *= 0.92; vel.y *= 0.985; }   // the net slows it
     }
   }
 

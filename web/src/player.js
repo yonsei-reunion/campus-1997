@@ -523,8 +523,9 @@ export class Player {
     return hits.length > 0 && hits[0].point.y > ry - 0.06 && hits[0].point.y < feet + STEP;
   }
 
-  groundAt(x, z, from = null) {
-    const top = from ?? this.pos.y + STEP;
+  // feet: the walker's height when `from` is not given (the ray starts STEP over it and looks 60 m down)
+  groundAt(x, z, from = null, feet = this.pos.y) {
+    const top = from ?? feet + STEP;
     this.ray.set(this._from.set(x, top, z), this.down);
     this.ray.far = from ? 1000 : STEP + 60;
     const hits = this.ray.intersectObjects(this.walk, false);
@@ -533,6 +534,28 @@ export class Player {
     // faces it is in)
     const o = hits[0].object;
     return hits[0].point.y + (!this.lift ? 0 : o === this.walk[0] ? this.lift(x, -z) : this.deckWalk?.has(o) ? this.lift(x, -z, true) : 0);
+  }
+
+  // One step of the walk, from three (x, y, z) (y: the feet) to (nx, nz): round the colliders (col.resolve: halls,
+  // trees, props, and `movers`), off the wall meshes (pushFromWalls), then the ground under it from STEP over the feet
+  // (groundAt; the terrain's heightfield where nothing walked is under it). push false: straight there (standing still).
+  // At the edge of the walked world (past the near, south and north terrains: beyond x -100 or y 1,300 in the north,
+  // where only the far terrain is drawn) nothing walked is under the step even from high up, so it is not taken and
+  // edge is true (the heightfield's clamped edge there stood up to 44 m off the ground drawn).
+  // Returns { x, z, g (the ground's height), edge }, one object used again. update() walks by it, and so do the walk
+  // probes (.claude/skills/walk-probe: walk.mjs, scan.mjs), so they measure what the walker does
+  walkStep(x, y, z, nx, nz, push = true, movers = []) {
+    if (push) {
+      const [cx, cy] = this.col.resolve(nx, -nz, RADIUS, movers);
+      nx = cx; nz = -cy;
+      if (this.walls.length) { const [wx, wz] = this.pushFromWalls(nx, y, nz); nx = wx; nz = wz; }
+    }
+    let g = this.groundAt(nx, nz, null, y), edge = false;
+    if (g === null && this.groundAt(nx, nz, 400) === null) { nx = x; nz = z; g = this.groundAt(nx, nz, null, y); edge = true; }
+    g ??= this.hf.height(nx, -nz);
+    const o = this._step || (this._step = { x: 0, z: 0, g: 0, edge: false });
+    o.x = nx; o.z = nz; o.g = g; o.edge = edge;
+    return o;
   }
 
   // stick: the screen direction to walk (rel: 0 = straight into the view, + = left, ±π = towards the camera), how far
@@ -609,24 +632,17 @@ export class Player {
     const target = inp.fwd * (inp.run ? RUN : WALK);
     this.speed += (target - this.speed) * Math.min(1, dt * 10);
     if (Math.abs(this.speed) < 0.05 && !target) this.speed = 0;
-    let nx = this.pos.x + Math.sin(this.heading) * this.speed * dt;
-    let nz = this.pos.z + Math.cos(this.heading) * this.speed * dt;
+    const p = this.pos;
     // (standing still, too, when somebody walks into you: they go on, you give way)
-    if (this.speed || this.movers.some((m) => Math.hypot(nx - m.x, -nz - m.y) < m.r + RADIUS)) {
-      const [cx, cy] = this.col.resolve(nx, -nz, RADIUS, this.movers);
-      nx = cx; nz = -cy;
-      if (this.walls.length) { const [wx, wz] = this.pushFromWalls(nx, this.pos.y, nz); nx = wx; nz = wz; }
-    }
+    const nx0 = p.x + Math.sin(this.heading) * this.speed * dt, nz0 = p.z + Math.cos(this.heading) * this.speed * dt;
+    const push = !!this.speed || this.movers.some((m) => Math.hypot(nx0 - m.x, -nz0 - m.y) < m.r + RADIUS);
+    const st = this.walkStep(p.x, p.y, p.z, nx0, nz0, push, this.movers);
+    const nx = st.x, nz = st.z, g = st.g;
+    // (onEdge: told, so that the stop has a word: the hill drawn on beyond it looked walkable)
+    if (st.edge) this.onEdge?.();
     // ground: step up curbs and terraces, fall down slopes
     this.vy -= 14 * dt;
-    let ny = this.pos.y + this.vy * dt;
-    let g = this.groundAt(nx, nz);
-    // the edge of the walked world (past the near, south and north terrains: beyond x -100 or y 1,300 in the north,
-    // where only the far terrain is drawn): nothing walked under the step even from high up, so it is not taken
-    // (the heightfield's clamped edge there stood up to 44 m off the ground drawn)
-    // (onEdge: told, so that the stop has a word: the hill drawn on beyond it looked walkable)
-    if (g === null && this.groundAt(nx, nz, 400) === null) { nx = this.pos.x; nz = this.pos.z; g = this.groundAt(nx, nz); this.onEdge?.(); }
-    g ??= this.hf.height(nx, -nz);
+    let ny = p.y + this.vy * dt;
     if (ny <= g + 0.02 || (this.vy <= 0 && ny < g + 0.35)) { ny = g; this.vy = 0; }
     // Only the distance actually covered drives the feet. A wall can stop the walker
     // while a key is held, and a passing car can push them further than their stride.

@@ -178,9 +178,9 @@ describe('tally', () => {
   });
 });
 
-// 슛이 날아가는 길(src/pickupball.js): 겨냥점으로 던진 공이 림 · 백보드에 부딪히며 들어가거나 빗나감
-import { aimOf, aimShot, bankShot, launch, simulate, flight, layFlight, makeOdds, ODDS } from '../src/pickupball.js';
-describe('pickupball', () => {
+// 슛이 날아가는 길(src/ballflight.js): 겨냥점으로 던진 공이 림 · 백보드에 부딪히며 들어가거나 빗나감
+import { G, aimOf, aimShot, bankShot, launch, simulate, flight, layFlight, makeOdds, missOf, ODDS, HOOPS_STEP } from '../src/ballflight.js';
+describe('ballflight: 농구 시합', () => {
   const h = { x: 8.5, y: 0, z: 3.05, s: 1, bx: 8.875 };
   const at = (d, ang, z) => ({ x: h.x - d * Math.cos(ang), y: d * Math.sin(ang), z });
   test('림 한가운데로 던지면 들어가고, 30 cm 짧거나 길면 빗나감', () => {
@@ -221,5 +221,44 @@ describe('pickupball', () => {
     }
     assert.equal(makeOdds(0.02, 'jump'), 0);
     assert.equal(makeOdds(1, 'jump'), 1);
+  });
+});
+
+// 1분 슛 게임(src/hoops.js)도 같은 비행(stepShot)을 쓴다. 기대값은 hoops.js 가 따로 날리던 2026-12-15 까지의 비행으로
+// 측정한 넣는 확률(q · 거리마다 2,000 번, 전체 20,000 번): 비행을 옮기며 missOf 의 겨냥점을 옮겨 맞췄다
+describe('ballflight: 1분 슛 게임', () => {
+  const h = { x: 8.5, y: 0, z: 3.05, s: 1, bx: 8.875 };
+  // 놓는 자리: 거리 d0 ~ d1, 림을 보는 각 ±75°, 높이 2.15 ~ 2.65 m
+  const shoot = (q, d0, d1, rand) => {
+    const d = d0 + (d1 - d0) * rand(), ang = (rand() - 0.5) * 2.6, z = 2.15 + 0.5 * rand();
+    const from = { x: h.x - d * Math.cos(ang), y: d * Math.sin(ang), z }, dx = h.x - from.x, dy = h.y - from.y;
+    const [along, across] = missOf(q, d, rand), T = flight(d);
+    const tx = h.x + (dx * along - dy * across) / d, ty = h.y + (dy * along + dx * across) / d;
+    return simulate(from, h, { vx: (tx - from.x) / T, vy: (ty - from.y) / T, vz: (h.z - from.z + 0.5 * G * T * T) / T }, 4, HOOPS_STEP) === 'in';
+  };
+  const rate = (q, d0, d1, N, seed) => {
+    const rand = mulberry32(seed);
+    let n = 0;
+    for (let i = 0; i < N; i++) n += shoot(typeof q === 'function' ? q(rand) : q, d0, d1, rand);
+    return n / N;
+  };
+  test('창 안(|q| ≤ 1)은 들어가고, 두 창 넘게 벗어나면 거의 빗나감', () => {
+    for (const q of [-1, -0.5, 0, 0.5, 1]) for (const [d0, d1] of [[1.5, 5], [5, 9.5]]) assert.ok(rate(q, d0, d1, 150, 3) > 0.97, `q ${q}, ${d0} ~ ${d1} m`);
+    for (const q of [-2.2, 2.2]) assert.ok(rate(q, 1.5, 9.5, 300, 5) < 0.05, `q ${q}`);
+  });
+  test('창 끝 바깥의 넣는 확률이 전과 10 %p 안(거리마다)', () => {
+    // [q, d0, d1, 전의 확률]
+    for (const [q, d0, d1, p] of [[-1.3, 1.5, 3, 0.89], [-1.2, 3, 5, 0.76], [-1.1, 5, 7, 0.74], [-1.1, 7, 9.5, 0.46],
+      [1.45, 1.5, 3, 0.52], [1.5, 3, 5, 0.28], [1.5, 5, 7, 0.57], [1.5, 7, 9.5, 0.79]]) {
+      const r = rate(q, d0, d1, 400, 11);
+      assert.ok(Math.abs(r - p) < 0.1, `q ${q}, ${d0} ~ ${d1} m: ${r.toFixed(2)} (전 ${p})`);
+    }
+  });
+  test('놓는 때가 고르게 퍼진 사람(q 의 표준편차 1)의 넣는 확률이 전과 2.5 %p 안', () => {
+    const normal = (rand) => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
+    for (const [d0, d1, p] of [[2, 5, 0.841], [5, 9, 0.807]]) {
+      const r = rate(normal, d0, d1, 1500, 21);
+      assert.ok(Math.abs(r - p) < 0.025, `${d0} ~ ${d1} m: ${r.toFixed(3)} (전 ${p})`);
+    }
   });
 });

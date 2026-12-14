@@ -1,19 +1,23 @@
-// 농구 시합(pickup.js)의 슛: 놓을 때 정한 겨냥점으로 공을 던지고, 림 · 백보드에 부딪히며 날아가 그물을 지나면 들어간 것.
-// three.js 없이 코트 좌표(x 코트 길이, y 폭, z 높이, m)로만 셈한다(node 시험: test/pickup.test.js).
+// 농구공이 날아가는 길: 대강당 앞 농구장의 두 놀이, 농구 시합(pickup.js)과 걷다가 하는 슛 · 1분 슛 게임(hoops.js)이 함께
+// 쓴다. 공의 비행, 림 · 백보드에 부딪힘, 그물을 지나 들어감(stepShot)과 그 상수(중력, 공 반지름, 림 · 백보드 치수)는
+// 여기 한 곳에만 둔다(ballpose.js R · G, pickuprules.js DIM 도 여기서 받음). three.js 없이 코트 좌표(x 코트 길이, y 폭,
+// z 코트 위 높이, m)로만 셈한다(node 시험: test/pickup.test.js).
 //
-// 겨냥점(aim): 림 한가운데에서 슛 줄을 따라(along, +: 뒤쪽) · 가로질러(across) 몇 cm. 들어갈 슛은 림 안쪽(조금 길어도 뒤
-// 림 · 백보드에 맞고 들어감), 빗나갈 슛은 짧게 · 길게 · 옆으로. 실제로 들어가는지는 공이 날아가며 정해서, 들어갈 슛이
-// 림을 돌고 나오기도 하고 빗나갈 슛이 림을 맞고 들어가기도 한다. 그래서 들어갈 슛을 고르는 확률을 그만큼 고쳐
-// (makeOdds) 전체로는 shotChance(pickuprules.js)대로 들어간다.
+// 농구 시합의 겨냥점(aim): 림 한가운데에서 슛 줄을 따라(along, +: 뒤쪽) · 가로질러(across) 몇 cm. 들어갈 슛은 림 안쪽(조금
+// 길어도 뒤 림 · 백보드에 맞고 들어감), 빗나갈 슛은 짧게 · 길게 · 옆으로. 실제로 들어가는지는 공이 날아가며 정해서,
+// 들어갈 슛이 림을 돌고 나오기도 하고 빗나갈 슛이 림을 맞고 들어가기도 한다. 그래서 들어갈 슛을 고르는 확률을 그만큼
+// 고쳐(makeOdds) 전체로는 shotChance(pickuprules.js)대로 들어간다.
+// 1분 슛 게임의 겨냥점은 놓은 때(q)로 정한다(missOf).
 
 export const G = 9.8;
-export const BALL = 0.12;                 // 공의 반지름 (ballpose.js R)
-export const RIM = { r: 0.235, tube: 0.01 };
-// 백보드: 림 뒤 1.2 m 골대 끝에서(코트 boardX), 폭 1.8 m, 아래 끝 2.9 m · 위 끝 3.95 m
-export const BOARD = { half: 0.9, lo: 2.9, hi: 3.95 };
+export const BALL = 0.12;                 // 공의 반지름 (ballpose.js 는 R 로 받음)
+// 림: 반지름, 고리 굵기(반지름), 높이(z), 한가운데가 코트 끝에서 들어온 거리(코트 x = ±(L/2 - in))
+export const RIM = { r: 0.235, tube: 0.01, z: 3.05, in: 1.575 };
+// 백보드: 앞면이 코트 끝에서 1.2 m(림 한가운데 뒤 0.375 m), 폭 1.8 m, 아래 끝 2.9 m · 위 끝 3.95 m
+export const BOARD = { half: 0.9, lo: 2.9, hi: 3.95, in: 1.2 };
 const E_BOARD = 0.55, E_RIM = 0.5, RIM_SLIDE = 0.85;
 
-// 슛이 날아가는 시간(s): 높이 던져 가파르게 떨어지게(hoops.js flight 와 같음). 레이업은 0.65 ~ 0.75 s
+// 슛이 날아가는 시간(s): 높이 던져 가파르게 떨어지게(두 놀이 모두). 레이업은 0.65 ~ 0.75 s
 export const flight = (d) => Math.min(2.0, 0.95 + 0.07 * d);
 export const layFlight = (d) => 0.65 + 0.05 * Math.min(2, d);
 
@@ -62,8 +66,7 @@ export function stepShot(b, dt, h, hit = () => {}) {
   const n = Math.max(1, Math.ceil(dt / 0.004)), s = dt / n;
   for (let i = 0; i < n; i++) {
     const z0 = b.z, x0 = b.x;
-    b.vz -= G * s;
-    b.x += b.vx * s; b.y += b.vy * s; b.z += b.vz * s;
+    fall(b, s);
     // 백보드: 앞면을 지나 들어가면 되튐
     const cx = h.bx - h.s * BALL;
     if ((x0 - cx) * h.s <= 0 && (b.x - cx) * h.s > 0 && b.vx * h.s > 0 && Math.abs(b.y - h.y) < BOARD.half && b.z > BOARD.lo - BALL * 0.5 && b.z < BOARD.hi + BALL * 0.5) {
@@ -96,11 +99,20 @@ export function stepShot(b, dt, h, hit = () => {}) {
   return null;
 }
 
-// 공이 끝날 때까지 날려 봄(시험 · 확률 맞추기): 'in' | 'out'
-export function simulate(from, h, v, maxT = 4) {
+// 공을 중력만으로 dt 초 움직임(림 · 백보드에서 먼 공: 리바운드 · 그물을 지난 공)
+export function fall(b, dt) {
+  b.vz -= G * dt;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+}
+
+// 1분 슛 게임(hoops.js)이 공을 움직이는 간격(s): 프레임과 상관없이 늘 같아야 림 · 백보드에서 튀는 모양이 기기마다 같다
+export const HOOPS_STEP = 1 / 300;
+
+// 공이 끝날 때까지 날려 봄(시험 · 확률 맞추기): 'in' | 'out'. dt: 한 번에 움직이는 시간(stepShot 이 4 ms 넘으면 나눔)
+export function simulate(from, h, v, maxT = 4, dt = 1 / 120) {
   const b = { ...from, ...v, touched: false };
-  for (let t = 0; t < maxT; t += 1 / 120) {
-    if (stepShot(b, 1 / 120, h) === 'in') return 'in';
+  for (let t = 0; t < maxT; t += dt) {
+    if (stepShot(b, dt, h) === 'in') return 'in';
     if (b.vz < 0 && b.z < h.z - 0.6) return 'out';
   }
   return 'out';
@@ -124,4 +136,18 @@ export const ODDS = { jump: { a: 1, m: 0.05 }, layup: { a: 1, m: 0.1 }, bank: { 
 export function makeOdds(p, kind) {
   const o = ODDS[kind] || ODDS.jump;
   return Math.min(1, Math.max(0, (p - o.m) / (o.a - o.m)));
+}
+
+// 1분 슛 게임(hoops.js)의 겨냥점 [along, across](m): 점프 꼭대기에서 q 창 늦게(- 이르게) 놓은 슛이 d m 밖에서 림
+// 한가운데를 얼마나 벗어나 떨어지나. 창 안은 들어가고, 조금 벗어나면 림에 맞고(들어가기도 함), 더 벗어나면 빗나가고
+// 옆으로도 퍼진다. 이른 슛은 늦은 슛이 길어지는 것보다 덜 짧아진다(뒤 림 · 백보드가 긴 슛을 그물로 떨어뜨려서).
+// sh: 2026-12-15 까지 hoops.js 에 따로 있던 비행(공 한가운데가 백보드 면까지 들어감, 림이 1 cm 더 멀리서 밀어냄)에서 이
+// 비행(stepShot, hoops.js 는 HOOPS_STEP 간격)으로 오며 q · 거리마다 넣는 확률이 전과 같게 옮긴 값(들어가는 경계가 짧은 쪽
+// 3 ~ 3.5 cm, 긴 쪽 1 ~ 4 cm 달라짐: test/pickup.test.js 「1분 슛 게임」)
+export function missOf(q, d, rand = Math.random) {
+  const a = Math.abs(q), r = () => rand() - 0.5;
+  const k = q < 0 ? [-0.028, -0.2] : [0.05, 0.34];
+  const sh = (q < 0 ? -(0.025 + 0.0007 * d) : 0.0036 - 0.0038 * d) * Math.min(1, a);
+  if (a <= 1) return [k[0] * a + sh + 0.008 * r(), 0.02 * r()];
+  return [k[0] + sh + k[1] * Math.min(4, a - 1) + 0.03 * r(), 2 * (0.015 + 0.06 * Math.min(3, a - 1) + 0.0015 * d) * r()];
 }

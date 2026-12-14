@@ -5,8 +5,8 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
 
 # 걷기 충돌 · 세운 차 검사
 
-- 도구: `.claude/skills/walk-probe/walk.mjs`(걷기 탐침), `.claude/skills/walk-probe/cars.py`(차 겹침), `tools/walkguard97.py`(걷기 막이), `tools/race_route.mjs --check`(달리기 코스가 끝까지 달려지는지)
-- 걷기의 실제 계산은 `web/src/player.js`: 원(반지름 0.32 m)을 충돌 목록에서 밀어내고(`col.resolve`), 벽 메시에서 밀어내고(`pushFromWalls`), 발 위 0.55 m 에서 아래로 쏜 광선이 걷는 면(`player.walk`: 지형 + `walk_stairs` 메시 + 데크)에 닿는 곳이 땅이다(`groundAt`)
+- 도구: `.claude/skills/walk-probe/walk.mjs`(걷기 탐침: 적은 길을 걸음), `.claude/skills/walk-probe/scan.mjs`(떨어지는 곳 훑기: 구역을 격자로), `.claude/skills/walk-probe/cars.py`(차 겹침), `tools/walkguard97.py`(걷기 막이), `tools/race_route.mjs --check`(달리기 코스가 끝까지 달려지는지)
+- 걷기의 실제 계산은 `web/src/player.js` `walkStep`: 원(반지름 0.32 m)을 충돌 목록에서 밀어내고(`col.resolve`), 벽 메시에서 밀어내고(`pushFromWalls`), 발 위 0.55 m 에서 아래로 쏜 광선이 걷는 면(`player.walk`: 지형 + `walk_stairs` 메시 + 데크)에 닿는 곳이 땅이다(`groundAt`). 게임의 걸음과 두 탐침이 모두 이 함수를 쓴다(탐침에서 순서를 다시 짜지 않는다)
 - `$S`: 스크래치 폴더
 
 ## 순서
@@ -28,10 +28,12 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
    - 둑 · 옹벽 · 데크의 **위 가장자리를 향해**(떨어지는지), 아래에서 벽을 향해(뚫는지 · 올라서는지)
    - 화단 · 식재대 안으로(올라서면 안 되는 곳), 데크와 데크 · 데크와 지형이 만나는 이음매를 가로질러
    - 자리는 `web/public/data/campus.json` 에서 읽는다: 건물의 `footprint`, 그곳의 틀(`daewoo_front.frame` 의 `o` · `ang`, `stimson_front` 등), `entrances.json` 의 현관
-3. **걸려 본다.**
+3. **걸려 본다.** 먼저 고친 곳 둘레를 훑고, 나온 칸과 2번의 길을 걸린다.
    ```bash
+   node .claude/skills/walk-probe/scan.mjs <포트> <x0,y0,x1,y1> --json $S/scan.json     # 0.5 m 격자 × 여덟 방향, 50 x 50 m 에 몇십 초 ~ 몇 분
    node .claude/skills/walk-probe/walk.mjs <포트> $S/routes.json --back > $S/walk.txt; cat $S/walk.txt
    ```
+   - `scan.mjs`: 떨어진 걸음(한 걸음에 1 m 넘게, `--drop`)을 떨어진 자리의 1 m 칸으로 묶어 칸마다 수 · 가장 큰 낙차 · 보기(출발점, 방향 도: 0 = 동, 90 = 북)를 낸다. 출발점은 맨 위 걷는 면이라 데크 밑 아래층은 안 본다. 보기를 `walk.mjs` 의 길로 옮겨 그 방향 그대로 다시 걸려 본다.
    - `ok` / `!!` 와 `reached`(끝 점에 닿았는지), 한 걸음의 가장 큰 내려감 · 올라감, 사건: `fall`(한 걸음에 1 m 넘게 떨어짐) · `wall`(0.45 m 넘는 턱) · `blocked`(나아가지 못함).
    - `wall meshes 0` 이면 벽이 아직 안 실린 것이다(결과를 버리고 다시).
    - 걸려는 길이 실제로 못 가는 길(1997년에 건물 · 생울타리가 있던 자리, 일부러 막은 화단)이면 `blocked` 가 맞다. 지금 지도의 보도를 그대로 따라 걸리면 그런 「막힘」이 대부분이다.
@@ -67,8 +69,8 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
 
 ## 넓게 훑을 때
 
-한 건물이 아니라 구역 전체를 볼 때는 `walk.mjs` 의 길을 손으로 적는 대신 길을 만들어 낸다(지난 라운드의 훑는 도구는 저장소에 없다. 아래는 그 방법):
-- 가장자리: 건물의 틀에서 0.5 m 격자로 걷는 면의 높이를 측정하고, 1 m 옆이 1 m 넘게 낮은 곳마다 1 m 뒤 같은 높이에서 여덟 방향으로 걸어 든다. `pushFromWalls` 가 출발점을 옮기면 벽 속이니 버린다(거짓 사건이 쏟아진다).
+한 건물이 아니라 구역 전체를 볼 때:
+- 가장자리: `scan.mjs`(0.5 m 격자의 출발점마다 여덟 방향으로 1 m. 건물 안과 제자리 한 걸음에 밀리는 출발점은 벽 속이나 그 곁이라 뺀다: 거짓 사건이 쏟아진다). 2026-12-15 고치기 전 연희관 앞 정원의 두 계단에서 떨어지는 칸을 모두 잡았다.
 - 계단: `walk_stairs` 조각마다 위아래로.
 - 틈: 걷는 면 사이를 5 cm 격자로.
 - 떨어진 뒤 돌아올 수 없으면 갇힘(막이의 대상).

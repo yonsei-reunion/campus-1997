@@ -13,8 +13,9 @@
 import * as THREE from 'three';
 import { ArmPose, Stance, Hands } from './armpose.js';
 import { isWoman } from './who.js';
+import { BALL as R, G } from './ballflight.js';
 
-export const R = 0.12, G = 9.8;
+export { R, G };            // (the ball's radius and gravity: ballflight.js)
 export const PALM = 0.075;           // wrist to the middle of the palm
 // the middle of a palm on the ball from its centre: the palm's skin lies 2.1 cm (men) - 2.3 cm (women) off the line
 // of the wrist and the knuckles' bones. R + 0.012 sank the palm 1 cm into the ball and, with the fingers bent

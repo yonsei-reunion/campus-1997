@@ -1,5 +1,6 @@
 // 농구 시합 (src/pickup.js)의 자료와 셈: 선수 열둘의 포지션 · 능력치, 코트와 인원, 팀 짜기, 공격 자리, 슛이 들어갈
 // 확률. three.js 를 읽지 않는다(web/test/pickup.test.js 가 그대로 읽음).
+import { RIM } from './ballflight.js';
 
 // 포지션: 이름과 차례(가드 → 센터). 팀을 짤 때와 공격 자리 · 맡을 상대를 정할 때 이 차례를 쓴다
 export const POS = {
@@ -58,7 +59,7 @@ export const GAUGE = { green: 0.3, yellow: 0.6, rushed: 0.75, phone: 1.12 };
 
 // 골대와 선의 치수(m, 1997년 FIBA: 3점 라인 6.25 m). wide 는 공격 자리(SPOTS)를 적은 기준 반폭이고, 코트의 길이 · 폭은
 // 대강당 앞 농구장의 것을 src/pickup.js 가 campus.json(statues.court)에서 읽는다(골대 사이 20.18 m, 폭 12 m)
-export const DIM = { wide: 7.5, rimIn: 1.575, rimZ: 3.05, three: 6.25 };
+export const DIM = { wide: 7.5, rimIn: RIM.in, rimZ: RIM.z, three: 6.25 };
 
 // 한 팀 n 명의 자리마다 바라는 포지션 차례(가드부터): 3명은 가드 · 포워드 · 센터
 const SLOTS = { 3: [0, 2, 4], 4: [0, 1, 2.5, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 0.5] };

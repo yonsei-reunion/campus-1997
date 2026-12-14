@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { aimAxis } from './armpose.js';
 import { R, ON, PALM, OPEN, dribblePeriod, bounceDrop } from './ballpose.js';
+import { RIM as BASKET } from './ballflight.js';
 import { DIM } from './pickuprules.js';
 import { versioned } from './util.js';
 
@@ -432,7 +433,7 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   return wr.addScaledVector(n, ON).addScaledVector(hd, PALM);
 }
 
-const RIM_R = 0.235;      // (the ring's radius: pickup.js F.rimR)
+const RIM_R = BASKET.r;   // (the ring's radius: ballflight.js)
 // a hand in the plane of the run, `th` rad up from forward (0: along the run, pi / 2: straight up, more: back over the
 // head): the way it points and the way its palm faces (the side the wrist bends to: down at 0, forward at pi / 2, up
 // past that), and the ball's centre from the wrist then (along the run, up)

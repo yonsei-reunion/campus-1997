@@ -20,14 +20,13 @@ import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
 import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, palmBall, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy, BLOCK } from './hoopspose.js';
-import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
+import { G, RIM as BASKET, BOARD, aimOf, bankShot, launch, stepShot, fall, flight, layFlight, makeOdds } from './ballflight.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
 import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
 import * as dunkSynth from './dunksynth.js';
 import './pickup.css';
 
-const G = 9.8;
 const TEAMS = [{ name: '청팀', vest: '#1c3f94', css: 'blue' }, { name: '백팀', vest: '#f1eee4', css: 'white' }];
 // the parts of each model's top (its materials' names: blender/characters.py), worn in the team's colour
 // (`/top`: that material without the trousers of it, characters.js dressed: the professor's suit is one material)
@@ -214,7 +213,7 @@ export class Pickup {
       const floor = pl.groundAt(C.pos[0], -C.pos[1], 1000) ?? C.h;
       this.scene = o.scene;
       this.F = { o: new THREE.Vector3(C.pos[0], floor, -C.pos[1]), ex: new THREE.Vector3(c, 0, -s), ey: new THREE.Vector3(-s, 0, -c),
-        half: C.L / 2, wide: Math.min(C.W / 2, 6), rimX: C.L / 2 - DIM.rimIn, boardX: C.L / 2 - 1.2, rimZ: DIM.rimZ, rimR: 0.235, three: DIM.three };
+        half: C.L / 2, wide: Math.min(C.W / 2, 6), rimX: C.L / 2 - DIM.rimIn, boardX: C.L / 2 - BOARD.in, rimZ: DIM.rimZ, rimR: BASKET.r, three: DIM.three };
       // the walker: on the court, unseen, the view not theirs
       pl.teleport(C.pos[0], C.pos[1]);
       Object.assign(pl, { enabled: false, scripted: true, hideBody: true, speed: 0 });
@@ -713,7 +712,7 @@ export class Pickup {
       this.blocked(blocker, { vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, vz: -0.6 }, p);
       return;
     }
-    // where it is aimed: in, or short / long / wide (pickupball.js); whether it goes in is the flight's. A lay-up from
+    // where it is aimed: in, or short / long / wide (ballflight.js); whether it goes in is the flight's. A lay-up from
     // the side goes off the board
     const chance = shotChance({ kind, d, three, st: p.st, q, cover });
     const H = { x: rim.x, y: rim.y, z: F.rimZ, s: this.att[p.team], bx: this.att[p.team] * F.boardX };
@@ -742,7 +741,7 @@ export class Pickup {
     this.pickCtrl(at);
   }
 
-  // the shot in the air: off the ring and the board (pickupball.js) till it goes through the net or drops below the
+  // the shot in the air: off the ring and the board (ballflight.js) till it goes through the net or drops below the
   // ring: a rebound (the 24 seconds start again if it touched the ring or the board)
   flyShot(dt) {
     const b = this.ball, S = b.shot;
@@ -830,8 +829,7 @@ export class Pickup {
       if (u >= 1) { Object.assign(b, K.v); b.stick = null; }
       return;
     }
-    b.vz -= G * dt;
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    fall(b, dt);
     // the boards
     for (const s of [-1, 1]) {
       const bx = s * F.boardX;
@@ -1494,7 +1492,7 @@ export class Pickup {
       else if (b.state === 'slam') this.flySlam(dt);
       else if (b.state === 'loose') this.flyLoose(dt);
       else if (b.state === 'net' || b.state === 'dead') {
-        b.vz -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        fall(b, dt);
         if (b.z < R) { b.z = R; if (b.vz < -1.5) this.sfx.bounce(b.hard ? 0.95 : 0.5); b.hard = false; b.vz = b.vz < -1.5 ? -b.vz * 0.5 : 0; b.vx *= 0.7; b.vy *= 0.7; }
       }
     }
