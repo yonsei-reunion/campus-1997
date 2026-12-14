@@ -6,11 +6,33 @@ import { bindMaterials, mergeStatic } from './world.js';
 import { drapeTerrain } from './terrain.js';
 import { Path, CAR_COLORS } from './life.js';
 import { pcss, globalPatch } from './materials.js';
-import { oneMesh, painted, carMaterial } from './carmesh.js';
+import { oneMesh, painted, carMaterial, setBrakeLights } from './carmesh.js';
 import { MOBILE, mulberry } from './util.js';
 
 const SEEN = 380;          // cars farther than this from the view are not drawn
-const WAKE = SEEN + 20;    // nor moved: they stand where they were till the view comes back (update below)
+// A car stopped just out of sight never returns. Sleep a whole connected set of lanes together.
+function flow(cars) {
+  const bounds = new THREE.Box2();
+  for (const l of new Set(cars.map(c => c.lane))) for (const p of l.pts) bounds.expandByPoint(p);
+  return { cars, bounds: bounds.expandByScalar(SEEN + 20) };
+}
+
+// It can take longer than the all-red interval to get round the island. For each approach
+// find how far a car from another phase has to go before it clears this route.
+function junctionClearance(lanes) {
+  const paths = lanes.map(l => {
+    const [s, , phase] = l.stops.find(([, g]) => g === 0);
+    l.line = s;
+    l.clear = new Map();
+    const pts = Array.from({ length: 56 }, (_, i) => l.at(s + i * 2));
+    return { l, phase, pts };
+  });
+  for (const a of paths) for (const b of paths) {
+    if (a.phase === b.phase) continue;
+    const i = b.pts.findLastIndex(p => a.pts.some(q => p.distanceToSquared(q) < 3.2 ** 2));
+    if (i >= 0) a.l.clear.set(b.l, b.l.line + i * 2 + 2);
+  }
+}
 
 // The town's GLB into the scene. The banks (meshes named town_bank_*) stay meshes of their own, drawn with the ground's
 // material where they are slope: returned, for main.js to stand the banks' trees on them. The rest is merged, a mesh a
@@ -48,22 +70,36 @@ const KINDS = ['sedan', 'sedan', 'sedan2', 'hatch', 'tico', 'taxi', 'taxi', 'van
 // through 신촌 로터리 (tools/sinchon_rotary.py: lanes with `stops`, round the island). Each keeps its lane and its
 // distance to whatever is ahead of it (a car of another lane merging or turning, the walker), waits at its stop
 // lines while its signal is red, and comes round again at the lane's start.
-const AHEAD = 16;          // metres a car looks ahead
+const AHEAD = 26;          // metres a car looks ahead
 export class Street {
   constructor(scene, T, P, groundAt, { shadows = null } = {}) {
     this.scene = scene;
     const rnd = mulberry(31);
     const mat = carMaterial();
-    const base = {};
-    const mesh = (kind) => (base[kind] ||= oneMesh((P[`car_${kind}_far`] ?? P[kind]).scene));
+    const base = {}, plates = {};
+    // Keep the UVs of the two-line plates and the taxi roof sign. Only draw them up close.
+    const mesh = key => (base[key] ||= oneMesh(P[key].scene, o => {
+      if (o.material.name !== 'plate') return true;
+      plates[key] = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material);
+      plates[key].receiveShadow = true;
+      return false;
+    }));
     this.cars = [];
     const add = (kind, lane, s, speed, color) => {
-      const root = new THREE.Mesh(painted(mesh(kind), new THREE.Color(color)), mat);
+      const paint = new THREE.Color(color);
+      const key = kind === 'bus' ? kind : `car_${kind}_far`;
+      const near = painted(mesh(key), paint);
+      const farKey = `car_${kind}_far2`;
+      const far = P[farKey] ? painted(mesh(farKey), paint) : near;
+      const root = new THREE.Mesh(near, mat);
+      const plate = plates[key]?.clone();
+      if (plate) root.add(plate);
       root.castShadow = root.receiveShadow = true;
       root.name = 'street_' + kind;
       scene.add(root);
       const bb = root.geometry.boundingBox;
-      this.cars.push({ root, lane, s, speed, v: speed, len: bb.max.x - bb.min.x, kind, x: 0, y: 0, dx: 1, dy: 0 });
+      const pos = lane.at(s);
+      this.cars.push({ root, near, far, plate, lane, s, speed, v: speed, len: bb.max.x - bb.min.x, kind, x: pos.x, y: pos.y });
     };
     const path = (l) => { const p = new Path(l.pts, groundAt); p.stops = l.stops || []; p.rot = !!l.stops && !l.ss; return p; };
     // (the junction's lanes keep an eye on one another; 성산로's (ss) only wait at their signal since 2026-11-16)
@@ -79,24 +115,33 @@ export class Street {
       const lane = busLanes[i % busLanes.length];
       add('bus', lane, ((i / nBus) * 1.5 + 0.2 + rnd() * 0.1) % 1 * lane.length, 9 + rnd() * 3, BUS_COLORS[Math.floor(rnd() * BUS_COLORS.length)]);
     }
-    // (신촌 로터리: two or three a lane, a bus now and then; their own stream, so 성산로's stay as they were)
+    // 연세로 (signal group 1): four lanes at the bridge. The two kerb lanes each carry two routes.
     const r2 = mulberry(57);
-    const perLane = MOBILE ? 1 : 3;
-    rotLanes.forEach((lane, li) => {
-      for (let i = 0; i < perLane; i++) {
-        const bus = P.bus && r2() < 0.18;
+    junctionClearance(rotLanes);
+    const bridge = rotLanes.filter(l => l.stops.some(([, g]) => g === 1));
+    for (const lane of rotLanes) {
+      const shared = bridge.some(l => l !== lane && (l.pts[0].equals(lane.pts[0]) || l.pts.at(-1).equals(lane.pts.at(-1))));
+      const count = bridge.includes(lane) ? (MOBILE ? 6 : 12) / (shared ? 2 : 1) : (MOBILE ? 1 : 3);
+      lane.setLimits(lane.pts.map(() => Infinity), 2.2, 2.5);
+      // The 10.6 m bus swings across the adjoining lane on the tight turns through the traffic islands.
+      const tight = lane.lim.some(v => v * v < 2.2 * 15);
+      for (let i = 0; i < count; i++) {
+        const bus = P.bus && r2() < 0.15 && !tight;
         const kind = bus ? 'bus' : KINDS[Math.floor(r2() * KINDS.length)];
-        add(kind, lane, ((i + r2() * 0.5) / perLane) * lane.length, bus ? 9 + r2() * 2 : 10 + r2() * 4,
+        // Stagger the initial positions, including where routes share a stretch or cross.
+        let s = (i + 0.1 + r2() * 0.8) * lane.length / count;
+        for (let j = 0; j < 12; j++) {
+          const p = lane.at(s);
+          if (!this.cars.some(o => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 14 ** 2)) break;
+          s = (s + 17) % lane.length;
+        }
+        add(kind, lane, s, bus ? 9 + r2() * 2 : 10 + r2() * 4,
           bus ? BUS_COLORS[Math.floor(r2() * BUS_COLORS.length)] : kind === 'taxi' ? '#ecebe4' : CAR_COLORS[Math.floor(r2() * CAR_COLORS.length)]);
       }
-    });
+    }
+    this.flows = [false, true].map(rot => flow(this.cars.filter(c => c.lane.rot === rot)));
     for (const c of this.cars) shadows?.addDynamic(c.root, c.len / 2 + 1.5);
     this.p = new THREE.Vector2(); this.d = new THREE.Vector2();
-    for (const c of this.cars) {                               // (where each stands before its first move)
-      c.lane.at(c.s, this.p); c.lane.dir(c.s, this.d);
-      c.x = this.p.x; c.y = this.p.y; c.dx = this.d.x; c.dy = this.d.y;
-      c.awake = true;
-    }
     // the signals (campus.json town.signals): per group a cycle of its phases' greens, each followed by amber and
     // all red; t runs on from the page's start
     const G = T.signals?.groups ?? [];
@@ -146,37 +191,38 @@ export class Street {
   }
   get hidden() { return !!this._hidden; }
 
-  update(dt, camPos, walker = null) {
+  update(dt, camPos, walker = null, camera = null) {
     if (this._hidden) return;
-    const p = this.p, d = this.d;
     for (const g of this.groups) g.t += dt;
-    // Only the cars within WAKE of the view move, and only they look out for one another: on the campus, north of the
-    // gate, that is a few of 성산로's or none, where all 67 once looked at all 67 every frame. A sleeping car stands
-    // unseen where it was; one coming awake on another (both stood or ran on past WAKE) waits behind it.
-    for (const c of this.cars) {
-      c.awake = !camPos || (c.x - camPos.x) ** 2 + (c.y + camPos.z) ** 2 < WAKE * WAKE;
-      if (!c.awake) { c.root.visible = false; continue; }
+    for (const { cars, bounds } of this.flows) {
+      if (camPos && !bounds.containsPoint(this.p.set(camPos.x, -camPos.z))) {
+        for (const c of cars) c.root.visible = false;
+      } else this.move(cars, dt, camPos, walker, camera);
+    }
+    this.heads?.update(this, camPos);
+    this.peds?.update(this, camPos);
+  }
+
+  move(cars, dt, camPos, walker, camera) {
+    const p = this.p, d = this.d, n = cars.length;
+    // A telephoto view can fill the frame with cars well beyond the usual walking distances.
+    const zoom = camera ? Math.max(1, 0.45 * camera.projectionMatrix.elements[5]) : 1;
+    for (const c of cars) {
       c.lane.at(c.s, p); c.lane.dir(c.s, d);
       c.x = p.x; c.y = p.y; c.dx = d.x; c.dy = d.y;
     }
-    const n = this.cars.length;
     for (let i = 0; i < n; i++) {
-      const c = this.cars[i];
-      if (!c.awake) continue;
-      let target = c.speed;
+      const c = cars[i];
+      let target = Math.min(c.speed, c.lane.vmax(c.s)), limit = Infinity;
       for (let j = 0; j < n; j++) {
         if (j === i) continue;
-        const o = this.cars[j];
-        if (!o.awake) continue;
+        const o = cars[j];
         if (o.lane === c.lane) {
-          // (s on round: one just come round to the lane's start is still ahead of one about to, not 800 m behind it)
-          let ds = o.s - c.s;
-          if (ds < -c.lane.length / 2) ds += c.lane.length;
-          const gap = ds - (o.len + c.len) / 2;
-          if (gap > -1 && gap < 14) target = Math.min(target, gap < 4 ? 0 : o.v * 0.92);
+          const gap = o.s - c.s - (o.len + c.len) / 2;
+          if (o.s > c.s && gap < AHEAD) target = Math.min(target, following(gap, o.v));
           continue;
         }
-        if (!c.lane.rot && !o.lane.rot) continue;                         // (성산로's lanes keep apart)
+        if (!c.lane.rot) continue;
         const rx = o.x - c.x, ry = o.y - c.y;
         const along = rx * c.dx + ry * c.dy;
         if (along < 0.5 || along > AHEAD + o.len) continue;
@@ -187,7 +233,7 @@ export class Street {
         const back = (c.x - o.x) * o.dx + (c.y - o.y) * o.dy;
         if (back > 0.5 && back < AHEAD && j > i) continue;
         const gap = along - (o.len + c.len) / 2;
-        target = Math.min(target, gap < 3 ? 0 : o.v * 0.9 * Math.min(1, gap / 10));
+        target = Math.min(target, following(gap, o.v));
       }
       if (walker) {
         const rx = walker.x - c.x, ry = walker.y - c.y;
@@ -199,31 +245,53 @@ export class Street {
       }
       for (const [s, g, ph] of c.lane.stops) {               // red ahead: stop at the line (amber: only if well short)
         const gap = s - c.s - c.len / 2;
-        if (gap < -0.5 || gap > 30) continue;
+        if (gap < 0 || gap > 35) continue;
         const l = this.light(g, ph);
-        if (l === 2 || (l === 1 && gap < 6)) continue;
-        target = Math.min(target, gap < 0.8 ? 0 : c.speed * Math.min(1, gap / 22));
+        if (l === 2 || (l === 1 && gap < c.v)) {
+          if (g !== 0 || !cars.some(o => o.s + o.len / 2 > o.lane.line &&
+              o.s - o.len / 2 < c.lane.clear.get(o.lane))) continue;
+        }
+        limit = Math.min(limit, gap);
+        target = Math.min(target, stopSpeed(gap - 0.8));
       }
-      c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 3 : 1));
+      if (target < 0.05) target = 0;
+      const braking = target < c.v - 0.25 || target === 0;
+      c.v += Math.min((target - c.v) * Math.min(1, dt * (braking ? 4 : 1.5)), dt * (c.kind === 'bus' ? 1.6 : 2.6));
+      if (c.v * dt >= limit) c.v = 0;
       if (c.v < 0.05 && target === 0) c.v = 0;
       c.s += c.v * dt;
       if (c.s > c.lane.length) {
         // round to the lane's start, but not onto a car standing or running there (one of a lane that starts at the same
         // place: 연세로's under the bridge): it waits at the far end till the start is clear
         const q = c.lane.pts[0];
-        const busy = this.cars.some((o) => o !== c && o.awake && o.s < (o.len + c.len) / 2 + 2 &&
+        const busy = cars.some((o) => o !== c && o.s < (o.len + c.len) / 2 + 4 &&
           (o.lane === c.lane || o.lane.pts[0].distanceToSquared(q) < 2.0));
         if (busy) { c.s = c.lane.length; c.v = 0; } else c.s = 0;
       }
       c.lane.at(c.s, p);
+      const dist2 = camPos ? (p.x - camPos.x) ** 2 + (p.y + camPos.z) ** 2 : 0;
+      c.root.visible = dist2 < SEEN * SEEN;
+      if (!c.root.visible) continue;
       c.lane.dir(c.s, d);
-      c.root.position.set(p.x, c.lane.h(c.s), -p.y);
-      c.root.rotation.y = Math.atan2(d.y, d.x);             // (the models: +X forward)
-      if (camPos) c.root.visible = (p.x - camPos.x) ** 2 + (p.y + camPos.z) ** 2 < SEEN * SEEN;
+      // +X forward. Pitch the body along the grade between the axles.
+      const axle = c.len * 0.28;
+      const front = c.lane.h(Math.min(c.lane.length, c.s + axle)), rear = c.lane.h(c.s - axle);
+      c.root.position.set(p.x, (front + rear) / 2, -p.y);
+      c.root.rotation.set(0, Math.atan2(d.y, d.x), Math.atan2(front - rear, 2 * axle), 'YXZ');
+      const sizeDist2 = camera ? c.root.position.distanceToSquared(camera.position) / (zoom * zoom) : dist2;
+      if (c.plate) c.plate.visible = sizeDist2 < 35 * 35;
+      c.root.geometry = sizeDist2 > 95 * 95 ? c.far : c.near;
+      if (c.root.geometry === c.near) setBrakeLights(c.near, braking);
     }
-    this.heads?.update(this, camPos);
-    this.peds?.update(this, camPos);
   }
+}
+
+// Ease up to the line, or keep about a second behind a moving car and two metres when stopped.
+function stopSpeed(gap) {
+  return gap < 0.15 ? 0 : Math.min(gap * 1.4, Math.sqrt(5 * gap));
+}
+function following(gap, speed) {
+  return Math.min(stopSpeed(gap - 2) + speed, Math.max(0, (gap - 2) * 0.95));
 }
 
 // The walkers' signals at the crossings (campus.json town.peds: [x, y, the way the lamps face, group, phases]): a grey

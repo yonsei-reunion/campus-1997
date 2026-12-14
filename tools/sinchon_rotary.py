@@ -1440,6 +1440,18 @@ def layout(geo, town, extras, ground, taken_z):
             out.append(tuple(q))
         return out
 
+    def crossing_stops(ls, stops, k_in, o_in, k_out, o_out):
+        # 연세로's crossing: northbound cars stop south of it, southbound north of it (group 1: 0 cars go, 1 walkers)
+        # (and at its other two, -690 and -575, as they come: yro_cross; the same group, they turn together)
+        if k_in == 'yonsei':
+            for s_q in [s_z + dep_ + 1.5 for s_z, dep_ in yro_cross[::-1]] + [s_stop_n]:
+                q = ya.at(s_q)[0] + ya.at(s_q)[2] * o_in
+                stops.insert(len(stops) - 1, [round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
+        if k_out == 'yonsei':
+            for s_q in [s_stop_s] + [s_z - 2.0 for s_z, _ in yro_cross]:
+                q = ya.at(s_q)[0] + ya.at(s_q)[2] * o_out
+                stops.append([round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
+
     def route(k_in, o_in, k_out, o_out, phase, s_far_in=None, s_far_out=None, s_in=None, s_out=None):
         """in along arm k_in (towards the junction) at offset o_in, out along k_out at o_out (s_in: where the lane in
         ends, its stop line; the arm's own else. s_out: where the lane out begins; behind the arm's mouth else)"""
@@ -1456,16 +1468,7 @@ def layout(geo, town, extras, ground, taken_z):
         pts = a_in + mid + a_out
         ls = LineString(pts)
         stops = [[round(float(ls.project(Point(a_in[-1]))) - 0.5, 1), 0, phase]]
-        # 연세로's crossing: northbound cars stop south of it, southbound north of it (group 1: 0 cars go, 1 walkers)
-        # (and at its other two, -690 and -575, as they come: yro_cross; the same group, they turn together)
-        if k_in == 'yonsei':
-            for s_q in [s_z + dep_ + 1.5 for s_z, dep_ in yro_cross[::-1]] + [s_stop_n]:
-                q = ya.at(s_q)[0] + ya.at(s_q)[2] * o_in
-                stops.insert(len(stops) - 1, [round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
-        if k_out == 'yonsei':
-            for s_q in [s_stop_s] + [s_z - 2.0 for s_z, _ in yro_cross]:
-                q = ya.at(s_q)[0] + ya.at(s_q)[2] * o_out
-                stops.append([round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
+        crossing_stops(ls, stops, k_in, o_in, k_out, o_out)
         return dict(kind='car', pts=R2(pts), stops=stops)
 
     def route_via(k_in, o_in, s_leave, via, k_out, o_out, s_join, phase, s_far_in=None, s_far_out=None):
@@ -1480,12 +1483,7 @@ def layout(geo, town, extras, ground, taken_z):
         pts = a_in + mid + a_out
         ls = LineString(pts)
         stops = [[round(float(ls.project(Point(*via[-2]))), 1), 0, phase]]
-        if k_in == 'yonsei':
-            q = ya.at(s_stop_n)[0] + ya.at(s_stop_n)[2] * o_in
-            stops.insert(0, [round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
-        if k_out == 'yonsei':
-            q = ya.at(s_stop_s)[0] + ya.at(s_stop_s)[2] * o_out
-            stops.append([round(float(ls.project(Point(*q))) - 0.5, 1), 1, 0])
+        crossing_stops(ls, stops, k_in, o_in, k_out, o_out)
         return dict(kind='car', pts=R2(pts), stops=stops)
 
     def round_island(p0, mid, p1):

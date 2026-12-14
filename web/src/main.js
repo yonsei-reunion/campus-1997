@@ -2633,7 +2633,7 @@ async function main() {
     crowd.bubbles.update(tAcc, started && !bird.active);
     birds.update(dt, tAcc, started ? player : NOBODY, crowd.people, focus);
     traffic.update(dt, started ? player : NOBODY, focus, walkers, camera.position);
-    street?.update(dt, focus, started ? player : null);
+    street?.update(dt, focus, started ? player : null, camera);
     gates.update(dt, traffic);
     fountainWater?.update(dt, camera);
     lib.uniforms.uWindT.value = tAcc;     // the wind in the leaves, branches and banners (materials.js sway)

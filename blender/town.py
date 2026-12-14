@@ -2348,7 +2348,7 @@ def bus():
     L, W = 10.6, 2.46
     xf, xr = L / 2, -L / 2
     hw = W / 2
-    Z0, Z1, Z2, Z3, Z4, ZR = 0.42, 1.02, 1.52, 2.52, 2.86, 3.08          # skirt, band, sill, window head, cornice, roof
+    Z0, Z1, Z2, Z3, Z4, ZR = 0.42, 1.07, 1.52, 2.52, 2.86, 3.08          # skirt, band, sill, window head, cornice, roof
     sh = 0.22                                                             # the roof's rounded shoulder
 
     def ring(z, inset=0.0):
@@ -2359,22 +2359,71 @@ def bus():
         for i in range(4):
             mb.face([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], mat)
 
-    skin(Z0, Z1, 'paint_white')
+    # The skirt stops at each wheel arch. Recess the black inner face behind the tyre.
+    rear, front = xr + 2.9, xf - 2.3
+    for side in (-1, 1):
+        edge = [(xr, Z0)]
+        for cx in (rear, front):
+            edge += [(cx - 0.56, Z0)]
+            edge += [(cx - 0.56 * math.cos(t * math.pi / 12), 0.5 + 0.56 * math.sin(t * math.pi / 12))
+                     for t in range(13)]
+            edge += [(cx + 0.56, Z0)]
+            mb.box((cx, side * (hw - 0.37), 0.74), (1.14, 0.04, 0.65), 'trim_black')
+        edge.append((xf, Z0))
+        y = side * hw
+        for (x0, z0), (x1, z1) in zip(edge, edge[1:]):
+            if x0 != x1:
+                q = [(x0, y, z0), (x1, y, z1), (x1, y, Z1), (x0, y, Z1)]
+                mb.face(q if side < 0 else q[::-1], 'paint_white')
+            if z0 > Z0 or z1 > Z0:
+                q = [(x0, y, z0), (x0, y - side * 0.36, z0), (x1, y - side * 0.36, z1), (x1, y, z1)]
+                mb.face(q if side < 0 else q[::-1], 'trim_black')
+        x = side * xf
+        mb.face([(x, -y, Z0), (x, y, Z0), (x, y, Z1), (x, -y, Z1)], 'paint_white')
     skin(Z1, Z2, 'car_paint')
     skin(Z3, Z4, 'paint_white')
     skin(Z4, ZR, 'paint_white', 0.0, sh)
     mb.face(ring(ZR, sh), 'paint_white')
     mb.face(ring(Z0)[::-1], 'trim_black')
-    # the window band: black pillars, the panes a little in front of them
-    skin(Z2, Z3, 'trim_black', 0.02, 0.02)
+    # 1996, from the Grace roof: split sliding panes in pale frames, thin stripes
+    # below the windows, low vents in a row along the centre of the roof.
+    skin(Z2, Z3, 'paint_white', 0.02, 0.02)
+    for z in (Z2, Z3):
+        mb.box((0, 0, z), (L + 0.006, W + 0.006, 0.032), 'metal')
+    for x in (-2.85, -0.95, 0.95, 2.85):
+        mb.box((x, 0, ZR + 0.015), (0.59, 0.57, 0.045), 'metal_dark')
+        mb.box((x, 0, ZR + 0.064), (0.64, 0.61, 0.055), 'metal')
+    mb.cylinder((-4.35, 0), 0.28, ZR, ZR + 0.075, 'metal', seg=12)
+    mb.cylinder((-4.35, 0), 0.22, ZR + 0.075, ZR + 0.096, 'paint_white', seg=12)
     n = 8
     for sgn in (-1, 1):
         for i in range(n):
             x0 = xr + 0.55 + i * (L - 1.5) / n
-            x1 = x0 + (L - 1.5) / n - 0.14
-            q = [(x0, sgn * hw, Z2 + 0.1), (x1, sgn * hw, Z2 + 0.1), (x1, sgn * hw, Z3 - 0.08), (x0, sgn * hw, Z3 - 0.08)]
+            x1 = x0 + (L - 1.5) / n - 0.08
+            if sgn < 0 and i in (3, 7):     # leave the two door bays clear
+                continue
+            mid = (x0 + x1) / 2
+            mb.box((mid, sgn * (hw - 0.016), 2.02), (x1 - x0, 0.026, 0.91), 'trim_black')
+            x0, x1 = x0 + 0.035, x1 - 0.035
+            q = [(x0, sgn * hw, Z2 + 0.08), (x1, sgn * hw, Z2 + 0.08), (x1, sgn * hw, Z3 - 0.08), (x0, sgn * hw, Z3 - 0.08)]
             mb.face(q if sgn < 0 else q[::-1], 'glass_car')
-    mb.face([(xf, -hw + 0.12, Z1 + 0.32), (xf, hw - 0.12, Z1 + 0.32), (xf, hw - 0.12, Z3 - 0.05), (xf, -hw + 0.12, Z3 - 0.05)], 'glass_car')
+            mb.box((mid, sgn * (hw + 0.006), 2.02), (0.025, 0.017, 0.85), 'metal')
+            mb.box((mid, sgn * (hw + 0.008), 2.21), (x1 - x0, 0.017, 0.027), 'metal')
+        for z, mat in ((1.12, 'paint_white'), (1.42, 'paint_white'), (1.07, 'trim_black')):
+            mb.box((0, sgn * hw, z), (L, 0.018, 0.035), mat)
+        mb.box((xf - 0.23, sgn * (hw + 0.09), 2.47), (0.045, 0.25, 0.045), 'trim_black')
+        mb.box((xf - 0.23, sgn * (hw + 0.21), 2.32), (0.08, 0.16, 0.34), 'trim_black')
+    mb.box((xf + 0.022, 0, 1.91), (0.014, 0.038, 1.13), 'trim_black')
+    for sx in (-1, 1):
+        # The shared commercial plate (blender/cars.py, lower left of plates.png).
+        x = sx * (xf + 0.011)
+        mb.face([(x, -0.21 * sx, 0.63), (x, 0.21 * sx, 0.63), (x, 0.21 * sx, 0.84), (x, -0.21 * sx, 0.84)],
+                'plate', uvs=[(0, 0), (0.5, 0), (0.5, 0.5), (0, 0.5)])
+        for k in range(3):
+            mb.box((sx * (xf + 0.006), 0, 0.9 + k * 0.045), (0.018, 1.17, 0.025), 'metal_dark')
+    mb.box((xf, 0, 1.91), (0.012, W - 0.16, 1.18), 'trim_black')
+    mb.box((xf + 0.012, 0, 1.91), (0.009, W - 0.24, 1.11), 'glass_car')
+    mb.box((xr + 0.01, 0, 2.045), (0.015, W - 0.62, 0.83), 'trim_black')
     q = [(xr, -hw + 0.35, Z2 + 0.15), (xr, hw - 0.35, Z2 + 0.15), (xr, hw - 0.35, Z3 - 0.1), (xr, -hw + 0.35, Z3 - 0.1)]
     mb.face(q[::-1], 'glass_car')
     # the route board over the windscreen, lamps, bumpers, the two doors on the right (kerb) side
@@ -2385,15 +2434,19 @@ def bus():
         mb.face(q, 'light_white')
         q = [(xr - 0.005, min(y0, y1), 0.8), (xr - 0.005, max(y0, y1), 0.8), (xr - 0.005, max(y0, y1), 1.0), (xr - 0.005, min(y0, y1), 1.0)]
         mb.face(q[::-1], 'light_red')
+        mb.box((xr, (y0 + y1) / 2, 0.82), (0.008, 0.43, 0.39), 'trim_black')
+        mb.box((xr - 0.008, (y0 + y1) / 2, 0.71), (0.012, 0.37, 0.11), 'light_amber')
     mb.box((xf + 0.05, 0, 0.5), (0.14, W + 0.04, 0.2), 'trim_black')
     mb.box((xr - 0.05, 0, 0.5), (0.14, W + 0.04, 0.2), 'trim_black')
-    for x0 in (xf - 1.75, -0.9):
-        q = [(x0, -hw - 0.004, Z0 + 0.05), (x0 + 1.0, -hw - 0.004, Z0 + 0.05), (x0 + 1.0, -hw - 0.004, Z3 - 0.05), (x0, -hw - 0.004, Z3 - 0.05)]
-        mb.face(q, 'glass_car')
-        mb.box((x0 + 0.5, -hw - 0.004, (Z0 + Z3) / 2), (0.05, 0.02, Z3 - Z0 - 0.1), 'trim_black')
+    for i in (3, 7):
+        x0 = xr + 0.55 + i * (L - 1.5) / n
+        mb.box((x0 + 0.53, -hw - 0.01, 1.47), (1.07, 0.024, 2.05), 'trim_black')
+        for dx in (0.27, 0.79):
+            mb.box((x0 + dx, -hw - 0.025, 1.48), (0.46, 0.014, 1.95), 'paint_white')
+            mb.box((x0 + dx, -hw - 0.036, 1.87), (0.39, 0.014, 1.06), 'glass_car')
     wheels = []
     r, ww = 0.5, 0.3
-    for name, x, sgn in (('wheel_fl', xf - 2.3, 1), ('wheel_fr', xf - 2.3, -1), ('wheel_rl', xr + 2.9, 1), ('wheel_rr', xr + 2.9, -1)):
+    for name, x, sgn in (('wheel_fl', front, 1), ('wheel_fr', front, -1), ('wheel_rl', rear, 1), ('wheel_rr', rear, -1)):
         w = MeshBuilder(name)
         seg = 14
         ring_ = [(r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg)) for i in range(seg)]

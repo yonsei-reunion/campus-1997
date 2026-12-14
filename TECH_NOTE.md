@@ -166,7 +166,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 동네 집 1,600여 동은 상자와 모임지붕뿐이고 아틀라스 한 장(`town_atlas.jpg`: 띠 하나가 벽 한 층, 가로로 반복)으로 그립니다. 320 m 칸마다 한 메시.
 - 철둑 비탈은 땅의 재질(`terrain_drape`)로 그리고, 둑 메시(`town_bank_*`)는 걷는 면 목록에 넣어 둑의 나무가 그 위에 섭니다.
 - 동네 GLB는 둘입니다. 둑 · 섬만 담은 `campus_town_ground.glb`(약 50 KB)는 캠퍼스와 함께 받습니다. 나머지 `campus_town.glb`(약 1.7 MB)와 그 간판 텍스처는 로딩 화면이 끝난 뒤 시작 화면에서 받아, 텍스처가 다 오고 셰이더를 컴파일한 뒤 붙입니다(`main.js` 끝, 늦은 칸과 같은 `warmup.js` `compileLate`, `__y97.townLoaded`). 화면을 찍거나 굽는 도구(`tools/snapshots.mjs`, `tools/bake_sun_shadows.mjs`)는 그것을 기다립니다.
-- 성산로의 차는 먼 거리용 모델(`car_*_far`)을 한 메시로 합치고 재질 색을 정점에 적어 한 대가 draw call 하나입니다(바퀴는 돌지 않음). 백양로의 차는 그대로.
+- 정문 밖의 차는 `car_*_far`를 한 메시로 합치고 재질 색을 정점에 적습니다. 제동등은 뒤쪽 빨간 렌즈의 색만 바꿉니다. 기본 화각에서 35 m 안에서는 번호판과 택시 지붕의 「개인」 표시를 따로 그립니다. 95 m 밖의 승용차는 삼각형 수가 적은 `car_*_far2`로 바꿉니다. 망원으로 볼 때는 화면에 보이는 크기에 따라 두 거리를 늘립니다. 바퀴는 돌지 않습니다.
 - 성산로의 차도와 남쪽 보도(x −480 ~ 340 m)도 걷는 곳입니다(`campus.json` `walk_open`). 막은 두 끝과 남쪽 보도 뒤에 있고, 북쪽 연석(캠퍼스 쪽)에는 없습니다(아래 「신촌 로터리」의 걷기).
 - 땅 지도 밖의 근경 지형은 낮은 곳을 먼 도시와 같은 회색으로 칠합니다(`terrain.js`).
 
@@ -184,9 +184,11 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 세로 간판(`town.vsigns`, `yro_wall_signs`)과 축제 현수막(`town.banner`)은 `blender/town.py` `yro_signs` · `yro_banner`, 아틀라스 `sign_yonseiro.png`(`make_textures.py sign_yonseiro`: 2048 px 너비를 `yro97.VS_COLS`(18)로 나눈 468 px 높이 칸 36개(18 × 2) 밑에 현수막 띠, `blender/town.py` `yro_signs` 의 `VS_COLS` 도 같은 값). 칸의 글과 어느 간판에 무엇을 다는지는 `tools/yro97.py` `VSIGNS` · `vsign_cells`(자리를 뽑는 `random.Random(4806)` 흐름은 그대로). 사진에서 자리를 읽은 집(`VS_OWN`, 서쪽 7층)은 뽑은 간판을 빼고 제 간판을 목록 끝에 더함.
 - 연세로 지붕 · 벽의 것(`blender/town.py` `yro_roofs`, 메시 `town_yro_roofs`): 위성 안테나 · 에어컨 실외기 · 지붕 위 틀 간판(아틀라스 `sign_roof.png`, `make_textures.py sign_roof`: 칸 0 ~ 13 업종, 14 · 15는 제 집에 두는 신영증권 · INDIS, `ROOF_PINS`). 자리는 `campus.json` 에 없고 집마다 `random.Random(19970000 + 번호)` 로 Blender 가 뽑아 `houses()` 의 흐름과 다른 집은 그대로.
 - 걷기: 성산로의 차도 · 남쪽 보도, 연세로 · 로터리의 보도 · 찻길을 한 다각형(`campus.json` `walk_open`)으로 묶고 그 둘레에 얇은 충돌 상자를 둡니다(`sinchon_rotary.py`. 성산로 북쪽 연석과 그 북쪽에는 두지 않음). 성산로 북쪽 연석의 선(`campus.json` `town.limit`)보다 남쪽으로는 하늘 시점 · 지도 · 출발 목록에서 `walk_open` 안에만 내려서고, 그 밖이면 가까운 `walk_open` 이나 정문에 섭니다(`main.js` `beyondGate`).
-- 차: `town.lanes` 의 `stops` 가 [s, 신호 묶음, 단계]. 차마다 앞 16 m 안의 다른 길 차와 걷는 사람을 봄(성산로끼리는 전처럼 같은 길만). 신호 주기는 `town.signals`, 신호등은 `town.heads`.
+- `town.lanes`의 `stops`는 [출발점부터의 거리, 신호 묶음, 단계]입니다. 연세로를 지나는 여섯 경로 모두 `crossing_stops`에서 건널목 세 곳의 정지선을 받습니다. 신호 주기는 `town.signals`, 신호등은 `town.heads`에 있습니다.
+- `Street`는 앞 26 m의 차와 보행자를 살피고, 굽은 길에 들어가기 전부터 속도를 낮춥니다(`Path.setLimits`). 로터리에서는 서로 다른 신호에 출발하는 두 경로가 어디까지 겹치는지 미리 구해 둡니다(`junctionClearance`). 초록불이 켜져도 앞 신호에 진입한 차가 그 구간을 벗어날 때까지 기다립니다.
 - 연세로 보도의 사람은 `town.walks` 위의 두 번째 `Crowd`(`main.js` `townCrowd`, 씨앗 11, 폰 6명). 시점이 연세로에서 200 m 안일 때만 갱신합니다.
-- 차는 시점에서 400 m 안의 것만 움직이고 서로를 봅니다(`town.js` `Street` `WAKE`). 나머지는 제자리에 서서 그리지 않습니다. 신호등도 380 m 밖이면 그리지 않고, 불빛 색은 바뀔 때만 올립니다.
+- 성산로와 로터리 일대를 두 묶음으로 나눠 움직입니다. 시점이 차로를 감싼 사각형에서 400 m 넘게 벗어나면 그 묶음을 한꺼번에 멈춥니다. 차 한 대씩 멈추면 시야 밖으로 나간 차가 돌아오지 않습니다. 차는 380 m 안에서만 그립니다.
+- `node tools/look.mjs --port <포트> --run tools/check_street.mjs`로 연세로에서 6분간 차량 순환, 정지선, 앞뒤 간격, 제동등을 확인합니다. 모바일은 `--query '?touch'`, 30분은 `--seconds 1800`을 붙입니다.
 
 ### 걷기
 
