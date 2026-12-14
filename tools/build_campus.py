@@ -2210,9 +2210,11 @@ YH_WALL.append(_run)
 YH_WALL = [[[round(float(v_), 2) for v_ in p_] for p_ in r_] for r_ in YH_WALL if len(r_) > 1]
 _fs['wall_h'] = round(_yh_wall_top(_fs['foot'][0]), 2)
 # the lawn behind it at its top: free nodes in a band 4.5 m deep behind each run
+_yh_band = np.zeros(X.shape, bool)
 for r_ in YH_WALL:
     _ln = LineString([p_[:2] for p_ in r_])
     _m = shapely.contains_xy(_yh_offset(_ln, 2.25).buffer(2.25, cap_style='flat'), X, Y) & ~FIXED
+    _yh_band |= _m
     _yhs = shapely.line_locate_point(_ln, shapely.points(X[_m], Y[_m]))
     _yhk = np.cumsum([0.0] + [math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(r_, r_[1:])])
     Hn[_m] = np.interp(_yhs, _yhk, [p_[3] for p_ in r_])
@@ -2248,6 +2250,17 @@ for _f in YEONHUI['flights']:            # keep the ground under each flight bel
         _side = np.interp(_al[_m] + 3.0, [0.0, _f['landing'], _Lf], [_f['z_top'], _f['z_top'], _f['z_foot']]) + 0.1
         _side = np.where(_al[_m] < 0.3, _f['z_top'] + 0.5, _side)                      # (not the drive at its head)
         _cap = np.where(_under, _line - 1.6, np.where(_al[_m] > _Lf, _f['z_foot'] + 0.25, _side))
+        if _f['name'] == 'south':
+            # the south flight rises from 한경길 through a gap in the retaining wall: the node under it went 1.6 m
+            # under its treads, below the road, and its triangles dented the road up to 0.7 m in front of the foot
+            # (the flight's core showed under the bottom tread, the east wall's end stood 1.33 m over the road); the
+            # road at the foot, a little under, keeps the chords under the treads.  Beside it, 3 m and more out past
+            # its sides and behind the wall, the lawn band keeps the wall's top (above): pulled down to the foot it
+            # left a pit 1.5 m under the east side's top (reference/고증/3.5.1 「남」 「둘레 땅」)
+            _hw3 = _f['width'] / 2 + _f['cheek'] + 3.0
+            _cap = np.where(_under, _f['z_foot'] - 0.1,
+                            np.where(_yh_band[_m] & (np.abs(_pe[_m]) > _hw3) & (_al[_m] <= _Lf),
+                                     np.maximum(_cap, Hn[_m]), _cap))
         Hn[_m] = np.minimum(Hn[_m], _cap)
         FIXED[_m] = True
     fix_strip([_f['top'], _f['foot']], _f['z_top'] - 0.35, _f['z_foot'] - 0.25, _f['width'] / 2 + 1.6, top=True)

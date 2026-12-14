@@ -5634,13 +5634,15 @@ def yeonhui():
     return out + [mb, iv] + yeonhui_garden(yh)
 
 
-def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_ends=()):
+def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_ends=(), bank=False):
     """An outdoor flight between two levels of the ground, laid out by tools/build_campus.py (flight_at): from the
     middle of its upper edge f['top'] it goes down along f['down'] -- a short landing, then f['n'] risers of granite
     treads on a solid core -- to the ground at its foot.  f['cheek'] > 0: side walls of the wall's stone with a pale
     coping that follow the flight, square capped posts at both ends; f['rails']: steel handrails on posts along both
     sides (on the side walls when there are any).  f['head']: how far the side walls run on past the top (1.2 m);
-    apron=False: no paved apron round the head (a flight that rises onto a built landing).  wall_ends: the ends (x, y)
+    apron=False: no paved apron round the head (a flight that rises onto a built landing).  bank: the flight goes down
+    a bank from the road's edge, the ground falling away beside its cheeks: the apron outside them only from the
+    cheeks' head on, over the road.  wall_ends: the ends (x, y)
     of a retaining wall the flight goes down through: a plain side runs out to the wall's end beside its foot."""
     mb = MeshBuilder('lm_flight_' + f['name'])
     d = Vector(f['down']).normalized()
@@ -5684,6 +5686,12 @@ def garden_flight(f, wall='stone_rubble', mat='stone_step', apron=True, wall_end
                 # (behind it from the landing block's back edge on: a row that began past it left a strip there where
                 # the ground sagged under the block's top and its back face stopped the walker -- 상뜰's south flight)
                 ya = max(ya, 1.15)
+            elif bank:
+                # (beside the cheeks the bank falls from the road's edge: there the apron stood 1.1 - 1.5 m over the
+                # lawn a metre down, a slab hanging out over the bank -- 연희관's north flight, walkers fell off its edge)
+                ya = max(ya, f.get('head', 1.2))
+                if yb <= ya:
+                    continue
             q = [(xa, ya, apron_z(xa, ya)), (xb, ya, apron_z(xb, ya)), (xb, yb, apron_z(xb, yb)), (xa, yb, apron_z(xa, yb))]
             if all(z - gl(x, y) < 0.06 for x, y, z in q):
                 continue                                       # (already on the ground: the terrain does)
@@ -5815,8 +5823,8 @@ def yeonhui_garden(yh):
     wall along 한경길 (yeonhui_wall) and the lamp at the south flight's head."""
     ends = [tuple(r[k][:2]) for r in yh.get('wall', []) for k in (0, -1)]
     # (the ways in from the two side drives: their head is the drive's edge, the drive the ground before it)
-    out = [way_in_flight(f) if f['name'] in ('west', 'east') else garden_flight(f, wall_ends=ends)
-           for f in yh.get('flights', [])]
+    out = [way_in_flight(f) if f['name'] in ('west', 'east') else
+           garden_flight(f, wall_ends=ends, bank=f['name'] == 'north') for f in yh.get('flights', [])]
     pl = yh.get('planter')
     if pl:
         mb = MeshBuilder('lm_yeonhui_planter')
