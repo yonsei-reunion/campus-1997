@@ -6,14 +6,16 @@
 // Without the cells (a tree whose GLBs were never split: vite.config.js splits them when it starts), the two whole
 // files are the base.
 import * as THREE from 'three';
-import { loadGLB, prefetch, glbMaterials, bindMaterials, mergeStatic } from './world.js';
+import { loadGLB, prefetch, glbMaterials, bindMaterials, mergeStatic, mergeStaticInSlices } from './world.js';
 import { drapeTerrain } from './terrain.js';
 import { texturesReady } from './materials.js';
 import { cellStandIn, FAR_IN, FAR_OUT } from './farlod.js';
-import { compileLate } from './warmup.js';
+import { compileLate, paintTurn } from './warmup.js';
 
 export const NEAR_R = 250;                // m from the gate (and from wherever the walk is set down) to the cell's box
-const AHEAD = 3;                          // files coming down at once behind the loading screen
+const AHEAD = 3;                          // download ahead of the one cell being assembled
+const START_FILES = 6;                    // enough for 제1공학관; bound speculative requests at distant halls
+const SLICE = 3;                          // ms shared by merging and preparing the far models
 
 export async function chunkIndex(models, json) {
   try {
@@ -51,9 +53,15 @@ export class CampusChunks {
     this.late = false;            // set in from now on: compiled and textured first, then onAdd
     this.onPrepare = null;        // (group) for each file set in late, before its shaders are compiled: their patches
     this.onAdd = null;            // (meshes) once it is in: the walker's walls, the shadows
-    this.focus = () => [0, 0];
-    this.inflight = 0;
-    this.chain = Promise.resolve();
+    this.arrivals = new Set();
+    this.deadline = 0;
+    this.pause = () => {
+      if (performance.now() < this.deadline) return null;
+      return this.turn ??= paintTurn().then(() => {
+        this.deadline = performance.now() + SLICE;
+        this.turn = null;
+      });
+    };
     this.renderer = null;
     this.camera = null;
     this.left = this.files.length;
@@ -81,7 +89,7 @@ export class CampusChunks {
       for (let tries = 0; tries < 20; tries++) {
         await texturesReady(f.meshes);
         try {
-          const r = await cellStandIn(f.meshes, this.lib, f.file);
+          const r = await cellStandIn(f.meshes, this.lib, f.file, this.pause);
           if (r) {
             this.onPrepare?.(r.group);
             this.groups[f.kind].add(r.group);
@@ -120,6 +128,13 @@ export class CampusChunks {
     return this.files.filter((f) => !f.cell || points.some(([x, y]) => away(f, x, y) <= r));
   }
 
+  // world.js keeps the promises until loadGLB. Leave f.asked false so ask() still
+  // starts the material lookups once the loading screen is gone.
+  prefetchAt(x, y) {
+    const files = this.near([[x, y]]).filter((f) => !f.asked).sort((a, b) => away(a, x, y) - away(b, x, y));
+    prefetch(files.slice(0, START_FILES).map((f) => f.url), 'low');
+  }
+
   // their bytes asked for, and their materials' textures as soon as each file's JSON is in
   ask(files, priority = 'auto') {
     const fresh = files.filter((f) => !f.asked);
@@ -131,43 +146,36 @@ export class CampusChunks {
     }
   }
 
-  // the file parsed and set in (once): the parsing in turn with the other files' (the main thread's part of it)
+  // Parse and place once. A destination need not wait for a background merge.
   load(f) {
     if (f.p) return f.p;
     this.ask([f]);
-    f.p = (async () => {
-      const g = await loadGLB(f.url);
-      const run = this.chain.then(() => this._place(f, g));
-      this.chain = run.catch(() => {});
-      await run;
-    })().catch((e) => console.warn('campus cell', f.file, e));
+    f.p = loadGLB(f.url).then((g) => this._place(f, g)).catch((e) => console.warn('campus cell', f.file, e));
     return f.p;
   }
 
   // every file within r of (x, y) set in; null if they all are already, else a promise of it (the nearest first)
   ensure(x, y, r = NEAR_R) {
     const want = this.near([[x, y]], r).filter((f) => !f.in).sort((a, b) => away(a, x, y) - away(b, x, y));
-    return want.length ? Promise.all(want.map((f) => this.load(f))) : null;
+    if (!want.length) return null;
+    for (const f of want) f.urgent = true;
+    const arrival = Promise.all(want.map((f) => this.load(f)));
+    this.arrivals.add(arrival);
+    return arrival.finally(() => this.arrivals.delete(arrival));
   }
 
-  // the rest, the nearest to focus() (campus x, y) first, AHEAD at a time
-  stream(focus) {
-    this.focus = focus;
-    const pump = () => {
-      while (this.inflight < AHEAD) {
-        const [x, y] = this.focus();
-        let best = null, bd = Infinity;
-        for (const f of this.files) {
-          if (f.p) continue;
-          const d = away(f, x, y);
-          if (d < bd) { bd = d; best = f; }
-        }
-        if (!best) return;
-        this.inflight++;
-        this.load(best).finally(() => { this.inflight--; pump(); });
-      }
-    };
-    pump();
+  // Keep downloading ahead, but start only one background parse at a time. Recheck the
+  // destination after each frame: ensure() may have taken over one of those files.
+  async stream(focus) {
+    for (;;) {
+      await this.pause();
+      while (this.arrivals.size) await Promise.all(this.arrivals);
+      const [x, y] = focus();
+      const next = this.files.filter((f) => !f.p).sort((a, b) => away(a, x, y) - away(b, x, y));
+      if (!next.length) return;
+      this.ask(next.slice(0, AHEAD), 'low');
+      await this.load(next[0]);
+    }
   }
 
   async _place(f, gltf) {
@@ -193,7 +201,10 @@ export class CampusChunks {
       this.amph.push(m);
     }
     // a cell's file: one mesh of each material (its own cell); a base file: in 160 m cells as before
-    const merged = mergeStatic(root, { chunk: f.cell ? 0 : 160, name: f.file, lib });
+    const options = { chunk: f.cell ? 0 : 160, name: f.file, lib };
+    const merged = this.late && !f.urgent
+      ? await mergeStaticInSlices(root, options, () => !f.urgent && this.pause())
+      : mergeStatic(root, options);
     const meshes = [...merged.children];
     if (this.late) {
       this.onPrepare?.(merged);

@@ -59,6 +59,14 @@ export class SunShadows {
 
   invalidate() { this.dirty = true; }
 
+  // Late campus cells have their vertices in world coordinates. Use the same sphere test as
+  // WebGLShadowMap, against the light's last render (an off-screen wall can still cast into view).
+  added(meshes) {
+    if (!this.renderer.shadowMap.enabled || this.dirty || !this.cache) return;
+    const frustum = this.sun.shadow.getFrustum();
+    if (meshes.some((m) => m.castShadow && (!m.frustumCulled || frustum.intersectsObject(m)))) this.invalidate();
+  }
+
   // focus: the point the view centres on; y: the height the light aims at; span: half width of the shadow frustum
   // (call before rendering the frame; the work happens in the frame's first render of the scene)
   update(focus, y, span) {

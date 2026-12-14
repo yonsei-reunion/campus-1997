@@ -2691,6 +2691,10 @@ async function main() {
   // they are compiled while the last textures still come down (they waited for the textures before: the same
   // programs, 1.3 s later).
   orderDownloads(false);            // (every model is parsed by now: nothing left to put before a texture)
+  // The title camera starts at the gate, the walk at the chosen hero's hall. Overlap just the
+  // missing bytes with the shader links. No parsing or textures added to the loading screen.
+  const startAt = quick ? (quick.place && places.find((p) => p.memory && p.name === quick.place.name)) : places[placeEl.value];
+  if (startAt) chunks.prefetchAt(startAt.x, startAt.y);
   await stage('필름을 끼우는 중…', 8);
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
@@ -2858,7 +2862,7 @@ async function main() {
       lazyBVH(o);
       player.walls.push(o);
     }
-    shadows.invalidate();
+    shadows.added(meshes);
   };
   chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; });
   chunks.startFar();

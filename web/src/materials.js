@@ -48,12 +48,15 @@ export function upgradeTextures() {
   if (upgraded) return upgraded;
   upgraded = (async () => {
     const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Space out the GPU uploads, but let the next download run during those two frames.
+    let gap = null;
     for (const e of later) {
       if (e.done) continue;                     // (a late texture asked for since by what does wait: loadTex)
       e.done = true;
       const { t, url, srgb, flipY, max } = e;
       const img = await new Promise((r) => imageTexture(url, { srgb, flipY, max }, (nt) => r(nt.image), () => r(null)));
       if (!img) continue;
+      if (gap) await gap;
       const old = t.image;
       // (let go on the GPU first: three keeps a texture's storage at the size it was made, and writes a new image of
       // another size into it, which WebGL refuses)
@@ -65,8 +68,9 @@ export function upgradeTextures() {
       for (const draw of packsOf.get(t) || []) draw();      // (it lets its sources go on the GPU: uploaded after)
       upload(t);
       old?.close?.();
-      await frame();
+      gap = frame();
     }
+    if (gap) await gap;
     lateKeys.clear();
     allFull = true;
   })();

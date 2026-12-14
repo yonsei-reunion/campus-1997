@@ -86,10 +86,12 @@ function plainOf(m, lib) {
 
 // The stand-in of a cell's meshes: { group, shown: the meshes it stands for } or null (nothing to stand for);
 // throws 'later' while a texture is still coming
-export async function cellStandIn(meshes, lib, name) {
+export async function cellStandIn(meshes, lib, name, pause) {
   const sets = { plain: [], baked: [] };
   const shown = [];
   for (const o of meshes) {
+    const wait = pause();
+    if (wait) await wait;
     const g = o.geometry, m = o.material;
     let plain = null;
     if (m.name === 'solid' && g.attributes.solid) plain = 'attr';
@@ -113,11 +115,13 @@ export async function cellStandIn(meshes, lib, name) {
     const bake = kind === 'baked' ? new Uint16Array(nv * 4).fill(65535) : null, idx = new Uint32Array(ni);
     let v0 = 0, i0 = 0;
     for (const { g, plain } of list) {
+      const wait = pause();
+      if (wait) await wait;
       const n = g.attributes.position.count, P = g.attributes.position, N = g.attributes.normal;
-      for (let i = 0; i < n; i++) {
-        pos[(v0 + i) * 3] = P.getX(i); pos[(v0 + i) * 3 + 1] = P.getY(i); pos[(v0 + i) * 3 + 2] = P.getZ(i);
-        if (N) { nrm[(v0 + i) * 3] = N.getX(i); nrm[(v0 + i) * 3 + 1] = N.getY(i); nrm[(v0 + i) * 3 + 2] = N.getZ(i); }
-      }
+      // mergeStatic has already made contiguous attributes. Keep the conversion for
+      // normalized integer attributes (e.g. a quantized normal).
+      copyXYZ(pos, v0, P);
+      if (N) copyXYZ(nrm, v0, N);
       if (plain === 'attr') solid.set(g.attributes.solid.array.subarray(0, n * 4), v0 * 4);
       else {
         const r = Math.round(Math.min(plain.color[0], 1) * 65535), gg = Math.round(Math.min(plain.color[1], 1) * 65535);
@@ -149,4 +153,15 @@ export async function cellStandIn(meshes, lib, name) {
     group.add(mesh);
   }
   return group.children.length ? { group, shown } : null;
+}
+
+function copyXYZ(dst, start, src) {
+  if (src.array instanceof Float32Array && src.itemSize === 3 && !src.isInterleavedBufferAttribute) {
+    dst.set(src.array, start * 3);
+    return;
+  }
+  for (let i = 0; i < src.count; i++) {
+    const j = (start + i) * 3;
+    dst[j] = src.getX(i); dst[j + 1] = src.getY(i); dst[j + 2] = src.getZ(i);
+  }
 }

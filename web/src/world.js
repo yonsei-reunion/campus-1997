@@ -146,9 +146,28 @@ function placedGeometry(o) {
   return g;
 }
 
+// Town and initial load run straight through. For cells arriving during play, let the
+// renderer take a turn between source meshes and between material buckets.
+export function mergeStatic(root, options) {
+  const steps = mergeSteps(root, options);
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+}
+
+export async function mergeStaticInSlices(root, options, pause) {
+  const steps = mergeSteps(root, options);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    const wait = pause();
+    if (wait) await wait;
+  }
+}
+
 // families: the tiled materials of one texture set drawn as one (materials.js familyOf), baked if any of them is,
 // and the two-sided plain colours with the plain ones (materials.js solidOf)
-export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShadow = true, name = 'static', split = false, lib = null, families = false } = {}) {
+function* mergeSteps(root, { chunk = 160, castShadow = true, receiveShadow = true, name = 'static', split = false, lib = null, families = false } = {}) {
   root.updateMatrixWorld(true);
   const buckets = new Map();
   const box = new THREE.Box3(), c = new THREE.Vector3();
@@ -164,8 +183,9 @@ export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShado
     });
     for (const F of fams.values()) F.mat = lib.family(F.f, F.baked, F.edge);
   }
-  root.traverse((o) => {
-    if (!o.isMesh) return;
+  const sources = [];
+  root.traverse((o) => { if (o.isMesh) sources.push(o); });
+  for (const o of sources) {
     const g = placedGeometry(o);
     for (const k of Object.keys(g.attributes)) {
       if (!['position', 'normal', 'uv', 'color', 'bake', 'edge'].includes(k)) g.deleteAttribute(k);
@@ -201,8 +221,7 @@ export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShado
     // keep the index (mergeGeometries needs all or none indexed): the Blender meshes share ~1/3 of their corners,
     // so de-indexing would cost 1.5x the vertices on the GPU and in every pass
     if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
-    box.setFromBufferAttribute(g.attributes.position);
-    box.getCenter(c);
+    if (chunk) box.setFromBufferAttribute(g.attributes.position).getCenter(c);
     // (by material object: a building's own weathering makes a second copy of a library material, same name)
     const mk = mat.name + '#' + mat.id;
     const pieces = !chunk ? [['', g]]
@@ -213,7 +232,8 @@ export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShado
       if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
       buckets.get(key).geos.push(p);
     }
-  });
+    yield;
+  }
   const group = new THREE.Group();
   group.name = name;
   for (const [key, { mat, geos }] of buckets) {
@@ -225,6 +245,7 @@ export function mergeStatic(root, { chunk = 160, castShadow = true, receiveShado
     m.receiveShadow = receiveShadow;
     m.name = key;
     group.add(m);
+    yield;
   }
   return group;
 }
