@@ -41,6 +41,10 @@ ALBUMS = [
     ('toy3', 'MPREb_mncIKqCvzbI', '토이', 'Present', '3집', '1997-10'),
     ('kks4', 'MPREb_e7jC5DKUxwL', '김광석', '네번째', '4집', '1994'),
     ('panic1', 'MPREb_aikqGwfF5zM', '패닉', 'Panic', '1집', '1995-10'),
+    ('015b1', 'MPREb_cjNK35Rc87j', '015B', '공일오비', '1집', '1990-07'),
+    ('015b2', 'MPREb_omjlJcBZ3vU', '015B', 'Second Episode', '2집', '1991-07'),
+    ('015b3', 'MPREb_qyxi4GuGe2F', '015B', 'The Third Wave', '3집', '1992-08'),
+    ('015b4', 'MPREb_9cVoul3X1Th', '015B', 'The Fourth Movement', '4집', '1993'),
     ('015b5', 'MPREb_4geLTTjD4jP', '015B', 'Big 5', '5집', '1994-11'),
     ('015b6', 'MPREb_35VXE3CBTcz', '015B', 'The Sixth Sense - Farewell To The World', '6집', '1996-05'),
     ('next_home', 'MPREb_7BMPUb8X8ls', '넥스트', 'Home', '1집', '1992-06'),
@@ -69,6 +73,11 @@ ALBUMS = [
     ('up2', 'MPREb_Q1s8KpxdmY9', '유피', 'Second Birth', '2집', '1997'),
     ('cool35', 'MPREb_OhJXzhpNcsz', '쿨', 'Summer Story', '3.5집', '1997-07'),
     ('roora2', 'MPREb_pITqsMA2q5w', '룰라', '날개 잃은 천사', '2집', '1995-03'),
+    # 환경 보전 콘서트 「내일은 늦으리」의 음반(여러 가수): 1992년 10월 콘서트, 11월 음반. '93 ~ '95 는 해마다
+    ('tomorrow92', 'MPREb_XOvpSd5IE0r', '여러 가수', "'92 내일은 늦으리", '옴니버스', '1992-11'),
+    ('tomorrow93', 'MPREb_O8B9s6KgWud', '여러 가수', "'93 내일은 늦으리", '옴니버스', '1993'),
+    ('tomorrow94', 'MPREb_oQ0jS4MjMjh', '여러 가수', "'94 내일은 늦으리", '옴니버스', '1994'),
+    ('tomorrow95', 'MPREb_SPXQQgRd7zl', '여러 가수', "'95 내일은 늦으리", '옴니버스', '1995'),
     # 주주클럽 1집: YouTube Music 에 「JuJu Club - 16／20」(1997, Release - Topic)으로 곡 이름만 중국어로 붙어 있음. 곡 순서 ·
     # 길이가 1집과 같아(공주병 2:46 … 이젠 아니야 2:08) 아래 TITLES 로 한글 이름을 붙임
     ('juju1', 'MPREb_r5SqANvY73g', '주주클럽', '16/20', '1집', '1996'),
