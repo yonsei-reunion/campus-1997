@@ -85,6 +85,7 @@ ALBUMS = [
     ('carnival1', 'MPREb_I5dh2udoFhG', '카니발', 'Carnival', '1집', '1997'),
     ('jaurim1', 'MPREb_zgP10FEDQyS', '자우림', 'Purple Heart', '1집', '1997-11'),
     ('choyongpil14', 'MPREb_1fUXdwhebFw', '조용필', '슬픈 베아트리체', '14집', '1992'),
+    ('choyongpil15', 'MPREb_FW4lslREQdz', '조용필', '조용필과 위대한 탄생', '15집', '1994'),
     ('choyongpil16', 'MPREb_arqZgCLleyz', '조용필', '조용필 16집', '16집', '1997'),
     ('ses1', 'MPREb_PkbMNfInkOM', 'S.E.S.', "I'm Your Girl", '1집', '1997-11'),
     # 팝(진열장의 「POP」 칸): 1997년 12월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
