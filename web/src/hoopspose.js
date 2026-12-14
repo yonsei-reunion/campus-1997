@@ -6,6 +6,7 @@
 // court, or turning on a card of the page.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { aimAxis } from './armpose.js';
 import { R, ON, PALM, OPEN, dribblePeriod, bounceDrop } from './ballpose.js';
 import { DIM } from './pickuprules.js';
 import { versioned } from './util.js';
@@ -692,35 +693,116 @@ export function joyLeap(t) {
   const k = t % LEAP.period, u = (k - LEAP.tc) / LEAP.jT;
   return { k, z: u > 0 && u < 1 ? LEAP.h * 4 * u * (1 - u) : 0 };
 }
-// how far the arms follow the joy at J.t: in over 0.15 s, out over the last 0.25 s
-export const joyWeight = (J) => ease(J.t / 0.15) * (1 - ease((J.t - (JOY[J.kind] - 0.25)) / 0.25));
+// Finger directions along the hand, into the palm and towards the thumb. The two rigs start with
+// different bends, especially in the little finger. Keep the knuckles in place and fold the thumb
+// across the closed fingers, or flatten the fingers for palm-to-palm contact.
+const FIST = { fingers: [null, [0.12, 1], [-1, 0.1], [-0.25, -1]], thumb: [[0.7, 0.5, 0.5], [0.6, 0.7, -0.2], [0.35, 0.1, -1]] };
+const FLAT = { fingers: [null, [1, -0.06], [1, 0], [1, 0.1]], thumb: [[0.75, 0, 0.65], [0.85, 0, 0.5], [1, 0, 0.2]] };
+function shapeHand(hands, i, shape, w) {
+  if (!hands.ok || w <= 0.001) return;
+  const sd = hands.sides[i];
+  // Solve once per hand and shape, from the rest fingers left by layHand(..., 0).
+  sd.shapes ??= new Map();
+  if (!sd.shapes.has(shape)) {
+    const q = sd.wrist.getWorldQuaternion(_q);
+    const along = sd.along.clone().applyQuaternion(q), palm = sd.palm.clone().applyQuaternion(q);
+    const thumb = along.clone().cross(palm).multiplyScalar(i ? 1 : -1);
+    const pose = [];
+    for (const { b, rest } of sd.fingers) {
+      const dir = (b.name.startsWith('Thumb') ? shape.thumb : shape.fingers)[Number(b.name.at(-2)) - 1];
+      if (!dir) continue;
+      const [a, p, t = 0] = dir;
+      aimAxis(b, UP, _v.copy(along).multiplyScalar(a).addScaledVector(palm, p).addScaledVector(thumb, t).normalize());
+      pose.push({ b, rest, to: b.quaternion.clone() });
+    }
+    sd.shapes.set(shape, pose);
+  }
+  for (const { b, rest, to } of sd.shapes.get(shape)) b.quaternion.slerpQuaternions(rest, to, w);
+}
+
+// Lift, pull sharply to the ribs, rebound into a smaller second pull. The knees and the
+// opposite arm follow just after the fist. Work from the moving shoulders, even on a run.
+function posePump(p, X, t, w) {
+  const { arms, hands, stance, sx } = p.form, arm = p.form.A * p.a.tall;
+  const lift = s => ease(s / 0.24) - ease((s - 0.24) / 0.15)
+    + 0.82 * (ease((s - 0.4) / 0.19) - ease((s - 0.59) / 0.14));
+  const a = lift(t), follow = lift(t - 0.035), pull = ease(t / 0.24) * (1 - follow);
+  stance.apply({ drop: 0.048 * pull * w, lean: (0.12 * pull - 0.04 * follow) * w, side: -sx * 0.065 * pull * w });
+  p.a.holder.updateMatrixWorld(true);
+  for (const i of [0, 1]) {
+    const { up, low, wrist } = arms.arms[i];
+    const W = up.getWorldPosition(new THREE.Vector3());
+    const pole = i ? X.r.clone().multiplyScalar(0.32).addScaledVector(UP, -1).addScaledVector(X.f, -0.9 + 0.6 * a)
+      : X.r.clone().multiplyScalar(-0.5).addScaledVector(X.f, -1);
+    if (i) {
+      W.addScaledVector(X.f, arm * (0.21 + 0.35 * a * (2 - a)))
+        .addScaledVector(X.r, arm * (0.13 - 0.1 * a)).addScaledVector(UP, arm * (-0.36 + 0.47 * a));
+    } else {
+      W.addScaledVector(X.f, arm * (0.34 - 0.22 * follow)).addScaledVector(X.r, -0.14 * arm)
+        .addScaledVector(UP, arm * (-0.73 - 0.14 * follow));
+    }
+    arms.applyArm(i, W, pole, w);
+    // Keep the wrist in line with the forearm as the elbow swings back.
+    const h = wrist.getWorldPosition(new THREE.Vector3()).sub(low.getWorldPosition(_v)).normalize();
+    const n = X.r.clone().multiplyScalar(i ? -1 : 1).addScaledVector(X.f, i ? -0.55 * a : 0);
+    layHand(hands, i, h, n.addScaledVector(h, -n.dot(h)).normalize(), w, i ? 0 : 0.25 * w);
+    if (i) shapeHand(hands, i, FIST, w);
+  }
+}
+
+// Three quick contacts with a short dwell, then a softer opening. The hands rise and
+// turn towards each other as they close, one angled a little higher than the other.
+function poseClap(p, X, t, w) {
+  const { arms, hands, stance } = p.form, arm = p.form.A * p.a.tall;
+  const beat = t < 0.39 ? 0.26 : t < 0.66 ? 0.52 : 0.8;
+  const dt = t - beat;
+  const close = dt < 0 ? Math.max(0, 1 + dt / 0.12) ** 1.6 : 1 - ease((dt - 0.032) / 0.098);
+  stance.apply({ drop: 0.012 * close * w, lean: 0.045 * close * w });
+  // Solve at uniform scale so the arm lengths stay constant as they turn. Restoring the
+  // player's build afterwards scales both hands and the gap between them together.
+  const { holder, tall } = p.a, wide = holder.scale.x;
+  holder.scale.setScalar(tall);
+  holder.updateMatrixWorld(true);
+  const mid = arms.arms[0].up.getWorldPosition(new THREE.Vector3()).lerp(arms.arms[1].up.getWorldPosition(_v), 0.5);
+  mid.addScaledVector(X.f, arm * (0.47 + 0.09 * close)).addScaledVector(UP, arm * (-0.3 + 0.08 * close + 0.04 * Math.sin(6 * t)));
+  for (const i of [0, 1]) {
+    const sd = i ? 1 : -1;
+    // At contact the wrists stay 54 mm apart, the palms tipped in to meet at the knuckles.
+    const W = mid.clone().addScaledVector(X.r, sd * (0.027 * p.a.tall + arm * 0.28 * (1 - close)))
+      .addScaledVector(UP, -sd * 0.014 * p.a.tall);
+    const pole = X.r.clone().multiplyScalar(sd * (0.28 + 0.22 * close)).addScaledVector(UP, -1).addScaledVector(X.f, -0.45);
+    arms.applyArm(i, W, pole, w);
+    const h = X.f.clone().addScaledVector(UP, (0.86 + sd * 0.24) * w).normalize()
+      .addScaledVector(X.r, -sd * (0.07 + 0.16 * (1 - close))).normalize();
+    const n = X.r.clone().multiplyScalar(-sd);
+    layHand(hands, i, h, n.addScaledVector(h, -n.dot(h)).normalize(), w, 0);
+    shapeHand(hands, i, FLAT, w);
+  }
+  if (wide !== tall) {
+    holder.scale.set(wide, tall, wide);
+    holder.updateMatrixWorld(true);
+  }
+}
+
+// Give the hands time to come up from the sides before the first pull or clap.
+export const joyWeight = (J) => ease(J.t / (J.kind === 'pump' || J.kind === 'clap' ? 0.2 : 0.15))
+  * (1 - ease((J.t - (JOY[J.kind] - 0.25)) / 0.25));
 export function poseJoy(p, X, J) {
   p.form.last = null;
   const form = p.form, w = joyWeight(J), t = J.t, k = J.kind;
   form.arms.release();
-  form.stance.apply(k === 'knees' ? { drop: 0.1 * w, lean: 0.55 * w } : k === 'pump' ? { drop: 0.04 * w, lean: 0.08 * w } : undefined);
+  if (k === 'pump') return posePump(p, X, t, w);
+  if (k === 'clap') return poseClap(p, X, t, w);
+  form.stance.apply(k === 'knees' ? { drop: 0.1 * w, lean: 0.55 * w } : undefined);
   p.a.holder.updateMatrixWorld(true);
   const up = -(p.lift || 0), arm = form.A * p.a.tall, sh = p.reachW - 0.97 * arm + up;      // (the shoulders' height over the holder)
   const pole = (sd, out, down, fwd) => _v.copy(X.r).multiplyScalar(sd * out).addScaledVector(UP, -down).addScaledVector(X.f, fwd).normalize().clone();
   const set = (i, W, P, h, n, curl) => { form.arms.applyArm(i, W, P, w); layHand(form.hands, i, h.normalize(), n.normalize(), w, curl * w); };
-  if (k === 'pump') {
-    // the right fist up before the shoulder, yanked down to the hip with the elbow back; twice. The left hand loose
-    const c = (t % 0.5) / 0.5, a = c < 0.45 ? ease(c / 0.45) : 1 - ease((c - 0.45) / 0.25);
-    const W = at(X, 0.05, 0.24, sh - 0.42).lerp(at(X, 0.3, 0.2, sh + 0.06), a);
-    set(1, W, pole(1, 0.5, 0.4, -0.75), UP.clone().multiplyScalar(0.7).addScaledVector(X.f, 0.3), X.r.clone().negate(), 1);
-    set(0, at(X, 0.12, -0.22, sh - 0.5), pole(-1, 0.8, 1, -0.2), X.f.clone().addScaledVector(UP, -1), X.r.clone(), 0.5);
-  } else if (k === 'arms' || k === 'leap') {
+  if (k === 'arms' || k === 'leap') {
     // a V over the head, the hands open, a little shake
     for (const i of [0, 1]) {
       const sd = i === 1 ? 1 : -1, s = 0.03 * Math.sin(t * 17 + i);
       set(i, at(X, 0.1 + s, sd * 0.3, sh + 0.86 * arm), pole(sd, 0.9, 0.2, 0.1), UP.clone().addScaledVector(X.r, sd * 0.45), X.f.clone(), 0.05);
-    }
-  } else if (k === 'clap') {
-    // the hands meet before the chest, three times
-    const g = 0.035 + 0.11 * (0.5 + 0.5 * Math.cos(2 * Math.PI * t / 0.34));
-    for (const i of [0, 1]) {
-      const sd = i === 1 ? 1 : -1;
-      set(i, at(X, 0.3, sd * g, sh - 0.14), pole(sd, 0.9, 0.7, -0.1), X.f.clone().addScaledVector(UP, 0.5), X.r.clone().multiplyScalar(-sd), 0.15);
     }
   } else if (k === 'five') {
     // the right hand up to the other's, the palm towards them; then back down

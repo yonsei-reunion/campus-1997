@@ -1694,7 +1694,7 @@ export class Pickup {
     else if (def && sp < 3.3 && !A['b-guard']) this.poseGuard(p);
     else if (def && sp < 3.3 && p.up > 0.01) { form.last = null; form.arms.release(); form.stance.apply({ lean: -p.up }); }
     else posed = false;
-    if (!posed && p.posed && form.ok) { form.rest(); for (const i of [0, 1]) form.hands.curl(i, 0); }
+    if (!posed && p.posed && form.ok) form.rest();
     p.posed = posed;
     const weight = p.keep.blendArms(dt);
     if (p.gather && ballW && weight < 1) ballW.copy(palmBall(form)).addScaledVector(p.gather, 1 - weight);

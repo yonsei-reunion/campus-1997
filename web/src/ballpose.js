@@ -412,7 +412,8 @@ export class BallForm {
   // the arms, the hands and the stance back to the clip's
   rest() {
     if (!this.ok) return;
-    if (this.last) this.hands.grip(null, 0);
+    // The celebrations also pose the fingers, even though there is no ball pose to fade out.
+    this.hands.grip(null, 0);
     this.stance.apply();
     this.arms.release();
     this.last = null;
