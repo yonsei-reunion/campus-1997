@@ -1,7 +1,7 @@
 // Shared PBR material library, built from data/materials.json (same file Blender uses).
 import * as THREE from 'three';
 import { MOBILE, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
-import { LITTER_MATS, litterUniforms, litterEdit, litterSeason } from './litter.js';
+import { LITTER_MATS, createLitter, litterEdit } from './litter.js';
 import { wallTone, edgeWear } from './walltone.js';
 import { shrubTexture, hedgeMaps, hedgeEdit, HEDGE_KEY, SHRUB_LEAVES, cardEdit, CARD_KEY } from './hedges.js';
 import { kerbJointEdit } from './kerbjoints.js';
@@ -909,7 +909,8 @@ export class MaterialLibrary {
     this.season = 'summer';
     this.uniforms = { uGrass: { value: new THREE.Color(...SEASONS.summer.grass) }, uWindT: windTime, uBakeAO: { value: 1.0 },
       uTerrain: { value: null }, uTerrainGrid: { value: new THREE.Vector3(0, 1, 1) } };
-    Object.assign(this.uniforms, litterUniforms(loadTex, packTextures));     // the month's fallen leaves (litter.js)
+    this.litter = createLitter(loadTex, packTextures, (t) => loading.get(t));
+    Object.assign(this.uniforms, this.litter.uniforms);     // the month's fallen leaves (litter.js)
     this.setTerrain({ data: new Float32Array(4).fill(-1e4), half: 0, step: 1, n: 2 });
   }
 
@@ -1109,7 +1110,7 @@ export class MaterialLibrary {
       }
       if (name.startsWith('bark')) foliage(m, 0.0, 0);         // trunks and branches bend with the leaves, no flutter
       if (LITTER_MATS.has(name)) patchShader(m, 'litter', litterEdit(this.uniforms));
-      if (d.joints) patchShader(m, `kerbJoints${d.joints}`, kerbJointEdit(d.joints));      // (kerbjoints.js)
+      if (d.joints) patchShader(m, 'kerbJoints', kerbJointEdit(d.joints));      // (kerbjoints.js)
       const wall = wallTone(name, d, ATMOS.uCloudTex);         // walls: broad and per-panel tone, no repeat
       if (wall) patchShader(m, wall.key, wall.edit);
     } else if (d.maps) {
@@ -1196,7 +1197,7 @@ export class MaterialLibrary {
   setSeason(season) {
     this.season = season;
     this.uniforms.uGrass.value.setRGB(...SEASONS[season].grass);
-    litterSeason(this.uniforms, season);                      // the month's fallen leaves or petals
+    this.litter.setSeason(season);                      // the month's fallen leaves or petals
     for (const m of this.leafMats) {
       if (m.userData.hedge) {
         const h = hedgeMaps(m.userData.species, season);

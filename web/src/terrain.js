@@ -340,7 +340,7 @@ export function makeNearTerrain(hf, campus, lib) {
     gdN: { value: gdN }, apN: { value: apN }, gfD: { value: gfD },
     uGrass: lib.uniforms.uGrass,
     // the month's fallen leaves (litter.js): shared with 백양로's road materials, over the same rectangle
-    uLeaf: lib.uniforms.uLeaf, uLitter: lib.uniforms.uLitter, uLeafRect: lib.uniforms.uLeafRect, uFall: lib.uniforms.uFall,
+    uLeaf: lib.uniforms.uLeaf, uPacked: lib.uniforms.uPacked, uLitter: lib.uniforms.uLitter, uLeafRect: lib.uniforms.uLeafRect, uFall: lib.uniforms.uFall,
     uMag: lib.uniforms.uMag, uMagFall: lib.uniforms.uMagFall,           // (April's magnolia petals)
   };
   uniforms.uLeafRect.value.set(S.x0, S.y0, S.x1, S.y1);

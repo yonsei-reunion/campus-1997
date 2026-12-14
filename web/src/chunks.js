@@ -41,6 +41,9 @@ export class CampusChunks {
     this.terrainMat = terrainMat;
     this.files = index.files.map((f) => ({ ...f, url: index.dir + f.file, asked: false, p: null, in: false }));
     this.groups = {};
+    this.view = new THREE.Frustum();
+    this.clip = new THREE.Matrix4();
+    this.hidden = [];
     for (const kind of ['buildings', 'landmarks']) {
       const g = this.groups[kind] = new THREE.Group();
       g.name = kind;
@@ -122,6 +125,32 @@ export class CampusChunks {
   }
 
   get loaded() { return this.left === 0; }
+
+  // Skip entire branches in the view pass. The cell's grid square can be much
+  // smaller than its buildings. Use the union of the actual mesh bounds instead.
+  cull(camera) {
+    this.clip.copy(camera.projectionMatrix);
+    // Leave room for post.js's subpixel jitter.
+    this.clip.elements[0] *= 0.98;
+    this.clip.elements[5] *= 0.98;
+    this.view.setFromProjectionMatrix(this.clip.multiply(camera.matrixWorldInverse));
+    for (const f of this.files) {
+      if (!f.group?.visible || this.view.intersectsSphere(f.bounds)) continue;
+      f.group.visible = false;
+      this.hidden.push(f.group);
+    }
+  }
+
+  // Static shadows include offscreen walls. Restore visibility after drawing so
+  // picking, the shadow bake and other cameras see the whole campus too.
+  shadowPass(on) {
+    for (const g of this.hidden) g.visible = on;
+  }
+
+  restore() {
+    this.shadowPass(true);
+    this.hidden.length = 0;
+  }
 
   // the files within r of any of the points (campus x, y), the base ones with them
   near(points, r = NEAR_R) {
@@ -211,7 +240,14 @@ export class CampusChunks {
       await texturesReady([merged]);
       if (this.renderer) await compileLate(this.renderer, merged, this.camera, this.scene);
     }
-    for (const m of meshes) this.groups[f.kind].add(m);
+    if (f.cell) {
+      f.group = merged;
+      f.bounds = new THREE.Sphere();
+      for (const m of meshes) f.bounds.union(m.geometry.boundingSphere);
+      this.groups[f.kind].add(merged);
+    } else {
+      for (const m of meshes) this.groups[f.kind].add(m);
+    }
     f.in = true;
     if (f.cell) { f.meshes = meshes; this.farQueue.push(f); this._nextFar(); }
     if (this.late) this.onAdd?.(meshes);

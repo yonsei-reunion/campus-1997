@@ -29,6 +29,7 @@ export class SunShadows {
     this.staticCam = new THREE.Camera();  // layer 0: everything (moving casters are switched off for that pass)
     this.dynCam = new THREE.Camera();
     this.dynCam.layers.set(DYNAMIC_LAYER);
+    this.moving = new THREE.Group();
     this.noClear = () => {};
     this.refreshes = 0;
     this.wholeSets = null;                // (on) => the view-culled kits drawn whole or culled again (world.js KitCuller)
@@ -201,11 +202,19 @@ export class SunShadows {
     const pxPerM = w / (this.span * 2);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const r2 = DYN_R * DYN_R;
+    // Only addDynamic's meshes use the moving layer. Pass their active roots to
+    // WebGLShadowMap without reparenting them or traversing every static building.
+    const roots = this.moving.children;
+    roots.length = 0;
     for (const d of this.dyn) {
       const p = d.root.position;
       const on = !!d.root.parent && d.root.visible && (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2 < r2;
       for (const m of d.meshes) m.castShadow = on;
       if (!on) continue;
+      let parent = d.root.parent;
+      while (parent && parent !== this.scene && parent.visible) parent = parent.parent;
+      if (parent !== this.scene) continue;
+      roots.push(d.root);
       // (skeletons: three's shadow pass updates every caster it draws, the ones behind the camera too)
       _v.set(p.x, p.y + 1, p.z).applyMatrix4(this.toPx);
       const cx = (_v.x * 0.5 + 0.5) * w, cy = (_v.y * 0.5 + 0.5) * h, rr = d.r * pxPerM + 2;
@@ -230,7 +239,7 @@ export class SunShadows {
     const clear = renderer.clear;
     renderer.clear = this.noClear;
     try {
-      this._draw(this.dynCam);
+      this._draw(this.dynCam, this.moving);
     } finally {
       renderer.clear = clear;
     }

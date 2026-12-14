@@ -1,7 +1,7 @@
 // Splits campus_buildings.glb and campus_landmarks.glb into files of one CELL x CELL m cell each (the cell of each
 // node's centre: a hall stays whole in one file), so that the game takes in first the cells round where the walk
-// starts and the rest by distance (web/src/chunks.js). The Draco-compressed bytes are copied as they are: nothing is
-// decoded or encoded again, a cell's file changes only when something in it does, and it takes well under a second.
+// starts and the rest by distance (web/src/chunks.js). Only walk_stairs is recompressed (walk_mesh.mjs).
+// The rest of the Draco streams are copied as they are.
 //   node tools/split_glb.mjs            (blender/common.py export_glb runs it after the two files; so does vite's
 //                                        config when the cells are older than them, as on GitHub Actions)
 // Out: web/public/assets/models/campus/<kind>_<i>_<j>.glb, <kind>_base.glb and chunks.json (gitignored: made from the
@@ -13,6 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { compactWalk, walkCodec } from './walk_mesh.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MODELS = path.join(here, '../web/public/assets/models');
@@ -72,9 +73,29 @@ function nodeBox(json, n, W) {
   return box;
 }
 
-function split(kind, file) {
+function split(kind, file, codec) {
   const { json, bin } = readGLB(file);
   const scene = json.scenes[json.scene ?? 0];
+  // Give the replacement its own accessors and view in case the source shares any.
+  const replacements = new Map();
+  for (const node of json.nodes) {
+    if (node.name !== 'walk_stairs' || node.mesh === undefined) continue;
+    const m = json.meshes[node.mesh];
+    const primitives = m.primitives.map((p) => {
+      const dr = p.extensions.KHR_draco_mesh_compression;
+      const view = json.bufferViews[dr.bufferView], offset = view.byteOffset || 0;
+      const walk = compactWalk(codec, bin.subarray(offset, offset + view.byteLength));
+      if (!walk) return p;
+      const position = json.accessors.push({ ...json.accessors[p.attributes.POSITION], count: walk.count }) - 1;
+      const indices = json.accessors.push({ ...json.accessors[p.indices], count: walk.indices,
+        componentType: walk.count < 65536 ? 5123 : 5125 }) - 1;
+      const bufferView = json.bufferViews.push({ byteLength: walk.data.length }) - 1;
+      replacements.set(bufferView, walk.data);
+      return { ...p, attributes: { POSITION: position }, indices,
+        extensions: { KHR_draco_mesh_compression: { bufferView, attributes: { POSITION: 0 } } } };
+    });
+    node.mesh = json.meshes.push({ ...m, primitives }) - 1;
+  }
   // every mesh node with its world matrix and its chain of parents (kept, so names and extras read as before)
   const items = [];
   const walk = (i, M, chain) => {
@@ -121,7 +142,7 @@ function split(kind, file) {
                 const v = json.bufferViews[dr.bufferView], j = take(bvIdx, dr.bufferView);
                 const al = (4 - (off % 4)) % 4;
                 if (al) { parts.push(Buffer.alloc(al)); off += al; }
-                parts.push(bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength));
+                parts.push(replacements.get(dr.bufferView) ?? bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength));
                 bufferViews[j] = { buffer: 0, byteOffset: off, byteLength: v.byteLength };
                 off += v.byteLength;
                 return j;
@@ -158,10 +179,11 @@ function split(kind, file) {
   return out;
 }
 
-export function splitAll() {
+export async function splitAll() {
+  const codec = await walkCodec();
   fs.mkdirSync(OUT, { recursive: true });
   const files = [];
-  for (const [kind, f] of Object.entries(KINDS)) files.push(...split(kind, path.join(MODELS, f)));
+  for (const [kind, f] of Object.entries(KINDS)) files.push(...split(kind, path.join(MODELS, f), codec));
   files.sort((a, b) => (a.cell ? 1 : 0) - (b.cell ? 1 : 0) || a.file.localeCompare(b.file));
   const keep = new Set(files.map((f) => f.file));
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.glb') && !keep.has(f)) fs.unlinkSync(path.join(OUT, f));
@@ -172,16 +194,18 @@ export function splitAll() {
   return files;
 }
 
-// the cells are older than either GLB or campus.json (or missing)
+// Rebuild after a new export or a change to either part of this splitter.
 export function stale() {
   const idx = path.join(OUT, 'chunks.json');
   if (!fs.existsSync(idx)) return true;
   const t = fs.statSync(idx).mtimeMs;
-  return [...Object.values(KINDS).map((f) => path.join(MODELS, f)), CAMPUS].some((f) => fs.existsSync(f) && fs.statSync(f).mtimeMs > t);
+  const inputs = Object.values(KINDS).map((f) => path.join(MODELS, f));
+  inputs.push(CAMPUS, fileURLToPath(import.meta.url), path.join(here, 'walk_mesh.mjs'));
+  return inputs.some((f) => fs.existsSync(f) && fs.statSync(f).mtimeMs > t);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const t = Date.now(), files = splitAll();
+  const t = Date.now(), files = await splitAll();
   const sum = (k) => files.filter((f) => f.kind === k).reduce((s, f) => s + f.bytes, 0);
   console.log(`split: ${files.length} files (buildings ${(sum('buildings') / 1e6).toFixed(1)} MB, landmarks ${(sum('landmarks') / 1e6).toFixed(1)} MB) in ${Date.now() - t} ms`);
 }

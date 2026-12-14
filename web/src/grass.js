@@ -161,7 +161,7 @@ export class Grass {
       // (the lawn's brightness: the alpha of the packed forest floor, terrain.js groundPacks)
       gfD: { value: groundPacks().gfD }, dD: { value: loadTex(P + 'raked_dirt/diff.jpg') },
       uGrass: lib.uniforms.uGrass,
-      uLeaf: lib.uniforms.uLeaf, uLeafRect: lib.uniforms.uLeafRect, uFall: lib.uniforms.uFall,
+      uLeaf: lib.uniforms.uLeaf, uPacked: lib.uniforms.uPacked, uLeafRect: lib.uniforms.uLeafRect, uFall: lib.uniforms.uFall,
       uMag: lib.uniforms.uMag, uMagFall: lib.uniforms.uMagFall,
     };
     const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });

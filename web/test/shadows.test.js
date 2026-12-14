@@ -45,3 +45,25 @@ test('거리로 거르지 않는 메시와 실시간 그림자를 끈 경우', (
   shadows.added([m]);
   assert.equal(shadows.dirty, true);
 });
+
+test('움직이는 그림자는 범위 안에 있고 화면에 켜 둔 사람과 차만 순회', () => {
+  const shadows = cachedShadows();
+  shadows.sun.shadow.map = { width: 128, height: 128 };
+  shadows.span = 64;
+  shadows._blit = () => {};
+  const parent = new THREE.Group(), off = new THREE.Group();
+  shadows.scene.add(parent, off);
+  off.visible = false;
+  const near = wall(0), far = wall(0), hidden = wall(0), removed = wall(0);
+  far.position.x = 80;
+  parent.add(near, far);
+  off.add(hidden);
+  for (const root of [near, far, hidden, removed]) shadows.addDynamic(root);
+  const draws = [];
+  shadows._draw = (camera, group) => draws.push([...group.children]);
+  shadows._dynamic(new THREE.Vector3());
+  assert.deepEqual(draws[0], [near]);
+  assert.equal(near.parent, parent);
+  shadows._dynamic(new THREE.Vector3(80, 0, 0));
+  assert.deepEqual(draws[1], [far]);
+});

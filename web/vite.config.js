@@ -16,7 +16,7 @@ function buildId() {
 // the two whole GLBs (a fresh checkout, GitHub Actions, a rebuild while no Blender export ran the split). The whole
 // files stay in public/ for the tools that read them, but are not deployed (no page asks for them).
 const { splitAll, stale } = await import('../tools/split_glb.mjs');
-if (stale()) splitAll();
+if (stale()) await splitAll();
 const WHOLE = ['assets/models/campus_buildings.glb', 'assets/models/campus_landmarks.glb'];
 let outDir = '';
 

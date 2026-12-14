@@ -10,12 +10,9 @@ import * as THREE from 'three';
 export const FALL = { spring: [0, 1, 0], summer: [0, 0, 0], september: [0, 0, 0], autumn: [1, 0, 0.75] };
 // the month's tile in uLitter: the leaves and the petals never lie in the same month, so one sampler serves both
 // (the terrain's shader has few to spare on a phone)
-const TILE = { spring: 'assets/textures/litter_petals.png', summer: 'assets/textures/litter_ginkgo.png',
-  september: 'assets/textures/litter_ginkgo.png', autumn: 'assets/textures/litter_ginkgo.png' };
+const TILE = { spring: 'assets/textures/litter_petals.png', autumn: 'assets/textures/litter_ginkgo.png' };
 // library materials that get the layer too (백양로's carriageway and sidewalks)
 export const LITTER_MATS = new Set(['asphalt', 'pavers']);
-
-let tiles = null;
 
 // April's magnolia petals (reference/2003_봄_교육관에서_본_연희관앞정원과_성암관.jpg: under the magnolia in the north-west
 // corner of 연희관 앞 정원 the fallen petals whiten the ground under the whole crown, the cherries' ground beside it
@@ -51,37 +48,49 @@ export function litterMagnolias(uniforms, trees) {
 }
 
 // shared by every material that lays the layer (MaterialLibrary.uniforms); the rectangle is the splat's (terrain.js)
-export function litterUniforms(loadTex, packTextures) {
-  tiles = Object.fromEntries(Object.entries(TILE).map(([s, url]) => [s, loadTex(url)]));
+export function createLitter(loadTex, packTextures, ready) {
   const mask = (n) => loadTex(`assets/textures/${n}.png`, { srgb: false, repeat: false, share: true });
-  return {
-    // ground_leaves.png and ground_dry.png in one texture (MASK_GLSL)
-    uLeaf: { value: packTextures([mask('ground_leaves'), mask('ground_dry')],
-      'return uv.y < 0.5 ? tex0(vec2(uv.x, uv.y * 2.0)) : tex1(vec2(uv.x, uv.y * 2.0 - 1.0));', { rows: 2 }) },
-    uLitter: { value: tiles.summer },
+  const dry = mask('ground_dry');
+  const uniforms = {
+    uLeaf: { value: dry }, uPacked: { value: false },
+    uLitter: { value: null },
     uLeafRect: { value: new THREE.Vector4(0, 0, 1, 1) },
     uFall: { value: new THREE.Vector3() },
     uMag: { value: Array.from({ length: MAG_N }, () => new THREE.Vector4()) },
     uMagFall: { value: 0 },
   };
+  let packed, current;
+  function setSeason(season) {
+    current = season;
+    uniforms.uFall.value.set(0, 0, 0);
+    uniforms.uMagFall.value = MAG_SPRING[season];
+    if (!TILE[season]) return;
+    // Until both maps are in, keep sampling the lawn over the full dry texture.
+    packed ??= packTextures([mask('ground_leaves'), dry],
+      'return uv.y < 0.5 ? tex0(vec2(uv.x, uv.y * 2.0)) : tex1(vec2(uv.x, uv.y * 2.0 - 1.0));', { rows: 2 });
+    const tile = loadTex(TILE[season]);
+    Promise.all([ready(packed), ready(tile)]).then(() => {
+      uniforms.uLeaf.value = packed;
+      uniforms.uPacked.value = true;
+      if (season !== current) return;     // a different month chosen during the download
+      uniforms.uLitter.value = tile;
+      uniforms.uFall.value.fromArray(FALL[season]);
+    });
+  }
+  return { uniforms, setSeason };
 }
 
-// the month's layers and tile (MaterialLibrary.setSeason)
-export function litterSeason(uniforms, season) {
-  uniforms.uFall.value.fromArray(FALL[season]);
-  uniforms.uLitter.value = tiles[season];
-  uniforms.uMagFall.value = MAG_SPRING[season];
-}
-
-// uLeaf holds two maps of the splat's rectangle at 1 m, the same size: ground_leaves.png in its lower half (v 0 .. 0.5)
-// and ground_dry.png in its upper (the worn lawn and the paving's kind: terrain.js, grass.js). One sampler for both,
+// After the first spring or autumn, uLeaf holds two maps of the splat's rectangle at 1 m:
+// ground_leaves.png in its lower half (v 0 .. 0.5) and ground_dry.png in its upper half
+// (the worn lawn and the paving's kind: terrain.js, grass.js). One sampler for both,
 // as the near terrain's shaders read 14 textures with them apart and a phone's Chrome may give only 13 (Pixel 10 Pro
 // XL, Chrome 158: MAX_TEXTURE_IMAGE_UNITS 13, 2026-12-06). Both maps are empty for 140 texels and more inside every
 // edge, so neither bleeds into the other at the seam nor round the repeat (and outside the rectangle the clamp reads
 // an empty edge, as the maps' own clamp-to-edge did).
 export const MASK_GLSL = `
+  uniform bool uPacked;
   vec2 leafUV(vec2 uv) { uv = clamp(uv, 0.0, 1.0); return vec2(uv.x, uv.y * 0.5); }
-  vec2 dryUV(vec2 uv) { uv = clamp(uv, 0.0, 1.0); return vec2(uv.x, 0.5 + uv.y * 0.5); }`;
+  vec2 dryUV(vec2 uv) { uv = clamp(uv, 0.0, 1.0); return uPacked ? vec2(uv.x, 0.5 + uv.y * 0.5) : uv; }`;
 
 export const LITTER_GLSL = `
   uniform sampler2D uLeaf, uLitter;
@@ -100,6 +109,7 @@ export const LITTER_GLSL = `
   // flow: the screen-space derivatives are taken before any branch.)
   float litter(vec2 wp, float grass, out vec3 col) {
     col = vec3(0.0);
+    if (uFall.x + uFall.y + uFall.z == 0.0 && uMagFall == 0.0) return 0.0;
     vec2 dwx = dFdx(wp), dwy = dFdy(wp);
     float px = sqrt(length(dwx) * length(dwy));                // metres per pixel on the ground
     vec2 luv = vec2((wp.x - uLeafRect.x) / (uLeafRect.z - uLeafRect.x), (uLeafRect.w - wp.y) / (uLeafRect.w - uLeafRect.y));
@@ -203,9 +213,9 @@ export const LITTER_GLSL = `
 // the layer on a library material (백양로's asphalt and pavers): on its upward faces, over the diffuse colour, with
 // the leaves' own roughness and the texture's relief pressed flat under them
 export function litterEdit(uniforms) {
-  const { uLeaf, uLitter, uLeafRect, uFall, uMag, uMagFall } = uniforms;
+  const { uLeaf, uPacked, uLitter, uLeafRect, uFall, uMag, uMagFall } = uniforms;
   return (sh) => {
-    Object.assign(sh.uniforms, { uLeaf, uLitter, uLeafRect, uFall, uMag, uMagFall });
+    Object.assign(sh.uniforms, { uLeaf, uPacked, uLitter, uLeafRect, uFall, uMag, uMagFall });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLitW;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>

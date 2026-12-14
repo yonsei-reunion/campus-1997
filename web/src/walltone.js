@@ -58,16 +58,17 @@ const WORLD = /* glsl */`
 // staircase lies in the joint. Which pixel of its quad a fragment is, is read off the derivative of the pixel parity,
 // whichever way the quads lie on gl_FragCoord. The three maps' uvs are renamed to the shifted ones (macros), so their
 // chunks, and any edit of them, stay as they are.
-function shuffle([nx, ny, ox, oy]) {
+function shuffle() {
   return /* glsl */`
 #ifdef USE_MAP
-  vec2 wvG = vMapUv * vec2(${f(nx)}, ${f(ny)}) - vec2(${f(ox)}, ${f(oy)});
+  vec2 wvG = vMapUv * uWallGrid.xy - uWallGrid.zw;
   vec2 wvDx = dFdx(wvG), wvDy = dFdy(wvG);
   vec2 wvPar = mod(floor(gl_FragCoord.xy), 2.0);
   vec2 wvCell = floor(wvG - wvDx * (dFdx(wvPar.x) > 0.0 ? wvPar.x : 1.0 - wvPar.x)
                           - wvDy * (dFdy(wvPar.y) > 0.0 ? wvPar.y : 1.0 - wvPar.y));
-  vec2 wvOff = vec2(${nx ? `floor(wvHash(wvCell, 1u) * ${f(nx)}) / ${f(nx)}` : 'wvHash(wvCell, 1u)'},
-                    floor(wvHash(wvCell, 2u) * ${f(ny)}) / ${f(ny)});
+  vec2 wvRand = vec2(wvHash(wvCell, 1u), wvHash(wvCell, 2u));
+  vec2 wvOff = floor(wvRand * uWallGrid.xy) / max(uWallGrid.xy, vec2(1.0));
+  if (uWallGrid.x == 0.0) wvOff.x = wvRand.x;  // courses spanning the whole width
   vec2 wvUv = vMapUv + wvOff;
   #define vMapUv wvUv
   #ifdef USE_NORMALMAP
@@ -90,15 +91,15 @@ const BROAD = /* glsl */`
   diffuseColor.rgb *= clamp(1.0 + 0.4 * wvM, 0.92, 1.08) * (1.0 + 0.12 * (wvA.g - 0.5) * vec3(1.0, 0.1, -0.9));
 }`;
 
-function panelTone([nx, ny, ox, oy], [tone, warm], shuffled) {
+function panelTone(shuffled) {
   return /* glsl */`
 #ifdef USE_MAP
 {
-  ${shuffled ? '' : `vec2 wvG = vMapUv * vec2(${f(nx)}, ${f(ny)}) - vec2(${f(ox)}, ${f(oy)});
+  ${shuffled ? '' : `vec2 wvG = vMapUv * uWallGrid.xy - uWallGrid.zw;
   vec2 wvDx = dFdx(wvG), wvDy = dFdy(wvG), wvCell = floor(wvG);`}
   float wvF = 1.0 - smoothstep(0.3, 0.7, max(length(wvDx), length(wvDy)));
   float wvB = wvHash(wvCell, 3u) - 0.5, wvC = wvHash(wvCell, 4u) - 0.5;
-  diffuseColor.rgb *= 1.0 + wvF * (${f(tone)} * wvB + ${f(warm)} * wvC * vec3(1.0, 0.1, -0.9));
+  diffuseColor.rgb *= 1.0 + wvF * (uWallTone.x * wvB + uWallTone.y * wvC * vec3(1.0, 0.1, -0.9));
 }
 #endif`;
 }
@@ -127,17 +128,23 @@ export function wallTone(name, d, noise) {
   const tone = grid && TONE[d.tex];
   const shuffled = !!grid && !MOBILE;
   const flat = !grid && !MOBILE && FLAT.has(d.tex);
-  const key = `wall${grid ? `G${d.tex}` : ''}${flat ? 'F' : ''}`;
+  const key = `wall${grid ? 'G' : ''}${flat ? 'F' : ''}`;
   const edit = (sh) => {
     sh.uniforms.uWallNoise = noise;
+    // The program is shared. Each material keeps its own panel layout and colours.
+    if (grid) {
+      sh.uniforms.uWallGrid = { value: grid };
+      sh.uniforms.uWallTone = { value: tone };
+    }
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>${COMMON}`)
+      .replace('#include <common>', `#include <common>${COMMON}
+${grid ? 'uniform vec4 uWallGrid; uniform vec2 uWallTone;' : ''}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         ${WORLD}
-        ${shuffled ? shuffle(grid) : ''}`)
+        ${shuffled ? shuffle() : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${BROAD}
-        ${grid ? panelTone(grid, tone, shuffled) : ''}
+        ${grid ? panelTone(shuffled) : ''}
         ${flat ? FLATTEN : ''}`);
   };
   return { key, edit };

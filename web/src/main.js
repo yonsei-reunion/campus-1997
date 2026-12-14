@@ -15,6 +15,7 @@ import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
 import { Fall } from './fall.js';
+import { FALL } from './litter.js';
 import { Player, Colliders, pointInPoly, lazyBVH, bvhInWorker } from './player.js';
 import { UI } from './ui.js';
 import { Post } from './post.js';
@@ -418,14 +419,21 @@ async function main() {
   if (terrainNorth) scene.add(terrainNorth);
   const groundBVH = bvhInWorker([terrain, terrainSouth, terrainNorth]);     // (the walker's ground rays: in by the Player)
   const grass = new Grass(renderer, scene, lib, hfNear, campus, sun);     // blades on the lawn round the camera
-  const fall = new Fall(renderer, scene, lib, hfNear, campus, sunMap);   // petals / leaves coming down round it
+  // No airborne petals or leaves in summer or September. Start their mask request
+  // alongside the terrain's when they are first needed (sharedBlob).
+  let fall;
+  function setFall(month) {
+    if (fall) fall.setSeason(month);
+    else if (FALL[month].some(Boolean)) fall = new Fall(renderer, scene, lib, hfNear, campus, sunMap);
+  }
+  setFall(season);
   const patches = [hfNear.ext && T.south, northPatch && T.north].filter(Boolean);
   scene.add(makeFarTerrain(hfFar, T.near.half, patches));
   scene.add(makeCity(hfFar, T.near.half, 1600, patches, hfFarRng));
   // the kits placed for good, the forest and the far hills' trees, drawn only where in view (world.js); whole into
   // the shadow cache
   const kitCull = new KitCuller();
-  shadows.wholeSets = (on) => kitCull.shadowPass(on);
+  shadows.wholeSets = (on) => { kitCull.shadowPass(on); chunks.shadowPass(on); };
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
     { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [] },
     hfFarRng);
@@ -1175,7 +1183,7 @@ async function main() {
     safeSet('y97-season', v);
     lib.setSeason(v);
     indoor?.setSeason?.(v);
-    fall.setSeason(v);
+    setFall(v);
     banners.userData.setSeason(v);
     posters.userData.setSeason(v);
     seasonButtons(v);
@@ -2613,7 +2621,7 @@ async function main() {
     updateAtmosphere(dt);
     forest.update(focus);
     grass.update(camera.position, tAcc);
-    fall.update(camera);
+    fall?.update(camera);
     camera.updateMatrixWorld();         // (the crowd's view: who is out of it skips their bones, life.js VIEW_PAD)
     crowdView.setFromProjectionMatrix(crowdViewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     crowd.update(dt, tAcc, started ? player : NOBODY, focus);
@@ -2678,7 +2686,8 @@ async function main() {
     const shotR = digicam.want && !post.taaOn ? Math.min(devicePixelRatio, 2) : 0, r0 = renderer.getPixelRatio();
     const sizeR = (r) => { renderer.setPixelRatio(r); post.composer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
     if (shotR > r0 + 0.01) sizeR(shotR);
-    post.draw(tAcc);
+    chunks.cull(camera);
+    try { post.draw(tAcc); } finally { chunks.restore(); }
     digicam.afterDraw();            // (a shot: the picture just drawn, before the browser lets it go)
     if (shotR > r0 + 0.01) sizeR(r0);
   };
