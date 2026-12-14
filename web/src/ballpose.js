@@ -48,6 +48,16 @@ export const PICK = { DOWN: 0.4, UP: 0.9 };
 // women's set shot is a little hop). Lift the person by it before pose()
 export const hopAt = (one, t) => (one ? 0.16 : 0.07) * bell((t - 0.34) / (2 * (SHOT.TOP - 0.34)));
 
+export const dribblePeriod = sp => 0.6 - 0.12 * Math.min(1, sp / 6);
+
+// Half a bounce, mirrored on the way up. The hand pushes for the first third, then
+// gravity alone accelerates the ball. Both height and speed agree at release.
+export function bounceDrop(height, half, phase) {
+  const t = Math.abs(phase - Math.round(phase)) * 2 * half, push = half / 3;
+  const extra = (height - 0.5 * G * half * half) / (push * (half - push / 2));
+  return 0.5 * G * t * t + extra * (t < push ? t * t / 2 : push * (t - push / 2));
+}
+
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const bell = (u) => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u));
 const lerp = (a, b, u) => a + (b - a) * u;

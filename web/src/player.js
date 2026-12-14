@@ -628,13 +628,17 @@ export class Player {
     if (g === null && this.groundAt(nx, nz, 400) === null) { nx = this.pos.x; nz = this.pos.z; g = this.groundAt(nx, nz); this.onEdge?.(); }
     g ??= this.hf.height(nx, -nz);
     if (ny <= g + 0.02 || (this.vy <= 0 && ny < g + 0.35)) { ny = g; this.vy = 0; }
+    // Only the distance actually covered drives the feet. A wall can stop the walker
+    // while a key is held, and a passing car can push them further than their stride.
+    const distance = Math.hypot(nx - this.pos.x, nz - this.pos.z);
+    const pace = dt > 0 ? Math.sign(this.speed) * Math.min(Math.abs(this.speed), distance / dt) : this.speed;
     this.pos.set(nx, ny, nz);
     this.actor.holder.rotation.y = this.heading;
     // turning on the spot: short steps round (characters.js turnStep), not a statue turned on a plate
-    if (!target && !this.speed && inp.turn) turnStep(this.actor);
-    else locomotion(this.actor, this.speed, WALK + 0.5);
+    if (Math.abs(pace) < 0.12 && inp.turn) turnStep(this.actor);
+    else locomotion(this.actor, pace, WALK + 0.5);
     const spin = dt > 0 ? clamp(wrapAngle(this.heading - h0) / dt, -SWAY.spin, SWAY.spin) : 0;
-    this.sway(dt, this.speed * spin);
+    this.sway(dt, pace * spin);
     this.look.release();
     this.actor.mixer.update(dt);
     this.gaze(dt, spin);

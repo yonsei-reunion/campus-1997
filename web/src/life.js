@@ -387,7 +387,7 @@ const _hip = new THREE.Vector3(), _head = new THREE.Vector3();
 const SEE = 2.4, WIDE = 0.78, OFF_MAX = 1.0, SIDESTEP = 0.75, STEER2 = 60 * 60, PATIENCE = 2.6;
 const _YOU = { walking: false };
 // the head of somebody sitting turns no further than this (rad), the neck doing its share
-const LOOK_MAX = 0.6, NECK_SHARE = 0.4;
+const LOOK_MAX = 0.6;
 // Nobody stops, starts or turns in one frame (measured 2026-12-11: a walker at a path's end came round at 990 degrees
 // a second still walking, one who stopped to talk lost 1.3 m/s in a frame, somebody standing came round to you on
 // their heels like a figure on a turntable):
@@ -490,13 +490,11 @@ export class Crowd {
         const legs = ['UpperLegL', 'UpperLegR'].map((b) => a.root.getObjectByName(b)).filter(Boolean);
         let hip = 0.29 * a.tall;
         if (legs.length) hip = legs.reduce((sum, b) => sum + b.getWorldPosition(_hip).y, 0) / legs.length;
-        a.holder.position.y = m.h + THIGH - hip;
         const head = a.root.getObjectByName('Head');
         const top = head ? head.getWorldPosition(_head).y + 0.24 * a.tall : hip + 0.75;
-        // (headRest: the head as the clip holds it. The turn is set from it, never added to the frame before)
-        const neck = a.root.getObjectByName('Neck');
-        const p = join(g, a, m.x, m.y, m.heading, { seated: true, head, headRest: head?.quaternion.clone(), neck, neckRest: neck?.quaternion.clone(),
-          look: 0, lookTo: 0, lookAt: rx() * 6 });
+        // Like hip, top is relative to the holder. Put it at the seat only after measuring both.
+        a.holder.position.y = m.h + THIGH - hip;
+        const p = join(g, a, m.x, m.y, m.heading, { seated: true, lookTo: 0, lookAt: rx() * 6 });
         p.top = top;
       }
     }
@@ -563,7 +561,7 @@ export class Crowd {
     for (const p of this.people) {
       const a = p.a, hp = a.holder.position;
       const far = (hp.x - camPos.x) ** 2 + (hp.z - camPos.z) ** 2;
-      let speed = 0, want = null;
+      let speed = 0, want = null, strideSpeed = 0;
       if (p.walking) {
         p.path.at(p.s, v);
         p.path.dir(p.s, d).multiplyScalar(p.dir);
@@ -608,6 +606,7 @@ export class Crowd {
           // sideways no faster than the stride allows (nobody slides standing), and facing where that takes them
           const step = Math.max(-1, Math.min(1, (p.offTo - p.off) / (SIDESTEP * dt || 1))) * SIDESTEP * Math.min(1, speed / p.speed + 0.25);
           p.off += step * dt;
+          strideSpeed = Math.hypot(speed, step);
           lat = p.side + p.off;
           // (the body no more than half a right angle off the path for it: the rest of a step aside is taken crabwise)
           if (to) want = along + Math.max(-0.5, Math.min(0.5, wrapAngle(Math.atan2(d.x * speed - d.y * step, -(d.y * speed + d.x * step)) - along)));
@@ -633,17 +632,10 @@ export class Crowd {
           }
         } else p.blockedT = 0;
       } else if (p.seated) {
-        // only the head turns: to you close by, else now and then to a bench mate or along the path
         if (t > p.lookAt) {
           p.lookAt = t + 4 + Math.random() * 9;
-          const tx = player.x - p.x, ty = player.y - p.y, mates = p.group.people;
-          const o = mates.length > 1 && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : null;
-          let to = null;
-          if (Math.hypot(tx, ty) < 3.5) to = Math.atan2(tx, -ty);
-          else if (o && o !== p) to = Math.atan2(o.x - p.x, -(o.y - p.y));
-          p.lookTo = to === null ? (Math.random() - 0.5) * 0.6 : Math.max(-LOOK_MAX, Math.min(LOOK_MAX, wrapAngle(to - p.heading)));
+          p.lookTo = (Math.random() - 0.5) * 0.6;
         }
-        p.look += (p.lookTo - p.look) * (1 - Math.exp(-dt * 2));
       } else {
         // you close by: the head turns to you (below); the body only for what the head cannot reach, a moment
         // later and stepping round, and back to where they stood once you have gone
@@ -686,21 +678,22 @@ export class Crowd {
       p.stillDone = still && (p.stillDone || seen);
       if (!seen) continue;
       if (p.seated) {
-        // (the head's turn starts from the pose it had on sitting down each time, not from the frame before: the
-        // mixer writes a bone only when its value has changed, and a turn added to the last one would spin the head)
         if (far < 45 * 45 || !p.posed) {
           p.posed = true;
           const clip = t < (p.talkUntil || 0) && a.actions['sit-talk'] ? 'sit-talk' : 'sit';
           if (a.current !== a.actions[clip]) play(a, clip, { fade: 0.5 });
+          // Keep the nods of sit-talk. Layer a look at the speaker or up at the player
+          // over this frame's pose, just as for somebody standing.
+          p.gaze?.release();
           a.mixer.update(dt);
-          if (p.head) { p.head.quaternion.copy(p.headRest); p.head.rotateY(p.look * (p.neck ? 1 - NECK_SHARE : 1)); }
-          if (p.neck) { p.neck.quaternion.copy(p.neckRest); p.neck.rotateY(p.look * NECK_SHARE); }
+          if (far < LOOK_NEAR2) this.seatedLook(p, dt, t, player);
+          else p.gaze?.reset();
         }
         continue;
       }
       // standing: on the phone, talking with the hands (not with a bag in one), or the pose of the moment
       a.stand = p.phone ? 'phone' : t < (p.talkUntil || 0) && !carriesInHand(a.bag) ? 'talk' : p.pose || 'idle';
-      if (p.stepping) turnStep(a); else locomotion(a, speed);
+      if (p.stepping) turnStep(a); else locomotion(a, strideSpeed);
       // distant people animate at half rate
       p.gaze?.release();
       if (far < 70 * 70) a.mixer.update(dt);
@@ -723,6 +716,20 @@ export class Crowd {
     }
     this.scanT -= dt;
     if (this.scanT <= 0) { this.scanT = 0.2; this.socialize(t, player, camPos); }
+  }
+
+  seatedLook(p, dt, t, player) {
+    const mate = t < p.withUntil && p.with;
+    const other = mate || player;
+    const dx = other.x - p.x, dy = other.y - p.y, d = Math.hypot(dx, dy);
+    const turn = wrapAngle(Math.atan2(dx, -dy) - p.heading);
+    let yaw = p.lookTo, pitch = 0;
+    if (mate || (d < 3.5 && Math.abs(turn) < 1.6)) {
+      yaw = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, turn));
+      const eye = mate ? mate.a.holder.position.y + mate.top - 0.12 : player.pos.y + player.eyeH;
+      pitch = Math.atan2(p.a.holder.position.y + p.top - 0.12 - eye, d);
+    }
+    (p.gaze ||= new HeadLook(p.a.root, p.a.holder)).update(dt, yaw, pitch);
   }
 
   // where p's head turns, rad to the left of the way the body faces (0: as the clip has it).  Standing: to you close

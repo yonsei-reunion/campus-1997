@@ -360,7 +360,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     if (kind === 'dribble' || kind === 'drive') {
       // (the bounce's phase from the time, so a held time shows it too)
       const sp = kind === 'drive' ? (p.meta['b-dribble']?.speed || 2.5) * a.tall : 0;
-      p.drib = (p.t / (0.6 - 0.12 * Math.min(1, sp / 6))) % 1;
+      p.drib = (p.t / BP.dribblePeriod(sp)) % 1;
       b.position.copy(local(HP.poseDribble(p, X, pv.getWorldPosition(new THREE.Vector3()).y, 0, sp).ball));
     } else if (kind === 'guard') { if (!p.clip) HP.poseGuard(p, X); else p.form.rest(); }
     else if (kind === 'steal') HP.poseSteal(p, X, null);

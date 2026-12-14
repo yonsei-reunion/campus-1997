@@ -6,7 +6,7 @@
 // court, or turning on a card of the page.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { R, ON, PALM, OPEN } from './ballpose.js';
+import { R, ON, PALM, OPEN, dribblePeriod, bounceDrop } from './ballpose.js';
 import { DIM } from './pickuprules.js';
 import { versioned } from './util.js';
 
@@ -197,9 +197,40 @@ export function layZ(Y, u, dunk) {
 // too)
 export class ArmKeep {
   constructor(root) {
-    this.list = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'FootL', 'FootR', 'Neck', 'Head']
+    this.list = ['ShoulderL', 'ShoulderR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'WristL', 'WristR', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'FootL', 'FootR', 'Neck', 'Head']
       .map((n) => root.getObjectByName(n)).filter(Boolean)
       .map((b) => ({ b, clip: b.quaternion.clone(), set: b.quaternion.clone(), pc: b.position.clone(), ps: b.position.clone(), on: false }));
+    this.arms = this.list.filter(x => /^(Shoulder|UpperArm|LowerArm|Wrist)/.test(x.b.name));
+  }
+  // The mixer blends the legs and torso. The arms are posed after it, so carry their last
+  // rotations across a gather or landing too. Keep the pose in the player's own frame.
+  easeArms(seconds) {
+    this.fade = { elapsed: 0, seconds };
+    for (const x of this.arms) {
+      (x.fromQ ||= new THREE.Quaternion()).copy(x.b.quaternion);
+      (x.fromP ||= new THREE.Vector3()).copy(x.b.position);
+    }
+  }
+  armWeight() { return this.fade ? ease(this.fade.elapsed / this.fade.seconds) : 1; }
+  blendArms(dt) {
+    const f = this.fade;
+    if (!f) return 1;
+    f.elapsed += dt;
+    const w = this.armWeight();
+    if (w === 1) this.fade = null;
+    else for (const { b, fromQ, fromP } of this.arms) {
+      b.quaternion.slerp(fromQ, 1 - w);
+      b.position.lerp(fromP, 1 - w);
+    }
+    return w;
+  }
+  // When a rebound goes out of reach the target can move by a whole arm in one frame.
+  // The shoulders and elbows take at least 0.15 s to swing through a right angle.
+  limitSwing(dt) {
+    for (const { b, set } of this.arms) {
+      const angle = set.angleTo(b.quaternion), max = 10 * dt;
+      if (angle > max) b.quaternion.slerp(set, 1 - max / angle);
+    }
   }
   restore() {
     for (const x of this.list) {
@@ -281,6 +312,15 @@ export const at = (X, f, r, up) => new THREE.Vector3().copy(X.o).addScaledVector
 // p: { a (actor), form (ballpose BallForm), h (height, m), reachW, t (s into the move), lift, ... } as the game keeps
 // its players; X: axesOf(p), floor: the floor's height (world)
 
+// The centre of a ball touching the right palm in its current pose, in world coordinates.
+export function palmBall(form) {
+  const hand = form.hands.sides[1];
+  const q = hand.wrist.getWorldQuaternion(_q);
+  return hand.wrist.getWorldPosition(new THREE.Vector3())
+    .addScaledVector(_v.copy(hand.along).applyQuaternion(q), PALM)
+    .addScaledVector(_v.copy(hand.palm).applyQuaternion(q), ON);
+}
+
 // the dribble: the ball down beside the right foot and up into the hand, the hand on it while it is high. p.drib: the
 // bounce's phase (0..1, the ball on the floor at 0.5), p.cross: a crossover ({ t, T }) or null; sp: the speed (m/s).
 // Gives the ball (world) and whether it hit the floor in this step. back (0..1): a defender right before him, the
@@ -289,26 +329,29 @@ export const at = (X, f, r, up) => new THREE.Vector3().copy(X.o).addScaledVector
 export function poseDribble(p, X, floor, dt, sp, back = 0) {
   p.form.last = null;
   const form = p.form;
-  const period = 0.6 - 0.12 * Math.min(1, sp / 6), was = p.drib;
+  const period = dribblePeriod(sp), was = p.drib;
   p.drib = (p.drib + dt / period) % 1;
   const bounced = was < 0.5 && p.drib >= 0.5 && dt > 0;
-  const top = (sp < 0.5 ? 0.5 : 0.56) * p.h, u = Math.abs(2 * p.drib - 1), zb = R + (top - R) * Math.pow(u, 0.75);
+  const moving = ease(sp / 1.4), top = (0.5 + 0.06 * moving) * p.h;
+  const drop = bounceDrop(top - R, period / 2, p.drib), zb = top - drop;
   const cr = p.cross ? Math.sin(Math.PI * clamp(p.cross.t / p.cross.T, 0, 1)) : 0;
   const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = at(X, fo, 0.27 - 0.42 * cr, 0);
   ball.y = floor + zb;
   form.arms.release();
-  form.stance.apply({ drop: (sp < 0.5 ? 0.05 : 0) + 0.07 * back, lean: 0.1 });
+  const enter = p.gather ? p.keep.armWeight() : 1;
+  form.stance.apply({ drop: (0.05 * (1 - moving) + 0.07 * back) * enter, lean: 0.1 * enter });
   p.a.holder.updateMatrixWorld(true);
-  const hz = Math.max(zb, top - 0.22), W = ball.clone();
-  W.y = floor + hz + ON;
-  W.addScaledVector(X.f, -PALM);
+  // Follow through with the fingertips, then let the wrist come back up to receive it.
+  const follow = ease((drop - 0.10) / 0.24);
+  const [hd, n] = handAt(X, -0.12 - 0.5 * follow);
+  const W = ball.clone().addScaledVector(n, -ON).addScaledVector(hd, -PALM);
+  W.y += (drop - 0.2) * follow;
   form.arms.applyArm(1, W, _v.copy(X.r).multiplyScalar(0.9).addScaledVector(X.f, -0.5).addScaledVector(UP, -0.3).normalize().clone(), 1);
-  const t = 0.35, hd = X.f.clone().multiplyScalar(Math.cos(t)).addScaledVector(UP, -Math.sin(t)), n = UP.clone().multiplyScalar(-Math.cos(t)).addScaledVector(X.f, -Math.sin(t));
   layHand(form.hands, 1, hd, n, 1, OPEN);
   if (back > 0.01) {
     form.arms.applyArm(0, at(X, 0.2, -0.34, 0.69 * p.h), _v.copy(X.r).multiplyScalar(-0.5).addScaledVector(X.f, -0.4).addScaledVector(UP, -0.75).normalize().clone(), 0.9 * back);
-    form.hands.curl(0, 0.55 * back);
   }
+  form.hands.curl(0, 0.55 * back);
   return { ball, bounced };
 }
 

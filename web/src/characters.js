@@ -1,7 +1,7 @@
 // People: Quaternius CC0 modular characters (blender/characters.py) driven by the shared rig clips,
 // in the manner of the sim-office engine (actors.js): a holder group, an AnimationMixer per person,
 // cross-faded clips, and walk/run cycles whose playback speed follows the ground speed (no foot sliding).
-// The clips are motion capture fitted to the rigs (blender/mocap.py): three walks of different paces (each with its
+// The clips are motion capture fitted to the rigs (blender/mocap.py): walks of different paces (each with its
 // own speed over the ground, the rig's `speeds`), a run, standing (idle, and shifting the weight, looking about, arms
 // folded, talking, on the phone), sitting and sitting talking; the wave, the reach and the shake of the head are
 // the pack's.  locomotion() takes the walk nearest the speed; whoever stands plays `a.stand` (life.js sets it).
@@ -15,6 +15,8 @@ import { HERO_BAGS, baggedGeometry } from './bags.js';
 import { MOBILE, mulberry, versioned } from './util.js';
 import { tallOf, statureOf, kindOf } from './who.js';
 import { girdleClip } from './armpose.js';
+import { MotionMixer, startMotion } from './motion.js';
+export { play, gesturing, locomotion, turnStep } from './motion.js';
 
 export const PEOPLE = {
   'p01': '게스 긴팔 티 · 연청바지',
@@ -1404,19 +1406,13 @@ export class Cast {
     root.position.y = src.lift;
     holder.add(root);
     const rig = this.rigs[src.rig];
-    const mixer = new THREE.AnimationMixer(root);
+    const mixer = new MotionMixer(root);
     const actions = {};
     for (const c of bag?.type === 'shoulder' ? this.carrying(rig, root, bag.side ?? -1) : rig.clips) actions[c.name] = mixer.clipAction(c);
     // (longer legs: longer strides at the same cadence)
     const a = { id, bag, holder, root, mixer, actions, current: null, walkSpeed: rig.walkSpeed * tall, runSpeed: rig.runSpeed * tall, after: null, tall,
       stand: 'idle', gait: null, walks: {}, runs: {}, bagLate: late ? { look, bare } : null };
-    // the walks, slowest first: clip -> its speed over the ground at this person's size
-    for (const n of WALKS) if (actions[n] && rig.speeds[n]) a.walks[n] = rig.speeds[n] * tall;
-    if (!Object.keys(a.walks).length) a.walks.walk = a.walkSpeed;
-    for (const n of RUNS) if (actions[n] && rig.speeds[n]) a.runs[n] = rig.speeds[n] * tall;
-    if (!Object.keys(a.runs).length && actions.sprint) a.runs.sprint = a.runSpeed;
-    mixer.addEventListener('finished', () => { const next = a.after || a.stand; a.after = null; play(a, next, { fade: 0.3 }); });
-    play(a, 'idle', { fade: 0 });
+    startMotion(a, rig.speeds);
     return a;
   }
 
@@ -1532,71 +1528,6 @@ function carryClip(root, clip, idle, S) {
   });
   return new THREE.AnimationClip(clip.name, clip.duration,
     clip.tracks.map((t) => (t === track ? new THREE.QuaternionKeyframeTrack(track.name, track.times, values) : t)));
-}
-
-export function play(a, name, opts = {}) {
-  const act = a.actions[name] || a.actions.idle;
-  if (!act) return null;
-  if (a.current === act && !opts.once) return act;
-  act.reset();
-  act.setLoop(opts.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
-  act.clampWhenFinished = !!opts.once;
-  act.timeScale = opts.speed || 1;
-  act.enabled = true;
-  act.setEffectiveWeight(1);
-  if (a.current && a.current !== act) act.crossFadeFrom(a.current, opts.fade ?? 0.25, false);
-  act.play();
-  a.current = act;
-  a.after = opts.once ? opts.then || null : null;
-  return act;
-}
-
-export const gesturing = (a) => a.current && a.current.loop === THREE.LoopOnce && a.current.isRunning();
-
-const WALKS = ['walk-slow', 'walk', 'walk-fast', 'walk-brisk'];
-// the runs: 'sprint' a jog (2.9 m/s), 'run' a run (4.6 m/s on the men's rig: the walker's 6.2 m/s at 1.4 times, not
-// the jog's 2.1 times; blender/mocap.py STRIDE_RUN)
-const RUNS = ['sprint', 'run'];
-// where in its cycle a clip has the left foot come down as the others do at their start ('run' starts on the right)
-const PHASE = { run: 0.5 };
-const STANDS = /^(idle|talk|phone)/;
-// the clip follows the ground speed: by the clip's measured foot speed, so feet do not slide.  Of the walks the one
-// whose own pace is nearest is played (kept until the speed is a quarter off it, so that it does not flicker between
-// two), and a walk or the run comes in at the stride the one before had reached (the cycles start on the same foot).
-// Standing: the clip `a.stand`; from one standing clip to another slowly (the feet stand differently in each).
-export function locomotion(a, speed, runThreshold = 3.6) {
-  if (gesturing(a)) return;
-  if (!speed) {
-    a.gait = null;
-    play(a, a.stand, { fade: a.current && STANDS.test(a.current.getClip().name) ? 0.9 : 0.3 });
-    return;
-  }
-  const v = Math.abs(speed);
-  const from = a.current;
-  const gaits = v > runThreshold && Object.keys(a.runs).length ? a.runs : a.walks;
-  let name = gaits[a.gait] ? a.gait : null;
-  if (!name || v > gaits[name] * 1.28 || v < gaits[name] * 0.78) {
-    name = null;
-    for (const n in gaits) if (!name || Math.abs(Math.log(v / gaits[n])) < Math.abs(Math.log(v / gaits[name]))) name = n;
-    a.gait = name;
-  }
-  inStep(from, play(a, name)).timeScale = Math.sign(speed) * v / gaits[name];
-}
-// turning on the spot: short steps round ('step': the slow walk's steps at 0.4 of their length, blender/mocap.py), or
-// the slow walk slowly on a rig without it
-export function turnStep(a) {
-  if (gesturing(a)) return;
-  if (!a.actions.step) { locomotion(a, 0.45); return; }
-  a.gait = null;
-  inStep(a.current, play(a, 'step')).timeScale = 1.25;
-}
-// a walk or a run coming in after another: at the same point of the stride
-function inStep(from, act) {
-  if (from && from !== act && /^(walk|sprint|run|step)/.test(from.getClip().name)) {
-    const f = from.time / from.getClip().duration - (PHASE[from.getClip().name] || 0) + (PHASE[act.getClip().name] || 0);
-    act.time = (f - Math.floor(f)) * act.getClip().duration;
-  }
-  return act;
 }
 
 // Small portraits of the heroes for the title card (idle pose, three-quarter view), drawn in the page's idle moments,

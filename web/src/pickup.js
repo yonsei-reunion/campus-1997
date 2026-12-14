@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
-import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy, BLOCK } from './hoopspose.js';
+import { DUNK, LAY, RIM, rimDip, dunkTimes, dunkSwing, loadHoops, addHoops, ArmKeep, layClipAt, jumpClipAt, reachOf, dunkH, layH, layZ, axesOf, at, palmBall, poseDribble, poseLay, poseJump, poseSteal, poseGuard, JOY, LEAP, joyLeap, poseJoy, BLOCK } from './hoopspose.js';
 import { aimOf, bankShot, launch, stepShot, flight, layFlight, makeOdds } from './pickupball.js';
 import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
@@ -1620,8 +1620,10 @@ export class Pickup {
       if (up && A['b-jump'] && M['b-jump']) { const m = M['b-jump'], act = loop('b-jump', 0, 0.12); act.time = lerp(m.takeoff, m.apex, clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)); lift = -(m.rise || 0) * a.tall * (1 - (1 - clamp((p.t - p.lay.tg) / (p.lay.TJ * 0.5), 0, 1)) ** 2); }
       else locomotion(a, Math.max(2.5, sp));
     } else if (has && A['b-dribble'] && M['b-dribble']) {
-      if (spd < 0.45 && A['b-stand']) loop('b-stand', 1, 0.25);
-      else {
+      if (spd < (a.gait2 === 'stand' ? 0.6 : 0.35) && A['b-stand']) {
+        a.gait2 = 'stand';
+        loop('b-stand', 1, 0.25);
+      } else {
         const slow = M['b-dribble'].speed * a.tall, fast = (M['b-drive']?.speed || 0) * a.tall;
         if (fast && A['b-drive'] && spd > (a.gait2 === 'drive' ? 2.6 : 3.2)) { a.gait2 = 'drive'; loop('b-drive', clamp(spd / fast, 0.6, 1.5), 0.22); }
         else { a.gait2 = 'dribble'; loop('b-dribble', clamp(spd / slow, 0.7, 2.1), 0.22); }
@@ -1640,6 +1642,24 @@ export class Pickup {
       else if (ss < (p.gd === 'low' ? 0.9 : 0.4)) { p.gd = 'low'; loop('b-guard', 1, 0.3); }
       else { p.gd = 'up'; locomotion(a, sf >= -0.3 ? Math.max(ss, 0.5) : -Math.max(ss, 0.5)); }
     } else { p.gd = null; p.up = 0; locomotion(a, sp > 0.35 ? (fwd >= -0.3 ? sp : -sp) : 0); }
+    // A new dribble starts in the hands. Gather the last bounce into a shot or pass,
+    // and let the arms settle into the next clip after a landing.
+    const motion = has && p.state === 'free' ? 'dribble' : p.state;
+    const receiving = b.state === 'pass' && b.to === p && b.T - b.t < 0.45;
+    if (motion !== p.motion) {
+      const dribble = motion === 'dribble', gather = p.motion === 'dribble' && has;
+      const landed = p.motion === 'layup' || p.motion === 'dunk' || p.motion === 'jump';
+      const take = motion === 'hold' && !form.grab;
+      if (dribble) p.drib = 0;
+      p.gather = null;
+      if (p.motion && (dribble || gather || landed || take || motion === 'jump')) {
+        // Arms up as the knees straighten for a block, down more slowly after landing.
+        p.keep.easeArms(motion === 'jump' || take ? 0.1 : landed ? 0.22 : 0.16);
+        // The last bounce can be well below the hand. Close that gap as the hands come together.
+        if (has && form.hands.ok && (dribble || gather)) p.gather = this.world(b.x, b.y, b.z).sub(palmBall(form));
+      }
+      p.motion = motion;
+    }
     this.world(p.x, p.y, Math.max(0, p.z + lift), a.holder.position);
     p.lift = lift;       // (the clip's own rise, < 0: the holder put down by it, the body up by it; the arms' targets up by it)
     a.holder.rotation.y = this.yawOf(p.dir - PROTECT.turn * p.prot);
@@ -1658,11 +1678,11 @@ export class Pickup {
     else if (p.state === 'layup' || p.state === 'dunk') ballW = this.poseLay(p);
     else if (p.state === 'jump') this.poseJump(p, dt);
     else if (p.state === 'steal') this.poseSteal(p);
-    else if (has) ballW = this.poseDribble(p, dt, p.spd ?? sp);
-    else if (b.state === 'pass' && b.to === p && b.T - b.t < 0.45) {
+    else if (has) ballW = this.poseDribble(p, p.gather ? 0 : dt, p.spd ?? sp);
+    else if (receiving) {
       // (the hands up before the chest for it, turned to where it comes from: there by 0.15 s before it is)
       const e = this.passEnd(b);
-      form.pose('catch', { at: this.world(b.x, b.y, b.z), to: this.world(e.x, e.y, e.z), w: ease((0.45 - (b.T - b.t)) / 0.3) });
+      form.pose('catch', { at: this.world(b.x, b.y, b.z), to: this.world(e.x, e.y, e.z), w: ease(Math.min((0.45 - (b.T - b.t)) / 0.3, b.t / 0.12)) });
     }
     else if (J) {
       // (a high five: the hands meet between the two, over the taller head)
@@ -1670,12 +1690,17 @@ export class Pickup {
       if (J.kind === 'five' && q) J.at = this.world((p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(p.h, q.h) + 0.3);
       poseJoy(p, this.axes(p), J);
     }
+    else if (p.freeW > 0 && form.last) form.pose('free', { w: ease(p.freeW) });
     else if (def && sp < 3.3 && !A['b-guard']) this.poseGuard(p);
     else if (def && sp < 3.3 && p.up > 0.01) { form.last = null; form.arms.release(); form.stance.apply({ lean: -p.up }); }
-    else if (p.freeW > 0 && form.last) form.pose('free', { w: ease(p.freeW) });
     else posed = false;
     if (!posed && p.posed && form.ok) { form.rest(); for (const i of [0, 1]) form.hands.curl(i, 0); }
     p.posed = posed;
+    const weight = p.keep.blendArms(dt);
+    if (p.gather && ballW && weight < 1) ballW.copy(palmBall(form)).addScaledVector(p.gather, 1 - weight);
+    if (weight === 1) p.gather = null;
+    // Leave the actual contact pose alone when catching or blocking the ball.
+    if ((motion === 'free' && !receiving && !J) || (motion === 'jump' && !b.stick && !(p.bw > 0.1))) p.keep.limitSwing(dt);
     p.keep.mark();
     if ((has || (b.state === 'slam' && b.slam.S.by === p)) && ballW) { const q = this.court(ballW); b.x = q.x; b.y = q.y; b.z = Math.max(R, q.z); }
   }
