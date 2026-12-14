@@ -29,6 +29,7 @@ const BACK = 8.4;                    // the back wall (a store room behind it, i
 const SD = 0.24;                     // the racks' depth
 const RACK_H = 2.05, PLINTH = 0.1, ROWS = 14, PITCH = (RACK_H - PLINTH - 0.05) / ROWS;
 const ISLE_H = 0.95;
+const STOOL_H = 0.62;                // the shopkeeper's stool: its seat's top
 const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 
 export class Recordshop {
@@ -123,6 +124,7 @@ export class Recordshop {
     M.glass = new THREE.MeshBasicMaterial({ color: 0x2c3840 });       // (backdrop(): the street seen through it)
     M.register = std({ color: 0xd9d3c2, roughness: 0.6 });
     M.keys = std({ color: 0x3a3a3c, roughness: 0.6 });
+    M.vinyl = std({ color: 0x2b2224, roughness: 0.5 });              // the stool's seat (guessed)
     M.lamp = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, emissiveIntensity: 1.5, emissive: 0xffffff, emissiveMap: tex(canvas(64, 256, (x, w, h) => {
       x.fillStyle = '#c4c4bf'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#ffffff'; x.fillRect(w * 0.3, 6, w * 0.4, h - 12);
@@ -420,6 +422,26 @@ export class Recordshop {
     this.block([[u0 - 0.04, v0 - 0.06], [u1 + 0.04, v0 - 0.06], [u1 + 0.04, v1 + 0.03], [u0 - 0.04, v1 + 0.03]]);
     this.block([[1.0, sv - 0.02], [2.6, sv - 0.02], [2.6, CW], [1.0, CW]]);
     this.block([[0.95, v1], [u1 + 0.04, v1], [u1 + 0.04, CW], [0.95, CW]]);      // (behind the counter: the shopkeeper's)
+    this.stool(...this.SEAT);
+  }
+  // the shopkeeper's tall stool (seatDown: its top at STOOL_H): a round cushion on a steel frame of four legs and a
+  // ring of bars for the feet
+  stool(u, v) {
+    const R = 0.18, N = 12, h1 = STOOL_H, h0 = h1 - 0.06, L = 0.15, t = 0.012;
+    const P = (i, r, h) => [u + Math.cos(2 * Math.PI * i / N) * r, v + Math.sin(2 * Math.PI * i / N) * r, h];
+    for (let i = 0; i < N; i++) {
+      const am = 2 * Math.PI * (i + 0.5) / N, out = [Math.cos(am), Math.sin(am), 0];
+      this.face('vinyl', [P(i, R, h0), P(i + 1, R, h0), P(i + 1, R, h1), P(i, R, h1)], out);
+      this.face('vinyl', [[u, v, h1 + 0.01], P(i, R - 0.03, h1 + 0.01), P(i + 1, R - 0.03, h1 + 0.01), [u, v, h1 + 0.01]], [0, 0, 1]);
+      this.face('vinyl', [P(i, R, h1), P(i + 1, R, h1), P(i + 1, R - 0.03, h1 + 0.01), P(i, R - 0.03, h1 + 0.01)], [out[0], out[1], 1]);
+      this.face('black', [[u, v, h0], P(i, R, h0), P(i + 1, R, h0), [u, v, h0]], [0, 0, -1]);
+    }
+    for (const [su, sv] of [[-L, -L], [L, -L], [L, L], [-L, L]]) this.ubox('steel', u + su - t, u + su + t, v + sv - t, v + sv + t, 0, h0, 'fkse');
+    const fh = 0.26;
+    for (const s of [-L, L]) {
+      this.ubox('steel', u - L, u + L, v + s - t * 0.8, v + s + t * 0.8, fh - t, fh + t, 'tbfk');
+      this.ubox('steel', u + s - t * 0.8, u + s + t * 0.8, v - L, v + L, fh - t, fh + t, 'tbse');
+    }
   }
 
   // ---------------------------------------------------------------- the street through the glass (bookshop.js backdrop)
@@ -481,7 +503,7 @@ export class Recordshop {
     const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
     let hy = 0.29 * a.tall;
     if (legs.length) hy = legs.reduce((s, q) => s + q.getWorldPosition(new THREE.Vector3()).y, 0) / legs.length - a.holder.position.y;
-    a.holder.position.y = this.f.z + 0.62 + 0.085 - hy;          // (a tall stool behind the counter)
+    a.holder.position.y = this.f.z + STOOL_H + 0.085 - hy;       // (the tall stool behind the counter: stool())
   }
 
   // ---------------------------------------------------------------- each frame
