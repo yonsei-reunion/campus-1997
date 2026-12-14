@@ -35,10 +35,14 @@ ALBUMS = [
     ('exhibition1', 'MPREb_6P4bICP3gAb', '전람회', 'Exhibition', '1집', '1994-05'),
     ('exhibition2', 'MPREb_YdecoXrqFSD', '전람회', 'Exhibition 2', '2집', '1996-04'),
     ('exhibition3', 'MPREb_CuqC33Q1Wxf', '전람회', '졸업', '3집', '1997-01'),
+    ('toy1', 'MPREb_t5IERAUWuIU', '토이', '내 마음속에', '1집', '1994-10'),
     ('toy2', 'MPREb_vzbK4m85E0z', '토이', 'YOUHEEYEOL', '2집', '1996-02'),
+    # 토이 3집은 1997년 10월(게임의 때 뒤): 사용자가 넣어 달라고 함(2026-12-15)
+    ('toy3', 'MPREb_mncIKqCvzbI', '토이', 'Present', '3집', '1997-10'),
     ('kks4', 'MPREb_e7jC5DKUxwL', '김광석', '네번째', '4집', '1994'),
     ('panic1', 'MPREb_aikqGwfF5zM', '패닉', 'Panic', '1집', '1995-10'),
     ('015b5', 'MPREb_4geLTTjD4jP', '015B', 'Big 5', '5집', '1994-11'),
+    ('015b6', 'MPREb_35VXE3CBTcz', '015B', 'The Sixth Sense - Farewell To The World', '6집', '1996-05'),
     ('next_home', 'MPREb_7BMPUb8X8ls', '넥스트', 'Home', '1집', '1992-06'),
     # (id 의 next1 은 산 테이프 기록 때문에 그대로: 이 앨범은 2집, 2026-12-15 까지 「1집」으로 잘못 적었음)
     ('next1', 'MPREb_5vzMiy8CsOr', '넥스트', 'The Return of N.EX.T Part 1: The Being', '2집', '1994-05'),
@@ -46,6 +50,8 @@ ALBUMS = [
     ('leesora1', 'MPREb_bkMASlNuQva', '이소라', 'Vol.1', '1집', '1995-09'),
     ('leesora2', 'MPREb_PdaxZeLMoPO', '이소라', '영화에서처럼', '2집', '1996'),
     ('lsh4', 'MPREb_6kRIKzMWg4I', '이승환', 'Human', '4집', '1995'),
+    ('seotaiji2', 'MPREb_66qNiT1WuHw', '서태지와 아이들', 'Seotaiji and Boys II', '2집', '1993-06'),
+    ('seotaiji3', 'MPREb_HRpO3NmKFSk', '서태지와 아이들', 'Seotaiji and Boys III', '3집', '1994-08'),
     ('seotaiji4', 'MPREb_2UdUgoFyrJC', '서태지와 아이들', 'Seotaiji and Boys IV', '4집', '1995-10'),
     ('kgm3', 'MPREb_WbINP0lTZtx', '김건모', '잘못된 만남', '3집', '1995-01'),
     ('ssh5', 'MPREb_iERNFHXodQ7', '신승훈', '나보다 조금 더 높은 곳에 니가 있을 뿐', '5집', '1996'),
@@ -177,6 +183,12 @@ TITLES = {
     'k_kxpxcVh5c': '거짓말이야 (Radio Version)', 'eubHa0156Is': '무아지경', 'q-goc8nDMRg': 'DOC와 춤을…',
     'SEym8khDy1Y': '꼴통일기', 'sjAZWUSALpE': '5분 대기조', '9dOy3-qSvrw': '미안해', 'B5zA-jX1rvY': '모르겠어?',
     '-AHin-hDGXI': '뱃놀이', 'yZDcKAZLWDE': '마음대로 해', 'a5oXuVlGYII': '삐걱삐걱 (Instrumental)',
+    # 서태지와 아이들 2 · 3집(YouTube Music 의 영문 이름 → 앨범의 이름)
+    'dghgOkrusEo': 'Yo! Taiji!', 'QNQI5J2gHl4': '하여가', 'ReER2T3NGHg': '우리들만의 추억', 'q5seUadBF3Y': '죽음의 늪',
+    '3xQ1ZgxqrBk': '너에게', 'wVC9ENi6Xco': '수시아', 'GQDZlZUEapA': '마지막 축제', 'dvrkN6C8ZtU': '우리들만의 추억 (Inst.)',
+    'Hh7bhlkdWO8': 'Yo! Taiji!', '3hzlBDUBxec': '발해를 꿈꾸며', 'nWTexDh7uQw': '아이들의 눈으로', '7WdQHRktpbA': '교실 이데아',
+    'vLY45rBAYFg': '내 맘이야', 'eZeXkHPvDH8': '제킬 박사와 하이드', 'JRjU4XEiuQM': '영원', 'ZSlj6i6JuwA': '발해를 꿈꾸며 (Inst.)',
+    'cTz2JvocQII': '널 지우려 해',
     '-5f7L0-GD2w': '나는 쓰레기야 Part 1',      # 넥스트 3집: 「I`m useless Part.1 - 나는 쓰레기야 Part 1」
     # 주주클럽 1집(YouTube Music 의 중국어 이름 → 앨범의 이름)
     '5-FSQ_yTCoc': '공주병', 'eL9J31knS9M': '16/20 (열여섯 스물)', 'EKyaH2CJnAo': '나는 나', 'Oft_v7wbKN8': '돈이 드니',
@@ -197,6 +209,8 @@ def clean(t):
 
 # 뒤의 재발매에 더한 곡(1997년의 테이프에 없음): 앨범 id → 곡 번호(0부터)
 DROP = {
+    'seotaiji2': list(range(8, 16)),    # '94 마지막 축제 라이브 다섯, 하여가 리믹스 · TV Edit, 죽음의 늪 '05 Zero
+    'seotaiji3': list(range(9, 16)),    # '95 하늘로 가는 이별 라이브 여섯, 교실 이데아 '07 리믹스
     'seotaiji4': [10, 11, 12],          # 슬픈 아픔 · 필승('04 Zero 라이브), Come Back Home('07 리믹스)
     'fugees_score': [13, 14, 15, 16],   # Expanded Edition: Fu-Gee-La 리믹스 셋, Mista Mista
     'mrbig_lean': [12, 13, 14],         # Expanded: Alive and Kickin' · Green-Tinted Sixties Mind · To Be With You 의 다른 판
