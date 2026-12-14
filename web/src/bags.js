@@ -85,7 +85,7 @@ export function crowdBag(id, n) {
 // ---------------------------------------------------------------------------------------------------------------
 // the person's build, read off their bind-pose vertices: torso front / back and half width in 2 cm bands (arms,
 // hands, neck and head left out, the legs and a dress kept), the top of the shoulders, the bones' rest positions
-const ARM = /^(UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Neck|Head)/;
+const ARM = /^(UpperArm|LowerArm|Elbow|Wrist|Index|Middle|Ring|Pinky|Thumb|Neck|Head)/;
 const Y0 = 0.3, DY = 0.02, NB = 70;
 const fits = new Map();
 

@@ -46,11 +46,11 @@ gname = {g.index: g.name for g in mesh.vertex_groups}
 def kind(n):
     side = n[-1] if n[-2:] in ('.L', '.R') else ''
     base = n.split('.')[0]
-    if base in ('UpperArm', 'LowerArm', 'Wrist') or base[:-1] in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
+    if base in ('UpperArm', 'LowerArm', 'Elbow', 'Wrist') or base[:-1] in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
         return 'arm' + side
     if base in ('Wrist',) or base[:-1] in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
         return 'hand' + side
-    if base in ('UpperLeg', 'LowerLeg', 'Foot', 'PT'):
+    if base in ('UpperLeg', 'LowerLeg', 'Knee', 'Foot', 'PT'):
         return 'leg' + side
     if base in ('Head', 'Neck'):
         return 'head'

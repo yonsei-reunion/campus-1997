@@ -383,16 +383,30 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       float pNoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
         return mix( mix( mix( pHash( i ), pHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( pHash( i + vec3( 0, 1, 0 ) ), pHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                     mix( mix( pHash( i + vec3( 0, 0, 1 ) ), pHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( pHash( i + vec3( 0, 1, 1 ) ), pHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
-      // the height of the folds of cloth (m) over the rest pose (y up, m): trousers stack up at the ankle and crease
-      // behind the knee and at the crotch, tops drape and gather at the hem
+      // Relief in metres on the rest pose. Use the cut's knee and hem heights, so a tall shoe or a
+      // shorter leg doesn't leave a stack of folds floating above the cuff. The big ridges are in the mesh.
       float pFolds( vec3 p, float trousers ) {
-        float n1 = pNoise( p * vec3( 13.0, 4.0, 13.0 ) ), n2 = pNoise( p * vec3( 5.0, 9.0, 5.0 ) + 7.0 );
-        float legs = max( trousers, step( p.y, 0.45 ) );      // (shoes; a top's hem hangs to the hips: no line across it)
-        float stack = sin( p.y * 96.0 + 8.0 * n1 ) * smoothstep( 0.30, 0.08, p.y ) * ( 0.35 + 0.9 * n2 );
-        float knee = sin( p.y * 74.0 + 6.0 * n1 + p.x * 20.0 ) * exp( - pow( ( p.y - 0.50 ) / 0.09, 2.0 ) ) * 0.45;
-        float crotch = sin( ( p.y + abs( p.x ) * 0.8 ) * 86.0 + 4.0 * n2 ) * exp( - pow( ( p.y - 0.84 ) / 0.07, 2.0 ) ) * 0.6;
-        float top = ( pNoise( p * vec3( 11.0, 17.0, 11.0 ) ) - 0.5 ) * 1.4 + sin( p.y * 64.0 + 5.0 * n1 ) * exp( - pow( ( p.y - 0.96 ) / 0.09, 2.0 ) ) * 0.6;
-        return 0.0032 * mix( top, stack + knee + crotch + ( n2 - 0.5 ) * 1.4, legs );
+        float ax = abs( p.x );
+        float n = pNoise( p * vec3( 12.0, 6.0, 11.0 ) ) - 0.5;
+        if ( trousers > 0.5 ) {
+          float h = vLeg.z * ${LEG_TOP}, front = vLeg.x;
+          float stack = ( 1.0 - smoothstep( 0.04, 0.23, h ) ) * smoothstep( 0.0, 0.04, h );
+          float knee = ( 1.0 - smoothstep( 0.01, 0.14, abs( h - 0.49 ) ) ) * ( 1.0 - 0.8 * front );
+          float hip = 1.0 - smoothstep( 0.01, 0.12, abs( h - 0.93 ) );
+          float crease = sin( h * 83.0 + p.x * 24.0 + n * 6.0 );
+          float pull = sin( ( p.y + ax * 0.34 ) * 91.0 + n * 7.0 );
+          return 0.0032 * ( n + crease * ( 0.62 * stack + 0.68 * knee ) + 0.34 * hip * pull );
+        }
+        // Sleeves lie along X before skinning. Gather at the elbow and cuff, with the longer folds
+        // hanging vertically down the trunk and shorter ones running in from the waist.
+        float sleeve = smoothstep( 0.17, 0.24, ax );
+        float bunch = 1.0 - smoothstep( 0.0, 0.11, min( abs( ax - 0.41 ), abs( ax - 0.58 ) ) );
+        float waist = 1.0 - smoothstep( 0.0, 0.19, abs( p.y - 1.00 ) );
+        float along = sleeve > 0.5 ? ax + 0.45 * p.z : p.y + 0.23 * p.x;
+        float tuck = sin( 83.0 * along + 10.0 * n );
+        float drape = pNoise( p * vec3( 22.0, 3.0, 19.0 ) ) - 0.5;
+        float side = smoothstep( 0.0, 0.12, ax ) * ( 1.0 - smoothstep( 0.16, 0.20, ax ) );
+        return 0.0032 * ( n + drape * waist * ( 1.0 - sleeve ) + tuck * ( 0.34 * waist * side + 0.48 * bunch ) );
       }` : ''}`)
     .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vPart.x;
       float pCloth = 1.0 - step( 0.5, vPart.y ), pSkin = step( 0.5, vPart.y ) * ( 1.0 - step( 1.5, vPart.y ) );
@@ -676,7 +690,8 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       }`);
   if (FINE) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
-        float pH = pFolds( vRest, pLegs ) * pCloth * pNear + ( pLock - 0.5 ) * 0.0022 * pHairN;       // (locks stand off one another)
+        float pH = ( pLock - 0.5 ) * 0.0022 * pHairN;
+        if ( pCloth * pNear > 0.0 ) pH += pFolds( vRest, pLegs ) * pNear;
         // (the skin's grain, from very near: its shine is broken up, not a film's)
         float pPore = pSkin * ( 1.0 - smoothstep( 0.0003, 0.0010, pHairM ) );
         if ( pPore > 0.0 ) pH += ( pNoise( vRest * 2600.0 ) + 0.6 * pNoise( vRest * 900.0 ) - 0.8 ) * ${SKIN_SUN.pore.toFixed(6)} * pPore;
@@ -1234,11 +1249,11 @@ function skirtTube(root, meshes) {
 //        It grows as the square of the turn and is all there by `full` (1 - cos of the turn: 1.3 is 107 degrees
 //        from hanging, an arm 30 degrees above level), so a level arm has a third of it and a walking arm none
 export const CAP = { gain: 0.2, max: 1.3, lift: 0.032, full: 1.3 };
-const CAP_REST = new WeakMap(), _cv = new THREE.Vector3(), _cc = new THREE.Vector3();
+const _cv = new THREE.Vector3(), _cc = new THREE.Vector3(), _half = new THREE.Quaternion();
 function capTurn(cap, arm) {
-  let q0 = CAP_REST.get(cap);
-  if (!q0) CAP_REST.set(cap, q0 = cap.quaternion.clone());       // (as the model has it: the upper arm's own, at rest)
-  cap.quaternion.copy(q0).slerp(arm.quaternion, 0.5);
+  // Keep the local quaternion at rest. The normalized sum on the short arc is exactly slerp at 1/2.
+  const q0 = cap.quaternion, q = arm.quaternion, s = q0.dot(q) < 0 ? -1 : 1;
+  _half.set(q0.x + s * q.x, q0.y + s * q.y, q0.z + s * q.z, q0.w + s * q.w).normalize();
   cap.position.copy(arm.position);
   const h = cap.userData.hang;
   if (h) {
@@ -1246,25 +1261,40 @@ function capTurn(cap, arm) {
     const far = 1 - (_cv.x * h[0] + _cv.y * h[1] + _cv.z * h[2]);        // (0 hanging, 2 turned right round)
     const k = Math.min(CAP.max, 1 + CAP.gain * far);
     cap.scale.set(k, 1, k);
-    _cc.set(0, 1, 0).applyQuaternion(cap.quaternion);
+    _cc.set(0, 1, 0).applyQuaternion(_half);
     const along = _cc.x * h[0] + _cc.y * h[1] + _cc.z * h[2];
     _cv.set(along * _cc.x - h[0], along * _cc.y - h[1], along * _cc.z - h[2]);
     const len = _cv.length();
     if (len > 1e-4) cap.position.addScaledVector(_cv, CAP.lift * Math.min(1, (far / CAP.full) ** 2) / len);
   }
-  cap.updateMatrix();
+  cap.matrix.compose(cap.position, _half, cap.scale);
   cap.matrixWorld.multiplyMatrices(cap.parent.matrixWorld, cap.matrix);
 }
-const capsOf = (root) => ['L', 'R'].map((S) => [root.getObjectByName('Cap' + S), root.getObjectByName('UpperArm' + S)]).filter(([c, a]) => c && a);
-// the caps of a figure set as its arms are now (its bones' world matrices current): for what reads the bones itself
-export function setCaps(root) { for (const [cap, arm] of capsOf(root)) capTurn(cap, arm); }
-function shoulderCaps(root, meshes) {
+// The elbows and knees (bend_joints) use the same half turn about their own pivots. Only shoulders
+// have a hanging direction and need the extra lift. All three follow the final pose, including IK.
+function capsOf(root) {
+  const pairs = [];
+  for (const side of ['L', 'R']) {
+    for (const [name, limb] of [['Cap', 'UpperArm'], ['Elbow', 'LowerArm'], ['Knee', 'LowerLeg']]) {
+      const cap = root.getObjectByName(name + side), bone = root.getObjectByName(limb + side);
+      if (cap && bone) pairs.push([cap, bone]);
+    }
+  }
+  return pairs;
+}
+export function setCaps(root) { for (const [cap, bone] of capsOf(root)) capTurn(cap, bone); }
+function jointCaps(root, meshes) {
   const caps = capsOf(root);
   if (!caps.length) return;
-  for (const [cap] of caps) if (!CAP_REST.has(cap)) CAP_REST.set(cap, cap.quaternion.clone());
+  // Leaf bones. Both matrices are written by capTurn just before the skin is drawn.
+  for (const [cap] of caps) cap.matrixAutoUpdate = cap.matrixWorldAutoUpdate = false;
   for (const sk of new Set(meshes.map((m) => m.skeleton))) {
+    // Four RGBA pixels per bone. At 68 bones Three's square grows from 16x16 to 20x20. Use the
+    // original array directly with four matrices per row (one if the last row would need padding).
+    const cols = sk.bones.length % 4 ? 1 : 4;
+    sk.boneTexture = new THREE.DataTexture(sk.boneMatrices, 4 * cols, sk.bones.length / cols, THREE.RGBAFormat, THREE.FloatType);
     const update = sk.update;
-    sk.update = function () { for (const [cap, arm] of caps) capTurn(cap, arm); update.call(this); };
+    sk.update = function () { for (const [cap, bone] of caps) capTurn(cap, bone); update.call(this); };
   }
 }
 
@@ -1275,7 +1305,7 @@ function shoulderCaps(root, meshes) {
 // The glasses are left out of it (from there on they are the drawn ones only, faceLod), a bag's few triangles kept.
 // Each person's mesh goes under a THREE.LOD with its far twin, bound to the same skeleton: three picks one per frame.
 const FAR_AT = MOBILE ? 20 : 30, FAR_GIVE = 0.08;
-const FAR_SHARE = 0.265, FAR_ERR = 0.01;        // (share of the triangles aimed at: about 3,000, as before the face's finer
+const FAR_SHARE = 0.253, FAR_ERR = 0.01;        // (share of the triangles aimed at: about 3,000, as before the face's finer
 //                                                 sheets came, blender/characters.py head_face; error held to 1 % of the model's size)
 // the model's own triangles but the glasses', simplified: { index (Uint32Array), count: the model's index length }
 function farIndexOf(geo, ranges) {
@@ -1397,7 +1427,7 @@ export class Cast {
       if (src.far && full.index) withFar(o, full, src.far);
     }
     skirtTube(root, meshes);
-    shoulderCaps(root, meshes);
+    jointCaps(root, meshes);
     const [wide, tall] = scale || look?.scale || [1, 1];
     holder.scale.set(wide, tall, wide);
     // frustum culled by the posed bounds above (off-screen people cost nothing, in the shadow pass too)

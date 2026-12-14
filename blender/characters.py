@@ -1892,13 +1892,33 @@ def _lerp_at(vals, f):
     return vals[i] + (vals[i + 1] - vals[i]) * (f - i)
 
 
+def _rows(bm, axis, levels):
+    """Add cross sections to the T pose, keeping the weights, UVs and cloth coordinates between rows."""
+    import bmesh
+    for level in levels:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=.0001,
+                               plane_co=axis * level, plane_no=axis)
+
+
 def cut_trousers(ob, arm, C):
     """Give the trousers of `ob` (the legs of a built person, in the rest pose) the cut C (one of CUTS), and every
     vertex of theirs its place on the leg in the attribute LEG: which way it faces round the leg (x: 1 the front, -1
     the back; y: 1 the outside, -1 the inside, a unit vector), its height (LEG_TOP) and 1, each as 0..1.  The game
     draws the denim's wash, the seams, the pockets and the hem by these (web/src/characters.js)."""
+    import bmesh
     me, mw = ob.data, ob.matrix_world.copy()
     inv = mw.inverted()
+    # Long triangles from the calf to the shoe give the hem the outline of a pipe. Cut across the original
+    # leg first, so the new rows follow the slope over the instep when the hem is lowered.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.transform(mw)
+    bottom = min(v.co.z for v in bm.verts)
+    knee = (arm.matrix_world @ arm.data.bones['LowerLeg.L'].head_local).z
+    _rows(bm, Vector((0, 0, 1)), [bottom + (knee - bottom) * t for t in (.10, .185, .28, .40)])
+    bm.transform(inv)
+    bm.to_mesh(me)
+    bm.free()
     skin = _skin_verts(me)
     co = {v.index: mw @ v.co for v in me.vertices if v.index not in skin}
     names = {g.index: g.name for g in ob.vertex_groups}
@@ -2006,6 +2026,17 @@ def cut_trousers(ob, arm, C):
         if c.z < z_knee:                              # the leg drawn out from the knee to where its hem ends
             end = C['floor'] + C['rise'] * _smooth(0.0, 1.0, -d)
             c.z = z_knee - (z_knee - c.z) * (z_knee - end) / (z_knee - zb)
+            # The cloth buckles above the shoe, more on long, wide cuts. Two slanting ridges meet at the side
+            # seam. Keep the edge itself, and the clearance between the legs, where the pattern put them.
+            if v < .26:
+                h = v + .012 * s * u
+                fold = (math.exp(-((h - .055 - .014 * d) / .031) ** 2)
+                        - .60 * math.exp(-((h - .095) / .024) ** 2)
+                        + .68 * math.exp(-((h - .139 + .025 * d) / .038) ** 2))
+                ease = .003 + .008 * _smooth(.060, .098, C['hem'][0])
+                dr = ease * fold * _smooth(.008, .045, v) * _smooth(-1, -.35, u)
+                c.x += s * u * dr
+                c.y += d * dr
     for v in me.vertices:
         if v.index in co:
             v.co = inv @ co[v.index]
@@ -5936,6 +5967,60 @@ def shoulder_caps(parts, arm, rig):
     return moved, worst
 
 
+def bend_joints(mesh, arm):
+    """Round elbows and knees. The two bones' linear blend pinches the outside of a right angle to 71% of
+    its radius. A third bone, rotated halfway by the game, carries the outside across the bend. Leave the
+    crease inside free to close. The original bones and their tracks still place the wrists and ankles."""
+    import bmesh
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    joints = []
+    for side in ('.L', '.R'):
+        for limb, name in (('Arm', 'Elbow'), ('Leg', 'Knee')):
+            lower = eb['Lower' + limb + side]
+            b = eb.new(name + side)
+            b.head, b.tail, b.roll = lower.head.copy(), lower.tail.copy(), lower.roll
+            b.parent = lower.parent
+            joints.append((limb, side, b.name, b.head.copy()))
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    # The arms at rest lie along X. Some sleeves span 8 cm with no section at the elbow.
+    for limb, side, name, centre in joints:
+        if limb == 'Arm':
+            _rows(bm, Vector((1, 0, 0)), [centre.x - .013, centre.x + .013])
+        elif side == '.L':
+            _rows(bm, Vector((0, 0, 1)), [centre.z - .019, centre.z + .019])
+    deform = bm.verts.layers.deform.active
+    for limb, side, name, centre in joints:
+        upper, lower = (mesh.vertex_groups[p + limb + side].index for p in ('Upper', 'Lower'))
+        helper = mesh.vertex_groups.new(name=name).index
+        elbow = limb == 'Arm'
+        span = .068 if elbow else .086
+        for v in bm.verts:
+            p = v.co - centre
+            d = (p.x if side == '.L' else -p.x) if elbow else -p.z
+            if abs(d) >= span:
+                continue
+            w = v[deform]
+            total = w.get(upper, 0) + w.get(lower, 0)
+            if total < .99:
+                continue
+            outside = _smooth(-.040, .026, p.y if elbow else -p.y)
+            t = _smooth(-span, span, d)
+            # Round off the change of slope at the centre. This bell stays below 2 * min(t, 1-t),
+            # leaving non-negative shares on both of the original bones throughout the bend.
+            mid = .74 * (4 * t * (1 - t)) ** 1.5 * outside
+            w[helper] = total * mid
+            w[upper] = total * (1 - t - mid / 2)
+            w[lower] = total * (t - mid / 2)
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+
+
 def build_person(pid, spec):
     rig = spec['rig']
     s = HEIGHT[rig] / TOP[rig]
@@ -6053,7 +6138,7 @@ def occlude(mesh, scale=1.0):
         w = [0.0, 0.0]
         for g in v.groups:
             n = names.get(g.group, '')
-            if n.startswith(('UpperLeg.', 'LowerLeg.', 'Foot.')):
+            if n.startswith(('UpperLeg.', 'LowerLeg.', 'Knee.', 'Foot.')):
                 w[n.endswith('R')] += g.weight
         leg.append(1 if w[0] > 0.6 else 2 if w[1] > 0.6 else 0)
     # (the shoulders are shaped as they stand with the arms down, shoulder_line: taken back to this pose, what the
@@ -6189,6 +6274,7 @@ def finish_person(pid, arm, parts, s, rig, glasses, face):
             raise SystemExit(f'{pid}: {o.name} is not at the origin')
     me.transform(Matrix.Scale(s, 4))
     scale_rig(arm, s)
+    bend_joints(mesh, arm)
     occlude(mesh, s)
     thin_skin(mesh)
     mesh.name = me.name = pid + '-mesh'

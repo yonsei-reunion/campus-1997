@@ -13,11 +13,11 @@
   EYE_WHITE. 피부 재질은 그 텍스처 하나를 쓴다.
 - 안경: 쓰지 않은 사람은 안경 조각을 뺀다.
 - 몸짓: rig 의 `idle` 하나만 뼈 이름으로 옮긴다.
-- 보조 뼈: 치마(`Skirt.*`)와 어깨(`Cap.*`)의 뼈는 몸짓에 없고 게임이 프레임마다
-  허벅지 · 위팔에서 계산한다. 보조 뼈.json 의 값을 채널로 넣는다. 치마 엉덩이 줄의
+- 보조 뼈: 게임이 프레임마다 치마와 어깨 · 팔꿈치 · 무릎의 보조 뼈를 움직인다.
+  보조 뼈.json 의 값을 채널로 넣는다. 치마 엉덩이 줄의
   뼈는 기운 행렬이라 자리 · 회전 · 크기로 나눌 수 없어서, 그 몸짓 동안의 평균
   행렬을 「회전 · 크기」 노드와 그 밑의 「회전」 관절 둘로 나눠 가만히 둔다.
-  json 이 없으면 어깨 뼈만 위팔 회전의 절반으로 넣는다.
+  json 이 없으면 어깨 · 팔꿈치 · 무릎을 각각 위팔 · 아래팔 · 정강이 회전의 절반으로 넣는다.
 - 관절: 몸짓도 보조 뼈.json 도 움직이지 않는 관절(손가락 · 발끝 등)은 부모에 대해
   가만히 있으니, 쥔 살을 가장 가까운 움직이는 조상에게 넘기고 관절에서 뺀다
   (보이는 모습은 같음). 살을 쥐지 않는 관절도 뺀다.
@@ -157,7 +157,9 @@ def build(pid, out, tracks_path=None):
     parent = {c: i for i, n in enumerate(g['nodes']) for c in n.get('children', [])}
     idle = next(a for a in rig_g['animations'] if a['name'] == 'idle')
     moving = {rig_g['nodes'][c['target']['node']]['name'] for c in idle['channels']}
-    moving |= {n for n in names if n.startswith('Cap.')}
+    helpers = {name + '.' + side: bone + '.' + side for side in 'LR'
+               for name, bone in [('Cap', 'UpperArm'), ('Elbow', 'LowerArm'), ('Knee', 'LowerLeg')]}
+    moving.update(helpers)
     if tracks:
         moving |= {n for n in names if n.replace('.', '') in tracks['bones']}
     elif any(names[j].startswith('Skirt.') for j in joints):
@@ -350,13 +352,12 @@ def build(pid, out, tracks_path=None):
             if np.allclose(node['scale'], 1, atol=1e-6):
                 del node['scale']
 
-    # 보조 뼈.json 이 없을 때의 어깨 보조 뼈(Cap.L · Cap.R, blender/characters.py
-    # shoulder_caps): 게임이 매 프레임 위팔 회전의 절반으로 돌리니 그 값을 넣는다.
-    for side in 'LR':
-        cap = by_name.get('Cap.' + side)
+    # 보조 뼈.json 에 없는 관절은 게임처럼 해당 뼈 회전의 절반으로 돌린다.
+    for helper, limb in helpers.items():
+        cap = by_name.get(helper)
         ch = next((c for c in idle['channels'] if c['target']['path'] == 'rotation'
-                   and rig_g['nodes'][c['target']['node']]['name'] == 'UpperArm.' + side), None)
-        if cap is None or ch is None or tracks:
+                   and rig_g['nodes'][c['target']['node']]['name'] == limb), None)
+        if cap is None or ch is None or (tracks and helper.replace('.', '') in tracks['bones']):
             continue
         smp = idle['samplers'][ch['sampler']]
         q = accessor(rig_g, rig_bin, smp['output']).astype(np.float64)
