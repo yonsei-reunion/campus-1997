@@ -119,18 +119,27 @@ export class Street {
     const r2 = mulberry(57);
     junctionClearance(rotLanes);
     const bridge = rotLanes.filter(l => l.stops.some(([, g]) => g === 1));
+    const perLane = MOBILE ? 3 : 6;
     for (const lane of rotLanes) {
-      const shared = bridge.some(l => l !== lane && (l.pts[0].equals(lane.pts[0]) || l.pts.at(-1).equals(lane.pts.at(-1))));
-      const count = bridge.includes(lane) ? (MOBILE ? 6 : 12) / (shared ? 2 : 1) : (MOBILE ? 1 : 3);
+      // Split the phone's three cars 2 + 1 between the two routes on each kerb lane.
+      let count = MOBILE ? 1 : 3;
+      if (bridge.includes(lane)) {
+        const routes = bridge.filter(l => l.pts[0].equals(lane.pts[0]) || l.pts.at(-1).equals(lane.pts.at(-1)));
+        count = Math.floor(perLane / routes.length);
+        if (routes.indexOf(lane) < perLane % routes.length) count++;
+      }
       lane.setLimits(lane.pts.map(() => Infinity), 2.2, 2.5);
       // The 10.6 m bus swings across the adjoining lane on the tight turns through the traffic islands.
       const tight = lane.lim.some(v => v * v < 2.2 * 15);
+      const startsRed = lane.stops.some(([, g, phase]) => g === 0 && phase !== 0);
       for (let i = 0; i < count; i++) {
         const bus = P.bus && r2() < 0.15 && !tight;
         const kind = bus ? 'bus' : KINDS[Math.floor(r2() * KINDS.length)];
         // Stagger the initial positions, including where routes share a stretch or cross.
         let s = (i + 0.1 + r2() * 0.8) * lane.length / count;
         for (let j = 0; j < 12; j++) {
+          // Only the first green may start inside the junction.
+          if (startsRed && s > lane.line - 6 && s < lane.line + 110) s = lane.line + 110;
           const p = lane.at(s);
           if (!this.cars.some(o => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 14 ** 2)) break;
           s = (s + 17) % lane.length;

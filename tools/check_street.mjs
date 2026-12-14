@@ -39,9 +39,13 @@ export default async function checkStreet(game, args) {
       }
     }
     return { routes: lanes.length, stops: lanes.map(l => l.stops.filter(([, g]) => g === 1).length),
+      mobile: document.documentElement.classList.contains('touch'),
+      other: street.cars.filter(c => c.lane.rot && !lanes.includes(c.lane)).length,
       cars: routes.length, mean: total / samples, laps: Math.min(...laps), red, overlaps, lit, off };
   }, seconds);
   assert.equal(result.routes, 6);
+  assert.equal(result.cars, result.mobile ? 12 : 24, '연세로를 지나는 차량 수');
+  assert.equal(result.other, result.mobile ? 7 : 21, '연세로를 지나지 않는 로터리 차량 수');
   assert.ok(result.stops.every(n => n === 3), '연세로를 지나는 여섯 경로 모두 건널목 셋에 정지선이 있어야 함');
   assert.ok(result.laps > 0, '모든 차가 경로를 한 번 이상 돌아와야 함');
   assert.equal(result.red, 0, '적색 신호에 정지선을 넘은 횟수');
