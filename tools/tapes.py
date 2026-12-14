@@ -1,4 +1,4 @@
-"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 7월까지 나온 가요 앨범과 그 곡의 YouTube 영상.
+"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 10월(게임이 다루는 때)까지 나온 가요 · 팝 앨범과 그 곡의 YouTube 영상.
 
 게임(src/tapes.js)은 산 테이프를 카세트 플레이어에서 YouTube 의 공식 플레이어(IFrame API)로 튼다. 영상은
 음반사 · 가수가 올린 것만 쓴다: YouTube Music 의 앨범(자동 생성 「- Topic」 채널의 음원)이 먼저, 그 곡이 퍼 가기를
@@ -37,7 +37,6 @@ ALBUMS = [
     ('exhibition3', 'MPREb_CuqC33Q1Wxf', '전람회', '졸업', '3집', '1997-01'),
     ('toy1', 'MPREb_t5IERAUWuIU', '토이', '내 마음속에', '1집', '1994-10'),
     ('toy2', 'MPREb_vzbK4m85E0z', '토이', 'YOUHEEYEOL', '2집', '1996-02'),
-    # 토이 3집은 1997년 10월(게임의 때 뒤): 사용자가 넣어 달라고 함(2026-12-15)
     ('toy3', 'MPREb_mncIKqCvzbI', '토이', 'Present', '3집', '1997-10'),
     ('kks4', 'MPREb_e7jC5DKUxwL', '김광석', '네번째', '4집', '1994'),
     ('panic1', 'MPREb_aikqGwfF5zM', '패닉', 'Panic', '1집', '1995-10'),
@@ -81,9 +80,10 @@ ALBUMS = [
     # 주주클럽 1집: YouTube Music 에 「JuJu Club - 16／20」(1997, Release - Topic)으로 곡 이름만 중국어로 붙어 있음. 곡 순서 ·
     # 길이가 1집과 같아(공주병 2:46 … 이젠 아니야 2:08) 아래 TITLES 로 한글 이름을 붙임
     ('juju1', 'MPREb_r5SqANvY73g', '주주클럽', '16/20', '1집', '1996'),
-    # S.E.S. 1집은 1997년 11월(게임의 때 뒤): 사용자가 예외로 넣기로 함(2026-12-15)
+    ('delispice1', 'MPREb_Ijo9c3A37Qi', '델리 스파이스', 'Deli Spice', '1집', '1997-08'),
+    # S.E.S. 1집은 1997년 11월(게임이 다루는 1997년 10월 뒤): 사용자가 예외로 넣기로 함(2026-12-15)
     ('ses1', 'MPREb_PkbMNfInkOM', 'S.E.S.', "I'm Your Girl", '1집', '1997-11'),
-    # 팝(진열장의 「POP」 칸): 1997년 7월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
+    # 팝(진열장의 「POP」 칸): 1997년 10월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
     ('mj_history', 'MPREb_L7mH5RJKKdI', '마이클 잭슨', 'HIStory: Past, Present and Future, Book I', '팝', '1995-06', 'pop'),
     ('mariah_daydream', 'MPREb_GuHtmBJvFDN', '머라이어 캐리', 'Daydream', '팝', '1995-10', 'pop'),
     ('whitney_bodyguard', 'MPREb_xROe3voWYDT', '휘트니 휴스턴', 'The Bodyguard', '영화 음악', '1992-11', 'pop'),
@@ -198,7 +198,8 @@ TITLES = {
     'Hh7bhlkdWO8': 'Yo! Taiji!', '3hzlBDUBxec': '발해를 꿈꾸며', 'nWTexDh7uQw': '아이들의 눈으로', '7WdQHRktpbA': '교실 이데아',
     'vLY45rBAYFg': '내 맘이야', 'eZeXkHPvDH8': '제킬 박사와 하이드', 'JRjU4XEiuQM': '영원', 'ZSlj6i6JuwA': '발해를 꿈꾸며 (Inst.)',
     'cTz2JvocQII': '널 지우려 해',
-    '-5f7L0-GD2w': '나는 쓰레기야 Part 1',      # 넥스트 3집: 「I`m useless Part.1 - 나는 쓰레기야 Part 1」
+    '-5f7L0-GD2w': '나는 쓰레기야 Part 1',
+    'wecpRs9p00E': '챠우챠우 - 아무리 애를 쓰고 막아 보려 해도 너의 목소리가 들려',   # 델리 스파이스 1집(하이픈 앞뒤 띄움)      # 넥스트 3집: 「I`m useless Part.1 - 나는 쓰레기야 Part 1」
     # 주주클럽 1집(YouTube Music 의 중국어 이름 → 앨범의 이름)
     '5-FSQ_yTCoc': '공주병', 'eL9J31knS9M': '16/20 (열여섯 스물)', 'EKyaH2CJnAo': '나는 나', 'Oft_v7wbKN8': '돈이 드니',
     '1SGThjA3q-8': '내가 널 원할 때', 'eRS7_7BHVB4': '보고 싶다는', 'fFQmRUiqDKA': '내 맘대로', 'sQJTS6vPhAI': '너 정말 너무 고마워',
