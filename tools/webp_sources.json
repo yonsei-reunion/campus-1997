@@ -235,6 +235,7 @@
  "assets/textures/pbr/wood_planks_dirt/nor_512.jpg": "b8ffaf1a5f956a4e910557112750771e0b8e01fd",
  "assets/textures/pbr/wood_planks_dirt/rough.jpg": "7ae06e23796458b880ef9f8b7105123e977c5a9c",
  "assets/textures/pbr/wood_planks_dirt/rough_512.jpg": "5f2e29d8bda7733769d8a4ad7e7aea66616668be",
+ "assets/textures/shop_display.png": "b5a2839537cf06500f54fdebdba47d85b3e1997c",
  "assets/textures/sign_mouth.png": "f839a4896e0fcccfaef1a6d23d1f45e40bf04e07",
  "assets/textures/sign_roof.png": "e1e8f5f98c1f23d25e03897c09a523dc5acf7329",
  "assets/textures/sign_rotary.png": "fcf39f7690f5886e7dea58583bf003dfbff0e248",
@@ -258,6 +259,6 @@
  "assets/textures/statues/yongjae_nor.jpg": "029c483fd110f00a22e56833edf0f6f3111253fe",
  "assets/textures/statues/yongjae_orm.jpg": "67a2db961971d7631958d739ec70f0d4e5665c4c",
  "assets/textures/sun_ground.png": "89128a1445c6a043c585cc48c43e81e22ad63799",
- "assets/textures/sun_shadow.png": "4444971df262bfa00ef881e46167011d15fa82ef",
+ "assets/textures/sun_shadow.png": "b8d7f8312abaa3b73d02c66bcf30204f3b9cb528",
  "assets/textures/taerim97.png": "49331aacfb308350b8daf72c5ab5709fe5469381"
 }

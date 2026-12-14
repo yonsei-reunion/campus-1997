@@ -1270,6 +1270,12 @@
   "rough": 0.9,
   "side": "double"
  },
+ "shop_display": {
+  "_doc": "연세로 가게의 진열장 안과 유리문에 붙인 안내판 (tools/shop_displays.py)",
+  "image": "shop_display.png",
+  "rough": 0.8,
+  "emissiveMap": true
+ },
  "lane97": {
   "_doc": "연세로11길의 1층 앞면 (tools/make_textures.py lane97_tex, blender/town.py _lane_front): lane97.png 의 아래 반, 4 x 4 칸",
   "image": "lane97.png",
