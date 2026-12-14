@@ -1,4 +1,4 @@
-"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 10월(게임이 다루는 때)까지 나온 가요 · 팝 앨범과 그 곡의 YouTube 영상.
+"""태림레코드의 테이프(web/public/data/tapes.json): 1997년 12월(게임이 다루는 때)까지 나온 가요 · 팝 앨범과 그 곡의 YouTube 영상.
 
 게임(src/tapes.js)은 산 테이프를 카세트 플레이어에서 YouTube 의 공식 플레이어(IFrame API)로 튼다. 영상은
 음반사 · 가수가 올린 것만 쓴다: YouTube Music 의 앨범(자동 생성 「- Topic」 채널의 음원)이 먼저, 그 곡이 퍼 가기를
@@ -50,6 +50,7 @@ ALBUMS = [
     # (id 의 next1 은 산 테이프 기록 때문에 그대로: 이 앨범은 2집, 2026-12-15 까지 「1집」으로 잘못 적었음)
     ('next1', 'MPREb_5vzMiy8CsOr', '넥스트', 'The Return of N.EX.T Part 1: The Being', '2집', '1994-05'),
     ('next3', 'MPREb_XH7j8kjrAcl', '넥스트', 'The Return of N.EX.T Part 2: The World', '3집', '1995-09'),
+    ('next_lazenca', 'MPREb_8l21xeqm3ew', '넥스트', 'Lazenca (A Space Rock Opera)', '4집', '1997-11'),
     ('leesora1', 'MPREb_bkMASlNuQva', '이소라', 'Vol.1', '1집', '1995-09'),
     ('leesora2', 'MPREb_PdaxZeLMoPO', '이소라', '영화에서처럼', '2집', '1996'),
     ('lsh4', 'MPREb_6kRIKzMWg4I', '이승환', 'Human', '4집', '1995'),
@@ -81,9 +82,12 @@ ALBUMS = [
     # 길이가 1집과 같아(공주병 2:46 … 이젠 아니야 2:08) 아래 TITLES 로 한글 이름을 붙임
     ('juju1', 'MPREb_r5SqANvY73g', '주주클럽', '16/20', '1집', '1996'),
     ('delispice1', 'MPREb_Ijo9c3A37Qi', '델리 스파이스', 'Deli Spice', '1집', '1997-08'),
-    # S.E.S. 1집은 1997년 11월(게임이 다루는 1997년 10월 뒤): 사용자가 예외로 넣기로 함(2026-12-15)
+    ('carnival1', 'MPREb_I5dh2udoFhG', '카니발', 'Carnival', '1집', '1997'),
+    ('jaurim1', 'MPREb_zgP10FEDQyS', '자우림', 'Purple Heart', '1집', '1997-11'),
+    ('choyongpil14', 'MPREb_1fUXdwhebFw', '조용필', '슬픈 베아트리체', '14집', '1992'),
+    ('choyongpil16', 'MPREb_arqZgCLleyz', '조용필', '조용필 16집', '16집', '1997'),
     ('ses1', 'MPREb_PkbMNfInkOM', 'S.E.S.', "I'm Your Girl", '1집', '1997-11'),
-    # 팝(진열장의 「POP」 칸): 1997년 10월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
+    # 팝(진열장의 「POP」 칸): 1997년 12월까지 나온 앨범. 몇 집 자리에 「팝」(사운드트랙은 「영화 음악」), 게임은 g 로 가요와 나눔
     ('mj_history', 'MPREb_L7mH5RJKKdI', '마이클 잭슨', 'HIStory: Past, Present and Future, Book I', '팝', '1995-06', 'pop'),
     ('mariah_daydream', 'MPREb_GuHtmBJvFDN', '머라이어 캐리', 'Daydream', '팝', '1995-10', 'pop'),
     ('whitney_bodyguard', 'MPREb_xROe3voWYDT', '휘트니 휴스턴', 'The Bodyguard', '영화 음악', '1992-11', 'pop'),
@@ -225,6 +229,12 @@ DROP = {
     'fugees_score': [13, 14, 15, 16],   # Expanded Edition: Fu-Gee-La 리믹스 셋, Mista Mista
     'mrbig_lean': [12, 13, 14],         # Expanded: Alive and Kickin' · Green-Tinted Sixties Mind · To Be With You 의 다른 판
 }
+# 앨범에 없는 곡을 테이프 B면 끝에 더함: 앨범 id → 곡들(속지에 n 으로 어디 곡인지 적음)
+EXTRA = {
+    # 자우림의 첫 곡 「Hey Hey Hey」는 영화 「꽃을 든 남자」 사운드트랙(1997년 여름 방송 무대). 그 음반은 YouTube Music 에 없어
+    # 자우림 채널(「일탈」과 같은 Topic)의 음원을 1집 테이프 끝에 붙임
+    'jaurim1': [{'t': 'Hey Hey Hey', 'v': 'gd0XglVIUhI', 's': 175, 'n': '영화 「꽃을 든 남자」 사운드트랙'}],
+}
 # 곡 이름에서 덜어 낼 꼬리표: 앨범 id → 정규식(앨범 전체가 라이브라 곡마다 붙은 것)
 STRIP = {'clapton_unplugged': r'\s*\(Acoustic Live\)$'}
 
@@ -264,6 +274,7 @@ def build():
                     y = 1
                     print(f'  YouTube 에서만: {artist} 「{t["t"]}」 ({v})')
             tr.append({'t': TITLES.get(t['v']) or re.sub(STRIP.get(key, r'(?!)'), '', clean(t['t'])), 'v': v, 's': s, **({'y': 1} if y else {}), **({'n': note} if note else {}), **({'o': o[0]} if o else {})})
+        tr += EXTRA.get(key, [])
         a, b = sides(tr)
         tapes.append({'id': key, 'artist': artist, 'album': album, 'no': no, 'released': ym, **({'g': g[0]} if g else {}),
                       **({'c': covers[key]} if covers.get(key) else {}), 'a': a, 'b': b})

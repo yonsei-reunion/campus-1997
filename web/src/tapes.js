@@ -1,7 +1,7 @@
 // 카세트테이프 (2026-12-12): 신촌 거리의 태림레코드(src/recordshop.js) 진열대에서 가요 · 팝 테이프를 골라 사고(이
 // 브라우저에 남음), HUD 의 「카세트」 플레이어로 듣는다.
 //
-// - 테이프: data/tapes.json(tools/tapes.py). 1997년 10월까지 나온 가요 · 팝 앨범(갈래 g), 곡은 앨범 순서대로 A면 · B면
+// - 테이프: data/tapes.json(tools/tapes.py). 1997년 12월까지 나온 가요 · 팝 앨범(갈래 g), 곡은 앨범 순서대로 A면 · B면
 // - 소리: YouTube 의 공식 플레이어(IFrame API)가 낸다. 음반사 · 가수가 올린 음원만(tools/tapes.py). YouTube 의
 //   규칙대로 플레이어는 가리지 않고 200 × 200 px 로 보이게 둔다: 플레이어 창의 「속지」 자리. 창을 닫으면 멈춘다
 // - 퍼 가기를 막은 곡(y: 1)은 건너뛰고, 속지에 「YouTube에서 듣기」 링크를 단다. 같은 곡의 다른 공식 녹음으로 트는
@@ -88,7 +88,7 @@ export class TapeShop {
   list() {
     const own = ownedTapes();
     this.root.innerHTML = `<div class="tp-panel">
-      <header><div><b>태림레코드 · 테이프</b><small>1997년 10월까지 나온 가요 · 팝 앨범. 테이프를 눌러 곡 목록을 보고 사요</small></div><button class="tp-x" type="button" aria-label="닫기">닫기</button></header>
+      <header><div><b>태림레코드 · 테이프</b><small>1997년 12월까지 나온 가요 · 팝 앨범. 테이프를 눌러 곡 목록을 보고 사요</small></div><button class="tp-x" type="button" aria-label="닫기">닫기</button></header>
       <div class="tp-rack">${GENRES.map(([g, name]) => {
         const list = this.tapes.filter((t) => (t.g ?? '') === g);
         return list.length ? `<h3 class="tp-sec">${name}</h3>${list.map((t) => `<button type="button" class="tp-case${own.includes(t.id) ? ' own' : ''}" data-id="${t.id}">${jcard(t)}${own.includes(t.id) ? '<s>산 테이프</s>' : ''}</button>`).join('')}` : '';
