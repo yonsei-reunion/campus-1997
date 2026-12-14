@@ -1048,6 +1048,7 @@
  "canvas_blue": {"color": [0.09, 0.15, 0.34], "rough": 0.9, "side": "double"},
  "canvas_wine": {"color": [0.34, 0.08, 0.09], "rough": 0.9, "side": "double"},
  "canvas_cream": {"color": [0.7, 0.64, 0.5], "rough": 0.9, "side": "double"},
+ "shop_display": {"_doc": "연세로 가게의 진열장 안과 유리문에 붙인 안내판 (tools/shop_displays.py)", "image": "shop_display.png", "rough": 0.8, "emissiveMap": true},
  "lane97": {"_doc": "연세로11길의 1층 앞면 (tools/make_textures.py lane97_tex, blender/town.py _lane_front): lane97.png 의 아래 반, 4 x 4 칸", "image": "lane97.png", "rough": 0.7},
  "lane97_sign": {"_doc": "연세로11길의 가게 간판 (tools/yro97.py LANE_SIGNS, blender/town.py lane97): lane97.png 의 위 반, 2 x 8 칸", "image": "lane97.png", "rough": 0.5, "emissiveMap": true},
  "lane13": {"_doc": "연세로13길 오늘의 책의 열린 앞면 · 줄무늬 셔터 · 유리문 · 건물 이름 글자 (tools/make_textures.py lane13_tex, blender/lane13.py): lane13.png", "image": "lane13.png", "rough": 0.6},

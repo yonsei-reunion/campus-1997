@@ -16,6 +16,7 @@ The box (campus.json town.blocks) stays tools/sinchon_rotary.py's; blender/yrofr
 Nothing draws from blender/town.py houses()' stream.
 """
 import math
+import random
 
 from common import ground as land
 import yrofront as Y
@@ -107,10 +108,9 @@ def house(mb, b, sp, aircon=None):
     # ---- the front's ground floor: the stair's door in the north bay, the shop's glass door and its show window
     stair = sp['stair']
     Y.rect(mb, FW, 0.0, FW.L, foot, 0.0, 'concrete')
-    _bay(mb, FW, 0.0, stair, 0, 3)
-    mid = (stair + FW.L) / 2
-    _bay(mb, FW, stair, mid, 0, 0)
-    _bay(mb, FW, mid, FW.L, 0, 1)
+    Y.stair_bay(mb, FW, 0.0, stair, wall)
+    rng = random.Random(7611)
+    Y.shop(mb, FW, stair, FW.L, wall, Y.MUSIC, rng, door=FW.L / 2)
     Y.rect(mb, FW, 0.0, FW.L, Y.SHOP_H, g, wall)
     Y.box(mb, FW, 0.0, FW.L, g - 0.1, g + 0.06, 0.0, 0.07, Y.TRIM)
     # (the shop's board over its two bays is the rows': tools/sinchon_rotary.py yro_rows, campus.json town.shops)
@@ -122,8 +122,9 @@ def house(mb, b, sp, aircon=None):
     # ---- over 연세로4길: a show window by the corner, then wall; a small window and two wide ones to a storey
     Y.rect(mb, FS, 0.0, FS.L, foot, 0.0, 'concrete')
     nb = max(2, round(FS.L / 3.0))
-    for k in range(nb):
-        _bay(mb, FS, FS.L * k / nb, FS.L * (k + 1) / nb, *((0, 1) if k == 0 else ((1, 3) if k == 2 else (3, 3))))
+    Y.shop(mb, FS, 0, FS.L / nb, wall, Y.MUSIC, rng, corner=True)
+    for k in range(1, nb):
+        _bay(mb, FS, FS.L * k / nb, FS.L * (k + 1) / nb, 1 if k == 2 else 3, 3)
     Y.rect(mb, FS, 0.0, FS.L, Y.SHOP_H, g, wall)
     SW_ = [(0.058, 0.148), (0.23, 0.50), (0.58, 0.86)]         # (shares of the face from the corner: 52006 · 52106)
     for f in (2, 3, 4):

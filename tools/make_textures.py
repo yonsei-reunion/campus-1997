@@ -1163,6 +1163,12 @@ def lane97_tex():
 
 lane97_tex()
 
+if not ONLY or "shop_display" in ONLY:
+    from shop_displays import atlas
+    path = os.path.join(OUT, "shop_display.png")
+    atlas().save(path, optimize=True)
+    to_webp(path)
+
 
 # lane13.png (materials lane13 · lane13_sign; blender/lane13.py, tools/yro97.py LANE13): 연세로13길, the alley along the
 # rail bank's foot where 오늘의 책 stood from December 1996 (reference/고증/4.10.12).  1024 x 1024:

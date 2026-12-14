@@ -232,6 +232,168 @@ def storey(mb, F, sa, sb, z0, z1, pat, sp, aircon=None, rnd=None):
                 aircon(mb, F.xy(w1 - 0.55), (F.n.x, F.n.y), F.zw + zs - 0.78, rnd)
 
 
+# The seven scenes in tools/shop_displays.py. The board's cell identifies the trade.
+CAFE, FOOD, ARCADE, MUSIC, STOCK, OFFICE, OPTIC = range(7)
+DISPLAYS = {yro97.CELL[name]: scene for scene, names in (
+    (CAFE, ['쟈뎅', '레벤호프', '베를린호프', '쌍쌍호프', '아마데우스', '오비넬라']),
+    (FOOD, ['시골분식', '초원분식', '이태리분식', '상아탑분식', '뚱보분식', '요시노야', '신촌반점', '초원각', '진미락', '웬디스버거']),
+    (ARCADE, ['청소년 오락실', 'Y오락실', '신촌 오락실', '오락실']),
+    (MUSIC, ['향음악사', '태림레코드']),
+    (STOCK, ['연세식품', '식품점', '아트박스', '독수리문구', '약국', '독수리약국']),
+    (OPTIC, ['안경 · 콘택트']),
+) for name in names}
+
+
+def display_uv(cell, label=None):
+    x, y = cell % 4 * 256, cell // 4 * 256
+    h = 256
+    if label is not None:
+        y += label * 64
+        h = 64
+    a, b = (x + 2) / 1024, (x + 254) / 1024
+    u, v = 1 - (y + h - 2) / 512, 1 - (y + 2) / 512
+    return [(a, u), (b, u), (b, v), (a, v)]
+
+
+def recess(mb, F, a, b, floor, head, depth, wall):
+    """Inside faces of an opening, up to the street wall. No geometry on the pavement."""
+    P = F.P
+    mb.quad(P(a, floor), P(b, floor), P(b, floor, -depth), P(a, floor, -depth), 'concrete')
+    mb.quad(P(a, head, -depth), P(b, head, -depth), P(b, head), P(a, head), wall)
+    mb.quad(P(a, floor), P(a, floor, -depth), P(a, head, -depth), P(a, head), wall)
+    mb.quad(P(b, floor, -depth), P(b, floor), P(b, head), P(b, head, -depth), wall)
+
+
+def stair_bay(mb, F, sa, sb, wall, pool=False):
+    # The first landing and six treads visible from outside. Match main.js POOL_DOOR and poolhall.js.
+    c = 0.8 if pool else (sa + sb) / 2
+    a, b = c - 0.6, c + 0.6
+    start, rise = (1.35, 3.15 / 19) if pool else (0.48, 0.17)
+    depth = start + 6 * 0.27
+    rect(mb, F, sa, a, 0, SHOP_H, wall)
+    rect(mb, F, b, sb, 0, SHOP_H, wall)
+    rect(mb, F, a, b, 2.24, SHOP_H, wall)
+    recess(mb, F, a, b, 0, 2.24, depth, 'concrete')
+    rect(mb, F, a, b, 6 * rise, 2.24, 'trim_black', -depth)
+    for k in range(6):
+        z, d = (k + 1) * rise, -start - k * 0.27
+        rect(mb, F, a, b, z - rise, z, 'concrete', d)
+        mb.quad(F.P(a, z, d), F.P(b, z, d), F.P(b, z, d - 0.27), F.P(a, z, d - 0.27), 'stone_trim')
+        rect(mb, F, a, b, z - 0.018, z, 'stone_trim', d + 0.012)
+    if pool:
+        for x, y in ((a + 0.012, 0), (b - 0.012, -depth)):
+            # Green dado on either wall of the landing, as inside the hall.
+            mb.quad(F.P(x, 0, y), F.P(x, 0, -depth - y), F.P(x, 1.2, -depth - y), F.P(x, 1.2, y), 'metal_green')
+        rect(mb, F, a, b, 2.26, 2.56, 'shop_display', 0.025, uvs=display_uv(7, 2))
+
+
+def shop(mb, F, sa, sb, wall, scene, rng, door=None, corner=False):
+    """One sign's share of the frontage. A shallow display behind the glazing, one door per business."""
+    width = sb - sa
+    # The side case starts behind the front case at the corner of 태림레코드.
+    a, b = sa + (1.0 if corner else 0.15), sb - 0.15
+    floor, head = 0.10, 2.52
+    frame = ('wood_dark' if scene == CAFE else 'frame_dark' if scene == ARCADE else
+             rng.choice(['frame_silver', 'frame_white', 'frame_dark']))
+    dt = 0.08 if scene == MUSIC else rng.choice([0.14, 0.19, 0.26])
+    depth = 0.93 if not corner else 0.55
+    rect(mb, F, sa, a, 0, head, wall)
+    rect(mb, F, b, sb, 0, head, wall)
+    rect(mb, F, sa, sb, head, SHOP_H, wall)
+    rect(mb, F, a, b, 0, floor, 'concrete')
+    recess(mb, F, a, b, floor, head, depth, wall)
+    rect(mb, F, a, b, floor, head, 'glass_door', -dt)
+    # The transom and the two perimeter rails
+    for z in (floor, 2.12, head - 0.06):
+        box(mb, F, a, b, z, z + 0.06, -dt, -dt + 0.05, frame, skip=('left', 'right'))
+
+    def post(s, h):
+        box(mb, F, s - 0.032, s + 0.032, floor + 0.06, h, -dt, -dt + 0.045, frame, skip=('top', 'bottom'))
+
+    post(a + 0.032, head - 0.06)
+    post(b - 0.032, head - 0.06)
+    if corner:
+        windows_ = [(a, b)]
+    else:
+        c = door if door is not None else (sa + sb) / 2 + rng.choice([-1, 0, 1]) * max(0, width / 2 - 1.8)
+        l, r = c - 0.7, c + 0.7
+        windows_ = [(a, l), (r, b)]
+        # Leave an aisle behind the door. The back wall is further in than the displays.
+        aisle = F.moved(-depth)
+        recess(mb, aisle, l, r, floor, head, 1.6, 'concrete')
+        rect(mb, aisle, l, r, floor, head, 'shop_display', -1.6, uvs=display_uv(scene))
+        for s in (l, c, r):
+            post(s, 2.12 if s == c else head - 0.06)
+        rect(mb, F, l, r, floor + 0.06, 0.32, frame, -dt + 0.016)
+        for s in (c - 0.105, c + 0.105):
+            box(mb, F, s - 0.018, s + 0.018, 0.86, 1.24, -dt, -dt + 0.075, 'frame_silver')
+        rect(mb, F, c + 0.19, c + 0.48, 1.27, 1.36, 'shop_display', -dt + 0.02, uvs=display_uv(7, 1))
+        if rng.random() < 0.55:
+            rect(mb, F, c - 0.55, c - 0.15, 1.53, 1.66, 'shop_display', -dt + 0.02, uvs=display_uv(7, 0))
+
+    for l, r in windows_:
+        span = r - l
+        count = max(1, round(span / 3.4))
+        for i in range(count):
+            # Narrow sidelights show only a slice of a case.
+            uvs = display_uv(scene)
+            if span < 2.5:
+                u0 = uvs[0][0]
+                uvs = [(u0 + (u - u0) * span / 2.5, v) for u, v in uvs]
+            rect(mb, F, l + span * i / count, l + span * (i + 1) / count, floor, head,
+                 'shop_display', -depth, uvs=uvs)
+        n = max(1, round(span / 1.5))
+        for j in range(1, n):
+            post(l + span * j / n, head - 0.06)
+        sill = 0.38 if scene in (MUSIC, STOCK, OPTIC) else 0.5
+        box(mb, F, l + 0.032, r - 0.032, floor, sill, -dt, -0.02, wall, skip=('bottom', 'back'))
+        # A counter or table stands between the glass and the back wall. Keep the doorway clear.
+        if span > 1.1 and scene not in (ARCADE, STOCK):
+            z = 0.79 if scene in (FOOD, CAFE) else 0.91
+            box(mb, F, l + 0.12, r - 0.12, z - 0.09, z, -depth, -dt - 0.12, 'wood_dark')
+            for s in (l + 0.22, r - 0.22):
+                rect(mb, F, s - 0.04, s + 0.04, floor, z - 0.09, 'frame_dark', -dt - 0.19)
+            if scene == MUSIC:
+                rect(mb, F, l + 0.25, l + 0.67, z, z + 0.14, 'shop_display', -dt - 0.14, uvs=display_uv(7, 3))
+
+
+def storefront(mb, F, wall, seed, foot, floors, boards, stair_end):
+    # sinchon_rotary.yro_rows gives ground-floor boards an eighth field (full width).
+    # Project onto the front itself: left to right is southwards on just one side of the street.
+    cells = []
+    for x, y, _, _, _, _, cell, *full in boards:
+        v = Vector((x, y, 0)) - F.a
+        s = v.dot(F.t)
+        if full and 0 < s < F.L and abs(v.dot(F.n) - 0.14) < 0.02:
+            cells.append((s, cell))
+    cells.sort()
+    rect(mb, F, 0, F.L, foot, 0, 'concrete')
+    rng = random.Random(seed)
+    pool = any(cell == yro97.CELL['청소년 오락실'] for _, cell in cells)
+    if pool:
+        left = True
+    elif stair_end:
+        left = (stair_end == 'N') == (F.t.y < 0)
+    else:
+        left = rng.choice([True, False])
+    units = max(1, len(cells))
+    for k in range(units):
+        a, b = F.L * k / units, F.L * (k + 1) / units
+        if floors > 1 and b - a >= 5.4 and k == (0 if left else units - 1):
+            lo, hi = (a, a + 1.6) if left else (b - 1.6, b)
+            stair_bay(mb, F, lo, hi, wall, pool)
+            a, b = (hi, b) if left else (a, lo)
+        if not cells and b - a >= 6 and rng.random() < 0.5:
+            # Keep some shuttered bays on unrecorded shops.
+            w = min(3, (b - a) / 3)
+            recess(mb, F, a, a + w, 0, SHOP_H, 0.12, wall)
+            rect(mb, F, a, a + w, 0, SHOP_H, 'lane97', -0.12,
+                 uvs=[(0.502, 0.391), (0.748, 0.391), (0.748, 0.499), (0.502, 0.499)])
+            a += w
+        scene = DISPLAYS.get(cells[k][1], OFFICE) if cells else OFFICE
+        shop(mb, F, a, b, wall, scene, rng)
+
+
 def bays(mb, F, sa, sb, wall, role, seed, foot=-0.9):
     """the ground floor's shop bays over [sa, sb] (lane97.png's, as blender/town.py _lane_front lays them: the same
     bays for the same seed), the plinth under them down to the house's foot (foot: z under the walk)"""
@@ -383,13 +545,15 @@ def house(mb, b, sp, aircon=None):
     # ---- the ground floor: the shop's bays, the wall over them where the name boards hang
     if sp.get('ground'):                                      # (a ground floor of its own: blender/lane13.py)
         sp['ground'](mb, F, g, wall, sp)
-    elif lv > 1:
-        bays(mb, F, 0.0, F.L, wall, 'front', seed(3), foot)
-        rect(mb, F, 0.0, F.L, SHOP_H, g, sp.get('fascia', wall))
-        box(mb, F, 0.0, F.L, g - 0.1, g + 0.06, 0.0, 0.07, sp.get('trim', TRIM))        # (the first slab's edge)
-    else:                                                     # (a low shop: its bays under a tall board wall)
-        bays(mb, F, 0.0, F.L, wall, 'front', seed(3), foot)
-        rect(mb, F, 0.0, F.L, SHOP_H, top, sp.get('fascia', wall))
+    else:
+        if 'boards' in sp:
+            tower = sp.get('drum') or sp.get('slot')
+            storefront(mb, F, wall, seed(3), foot, lv, sp['boards'], tower and tower[0])
+        else:
+            bays(mb, F, 0.0, F.L, wall, 'front', seed(3), foot)
+        rect(mb, F, 0.0, F.L, SHOP_H, g if lv > 1 else top, sp.get('fascia', wall))
+        if lv > 1:
+            box(mb, F, 0.0, F.L, g - 0.1, g + 0.06, 0.0, 0.07, sp.get('trim', TRIM))
     # ---- the storeys over it
     back_n = sp.get('setback', (0, 0.0))[0]                   # (the top storeys set back)
     back_d = sp.get('setback', (0, 0.0))[1]
@@ -596,7 +760,7 @@ def build(T, aircon=None):
         sp = yro97.front(b)
         if sp is None:
             continue
-        sp = dict(sp)
+        sp = dict(sp, boards=T['shops'])
         sp['wall'] = sp.get('wall') or WALLS[b[7] - 8]
         if 'open' not in sp:
             # a side with no house against it within 1.3 m (3 m in from the front) faces a side street or a yard
