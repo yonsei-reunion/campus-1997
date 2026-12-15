@@ -117,6 +117,9 @@ export const LITE = liteMode();
 //              post       the full-screen passes (the scene drawn straight to the screen)
 //              bitmaps    a texture's image once it is on the GPU (materials.js upload; those a pack is drawn from stay)
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
+// ... and &gpulog counts what the game's WebGL context asks the GPU for (gpulog.js): on the note of a load that died
+// and on the card of a lost context (loading.js, warmup.js), and window.__gpu
+export const GPULOG = /&gpulog&/.test(ASKED);
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));

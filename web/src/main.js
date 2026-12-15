@@ -8,6 +8,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
+import { tallyGpu } from './gpulog.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders } from './world.js';
@@ -51,7 +52,7 @@ import { BookTable } from './books.js';
 import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, LITE, SKIP, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, SKIP, GPULOG, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -304,6 +305,7 @@ async function main() {
   progress('지형 데이터를 펼치는 중…', 60);
 
   // ---------------------------------------------------------------- renderer / scene
+  if (GPULOG) tallyGpu(canvas);      // (a real phone's trial: what the context asks the GPU for, gpulog.js)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   watchContext(canvas);           // (the GPU lost: a reload, not a page that stays where it was)
   const scale0 = Math.min(devicePixelRatio, 1.5);       // (and down from there where the frames are slow: autoScale below)

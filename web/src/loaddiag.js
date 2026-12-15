@@ -18,7 +18,8 @@ export function deviceOf(ua = '') {
 }
 
 // The record a load keeps while it runs (loading.js, sessionStorage): { t: when it was last written (ms), stage: the
-// line under the bar, step: steps done, tex: textures in / asked for, n: loads of this tab that died in a row }. Found at the start of a load, not
+// line under the bar, step: steps done, tex: textures in / asked for, gpu: gpulog.js's line when it counts, n: loads
+// of this tab that died in a row }. Found at the start of a load, not
 // older than DIED_MS, it says that the load before began and never ended, though the page did not leave by itself:
 // the browser closed the page under it and opened it again. → { stage, step, tex, n } of the load that died (n:
 // counted with it), or null.
@@ -27,5 +28,6 @@ export function diedFrom(text, now) {
   let r;
   try { r = JSON.parse(text); } catch { return null; }
   if (!r || typeof r.t !== 'number' || now - r.t > DIED_MS || now < r.t) return null;
-  return { stage: String(r.stage ?? ''), step: +r.step || 0, tex: typeof r.tex === 'string' ? r.tex : '', n: (+r.n || 0) + 1 };
+  return { stage: String(r.stage ?? ''), step: +r.step || 0, tex: typeof r.tex === 'string' ? r.tex : '',
+    gpu: typeof r.gpu === 'string' ? r.gpu : '', n: (+r.n || 0) + 1 };
 }

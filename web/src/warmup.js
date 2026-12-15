@@ -224,6 +224,7 @@ export function watchContext(canvas) {
     let last = 0;
     try { last = +sessionStorage.getItem('y97-lost') || 0; } catch {}
     track('gl_lost', { loading: loading ? 1 : 0, stage: loading ? $('#loadtext')?.textContent : undefined });
+    window.__glLost = { t: Math.round(performance.now()), loading, gpu: window.__gpu?.line };       // (the device tools read it)
     if (loading && Date.now() - last > 120e3) {
       try { sessionStorage.setItem('y97-lost', String(Date.now())); } catch {}
       location.reload();
@@ -234,6 +235,8 @@ export function watchContext(canvas) {
     box.id = 'gl-lost';
     box.setAttribute('role', 'alert');
     box.innerHTML = '<p><b>그래픽 카드가 화면 그리기를 멈췄어요</b><span>다른 탭이나 프로그램을 닫고 다시 불러오면 대개 이어집니다.</span></p><button type="button">다시 불러오기</button>';
+    // (gpulog.js, a real phone's trial: what the context had asked for when it was lost)
+    if (window.__gpu) box.querySelector('span').textContent += ` ${window.__gpu.line}`;
     box.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(box);
   }, { once: true });
