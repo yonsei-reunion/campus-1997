@@ -21,8 +21,8 @@ test('기기 이름: 아이폰의 Safari · Chrome · 앱 안 브라우저, 안�
 test('지난 로딩이 죽었는지: 기록이 있고 10분 안이면 죽은 것, 횟수를 이어 셈', () => {
   const now = 1_800_000_000_000;
   const rec = (o) => JSON.stringify({ t: now - 20_000, stage: '그림자를 드리우는 중…', step: 9, n: 0, ...o });
-  assert.deepEqual(diedFrom(rec(), now), { stage: '그림자를 드리우는 중…', step: 9, n: 1 });
-  assert.deepEqual(diedFrom(rec({ n: 2 }), now), { stage: '그림자를 드리우는 중…', step: 9, n: 3 });
+  assert.deepEqual(diedFrom(rec(), now), { stage: '그림자를 드리우는 중…', step: 9, tex: '', n: 1 });
+  assert.deepEqual(diedFrom(rec({ n: 2, tex: '37/90' }), now), { stage: '그림자를 드리우는 중…', step: 9, tex: '37/90', n: 3 });
   assert.equal(diedFrom(rec({ t: now - DIED_MS - 1 }), now), null);     // 오래된 기록
   assert.equal(diedFrom(rec({ t: now + 5000 }), now), null);            // 시계가 뒤로 감
   assert.equal(diedFrom(null, now), null);                              // 기록 없음

@@ -186,7 +186,23 @@ async function decodeHere(url, share, opts, max) {
   }
   return img;
 }
+// A phone decodes a few images at a time. Let go together (letGo below: every texture that waited for the models),
+// some sixty images were decoded at once, each at its file's size before it is made smaller (4 to 16 MB, the baked
+// sun map 60 MB), and sent up to the GPU as they came: on an iPhone with 4 GB the browser closed the page right
+// there, at 「필름을 끼우는 중」, with the smaller textures of LITE as without them (2026-12-16). In turns, the page
+// holds a few of them at a time; a desktop decodes them all at once as before.
+const TURNS = !MOBILE ? Infinity : LITE ? 2 : 4;
+let decodingNow = 0;
+const turns = [];                // the waiting decodes: () => void
 function decode(url, share, opts, max) {
+  if (decodingNow >= TURNS) return new Promise((res, rej) => turns.push(() => decode(url, share, opts, max).then(res, rej)));
+  decodingNow++;
+  const p = decodeNow(url, share, opts, max);
+  const next = () => { decodingNow--; turns.shift()?.(); };
+  p.then(next, next);
+  return p;
+}
+function decodeNow(url, share, opts, max) {
   if (decoder === undefined) {
     try {
       decoder = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' });

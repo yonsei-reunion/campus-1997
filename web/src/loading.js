@@ -136,7 +136,7 @@ export const loading = {
     els.fill.style.transform = 'scaleX(0.99)';
   },
   // materials.js texCount: asked for, in
-  textures(asked, done) { texAsked = asked; texDone = done; update(); },
+  textures(asked, done) { texAsked = asked; texDone = done; update(); keep(); },
   done(label) {
     finished = true;
     ended();
@@ -195,7 +195,7 @@ const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, p
 
 function keep() {
   if (finished || document.hidden) return;
-  stored.set(JSON.stringify({ t: Date.now(), stage: els.text?.textContent ?? '', step: marks.length, n: diedN }));
+  stored.set(JSON.stringify({ t: Date.now(), stage: els.text?.textContent ?? '', step: marks.length, tex: `${texDone}/${texAsked}`, n: diedN }));
 }
 
 // the card's note (above the quiz): what happened, where (small), and a reload when the page will not go on by itself
@@ -259,11 +259,11 @@ function watch() {
   diedN = died?.n ?? 0;
   if (died) {
     // (util.js LITE: a load that died turns the smaller textures on, for this load already)
-    track('load_died', { stage: died.stage, step: died.step, n: died.n, lite: LITE ? 1 : 0 });
+    track('load_died', { stage: died.stage, step: died.step, tex: died.tex, n: died.n, lite: LITE ? 1 : 0 });
     note(`조금 전 ${died.step}단계 「${died.stage || '캠퍼스를 불러오는 중…'}」에서 브라우저가 이 페이지를 닫고 다시 열었어요.`,
       LITE ? '기기의 메모리가 모자랄 때 그래요. 이번에는 텍스처를 작게 줄여 불러옵니다. 또 닫히면 이 화면을 찍어 제보해 주세요.'
         : '기기의 메모리가 모자랄 때 그럴 수 있어요. 다른 탭과 앱을 닫아도 되풀이되면 이 화면을 찍어 제보해 주세요.',
-      [`${died.n}번째`, device()].join(' · '), false);
+      [`${died.n}번째`, died.tex && `텍스처 ${died.tex}`, device()].filter(Boolean).join(' · '), false);
   }
   keep();
   lastMove = performance.now();
