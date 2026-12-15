@@ -13,6 +13,7 @@ import { loadGLB } from './world.js';
 import { pcss, windTime, imageTexture } from './materials.js';
 import { HERO_BAGS, baggedGeometry } from './bags.js';
 import { MOBILE, mulberry, versioned } from './util.js';
+import { ev } from './gpulog.js';
 import { tallOf, statureOf, kindOf } from './who.js';
 import { girdleClip } from './armpose.js';
 import { MotionMixer, startMotion } from './motion.js';
@@ -1579,6 +1580,7 @@ export function portraits(cast, ids, onOne, w = 150, h = 190) {
     r.toneMapping = THREE.AgXToneMapping;
   };
   const one = (id) => {
+    ev(`초상화 ${id}${r ? '' : '(컨텍스트 만듦)'}`);
     if (!r) context();
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2.2));

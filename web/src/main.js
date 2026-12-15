@@ -2910,6 +2910,7 @@ async function main() {
   // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
   // look south linked its seven programs in one frame, a 90 - 120 ms gap)
   const loadTown = () => (window.__y97.townReady ??= loadGLB(MODELS + 'campus_town.glb').then(async (g) => {
+    ev('동네 받음');
     const hold = new THREE.Group();
     addTown(hold, g, lib, terrain.material);
     for (const o of hold.children) sunMap.patchScene(o, farScenery);

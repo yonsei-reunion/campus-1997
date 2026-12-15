@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry, placeMatrix, countBy, versioned } from './util.js';
 import { Impostor, renderImpostors, nearTreeMaterial, LOD, FADE } from './impostors.js';
 import { fetchCounted } from './loading.js';
+import { ev } from './gpulog.js';
 import { solidAttr, toneAttr, wearAttr, modelComing } from './materials.js';
 
 const draco = new DRACOLoader().setDecoderPath('draco/').preload();     // (the decoder comes down with the first files)
@@ -26,6 +27,7 @@ export function restDecoders(ms = 3000) {
     if (pool.some((w) => w._taskLoad > 0 || Object.keys(w._callbacks).length)) { idle = false; return; }
     if (!idle) { idle = true; return; }               // (idle at two looks in a row)
     for (const w of pool) w.terminate();
+    ev(`디코더 ${pool.length}개 쉼`);
     pool.length = 0;
     idle = false;
   }, ms);

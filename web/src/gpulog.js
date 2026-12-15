@@ -10,6 +10,35 @@ export function ev(name) {
   if (!list) return;
   list.push([Math.round(performance.now()), name]);
   if (list.length > 40) list.shift();
+  store();
+}
+
+// ... and for a page the phone closes under the game (no card can say it then): the last things done kept in
+// sessionStorage with the time, at every one of them and every second; the load that follows shows them on a line at
+// the top of the screen (「닫히기 전」). A page that leaves by itself, or goes out of view, takes the record away.
+const EV_KEY = 'y97-ev';
+function store() {
+  if (document.hidden) return;
+  const now = performance.now();
+  try {
+    sessionStorage.setItem(EV_KEY, JSON.stringify({ ev: window.__ev.slice(-6).map(([t, n]) => [n, Math.round(now - t)]),
+      up: Math.round(now / 1000), gpu: window.__gpu?.line, asked: window.__gpu?.asked }));
+  } catch { /* blocked */ }
+}
+function before() {
+  let was = null;
+  try { was = JSON.parse(sessionStorage.getItem(EV_KEY)); sessionStorage.removeItem(EV_KEY); } catch { /* blocked, or none */ }
+  const drop = () => { try { sessionStorage.removeItem(EV_KEY); } catch { /* blocked */ } };
+  addEventListener('pagehide', drop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
+  setInterval(store, 1000);
+  if (!was?.ev) return;
+  window.__evBefore = was;
+  const line = document.createElement('div');
+  line.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:3px 6px;font:11px/1.35 monospace;color:#fff;background:#000c;pointer-events:none';
+  line.textContent = `닫히기 전(${was.up}초째): ${was.ev.map(([n, ago]) => `${n} ${(ago / 1000).toFixed(1)}초 전`).join(', ')} · ${was.gpu ?? ''} · ${was.asked ?? ''}`;
+  const put = () => document.body.append(line);
+  if (document.body) put(); else addEventListener('DOMContentLoaded', put);
 }
 
 // A trial of how much more a phone takes (&hog=gpu | buf | cpu, with &gpulog): from 15 s after the loading screen, 32 MB
@@ -63,6 +92,7 @@ export function hog(asked, renderer) {
 
 export function tallyGpu(canvas) {
   window.__ev = [];
+  before();
   // (a lost context holds nothing: the count starts again, after the card of the loss has read it)
   canvas.addEventListener('webglcontextlost', () => setTimeout(() => window.__gpu?.reset(), 0));
   const getContext = canvas.getContext;
