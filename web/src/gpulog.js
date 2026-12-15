@@ -137,8 +137,36 @@ function wrap(gl) {
     churn.texB += n; churn.texN++;
   });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) on(name, () => { churn.draws++; });
+  // The calls that can wait on the GPU side, timed: the last one (still open if the context went while it waited), the
+  // slow ones (over 50 ms), the programs linked, and the page's own stalls (a frame over 300 ms late).
+  const calls = { open: null, last: null, slow: [], programs: 0, stalls: [] };
+  for (const name of ['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog',
+    'getUniformLocation', 'getActiveUniform', 'getActiveAttrib', 'getError', 'readPixels', 'finish', 'flush', 'checkFramebufferStatus',
+    'clientWaitSync', 'getSyncParameter', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'generateMipmap', 'bufferData', 'bufferSubData',
+    'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear', 'getParameter', 'blitFramebuffer']) {
+    const was = gl[name];
+    if (typeof was !== 'function') continue;
+    gl[name] = function (...a) {
+      const t0 = performance.now();
+      calls.open = [name, t0];
+      try { return was.apply(this, a); } finally {
+        const d = performance.now() - t0;
+        calls.open = null;
+        calls.last = [name, t0, d];
+        if (d > 50) { calls.slow.push([Math.round(t0), name, Math.round(d)]); if (calls.slow.length > 12) calls.slow.shift(); }
+      }
+    };
+  }
+  on('linkProgram', () => { calls.programs++; });
+  let tickAt = performance.now();
   const hist = [];                                               // [s, tex MB, buf MB, rewritten buffer MB/s, calls/s, rewritten texture MB/s, calls/s, draws/s, frames/s]
-  const tick = () => { churn.frames++; requestAnimationFrame(tick); };
+  const tick = () => {
+    const now = performance.now();
+    if (now - tickAt > 300) { calls.stalls.push([Math.round(tickAt), Math.round(now - tickAt)]); if (calls.stalls.length > 12) calls.stalls.shift(); }
+    tickAt = now;
+    churn.frames++;
+    requestAnimationFrame(tick);
+  };
   requestAnimationFrame(tick);
   let bigLast = [];
   setInterval(() => {
@@ -155,6 +183,16 @@ function wrap(gl) {
     get peak() { return mb(sum.peak); }, get n() { return [tex.size, buf.size]; },
     get hist() { return hist; },
     reset() { tex.clear(); buf.clear(); rb.clear(); sum.tex = sum.buf = sum.rb = 0; },
+    get calls() { return calls; },
+    // what the GPU side was asked last, for the card of a lost context
+    get asked() {
+      const now = performance.now(), s = (ms) => (ms / 1000).toFixed(1);
+      const c = calls.open ? `${calls.open[0]} 를 ${s(now - calls.open[1])}초째 기다리던 중` :
+        calls.last ? `마지막 ${calls.last[0]} ${Math.round(calls.last[2])} ms(${s(now - calls.last[1])}초 전)` : '호출 없음';
+      const slow = calls.slow.filter(([t]) => now - t < 20000).slice(-4).map(([t, n, d]) => `${n} ${d} ms(${s(now - t)}초 전)`).join(', ');
+      const stall = calls.stalls.filter(([t]) => now - t < 20000).slice(-3).map(([t, d]) => `${d} ms(${s(now - t)}초 전)`).join(', ');
+      return `프로그램 ${calls.programs} · ${c} · 느린 호출: ${slow || '없음'} · 화면 멈춤: ${stall || '없음'}`;
+    },
     // the last second's rewrites by buffer: [the buffer's KB, times written]
     get rewrites() { return bigLast; },
     get line() { return `GPU ${mb(sum.tex + sum.buf + sum.rb)} MB(텍스처 ${mb(sum.tex)} · 버퍼 ${mb(sum.buf)} · 렌더버퍼 ${mb(sum.rb)})`; },

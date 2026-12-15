@@ -741,7 +741,7 @@ async function main() {
   // after the textures (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Patched first as the cells set in later
   // are (chunks.js onPrepare: the library's materials have the atmosphere's already), so that the programs are the
   // frame's; the scene's own compile below takes them as they are
-  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+  if (!SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile')) {
     const warm0 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     const groups = Object.values(chunks.groups);
     for (const g of groups) sunMap.patchScene(g);
@@ -2713,7 +2713,8 @@ async function main() {
   if (startAt) chunks.prefetchAt(startAt.x, startAt.y);
   await stage('필름을 끼우는 중…', 8);
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  const parallel = !SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile');
+  ev(`컴파일 시작(${parallel ? '한꺼번에' : '몇 개씩'})`);
   // (what the sun's shadow pass draws: its depth programs as well, warmup.js)
   const casts = renderer.shadowMap.enabled ? (o) => o.castShadow || o.layers.isEnabled(DYNAMIC_LAYER) : null;
   // (a frame drawn between two slices, warmup.js paintTurn; the title card's portraits wait till the first scene, their
@@ -2734,8 +2735,10 @@ async function main() {
   await compilePasses(renderer, post.composer.passes, warm, { budget: SLICE, rest });
   // (the title card's portraits in the page's idle moments while the textures come, as before)
   heroPics.hold(false);
+  ev('컴파일 끝');
   progress('햇살을 고르는 중…');
   await texturesReady();
+  ev('텍스처 다 옴');
   heroPics.hold(true);
   grass.calibrate();
   await rest();
@@ -2748,6 +2751,7 @@ async function main() {
   dryRun = false;
   await rest();
   await drawInSlices(renderer, scene, camera, warm, { budget: SLICE, rest });
+  ev('장면 올림');
   await shadows.prime(camera, warm, rest, { budget: SLICE });
   // (the title card's portraits: their own context and the first one, which the page's first idle moment, right after
   // the first scene, would otherwise bring)

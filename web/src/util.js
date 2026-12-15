@@ -118,6 +118,8 @@ export const LITE = liteMode();
 //              bitmaps    a texture's image once it is on the GPU (materials.js upload; those a pack is drawn from stay)
 //              stream     the halls' cells that come after the loading screen (and with them the late textures)
 //              late       the late textures alone (materials.js upgradeTextures)
+//              parallel   the shaders all compiled at once in the background (KHR_parallel_shader_compile): a few
+//                         at a time instead, each waited for (warmup.js compileInSlices)
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
 // ... and &gpulog counts what the game's WebGL context asks the GPU for (gpulog.js): on the note of a load that died
 // and on the card of a lost context (loading.js, warmup.js), and window.__gpu

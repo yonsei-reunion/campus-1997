@@ -1,7 +1,7 @@
 // Keeping the browser answering while the loading screen does its heaviest work, and saying so when the GPU is lost.
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { $ } from './util.js';
+import { $, SKIP } from './util.js';
 import { track } from './ga.js';
 import { ev } from './gpulog.js';
 
@@ -102,7 +102,7 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
 let lateTarget = null;
 export async function compileLate(renderer, root, camera, scene) {
   const warm = lateTarget ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+  if (!SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile')) {
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(warm);
     const c = renderer.compileAsync(root, camera, scene);
@@ -226,7 +226,7 @@ export function watchContext(canvas) {
     let last = 0;
     try { last = +sessionStorage.getItem('y97-lost') || 0; } catch {}
     track('gl_lost', { loading: loading ? 1 : 0, stage: loading ? $('#loadtext')?.textContent : undefined });
-    window.__glLost = { t: Math.round(performance.now()), loading, gpu: window.__gpu?.line, ev: (window.__ev ?? []).slice(-8),
+    window.__glLost = { t: Math.round(performance.now()), loading, gpu: window.__gpu?.line, asked: window.__gpu?.asked, ev: (window.__ev ?? []).slice(-8),
       hist: window.__gpu?.hist.slice(-5), rewrites: window.__gpu?.rewrites };       // (the device tools read it)
     if (loading && Date.now() - last > 120e3) {
       try { sessionStorage.setItem('y97-lost', String(Date.now())); } catch {}
@@ -242,7 +242,7 @@ export function watchContext(canvas) {
     if (window.__gpu) {
       const now = performance.now();
       const last = (window.__ev ?? []).slice(-3).map(([t, n]) => `${n} ${((now - t) / 1000).toFixed(1)}초 전`).join(', ');
-      box.querySelector('span').textContent += ` ${window.__gpu.line} · 직전: ${last || '없음'}`;
+      box.querySelector('span').textContent += ` ${window.__gpu.line} · 직전: ${last || '없음'} · ${window.__gpu.asked}`;
     }
     box.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(box);
