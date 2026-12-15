@@ -403,6 +403,16 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 죽음(`load_died`): 지난 로딩이 끝나지 않았는데 페이지가 스스로 떠난 것도 아닐 때(브라우저가 페이지를 닫고 다시 엶: 폰의 메모리 부족). 단계마다 `sessionStorage` `y97-load` 에 적고, 로딩이 끝날 때 · 페이지를 떠날 때(`pagehide`) · 화면에서 가려질 때 지움
   - 실패(`load_fail`), GPU 손실(`gl_lost`), 끝남(`load_done`: 걸린 초). 기기별 `load_done` 수를 페이지 조회 수와 비교하면 들어오지 못하는 기기가 보임
   - 안내의 작은 줄: 멈춘 단계 · 퍼센트 · 텍스처 수 · 기기와 브라우저(`deviceOf`) · 빌드 · 첫 오류. 제보하는 사람이 화면을 찍어 보내면 됨
+- 4 GB 아이폰(2026-12-16, BrowserStack Live 의 실제 기기, 기기마다 1분): 로딩 중 Safari 가 페이지를 닫고 다시 열며, 두 번째에는 「A problem repeatedly occurred」를 띄웁니다. 아직 풀지 못했습니다.
+  - 고치기 전: iPhone 15 Pro(8 GB, iOS 17.1) 약 20초 · iPhone 15(6 GB, iOS 17.3) 약 30초에 끝까지 실림. iPhone 13(4 GB)은 iOS 15 · 18 모두 70 ~ 78 %(「그림자를 드리우는 중」 · 「필름을 끼우는 중」)에서 닫힘. iOS 버전이 아니라 램의 차이
+  - 폰 경로의 페이지 프로세스(헤드리스 Chromium `?touch` 의 렌더러, PSS): 시작 화면 약 1.05 GB, 동네와 나머지 칸이 들어온 뒤 1.5 GB(한때 1.7 GB). GPU 에 올린 뒤에도 쥐고 있는 `ImageBitmap` 113장 357 MB(해 그림자 지도 한 장 60 MB), 메인 스레드의 배열 버퍼 약 300 MB(지오메트리 150 MB), JS 힙 90 MB, 캔버스 43 MB
+  - 넣은 것
+    - 폰은 그림을 네 장씩(작은 텍스처 모드는 두 장씩) 차례로 풂(`materials.js` `TURNS`). 모델을 기다리던 텍스처 예순 장쯤이 한꺼번에 원본 크기로 풀리던 곳이 닫히던 단계와 같음. 이것으로 iPhone 13(iOS 16.3)이 처음으로 로딩 화면을 넘김
+    - 폰은 일 없는 Draco 디코더 워커를 끝냄(`world.js` `restDecoders`): 약 85 MB
+    - 작은 텍스처 모드(`util.js` `LITE`: 죽은 로딩 뒤에 다시 열린 페이지, 화면 폭 320 · 375 · 414 인 아이폰, `?lite`): 텍스처 512 px · 하늘과 해 그림자 지도 2048 px(`liteMax`), 보는 곳에서 450 m 안의 칸만(`chunks.js` `stream` 의 `reach`), 먼 대역 모델 없음, 신촌 동네는 걷기 시작한 뒤 정문에서 300 m 안일 때. 시작 화면의 페이지 프로세스 1457 → 914 MB
+  - 그래도 남은 것: 작은 텍스처 모드의 iPhone 12(iOS 17.0)는 로딩을 마치고 시작 화면에서 몇 초 뒤, iPhone SE 2022(iOS 15.4)는 「첫 장면을 그리는 중」에서 닫힘. 그 자리에서 하는 일은 지오메트리 · 텍스처를 GPU 로 올리기(`drawInSlices`), 주인공 초상화의 두 번째 WebGL 컨텍스트(`characters.js` `portraits`), 첫 프레임의 후처리 렌더 타깃
+  - 죽은 뒤 다시 열린 로딩은 매번 더 일찍 닫힘(앞 페이지의 메모리가 아직 돌아오지 않은 듯). 첫 로딩에서 넘겨야 함
+  - 무료 체험의 4 GB 기기(iPhone 12 · 13 · SE 2022)는 다 씀. 이어서 하려면 4 GB 아이폰과 Web Inspector 의 메모리 타임라인이 필요
   - 이 기계에서 Safari 의 엔진으로 열어 보기: Playwright 의 WebKit(`playwright install webkit`, 빠진 `libmanette` · `libhidapi` 는 `apt-get download` 로 받아 `LD_LIBRARY_PATH` 에). Linux 판은 그림을 Skia 로 풀고 GL 을 소프트웨어로 돌려, 로딩 중 절반 넘게 죽고(Skia 의 텍스처 해제) 메모리 값(약 7 GB)도 아이폰과 다름. JS · 워커 · 네트워크 쪽 오류를 보는 데만 씀
 - 모델을 더하거나 단계가 바뀌면 `window.__y97.loading.state.marks`(단계마다의 시각)로 가중치와 `STEPS`, `WORK_S` 를 다시 맞춥니다.
 - 대기 카드(`#waitbox`)는 삐삐 퀴즈입니다. 뜻을 보이면 삐삐 화면(`<input inputmode="numeric">`)에 번호를 누르고, 자릿수가 차면 맞는지 봅니다(폰 숫자 자판에는 Enter 가 없음). 맞혀야 다음 문제로 가고, 두 번 틀릴 때마다 답의 숫자 하나를 화면에 흐리게 보입니다. 문제는 `loading.js` 의 `CODES` 입니다.

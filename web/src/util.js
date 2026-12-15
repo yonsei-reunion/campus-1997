@@ -87,15 +87,17 @@ export function smallCopy(url) {
 }
 document.documentElement.classList.toggle('touch', MOBILE);
 
-// A phone short of memory gets the game with smaller textures (materials.js liteMax). An iPhone with 4 GB had its page
+// A phone short of memory gets the game with smaller textures (materials.js liteMax), the halls' cells round the view
+// alone and the town once the walk is under way (main.js LITE_REACH, LITE_TOWN). An iPhone with 4 GB had its page
 // closed by the browser at 「그림자를 드리우는 중」, twice, and then 「A problem repeatedly occurred」 (iPhone 13 on iOS 15
-// and 18, real devices, 2026-12-16; one with 6 GB loads). A browser does not say how much memory an iPhone has, so:
+// and 18, real devices, 2026-12-16; one with 6 GB loads). With all of this it gets to the end of the loading screen
+// and is closed there or seconds later (TECH_NOTE.md 「4 GB 아이폰」): not solved yet.
+// A browser does not say how much memory an iPhone has, so:
 //   - a load of this tab that died under the page (loading.js keeps the record; the browser opens the page again by
 //     itself, and this is that load): on from now, and at later visits (localStorage y97-lite)
-//   - an iPhone whose screen is 320, 375, 390 or 414 points wide: the models of those widths have 4 GB or less, but
-//     the 6 GB iPhone 12 Pro · 13 Pro · 14 and the 16e, 390 wide as the 4 GB iPhone 12 · 13 are. The first load has to
-//     be the one that gets in: the one after a page was closed was closed sooner each time (the memory of the page
-//     before it not yet given back, it seems)
+//   - an iPhone whose screen is 320, 375 or 414 points wide: every model of those widths has 4 GB or less. Not 390:
+//     the 4 GB iPhone 12 · 13 are that wide, but so are the 6 GB 12 Pro · 13 Pro · 14 and the 16e, which get in with
+//     the full game and would only lose by this (the far halls come into view at 450 m, main.js LITE_REACH)
 //   - ?lite in the URL, ?lite=0 for the full game whatever the rules say
 function liteMode() {
   if (!MOBILE) return false;
@@ -105,7 +107,7 @@ function liteMode() {
   try { rec = sessionStorage.getItem('y97-load'); } catch { /* blocked */ }
   if (diedFrom(rec, Date.now())) safeSet('y97-lite', '1');
   if (safeGet('y97-lite') === '1') return true;
-  return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 390, 414].includes(Math.min(screen.width, screen.height));
+  return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 414].includes(Math.min(screen.width, screen.height));
 }
 export const LITE = liteMode();
 
