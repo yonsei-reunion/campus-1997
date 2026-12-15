@@ -1,6 +1,7 @@
 // Shared PBR material library, built from data/materials.json (same file Blender uses).
 import * as THREE from 'three';
 import { MOBILE, LITE, SKIP, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
+import { ev } from './gpulog.js';
 import { LITTER_MATS, createLitter, litterEdit } from './litter.js';
 import { wallTone, edgeWear } from './walltone.js';
 import { shrubTexture, hedgeMaps, hedgeEdit, HEDGE_KEY, SHRUB_LEAVES, cardEdit, CARD_KEY } from './hedges.js';
@@ -63,6 +64,7 @@ export function upgradeTextures() {
       const img = await new Promise((r) => imageTexture(url, { srgb, flipY, max }, (nt) => r(nt.image), () => r(null)));
       if (!img) continue;
       if (gap) await gap;
+      ev(`늦은 텍스처 ${url.replace(/\?.*/, '').split('/').slice(-2).join('/')}`);
       const old = t.image;
       // (let go on the GPU first: three keeps a texture's storage at the size it was made, and writes a new image of
       // another size into it, which WebGL refuses)

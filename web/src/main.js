@@ -8,7 +8,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
-import { tallyGpu } from './gpulog.js';
+import { tallyGpu, ev } from './gpulog.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders } from './world.js';
@@ -2819,6 +2819,7 @@ async function main() {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   placeEl.disabled = false;
   loading.done('1997년, 백양로에 도착했습니다.');
+  ev('로딩 끝');
   $('#start').disabled = false;
   $('#tour-start').disabled = false;
   $('#shoot-start').disabled = false;
@@ -2881,7 +2882,7 @@ async function main() {
     shadows.added(meshes);
   };
   // (a phone short of memory: the cells round the view only, chunks.js stream)
-  chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity);
+  if (!SKIP.has('stream')) chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity);
   // (a phone short of memory sets in only the cells within LITE_REACH, hardly past where a stand-in takes over: none)
   if (!LITE) chunks.startFar();
   // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
@@ -2890,7 +2891,7 @@ async function main() {
   for (const st of kitCull.sets) for (const d of [st.near, st.far, st.far2, st.far3]) if (d) for (const m of d.parts) if (m.parent === scene) holdStill(m);
   // then the big textures at full size, where the loading screen had their smaller copies (materials.js laterFull)
   // (and the late textures: the far trees' impostors drawn again with their leaves, the shadows with them)
-  (LITE ? chunks.nearIn : chunks.allIn).then(() => upgradeTextures()).then(() => {
+  (LITE ? chunks.nearIn : chunks.allIn).then(() => (SKIP.has('late') ? null : upgradeTextures())).then(() => {
     const shows = (root, names) => { let y = false; root.traverse((o) => { if (o.isMesh && names.has(o.material?.name)) y = true; }); return y; };
     const late = Object.keys(forest.impostors).filter((k) => shows(forest.kits[k], lib.lateNames));
     if (late.length) forest.renderImpostorsOf(renderer, late);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { $ } from './util.js';
 import { track } from './ga.js';
+import { ev } from './gpulog.js';
 
 // A turn for the browser between two long steps: it paints the bar, takes a key, draws its own window. Not a timer:
 // a tab loading in the background gets its timers held to one a second (or a minute), a message is not held.
@@ -107,6 +108,7 @@ export async function compileLate(renderer, root, camera, scene) {
     const c = renderer.compileAsync(root, camera, scene);
     renderer.setRenderTarget(prev);
     await c;
+    ev('늦은 컴파일 끝');
   } else await compileInSlices(renderer, root, camera, warm, null, { budget: 8, scene });
 }
 
@@ -224,7 +226,8 @@ export function watchContext(canvas) {
     let last = 0;
     try { last = +sessionStorage.getItem('y97-lost') || 0; } catch {}
     track('gl_lost', { loading: loading ? 1 : 0, stage: loading ? $('#loadtext')?.textContent : undefined });
-    window.__glLost = { t: Math.round(performance.now()), loading, gpu: window.__gpu?.line };       // (the device tools read it)
+    window.__glLost = { t: Math.round(performance.now()), loading, gpu: window.__gpu?.line, ev: (window.__ev ?? []).slice(-8),
+      hist: window.__gpu?.hist.slice(-5), rewrites: window.__gpu?.rewrites };       // (the device tools read it)
     if (loading && Date.now() - last > 120e3) {
       try { sessionStorage.setItem('y97-lost', String(Date.now())); } catch {}
       location.reload();
@@ -236,7 +239,11 @@ export function watchContext(canvas) {
     box.setAttribute('role', 'alert');
     box.innerHTML = '<p><b>그래픽 카드가 화면 그리기를 멈췄어요</b><span>다른 탭이나 프로그램을 닫고 다시 불러오면 대개 이어집니다.</span></p><button type="button">다시 불러오기</button>';
     // (gpulog.js, a real phone's trial: what the context had asked for when it was lost)
-    if (window.__gpu) box.querySelector('span').textContent += ` ${window.__gpu.line}`;
+    if (window.__gpu) {
+      const now = performance.now();
+      const last = (window.__ev ?? []).slice(-3).map(([t, n]) => `${n} ${((now - t) / 1000).toFixed(1)}초 전`).join(', ');
+      box.querySelector('span').textContent += ` ${window.__gpu.line} · 직전: ${last || '없음'}`;
+    }
     box.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(box);
   }, { once: true });

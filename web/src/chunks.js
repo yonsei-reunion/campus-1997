@@ -11,6 +11,7 @@ import { drapeTerrain } from './terrain.js';
 import { texturesReady } from './materials.js';
 import { cellStandIn, FAR_IN, FAR_OUT } from './farlod.js';
 import { compileLate, paintTurn } from './warmup.js';
+import { ev } from './gpulog.js';
 
 export const NEAR_R = 250;                // m from the gate (and from wherever the walk is set down) to the cell's box
 const AHEAD = 3;                          // download ahead of the one cell being assembled
@@ -220,6 +221,7 @@ export class CampusChunks {
 
   async _place(f, gltf) {
     const root = gltf.scene, lib = this.lib;
+    ev(`칸 ${f.file} 병합`);
     bindMaterials(root, lib, false, true);
     for (const m of drapeTerrain(root, this.terrainMat)) this.drapes.push(m);
     root.updateMatrixWorld(true);
@@ -249,8 +251,10 @@ export class CampusChunks {
     if (this.late) {
       this.onPrepare?.(merged);
       await texturesReady([merged]);
+      ev(`칸 ${f.file} 컴파일`);
       if (this.renderer) await compileLate(this.renderer, merged, this.camera, this.scene);
     }
+    ev(`칸 ${f.file} 놓음`);
     if (f.cell) {
       f.group = merged;
       f.bounds = new THREE.Sphere();

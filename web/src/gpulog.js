@@ -3,7 +3,17 @@
 // 「4 GB 아이폰」). On with &gpulog in the address (util.js GPULOG), never otherwise: every bind goes through a wrapper.
 // The sizes are what was asked for (a texture's levels by its format, a buffer's bytes, a renderbuffer's samples), not
 // what the driver takes. window.__gpu: { tex, buf, rb: MB now; peak: the most at once; n: [textures, buffers] }.
+// ... and what the game was doing: ev(name) keeps the last things done with their time ([ms, name], window.__ev), for the
+// card of a lost context (warmup.js) to say what came just before. Nothing when the tally is off.
+export function ev(name) {
+  const list = window.__ev;
+  if (!list) return;
+  list.push([Math.round(performance.now()), name]);
+  if (list.length > 40) list.shift();
+}
+
 export function tallyGpu(canvas) {
+  window.__ev = [];
   const getContext = canvas.getContext;
   let done = false;
   canvas.getContext = function (kind, ...rest) {
@@ -59,10 +69,42 @@ function wrap(gl) {
   on('renderbufferStorage', (target, f, w, h) => set(rb, 'rb', at.rb, w * h * bpp(f)));
   on('renderbufferStorageMultisample', (target, samples, f, w, h) => set(rb, 'rb', at.rb, w * h * bpp(f) * Math.max(1, samples)));
   on('deleteRenderbuffer', (o) => drop(rb, 'rb', o));
+  // What is sent up again while the game draws (a buffer's or a texture's contents written over: the instances' places,
+  // the people's bones): bytes and calls a second, with the frames drawn. A phone's GPU keeps what a frame still
+  // draws from, so each rewrite of a buffer in use is a copy until that frame is done.
+  const churn = { bufB: 0, bufN: 0, texB: 0, texN: 0, draws: 0, frames: 0, big: new Map() };
+  const sizeOf = (d) => (typeof d === 'number' ? d : d?.byteLength ?? (d?.width ?? 0) * (d?.height ?? 0) * 4);
+  on('bufferSubData', (target, offset, data, srcOffset, length) => {
+    const n = length ? length * (data?.BYTES_PER_ELEMENT ?? 1) : sizeOf(data);
+    churn.bufB += n; churn.bufN++;
+    const o = at[`b${target}`], whole = buf.get(o) ?? 0;
+    churn.big.set(whole, (churn.big.get(whole) ?? 0) + 1);       // (by the size of the buffer written into)
+  });
+  on('texSubImage2D', (target, level, x, y, ...r) => {
+    if (level !== 0) return;
+    const n = r.length >= 5 ? r[0] * r[1] * 4 : sizeOf(r[2]);
+    churn.texB += n; churn.texN++;
+  });
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) on(name, () => { churn.draws++; });
+  const hist = [];                                               // [s, tex MB, buf MB, rewritten buffer MB/s, calls/s, rewritten texture MB/s, calls/s, draws/s, frames/s]
+  const tick = () => { churn.frames++; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  let bigLast = [];
+  setInterval(() => {
+    const m1 = (n) => +(n / 1048576).toFixed(1);
+    hist.push([Math.round(performance.now() / 1000), Math.round(sum.tex / 1048576), Math.round(sum.buf / 1048576), m1(churn.bufB), churn.bufN, m1(churn.texB), churn.texN, churn.draws, churn.frames]);
+    if (hist.length > 180) hist.shift();
+    bigLast = [...churn.big].sort((a, b) => b[0] * b[1] - a[0] * a[1]).slice(0, 6).map(([size, n]) => [Math.round(size / 1024), n]);
+    churn.bufB = churn.bufN = churn.texB = churn.texN = churn.draws = churn.frames = 0;
+    churn.big.clear();
+  }, 1000);
   const mb = (n) => Math.round(n / 1048576);
   window.__gpu = {
     get tex() { return mb(sum.tex); }, get buf() { return mb(sum.buf); }, get rb() { return mb(sum.rb); },
     get peak() { return mb(sum.peak); }, get n() { return [tex.size, buf.size]; },
+    get hist() { return hist; },
+    // the last second's rewrites by buffer: [the buffer's KB, times written]
+    get rewrites() { return bigLast; },
     get line() { return `GPU ${mb(sum.tex + sum.buf + sum.rb)} MB(텍스처 ${mb(sum.tex)} · 버퍼 ${mb(sum.buf)} · 렌더버퍼 ${mb(sum.rb)})`; },
     // the largest textures: [MB, how many of that size]
     get top() { const by = {}; for (const n of tex.values()) { const k = (n / 1048576).toFixed(1); by[k] = (by[k] ?? 0) + 1; } return Object.entries(by).map(([k, n]) => [+k, n]).sort((a, b) => b[0] * b[1] - a[0] * a[1]).slice(0, 8); },
