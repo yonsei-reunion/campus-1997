@@ -17,6 +17,9 @@ export const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // grew to (WebAssembly memory never shrinks), for as long as the page lives: a phone's page process was 80 MB smaller
 // without them (headless, 2026-12-16; an iPhone with 4 GB had its page closed while loading). A model that comes
 // later (a cell of the halls, the town, a room) starts a decoder again, some 50 ms. restDecoders(): from now on.
+// ... and how many of them at once (four as it comes): a phone short of memory decodes the cells that come after the
+// loading screen one at a time, in one worker (20 MB each, and a cell is set in one at a time anyway: chunks.js stream)
+export function decodersAtOnce(n) { draco.setWorkerLimit(n); }
 let resting = 0;
 export function restDecoders(ms = 3000) {
   if (resting) return;

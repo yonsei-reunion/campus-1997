@@ -11,7 +11,7 @@ import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
-import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders } from './world.js';
+import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
@@ -2824,6 +2824,7 @@ async function main() {
   placeEl.disabled = false;
   loading.done('1997년, 백양로에 도착했습니다.');
   ev('로딩 끝');
+  if (LITE) decodersAtOnce(1);
   if (HOG) hog(HOG, renderer);
   $('#start').disabled = false;
   $('#tour-start').disabled = false;

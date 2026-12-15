@@ -146,7 +146,7 @@ const BLINKS = 16;
 // top): the middle of an eye from the nose, its half width and height, as fractions of the cell
 const EYE_U = 0.036 / 0.15, EYE_V = 0.042 / 0.15, EYE_A = 0.021 / 0.15, EYE_B = 0.013 / 0.15;
 function loadTexture(file, srgb) {
-  return new Promise((res, rej) => imageTexture(versioned(PEOPLE_DIR + file), { srgb }, (t) => {
+  return new Promise((res, rej) => imageTexture(versioned(PEOPLE_DIR + file), { srgb, keep: true }, (t) => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;               // (glTF texture coordinates: v from the top)
     t.anisotropy = 4;
@@ -201,7 +201,7 @@ const NO_ACT = { value: new THREE.Vector4(0, 0, 0, 0.14) }, NO_MOUTH = { value: 
 const FRAMES = {};                     // model id -> { mouth: {value}, lip: {value}, cell, warm, eyes } (Cast.load: the model's `face`)
 const nearFaces = new Map();           // model id -> { state: 0 loading, 1 there, -1 none; col, nor, fade, seen, since }
 function loadNear(id, name, srgb) {
-  return new Promise((res, rej) => imageTexture(versioned(`${PEOPLE_DIR}faces/${id}${name}.png`), { srgb, max: NEAR.max }, (t) => {
+  return new Promise((res, rej) => imageTexture(versioned(`${PEOPLE_DIR}faces/${id}${name}.png`), { srgb, max: NEAR.max, keep: true }, (t) => {
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.flipY = false;
     t.anisotropy = 4;

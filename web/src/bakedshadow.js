@@ -208,7 +208,9 @@ export class SunMap {
   }
 
   load() {
-    const opts = { srgb: false };                     // (data: flipY stays off, rectTexture)
+    // (data: flipY stays off, rectTexture; keep: the people's materials read both maps, in the small views with their
+    // own WebGL context too, materials.js upload)
+    const opts = { srgb: false, keep: true };
     imageTexture(versioned(URL), opts, (t) => {
       // (an old map: its shadows would be misplaced. A phone short of memory has it smaller, materials.js liteMax)
       if (!LITE && (t.image.width !== MAP_SIZE[0] || t.image.height !== MAP_SIZE[1])) {

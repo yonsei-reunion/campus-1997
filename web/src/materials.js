@@ -22,12 +22,18 @@ const texIn = () => { texCount.done++; texCount.onChange?.(); };
 let gpu = null, gpuIn;
 const gpuReady = new Promise((r) => (gpuIn = r));
 export function uploadEarly(renderer) { gpu = renderer; gpuIn(renderer); }
-// (util.js SKIP 'bitmaps', a trial: the image let go once it is up, but for a pack's sources, read again when the pack
-// is drawn, and a texture with tiled copies, which may go up on their own)
+// A phone short of memory (util.js LITE) lets a texture's image go once it is up on the GPU: the page kept 134 MB of
+// them there at the title card and 152 MB in a walk (headless, 2026-12-16), and an iPhone 13 has some 250 MB to spare
+// in all at that card (TECH_NOTE.md 「4 GB 아이폰」). Not all of them: a pack's sources are read again when the pack is
+// drawn, a texture with tiled copies may have one go up on its own later, and the people's textures go up once more
+// in each of the small views that draw a person with their own WebGL context (imageTexture's `keep`: the title card's
+// portraits came out dark without). 41 to 62 of 114 to 135 images go, 56 to 74 MB. A lost context cannot be filled
+// again from them: such a phone loads the page again (warmup.js watchContext).
 const keepImage = new WeakSet();
+const LET_GO = LITE || SKIP.has('bitmaps');
 export function upload(t) {
   gpu?.initTexture(t);
-  if (SKIP.has('bitmaps') && gpu && !keepImage.has(t) && !copiesOf.get(t)?.length && !waiting.get(t)?.length && t.image?.close) t.image.close();
+  if (LET_GO && gpu && !keepImage.has(t) && !copiesOf.get(t)?.length && !waiting.get(t)?.length && t.image?.close) t.image.close();
 }
 
 // Desktops: the big textures that have a phone's copy (tools/mobile_textures.py: the close ground and walls, the sky)
@@ -264,7 +270,10 @@ export function modelComing(p) {
 // statues, the near faces) at 512, the sky at 2048, the baked sun map at 2048 (its file is 3968 x 4000: 60 MB in the
 // page and 80 MB on the GPU as it is). The other data maps (the ground's kinds, the people's atlas) as a phone has them.
 // Of the page's memory this is 357 -> 105 MB of images (headless, 2026-12-16), and as much again on the GPU.
+const LITE_RELIEF = /\/(nor|rough)(_\d+)?\.\w+(\?|$)/;
 function liteMax(url, max) {
+  // (the walls' and ground's normal and roughness maps at 256: a third of the textures on the GPU are these)
+  if (LITE_RELIEF.test(url)) return Math.min(max, 256);
   if (max <= 1024) return Math.min(max, 512);
   if (max === 4096) return 2048;                       // (the sky: terrain.js makeSky)
   return /\/sun_shadow\.\w+(\?|$)/.test(url) ? 2048 : max;
@@ -273,7 +282,8 @@ function liteMax(url, max) {
 // A texture whose image comes from url (already versioned), at most `max` on its longest side (else full size).
 // An ImageBitmap carries its own orientation and colour handling (WebGL's unpack flags do not apply to it): flipped
 // and colour-managed here as three would have the <img> uploaded, the alpha never premultiplied.
-export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false } = {}, onLoad, onError) {
+// keep: its image stays in the page after it is up (upload above: another WebGL context will take it too).
+export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false } = {}, onLoad, onError) {
   if (LITE) max = liteMax(url, max);
   if (!BITMAPS) {
     return texLoader.load(url, (t) => {
@@ -283,6 +293,7 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   }
   const t = new THREE.Texture();
   t.flipY = false;
+  if (keep) keepImage.add(t);
   t.userData.url = url;                 // (tools/loadbudget.mjs: which files a part of the scene shows)
   const opts = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
     colorSpaceConversion: srgb ? 'default' : 'none' };
