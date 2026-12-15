@@ -136,7 +136,7 @@ export const loading = {
     els.fill.style.transform = 'scaleX(0.99)';
   },
   // what comes down after the loading screen is in too (main.js): a page closed from now on did not die of loading
-  settled() { settledIn = true; stored.drop(); },
+  settled() { settledIn = true; beat(); },
   // materials.js texCount: asked for, in
   textures(asked, done) { texAsked = asked; texDone = done; update(); keep(); },
   done(label) {
@@ -179,7 +179,8 @@ export const loading = {
 //            sessionStorage, written at every step and taken away when the load ends, when the page leaves (a reload
 //            by hand or by the page: pagehide) and while it is out of view (a phone drops a tab left in the background)
 //            The record stays past the end of the loading screen, till what comes down after it is in (the town, the
-//            halls' other cells: main.js calls settled()): the page of an iPhone with 4 GB was closed right there
+//            halls' other cells: main.js calls settled()): the page of an iPhone with 4 GB was closed right there.
+//            From then on it is a live record (beat() below): a page closed under the game is told the same way
 //   failed   main.js gave up (loading.fail)
 const STALL_MS = 40000, CHECK_MS = 5000;
 const KEY = 'y97-load';
@@ -197,11 +198,21 @@ const device = () => [deviceOf(navigator.userAgent), LITE && '작은 텍스처',
 const whereLine = (w) => [`${w.step}단계 「${w.stage}」`, `${w.pct}%`, `텍스처 ${w.tex}`, device(), firstError && `오류 ${firstError}`].filter(Boolean).join(' · ');
 const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, pct: w.pct, tex: w.tex, lite: LITE ? 1 : 0, err: firstError || undefined, ...more });
 
-let settledIn = false;
+let settledIn = false, gaveUp = false;
 function keep() {
-  if (settledIn || document.hidden) return;
+  if (gaveUp || document.hidden) return;
+  if (settledIn) { stored.set(JSON.stringify({ t: Date.now(), live: 1, stage: '게임 중', step: marks.length, gpu: window.__gpu?.line, n: diedN })); return; }
   stored.set(JSON.stringify({ t: Date.now(), stage: els.text?.textContent ?? '', step: marks.length, tex: `${texDone}/${texAsked}`,
     gpu: window.__gpu?.line, n: diedN }));
+}
+// ... and once all of it is in, while the game is played: the record written every BEAT_MS as a live one (loaddiag.js),
+// so that a page closed under the game (a phone short of memory with the full game, once every hall is in) is known
+// at the load that follows, which turns the smaller textures on (util.js LITE)
+const BEAT_MS = 5000;
+let beating = 0;
+function beat() {
+  keep();
+  beating ||= setInterval(keep, BEAT_MS);
 }
 
 // the card's note (above the quiz): what happened, where (small), and a reload when the page will not go on by itself
@@ -254,7 +265,7 @@ function ended() {
 
 function failed(message, w) {
   clearInterval(checker);
-  settledIn = true;
+  gaveUp = true;
   stored.drop();
   firstError ||= String(message).slice(0, 90);
   counted('load_fail', w);
@@ -266,8 +277,9 @@ function watch() {
   diedN = died?.n ?? 0;
   if (died) {
     // (util.js LITE: a load that died turns the smaller textures on, for this load already)
-    track('load_died', { stage: died.stage, step: died.step, tex: died.tex, n: died.n, lite: LITE ? 1 : 0 });
-    note(`조금 전 ${died.step}단계 「${died.stage || '캠퍼스를 불러오는 중…'}」에서 브라우저가 이 페이지를 닫고 다시 열었어요.`,
+    track(died.live ? 'play_died' : 'load_died', { stage: died.stage, step: died.step, tex: died.tex, n: died.n, lite: LITE ? 1 : 0 });
+    note(died.live ? '조금 전 게임 중에 브라우저가 이 페이지를 닫고 다시 열었어요.'
+      : `조금 전 ${died.step}단계 「${died.stage || '캠퍼스를 불러오는 중…'}」에서 브라우저가 이 페이지를 닫고 다시 열었어요.`,
       LITE ? '기기의 메모리가 모자랄 때 그래요. 이번에는 텍스처를 작게 줄여 불러옵니다. 또 닫히면 이 화면을 찍어 제보해 주세요.'
         : '기기의 메모리가 모자랄 때 그럴 수 있어요. 다른 탭과 앱을 닫아도 되풀이되면 이 화면을 찍어 제보해 주세요.',
       [`${died.n}번째`, died.tex && `텍스처 ${died.tex}`, died.gpu, device()].filter(Boolean).join(' · '), false);

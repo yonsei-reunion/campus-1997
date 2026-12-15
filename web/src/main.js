@@ -44,7 +44,7 @@ import { Verge } from './verge.js';
 import { Sound, VOLUME } from './audio.js';
 import { addTown, Street } from './town.js';
 import * as nav from './nav.js';
-import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext } from './warmup.js';
+import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
 import { Cassette, TapeShop, loadTapes } from './tapes.js';
@@ -741,7 +741,7 @@ async function main() {
   // after the textures (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Patched first as the cells set in later
   // are (chunks.js onPrepare: the library's materials have the atmosphere's already), so that the programs are the
   // frame's; the scene's own compile below takes them as they are
-  if (!SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile')) {
+  if (parallelCompile(renderer)) {
     const warm0 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     const groups = Object.values(chunks.groups);
     for (const g of groups) sunMap.patchScene(g);
@@ -2713,7 +2713,7 @@ async function main() {
   if (startAt) chunks.prefetchAt(startAt.x, startAt.y);
   await stage('필름을 끼우는 중…', 8);
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  const parallel = !SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile');
+  const parallel = parallelCompile(renderer);
   ev(`컴파일 시작(${parallel ? '한꺼번에' : '몇 개씩'})`);
   // (what the sun's shadow pass draws: its depth programs as well, warmup.js)
   const casts = renderer.shadowMap.enabled ? (o) => o.castShadow || o.layers.isEnabled(DYNAMIC_LAYER) : null;

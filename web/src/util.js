@@ -90,14 +90,17 @@ document.documentElement.classList.toggle('touch', MOBILE);
 // A phone short of memory gets the game with smaller textures (materials.js liteMax), the halls' cells round the view
 // alone and the town once the walk is under way (main.js LITE_REACH, LITE_TOWN). An iPhone with 4 GB had its page
 // closed by the browser at 「그림자를 드리우는 중」, twice, and then 「A problem repeatedly occurred」 (iPhone 13 on iOS 15
-// and 18, real devices, 2026-12-16; one with 6 GB loads). With all of this it gets to the end of the loading screen
-// and is closed there or seconds later (TECH_NOTE.md 「4 GB 아이폰」): not solved yet.
+// and 18, real devices, 2026-12-16; one with 6 GB loads). With all of this, and its shaders compiled a few at a time
+// (SERIAL below), an iPhone 13 loads and walks; with the full game it loads too, and its page is closed some 40 s
+// later, once every hall is in (TECH_NOTE.md 「4 GB 아이폰」).
 // A browser does not say how much memory an iPhone has, so:
-//   - a load of this tab that died under the page (loading.js keeps the record; the browser opens the page again by
-//     itself, and this is that load): on from now, and at later visits (localStorage y97-lite)
-//   - an iPhone whose screen is 320, 375 or 414 points wide: every model of those widths has 4 GB or less. Not 390:
-//     the 4 GB iPhone 12 · 13 are that wide, but so are the 6 GB 12 Pro · 13 Pro · 14 and the 16e, which get in with
-//     the full game and would only lose by this (the far halls come into view at 450 m, main.js LITE_REACH)
+//   - a load of this tab that died under the page, or the game itself once it was all in (loading.js keeps the
+//     record; the browser opens the page again by itself, and this is that load): on from now, and at later visits
+//     (localStorage y97-lite)
+//   - an iPhone whose screen is 320, 375, 390 or 414 points wide: every model of the other three widths has 4 GB or
+//     less, and of those 390 wide the iPhone 12 · 13 have (the 6 GB 12 Pro · 13 Pro · 14 and the 16e are that wide
+//     too, and get this with them: the full game closed the 13's page on its first visit, which costs more than
+//     textures at 512 on a screen that narrow)
 //   - ?lite in the URL, ?lite=0 for the full game whatever the rules say
 // (what the address asks for, after ? or after #: a device testing service may drop one of them)
 const ASKED = `&${location.search.slice(1)}&${location.hash.slice(1)}&`;
@@ -109,7 +112,7 @@ function liteMode() {
   try { rec = sessionStorage.getItem('y97-load'); } catch { /* blocked */ }
   if (diedFrom(rec, Date.now())) safeSet('y97-lite', '1');
   if (safeGet('y97-lite') === '1') return true;
-  return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 414].includes(Math.min(screen.width, screen.height));
+  return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 390, 414].includes(Math.min(screen.width, screen.height));
 }
 export const LITE = liteMode();
 // For finding on a real phone what its memory goes to (TECH_NOTE.md 「4 GB 아이폰」), not for playing: ?lite&skip=a,b
@@ -121,6 +124,14 @@ export const LITE = liteMode();
 //              parallel   the shaders all compiled at once in the background (KHR_parallel_shader_compile): a few
 //                         at a time instead, each waited for (warmup.js compileInSlices)
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
+// The shaders a few at a time, each waited for (warmup.js compileInSlices), where the browser could compile them all
+// at once in the background (three's compileAsync on KHR_parallel_shader_compile): on an iPhone and an iPad. An
+// iPhone 13 (4 GB, iOS 17.5, a real device, 2026-12-16) lost its WebGL context within seconds of every such compile
+// (the loading screen's at 80 %, a late cell's at the first step of a walk) with 90 to 330 MB asked of the GPU, five
+// runs of five, and its page was closed after; a few at a time it loaded and walked, three of three, with nothing
+// else changed. &parallel in the address asks for the old way there.
+const APPLE_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const SERIAL = SKIP.has('parallel') || (APPLE_TOUCH && !/&parallel&/.test(ASKED));
 // ... and &gpulog counts what the game's WebGL context asks the GPU for (gpulog.js): on the note of a load that died
 // and on the card of a lost context (loading.js, warmup.js), and window.__gpu
 export const GPULOG = /&gpulog&/.test(ASKED);

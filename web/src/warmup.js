@@ -1,7 +1,7 @@
 // Keeping the browser answering while the loading screen does its heaviest work, and saying so when the GPU is lost.
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { $, SKIP } from './util.js';
+import { $, SERIAL } from './util.js';
 import { track } from './ga.js';
 import { ev } from './gpulog.js';
 
@@ -100,9 +100,11 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
 // with KHR_parallel_shader_compile in the background, else a few links at a time between the frames (compileInSlices),
 // not all in the frame that first shows it. `root` need not be in `scene` yet: drawn with the scene's lights and fog.
 let lateTarget = null;
+// (whether the browser compiles in the background, and may here: util.js SERIAL)
+export const parallelCompile = (renderer) => !SERIAL && renderer.extensions.has('KHR_parallel_shader_compile');
 export async function compileLate(renderer, root, camera, scene) {
   const warm = lateTarget ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  if (!SKIP.has('parallel') && renderer.extensions.has('KHR_parallel_shader_compile')) {
+  if (parallelCompile(renderer)) {
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(warm);
     const c = renderer.compileAsync(root, camera, scene);

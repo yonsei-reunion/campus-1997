@@ -23,11 +23,15 @@ export function deviceOf(ua = '') {
 // older than DIED_MS, it says that the load before began and never ended, though the page did not leave by itself:
 // the browser closed the page under it and opened it again. → { stage, step, tex, n } of the load that died (n:
 // counted with it), or null.
-export const DIED_MS = 10 * 60000;
+// The game keeps the record on while it is played (live: 1, written every few seconds): the page was closed under the
+// game, not under its loading screen. Such a record counts for LIVE_MS only: the browser opens the page again at once.
+export const DIED_MS = 10 * 60000, LIVE_MS = 60000;
 export function diedFrom(text, now) {
   let r;
   try { r = JSON.parse(text); } catch { return null; }
-  if (!r || typeof r.t !== 'number' || now - r.t > DIED_MS || now < r.t) return null;
+  if (!r || typeof r.t !== 'number') return null;
+  const live = r.live === 1;
+  if (now - r.t > (live ? LIVE_MS : DIED_MS) || now < r.t) return null;
   return { stage: String(r.stage ?? ''), step: +r.step || 0, tex: typeof r.tex === 'string' ? r.tex : '',
-    gpu: typeof r.gpu === 'string' ? r.gpu : '', n: (+r.n || 0) + 1 };
+    gpu: typeof r.gpu === 'string' ? r.gpu : '', n: (+r.n || 0) + 1, live };
 }
