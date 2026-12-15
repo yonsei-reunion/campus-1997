@@ -1,6 +1,8 @@
 // The loading screen: the bar with its percentage (play.html #loadbar) and the cards that keep the wait company
 // (#waitbox: a 삐삐 quiz, the meaning shown and the number keyed in).
-import { $, MOBILE, versioned } from './util.js';
+import { $, MOBILE, BUILD, versioned } from './util.js';
+import { track } from './ga.js';
+import { deviceOf, diedFrom } from './loaddiag.js';
 
 // ------------------------------------------------------------------ the bar
 // Two measures, each 0..1, make the percentage:
@@ -123,6 +125,7 @@ export const loading = {
     marks.push([Math.round(performance.now()), label || '', weight]);
     if (label && els.text) els.text.textContent = label;
     update();
+    keep();
   },
   // The last stretch holds the page (the first frames: every shader and shadow at once), so nothing can be counted
   // there. The bar glides on by itself instead, a transition the browser runs without the page's help.
@@ -136,6 +139,7 @@ export const loading = {
   textures(asked, done) { texAsked = asked; texDone = done; update(); },
   done(label) {
     finished = true;
+    ended();
     if (label && els.text) els.text.textContent = label;
     if (els.fill) els.fill.style.transitionDuration = '';
     update();
@@ -154,12 +158,120 @@ export const loading = {
     $('#loadblock')?.classList.add('done');          // (the wait is over: the bar and the cards fold away, style.css)
   },
   fail(message) {
+    const at = where();                  // (before the line under the bar is the message)
     if (els.text) els.text.textContent = message;
     els.bar?.classList.add('failed');
+    failed(message, at);
   },
   // what the bar was made of (the weights and WORK_S above were set from runs of this)
   get state() { return { work, workTotal, texAsked, texDone, down: downCount(), share, target, marks }; },
 };
+
+// ------------------------------------------------------------------ a load that does not end
+// A phone's browser that stays on this screen cannot be looked into from a desk (an iPhone's report, 2026-12-16): the
+// card itself says what happened and where, for a screenshot, and the visits count it (ga.js: load_done against the
+// page's views by device says which devices never get in).
+//   stalled  nothing counted (a step, a byte, a texture) for STALL_MS with the page in view: said until it moves again
+//   died     the load before in this tab began and never ended, and the page did not leave by itself: the browser
+//            closed the page under it and opened it again (a phone out of memory, mostly). Known by a record in
+//            sessionStorage, written at every step and taken away when the load ends, when the page leaves (a reload
+//            by hand or by the page: pagehide) and while it is out of view (a phone drops a tab left in the background)
+//   failed   main.js gave up (loading.fail)
+const STALL_MS = 40000, CHECK_MS = 5000;
+const KEY = 'y97-load';
+let diedN = 0, stalled = false, lastSig = '', lastMove = 0, firstError = '', checker = 0;
+
+const stored = { get() { try { return sessionStorage.getItem(KEY); } catch { return null; } },
+  set(v) { try { sessionStorage.setItem(KEY, v); } catch { /* blocked */ } },
+  drop() { try { sessionStorage.removeItem(KEY); } catch { /* blocked */ } } };
+
+// where the load is: for the card's small line and the count
+function where() {
+  return { stage: els.text?.textContent ?? '', step: marks.length, pct: Math.floor(target), tex: `${texDone}/${texAsked}` };
+}
+const whereLine = (w) => [`${w.step}단계 「${w.stage}」`, `${w.pct}%`, `텍스처 ${w.tex}`, deviceOf(navigator.userAgent), `빌드 ${BUILD}`,
+  firstError && `오류 ${firstError}`].filter(Boolean).join(' · ');
+const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, pct: w.pct, tex: w.tex, err: firstError || undefined, ...more });
+
+function keep() {
+  if (finished || document.hidden) return;
+  stored.set(JSON.stringify({ t: Date.now(), stage: els.text?.textContent ?? '', step: marks.length, n: diedN }));
+}
+
+// the card's note (above the quiz): what happened, where (small), and a reload when the page will not go on by itself
+function note(head, body, line, reload) {
+  let n = $('#loadnote');
+  if (!n) {
+    n = document.createElement('div');
+    n.id = 'loadnote';
+    n.setAttribute('role', 'status');
+    $('#loadblock')?.insertBefore(n, $('#waitbox'));
+  }
+  n.textContent = '';
+  const p = document.createElement('p'), b = document.createElement('b'), small = document.createElement('p');
+  b.textContent = head;
+  p.append(b, ' ', body);
+  small.className = 'where';
+  small.textContent = line;
+  n.append(p, small);
+  if (reload) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '다시 불러오기';
+    btn.addEventListener('click', () => location.reload());
+    n.append(btn);
+  }
+  n.hidden = false;
+}
+
+function check() {
+  if (finished) return;
+  const now = performance.now(), sig = `${work}|${marks.length}|${texDone}|${downCount().counted}`;
+  if (sig !== lastSig || document.hidden) {
+    lastSig = sig;
+    lastMove = now;
+    if (stalled) { stalled = false; const n = $('#loadnote'); if (n) n.hidden = true; }
+    return;
+  }
+  if (stalled || now - lastMove < STALL_MS) return;
+  stalled = true;
+  const w = where();
+  counted('load_stall', w, { secs: Math.round(now / 1000) });
+  note(`${Math.round(STALL_MS / 1000)}초 넘게 멈춰 있어요.`, '다시 불러와도 같은 곳에서 멈추면 이 화면을 찍어 제보해 주세요.', whereLine(w), true);
+}
+
+function ended() {
+  clearInterval(checker);
+  stored.drop();
+  track('load_done', { secs: Math.round(performance.now() / 1000), died: diedN || undefined });
+}
+
+function failed(message, w) {
+  clearInterval(checker);
+  stored.drop();
+  firstError ||= String(message).slice(0, 90);
+  counted('load_fail', w);
+  note('캠퍼스를 불러오지 못했어요.', '다시 불러와도 같으면 이 화면을 찍어 제보해 주세요.', whereLine(w), true);
+}
+
+function watch() {
+  const died = diedFrom(stored.get(), Date.now());
+  diedN = died?.n ?? 0;
+  if (died) {
+    track('load_died', { stage: died.stage, step: died.step, n: died.n });
+    note(`조금 전 ${died.step}단계 「${died.stage || '캠퍼스를 불러오는 중…'}」에서 브라우저가 이 페이지를 닫고 다시 열었어요.`,
+      '기기의 메모리가 모자랄 때 그럴 수 있어요. 다른 탭과 앱을 닫아도 되풀이되면 이 화면을 찍어 제보해 주세요.',
+      [`${died.n}번째`, deviceOf(navigator.userAgent), `빌드 ${BUILD}`].join(' · '), false);
+  }
+  keep();
+  lastMove = performance.now();
+  checker = setInterval(check, CHECK_MS);
+  // (the first error of the page while it loads: on the note's small line and in the count)
+  addEventListener('error', (e) => { if (!finished) firstError ||= String(e.message || e.error || '').slice(0, 90); });
+  addEventListener('unhandledrejection', (e) => { if (!finished) firstError ||= String(e.reason?.message ?? e.reason ?? '').slice(0, 90); });
+  addEventListener('pagehide', () => stored.drop());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stored.drop(); else keep(); });
+}
 
 // ------------------------------------------------------------------ the quiz
 // 삐삐(무선호출기) 숫자 암호 맞히기: the meaning is shown, the number is keyed in on the pager's screen. It is checked
@@ -274,5 +386,6 @@ function setup() {
   if (!els.fill) return;
   update();
   pagerQuiz();
+  watch();
 }
 setup();

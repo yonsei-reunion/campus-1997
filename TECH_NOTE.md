@@ -398,6 +398,12 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
     - 첫 장면 뒤에 남은 공백은 늦게 받는 칸(`chunks.js`: 먼 대역의 텍스처 평균, `mergeStatic`, 링크 하나가 GPU 일 뒤에서 25 ~ 72 ms)과 남은 초상
 - 마지막 「첫 장면을 그리는 중」(약 0.1 초, 병렬 컴파일이 없는 곳에서는 전에 약 1.3 초)은 첫 그리기로 페이지가 멈춥니다. 막대는 `transform` 전환으로만 움직여(`loading.coast`) 그동안에도 흘러갑니다.
 - WebGL 컨텍스트를 잃으면(`webglcontextlost`: 드라이버 감시 · 비디오 메모리 부족, 폰의 그림자 패스) 로딩 중에는 한 번 저절로 다시 불러오고(2분 안에 또 잃으면 하지 않음, `sessionStorage` `y97-lost`), 그 뒤에는 「다시 불러오기」 창을 띄웁니다(`warmup.js` `watchContext`). 전에는 막대가 그 자리에 멈춘 채였습니다.
+- 로딩이 끝나지 않을 때는 시작 카드가 알리고 GA 이벤트로 셉니다(`loading.js` 「a load that does not end」, 판정은 `loaddiag.js`). 아이폰에서 로딩 화면에 머문다는 제보(2026-12-16)를 책상에서 들여다볼 수 없어 넣었습니다.
+  - 멈춤(`load_stall`): 화면이 보이는 채로 단계 · 받은 바이트 · 텍스처가 40초 동안 그대로일 때. 다시 움직이면 안내를 거둠
+  - 죽음(`load_died`): 지난 로딩이 끝나지 않았는데 페이지가 스스로 떠난 것도 아닐 때(브라우저가 페이지를 닫고 다시 엶: 폰의 메모리 부족). 단계마다 `sessionStorage` `y97-load` 에 적고, 로딩이 끝날 때 · 페이지를 떠날 때(`pagehide`) · 화면에서 가려질 때 지움
+  - 실패(`load_fail`), GPU 손실(`gl_lost`), 끝남(`load_done`: 걸린 초). 기기별 `load_done` 수를 페이지 조회 수와 비교하면 들어오지 못하는 기기가 보임
+  - 안내의 작은 줄: 멈춘 단계 · 퍼센트 · 텍스처 수 · 기기와 브라우저(`deviceOf`) · 빌드 · 첫 오류. 제보하는 사람이 화면을 찍어 보내면 됨
+  - 이 기계에서 Safari 의 엔진으로 열어 보기: Playwright 의 WebKit(`playwright install webkit`, 빠진 `libmanette` · `libhidapi` 는 `apt-get download` 로 받아 `LD_LIBRARY_PATH` 에). Linux 판은 그림을 Skia 로 풀고 GL 을 소프트웨어로 돌려, 로딩 중 절반 넘게 죽고(Skia 의 텍스처 해제) 메모리 값(약 7 GB)도 아이폰과 다름. JS · 워커 · 네트워크 쪽 오류를 보는 데만 씀
 - 모델을 더하거나 단계가 바뀌면 `window.__y97.loading.state.marks`(단계마다의 시각)로 가중치와 `STEPS`, `WORK_S` 를 다시 맞춥니다.
 - 대기 카드(`#waitbox`)는 삐삐 퀴즈입니다. 뜻을 보이면 삐삐 화면(`<input inputmode="numeric">`)에 번호를 누르고, 자릿수가 차면 맞는지 봅니다(폰 숫자 자판에는 Enter 가 없음). 맞혀야 다음 문제로 가고, 두 번 틀릴 때마다 답의 숫자 하나를 화면에 흐리게 보입니다. 문제는 `loading.js` 의 `CODES` 입니다.
   - 데스크톱에서는 첫 화면 어디서든 숫자를 치면 삐삐 화면으로 들어갑니다.

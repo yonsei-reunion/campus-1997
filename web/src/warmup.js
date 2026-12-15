@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { $ } from './util.js';
+import { track } from './ga.js';
 
 // A turn for the browser between two long steps: it paints the bar, takes a key, draws its own window. Not a timer:
 // a tab loading in the background gets its timers held to one a second (or a minute), a message is not held.
@@ -222,6 +223,7 @@ export function watchContext(canvas) {
     const loading = !$('#loadblock')?.classList.contains('done');
     let last = 0;
     try { last = +sessionStorage.getItem('y97-lost') || 0; } catch {}
+    track('gl_lost', { loading: loading ? 1 : 0, stage: loading ? $('#loadtext')?.textContent : undefined });
     if (loading && Date.now() - last > 120e3) {
       try { sessionStorage.setItem('y97-lost', String(Date.now())); } catch {}
       location.reload();

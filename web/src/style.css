@@ -123,6 +123,12 @@ h1::before { content: ''; display: inline-block; width: .56em; height: .56em; ma
 .loadline { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #5c6572; margin: 6px 0 8px; min-height: 1.3em; }
 #loadblock { margin: 0 0 14px; }
 #loadbytes { white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .8; }
+/* a load that stopped, died or failed (src/loading.js note): what happened, where (small), a reload */
+#loadnote { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid #ecd9ae; border-radius: 10px; background: #fff4e0; font-size: 13px; color: var(--ink); text-align: left; }
+#loadnote[hidden], #loadblock.done #loadnote { display: none; }
+#loadnote p { margin: 0; }
+#loadnote .where { font-size: 12px; color: #5c6572; overflow-wrap: anywhere; }
+#loadnote button { justify-self: start; font: inherit; padding: 5px 14px; border: 0; border-radius: 999px; background: var(--mint); color: var(--ink); cursor: pointer; }
 /* the wait's company: a 삐삐 quiz (src/loading.js), the meaning beside the pager and the number keyed in on its screen */
 /* (one height for every card, so the pickers under it keep still; folded away once the walk can start, unless a game
    is in play) */
