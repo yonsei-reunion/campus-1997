@@ -51,7 +51,7 @@ import { BookTable } from './books.js';
 import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, LITE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, SKIP, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -1068,7 +1068,8 @@ async function main() {
   pickHero(heroId);
   let portraitsIn = false;
   let pickupFace = () => {};         // (the game comes further down)
-  const heroPics = portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, bmp) => {
+  // (util.js SKIP: a trial without them)
+  const heroPics = SKIP.has('portraits') ? Object.assign(Promise.resolve(), { hold() {}, prime: async () => {} }) : portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, bmp) => {
     const c = pickEl.querySelector(`button[data-id=${id}] canvas`), g = c.getContext('bitmaprenderer');
     if (g) g.transferFromImageBitmap(bmp);
     else { c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); }
@@ -2690,7 +2691,8 @@ async function main() {
     const sizeR = (r) => { renderer.setPixelRatio(r); post.composer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
     if (shotR > r0 + 0.01) sizeR(shotR);
     chunks.cull(camera);
-    try { post.draw(tAcc); } finally { chunks.restore(); }
+    // (util.js SKIP 'post', a trial: the scene straight to the screen)
+    try { if (SKIP.has('post')) { renderer.setRenderTarget(null); renderer.render(scene, camera); } else post.draw(tAcc); } finally { chunks.restore(); }
     digicam.afterDraw();            // (a shot: the picture just drawn, before the browser lets it go)
     if (shotR > r0 + 0.01) sizeR(r0);
   };

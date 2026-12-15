@@ -99,9 +99,11 @@ document.documentElement.classList.toggle('touch', MOBILE);
 //     the 4 GB iPhone 12 · 13 are that wide, but so are the 6 GB 12 Pro · 13 Pro · 14 and the 16e, which get in with
 //     the full game and would only lose by this (the far halls come into view at 450 m, main.js LITE_REACH)
 //   - ?lite in the URL, ?lite=0 for the full game whatever the rules say
+// (what the address asks for, after ? or after #: a device testing service may drop one of them)
+const ASKED = `&${location.search.slice(1)}&${location.hash.slice(1)}&`;
 function liteMode() {
   if (!MOBILE) return false;
-  const asked = /[?&]lite(?:=([^&]*))?(?:&|$)/.exec(location.search);
+  const asked = /&lite(?:=([^&]*))?&/.exec(ASKED);
   if (asked) return asked[1] !== '0';
   let rec = null;
   try { rec = sessionStorage.getItem('y97-load'); } catch { /* blocked */ }
@@ -110,6 +112,11 @@ function liteMode() {
   return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 414].includes(Math.min(screen.width, screen.height));
 }
 export const LITE = liteMode();
+// For finding on a real phone what its memory goes to (TECH_NOTE.md 「4 GB 아이폰」), not for playing: ?lite&skip=a,b
+// leaves out   portraits  the title card's pictures of the heroes (their own WebGL context, characters.js portraits)
+//              post       the full-screen passes (the scene drawn straight to the screen)
+//              bitmaps    a texture's image once it is on the GPU (materials.js upload; those a pack is drawn from stay)
+export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
