@@ -122,6 +122,8 @@ export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',')
 // ... and &gpulog counts what the game's WebGL context asks the GPU for (gpulog.js): on the note of a load that died
 // and on the card of a lost context (loading.js, warmup.js), and window.__gpu
 export const GPULOG = /&gpulog&/.test(ASKED);
+// ... and &hog=gpu | buf | cpu takes more memory step by step, to find where a phone gives up (gpulog.js hog)
+export const HOG = GPULOG ? /&hog=([^&]*)&/.exec(ASKED)?.[1] ?? '' : '';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));

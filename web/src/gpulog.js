@@ -12,8 +12,59 @@ export function ev(name) {
   if (list.length > 40) list.shift();
 }
 
+// A trial of how much more a phone takes (&hog=gpu | buf | cpu, with &gpulog): from 15 s after the loading screen, 32 MB
+// more every 6 s of textures or vertex buffers in the game's context, or of arrays in the page, all written to so
+// that they are really held. The amount is on a line at the top of the screen, in the list ev() keeps (so on the card
+// of a lost context), and in sessionStorage: a page the phone closed says at its next load how far it had come, and
+// does not start again. &hog=cpu:64 takes 64 MB at a time.
+export function hog(asked, renderer) {
+  const [kind, stepAsked] = asked.split(':'), step = +stepAsked || 32;
+  const line = document.createElement('div');
+  line.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;padding:2px 6px;font:12px monospace;color:#fff;background:#000a;pointer-events:none';
+  document.body.append(line);
+  let before = null;
+  try { before = sessionStorage.getItem('y97-hog'); } catch { /* blocked */ }
+  if (before) {
+    line.textContent = `지난번: ${before} 에서 닫힘`;
+    try { sessionStorage.removeItem('y97-hog'); } catch { /* blocked */ }
+    return;
+  }
+  const gl = renderer.getContext(), held = [];
+  const noise = (n) => { const a = new Uint8Array(n); let x = 12345 + held.length; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) >>> 0; a[i] = x >>> 16; } return a; };
+  let total = 0;
+  const more = () => {
+    if (gl.isContextLost()) { line.textContent += ' · 컨텍스트 잃음'; return; }
+    for (let left = step; left > 0; left -= 16) {
+      if (kind === 'cpu') held.push(noise(16 << 20));
+      else if (kind === 'buf') {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, noise(16 << 20), gl.STATIC_DRAW);
+        held.push(b);
+      } else {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 2048, 2048);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2048, 2048, gl.RGBA, gl.UNSIGNED_BYTE, noise(16 << 20));
+        held.push(t);
+      }
+    }
+    if (kind !== 'cpu') renderer.resetState();
+    total += step;
+    const text = `더미 ${kind} +${total} MB`;
+    line.textContent = `${text} · ${window.__gpu?.line ?? ''}`;
+    ev(text);
+    try { sessionStorage.setItem('y97-hog', `${text} (${window.__gpu?.line ?? ''})`); } catch { /* blocked */ }
+    if (total < 1600) setTimeout(more, 6000);
+  };
+  line.textContent = `더미 ${kind}: 15초 뒤부터 6초마다 +${step} MB`;
+  setTimeout(more, 15000);
+}
+
 export function tallyGpu(canvas) {
   window.__ev = [];
+  // (a lost context holds nothing: the count starts again, after the card of the loss has read it)
+  canvas.addEventListener('webglcontextlost', () => setTimeout(() => window.__gpu?.reset(), 0));
   const getContext = canvas.getContext;
   let done = false;
   canvas.getContext = function (kind, ...rest) {
@@ -103,6 +154,7 @@ function wrap(gl) {
     get tex() { return mb(sum.tex); }, get buf() { return mb(sum.buf); }, get rb() { return mb(sum.rb); },
     get peak() { return mb(sum.peak); }, get n() { return [tex.size, buf.size]; },
     get hist() { return hist; },
+    reset() { tex.clear(); buf.clear(); rb.clear(); sum.tex = sum.buf = sum.rb = 0; },
     // the last second's rewrites by buffer: [the buffer's KB, times written]
     get rewrites() { return bigLast; },
     get line() { return `GPU ${mb(sum.tex + sum.buf + sum.rb)} MB(텍스처 ${mb(sum.tex)} · 버퍼 ${mb(sum.buf)} · 렌더버퍼 ${mb(sum.rb)})`; },

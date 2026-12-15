@@ -8,7 +8,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
-import { tallyGpu, ev } from './gpulog.js';
+import { tallyGpu, ev, hog } from './gpulog.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders } from './world.js';
@@ -52,7 +52,7 @@ import { BookTable } from './books.js';
 import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, LITE, SKIP, GPULOG, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, SKIP, GPULOG, HOG, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -2820,6 +2820,7 @@ async function main() {
   placeEl.disabled = false;
   loading.done('1997년, 백양로에 도착했습니다.');
   ev('로딩 끝');
+  if (HOG) hog(HOG, renderer);
   $('#start').disabled = false;
   $('#tour-start').disabled = false;
   $('#shoot-start').disabled = false;
