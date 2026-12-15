@@ -134,6 +134,7 @@ const CAR_FAR3 = 150;
 // were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)
 const CAR_MAX_MOBILE = 250;
 const LITE_REACH = 450;                 // m: the halls' cells a phone short of memory sets in round the view (chunks.js stream)
+const LITE_TOWN = 300;                  // m north of the gate: nearer than this (or south of it) such a phone takes the town in
 const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
 const SHRUB_FAR = 25;   // shrubs, hedges and flower beds farther than this: theirs (blender/shrubs.py far_version)
@@ -2877,7 +2878,8 @@ async function main() {
   };
   // (a phone short of memory: the cells round the view only, chunks.js stream)
   chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity);
-  chunks.startFar();
+  // (a phone short of memory sets in only the cells within LITE_REACH, hardly past where a stand-in takes over: none)
+  if (!LITE) chunks.startFar();
   // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
   // stand-ins stand at the origin) and the kits' parts (they move their instances, never themselves)
   for (const g of Object.values(chunks.groups)) holdStill(g);
@@ -2894,21 +2896,33 @@ async function main() {
   // while the title card is up rather than on the loading screen (2026-11-16). __y97.townLoaded: for the tools that
   // shoot or bake (tools/snapshots.mjs, tools/bake_sun_shadows.mjs)
   window.__y97.townLoaded = !campus.town;
-  if (!campus.town) (LITE ? chunks.nearIn : chunks.allIn).then(() => loading.settled());
-  if (campus.town) {
-    // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
-    // look south linked its seven programs in one frame, a 90 - 120 ms gap)
-    window.__y97.townReady = loadGLB(MODELS + 'campus_town.glb').then(async (g) => {
-      const hold = new THREE.Group();
-      addTown(hold, g, lib, terrain.material);
-      for (const o of hold.children) sunMap.patchScene(o, farScenery);
-      await texturesReady([hold]);
-      await compileLate(renderer, hold, camera, scene);
-      for (const o of [...hold.children]) scene.add(o);
-      festivalBanner();
-    }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; });
-    // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
-    Promise.all([window.__y97.townReady, LITE ? chunks.nearIn : chunks.allIn]).then(() => loading.settled());
+  const cellsIn2 = LITE ? chunks.nearIn : chunks.allIn;
+  // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
+  // look south linked its seven programs in one frame, a 90 - 120 ms gap)
+  const loadTown = () => (window.__y97.townReady ??= loadGLB(MODELS + 'campus_town.glb').then(async (g) => {
+    const hold = new THREE.Group();
+    addTown(hold, g, lib, terrain.material);
+    for (const o of hold.children) sunMap.patchScene(o, farScenery);
+    await texturesReady([hold]);
+    await compileLate(renderer, hold, camera, scene);
+    for (const o of [...hold.children]) scene.add(o);
+    festivalBanner();
+  }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; }));
+  // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
+  if (!campus.town) cellsIn2.then(() => loading.settled());
+  else if (!LITE) Promise.all([loadTown(), cellsIn2]).then(() => loading.settled());
+  else {
+    // A phone short of memory: the town not behind the title card (an iPhone with 4 GB had its page closed there,
+    // seconds after the loading screen, 2026-12-16) but once the walk or the flight is under way and within LITE_TOWN
+    // of the gate. Its houses come into view then, as a late cell's halls do.
+    cellsIn2.then(() => loading.settled());
+    const look = setInterval(() => {
+      if (!$('#intro').hidden) return;
+      const f = bird.active ? bird.focus : camera.position;
+      if (-f.z > campus.spawn.pos[1] + LITE_TOWN) return;
+      clearInterval(look);
+      loadTown();
+    }, 1000);
   }
 }
 
