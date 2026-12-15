@@ -1,6 +1,6 @@
 // The loading screen: the bar with its percentage (play.html #loadbar) and the cards that keep the wait company
 // (#waitbox: a 삐삐 quiz, the meaning shown and the number keyed in).
-import { $, MOBILE, BUILD, versioned } from './util.js';
+import { $, MOBILE, LITE, BUILD, versioned } from './util.js';
 import { track } from './ga.js';
 import { deviceOf, diedFrom } from './loaddiag.js';
 
@@ -189,9 +189,9 @@ const stored = { get() { try { return sessionStorage.getItem(KEY); } catch { ret
 function where() {
   return { stage: els.text?.textContent ?? '', step: marks.length, pct: Math.floor(target), tex: `${texDone}/${texAsked}` };
 }
-const whereLine = (w) => [`${w.step}단계 「${w.stage}」`, `${w.pct}%`, `텍스처 ${w.tex}`, deviceOf(navigator.userAgent), `빌드 ${BUILD}`,
-  firstError && `오류 ${firstError}`].filter(Boolean).join(' · ');
-const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, pct: w.pct, tex: w.tex, err: firstError || undefined, ...more });
+const device = () => [deviceOf(navigator.userAgent), LITE && '작은 텍스처', `빌드 ${BUILD}`].filter(Boolean).join(' · ');
+const whereLine = (w) => [`${w.step}단계 「${w.stage}」`, `${w.pct}%`, `텍스처 ${w.tex}`, device(), firstError && `오류 ${firstError}`].filter(Boolean).join(' · ');
+const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, pct: w.pct, tex: w.tex, lite: LITE ? 1 : 0, err: firstError || undefined, ...more });
 
 function keep() {
   if (finished || document.hidden) return;
@@ -243,7 +243,7 @@ function check() {
 function ended() {
   clearInterval(checker);
   stored.drop();
-  track('load_done', { secs: Math.round(performance.now() / 1000), died: diedN || undefined });
+  track('load_done', { secs: Math.round(performance.now() / 1000), lite: LITE ? 1 : 0, died: diedN || undefined });
 }
 
 function failed(message, w) {
@@ -258,10 +258,12 @@ function watch() {
   const died = diedFrom(stored.get(), Date.now());
   diedN = died?.n ?? 0;
   if (died) {
-    track('load_died', { stage: died.stage, step: died.step, n: died.n });
+    // (util.js LITE: a load that died turns the smaller textures on, for this load already)
+    track('load_died', { stage: died.stage, step: died.step, n: died.n, lite: LITE ? 1 : 0 });
     note(`조금 전 ${died.step}단계 「${died.stage || '캠퍼스를 불러오는 중…'}」에서 브라우저가 이 페이지를 닫고 다시 열었어요.`,
-      '기기의 메모리가 모자랄 때 그럴 수 있어요. 다른 탭과 앱을 닫아도 되풀이되면 이 화면을 찍어 제보해 주세요.',
-      [`${died.n}번째`, deviceOf(navigator.userAgent), `빌드 ${BUILD}`].join(' · '), false);
+      LITE ? '기기의 메모리가 모자랄 때 그래요. 이번에는 텍스처를 작게 줄여 불러옵니다. 또 닫히면 이 화면을 찍어 제보해 주세요.'
+        : '기기의 메모리가 모자랄 때 그럴 수 있어요. 다른 탭과 앱을 닫아도 되풀이되면 이 화면을 찍어 제보해 주세요.',
+      [`${died.n}번째`, device()].join(' · '), false);
   }
   keep();
   lastMove = performance.now();

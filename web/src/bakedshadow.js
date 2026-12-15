@@ -12,7 +12,7 @@
 // Higher up, the walls and roofs of the halls and landmarks carry their own sun shadow per corner (the alpha of the
 // attribute blender/bake.py writes): on phones that is their shadow there (SUN_WALL); the desktop has its map.
 import * as THREE from 'three';
-import { versioned } from './util.js';
+import { versioned, LITE } from './util.js';
 import { patchShaderOwn, upload, imageTexture } from './materials.js';
 
 // the baked rectangle (campus x = east, y = north, metres; every building and tree, and their shadows to the
@@ -210,7 +210,8 @@ export class SunMap {
   load() {
     const opts = { srgb: false };                     // (data: flipY stays off, rectTexture)
     imageTexture(versioned(URL), opts, (t) => {
-      if (t.image.width !== MAP_SIZE[0] || t.image.height !== MAP_SIZE[1]) {     // (an old map: its shadows would be misplaced)
+      // (an old map: its shadows would be misplaced. A phone short of memory has it smaller, materials.js liteMax)
+      if (!LITE && (t.image.width !== MAP_SIZE[0] || t.image.height !== MAP_SIZE[1])) {
         console.warn(`no baked sun shadows: ${URL} is ${t.image.width} x ${t.image.height}, not ${MAP_SIZE.join(' x ')} (tools/bake_sun_shadows.mjs)`);
         return;
       }

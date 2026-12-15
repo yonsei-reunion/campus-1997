@@ -12,6 +12,25 @@ import { solidAttr, toneAttr, wearAttr, modelComing } from './materials.js';
 const draco = new DRACOLoader().setDecoderPath('draco/').preload();     // (the decoder comes down with the first files)
 export const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 
+// The Draco decoders let go while they have nothing to do. Each of the four workers keeps the memory its decoder
+// grew to (WebAssembly memory never shrinks), for as long as the page lives: a phone's page process was 80 MB smaller
+// without them (headless, 2026-12-16; an iPhone with 4 GB had its page closed while loading). A model that comes
+// later (a cell of the halls, the town, a room) starts a decoder again, some 50 ms. restDecoders(): from now on.
+let resting = 0;
+export function restDecoders(ms = 3000) {
+  if (resting) return;
+  let idle = false;
+  resting = setInterval(() => {
+    const pool = draco.workerPool;
+    if (!pool.length) return;
+    if (pool.some((w) => w._taskLoad > 0 || Object.keys(w._callbacks).length)) { idle = false; return; }
+    if (!idle) { idle = true; return; }               // (idle at two looks in a row)
+    for (const w of pool) w.terminate();
+    pool.length = 0;
+    idle = false;
+  }, ms);
+}
+
 // GLBs asked for ahead (prefetch): the loading screen's files all come down at once, and the main thread parses each
 // when its turn comes, instead of every stage asking for its files only once the stage before is done
 const ahead = new Map();

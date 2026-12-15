@@ -10,7 +10,7 @@ import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
-import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill } from './world.js';
+import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
@@ -280,6 +280,7 @@ async function main() {
   // comes down with the data. The textures come after the models, those a step below waits for first (materials.js
   // orderDownloads).
   orderDownloads(true);
+  if (MOBILE) restDecoders();     // (a phone's memory: the model decoders let go whenever they have nothing to do)
   const halls = ['baekyangro.glb', 'campus_town_ground.glb'].map((f) => MODELS + f);
   prefetch(halls);
   prefetch([...PROPS.map((n) => `${MODELS}props/${n}.glb`), ...castFiles(Object.keys(PEOPLE))], 'low');

@@ -1,6 +1,6 @@
 // Shared PBR material library, built from data/materials.json (same file Blender uses).
 import * as THREE from 'three';
-import { MOBILE, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
+import { MOBILE, LITE, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
 import { LITTER_MATS, createLitter, litterEdit } from './litter.js';
 import { wallTone, edgeWear } from './walltone.js';
 import { shrubTexture, hedgeMaps, hedgeEdit, HEDGE_KEY, SHRUB_LEAVES, cardEdit, CARD_KEY } from './hedges.js';
@@ -235,10 +235,21 @@ export function modelComing(p) {
   return p;
 }
 
+// A phone short of memory (util.js LITE): what a phone shows at 1024 px (the walls' and ground's maps, the leaves, the
+// statues, the near faces) at 512, the sky at 2048, the baked sun map at 2048 (its file is 3968 x 4000: 60 MB in the
+// page and 80 MB on the GPU as it is). The other data maps (the ground's kinds, the people's atlas) as a phone has them.
+// Of the page's memory this is 357 -> 105 MB of images (headless, 2026-12-16), and as much again on the GPU.
+function liteMax(url, max) {
+  if (max <= 1024) return Math.min(max, 512);
+  if (max === 4096) return 2048;                       // (the sky: terrain.js makeSky)
+  return /\/sun_shadow\.\w+(\?|$)/.test(url) ? 2048 : max;
+}
+
 // A texture whose image comes from url (already versioned), at most `max` on its longest side (else full size).
 // An ImageBitmap carries its own orientation and colour handling (WebGL's unpack flags do not apply to it): flipped
 // and colour-managed here as three would have the <img> uploaded, the alpha never premultiplied.
 export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false } = {}, onLoad, onError) {
+  if (LITE) max = liteMax(url, max);
   if (!BITMAPS) {
     return texLoader.load(url, (t) => {
       if (max < Infinity) { t.image = shrinkImage(t.image, max); t.needsUpdate = true; }
