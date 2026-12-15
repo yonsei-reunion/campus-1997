@@ -69,6 +69,7 @@ export class CampusChunks {
     this.camera = null;
     this.left = this.files.length;
     this.allIn = new Promise((r) => { this._allIn = r; });
+    this.nearIn = new Promise((r) => { this._nearIn = r; });     // every cell within stream()'s reach, the first time
     // the cells' stand-ins from far off (farlod.js): made one at a time once startFar() is called (after the loading
     // screen: the textures' means need the images), swapped in by distance in updateLod()
     this.farQueue = [];
@@ -195,13 +196,23 @@ export class CampusChunks {
 
   // Keep downloading ahead, but start only one background parse at a time. Recheck the
   // destination after each frame: ensure() may have taken over one of those files.
-  async stream(focus) {
+  // reach: only the cells within this many m of the view, the others when the view comes that near (a phone short of
+  // memory, util.js LITE: the whole campus set in is some 65 files more than the loading screen's 14, and an iPhone
+  // with 4 GB that had got through the loading screen lost its page a few seconds later, 2026-12-16). A cell never
+  // set in has no stand-in from afar either (farlod.js): its halls come into view at `reach`.
+  async stream(focus, reach = Infinity) {
     for (;;) {
       await this.pause();
       while (this.arrivals.size) await Promise.all(this.arrivals);
       const [x, y] = focus();
-      const next = this.files.filter((f) => !f.p).sort((a, b) => away(a, x, y) - away(b, x, y));
-      if (!next.length) return;
+      const left = this.files.filter((f) => !f.p);
+      const next = left.filter((f) => away(f, x, y) <= reach).sort((a, b) => away(a, x, y) - away(b, x, y));
+      if (!next.length) {
+        this._nearIn();
+        if (!left.length) return;
+        await new Promise((r) => setTimeout(r, 1000));
+        continue;
+      }
       this.ask(next.slice(0, AHEAD), 'low');
       await this.load(next[0]);
     }

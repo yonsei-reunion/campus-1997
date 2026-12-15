@@ -135,6 +135,8 @@ export const loading = {
     els.fill.style.transitionDuration = `${seconds}s`;
     els.fill.style.transform = 'scaleX(0.99)';
   },
+  // what comes down after the loading screen is in too (main.js): a page closed from now on did not die of loading
+  settled() { settledIn = true; stored.drop(); },
   // materials.js texCount: asked for, in
   textures(asked, done) { texAsked = asked; texDone = done; update(); keep(); },
   done(label) {
@@ -176,6 +178,8 @@ export const loading = {
 //            closed the page under it and opened it again (a phone out of memory, mostly). Known by a record in
 //            sessionStorage, written at every step and taken away when the load ends, when the page leaves (a reload
 //            by hand or by the page: pagehide) and while it is out of view (a phone drops a tab left in the background)
+//            The record stays past the end of the loading screen, till what comes down after it is in (the town, the
+//            halls' other cells: main.js calls settled()): the page of an iPhone with 4 GB was closed right there
 //   failed   main.js gave up (loading.fail)
 const STALL_MS = 40000, CHECK_MS = 5000;
 const KEY = 'y97-load';
@@ -193,8 +197,9 @@ const device = () => [deviceOf(navigator.userAgent), LITE && '작은 텍스처',
 const whereLine = (w) => [`${w.step}단계 「${w.stage}」`, `${w.pct}%`, `텍스처 ${w.tex}`, device(), firstError && `오류 ${firstError}`].filter(Boolean).join(' · ');
 const counted = (name, w, more) => track(name, { stage: w.stage, step: w.step, pct: w.pct, tex: w.tex, lite: LITE ? 1 : 0, err: firstError || undefined, ...more });
 
+let settledIn = false;
 function keep() {
-  if (finished || document.hidden) return;
+  if (settledIn || document.hidden) return;
   stored.set(JSON.stringify({ t: Date.now(), stage: els.text?.textContent ?? '', step: marks.length, tex: `${texDone}/${texAsked}`, n: diedN }));
 }
 
@@ -242,12 +247,13 @@ function check() {
 
 function ended() {
   clearInterval(checker);
-  stored.drop();
+  keep();                                // (with the last line under the bar: 「…도착했습니다」)
   track('load_done', { secs: Math.round(performance.now() / 1000), lite: LITE ? 1 : 0, died: diedN || undefined });
 }
 
 function failed(message, w) {
   clearInterval(checker);
+  settledIn = true;
   stored.drop();
   firstError ||= String(message).slice(0, 90);
   counted('load_fail', w);

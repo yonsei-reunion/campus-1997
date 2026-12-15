@@ -51,7 +51,7 @@ import { BookTable } from './books.js';
 import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -133,6 +133,7 @@ const CAR_FAR3 = 150;
 // phones: no parked car drawn farther than this (the 1997 aerial scans put 506 on the campus; from the gate some 460
 // were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)
 const CAR_MAX_MOBILE = 250;
+const LITE_REACH = 450;                 // m: the halls' cells a phone short of memory sets in round the view (chunks.js stream)
 const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
 const SHRUB_FAR = 25;   // shrubs, hedges and flower beds farther than this: theirs (blender/shrubs.py far_version)
@@ -2874,7 +2875,8 @@ async function main() {
     }
     shadows.added(meshes);
   };
-  chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; });
+  // (a phone short of memory: the cells round the view only, chunks.js stream)
+  chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity);
   chunks.startFar();
   // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
   // stand-ins stand at the origin) and the kits' parts (they move their instances, never themselves)
@@ -2882,7 +2884,7 @@ async function main() {
   for (const st of kitCull.sets) for (const d of [st.near, st.far, st.far2, st.far3]) if (d) for (const m of d.parts) if (m.parent === scene) holdStill(m);
   // then the big textures at full size, where the loading screen had their smaller copies (materials.js laterFull)
   // (and the late textures: the far trees' impostors drawn again with their leaves, the shadows with them)
-  chunks.allIn.then(() => upgradeTextures()).then(() => {
+  (LITE ? chunks.nearIn : chunks.allIn).then(() => upgradeTextures()).then(() => {
     const shows = (root, names) => { let y = false; root.traverse((o) => { if (o.isMesh && names.has(o.material?.name)) y = true; }); return y; };
     const late = Object.keys(forest.impostors).filter((k) => shows(forest.kits[k], lib.lateNames));
     if (late.length) forest.renderImpostorsOf(renderer, late);
@@ -2892,6 +2894,7 @@ async function main() {
   // while the title card is up rather than on the loading screen (2026-11-16). __y97.townLoaded: for the tools that
   // shoot or bake (tools/snapshots.mjs, tools/bake_sun_shadows.mjs)
   window.__y97.townLoaded = !campus.town;
+  if (!campus.town) (LITE ? chunks.nearIn : chunks.allIn).then(() => loading.settled());
   if (campus.town) {
     // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
     // look south linked its seven programs in one frame, a 90 - 120 ms gap)
@@ -2904,6 +2907,8 @@ async function main() {
       for (const o of [...hold.children]) scene.add(o);
       festivalBanner();
     }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; });
+    // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
+    Promise.all([window.__y97.townReady, LITE ? chunks.nearIn : chunks.allIn]).then(() => loading.settled());
   }
 }
 
