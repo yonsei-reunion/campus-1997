@@ -35,7 +35,7 @@ export function upload(t) {
   gpu?.initTexture(t);
   if (!LET_GO || !gpu || keepImage.has(t) || copiesOf.get(t)?.length || waiting.get(t)?.length) return;
   if (t.image?.close) t.image.close();
-  else if (t.isCompressedTexture) t.mipmaps = [];             // (a compressed one's levels: materials.js loadKtx)
+  else if (t.isCompressedTexture && t.userData.ktx) letGoLevels(t);
 }
 
 // Desktops: the big textures that have a phone's copy (tools/mobile_textures.py: the close ground and walls, the sky)
@@ -133,7 +133,7 @@ export function packTextures(srcs, glsl, { srgb = false, scale = 1, rows = 1 } =
     renderer.setRenderTarget(prev);
     quad.geometry.dispose();
     mat.dispose();
-    for (const s of srcs) s.dispose();
+    for (const s of srcs) if (!s.userData.stub) s.dispose();       // (a compressed one let go: it stays, refill)
   };
   const pr = Promise.all([gpuReady, ...srcs.map((s) => loading.get(s))]).then(([renderer]) => {
     draw(renderer);
@@ -305,6 +305,7 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   const first = ordered && !share && firstDepth > 0;
   if (first) firstsLeft++;
   const wait = ordered && !share && !first && (modelsLeft || firstsLeft) ? new Promise((go) => heldBack.push(go)) : null;
+  if (ktx) Object.assign(t.userData, { ktx, max });
   const get = ktx ? () => loadKtx(ktx) : () => decode(url, share, opts, max);
   const image = wait ? wait.then(get) : get();
   image.then((img) => {
@@ -357,8 +358,30 @@ function compressedInto(t, c, max = Infinity) {
 }
 // t takes the image (or the compressed levels) of nt, a texture imageTexture made for the same file
 function takeImage(t, nt) {
-  if (nt.isCompressedTexture) compressedInto(t, nt);
-  else t.image = nt.image;
+  if (!nt.isCompressedTexture) { t.image = nt.image; return; }
+  compressedInto(t, nt);
+  Object.assign(t.userData, { ktx: nt.userData.ktx, max: nt.userData.max });
+}
+// A compressed texture's levels let go once it is up (upload above), but for its smallest (8 px and less). Should
+// three send it up again (disposed: a pack's sources, a shop left; a copy with other settings), those make a whole
+// texture, blurred, and the file comes again (refill). With no levels at all three threw there and the game stopped
+// drawing (an iPhone 13 at the change to autumn: litter.js packs ground_dry and lets it go, 2026-12-16).
+function letGoLevels(t) {
+  const k = t.mipmaps.findIndex((m) => Math.max(m.width, m.height) <= 8);
+  t.mipmaps = t.mipmaps.slice(k >= 0 ? k : t.mipmaps.length - 1);
+  t.userData.stub = true;
+  t.onUpdate = refill;
+}
+function refill(t) {
+  if (!t.userData.stub || t.userData.refilling) return;
+  t.userData.refilling = true;
+  loadKtx(t.userData.ktx).then((c) => {
+    compressedInto(t, c, t.userData.max);
+    t.userData.stub = t.userData.refilling = false;
+    t.onUpdate = null;
+    t.dispose();                       // (three's storage is the stub's size)
+    t.needsUpdate = true;
+  }, () => { t.userData.refilling = false; });
 }
 function sameAs(copy, t) {
   if (!t.isCompressedTexture || copy.isCompressedTexture) return;
@@ -453,6 +476,7 @@ function tiled(url, tile, srgb) {
   const base = loadTex(url, { srgb });
   const v = base.source.version;
   const t = base.clone();                         // shares the image Source
+  t.onUpdate = base.onUpdate;                     // (a compressed one's levels let go: refill)
   base.source.version = v;                        // (the copy marked it changed: it would go up to the GPU again)
   loading.set(t, loading.get(base));
   t.repeat.set(1 / tile, 1 / tile);
