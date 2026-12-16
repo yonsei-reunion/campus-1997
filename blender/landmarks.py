@@ -939,8 +939,9 @@ def centennial():
     tw = (B_ - A_).normalized()
     nw = Vector((-tw.y, tw.x))                     # into the building
     # The porch under the box's face (2011 roadview: from 6.4 m south of the north-west corner, the white wall to 14.3 m,
-    # glass to 29.3 m, a white cylinder, a low wall to 38.1 m; the recess about 11 m high, 5 m deep; museum_porch)
-    PD, HR = 5.0, 11.2
+    # glass to 29.3 m, a white cylinder, a low wall to 38.1 m; the recess 5 m deep; museum_porch)
+    PD = 5.0
+    HR = CAMPUS['centennial_terrace']['porch'] - z0 + 8.6   # keep the height of the glass above the porch floor
     X_n, X_s = A_ + tw * 6.4, A_ + tw * 38.1
     N1, N2 = X_n + nw * PD, X_s + nw * PD
     # the box: the outline north of the drum, its 백양로 face to where the drum meets it, then in under the drum and
@@ -1260,7 +1261,7 @@ def museum_porch(A, B, z0, HR, PD):
     windows at the lobby floor, to the drum's curved foot (centennial, nw_lobby)."""
     mb = MeshBuilder('lm_centennial_museum')
     P, Le, t, n = edge_P(A, B, z0)                 # s from the north end, d > 0 out of the face (west)
-    zf = 2.6                                        # the lobby floor over the hall's datum (roadview: ~4 m over 백양로)
+    zf = CAMPUS['centennial_terrace']['porch'] - z0
     # the glass between the white wall and the cylinder: from 14.3 m south of the north-west corner, the cylinder's
     # middle at 32.2 m (2011 roadview 172 - 175 with their headings solved, residuals 0.1 - 0.4 m; first 13 m, 33.7 m)
     S0, S1 = 7.9, 22.9
@@ -1268,10 +1269,10 @@ def museum_porch(A, B, z0, HR, PD):
     g0, g1 = zct, HR                                # the leaning glass: foot (behind the canopy) and head
     dg0, dg1 = -2.4, -0.6
     dr = -3.2                                       # the doors' plane under the canopy
-    ZL = HR - 2.4                                   # the low wall right of the cylinder: its top (under the glass)
-    ZC = HR - 1.2                                   # the cylinder's head, below the glass's (front photos)
-    zw0, zw1 = zf + 0.9, zf + 3.7                   # the low wall's row of windows
-    zb0, zb1 = zct + 0.25, zct + 0.6                # its rough granite band (and the cylinder's), over the canopy
+    # Keep the cylinder and the adjoining low wall at their own levels (1988 elevation, 3.4.3).
+    ZL, ZC = 8.8, 10.0
+    zw0, zw1 = 3.5, 6.3
+    zb0, zb1 = 7.35, 7.7
     W, D = 'stone_panel_white', 'concrete_dark'
     # the white wall left of the glass, the full height of the porch; the drum's soffit over the porch and its ends
     flat_wall(mb, P, 0.0, S0, -3.0, HR, W)
@@ -1369,13 +1370,6 @@ def museum_porch(A, B, z0, HR, PD):
     for i, (p_, q_) in enumerate(zip(ring, ring[1:])):
         mb.quad((*p_, za_), (*q_, za_), (*q_, zb_), (*p_, zb_), 'banner_halls', smooth='mu_show',
                 uvs=[(i / N, Vb), ((i + 1) / N, Vb), ((i + 1) / N, Va), (i / N, Va)])
-    # the flights down to 백양로: the terrace before the face (centennial_terrace; before it, one flight as wide as the
-    # entrance down to the forecourt)
-    if not CAMPUS.get('centennial_terrace'):
-        mb.xf = Matrix.Translation(Vector(P((S0 + S1) / 2, zf, 0.2))) @ Matrix.Rotation(ang, 4, 'Z')
-        stair_flight(mb, 0.0, 0.0, S1 - S0 - 2.0, 0.0, landing=1.4, tread=0.36, flare=0.6, cheek=0.5, cheek_mat='stone_granite',
-                     gfn=local_ground(mb), mat='stone_step', maxrise=0.16)
-        mb.xf = Matrix.Identity(4)
     return mb
 
 
@@ -1496,8 +1490,8 @@ def centennial_terrace():
     2010-12, reference/고증.md 3.4): from the paved apron behind the sidewalk's ginkgo row (the trees in round pits with
     a low kerb) three broad granite flights up to the museum porch's level -- six risers (five north of the doors' axis),
     a deep landing, five between two planters of clipped shrubs, a landing, five more between two planters -- with
-    coped granite side walls; south of them a dressed granite retaining wall along the apron (its coping at the first
-    landing, the lawn on it), north a low planter box on the apron and a tall planter bed beside the first landing.
+    a granite wall retaining the lawn south of them. North of them the second landing opens onto a round court,
+    seven steps above the asphalt and five below the porch (1997 scans and 2001 photo, 3.4.1).
     Laid out in the face frame: s along the face from its north-west corner (south), d out of it (west)."""
     T = CAMPUS.get('centennial_terrace')
     if not T:
@@ -1578,16 +1572,13 @@ def centennial_terrace():
     block([(fL['s0'], dl1 - t), (fL['s1'], dl1 - t), (fL['s1'], fM['d0']), (fL['s0'], fM['d0'])], l1, l1 - 0.8, STEP, STEP, walk=True, cells=True)
     block([(fU['s0'], dm1 - t), (fM['s1'], dm1 - t), (fM['s1'], fU['d0']), (fU['s0'], fU['d0'])], l2, l2 - 0.8, STEP, STEP, walk=True, cells=True)
     block([(fU['s0'], du1 - t), (fL['s1'], du1 - t), (fL['s1'], 0.0), (fU['s0'], 0.0)], zp, zp - 0.8, STEP, STEP, walk=True, cells=True)
-    # coped side walls: south of all three flights (the lawn on the wall's side rises with them), north of the upper two
+    # Coped side wall south of all three flights. The second landing opens north onto the court.
     sS = fL['s1']
-    prof = [(fL['d0'], l1 + 0.08), (fM['d0'] + 0.3, l1 + 0.35), (dm1, l2 + 0.4), (fU['d0'] + 0.3, l2 + 0.4), (du1, zp + 0.4), (1.0, zp + 0.4)]
-    # (the north one on to the face: ending a metre short of it, it left a gap at the porch's level through which the
-    # walker stepped off 2.6 m down to the ground north of the terrace)
-    north = [p for p in prof if p[0] <= fM['d0'] - 0.2][:-1] + [(0.0, zp + 0.4)]
-    for sa, sb, pr in ((sS, sS + 0.4, prof), (fU['s0'] - 0.4, fU['s0'], north)):
-        for (da, za), (db, zb) in zip(pr[:-1], pr[1:]):
-            block([(sa, da), (sb, da), (sb, db), (sa, db)], [za - 0.1, za - 0.1, zb - 0.1, zb - 0.1], l1 - 1.2, G, G)
-            block([(sa - 0.04, da), (sb + 0.04, da), (sb + 0.04, db), (sa - 0.04, db)], [za, za, zb, zb], min(za, zb) - 0.14, TRIM, TRIM)
+    prof = [(fL['d0'], l1 + 0.08), (fM['d0'] + 0.3, l1 + 0.35), (dm1, l2 + 0.4), (fU['d0'] + 0.3, l2 + 0.4), (du1, zp + 0.4), (0.0, zp + 0.4)]
+    sa, sb = sS, sS + 0.4
+    for (da, za), (db, zb) in zip(prof[:-1], prof[1:]):
+        block([(sa, da), (sb, da), (sb, db), (sa, db)], [za - 0.1, za - 0.1, zb - 0.1, zb - 0.1], l1 - 2.2, G, G)
+        block([(sa - 0.04, da), (sb + 0.04, da), (sb + 0.04, db), (sa - 0.04, db)], [za, za, zb, zb], min(za, zb) - 0.14, TRIM, TRIM)
     # the retaining wall along the apron south of the flights: dressed granite, a coping, its face on the foot line;
     # stepping down by the drum's foot, and turning back into the lawn at its south end
     dW = fL['d0']
@@ -1615,15 +1606,101 @@ def centennial_terrace():
                     oface(mb, q, 'terrain_drape', (0, 0, 1))
                     WALK_FACES.append(q)
             prev = cur
-    # the planter box on the apron at the north end of the lower flight, and the bed beside the first landing
+    # North court (3.4.1). Three quadrants of a disc, open south-east to the second landing.
+    # The new porch flight sits further in than the main one, with a planter between them.
+    C = T['court']
+    sc, dc, rad = C['s'], C['d'], C['radius']
+    count, run = C['n'], C['tread']
+    foot = l2 - count * r
+    side, div = C['side'], C['divider']
+    ds = dc - rad
+    head = ds - (fU['n'] - 1) * t
+    edge = fU['s0']
+
+    def rect(a, b, d0, d1):
+        return [(a, d0), (b, d0), (b, d1), (a, d1)]
+
+    def at(direction, radius):
+        return sc + radius * direction[0], dc + radius * direction[1]
+
+    def sector(a, b, inner, outer):
+        return [at(a, inner), at(b, inner), at(b, outer), at(a, outer)]
+
+    for a, b in zip(C['arc'], C['arc'][1:]):
+        # One walk ramp through the seven nosings in each sector, as for the straight flights.
+        for k in range(count):
+            rho = rad + k * run
+            block(sector(a, b, rho - run, rho), l2 - k * r, foot - 0.6, STEP, STEP)
+        q = sector(a, b, rad, rad + count * run)
+        WALK_FACES.append([P(*p, z) for p, z in zip(q, (l2, l2, foot, foot))])
+        for u, v, radius in ((a, b, rad - run), ((a[0], -a[1]), (b[0], -b[1]), rad),
+                             ((-a[0], a[1]), (-b[0], b[1]), rad)):
+            top = [P(sc, dc, l2), P(*at(u, radius), l2), P(*at(v, radius), l2)]
+            oface(mb, top, STEP, (0, 0, 1))
+            WALK_FACES.append(top)
+        WALK_FACES.append([P(*p, l2) for p in sector(a, b, rad - run, rad)])
+
+    # The 2001 view shows a continuous pale cap. Split the wall below its lip and near
+    # the paving so the occlusion at those joints doesn't spread over the granite.
+    def bed_wall(ring, z, bottom):
+        points = [Vector(P(s, d, z)) for s, d in ring]
+        if _area2(points) < 0:
+            points.reverse()
+        rows = [z - h for h in (0, 0.23, 0.65, 1.15, 1.4, 1.65) if z - h > bottom] + [bottom]
+        for a, b in zip(points, points[1:] + points[:1]):
+            n = Vector((b.y - a.y, a.x - b.x, 0)).normalized()
+            cols = max(1, math.ceil((b - a).length / 0.8))
+            for i in range(cols):
+                p, q = a.lerp(b, i / cols), a.lerp(b, (i + 1) / cols)
+                for hi, lo in zip(rows, rows[1:]):
+                    oface(mb, [(p.x, p.y, lo), (q.x, q.y, lo), (q.x, q.y, hi), (p.x, p.y, hi)], G, n)
+            cap = [tuple(v) for v in (a + 0.1 * n, b + 0.1 * n, b - 0.14 * n, a - 0.14 * n)]
+            uw_block(mb, cap, z - 0.14, TRIM, TRIM)
+
+    for bed in C['beds']:
+        for (a, b), (c, e) in zip(bed, bed[1:]):
+            soil = [P(*p, l2 + 0.28) for p in (a, c, e, b)]
+            oface(mb, soil, 'dirt', (0, 0, 1))
+            WALK_FACES.append(soil)
+        bed_wall([a for a, b in bed] + [b for a, b in reversed(bed)], l2 + 0.38, foot - 0.8)
+
+    # The sloping apron between the circular flight and the lower straight one.
+    _, outer = C['beds'][1][0][1]   # outside corner at the western end of the arc
     zn = T['foot'] + r
-    for key, zt in (('box', zn + T['box']['h']), ('bed', l1 + T['bed']['h'])):
-        (sa, sb), (da, db) = T[key]['s'], T[key]['d']
-        block([(sa, da), (sb, da), (sb, db), (sa, db)], zt - 0.12, zn - 1.0, 'dirt', G, walk=True)
-        for (u0, u1, v0, v1) in ((sa, sb, db - 0.25, db), (sa, sb, da, da + 0.25), (sa, sa + 0.25, da, db), (sb - 0.25, sb, da, db)):
-            block([(u0 - 0.04, v0 - 0.04), (u1 + 0.04, v0 - 0.04), (u1 + 0.04, v1 + 0.04), (u0 - 0.04, v1 + 0.04)], zt, zt - 0.4, TRIM, TRIM)
-    # the apron: its paving in the ground's own material (the splat paints it), walked on; the tree pits on it
     A = T['apron']
+    for (sa, ca), (sb, cb) in zip(A, A[1:]):
+        if sa >= fL['s0']:
+            break
+        da, za = ca[-1]
+        db, zb = cb[-1]
+        if sb > fL['s0']:
+            sb, db, zb = fL['s0'], da, za
+        block([(sa, outer), (sb, outer), (sb, db), (sa, da)], [za, zb, zb, za], zn - 0.9, 'terrain_drape', G, walk=True, cells=True)
+    block(rect(fL['s0'] - 0.3, fL['s0'], outer, T['box']['d'][0]), l1 + 0.2, zn - 0.5, TRIM, G)
+
+    for quad, z in ((rect(sc, div, ds, dc), l2), (rect(div, edge, fU['d0'], dc), l2),
+                    (rect(side, div, 0, head - t), zp), (rect(div, edge, 0, head - 0.5), zp)):
+        block(quad, z, foot - 0.5, STEP, G, walk=True, cells=True)
+    for k in range(fU['n']):
+        dk = ds - k * t
+        block(rect(side, div, dk, dk - t), l2 + (k + 1) * r, foot, STEP, STEP)
+    ramp(side, div, ds + t, l2, head, zp)
+    ramp(side, div, head, zp, head - t, zp)
+    zone(side + 0.1, div - 0.1, head - 0.3, ds + 0.3)
+    block(rect(side - 0.35, side, 0, head), zp + 0.32, foot, TRIM, G)
+    divider = rect(div, edge, head - 0.5, fU['d0'])
+    soil = [P(*p, zp + 0.22) for p in divider]
+    oface(mb, soil, 'dirt', (0, 0, 1))
+    WALK_FACES.append(soil)
+    bed_wall(divider, zp + 0.32, l2 - 0.1)
+
+    # The low box beside the first straight flight.
+    (sa, sb), (da, db) = T['box']['s'], T['box']['d']
+    zt = zn + T['box']['h']
+    block(rect(sa, sb, da, db), zt - 0.12, zn - 1.0, 'dirt', G, walk=True)
+    for u0, u1, v0, v1 in ((sa, sb, db - 0.25, db), (sa, sb, da, da + 0.25), (sa, sa + 0.25, da, db), (sb - 0.25, sb, da, db)):
+        block(rect(u0 - 0.04, u1 + 0.04, v0 - 0.04, v1 + 0.04), zt, zt - 0.4, TRIM, TRIM)
+    # the apron: its paving in the ground's own material (the splat paints it), walked on; the tree pits on it
     for (sa, ca), (sb, cb) in zip(A[:-1], A[1:]):
         for (dA0, zA0), (dA1, zA1), (dB0, zB0), (dB1, zB1) in zip(ca[:-1], ca[1:], cb[:-1], cb[1:]):
             q = [P(sa, dA0, zA0), P(sb, dB0, zB0), P(sb, dB1, zB1), P(sa, dA1, zA1)]

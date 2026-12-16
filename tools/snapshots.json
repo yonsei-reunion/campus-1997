@@ -251,8 +251,11 @@
      "out": [{"path": "web/public/og.jpg", "width": 1200, "quality": 84,
               "title": {"text": "연세대 신촌 캠퍼스 1997", "color": "#00205b", "size": 90, "top": 60}}]},
 
-    {"name": "screenshots/centennial_porch", "doc": "고증 3.4: 백주년기념관 백양로 쪽 현관과 앞마당, 백양로 건너편에서",
-     "cam": {"x": -78, "y": -228, "dh": 6, "tx": -18, "ty": -205, "tdh": 7, "fov": 48}, "size": [1350, 860],
+    {"name": "screenshots/centennial_court", "doc": "고증 3.4.1 백주년기념관 북쪽 마당에서 본 둥근 계단과 양쪽 화단",
+     "cam": {"x": -31, "y": -170, "h": 32, "tx": -19, "ty": -185, "th": 32.9, "fov": 51}, "size": [1440, 960],
+     "out": [{"path": "docs/screenshots/centennial_court.jpg", "width": 960}]},
+    {"name": "screenshots/centennial_porch", "doc": "고증 3.4.1 백주년기념관 북쪽 마당 위에서 본 둥근 단과 박물관 현관까지 이어지는 계단",
+     "cam": {"x": -35, "y": -173, "h": 48, "tx": -21, "ty": -185, "th": 30, "fov": 58}, "size": [1440, 960],
      "out": [{"path": "docs/screenshots/centennial_porch.jpg", "width": 900}]},
     {"name": "screenshots/centennial_southwest", "doc": "고증 3.4: 남서쪽 낮은 몸체와 출입구, 원통 발치를 도는 곡면 유리 벽, 현관 남쪽 끝 (나무 위에서)",
      "cam": {"x": -54, "y": -268, "dh": 22, "tx": -18, "ty": -241, "tdh": 4, "fov": 48}, "size": [1350, 860],

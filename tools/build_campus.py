@@ -1654,9 +1654,9 @@ print('eagle precinct level', round(EAGLE_LEVEL, 2))
 # corner).  From the paved apron behind the sidewalk's ginkgo row three granite flights climb to the museum porch,
 # symmetric about its doors (s 21.9): six risers (five north of the doors' axis), a 5.4 m landing, five risers between
 # two clipped-shrub planters, a 4.3 m landing, five risers between two more planters, then the porch's own level
-# 9.7 m out from the face.  Risers 0.147 m (sixteen in all), so the foot is 2.35 m under the porch floor (museum_porch
-# zf, kept): the apron falls from the sidewalk to the foot.  South of the flights a dressed granite retaining wall at
-# the foot line (its coping at the first landing, lawn on it), north a low planter box on the apron and a planter wall
+# 9.7 m out from the face.  The north yard meets the second landing up seven curved steps (cent97.north_steps).
+# This places the porch floor 1 m higher than before (reference/고증/3.4.1).  South of the flights a granite wall
+# retains the lawn. North of them a low planter box on the apron and a planter wall
 # beside the first landing.  The face frame: s along the 백양로 face from its north-west corner (south), d out of it.
 _ct0 = np.array([-11.05, -181.26]) + BLD_MOVE[324328422]
 CT_T = np.array([-28.82 + 11.05, -256.68 + 181.26]) / math.hypot(-28.82 + 11.05, -256.68 + 181.26)
@@ -1675,7 +1675,8 @@ def ct_sidewalk(s, d=33.0):
 CTS = (X - _ct0[0]) * CT_T[0] + (Y - _ct0[1]) * CT_T[1]
 CTD = (X - _ct0[0]) * CT_N[0] + (Y - _ct0[1]) * CT_N[1]
 _ctr, _ctt = 0.147, 0.36
-_ctp = corner_level(324328422) + 2.6                          # the porch floor (blender/landmarks.py museum_porch zf)
+_ctsouth = corner_level(324328422) + 2.6 - 10 * _ctr        # south wall and lawn keep their old level
+_ctp = corner_level(324328422) + 3.6                          # the porch floor (blender/landmarks.py museum_porch zf)
 _ctl2 = _ctp - 5 * _ctr
 _ctl1 = _ctl2 - 5 * _ctr
 _ctf = _ctl1 - 6 * _ctr                                      # the foot (south of the doors' axis)
@@ -1692,8 +1693,8 @@ CENT_TERRACE = dict(
     # towards the doors: the upper ones stand 0.8 m nearer the axis)
     planters=[dict(f=1, s=[13.2, 15.6]), dict(f=1, s=[28.2, 30.6]), dict(f=2, s=[14.4, 16.2]), dict(f=2, s=[27.6, 29.4])],
     box=dict(s=[6.8, 8.8], d=[23.0, 25.5], h=0.6),             # the planter box on the apron at the north end
-    bed=dict(s=[2.2, 10.3], d=[17.0, 22.0], h=round(_ctl2 - _ctl1 + 0.3, 3)),   # the planter wall beside the first landing
-    wall=[dict(s0=35.2, s1=53.0, top=round(_ctl1 + 0.08, 3)), dict(s0=53.0, s1=70.0, top=round(_ctl1 - 0.3, 3))],
+    court=cent97.north_steps(),
+    wall=[dict(s0=35.2, s1=53.0, top=round(_ctsouth + 0.08, 3)), dict(s0=53.0, s1=70.0, top=round(_ctsouth - 0.3, 3))],
 )
 # the apron: sections every metre from the walk's outer edge (in front of the flights the planting strip gives way to
 # paving and tree pits; elsewhere from the strip's back edge) to the foot line, falling to the foot's level (south of
@@ -1707,11 +1708,13 @@ for _s in np.arange(2.0, 70.01, 1.0):
     _dout = _de - (E_WALK if CT_PAVED_S[0] <= _s <= CT_PAVED_S[1] else ROAD_HALF)
     _zs = prof_h(_sr) + 0.15
     if _s < 8.8:
-        _din, _zf = CT_FOOT_D - _ctt, _ctf + _ctr
+        _din = CT_FOOT_D - _ctt
+        # From the foot of the curved flight to the low box at the straight one.
+        _zf = float(np.interp(_s, [2.0, 7.0], [_ctl2 - CENT_TERRACE['court']['n'] * _ctr, _ctf + _ctr]))
     elif _s <= 35.2:
         _din, _zf = CT_FOOT_D, (_ctf if _s >= CT_SC + 0.5 else _ctf + _ctr * float(np.clip(CT_SC + 0.5 - _s, 0, 1)))
     else:
-        _din, _zf = CT_FOOT_D, min(_ctf, _zs)
+        _din, _zf = CT_FOOT_D, min(_ctf - min(1.0, (_s - 35.2) / 3), _zs)
     _ap.append([round(float(_s), 2), [[round(float(_dout), 3), round(_zs, 3)], [round(float(_dout) - 0.8, 3), round(_zs - 0.02, 3)],
                                       [round(_din, 3), round(_zf, 3)]]])
 CENT_TERRACE['apron'] = _ap
@@ -1731,7 +1734,7 @@ _cst &= (CTS > 8.0) | (CTD > 16.5)
 _ctzc = np.where(CTD > CT_MID_D + 2.0, _ctf, np.where(CTD > CT_UP_D + 2.0, _ctl1, np.where(CTD > 7.0, _ctl2, _ctp)))
 Hn[_cst] = np.minimum(Hn[_cst], _ctzc[_cst] - 0.4)
 FIXED[_cst] = True
-_lw = lambda d_: _ctl1 + (_ctp - 0.3 - _ctl1) * np.clip((CT_FOOT_D - d_) / (CT_FOOT_D - 2.0), 0, 1)
+_lw = lambda d_: _ctsouth + (_ctp - 0.3 - _ctl1) * np.clip((CT_FOOT_D - d_) / (CT_FOOT_D - 2.0), 0, 1)
 # (on up to the face and in under the hall, whose walls go down past it, so the lawn meets them level; not under the
 # drum's glazed foot)
 _ls = (CTS >= 36.0) & (CTS < 66.0) & (CTD < CT_FOOT_D - 0.4) & ((CTD > 0.5) | ((CTD > -6.0) & (CTS < 50.0)))
@@ -9393,11 +9396,10 @@ for _p in CENT_TERRACE['planters']:
     for _dd in np.arange(_f['d0'] - 0.55, _d1 + 0.1, -0.9):
         for _ss in np.arange(_p['s'][0] + 0.5, _p['s'][1] - 0.5 + 1e-6, 0.65):
             shrubs.append(['hedge_low', *ct_xy(float(_ss), float(_dd))[:2], 0.85, _angn])
-for _lo, _hi, _ds in ((CENT_TERRACE['box']['s'], CENT_TERRACE['box']['d'], 0.7),
-                      (CENT_TERRACE['bed']['s'], CENT_TERRACE['bed']['d'], 0.9)):
-    for _dd in np.arange(_hi[1] - 0.6, _hi[0] + 0.3, -_ds):           # (clear of the lower flight's zone)
-        for _ss in np.arange(_lo[0] + 0.6, _lo[1] - 0.5, _ds):
-            shrubs.append(['hedge_low', *ct_xy(float(_ss), float(_dd))[:2], 0.9, _ang])
+_box = CENT_TERRACE['box']
+for _dd in np.arange(_box['d'][1] - 0.6, _box['d'][0] + 0.3, -0.7):
+    for _ss in np.arange(_box['s'][0] + 0.6, _box['s'][1] - 0.5, 0.7):
+        shrubs.append(['hedge_low', *ct_xy(float(_ss), float(_dd)), 0.9, _ang])
 out['centennial_terrace'] = CENT_TERRACE
 out.update(trees=trees, shrubs=shrubs, props=props, cars=cars)
 # 정문 밖: the town's own lists (its banks' trees, the road's lamps, the walker's barrier along the kerb), added after
@@ -11491,6 +11493,9 @@ _ct_hall = Polygon(next(b_['footprint'] for b_ in buildings if b_['id'] == 32432
 CENT97_ASPH = cent97.asphalt(CENT_SW_PAVE, CENT_SW_C, CENT_SW_R[1], bline.buffer(ROAD_HALF + 0.3),
                              [Polygon(b_['footprint']) for b_ in buildings if abs(b_['footprint'][0][0] + 20) < 90
                               and abs(b_['footprint'][0][1] + 230) < 90], _ct_hall, LOT_C_LOT)
+# The asphalt reaches the curved risers, between the old lawn cutout and the apron.
+_ypaint([Polygon([ct_xy(s_, d_) for s_, d_ in ((-5, 4), (4.5, 4), (4.5, 19), (9, 19), (9, 24),
+                                              (2, 24), (2, 30.5), (-5, 30.5))])], _ga)
 _ypaint(CENT97_ASPH, _ga)
 print('백주년기념관 둘레: asphalt %.0f m2, shrubs off it %s, trees moved off it %s' % (
     sum(p_.area for p_ in CENT97_ASPH), [s_[:3] for s_ in cent97.shrubs_off(shrubs, CENT97_ASPH)],
@@ -13080,6 +13085,14 @@ out['shrubs'] += north97.hedge97()
 # 신촌 로터리 섬의 여름 화단 (tools/sinchon_rotary.py BED): the bed's plants past the 23 places its May bed had
 out['shrubs'] += ROT['shrubs_late']
 out['shrubs'] += north97.shrubs97()        # (무악학사 둘레: the clipped shrubs on the islands and the bed by 1학사)
+# The north court meets the asphalt one flight below the second landing. Keep the 5 m grid just
+# under the curved nosings. East of the planter the drive climbs on to the building (cent97.PLANE_N).
+cent97.plant_north(out, ct_xy)
+_ctn = CENT_TERRACE['court']
+_ctnz = _ctl2 - _ctn['n'] * _ctr
+_ctnm = (CTS > -9) & (CTS < 5) & (CTD > 0) & (CTD < 25)
+Hn[(CTS >= 5) & (CTS < 8.8) & (CTD > 20) & (CTD < 23.65)] = _ctf
+Hn[_ctnm] = np.interp(CTD[_ctnm], [2, 7, 11.5, 22, 25], [_ctp, _ctl2 - 0.2, _ctnz - 0.02, _ctnz - 0.02, _ctf])
 # 백주년기념관 남서쪽 로비 앞 (tools/centsw97.py; i221, reference/고증/3.4 「남서쪽 로비 앞의 계단식 화단과 두 계단」):
 # before the curved glass four granite beds stepping up from the round forecourt (자료 R 100-1.jpg, the 1997 scans,
 # the 2008 · 2010 skyview), the walk north-west of them climbing in four short flights, and the corner block's front

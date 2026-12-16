@@ -1,4 +1,4 @@
-"""백주년기념관 둘레의 1997년 아스팔트 (reference/고증/2.10.3 「백주년기념관 둘레」, 3.4).
+"""백주년기념관 둘레의 아스팔트와 둥근 계단 (reference/고증/2.10.3, 3.4, 3.4.1).
 
 1997년 7월 원본 스캔(26/16 · 27/17 · 26/15, 0.04 ~ 0.06 m/화소로 그 자리 높이의 면에 다시 투영)에서 게임이 잔디로 둔 두 곳이
 한 장의 아스팔트이고 차가 서 있다. 1996년 겨울 · 1998년 10월 · 1999년 5월 장에도 같은 자리에 차.
@@ -11,7 +11,7 @@
 - 북쪽(N): 백양로 보도에서 건물 북쪽 면 앞 포장 띠까지, 테라스 북쪽 끝의 둥근 단과 북쪽 잔디 사이의 마당과 그것이 북동쪽
   길로 이어지는 곳. 사진의 높이는 한 면(PLANE_N, 해발): 동쪽으로 8.75 % 오르고 남북으로는 거의 평평(13점, rms 0.14 m).
   게임의 땅은 그 면과 마당 북쪽 줄(y −170)에서 0.5 m 안이나, 건물 북서 모서리 발치(7 m 안)는 1.4 ~ 2.8 m 낮은 비탈이다.
-  발치는 고치지 않으므로 여기서는 칠만 한다(그 비탈에 걸린 차는 tools/cars97_new.json 「백주년 북쪽 칸 · 넣지 않음」)
+  건물 발치는 foot_grade 에서, 둥근 계단 앞은 build_campus.py 에서 첫 단에 맞춰 높이를 정한다.
   - LAWN_N: 북쪽 잔디의 가. 세 장의 밝기 단면이 꺾이는 곳(x −22 ~ 0은 두 장 넘게 0.3 m 안)
   - 북동쪽 끝은 y −163 에서 자름(그 너머는 「학생회관 남쪽 북동 찻길」)
 
@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 # 남서쪽: 낮은 몸체 남쪽 밝은 띠의 가 y = BAND[0] + BAND[1] · x
@@ -119,3 +119,51 @@ def foot_grade(Hn, X, Y, FIXED, up):
     Hn[low] = pz[low]
     return low, dict(n=int(low.sum()), dz=(round(float(d[low].min()), 2), round(float(d[low].max()), 2)) if low.any() else 0,
                      at=[(float(x_), float(y_)) for x_, y_ in zip(X[low], Y[low])])
+
+
+def north_steps():
+    """북쪽 마당에서 둘째 참으로 오르는 둥근 계단과 양쪽 화단(3.4.1). 면 좌표 s, d.
+    화단마다 안팎 선의 마주 보는 점을 짝지어 둔다. 남쪽 것은 안은 호, 바깥은 직각."""
+    s, d, r = 2.9, 12.6, 5.24
+    n, tread = 7, 0.31
+    outer = 7.45     # 화단 바깥은 첫 챌판보다 약 0.35 m 밖
+    side = 4.3       # 현관 쪽 짧은 계단의 북쪽 끝
+    arc, east, west = [], [], []
+    for a in np.linspace(0, math.pi / 2, 17):
+        u, v = math.cos(a), math.sin(a)
+        arc.append([-u, v])
+        east.append([[s - u * rho, d - v * rho] for rho in (r, outer)])
+        west.append([[s + v * r, d + u * r], [s + v * 7.4 / max(u, v), d + u * 7.4 / max(u, v)]])
+    east.append([[side, d - r], [side, d - outer]])
+    return dict(s=s, d=d, radius=r, n=n, tread=tread, arc=arc, beds=[east, west], side=side, divider=7.8)
+
+
+def plant_north(out, xy):
+    """화단 테 안으로 옮긴 소나무 한 그루와 다듬은 회양목. 안쪽 호와 같은 선으로 걷기도 막는다."""
+    t = out['centennial_terrace']
+    court = t['court']
+    # 현관 쪽 두 계단 사이 화단, 현관 판석 마당의 북쪽과 남쪽 옆벽.
+    side, div = court['side'], court['divider']
+    upper = t['flights'][2]
+    head = court['d'] - court['radius'] - (upper['n'] - 1) * t['tread']
+    for a, b, d0, d1 in [(div, upper['s0'], head - 0.5, upper['d0']),
+                         (side - 0.35, side, 0, head), (upper['s1'], upper['s1'] + 0.4, 0, t['flights'][0]['d0'])]:
+        out['colliders'].append([xy(a, d0), xy(b, d0), xy(b, d1), xy(a, d1)])
+    for s in (div + 0.55, upper['s0'] - 0.55):
+        for d in np.linspace(head + 0.4, upper['d0'] - 0.85, 5):
+            out['shrubs'].append(['hedge_low', *xy(s, d), 0.8, round(math.atan2(*t['n'][::-1]), 3)])
+    for tree in out['trees']:
+        if tree[0] == 'pine' and math.dist(tree[1:3], xy(2.6, 20.6)) < 0.3:
+            tree[1:3] = xy(7.6, 18.0)
+    out['shrubs'] = [b for b in out['shrubs'] if math.dist(b[1:3], xy(7.3, 5.5)) > 0.3]
+    for bed in court['beds']:
+        ring = [a for a, b in bed] + [b for a, b in reversed(bed)]
+        out['colliders'].append([xy(*p) for p in ring])
+        # 주 곡선과 나란한 줄 두 개, 직각 모서리 안의 빈 곳은 짧은 줄로 채운다.
+        for w in (0.32, 0.68):
+            line = LineString([xy((1 - w) * a + w * c, (1 - w) * b + w * e) for (a, b), (c, e) in bed])
+            for f in np.linspace(0.7, line.length - 0.7, math.ceil(line.length / 1.35)):
+                p, q = line.interpolate(f), line.interpolate(f + 0.1)
+                out['shrubs'].append(['hedge_low', round(p.x, 3), round(p.y, 3), 0.85, round(math.atan2(q.y - p.y, q.x - p.x), 3)])
+    for s, d in [(6.6, 16.9), (7.3, 16.2), (8.1, 15.5), (8.6, 18.5)]:
+        out['shrubs'].append(['hedge_low', *xy(s, d), 0.8, -0.23])
