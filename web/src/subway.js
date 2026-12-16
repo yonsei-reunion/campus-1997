@@ -13,7 +13,7 @@
 // doors then (2009), magnetic tickets through tripod gates, bought at the machines or the booth (1구간 보통권: 400원,
 // 450원 from 1997-07-04). The layout is the usual shallow cut-and-cover station of the line (concourse B1, platform
 // B2), not the plan of 신촌역 itself. What is 신촌역's own: the platforms bent with the line (PF_R), the signs' colours
-// (the way out yellow, the line's green), the name as written then (Shinch'on), the cream and green trains.
+// (the way out yellow, the line's green), the name plates (number 40, Shinch'on), the cream and green trains.
 //
 // Coordinates: three's (x east, y up, z = -north), drawn through a frame: (u, v, h) → the world (Builder.w). The world
 // frame has u = x, v = y (campus), h = the height above sea; an entrance's frame has u along its long side towards its
@@ -805,18 +805,31 @@ export class Subway {
     }
     const lamp = (x, y) => { const [bx, by, a] = bend(x, y); this.lampW(bx, by, PC - 0.02, a); };
     for (let x = X0 + 4; x < X1; x += 8) { lamp(x, yN1 - 1.5); lamp(x, yS1 + 1.5); lamp(x + 4, yc); }
-    // the station's name boards along both back walls: the name, its Chinese characters, the name in the Roman
-    // letters of the time (the 1984 rules: 시 shi, ㅊ ch': 잠실 was Chamshil on its board); under it the next station
-    // white on the line's green with an arrow, the one before in grey without (중앙일보 1984-05-19). The north track
-    // runs east, to 이대; seen from either platform the next station is on the right
-    const name = (prev, next) => board(1536, 384, '#f4f4ee', [{ t: '신 촌', size: 150, y: 138 },
-      { t: "Shinch'on", size: 56, weight: 500, color: '#333', x: 700, y: 256 }, { t: '新村', size: 50, weight: 500, color: '#333', x: 960, y: 256 },
-      { t: prev, size: 54, color: '#8a8a86', x: 60, align: 'left', y: 340 }, { t: `${next} →`, size: 54, color: '#fff', x: 1476, align: 'right', y: 340 }],
-    { color: GREEN, x: 768, y: 306, w: 768, h: 78 });
-    const nName = name('홍대입구', '이대'), sName = name('이대', '홍대입구');
+    // the station's name plates along both back walls, as 이대's of 1984 (서울기록원 「염보현 서울시장, 서울 지하철 2호선
+    // 시찰」): a big plate with round ends, the station's number on a disc at its left (신촌 the 40th from 시청앞; two
+    // figures still in February 2000, 서울연구원 34620 성내 15), the name and under it the name in the Roman letters of
+    // the time (the 1984 rules: 시 shi, ㅊ ch'). Beside it the next station white on the line's green with an arrow,
+    // the one before in grey without (중앙일보 1984-05-19). The north track runs east, to 이대; seen from either
+    // platform the next station is on the right
+    const plate = canvas(1056, 384, (x, w, h) => {
+      const pill = (m) => { x.beginPath(); x.roundRect(m, m, w - 2 * m, h - 2 * m, (h - 2 * m) / 2); x.fill(); };
+      x.fillStyle = GREEN; pill(0);
+      x.fillStyle = PANEL; pill(22);
+      x.fillStyle = GREEN; x.beginPath(); x.arc(h / 2 + 6, h / 2, h / 2 - 52, 0, Math.PI * 2); x.fill();
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#fff'; x.font = `700 150px ${FONT}`; x.fillText('40', h / 2 + 6, h / 2 + 8);
+      x.fillStyle = '#111'; x.font = `700 156px ${FONT}`; x.fillText('신 촌', 660, 158);
+      x.fillStyle = '#333'; x.font = `500 58px ${FONT}`; x.fillText("Shinch'on", 660, 286);
+    });
+    const strip = (name, next) => board(640, 128, next ? GREEN : PANEL, [{ t: next ? `${name}  →` : name, size: 76, color: next ? '#fff' : '#8a8a86', y: 68 }]);
+    const names = { '홍대입구': [strip('홍대입구', false), strip('홍대입구', true)], '이대': [strip('이대', false), strip('이대', true)] };
     for (const x of boards) {
-      this.sign(nName, x, yN1 - 0.03, B2 + 2.0, 3.2, 0.8, -Math.PI / 2);
-      this.sign(sName, x, yS1 + 0.03, B2 + 2.0, 3.2, 0.8, Math.PI / 2);
+      for (const [y, yaw, prev, next] of [[yN1 - 0.03, -Math.PI / 2, '홍대입구', '이대'], [yS1 + 0.03, Math.PI / 2, '이대', '홍대입구']]) {
+        const right = yaw < 0 ? 1 : -1;                       // (east is to the right on the north wall, to the left on the south)
+        this.sign(plate, x, y, B2 + 2.0, 2.2, 0.8, yaw);
+        this.sign(names[prev][0], x - right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
+        this.sign(names[next][1], x + right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
+      }
     }
     // the way out over each platform, both faces, pointing at its stairs
     for (const s of this.pfStairs) {
@@ -855,7 +868,7 @@ export class Subway {
   sign(cv, u, v, h, w, hh, yaw, hung = false, both = hung) {
     const t = tex(cv);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 });
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, alphaTest: 0.5 });   // (a plate with round ends: its corners cut)
     const g = new THREE.PlaneGeometry(w, hh);
     const [x, y, z] = this.b.w(u, v, h);
     const ry0 = Math.atan2(this.f.s, this.f.c) + yaw + Math.PI / 2 + (this.f.bent ? bend(u, v)[2] : 0);
