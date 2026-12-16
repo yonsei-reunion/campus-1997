@@ -134,10 +134,10 @@ const CAR_FAR3 = 150;
 // phones: no parked car drawn farther than this (the 1997 aerial scans put 506 on the campus; from the gate some 460
 // were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)
 const CAR_MAX_MOBILE = 250;
-// m: the halls' cells a phone short of memory sets in round the view, and how far from it one is kept before it is
-// taken out again (chunks.js stream). In the middle of the campus 54 % of the cells' bytes are within 350 m and 61 %
-// within 400 (63 % and 75 % at 450 and 600): the vertex buffers stay near 120 MB where all the cells are 166
-const LITE_REACH = 300, LITE_KEEP = 400;
+// m: the halls' cells a phone short of memory sets in round the view (as far as the loading screen's own, chunks.js
+// NEAR_R), and how far from it one is kept before it is taken out again (chunks.js stream). In the middle of the
+// campus the cells within 250 m are 62 MB of vertices, within 350 m 87 MB, within 450 m 100 MB, of 141 MB in all
+const LITE_REACH = 250, LITE_KEEP = 330;
 const LITE_TOWN = 300;                  // m north of the gate: nearer than this (or south of it) such a phone takes the town in
 const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
@@ -344,7 +344,7 @@ async function main() {
       return list;
     });
   const chunks = new CampusChunks(cells, { lib, scene });
-  chunks.lean = LITE;
+  chunks.lean = chunks.serial = LITE;
   const nearCells = chunks.near([campus.spawn.pos]);
   chunks.ask(nearCells);
 
@@ -2947,8 +2947,10 @@ async function main() {
       if (!$('#intro').hidden) return;
       const f = bird.active ? bird.focus : camera.position;
       if (-f.z > campus.spawn.pos[1] + LITE_TOWN) return;
+      // (not while the cells a walk or a flight was set down among still come in, and no cell while the town does)
+      if (chunks.arrivals.size) return;
       clearInterval(look);
-      loadTown();
+      chunks.hold = loadTown().finally(() => { chunks.hold = null; });
     }, 1000);
   }
 }

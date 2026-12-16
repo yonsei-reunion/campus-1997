@@ -59,6 +59,8 @@ export class CampusChunks {
     this.onAdd = null;            // (meshes) once it is in: the walker's walls, the shadows
     this.onDrop = null;           // (meshes) a cell taken out again (stream's `keep`): out of the walls, the shadows
     this.lean = false;            // the page's copies of what only the GPU reads let go once they are up (_lean)
+    this.serial = false;          // ensure() sets its files in one after the other, not all at once (a phone's memory)
+    this.hold = null;             // a promise stream() waits for before its next cell (main.js: the town coming in)
     this.arrivals = new Set();
     this.deadline = 0;
     this.pause = () => {
@@ -192,7 +194,9 @@ export class CampusChunks {
     const want = this.near([[x, y]], r).filter((f) => !f.in).sort((a, b) => away(a, x, y) - away(b, x, y));
     if (!want.length) return null;
     for (const f of want) f.urgent = true;
-    const arrival = Promise.all(want.map((f) => this.load(f)));
+    // (a phone short of memory: each parsed and merged before the next is, the nearest first; five at once at the
+    // start of a flight, with the town coming in, closed an iPhone 13's page, 2026-12-16)
+    const arrival = this.serial ? want.reduce((p, f) => p.then(() => this.load(f)), Promise.resolve()) : Promise.all(want.map((f) => this.load(f)));
     this.arrivals.add(arrival);
     return arrival.finally(() => this.arrivals.delete(arrival));
   }
@@ -211,6 +215,7 @@ export class CampusChunks {
     for (;;) {
       await this.pause();
       while (this.arrivals.size) await Promise.all(this.arrivals);
+      if (this.hold) await this.hold;
       const [x, y] = focus();
       if (keep < Infinity) for (const f of this.files) if (f.in && f.cell && !f.far && away(f, x, y) > keep) this._drop(f);
       const left = this.files.filter((f) => !f.p);
