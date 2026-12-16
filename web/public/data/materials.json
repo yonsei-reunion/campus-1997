@@ -370,7 +370,7 @@
   ]
  },
  "glass_reflect": {
-  "_doc": "heat-reflecting green glass: its coating mirrors more of the sky than plain glass (f0: reflectance square on, plain glass 0.08); 대강당's tall windows (reference/대강당_2009_정면.jpg)",
+  "_doc": "heat-reflecting green glass: its coating mirrors more of the sky than plain glass (f0: reflectance square on, plain glass 0.08); 대강당's tall windows (2009 front photo, 자료 L)",
   "color": [
    0.05,
    0.08,

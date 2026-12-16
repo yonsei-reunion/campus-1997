@@ -1,7 +1,7 @@
 """Paint what is seen through the campus windows: a 4 x 4 atlas of 1997 rooms and halls behind glass.
 
 The web app's window glass (web/src/materials.js) picks a cell for every pane, so that the windows of a facade differ
-as in reference/학생회관_정면_2009.jpg: dark rooms, white, beige and pale green curtains, venetian blinds, lit
+as in the 2009 front photo of 학생회관 (자료 L, not kept): dark rooms, white, beige and pale green curtains, venetian blinds, lit
 classrooms, bookshelves, papers taped to the glass.  Rows 0-2 are rooms (punched windows), row 3 halls (lobbies,
 stair halls and corridors behind tall glazing, blender/common.py pane_uv).  The cells marked LIT are drawn as their
 own light (a room with the lights on); the others are lit like a surface just behind the glass.

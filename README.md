@@ -41,20 +41,20 @@
 </tr>
 <tr><td colspan="2" align="center"><b>중앙도서관</b> · 1997년</td></tr>
 <tr>
-<td valign="top"><img src="docs/compare/union_photo.jpg" alt="학생회관 외벽 2009년 사진" width="100%"></td>
+<td valign="top"><img src="docs/compare/union_photo.jpg" alt="학생회관 1997년 사진" width="100%"></td>
 <td valign="top"><img src="docs/compare/union_game.jpg" alt="게임의 학생회관 외벽" width="100%"></td>
 </tr>
-<tr><td colspan="2" align="center"><b>학생회관</b> 외벽 · 2009년</td></tr>
+<tr><td colspan="2" align="center"><b>학생회관</b> · 1997년</td></tr>
 <tr>
 <td valign="top"><img src="docs/compare/museum_photo.jpg" alt="백주년기념관 박물관 입구 1996년 사진" width="100%"></td>
 <td valign="top"><img src="docs/compare/museum_game.jpg" alt="게임의 백주년기념관 박물관 입구" width="100%"></td>
 </tr>
 <tr><td colspan="2" align="center"><b>백주년기념관</b> 박물관 입구 · 1996년</td></tr>
 <tr>
-<td valign="top"><img src="docs/compare/auditorium_photo.jpg" alt="대강당 2009년 사진" width="100%"></td>
+<td valign="top"><img src="docs/compare/auditorium_photo.jpg" alt="대강당 1990년대 중반 사진" width="100%"></td>
 <td valign="top"><img src="docs/compare/auditorium_game.jpg" alt="게임의 대강당" width="100%"></td>
 </tr>
-<tr><td colspan="2" align="center"><b>대강당</b> · 2009년</td></tr>
+<tr><td colspan="2" align="center"><b>대강당</b> · 1990년대 중반(학교 홈페이지)</td></tr>
 <tr>
 <td valign="top"><img src="docs/compare/underwood_photo.jpg" alt="언더우드관 2016년 사진" width="100%"></td>
 <td valign="top"><img src="docs/compare/underwood_game.jpg" alt="게임의 언더우드관" width="100%"></td>
@@ -444,7 +444,7 @@
   - 카카오맵 로드뷰 · 스카이뷰(2008 ~ 2011년 촬영분), 네이버 거리뷰(2010년)
   - 무엇을 어디서 보고 측정했는지는 [`reference/출처.txt`](reference/출처.txt) · [`reference/고증.md`](reference/고증.md)에 적었습니다
 - 「사진과 비교」의 뒤 시기 사진: 언더우드관 · 스팀슨관 · 아펜젤러관 Wikimedia Commons User:Tungdangthanh (2016, CC BY-SA 4.0), 연희관 User:Huntsmanleader (2023, CC BY 4.0),
-  대강당 · 학생회관 younghwan12.tistory.com (2009), 대우관 나무위키 · 블로그, 활천대 연세춘추 (2009) · 연세대학교 블로그 (공사 전 사진)
+  대우관 나무위키 · 블로그, 활천대 연세춘추 (2009) · 연세대학교 블로그 (공사 전 사진)
 
 ## 개발자에게
 

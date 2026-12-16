@@ -635,7 +635,7 @@ def union():
         # soffit of the overhang
         mb.quad(P(0, g, 0), P(0, g, -2.0), P(Le, g, -2.0), P(Le, g, 0), 'stone_panel')
         # upper floors: a precast screen of white concrete with a tall lancet window in every bay between the fins
-        # (reference/학생회관_외벽상세.jpg, 학생회관_정면_2009.jpg). The bay is about a quarter of the storey wide; the
+        # (자료 L and the brunch photo of the wall, 고증 3.3). The bay is about a quarter of the storey wide; the
         # window, about two thirds of the bay wide and of the storey tall, sits on the sill ledge, its frame and the
         # pale green glass set well back. A hood rib springs from the fins round the window's head, and in the band
         # under the next sill a second pointed arch has its feet on the fins at the height of the window's apex.
@@ -3854,8 +3854,7 @@ def glazing(mb, P, a, b, za, zb, d, cols, rows, frame, glass='glass', fw=0.07, t
 
 def fret_rail(mb, pts, h=0.9, flip=False, mat='frame_silver', top='chrome', span=1.0, ends=(True, True)):
     """A steel railing along the line pts (local 3D: the feet of its posts, on a floor's edge or down the ends of a
-    flight's treads), as the 대강당's porch and its flight have in the 2009 photos (reference/대강당_2009_정면.jpg ·
-    대강당_2009_측면.jpg): flat posts every `span` or so and at the line's bends, a bright round tube over them, a
+    flight's treads), as the 대강당's porch and its flight have in the 2009 photos (자료 L): flat posts every `span` or so and at the line's bends, a bright round tube over them, a
     slim rail a hand over the floor, and in each panel between a fret of two rectangles that overlap corner to
     corner, tied by short bars to the tube, the rail and the posts.  Down a flight the panel leans with the line (its
     uprights upright).  flip: the fret's mirror image (the two sides of the flight mirror each other).  ends: a post
@@ -3911,7 +3910,7 @@ def grid_window(mb, P, a, b, za, zb, d, cols, rows, frame='frame_dark', glass='g
                 fw=0.06, hall=False):
     """A steel window over [a, b] x [za, zb] at depth d of a wall P: a grid of cols x rows lights on slim bars, the rows
     in `vents` (counted from the top) hopper sashes whose glass reads darker (대강당: the first and fourth rows of its
-    tall windows in reference/대강당_2009_정면.jpg)."""
+    tall windows in the 2009 front photo, 자료 L)."""
     rh = (zb - za) / rows
     k = 0
     while k < rows:                                    # one glass face per run of rows of the same kind
@@ -3945,7 +3944,7 @@ def diamond_grille(mb, P, a, b, za, zb, d, pitch=0.32, w=0.022, mat='frame_dark'
 
 def auditorium():
     """대강당 (finished December 1958 as a hall of 2,300 seats, four storeys of reinforced concrete: 연세대학교 건물의
-    역사, 자료 G), from the 2009 photos (reference/대강당_2009_정면.jpg, 대강당_2009_측면.jpg, 대강당_2009_앞길_계단.jpg) and
+    역사, 자료 G), from the 2009 photos (자료 L) and
     the school's own photo (reference/학교연혁_대강당.jpg).  A hall clad in pale granite courses whose gable faces
     백양로, a wall of panels with a small cross near the top; the gable's shoulders stand 1.6 m in from the outer faces
     of the end towers, over a knee of wall above their tops.  Under it a clerestory of small windows, one over each
@@ -6489,7 +6488,7 @@ def road_paint():
 def aud_bank():
     """The rubble wall along 백양로's east sidewalk in front of 대강당 and the bank of shrubs behind it, up to the
     terrace of the court and the forecourt (tools/build_campus.py AUD_BANK; Kakao roadview 2008 · 2011,
-    reference/대강당_2009_앞길_계단.jpg).  Mortared granite rubble about 0.7 m high with a flat top, the bank's slope and
+    the 2009 photo, 자료 L).  Mortared granite rubble about 0.7 m high with a flat top, the bank's slope and
     the terrace's edge beyond it drawn in the terrain's own material ('terrain_drape': web/src/terrain.js
     drapeTerrain), so the woods' floor under the shrubs and the lawn at the top are the ground's; walked on (the
     'walk_stairs' mesh), the shrubs and the ginkgo row stand on it.  One section a metre: s, the wall face's foot
@@ -6583,7 +6582,7 @@ def aud_north():
 
 def aud_flight():
     """The straight granite flight from 백양로's east sidewalk up to 대강당's forecourt, on the hall's axis, through the
-    rubble wall and the bank (tools/build_campus.py AUD_FLIGHT; reference/대강당_2009_앞길_계단.jpg, Kakao roadview
+    rubble wall and the bank (tools/build_campus.py AUD_FLIGHT; the 2009 photo (자료 L), Kakao roadview
     Aug. 2008 2381313 · Dec. 2010 1016786027 · 028 · Apr. 2011 1017220198 · 199).  24 risers of about 15 cm: eleven
     treads of 0.27 m, a landing of 1.4 m (the 12th tread) where the slope changes, eleven steeper treads of 0.215 m to
     the head.  Between side walls of mortared granite rubble under a pale granite coping that follows the flight, turns
