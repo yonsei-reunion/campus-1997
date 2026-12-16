@@ -288,7 +288,8 @@ function liteMax(url, max) {
 export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false } = {}, onLoad, onError) {
   if (LITE) max = liteMax(url, max);
   if (GPULOG) (window.__texAsked ??= []).push({ url, srgb, flipY, max, share, keep });
-  if (!BITMAPS) {
+  const ktx = !keep && liteKtx(url, srgb, flipY);
+  if (!BITMAPS && !ktx) {
     return texLoader.load(url, (t) => {
       if (max < Infinity) { t.image = shrinkImage(t.image, max); t.needsUpdate = true; }
       onLoad?.(t);
@@ -300,7 +301,6 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   t.userData.url = url;                 // (tools/loadbudget.mjs: which files a part of the scene shows)
   const opts = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
     colorSpaceConversion: srgb ? 'default' : 'none' };
-  const ktx = !keep && liteKtx(url, srgb, flipY);
   // (its turn among the loading screen's downloads: above)
   const first = ordered && !share && firstDepth > 0;
   if (first) firstsLeft++;
@@ -354,6 +354,7 @@ function compressedInto(t, c, max = Infinity) {
   t.format = c.format;
   t.type = c.type;
   t.generateMipmaps = false;
+  t.flipY = false;                                                  // (flipped in the file when asked: liteKtx)
   t.minFilter = mips.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
 }
 // t takes the image (or the compressed levels) of nt, a texture imageTexture made for the same file
