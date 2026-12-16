@@ -57,6 +57,8 @@ export class CampusChunks {
     this.late = false;            // set in from now on: compiled and textured first, then onAdd
     this.onPrepare = null;        // (group) for each file set in late, before its shaders are compiled: their patches
     this.onAdd = null;            // (meshes) once it is in: the walker's walls, the shadows
+    this.onDrop = null;           // (meshes) a cell taken out again (stream's `keep`): out of the walls, the shadows
+    this.lean = false;            // the page's copies of what only the GPU reads let go once they are up (_lean)
     this.arrivals = new Set();
     this.deadline = 0;
     this.pause = () => {
@@ -201,11 +203,16 @@ export class CampusChunks {
   // memory, util.js LITE: the whole campus set in is some 65 files more than the loading screen's 14, and an iPhone
   // with 4 GB that had got through the loading screen lost its page a few seconds later, 2026-12-16). A cell never
   // set in has no stand-in from afar either (farlod.js): its halls come into view at `reach`.
-  async stream(focus, reach = Infinity) {
+  // keep: a cell farther than this from the view is taken out again (_drop), and comes back when the view does. The
+  // title card's camera goes up 백양로 at 3 m/s, and a walk or a flight goes anywhere: with `reach` alone the cells
+  // only added up, 52 of the 77 in after 160 s of the title card, and the page of an iPhone 13 was closed there every
+  // minute or two (a real device, 2026-12-16; TECH_NOTE.md 「4 GB 아이폰」).
+  async stream(focus, reach = Infinity, keep = Infinity) {
     for (;;) {
       await this.pause();
       while (this.arrivals.size) await Promise.all(this.arrivals);
       const [x, y] = focus();
+      if (keep < Infinity) for (const f of this.files) if (f.in && f.cell && !f.far && away(f, x, y) > keep) this._drop(f);
       const left = this.files.filter((f) => !f.p);
       const next = left.filter((f) => away(f, x, y) <= reach).sort((a, b) => away(a, x, y) - away(b, x, y));
       if (!next.length) {
@@ -217,6 +224,36 @@ export class CampusChunks {
       this.ask(next.slice(0, AHEAD), 'low');
       await this.load(next[0]);
     }
+  }
+
+  // A phone short of memory (util.js LITE): of a cell's vertices the page itself reads the positions and the index
+  // alone (the walker's walls: a BVH, rays), 32 of the cells' 141 MB; the normals, texture coordinates and the three
+  // painted attributes (bake, edge, solid) are for the GPU. Their arrays are let go once each is up there, an empty
+  // one of the same kind in its place: a ray that hits the mesh reads no normal or uv from it then (nothing asks:
+  // the game takes the point and the face). A context that is lost cannot be filled again from them.
+  _lean(meshes) {
+    for (const m of meshes) {
+      for (const [name, a] of Object.entries(m.geometry.attributes)) {
+        if (name !== 'position') a.onUpload(function () { this.array = new this.array.constructor(0); });
+      }
+    }
+  }
+
+  // A cell taken out of the scene and its geometry let go (the GPU's buffers, and the page's arrays with their BVH
+  // once nothing holds the meshes: onDrop takes them out of the walker's walls). The materials are the library's and
+  // stay, with their textures. The file is asked for again when the view comes back (from the browser's cache).
+  _drop(f) {
+    const meshes = f.meshes ?? [];
+    this.onDrop?.(meshes);
+    f.group?.removeFromParent();
+    for (const m of meshes) { m.geometry.boundsTree = null; m.geometry.dispose(); }
+    const q = this.farQueue.indexOf(f);
+    if (q >= 0) this.farQueue.splice(q, 1);
+    f.group = f.meshes = f.bounds = null;
+    f.in = f.urgent = false;
+    f.p = null;
+    this.left++;
+    ev(`칸 ${f.file} 치움`);
   }
 
   async _place(f, gltf) {
@@ -248,6 +285,7 @@ export class CampusChunks {
       ? await mergeStaticInSlices(root, options, () => !f.urgent && this.pause())
       : mergeStatic(root, options);
     const meshes = [...merged.children];
+    if (this.lean) this._lean(meshes);
     if (this.late) {
       this.onPrepare?.(merged);
       await texturesReady([merged]);

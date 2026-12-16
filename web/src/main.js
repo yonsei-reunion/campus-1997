@@ -134,7 +134,10 @@ const CAR_FAR3 = 150;
 // phones: no parked car drawn farther than this (the 1997 aerial scans put 506 on the campus; from the gate some 460
 // were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)
 const CAR_MAX_MOBILE = 250;
-const LITE_REACH = 450;                 // m: the halls' cells a phone short of memory sets in round the view (chunks.js stream)
+// m: the halls' cells a phone short of memory sets in round the view, and how far from it one is kept before it is
+// taken out again (chunks.js stream). In the middle of the campus 54 % of the cells' bytes are within 350 m and 61 %
+// within 400 (63 % and 75 % at 450 and 600): the vertex buffers stay near 120 MB where all the cells are 166
+const LITE_REACH = 300, LITE_KEEP = 400;
 const LITE_TOWN = 300;                  // m north of the gate: nearer than this (or south of it) such a phone takes the town in
 const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
@@ -341,6 +344,7 @@ async function main() {
       return list;
     });
   const chunks = new CampusChunks(cells, { lib, scene });
+  chunks.lean = LITE;
   const nearCells = chunks.near([campus.spawn.pos]);
   chunks.ask(nearCells);
 
@@ -2887,9 +2891,20 @@ async function main() {
     }
     shadows.added(meshes);
   };
+  // (a cell taken out again on a phone short of memory: out of the walls, the outdoor ones too while a room is entered)
+  chunks.onDrop = (meshes) => {
+    const gone = new Set(meshes);
+    for (const walls of new Set([player.walls, indoorSaved?.walls])) {
+      if (!walls) continue;
+      let n = 0;
+      for (const o of walls) if (!gone.has(o)) walls[n++] = o;
+      walls.length = n;
+    }
+    shadows.added(meshes);
+  };
   // (a phone short of memory: the cells round the view only, chunks.js stream)
-  if (!SKIP.has('stream')) chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity);
-  // (a phone short of memory sets in only the cells within LITE_REACH, hardly past where a stand-in takes over: none)
+  if (!SKIP.has('stream')) chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity, LITE ? LITE_KEEP : Infinity);
+  // (a phone short of memory sets in only the cells within LITE_REACH: no stand-in from afar for the others)
   if (!LITE) chunks.startFar();
   // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
   // stand-ins stand at the origin) and the kits' parts (they move their instances, never themselves)
