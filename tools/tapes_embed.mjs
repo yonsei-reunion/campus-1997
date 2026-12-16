@@ -10,12 +10,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { launch } from './lib/game.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const require = createRequire('/home/benelog/.npm/_npx/e41f203b7505f1fb/node_modules/');
-const { chromium } = require('playwright');
 
 const CHECK = path.join(ROOT, '.cache/tapes_check.json');
 const fresh = process.argv[2] === '--new';
@@ -55,7 +53,7 @@ window.onYouTubeIframeAPIReady = () => {
 // 퍼 간 페이지의 출처를 보고 막아서, 127.0.0.1 에서는 게임 사이트에서 재생되는 곡도 150 이 났다(2026-12-15, 사용자의 Chrome
 // 에서 게임 사이트로 확인)
 const SITE = 'https://yonsei-1997.benelog.net/__tapes_embed';
-const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const b = await launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage();
 await p.route(SITE, (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE }));
 await p.goto(SITE);

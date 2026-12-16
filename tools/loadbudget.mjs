@@ -10,10 +10,8 @@
 // (__y97.townLoaded) and every campus cell (__y97.campusLoaded) were in and 3 s went by without a request.
 // The town's share: its files the loading screen waits for (TOWN_FIRST), the `town` key of campus.json (gzip, and its
 // largest keys), campus_town.glb and the textures its meshes show (read off the scene once it is in).
-// Needs Playwright's Chromium (`npx playwright install chromium`); PLAYWRIGHT=<dir with node_modules/playwright> if it is
-// not installed where Node finds it. Absolute times swing 1 - 3 s with the machine's load: compare bytes, and times only
+// Opens the page with tools/lib/game.mjs (Playwright's Chromium, one headless page at a time). Absolute times swing 1 - 3 s with the machine's load: compare bytes, and times only
 // in interleaved pairs.
-import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -21,6 +19,7 @@ import http from 'http';
 import zlib from 'zlib';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { openGame } from './lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -28,16 +27,6 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const MBPS = +opt('mbps', 0), RTT = +opt('rtt', 0);
 const ONLY = opt('only', '');
 const MB = (b) => (b / 1e6).toFixed(2);
-
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(here, '../web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
 
 // the build
 let dist = opt('dist');
@@ -109,32 +98,37 @@ function townJson() {
   return { campus: g(j), town: j.town ? g(j.town) : 0, keys: Object.fromEntries(keys.slice(0, 8)) };
 }
 
-async function run(browser, mode) {
+async function run(mode) {
   const touch = mode === 'touch';
-  const ctx = await browser.newContext({ viewport: touch ? { width: 960, height: 432 } : { width: 1280, height: 800 },
-    serviceWorkers: 'block' });
-  const page = await ctx.newPage();
   const errs = [];
-  page.on('pageerror', (e) => errs.push(e.message));
-  log = []; clock = 0;
+  let ready = Infinity, t0 = 0;
   // when each file was asked for (the page's and its workers'): a file asked before the start button was enabled is
   // 「before」 even when a busy line serves it later, and the town and the cells main.js asks for in the very task that
   // enables the button are 「after」
   const asked = new Map();
-  ctx.on('request', (q) => { const p = new URL(q.url()).pathname.slice(1); if (!asked.has(p)) asked.set(p, now()); });
-  let ready = Infinity;
-  await ctx.exposeBinding('__budgetReady', () => { if (ready === Infinity) ready = now(); });
-  await ctx.addInitScript(() => {
-    const d = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, 'disabled');
-    Object.defineProperty(HTMLButtonElement.prototype, 'disabled', { configurable: true, get: d.get, set(v) {
-      if (!v && this.id === 'start') window.__budgetReady();
-      d.set.call(this, v);
-    } });
+  const game = await openGame({
+    url: `http://127.0.0.1:${port}/play.html${touch ? '?touch' : ''}`,
+    size: touch ? [960, 432] : [1280, 800], context: { serviceWorkers: 'block' },
+    before: async (page) => {
+      const ctx = page.context();
+      page.on('pageerror', (e) => errs.push(e.message));
+      ctx.on('request', (q) => { const p = new URL(q.url()).pathname.slice(1); if (!asked.has(p)) asked.set(p, now()); });
+      await ctx.exposeBinding('__budgetReady', () => { if (ready === Infinity) ready = now(); });
+      await ctx.addInitScript(() => {
+        const d = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, 'disabled');
+        Object.defineProperty(HTMLButtonElement.prototype, 'disabled', { configurable: true, get: d.get, set(v) {
+          if (!v && this.id === 'start') window.__budgetReady();
+          d.set.call(this, v);
+        } });
+      });
+      log = []; clock = 0;
+      t0 = now();
+    },
+    ready: () => window.__y97 && !document.querySelector('#start')?.disabled
+      && window.__y97.townLoaded === true && window.__y97.campusLoaded === true,
+    polling: 200, settle: 0,
   });
-  const t0 = now();
-  await page.goto(`http://127.0.0.1:${port}/play.html${touch ? '?touch' : ''}`);
-  await page.waitForFunction(() => window.__y97 && !document.querySelector('#start')?.disabled, null, { timeout: 300000, polling: 50 });
-  await page.waitForFunction(() => window.__y97.townLoaded === true && window.__y97.campusLoaded === true, null, { timeout: 300000, polling: 200 });
+  const { page } = game;
   const loaded = now();
   for (let n = log.length; ; n = log.length) {                    // (3 s without a request)
     await page.waitForTimeout(3000);
@@ -156,7 +150,7 @@ async function run(browser, mode) {
     }
     return [...urls].map((u) => new URL(u, location.href).pathname.replace(/^\//, ''));
   });
-  await ctx.close();
+  await game.close();
   const at = (r) => asked.get(r.path) ?? r.t0;
   const before = log.filter((r) => at(r) < ready), after = log.filter((r) => at(r) >= ready);
   const base = (p) => p.replace(/\.(png|jpe?g|webp)$/, '');      // (a .png or .jpg is served as its .webp: vite.config.js)
@@ -176,11 +170,8 @@ async function run(browser, mode) {
     list: { before: before.map((r) => [r.path, r.bytes]), after: after.map((r) => [r.path, r.bytes]) } };
 }
 
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 const out = { date: new Date().toISOString().slice(0, 10), mbps: MBPS || null, rtt: RTT || null, townJson: townJson(), runs: {} };
-for (const mode of ['desktop', 'touch']) if (!ONLY || ONLY === mode) out.runs[mode] = await run(browser, mode);
-await browser.close();
+for (const mode of ['desktop', 'touch']) if (!ONLY || ONLY === mode) out.runs[mode] = await run(mode);
 server.close();
 
 // the report

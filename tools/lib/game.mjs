@@ -105,8 +105,10 @@ const GAME_READY = () => window.__y97 && window.__y97.bird && !document.querySel
   && window.__y97.townLoaded !== false && window.__y97.campusLoaded !== false;
 
 // opts: port(5197) · host(localhost) · path('play.html') · query('' 또는 '?touch') · url(통째로) · size([1280, 800])
-//       ready(기다릴 조건 함수, play.html 은 기본값) · settle(다 실린 뒤 더 기다릴 ms, 5000) · timeout(300000)
-//       browser(이미 연 브라우저) · lock(true) · lockTimeout(30분) · quiet(오류를 바로 찍지 않음)
+//       ready(기다릴 조건 함수, play.html 은 기본값) · polling(500 ms) · settle(다 실린 뒤 더 기다릴 ms, 5000)
+//       timeout(300000) · context(newPage 에 더 줄 것: deviceScaleFactor · serviceWorkers · locale …)
+//       before(async (page) => …: 쪽을 열기 전에, addInitScript · exposeBinding · 요청 세기)
+//       browser(이미 연 브라우저) · launch(launch() 에 줄 것: args …) · lock(true) · lockTimeout(30분)
 export async function openGame(opts = {}) {
   const port = opts.port ?? process.env.Y97_PORT ?? 5197;
   const p = opts.path ?? 'play.html';
@@ -116,16 +118,18 @@ export async function openGame(opts = {}) {
   if (useLock) await takeLock(opts.lockTimeout ?? 30 * 60_000);
   let browser = opts.browser, own = false;
   try {
-    if (!browser) { browser = await launch(); own = true; }
-    const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+    if (!browser) { browser = await launch(opts.launch); own = true; }
+    const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, ...(opts.context || {}) });
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().replace(/\0/g, '').slice(0, 300)); });
     page.on('pageerror', (e) => errors.push('PAGEERR ' + e.message));
     page.on('requestfailed', (r) => errors.push(`FAILED ${r.url().slice(0, 160)} ${r.failure()?.errorText ?? ''}`));
+    if (opts.before) await opts.before(page);
     await page.goto(url);
-    const ready = opts.ready ?? (p.startsWith('play.html') ? GAME_READY : null);
+    // (ready: null 이면 기다리지 않음. 주지 않으면 play.html 만 게임이 다 실릴 때까지)
+    const ready = opts.ready !== undefined ? opts.ready : /\/play\.html/.test(url) ? GAME_READY : null;
     if (ready) {
-      await page.waitForFunction(ready, null, { timeout: opts.timeout ?? 300_000, polling: 500 }).catch((e) => {
+      await page.waitForFunction(ready, null, { timeout: opts.timeout ?? 300_000, polling: opts.polling ?? 500 }).catch((e) => {
         const seen = errors.filter((x) => !/403|font/i.test(x));
         throw new Error(`${url} 가 준비되지 않음 (${e.message.split('\n')[0]})`
           + (seen.length ? '\n' + seen.slice(0, 8).join('\n') : ''));

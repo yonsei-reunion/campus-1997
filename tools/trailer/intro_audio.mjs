@@ -4,37 +4,24 @@
 // fountain.wav (활천대 분수 곁)를 쓴다. intro_video.py 가 영상의 구간에 맞춰 섞는다.
 // - 소리는 실제 시간으로 흐르므로 프레임 녹화(intro.mjs)와 따로, 작은 창(그릴 것이 적어 박자가 밀리지 않게)으로 돈다.
 // - Sound 의 끝(리미터 뒤의 tap)을 MediaStream 으로 받아 MediaRecorder 로 녹음하고, ffmpeg 로 WAV(48 kHz)로 바꾼다.
-import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { fileURLToPath } from 'url';
+import { openGame } from '../lib/game.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const out = path.join(path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(os.tmpdir(), 'y97-intro')), 'audio');
 const port = arg('port', '5231');
 const only = arg('only', 'cheer,walk,fountain').split(',');
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found');
-}
-
 fs.mkdirSync(out, { recursive: true });
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 });
+// (쪽은 load() 가 연다: 여기서는 빈 쪽으로 띄우고 가로채기만 걸어 둠)
+const game = await openGame({ url: 'about:blank', size: [480, 270], context: { deviceScaleFactor: 1 }, settle: 0,
+  launch: { args: ['--autoplay-policy=no-user-gesture-required'] } });
+const { page } = game, ctx = page.context();
 // (순위 · 쪽지 서버에는 닿지 않게)
 await ctx.route(/dolthub\.com\/api\/|workers\.dev/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"query_execution_status":"Success","rows":[]}' }));
-const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('PAGEERR', e.message));
 
 const load = async () => {
@@ -99,4 +86,4 @@ for (const [name, place, secs] of [['walk', '백양로', 45], ['fountain', '활�
   await page.waitForTimeout(secs * 1000);
   await recStop(name);
 }
-await browser.close();
+await game.close();

@@ -6,11 +6,11 @@
 // - 자막은 이 파일이 얹는다: 왼쪽에 「새 소식」과 날짜(--week)의 어두운 판, 쪽지 목록 오른쪽 여백에 큰 글씨, 소식 목록 오른쪽에 어두운 판.
 //   탭을 누르는 때(T2)에는 탭 둘레에 노란 테를 잠깐 띄우고, 소식 목록이 뜰 때까지 프레임을 멈춘다.
 //   첫 페이지는 Do Hyeon 을 받지 않으므로 자막의 글꼴은 web/node_modules/@fontsource 의 파일을 그대로 넣는다.
-import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { launch } from '../lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '../..');
@@ -35,18 +35,7 @@ const NOTES = [
   ['학생회관 식당 돈까스 줄이 제일 길었지', '신과97', 'mint', '학생회관', 41],
 ];
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
-
-const { chromium } = findPlaywright();
-const browser = await chromium.launch();
+const browser = await launch();     // (임시 폴더를 ~/.cache 에: tools/lib/game.mjs)
 const ctx = await browser.newContext({ viewport: { width: W / DPR, height: H / DPR }, deviceScaleFactor: DPR });
 const now = Date.now();
 const rows = NOTES.map(([text, name, color, place, h], k) => ({ id: `feed${k}c0ffee`, text, name, color, place,

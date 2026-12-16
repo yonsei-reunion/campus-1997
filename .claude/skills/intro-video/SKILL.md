@@ -35,7 +35,7 @@ description: 게임 소개 영상(약 7분, 1920 × 1080)을 지금 게임으로
    ```
    - 페이지가 죽으면(GPU 프로세스가 가끔 죽는다) 브라우저를 다시 띄워 그 장면을 처음부터 찍는다(네 번까지). 끝에 `FAILED:` 가 있으면 그 장면만 `--seg` 로 다시.
    - 찍는 동안 `intro_page.js` · `intro_segments.js` 를 고치지 않는다(장면마다 페이지에 다시 넣는다).
-   - 게임 페이지 하나가 메모리 3 GB쯤을 쓴다. 다른 헤드리스 페이지(소리 녹음, 스냅샷)와 함께 돌리지 않는다.
+   - 게임 페이지 하나가 메모리 3 GB쯤을 쓴다. 영상 도구는 모두 `tools/lib/game.mjs` 로 쪽을 열어, 녹화가 끝날 때까지 헤드리스 잠금을 잡는다(그동안 다른 세션의 스냅샷 · 쪽지 도구는 기다림). 다른 세션이 잠금을 잡고 있으면 녹화가 그 뒤로 밀린다.
 5. **소리를 녹음한다**(프레임 녹화가 끝난 뒤, 약 3분).
    ```bash
    node tools/trailer/intro_audio.mjs $W/take
@@ -139,7 +139,7 @@ TMPDIR=$HOME/.cache/<작업>/tmp node tools/trailer/intro_audio.mjs $W/take --on
 .venv/bin/python tools/trailer/intro_video.py $W/take trailer/places.mp4 --places
 ```
 - 자막에 실내의 수(「네 곳」)를 적지 않는다: 실내는 더 늘어난다(사용자 2026-12-14). 끝 화면에서 다른 실내와 첫 페이지의 「실내」 탭을 알린다.
-- `/tmp` 쿼터가 차면 헤드리스 Chrome 이 `ERR_INSUFFICIENT_RESOURCES` · WebGL 을 만들지 못하고 죽는다: 작업 폴더 · `TMPDIR` 를 `~/.cache` 에 둔다.
+- `/tmp` 쿼터가 차면 헤드리스 Chrome 이 `ERR_INSUFFICIENT_RESOURCES` · WebGL 을 만들지 못하고 죽는다: 작업 폴더는 `~/.cache` 에 둔다(브라우저의 임시 폴더는 `tools/lib/game.mjs` 가 `~/.cache/y97-headless/tmp` 에 둠).
 - 바깥은 하늘의 카메라로 문 앞까지(`outside(kind, { from, to, look })`: 문 가운데에서 바깥 n · 앞면 t · 땅 위 h). 길가 나무 · 가로등 · 세운 차를 지나지 않게 나무 위에서 내려오거나 골목을 따라 들어온다.
 - 안은 그 실내의 틀(u, v, 바닥 위 h)로 고정 카메라(`camAt`, `mixCam`). 들어가기는 `y.enterAuditorium(null)` 들(`into`).
 - 당구: `L.standAt(t)` + `L.play(t)` → 메뉴의 `.go` → `toggleCamera()` 로 「큐 시점」 → `match.shoot(세기)`. 「위에서」 시점은 큐가 안 보여 밋밋하다.

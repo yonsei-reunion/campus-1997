@@ -6,30 +6,19 @@
 // cars, the amphitheater) or the sun:
 //   cd web && npm run dev          (any port; the page is opened in desktop mode: the bake uses the shadow map)
 //   node tools/bake_sun_shadows.mjs [port=5197]
-// Needs Playwright's Chromium (`npx playwright install chromium`); PLAYWRIGHT=<dir with node_modules/playwright> if
-// it is not installed where Node finds it. Writes 8-bit grey PNGs, row 0 = north.
-import { createRequire } from 'module';
+// Opens the game with tools/lib/game.mjs (Playwright's Chromium, one headless page at a time). Writes 8-bit grey
+// PNGs, row 0 = north.
 import fs from 'fs';
 import path from 'path';
-import os from 'os';
 import zlib from 'zlib';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { openGame } from './lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, '../web/public/assets/textures/sun_shadow.png');
 const OUT_GROUND = path.join(here, '../web/public/assets/textures/sun_ground.png');
 const port = process.argv[2] || '5197';
-
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(here, '../web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');           // a `npx playwright` cache
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
 
 // grey PNG: each row with the filter that packs it best
 function png(w, h, data) {
@@ -69,17 +58,11 @@ function png(w, h, data) {
     chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-page.on('pageerror', (e) => console.log('pageerror', e.message));
-page.on('console', (m) => { if (m.type() === 'error') console.log('console', m.text().slice(0, 300)); });
-await page.goto(`http://localhost:${port}/play.html`, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__y97 && window.__y97.bird && window.__y97.townLoaded !== false && window.__y97.campusLoaded !== false, null, { timeout: 300000 });   // (the town and the far cells of the halls come after the loading screen)
-await page.evaluate(() => window.__y97.setSeason('summer'));     // the leaves of May (April and October differ little)
-await page.waitForTimeout(8000);
+// (the default wait of openGame includes the town and the far cells of the halls, which come after the loading screen)
+const game = await openGame({ port, size: [800, 600], settle: 0 });
+await game.season('summer', 8000);     // the leaves of May (April and October differ little)
 const t0 = Date.now();
-const res = await page.evaluate(async () => {
+const res = await game.eval(async () => {
   const { width, height, data, lift } = await window.__y97.bakeSunMap();
   const b64 = (a) => {
     let s = '';
@@ -88,7 +71,8 @@ const res = await page.evaluate(async () => {
   };
   return { w: width, h: height, b64: b64(data), lw: lift.width, lh: lift.height, lift: b64(lift.data) };
 });
-await browser.close();
+for (const e of game.shownErrors()) console.log('console', e);
+await game.close();
 const { w, h } = res, data = new Uint8Array(Buffer.from(res.b64, 'base64')), lift = new Uint8Array(Buffer.from(res.lift, 'base64'));
 fs.writeFileSync(OUT, png(w, h, data));
 fs.writeFileSync(OUT_GROUND, png(res.lw, res.lh, lift));

@@ -4,39 +4,26 @@
 // 영상의 그때(meta.json 의 표시)에 놓으므로, 여기서는 그 신호음을 끈다(Race.sound = null).
 // - 소리는 실제 시간으로 흐르므로 프레임 녹화(intro.mjs)와 따로, 작은 창으로 돈다. 프레임 녹화와 함께 돌리지 않는다.
 // - 달리는 사람은 페이지 안에서 코스의 선을 따라 돌린다(race_segments.js 의 driver 와 같은 셈).
-import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { fileURLToPath } from 'url';
+import { openGame } from '../lib/game.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const out = path.join(path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(os.tmpdir(), 'y97-race')), 'audio');
 const port = arg('port', '5231');
 const secs = +arg('secs', '40');
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found');
-}
-
 fs.mkdirSync(out, { recursive: true });
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 });
-await ctx.route(/dolthub\.com\/api\/|workers\.dev/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"query_execution_status":"Success","rows":[]}' }));
-const page = await ctx.newPage();
+const game = await openGame({ port, size: [480, 270], context: { deviceScaleFactor: 1 }, settle: 0,
+  launch: { args: ['--autoplay-policy=no-user-gesture-required'] },
+  // (순위 · 쪽지 서버에는 닿지 않게)
+  before: (page) => page.context().route(/dolthub\.com\/api\/|workers\.dev/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"query_execution_status":"Success","rows":[]}' })),
+  ready: () => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled });
+const { page } = game;
+for (const e of game.errors.filter((x) => x.startsWith('PAGEERR'))) console.log(e);
 page.on('pageerror', (e) => console.log('PAGEERR', e.message));
-await page.goto(`http://localhost:${port}/play.html`);
-await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
 await page.evaluate(async () => {
   localStorage.setItem('y97-season', 'autumn');
   document.querySelector('#news .close')?.click();
@@ -96,4 +83,4 @@ fs.writeFileSync(webm, Buffer.from(b64, 'base64'));
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-ar', '48000', '-ac', '2', path.join(out, 'run.wav')]);
 fs.rmSync(webm);
 console.log('run.wav', (fs.statSync(path.join(out, 'run.wav')).size / 1e6).toFixed(1), 'MB');
-await browser.close();
+await game.close();

@@ -12,12 +12,13 @@
 //   넣고, --seg 가 없을 때는 마지막 파일의 장면만 찍는다(주간 영상: intro_segments.js,week_segments.js).
 // - 장면은 끝(n)이 120 초를 넘을 수 있다(끝이 정해지지 않은 장면은 120 초에서 끊음).
 // - 쪽지는 실제 서버(DoltHub · Worker)에 닿지 않게 가로채서 녹화용 쪽지만 보인다(intro_segments.js MEMOS).
-// 게임 페이지 하나가 메모리 3 GB쯤을 쓰니 한 번에 하나만 돌린다.
-import { createRequire } from 'module';
+// 게임 페이지 하나가 메모리 3 GB쯤을 쓰니 한 번에 하나만 돌린다: tools/lib/game.mjs 의 잠금을 녹화가 끝날 때까지
+// 잡는다(그동안 다른 세션의 헤드리스 도구는 기다림).
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { findPlaywright, openGame } from '../lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '../..');
@@ -32,26 +33,17 @@ const W = 1920, H = 1080, FPS = 30;
 // 게임의 창 · 안내 버튼 · 말풍선(DOM)이 영상에서 읽히게 CSS 화면은 1280 × 720, 기기 화소 비 1.5 로 찍는다
 const DPR = 1.5;
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
-
 const { chromium } = findPlaywright();
 const errs = [];
-let browser, ctx, page;
+let game, page;
 // 브라우저 · 페이지를 띄움. 찍다가 페이지가 죽으면(GPU 프로세스가 가끔 죽는다) 닫고 다시 띄워 그 장면을 처음부터 찍는다
 let memos = [];
 const open = async () => {
-  browser = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`)
-    : await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-  ctx = await browser.newContext({ viewport: { width: W / DPR, height: H / DPR }, deviceScaleFactor: DPR });
-  page = await ctx.newPage();
+  // (쪽은 load() 가 연다: 여기서는 빈 쪽으로 띄우고 가로채기만 걸어 둠)
+  game = await openGame({ url: 'about:blank', size: [W / DPR, H / DPR], context: { deviceScaleFactor: DPR }, settle: 0,
+    browser: cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : undefined });
+  page = game.page;
+  const ctx = page.context();
   // (나는 장면이 찍는 길의 길이 · 시간 · 점마다 지나는 때: 'fly:' 로 시작하는 줄은 그대로 보여 줌)
   page.on('console', (m) => {
     if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300));
@@ -81,8 +73,7 @@ const open = async () => {
   });
 };
 const close = async () => {
-  try { await ctx.close(); } catch { /* gone */ }
-  if (!cdp) { try { await browser.close(); } catch { /* gone */ } }
+  try { await game.close(); } catch { /* gone */ }
 };
 
 const load = async (query = '') => {

@@ -13,14 +13,9 @@
 // - --pull [R] [--dev D]: race.js 의 지금 문은 그대로 두고, 문 사이의 legs(격자의 계단 모양: 바닥 화살표가 삐뚤삐뚤)를
 //   곧게 펴서 새 legs 를 낸다. 충돌에서 R m(기본 0.5) 트이고 옛 선에서 D m(기본 1.0) 안인 가장 먼 점으로(충돌은 잔디 ·
 //   찻길 · 계단을 모르니 옛 선이 따르던 길을 벗어나지 않게). courses.js 에 붙인 뒤 --check 로 끝까지 달려지는지 본다.
-import { createRequire } from 'module';
-import fs from 'fs';
 import path from 'path';
-import os from 'os';
-import { fileURLToPath } from 'url';
+import { openGame } from './lib/game.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const port = arg('port', '5197');
 const only = arg('only', '');
@@ -44,16 +39,6 @@ const VIA = {
     [28, 124], '언더우드관', [102.1, 403.2], [104.6, 413.0], [106, 421]],
 };
 const SPACING = 55;
-
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
 
 // ---------------------------------------------------------------- in the page
 function pageLib() {
@@ -225,12 +210,11 @@ function spaceGates(p) {
 }
 
 // ---------------------------------------------------------------- run
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+const game = await openGame({ port, size: [640, 400], settle: 0,
+  ready: () => window.__y97 && !document.querySelector('#start').disabled });
+const { page } = game;
+for (const e of game.errors.filter((x) => x.startsWith('PAGEERR'))) console.error('page error:', e.slice(8));
 page.on('pageerror', (e) => console.error('page error:', e.message));
-await page.goto(`http://localhost:${port}/play.html`);
-await page.waitForFunction(() => window.__y97 && !document.querySelector('#start').disabled, null, { timeout: 300000 });
 await page.evaluate(() => { document.querySelector('#news .close')?.click(); window.__y97.startWalk(); });
 console.error('every hall in…');
 await page.waitForFunction(() => window.__y97.campusLoaded, null, { timeout: 600000, polling: 2000 });
@@ -321,4 +305,4 @@ for (const id of ids) {
   console.log(`${id}: ${g.length} m, ${g.gates.length - 1} legs\n  gates: ${JSON.stringify(g.gates)}`);
   console.log(`  legs: ${JSON.stringify(legsOf(g.legs))}`);
 }
-await browser.close();
+await game.close();

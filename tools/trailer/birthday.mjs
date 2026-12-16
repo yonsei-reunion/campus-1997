@@ -8,39 +8,20 @@
 // 물줄기를 끈 채로 찍어, 사진이 그대로 게임 화면으로 바뀌게 한다. 프레임마다 게임을 고정 시간만큼 진행하므로
 // (main.js record) 느린 컴퓨터에서도 고르게 찍히고, 던지는 순간은 게임 시간을 늦춰 슬로 모션으로 찍는다.
 // --only: 그 프레임 번호만 저장(카메라 · 연출 시험용).
-import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { fileURLToPath } from 'url';
+import { openGame } from '../lib/game.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const out = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(os.tmpdir(), 'y97-birthday'));
 const port = arg('port', '5197');
 const only = arg('only', '') ? new Set(arg('only', '').split(',').map(Number)) : null;
 const W = 1920, H = 1080, FPS = 30;
 
-function findPlaywright() {
-  const tries = [process.env.PLAYWRIGHT, path.join(root, 'web/'), here + '/'].filter(Boolean);
-  const npx = path.join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npx)) for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules/'));
-  for (const t of tries) {
-    try { return createRequire(t.endsWith('/') ? t : t + '/')('playwright'); } catch { /* next */ }
-  }
-  throw new Error('playwright not found: npx playwright install chromium, or set PLAYWRIGHT=<dir>');
-}
-
 fs.mkdirSync(path.join(out, 'frames'), { recursive: true });
-const { chromium } = findPlaywright();
-const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-const errs = [];
-page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().replace(/\0/g, '').slice(0, 300)); });
-page.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
-await page.goto(`http://localhost:${port}/play.html`);
-await page.waitForFunction(() => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled, null, { timeout: 300000 });
+const game = await openGame({ port, size: [W, H], context: { deviceScaleFactor: 1 }, settle: 0, ready: () => window.__y97 && window.__y97.birthday && !document.querySelector('#start')?.disabled });
+const { page } = game;
 await page.evaluate(() => window.__y97.setSeason('summer'));
 await page.waitForTimeout(4000);
 // only the speech bubbles over the picture, drawn bigger for a 1080p frame
@@ -168,5 +149,5 @@ const events = await page.evaluate(() => window.__bd.events);
 fs.writeFileSync(path.join(out, 'events.json'), JSON.stringify({ fps: FPS, frames: i, events }, null, 1));
 console.log(`${i} frames -> ${out}`);
 console.log(events.map((e) => `${e.t.toFixed(2)} ${e.e}`).join('\n'));
-if (errs.length) console.log('errors:\n' + errs.slice(0, 10).join('\n'));
-await browser.close();
+{ const errs = game.shownErrors(); if (errs.length) console.log('errors:\n' + errs.slice(0, 10).join('\n')); }
+await game.close();
