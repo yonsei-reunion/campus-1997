@@ -83,9 +83,10 @@ const CORNERS = [
   { ex: [7, 8], kind: 'hub', depth: 6.2, box: [-155.6, -148.4, -975.35, -969.0], mouth: [HX0, -967], label: ['그랜드백화점', ''] },
 ];
 // The signs' colours (중앙일보 1984-05-19, at the line's opening: 2호선's signs green, the ways out yellow; the same
-// in the stations of 1999, 서울연구원 33198 · 33560): the way out black on yellow with its exits on a white panel
-// beside it, the way to the trains and the rest white on the line's green
-const GREEN = '#2f9a48', YELLOW = '#f2c61f', PANEL = '#f4f4ee';
+// in the stations of 1999, 서울연구원 33198 · 33560; the samples of 「서울지하철 디자인 통합규정」 1982 in 서울역사박물관's
+// 『서울의 지하철』, p. 298 - 299): the way out (나가는 곳 · Way Out) black on yellow with its exits on a pale panel beside
+// it, the way to the trains (타는 곳 · Tracks) white on the line's green, the tickets (표 파는 곳 · Tickets) white on grey
+const GREEN = '#2f9a48', YELLOW = '#f2c61f', PANEL = '#f4f4ee', GREY = '#5c5f61';
 function outSign(exits, small = '', arrow = '') {
   const x0 = arrow ? 190 : 50;
   const items = [{ t: '나가는 곳', size: 84, color: '#111', x: x0, align: 'left', y: 76 },
@@ -569,9 +570,12 @@ export class Subway {
       rail([PAID_X[1], gy], [PAID_X[1], yw]);
       // over the gates: the way in on the free side, the way out on the paid side
       const way = side > 0 ? ['이대 · 시청 방면', '외선순환'] : ['홍대입구 · 합정 방면', '내선순환'];
-      const inSign = board(1536, 192, GREEN, [{ circle: '#fff', x: 110, y: 96, r: 62 }, { t: '2', size: 88, color: GREEN, x: 110, y: 100 },
-        { t: '타는 곳', size: 80, color: '#fff', x: 220, align: 'left', y: 96 }, { t: way[0], size: 66, color: '#fff', x: 1490, align: 'right', y: 80 },
-        { t: `(${way[1]})`, size: 38, color: '#e3f1e6', x: 1490, align: 'right', y: 146 }]);
+      // (as the corporation's sign standard of 1982 draws it: the line's dot and where the trains go on a pale panel,
+      // then 타는 곳 · Tracks white on the line's colour)
+      const inSign = board(1536, 192, GREEN, [{ circle: GREEN, x: 96, y: 96, r: 56 },
+        { t: way[0], size: 64, color: '#111', x: 180, align: 'left', y: 78 }, { t: `(${way[1]})`, size: 38, weight: 500, color: '#444', x: 182, align: 'left', y: 146 },
+        { t: '타는 곳', size: 86, color: '#fff', x: 850, align: 'left', y: 98 }, { t: 'Tracks', size: 60, weight: 500, color: '#fff', x: 1490, align: 'right', y: 100 }],
+      { color: PANEL, x: 10, y: 10, w: 780, h: 172 });
       this.sign(inSign, -97, gy - side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? -Math.PI / 2 : Math.PI / 2);
       this.sign(outSign('1 ~ 8번 출구'), -97, gy + side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? Math.PI / 2 : -Math.PI / 2);
     }
@@ -583,7 +587,7 @@ export class Subway {
     for (let k = 0; k <= 4; k++) { const x = TB0 + k * (TB1 - TB0) / 4; b.box('metal', x - 0.03, x + 0.03, TV - 0.08, TV, H + 1.05, H + 2.3, 'xXY'); }
     b.box('cabinet', TB0, TB1, TV, TV + 0.35, H + 1.0, H + 1.06);       // (the counter's ledge)
     this.col.addPolygon([[TB0, HY0], [TB1, HY0], [TB1, TV + 0.3], [TB0, TV + 0.3]]);
-    this.sign(board(1024, 160, GREEN, [{ t: '매 표 소', size: 92, color: '#fff', y: 84 }]), (TB0 + TB1) / 2, TV + 0.02, H + 2.65, 2.6, 0.4, Math.PI / 2);
+    this.sign(board(1024, 160, GREY, [{ t: '표 파는 곳', size: 88, color: '#fff', x: 60, align: 'left', y: 84 }, { t: 'Tickets', size: 60, weight: 500, color: '#fff', x: 964, align: 'right', y: 86 }]), (TB0 + TB1) / 2, TV + 0.02, H + 2.65, 2.6, 0.4, Math.PI / 2);
     for (let k = 0; k < 3; k++) this.machines.push({ x: TB0 + 1.2 + k * 2.3, y: TV + 0.9, what: '매표소' });
     // 승차권 자동발매기: three at the west end, two beside the booth, against the south wall; the fares over them. The
     // machines of the 1986 fare system: big, bright stainless steel, coins only (the button first, then the coins);
@@ -597,8 +601,8 @@ export class Subway {
       this.machines.push({ x: cx, y: HY0 + 1.2, what: '자동발매기' });
     };
     for (const cx of [-126.5, -125.2, -123.9, -70.6, -69.3]) machine(cx);
-    const fares = board(1536, 288, GREEN, [{ t: '승차권 자동발매기', size: 76, color: '#fff', x: 80, align: 'left', y: 80 },
-      { t: '보통권', size: 50, color: '#e3f1e6', x: 80, align: 'left', y: 200 }, { t: `1구간  ${this.fare}원`, size: 72, color: '#fff', x: 1460, align: 'right', y: 200 }]);
+    const fares = board(1536, 288, GREY, [{ t: '승차권 자동발매기', size: 76, color: '#fff', x: 80, align: 'left', y: 80 },
+      { t: '보통권', size: 50, color: '#e6e6e2', x: 80, align: 'left', y: 200 }, { t: `1구간  ${this.fare}원`, size: 72, color: '#fff', x: 1460, align: 'right', y: 200 }]);
     this.sign(fares, -125.2, HY0 + 0.02, H + 2.45, 3.2, 0.6, Math.PI / 2);
     this.sign(fares, -69.95, HY0 + 0.02, H + 2.45, 2.6, 0.49, Math.PI / 2);
     // ---- the passages' mouths: the exits' numbers over each, seen from the concourse; the way back in the corner's
@@ -608,7 +612,7 @@ export class Subway {
       const mx = mo.m[0] + q[0] * 2.4, my = mo.m[1] + q[1] * 2.4;
       this.sign(outSign(`${cnr.ex.join(' · ')}번 출구`, cnr.label.filter(Boolean).join(' · '), '↑'), mx, my, CH - 0.45, 3.6, 0.45, dir, true);
       const s = -mo.pass.hl + mo.pass.f0 + 1.0, [bx, by] = at(mo.pass, s, 0);
-      this.sign(lineSign('타는 곳 · 매표소', '2호선'), bx, by, floorAt(mo.pass, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
+      this.sign(lineSign('타는 곳 · 표 파는 곳', 'Tracks · Tickets'), bx, by, floorAt(mo.pass, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
     }
     const map = this.mapBoard();
     if (map) {
