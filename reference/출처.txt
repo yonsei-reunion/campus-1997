@@ -1308,3 +1308,11 @@ reference/ 사진 출처
   - 연도별 비교(4차 1997년의 키 · 몸무게 · 가슴 · 허리 · 엉덩이둘레 · 앉은키): https://sizekorea.kr/human-info/compare-meas-year
   - 측정 항목별 값(5차 2003 ~ 2004년의 높이 · 너비 · 두께 · 둘레 · 팔 · 손 · 발 · 머리): https://sizekorea.kr/human-meas-search/human-data-search/meas-item
   - 아래팔둘레: 1998년 인체 치수 보고서(18 ~ 24세, 남 78명 · 여 76명, designdb.com 에 실린 표)
+- 2호선 신촌역 안(2026-12-16, reference/고증/4.10.13_신촌역_안.md)
+  - 2007_신촌역_승강장.jpg: Wikimedia Commons "Shch02.jpg" (2007-12-02, Marcopolis, 퍼블릭 도메인, 받은 그대로 788px). 굽은 승강장, 선로 사이 기둥 줄, 뒤 벽의 타일과 갈색 기둥, 노란 「나가는 곳」 판
+  - 2005_2호선_전동차_초퍼제어_253편성.jpg: Wikimedia Commons "SMSC Line2 Melco253.jpg" (2005-07-06, User:Subway06, CC BY 3.0, 받은 그대로 800px). 1993년에 들어온 초퍼제어 전동차의 도색
+  - 사진은 저장하지 않고 보며 측정: Wikimedia Commons "SeoulMetro 2 Sinchon Station.jpg"(2008-08-13, User:G43, CC BY 3.0), "240sinchon.jpg"(2009-01-29, Sz1161, CC BY-SA 3.0), "Seoul Subway Line 2 Sinchon Station Platform.JPG"(2010-03-01, 이경준, GFDL), "Seoul-metro-240-Sinchon-station-platform-20181121-081752.jpg" · "…081828.jpg"(2018-11-21, LERK, CC BY-SA 4.0): 승강장의 곡선, 뒤 벽, 둥근 기둥, 계단
+  - 사진은 저장하지 않고 보며 측정: 서울연구원 「사진으로 본 서울」 33198(1999년 11월 경복궁역), 33559 · 33560(1999년 11월 지하철 서울역): 2000년 개편 전 안내판의 색과 꼴
+  - 사진은 저장하지 않고 보며 측정: 우만위키 「역명판」의 2호선 잠실역 옛 역명판 사진(https://tcatmon.com/wiki/%EC%97%AD%EB%AA%85%ED%8C%90): 로마자 개정 전 표기
+  - 글만 읽음: 중앙일보 1984-05-19 「내주에 개통될 지하철 2호선 이용안내」(https://www.joongang.co.kr/article/1765927), 서울시 「내 손안에 서울」 2025-04-01 「16년 만에 바뀌는 서울지하철 승차권 자동발매기」(https://mediahub.seoul.go.kr/archives/2013930), 서울시 「지하철 주요설계기준(궤도분야)」(https://news.seoul.go.kr/citybuild/archives/200564)
+  - OpenStreetMap 의 2호선 선로(way 321173435 · 628689299, © OpenStreetMap contributors, ODbL): 역 양쪽 선로의 방향만 읽음

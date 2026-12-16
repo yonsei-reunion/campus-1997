@@ -12,7 +12,8 @@
 // left-hand running: the north track eastwards) and the south ones to the one for 홍대입구 · 합정 (내선순환). No platform
 // doors then (2009), magnetic tickets through tripod gates, bought at the machines or the booth (1구간 보통권: 400원,
 // 450원 from 1997-07-04). The layout is the usual shallow cut-and-cover station of the line (concourse B1, platform
-// B2), not the plan of 신촌역 itself.
+// B2), not the plan of 신촌역 itself. What is 신촌역's own: the platforms bent with the line (PF_R), the signs' colours
+// (the way out yellow, the line's green), the name as written then (Shinch'on), the cream and green trains.
 //
 // Coordinates: three's (x east, y up, z = -north), drawn through a frame: (u, v, h) → the world (Builder.w). The world
 // frame has u = x, v = y (campus), h = the height above sea; an entrance's frame has u along its long side towards its
@@ -33,6 +34,41 @@ const PC = B2 + 3.4;                       // the platforms' ceiling
 const PF_W = 6.0, TRACK_W = 4.2, PF_H = 1.1;   // a platform's width, a track's bed, platform over the rail
 const PF_X0 = -197, PF_X1 = 3, PF_YC = -960;   // the platforms along x (200 m), the middle of the two tracks
 const CAR = 19.5, CARS = 10;               // 2호선's ten cars
+// The platforms are bent (곡선 승강장, 고증 4.10.13 「곡선 승강장」): the line turns here from 신촌로's west arm (the
+// game's lanes: 23.4° south of east) into its east arm (22.2° north of east), 45.6° under the junction. Everything at
+// the platforms' level is laid out straight along x (as before) and drawn through bend(): straight for PF_FLAT m
+// either side of the middle (the stairs down from the concourse), beyond it an arc of PF_R to the left, which takes
+// the platforms' two ends 23.5° round, along the two arms. (PF_R is not from a drawing: the line's least radius is
+// 180 m, 400 m inside a station by its rule, and one arc over the whole 200 m would be 250 m.)
+const PF_XM = -97, PF_FLAT = 12, PF_R = 215;
+// the straight layout's (x, y) → the world's [x, y, the heading there]
+function bend(x, y) {
+  const u = x - PF_XM, a = Math.max(0, Math.abs(u) - PF_FLAT) / PF_R;
+  if (!a) return [x, y, 0];
+  const sg = Math.sign(u), th = sg * a, v = y - PF_YC;
+  return [PF_XM + sg * (PF_FLAT + PF_R * Math.sin(a)) - v * Math.sin(th), PF_YC + PF_R * (1 - Math.cos(a)) + v * Math.cos(th), th];
+}
+// a world point's place across the straight layout (its y): which platform it is on
+function unbendY(x, y) {
+  const u = x - PF_XM;
+  if (Math.abs(u) <= PF_FLAT) return y;
+  return PF_YC + PF_R - Math.hypot(x - (PF_XM + Math.sign(u) * PF_FLAT), y - (PF_YC + PF_R));
+}
+// [x0, x1] in pieces short enough to follow the bend (3.6 m: six of the walls' 0.6 m pictures)
+function pieces(x0, x1) {
+  const out = [x0];
+  for (let k = Math.ceil((x0 - PF_XM) / 3.6 + 1e-6); PF_XM + k * 3.6 < x1 - 1e-6; k++) out.push(PF_XM + k * 3.6);
+  out.push(x1);
+  return out;
+}
+// the builder of the station: a frame marked bent draws its (u, v) (the straight layout's x, y) through bend()
+class Bent extends Builder {
+  w(u, v, h) {
+    if (!this.f.bent) return super.w(u, v, h);
+    const [x, y] = bend(u, v);
+    return [x, h, -y];
+  }
+}
 const SW = 1.3;                            // half the width of the stairs down to a platform
 // the concourse (world x, y) and its two paid sides (north, south): between PAID_X, behind the gates at GATE_N / GATE_S
 const HX0 = -130, HX1 = -64, HY0 = -972, HY1 = -948;
@@ -46,16 +82,26 @@ const CORNERS = [
   { ex: [5, 6], kind: 'hub', depth: 6.6, box: [-46.6, -40.6, -985.3, -979.5], mouth: [HX1, -967], label: ['신촌로', ''] },
   { ex: [7, 8], kind: 'hub', depth: 6.2, box: [-155.6, -148.4, -975.35, -969.0], mouth: [HX0, -967], label: ['그랜드백화점', ''] },
 ];
-const NAVY = '#1d3f73', GREEN = '#2f9a48', AMBER = '#ffd23c';
-
-// a navy way sign: an arrow (or none) on the left, a big line and a small one
-function waySign(big, small = '', arrow = '↑', numColor = AMBER) {
+// The signs' colours (중앙일보 1984-05-19, at the line's opening: 2호선's signs green, the ways out yellow; the same
+// in the stations of 1999, 서울연구원 33198 · 33560): the way out black on yellow with its exits on a white panel
+// beside it, the way to the trains and the rest white on the line's green
+const GREEN = '#2f9a48', YELLOW = '#f2c61f', PANEL = '#f4f4ee';
+function outSign(exits, small = '', arrow = '') {
+  const x0 = arrow ? 190 : 50;
+  const items = [{ t: '나가는 곳', size: 84, color: '#111', x: x0, align: 'left', y: 76 },
+    { t: 'Way Out   出口', size: 40, weight: 500, color: '#111', x: x0 + 4, align: 'left', y: 150 },
+    { t: exits, size: small ? 66 : 76, color: '#111', x: 1128, y: small ? 70 : 100 }];
+  if (arrow) items.push({ t: arrow, size: 120, color: '#111', x: 100, y: 100 });
+  if (small) items.push({ t: small, size: 42, weight: 500, color: '#333', x: 1128, y: 142 });
+  return board(1536, 192, YELLOW, items, { color: PANEL, x: 728, y: 10, w: 798, h: 172 });
+}
+function lineSign(big, small = '', arrow = '↑') {
   const items = [];
   if (arrow) items.push({ t: arrow, size: 120, color: '#fff', x: 110, y: 100 });
   const x0 = arrow ? 220 : 80;
-  items.push({ t: big, size: small ? 74 : 84, color: numColor, x: x0, align: 'left', y: small ? 74 : 98 });
-  if (small) items.push({ t: small, size: 46, color: '#dfe6f0', x: x0, align: 'left', y: 146 });
-  return board(1536, 192, NAVY, items);
+  items.push({ t: big, size: small ? 74 : 84, color: '#fff', x: x0, align: 'left', y: small ? 74 : 98 });
+  if (small) items.push({ t: small, size: 46, color: '#e3f1e6', x: x0, align: 'left', y: 146 });
+  return board(1536, 192, GREEN, items);
 }
 
 // ---------------------------------------------------------------- the plan at the concourse's level
@@ -224,6 +270,17 @@ export class Subway {
       for (let k = 0; k < 24; k++) { x.fillStyle = '#383834'; x.fillRect(k * w / 24, w * 0.88, w / 48, w * 0.1); }
     })), roughness: 0.7 });
     M.riser = std({ color: 0x8c8a84, roughness: 0.8 });
+    M.wallPf = std({ map: tex(tiles(4, sz, [232, 227, 208], '#7d796e', 4, 7)), roughness: 0.3 });         // the platforms' 18 cm tiles
+    M.pier = std({ map: tex(canvas(sz / 2, sz / 2, (x, w) => {                                              // brown ribbed tiles
+      const r = rnd(11);
+      x.fillStyle = '#6b4a36'; x.fillRect(0, 0, w, w);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {                                              // narrow tiles on end: the ribs
+        const v = 0.88 + r() * 0.24;
+        x.fillStyle = `rgb(${118 * v | 0},${82 * v | 0},${60 * v | 0})`; x.fillRect(i * w / 4 + 4, j * w / 2 + 1, w / 4 - 8, w / 2 - 2);
+        x.fillStyle = 'rgba(255,255,255,0.1)'; x.fillRect(i * w / 4 + 4, j * w / 2 + 1, 3, w / 2 - 2);
+      }
+      for (let i = 0; i <= 4; i++) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(Math.max(0, i * w / 4 - 4), 0, 8, w); }
+    })), roughness: 0.6 });
     M.ceil = std({ map: tex(tiles(1, sz, [226, 226, 220], '#9a9a94', 6, 5)), roughness: 0.8 });            // 60 cm panels
     M.paver = std({ map: tex(tiles(4, sz, [150, 146, 138], '#77746e', 5, 6)), roughness: 0.85 });
     M.concrete = std({ color: 0x9a978f, roughness: 0.9 });
@@ -237,6 +294,7 @@ export class Subway {
     M.sleeper = std({ color: 0x6d6a64, roughness: 0.9 });
     M.yellow = std({ color: 0xd8b432, roughness: 0.6 });
     M.cabinet = std({ color: 0xc9c2b0, roughness: 0.5 });
+    M.steel = std({ color: 0xc9cccd, roughness: 0.3, metalness: 0.25 });    // (little metalness: nothing here to mirror)
     M.glass = std({ color: 0x9fb4b8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 });
     M.booth = std({ color: 0x6f6a5f, roughness: 0.6 });
     M.green = std({ color: 0x2f9a48, roughness: 0.5 });
@@ -248,8 +306,9 @@ export class Subway {
 
   build() {
     const M = this.materials();
-    this.b = new Builder(this.world);
-    this.wb = new Builder(this.world);
+    this.b = new Bent(this.world);
+    this.wb = new Bent(this.world);
+    this.bent = { ...this.world, bent: true };
     this.lampGeo = [];
     this.camMeshes = [];
     for (const S of this.S) this.streetStairs(S, S === this.E);
@@ -260,7 +319,7 @@ export class Subway {
     // ---- the walked faces as one mesh (not drawn), and the drawn ones
     this.walkMesh = new THREE.Mesh(this.wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
     this.walkMesh.geometry.computeBoundsTree?.();
-    const SOLID = new Set(['wall', 'wallLow', 'floor', 'stair', 'riser', 'ceil', 'paver', 'concrete', 'coping', 'booth', 'cabinet', 'tunnel', 'dark']);
+    const SOLID = new Set(['wall', 'wallLow', 'wallPf', 'pier', 'steel', 'floor', 'stair', 'riser', 'ceil', 'paver', 'concrete', 'coping', 'booth', 'cabinet', 'tunnel', 'dark']);
     for (const [m, mat] of Object.entries(M)) {
       const g = this.b.geometry(m);
       if (!g) continue;
@@ -377,7 +436,7 @@ export class Subway {
     }
     this.lampsAlong(-Lh - 0.8, ub, 0, (uu) => ceilAt(uu) - 0.02);
     // its number over the foot, for the walker in the corner's hall
-    this.sign(waySign(`${S.no}번 출구`, '', '↑'), ub - 0.15, 0, -S.drop + CEIL - 0.3, Math.min(2.6, 2 * hw - 0.2), 0.33, Math.PI, true, false);
+    this.sign(outSign(`${S.no}번 출구`, '', '↑'), ub - 0.15, 0, -S.drop + CEIL - 0.3, Math.min(2.6, 2 * hw - 0.2), 0.33, Math.PI, true, false);
     if (entered) {
       this.top = { u: Lh + 0.9 };
       this.spots = { landing: Lh - FLIGHT * TREAD - LANDING / 2, foot: ub - 1.2 };
@@ -510,11 +569,11 @@ export class Subway {
       rail([PAID_X[1], gy], [PAID_X[1], yw]);
       // over the gates: the way in on the free side, the way out on the paid side
       const way = side > 0 ? ['이대 · 시청 방면', '외선순환'] : ['홍대입구 · 합정 방면', '내선순환'];
-      const inSign = board(1536, 192, NAVY, [{ circle: GREEN, x: 110, y: 96, r: 62 }, { t: '2', size: 88, color: '#fff', x: 110, y: 100 },
+      const inSign = board(1536, 192, GREEN, [{ circle: '#fff', x: 110, y: 96, r: 62 }, { t: '2', size: 88, color: GREEN, x: 110, y: 100 },
         { t: '타는 곳', size: 80, color: '#fff', x: 220, align: 'left', y: 96 }, { t: way[0], size: 66, color: '#fff', x: 1490, align: 'right', y: 80 },
-        { t: `(${way[1]})`, size: 38, color: '#cfd8e6', x: 1490, align: 'right', y: 146 }]);
+        { t: `(${way[1]})`, size: 38, color: '#e3f1e6', x: 1490, align: 'right', y: 146 }]);
       this.sign(inSign, -97, gy - side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-      this.sign(waySign('나가는 곳', '1 ~ 8번 출구', ''), -97, gy + side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      this.sign(outSign('1 ~ 8번 출구'), -97, gy + side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? Math.PI / 2 : -Math.PI / 2);
     }
     // ---- 매표소: a booth against the south wall at the east end, windows towards the hall
     const TB0 = -80, TB1 = -73, TV = HY0 + 3.2;
@@ -524,19 +583,22 @@ export class Subway {
     for (let k = 0; k <= 4; k++) { const x = TB0 + k * (TB1 - TB0) / 4; b.box('metal', x - 0.03, x + 0.03, TV - 0.08, TV, H + 1.05, H + 2.3, 'xXY'); }
     b.box('cabinet', TB0, TB1, TV, TV + 0.35, H + 1.0, H + 1.06);       // (the counter's ledge)
     this.col.addPolygon([[TB0, HY0], [TB1, HY0], [TB1, TV + 0.3], [TB0, TV + 0.3]]);
-    this.sign(board(1024, 160, NAVY, [{ t: '매 표 소', size: 92, color: '#fff', y: 84 }]), (TB0 + TB1) / 2, TV + 0.02, H + 2.65, 2.6, 0.4, Math.PI / 2);
+    this.sign(board(1024, 160, GREEN, [{ t: '매 표 소', size: 92, color: '#fff', y: 84 }]), (TB0 + TB1) / 2, TV + 0.02, H + 2.65, 2.6, 0.4, Math.PI / 2);
     for (let k = 0; k < 3; k++) this.machines.push({ x: TB0 + 1.2 + k * 2.3, y: TV + 0.9, what: '매표소' });
-    // 승차권 자동발매기: three at the west end, two beside the booth, against the south wall; the fares over them
+    // 승차권 자동발매기: three at the west end, two beside the booth, against the south wall; the fares over them. The
+    // machines of the 1986 fare system: big, bright stainless steel, coins only (the button first, then the coins);
+    // the notes' slot and the touch screen came later
     const machine = (cx) => {
-      b.box('cabinet', cx - 0.5, cx + 0.5, HY0, HY0 + 0.6, H, H + 1.7, 'xXYZ');
-      b.box('black', cx - 0.32, cx + 0.32, HY0 + 0.6, HY0 + 0.61, H + 1.05, H + 1.45, 'Y');
-      b.box('yellow', cx - 0.3, cx + 0.3, HY0 + 0.6, HY0 + 0.612, H + 0.75, H + 0.85, 'Y');      // (the coin and note slots)
+      b.box('steel', cx - 0.5, cx + 0.5, HY0, HY0 + 0.6, H, H + 1.7, 'xXYZ');
+      b.box('black', cx - 0.32, cx + 0.32, HY0 + 0.6, HY0 + 0.61, H + 1.05, H + 1.45, 'Y');      // (the fares' buttons)
+      b.box('black', cx + 0.18, cx + 0.3, HY0 + 0.6, HY0 + 0.612, H + 0.84, H + 0.87, 'Y');      // (the coin slot)
+      b.box('black', cx - 0.3, cx + 0.05, HY0 + 0.6, HY0 + 0.612, H + 0.55, H + 0.68, 'Y');      // (where the ticket and the change drop)
       this.col.addPolygon([[cx - 0.5, HY0], [cx + 0.5, HY0], [cx + 0.5, HY0 + 0.65], [cx - 0.5, HY0 + 0.65]]);
       this.machines.push({ x: cx, y: HY0 + 1.2, what: '자동발매기' });
     };
     for (const cx of [-126.5, -125.2, -123.9, -70.6, -69.3]) machine(cx);
-    const fares = board(1536, 288, NAVY, [{ t: '승차권 자동발매기', size: 76, color: '#fff', x: 80, align: 'left', y: 80 },
-      { t: '보통권', size: 50, color: '#dfe6f0', x: 80, align: 'left', y: 200 }, { t: `1구간  ${this.fare}원`, size: 72, color: AMBER, x: 1460, align: 'right', y: 200 }]);
+    const fares = board(1536, 288, GREEN, [{ t: '승차권 자동발매기', size: 76, color: '#fff', x: 80, align: 'left', y: 80 },
+      { t: '보통권', size: 50, color: '#e3f1e6', x: 80, align: 'left', y: 200 }, { t: `1구간  ${this.fare}원`, size: 72, color: '#fff', x: 1460, align: 'right', y: 200 }]);
     this.sign(fares, -125.2, HY0 + 0.02, H + 2.45, 3.2, 0.6, Math.PI / 2);
     this.sign(fares, -69.95, HY0 + 0.02, H + 2.45, 2.6, 0.49, Math.PI / 2);
     // ---- the passages' mouths: the exits' numbers over each, seen from the concourse; the way back in the corner's
@@ -544,9 +606,9 @@ export class Subway {
     for (const mo of this.plan.mouths) {
       const [p, q] = [mo.pass.a, mo.inward], cnr = mo.cn, dir = Math.atan2(p[1], p[0]);
       const mx = mo.m[0] + q[0] * 2.4, my = mo.m[1] + q[1] * 2.4;
-      this.sign(waySign(`${cnr.ex.join(' · ')}번 출구`, cnr.label.filter(Boolean).join(' · ')), mx, my, CH - 0.45, 3.6, 0.45, dir, true);
+      this.sign(outSign(`${cnr.ex.join(' · ')}번 출구`, cnr.label.filter(Boolean).join(' · '), '↑'), mx, my, CH - 0.45, 3.6, 0.45, dir, true);
       const s = -mo.pass.hl + mo.pass.f0 + 1.0, [bx, by] = at(mo.pass, s, 0);
-      this.sign(waySign('타는 곳 · 매표소', '2호선', '↑', '#fff'), bx, by, floorAt(mo.pass, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
+      this.sign(lineSign('타는 곳 · 매표소', '2호선'), bx, by, floorAt(mo.pass, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
     }
     const map = this.mapBoard();
     if (map) {
@@ -565,10 +627,10 @@ export class Subway {
     const P = (x, y) => [mx + (x - X0) * k, top + (Y1 - y) * k];
     return (hx, hy) => canvas(Wc, Hc, (c) => {
       c.fillStyle = '#f4f2ea'; c.fillRect(0, 0, Wc, Hc);
-      c.fillStyle = NAVY; c.fillRect(0, 0, Wc, top - 14);
+      c.fillStyle = GREEN; c.fillRect(0, 0, Wc, top - 14);
       c.fillStyle = '#fff'; c.font = `700 64px ${FONT}`; c.textBaseline = 'middle'; c.textAlign = 'left';
       c.fillText('출구 안내', 40, (top - 14) / 2);
-      c.textAlign = 'right'; c.font = `500 40px ${FONT}`; c.fillText('신촌역  Sinchon', Wc - 40, (top - 14) / 2);
+      c.textAlign = 'right'; c.font = `500 40px ${FONT}`; c.fillText("신촌역  Shinch'on", Wc - 40, (top - 14) / 2);
       c.save(); c.beginPath(); c.rect(mx, top, (X1 - X0) * k, (Y1 - Y0) * k); c.clip();
       c.strokeStyle = '#b9b7b0'; c.lineWidth = 6.5 * k; c.lineCap = c.lineJoin = 'round';
       for (const ln of mp.lanes) {
@@ -676,50 +738,79 @@ export class Subway {
     const yN0 = yc + 0.3 + TRACK_W, yN1 = yN0 + PF_W, yS0 = yc - 0.3 - TRACK_W, yS1 = yS0 - PF_W;
     const tN = yc + 0.3 + TRACK_W / 2, tS = yc - 0.3 - TRACK_W / 2;
     const boxes = this.pfStairs.map((s) => s.box);
+    // (all of it in the straight layout's x, y, drawn through bend(): long faces in short pieces along x)
+    this.at(this.bent);
+    const along = (x0, x1, fn) => { const c = pieces(x0, x1); for (let i = 0; i + 1 < c.length; i++) fn(c[i], c[i + 1]); };
+    const wallB = (x0, x1, y, t) => along(x0, x1, (xa, xb) => this.wallW(bend(xa, y), bend(xb, y), t, this.colPf));
     for (const [y0, y1] of [[yN0, yN1], [yS1, yS0]]) {
       for (const [x0, x1, yy0, yy1] of minus([X0, X1, y0, y1], boxes)) {
-        b.flat('floor', [[x0, yy0], [x1, yy0], [x1, yy1], [x0, yy1]], B2, 0.5, true);
-        this.wb.floor('w', x0, x1, yy0, yy1, B2);
+        along(x0, x1, (xa, xb) => {
+          b.flat('floor', [[xa, yy0], [xb, yy0], [xb, yy1], [xa, yy1]], B2, 0.5, true);
+          this.wb.floor('w', xa, xb, yy0, yy1, B2);
+        });
       }
     }
-    b.box('yellow', X0, X1, yN0, yN0 + 0.4, B2, B2 + 0.005, 'Z');
-    b.box('yellow', X0, X1, yS0 - 0.4, yS0, B2, B2 + 0.005, 'Z');
-    for (const [x0, x1, y0, y1] of minus([X0, X1, yS1, yN1], boxes)) b.flat('ceil', [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], PC, 0.6, false);
-    // the back walls, the ends of the platforms; the walker's walls there: the back walls, the edges, the ends
-    b.wallV('wall', X0, X1, yN1, B2, PC, -1, 0.6); b.wallV('wallLow', X0, X1, yN1 - 0.01, B2, B2 + 1.2, -1, 0.6);
-    b.wallV('wall', X0, X1, yS1, B2, PC, 1, 0.6); b.wallV('wallLow', X0, X1, yS1 + 0.01, B2, B2 + 1.2, 1, 0.6);
-    for (const [y0, y1] of [[yN0, yN1], [yS1, yS0]]) {
-      b.wallU('wall', y0, y1, X0, B2, PC, 1, 0.6); b.wallU('wall', y0, y1, X1, B2, PC, -1, 0.6);
-      this.wallW([X0, y0], [X0, y1], 0.1, this.colPf); this.wallW([X1, y0], [X1, y1], 0.1, this.colPf);
+    along(X0, X1, (xa, xb) => {
+      b.box('yellow', xa, xb, yN0, yN0 + 0.4, B2, B2 + 0.005, 'Z');
+      b.box('yellow', xa, xb, yS0 - 0.4, yS0, B2, B2 + 0.005, 'Z');
+    });
+    for (const [x0, x1, y0, y1] of minus([X0, X1, yS1, yN1], boxes)) along(x0, x1, (xa, xb) => b.flat('ceil', [[xa, y0], [xb, y0], [xb, y1], [xa, y1]], PC, 0.6, false));
+    // the back walls: pale tiles down to a dark skirting, brown ribbed piers along them (the walls of the platforms as
+    // photographed in 2007 - 2018, 고증 4.10.13: how far apart the piers stand is a guess); the platforms' ends; the
+    // walker's walls there: the back walls, the edges, the ends
+    along(X0, X1, (xa, xb) => {
+      b.strip('wallPf', xa, xb, yN1, B2, PC, B2, PC, -1, 0.72); b.strip('dark', xa, xb, yN1 - 0.01, B2, B2 + 0.12, B2, B2 + 0.12, -1, 1);
+      b.strip('wallPf', xa, xb, yS1, B2, PC, B2, PC, 1, 0.72); b.strip('dark', xa, xb, yS1 + 0.01, B2, B2 + 0.12, B2, B2 + 0.12, 1, 1);
+    });
+    const boards = [];
+    for (let x = X0 + 15; x < X1 - 10; x += 30) if (!boxes.some((bx) => x > bx[0] - 3 && x < bx[1] + 3)) boards.push(x);
+    for (let x = X0 + 4.2; x < X1 - 2; x += 7.2) {
+      if (boards.some((bx) => Math.abs(x - bx) < 2.6) || boxes.some((bx) => x > bx[0] - 2 && x < bx[1] + 2)) continue;
+      b.box('pier', x - 0.6, x + 0.6, yN1 - 0.22, yN1, B2, PC, 'xXy', 0.3);
+      b.box('pier', x - 0.6, x + 0.6, yS1, yS1 + 0.22, B2, PC, 'xXY', 0.3);
     }
-    this.wallW([X0, yN1], [X1, yN1], 0.1, this.colPf); this.wallW([X0, yS1], [X1, yS1], 0.1, this.colPf);
-    this.wallW([X0, yN0], [X1, yN0], 0.08, this.colPf); this.wallW([X0, yS0], [X1, yS0], 0.08, this.colPf);
+    for (const [y0, y1] of [[yN0, yN1], [yS1, yS0]]) {
+      b.wallU('wallPf', y0, y1, X0, B2, PC, 1, 0.72); b.wallU('wallPf', y0, y1, X1, B2, PC, -1, 0.72);
+      this.wallW(bend(X0, y0), bend(X0, y1), 0.1, this.colPf); this.wallW(bend(X1, y0), bend(X1, y1), 0.1, this.colPf);
+    }
+    wallB(X0, X1, yN1, 0.1); wallB(X0, X1, yS1, 0.1);
+    wallB(X0, X1, yN0, 0.08); wallB(X0, X1, yS0, 0.08);
     // the platforms' front faces down to the track, the tracks (a column row between), the tunnels' mouths
     const T0 = X0 - 30, T1 = X1 + 30, th = rb + 4.6;
-    b.wallV('concrete', X0, X1, yN0, rb - 0.2, B2, -1, 1);
-    b.wallV('concrete', X0, X1, yS0, rb - 0.2, B2, 1, 1);
-    b.floor('dark', T0, T1, yS0, yN0, rb - 0.2, 1);
+    along(X0, X1, (xa, xb) => {
+      b.wallV('concrete', xa, xb, yN0, rb - 0.2, B2, -1, 1);
+      b.wallV('concrete', xa, xb, yS0, rb - 0.2, B2, 1, 1);
+    });
+    along(T0, T1, (xa, xb) => {
+      b.floor('dark', xa, xb, yS0, yN0, rb - 0.2, 1);
+      for (const tc of [tN, tS]) for (const g of [-0.7175, 0.7175]) b.box('rail', xa, xb, tc + g - 0.035, tc + g + 0.035, rb - 0.06, rb + 0.1, 'ZyY');
+    });
     for (const tc of [tN, tS]) {
       for (let x = T0; x < T1; x += 0.6) b.box('sleeper', x, x + 0.24, tc - 1.25, tc + 1.25, rb - 0.2, rb - 0.06, 'ZyY');
-      for (const g of [-0.7175, 0.7175]) b.box('rail', T0, T1, tc + g - 0.035, tc + g + 0.035, rb - 0.06, rb + 0.1, 'ZyY');
     }
     for (let x = X0 + 5; x < X1; x += 5) b.box('wall', x - 0.25, x + 0.25, yc - 0.25, yc + 0.25, rb - 0.2, PC, 'xXyY', 0.6);
     for (const [xe, sg] of [[X0, 1], [X1, -1]]) {
       b.wallU('wall', yS0, yN0, xe, th, PC, sg, 0.6);
       const [xa, xb] = sg > 0 ? [T0, X0] : [X1, T1];
-      b.ceil('tunnel', xa, xb, yS0, yN0, th, 1);
-      b.wallV('tunnel', xa, xb, yN0, rb - 0.2, th, -1, 1);
-      b.wallV('tunnel', xa, xb, yS0, rb - 0.2, th, 1, 1);
+      along(xa, xb, (xp, xq) => {
+        b.ceil('tunnel', xp, xq, yS0, yN0, th, 1);
+        b.wallV('tunnel', xp, xq, yN0, rb - 0.2, th, -1, 1);
+        b.wallV('tunnel', xp, xq, yS0, rb - 0.2, th, 1, 1);
+      });
       b.wallU('tunnel', yS0, yN0, sg > 0 ? T0 : T1, rb - 0.2, th, sg, 1);
     }
-    for (let x = X0 + 4; x < X1; x += 8) { this.lampW(x, yN1 - 1.5, PC - 0.02, 0); this.lampW(x, yS1 + 1.5, PC - 0.02, 0); this.lampW(x + 4, yc, PC - 0.02, 0); }
-    // the station's name boards along both back walls (the next stations: the north track runs east, to 이대)
-    const name = (l, r) => board(1536, 384, '#f4f4ee', [{ t: '신 촌', size: 150, y: 150 }, { t: 'Sinchon', size: 58, weight: 500, color: '#333', y: 262 },
-      { t: `← ${l}`, size: 54, color: '#fff', x: 60, align: 'left', y: 340 }, { t: `${r} →`, size: 54, color: '#fff', x: 1476, align: 'right', y: 340 }],
-    { color: GREEN, y: 306, h: 78 });
+    const lamp = (x, y) => { const [bx, by, a] = bend(x, y); this.lampW(bx, by, PC - 0.02, a); };
+    for (let x = X0 + 4; x < X1; x += 8) { lamp(x, yN1 - 1.5); lamp(x, yS1 + 1.5); lamp(x + 4, yc); }
+    // the station's name boards along both back walls: the name, its Chinese characters, the name in the Roman
+    // letters of the time (the 1984 rules: 시 shi, ㅊ ch': 잠실 was Chamshil on its board); under it the next station
+    // white on the line's green with an arrow, the one before in grey without (중앙일보 1984-05-19). The north track
+    // runs east, to 이대; seen from either platform the next station is on the right
+    const name = (prev, next) => board(1536, 384, '#f4f4ee', [{ t: '신 촌', size: 150, y: 138 },
+      { t: "Shinch'on", size: 56, weight: 500, color: '#333', x: 700, y: 256 }, { t: '新村', size: 50, weight: 500, color: '#333', x: 960, y: 256 },
+      { t: prev, size: 54, color: '#8a8a86', x: 60, align: 'left', y: 340 }, { t: `${next} →`, size: 54, color: '#fff', x: 1476, align: 'right', y: 340 }],
+    { color: GREEN, x: 768, y: 306, w: 768, h: 78 });
     const nName = name('홍대입구', '이대'), sName = name('이대', '홍대입구');
-    for (let x = X0 + 15; x < X1 - 10; x += 30) {
-      if (boxes.some((bx) => x > bx[0] - 3 && x < bx[1] + 3)) continue;
+    for (const x of boards) {
       this.sign(nName, x, yN1 - 0.03, B2 + 2.0, 3.2, 0.8, -Math.PI / 2);
       this.sign(sName, x, yS1 + 0.03, B2 + 2.0, 3.2, 0.8, Math.PI / 2);
     }
@@ -728,9 +819,10 @@ export class Subway {
       const y = s.side === 'N' ? yN0 + 1.8 : yS0 - 1.8;
       for (const d of [-1, 1]) {
         const x = s.foot[0] - s.dir * 8 * (d > 0 ? 1 : 0) + d * 10;
-        this.sign(waySign('나가는 곳 · 매표소', '1 ~ 8번 출구', ''), x, y, PC - 0.4, 4.0, 0.5, d > 0 ? 0 : Math.PI, true);
+        this.sign(outSign('1 ~ 8번 출구'), x, y, PC - 0.4, 4.0, 0.5, d > 0 ? 0 : Math.PI, true);
       }
     }
+    this.at(this.world);
     this.pf = { yN0, yN1, yS0, yS1, tN, tS, rb };
   }
 
@@ -762,7 +854,7 @@ export class Subway {
     const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 });
     const g = new THREE.PlaneGeometry(w, hh);
     const [x, y, z] = this.b.w(u, v, h);
-    const ry0 = Math.atan2(this.f.s, this.f.c) + yaw + Math.PI / 2;
+    const ry0 = Math.atan2(this.f.s, this.f.c) + yaw + Math.PI / 2 + (this.f.bent ? bend(u, v)[2] : 0);
     const mk = (ry) => {
       const m = new THREE.Mesh(g, mat);
       m.position.set(x, y, z);
@@ -800,65 +892,80 @@ export class Subway {
     }
   }
 
-  // ---- the trains: ten stainless cars with the line's green band; one on each track, coming in, stopping, leaving
+  // ---- the trains: ten cars in the cream and green of 2호선 then (서울지하철공사 2000호대 초퍼제어 전동차: a painted
+  // body, cream with a green band round the windows and a green line along the sill, as the cars of 1993 still
+  // photographed in 2005; not the ribbed stainless steel of the cars built from 2005 on). One on each track, coming
+  // in, stopping, leaving; each car set along the bend by itself (three instanced meshes for the twenty cars)
   makeTrains() {
+    const CREAM = '#e9e3c4', BAND = '#1f8a4c';
     const side = canvas(this.o.mobile ? 512 : 1024, 128, (x, w, h) => {
-      const g = x.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#c9ccce'); g.addColorStop(0.5, '#e2e4e5'); g.addColorStop(1, '#a9adb0');
-      x.fillStyle = g; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < w; i += 6) { x.fillStyle = 'rgba(0,0,0,0.05)'; x.fillRect(i, 0, 2, h); }    // the corrugation
-      x.fillStyle = GREEN; x.fillRect(0, h * 0.66, w, h * 0.09);                                   // the green band
+      x.fillStyle = CREAM; x.fillRect(0, 0, w, h);
+      x.fillStyle = BAND; x.fillRect(0, h * 0.2, w, h * 0.36);                                    // the green band round the windows
+      x.fillStyle = BAND; x.fillRect(0, h * 0.8, w, h * 0.06);                                    // the green line along the sill
+      x.fillStyle = '#3a3d3c'; x.fillRect(0, h * 0.93, w, h * 0.07);                              // (the underframe)
       const doors = 4, dw = w / doors;
       for (let k = 0; k < doors; k++) {
         const c = dw * (k + 0.5);
-        x.fillStyle = '#9ea2a5'; x.fillRect(c - w * 0.028, h * 0.08, w * 0.056, h * 0.86);          // a door pair
-        x.fillStyle = '#20262a'; x.fillRect(c - w * 0.022, h * 0.18, w * 0.017, h * 0.3); x.fillRect(c + w * 0.005, h * 0.18, w * 0.017, h * 0.3);
-        x.fillStyle = '#20262a'; x.fillRect(c + w * 0.045, h * 0.17, dw - w * 0.09, h * 0.36);      // windows
+        x.fillStyle = CREAM; x.fillRect(c - w * 0.028, h * 0.1, w * 0.056, h * 0.83);             // a door pair
+        x.fillStyle = BAND; x.fillRect(c - w * 0.028, h * 0.2, w * 0.056, h * 0.36);
+        x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(c - w * 0.029, h * 0.1, 2, h * 0.83); x.fillRect(c + w * 0.027, h * 0.1, 2, h * 0.83); x.fillRect(c - 1, h * 0.1, 2, h * 0.83);
+        x.fillStyle = '#20262a'; x.fillRect(c - w * 0.021, h * 0.24, w * 0.016, h * 0.27); x.fillRect(c + w * 0.005, h * 0.24, w * 0.016, h * 0.27);
+        x.fillStyle = '#20262a'; x.fillRect(c + w * 0.045, h * 0.24, dw - w * 0.09, h * 0.28);      // windows
       }
     });
-    const sideMat = new THREE.MeshStandardMaterial({ map: tex(side), roughness: 0.35, metalness: 0.55 });
-    const endMat = new THREE.MeshStandardMaterial({ color: 0xbfc3c6, roughness: 0.4, metalness: 0.5 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d9194, roughness: 0.5, metalness: 0.4 });
-    const { tN, tS, rb } = this.pf, xm = (PF_X0 + PF_X1) / 2;
-    const mk = (tc, dir) => {
-      const b = new Builder(this.world);
-      const half = CARS * CAR / 2, Wd = 1.56, h0 = rb + 0.15, h1 = rb + 3.7;
-      for (let k = 0; k < CARS; k++) {
-        const x0 = xm - half + k * CAR + 0.25, x1 = x0 + CAR - 0.5;
-        b.box('s', x0, x1, tc - Wd, tc + Wd, h0, h1, 'yY');
-        b.box('r', x0, x1, tc - Wd, tc + Wd, h1, h1 + 0.15, 'Z');
-        b.box('e', x0, x1, tc - Wd, tc + Wd, h0, h1, 'xX');
-        b.box('e', x1, x1 + 0.5, tc - 0.6, tc + 0.6, h0 + 0.5, h1 - 0.4, 'yY');      // (the gangway)
-      }
-      // the side picture once along each car
-      const sg = b.geometry('s'), uv = sg.attributes.uv;
-      for (let q = 0; q < uv.count; q += 4) { uv.setXY(q, 0, 0); uv.setXY(q + 1, 1, 0); uv.setXY(q + 2, 1, 1); uv.setXY(q + 3, 0, 1); }
-      const grp = new THREE.Group();
-      grp.add(new THREE.Mesh(sg, sideMat), new THREE.Mesh(b.geometry('r'), roofMat), new THREE.Mesh(b.geometry('e'), endMat));
-      this.scene.add(grp);
-      return { grp, ax: new THREE.Vector3(1, 0, 0), dir, pos: -dir * 1e4, state: 'away', t: 0 };
-    };
+    const sideMat = new THREE.MeshStandardMaterial({ map: tex(side), roughness: 0.45, metalness: 0.1 });
+    const endMat = new THREE.MeshStandardMaterial({ color: 0xd9d3b6, roughness: 0.55, metalness: 0.1 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d9194, roughness: 0.6, metalness: 0.2 });
+    const { tN, tS, rb } = this.pf;
+    // one car about its own middle: x along it, y across
+    const b = new Builder(this.world), Wd = 1.56, h0 = rb + 0.15, h1 = rb + 3.7, x0 = -CAR / 2 + 0.25, x1 = CAR / 2 - 0.25;
+    b.box('s', x0, x1, -Wd, Wd, h0, h1, 'yY');
+    b.box('r', x0, x1, -Wd, Wd, h1, h1 + 0.15, 'Z');
+    b.box('e', x0, x1, -Wd, Wd, h0, h1, 'xX');
+    b.box('e', x1, x1 + 0.5, -0.6, 0.6, h0 + 0.5, h1 - 0.4, 'yY');      // (the gangway)
+    const sg = b.geometry('s'), uv = sg.attributes.uv;                  // the side picture once along the car
+    for (let q = 0; q < uv.count; q += 4) { uv.setXY(q, 0, 0); uv.setXY(q + 1, 1, 0); uv.setXY(q + 2, 1, 1); uv.setXY(q + 3, 0, 1); }
+    this.carMeshes = [[sg, sideMat], [b.geometry('r'), roofMat], [b.geometry('e'), endMat]].map(([g, m]) => {
+      const im = new THREE.InstancedMesh(g, m, CARS * 2);
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(im);
+      return im;
+    });
     // the north track eastwards (외선, to 이대), the south one westwards (내선, to 홍대입구)
-    this.trains.push(mk(tN, 1), mk(tS, -1));
-    this.trains[0].t = 18; this.trains[1].t = 58;
+    const mk = (tc, dir, t) => ({ tc, dir, t, grp: { visible: false }, state: 'away' });
+    this.trains.push(mk(tN, 1, 18), mk(tS, -1, 58));
     this.trainLen = CARS * CAR;
+    this.carM = new THREE.Matrix4();
+    this.updateTrains(0);
   }
 
   updateTrains(dt) {
     const L = this.trainLen, P = (PF_X1 - PF_X0) / 2, OUT = P + L + 40, CYCLE = 85, IN = 14, STOP = 22, GO = 16;
+    const xm = (PF_X0 + PF_X1) / 2, SEEN = P + 30 + CAR, M = this.carM;
+    let n = 0;
     for (const tr of this.trains) {
       tr.t = (tr.t + dt) % CYCLE;
       const t = tr.t;
-      let s;                                                    // the train's middle along x, in its own direction
+      let s;                                                    // the train's middle along the line, in its own direction
       if (t < IN) { const f = t / IN; s = -OUT * (1 - f) * (1 - f); }                 // coming in, braking to a stop
       else if (t < IN + STOP) s = 0;
       else if (t < IN + STOP + GO) { const f = (t - IN - STOP) / GO; s = OUT * f * f; }
       else s = OUT * 2;                                          // (gone: out of the station)
       tr.speed = Math.abs(s - (tr.s ?? s)) / Math.max(dt, 1e-3);
       tr.s = s;
-      tr.grp.position.copy(tr.ax).multiplyScalar(tr.dir * s);
       tr.grp.visible = Math.abs(s) < OUT * 1.5;
+      for (let k = 0; k < CARS; k++, n++) {
+        const u = tr.dir * s + (k - (CARS - 1) / 2) * CAR;      // (the car's middle from the platforms' middle)
+        if (Math.abs(u) > SEEN) M.makeScale(0, 0, 0);            // (beyond the tunnels' drawn ends)
+        else {
+          const [x, y, th] = bend(xm + u, tr.tc);
+          M.makeRotationY(th).setPosition(x, 0, -y);
+        }
+        for (const im of this.carMeshes) im.setMatrixAt(n, M);
+      }
     }
+    for (const im of this.carMeshes) im.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- each frame
@@ -917,7 +1024,7 @@ export class Subway {
   }
   // the place's name at (x, y campus, z 해발: the walker's feet), for a note put there (src/memos.js)
   placeAt(x, y, z) {
-    if (z < HALL - 1.2) return z < B2 + 1.2 ? `신촌역 승강장 (${y > PF_YC ? '이대 · 시청' : '홍대입구 · 합정'} 방면)` : '신촌역 승강장 계단';
+    if (z < HALL - 1.2) return z < B2 + 1.2 ? `신촌역 승강장 (${unbendY(x, y) > PF_YC ? '이대 · 시청' : '홍대입구 · 합정'} 방면)` : '신촌역 승강장 계단';
     if (Math.abs(z - HALL) < 0.6 && x > HX0 && x < HX1 && y > HY0 && y < HY1) return '신촌역 대합실';
     let best = null, bd = Infinity;
     for (const S of this.S) { const d = Math.hypot(x - S.f.x, y - S.f.y); if (d < bd) { bd = d; best = S; } }
@@ -967,12 +1074,13 @@ export class Subway {
       const y = north ? yN0 + 1.0 + r() * (yN1 - yN0 - 2.0) : yS0 - 1.0 - r() * (yS0 - yS1 - 2.0);
       if (this.pfStairs.some((s) => x > s.box[0] - 3 && x < s.box[1] + 1 && y > s.box[2] - 1 && y < s.box[3] + 1)) continue;
       const a = cast.make(id, null, crowdLook(id, 300 + k + this.no * 20));
-      a.holder.position.set(x, B2, -y);
-      a.holder.rotation.y = (north ? 0 : Math.PI) + (r() - 0.5) * 1.2;      // (facing the track)
+      const [bx, by, th] = bend(x, y);
+      a.holder.position.set(bx, B2, -by);
+      a.holder.rotation.y = (north ? 0 : Math.PI) + th + (r() - 0.5) * 1.2;      // (facing the track)
       play(a, 'idle', { fade: 0 });
       a.mixer.update(r() * 3);
       this.scene.add(a.holder);
-      this.colPf.addCircle(x, y, 0.3);
+      this.colPf.addCircle(bx, by, 0.3);
       this.people.push({ a });
       await new Promise((res) => requestAnimationFrame(res));
     }
