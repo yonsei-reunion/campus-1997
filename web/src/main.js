@@ -139,6 +139,7 @@ const CAR_MAX_MOBILE = 250;
 // campus the cells within 250 m are 62 MB of vertices, within 350 m 87 MB, within 450 m 100 MB, of 141 MB in all
 const LITE_REACH = 250, LITE_KEEP = 330;
 const LITE_TOWN = 300;                  // m north of the gate: nearer than this (or south of it) such a phone takes the town in
+const LITE_TOWN_KEEP = 380;             // ... and farther than this it takes it out again
 const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
 const SHRUB_FAR = 25;   // shrubs, hedges and flower beds farther than this: theirs (blender/shrubs.py far_version)
@@ -2904,8 +2905,9 @@ async function main() {
   };
   // (a phone short of memory: the cells round the view only, chunks.js stream)
   if (!SKIP.has('stream')) chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity, LITE ? LITE_KEEP : Infinity);
-  // (a phone short of memory sets in only the cells within LITE_REACH: no stand-in from afar for the others)
+  // (a phone short of memory sets in only the cells within LITE_REACH, and takes the others' stand-ins made already)
   if (!LITE) chunks.startFar();
+  else if (!SKIP.has('far')) chunks.liteFar(MODELS + 'far/', () => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; });
   // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
   // stand-ins stand at the origin) and the kits' parts (they move their instances, never themselves)
   for (const g of Object.values(chunks.groups)) holdStill(g);
@@ -2932,8 +2934,10 @@ async function main() {
     for (const o of hold.children) sunMap.patchScene(o, farScenery);
     await texturesReady([hold]);
     await compileLate(renderer, hold, camera, scene);
-    for (const o of [...hold.children]) scene.add(o);
+    const parts = [...hold.children];
+    for (const o of parts) scene.add(o);
     festivalBanner();
+    return parts;
   }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; }));
   // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
   if (!campus.town) cellsIn2.then(() => loading.settled());
@@ -2942,15 +2946,24 @@ async function main() {
     // A phone short of memory: the town not behind the title card (an iPhone with 4 GB had its page closed there,
     // seconds after the loading screen, 2026-12-16) but once the walk or the flight is under way and within LITE_TOWN
     // of the gate. Its houses come into view then, as a late cell's halls do.
+    // Taken out again past LITE_TOWN_KEEP (its 27 MB of vertices were the largest part a long tour added, and an
+    // iPhone 13's page was closed 4.5 minutes into one: TECH_NOTE.md 「4 GB 아이폰」), and in again when the view comes
+    // back (the file from the browser's cache).
     cellsIn2.then(() => loading.settled());
-    const look = setInterval(() => {
+    let town = null;                       // its parts in the scene
+    setInterval(() => {
       if (!$('#intro').hidden) return;
-      const f = bird.active ? bird.focus : camera.position;
-      if (-f.z > campus.spawn.pos[1] + LITE_TOWN) return;
+      const f = bird.active ? bird.focus : camera.position, north = -f.z - campus.spawn.pos[1];
+      if (town && north > LITE_TOWN_KEEP) {
+        for (const g of town) { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
+        town = null;
+        window.__y97.townReady = null;
+        ev('동네 치움');
+        return;
+      }
       // (not while the cells a walk or a flight was set down among still come in, and no cell while the town does)
-      if (chunks.arrivals.size) return;
-      clearInterval(look);
-      chunks.hold = loadTown().finally(() => { chunks.hold = null; });
+      if (town || window.__y97.townReady || north > LITE_TOWN || chunks.arrivals.size) return;
+      chunks.hold = loadTown().then((parts) => { town = parts ?? null; }).finally(() => { chunks.hold = null; });
     }, 1000);
   }
 }

@@ -123,6 +123,8 @@ export const LITE = liteMode();
 //              late       the late textures alone (materials.js upgradeTextures)
 //              parallel   the shaders all compiled at once in the background (KHR_parallel_shader_compile): a few
 //                         at a time instead, each waited for (warmup.js compileInSlices)
+//              ktx        the GPU-compressed copies of the textures (materials.js liteKtx): the images as before
+//              far        the cells' stand-ins made already (chunks.js liteFar): no hall past the cells' reach
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
 // The shaders a few at a time, each waited for (warmup.js compileInSlices), where the browser could compile them all
 // at once in the background (three's compileAsync on KHR_parallel_shader_compile): on an iPhone and an iPad. An

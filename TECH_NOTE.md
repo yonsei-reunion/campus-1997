@@ -420,17 +420,25 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
     - 작은 텍스처 모드(`util.js` `LITE`: 닫힌 뒤에 다시 열린 페이지, 화면 폭 320 · 375 · 390 · 414 인 아이폰, `?lite`)
       - 텍스처 512 px, 벽 · 땅의 요철 · 거칠기 지도 256 px, 하늘과 해 그림자 지도 2048 px(`liteMax`)
       - GPU 에 올린 텍스처의 원본(`ImageBitmap`)을 닫음(`materials.js` `upload`): 쥔 원본 134 → 60 MB. 묶음의 원본, 타일 사본이 있는 것, 사람 텍스처와 해 그림자 지도는 남김(초상화처럼 따로 가진 WebGL 컨텍스트가 한 번 더 올림: 닫으면 초상화가 어둡게 나옴)
-      - 보는 곳에서 250 m 안의 칸만 받고 330 m 밖의 칸은 치움(`chunks.js` `stream` 의 `reach` · `keep`, `_drop`). 먼 대역 모델 없음
+      - 보는 곳에서 250 m 안의 칸만 받고 330 m 밖의 칸은 치움(`chunks.js` `stream` 의 `reach` · `keep`, `_drop`)
+      - 칸의 먼 대역 모델은 데스크톱 게임이 만든 것을 파일로 받음(`tools/far_cells.mjs` → `assets/models/far/`, `chunks.js` `liteFar`): 칸이 들어와 있지 않은 동안 1000 m 안의 것을 보임. 76칸 14 MB(위치 int16, 법선 int8, bake uint8: 데스크톱이 만드는 것은 24 MB). 두 GLB 의 sha1 이 맞을 때만 빌드가 내보냄(`vite.config.js` `farFresh`). 둘러보기의 버퍼 +4 ~ 10 MB
+      - 텍스처는 GPU 압축 KTX2 사본으로(`tools/lite_textures.py`, `materials.js` `liteKtx` · `compressedInto`): 색 · 거칠기 · 잎 · 간판은 ETC1S(아이폰에서 ETC2, 픽셀당 0.5 바이트, 알파가 있으면 1), 노멀 · 동상의 ORM · 땅 지도(`ground_*`) · 하늘은 UASTC(아이폰에서 ASTC 4×4, 1 바이트). 그림으로 올리면 4 바이트. 134장 10.4 MB, 작은 텍스처 모드가 줄이던 크기 그대로. 같은 텍스처 객체를 압축 텍스처로 바꿔(타일 사본 · 묶음이 그대로 쥠) 올린 뒤 단계 배열을 놓음. 사람 · 해 그림자 지도(`keep`)와 런타임에 그리는 캔버스(현수막 · 게시판)는 그대로
+      - 나무 임포스터의 한 면 64 → 32 텍셀(`impostors.js` `CELL`): 54장 23 → 6 MB. 230 m 밖의 나무가 화면에서 80 픽셀쯤
+      - 신촌 동네는 정문에서 북쪽으로 380 m 를 넘으면 치우고(`LITE_TOWN_KEEP`, 정점 27 MB), 300 m 안으로 오면 다시 받음
       - 칸의 정점 속성 가운데 위치 · 인덱스만 페이지에 남김(`chunks.js` `_lean`): 칸 141 MB 가운데 위치는 32 MB 이고, 법선 · uv · bake · edge · solid 는 GPU 만 읽음. 충돌 계산(BVH)은 위치만 씀
       - 걷기 · 비행을 내려놓는 자리의 칸은 하나씩 차례로(`serial`), 신촌 동네는 그 칸들이 다 들어온 뒤 정문에서 300 m 안일 때, 받는 동안 다른 칸은 기다림(`hold`)
     - 게임 중에 닫힌 페이지도 다음 로딩이 알아챔: 다 들어온 뒤에는 5초마다 기록을 쓰고(`loading.js` `beat`, `loaddiag.js` 의 `live`), 그 기록이 1분 안이면 작은 텍스처 모드로 넘어가며 안내를 띄움(`play_died`)
   - 지금(빌드 1698f93e, 실제 기기)
     - iPhone 13: 로딩 약 40초, 시작 화면 5분 넘게, 걷기, 「날아서 둘러보기」 29곳 중 16곳(4분 반)까지. 그 뒤 한 번 닫히고 다시 열림
     - iPhone 12(iOS 17.0) · iPhone SE 2022(iOS 15.5): 로딩과 걷기 1분. iPhone 15(6 GB, 보통 모드): 로딩과 걷기 그대로
-  - 남은 것: 캠퍼스 전체를 오래 돌면 한도에 닿음. 작은 텍스처 모드의 둘러보기 110초에 GPU 요청량 434 MB(텍스처 251 · 버퍼 178: 건물 칸 81, 동네 27, 사람 · 나무 · 소품)
-    - 텍스처가 가장 큼. GPU 압축 텍스처(KTX2 · ASTC)로 바꾸면 같은 해상도에서 여섯 배쯤 작아짐: 변환 단계와 로더가 필요한 큰 일
-    - 동네를 멀어지면 치우기(27 MB), 칸을 치우는 거리 더 줄이기, 작은 텍스처 모드에도 먼 대역 모델 쓰기(지금은 250 m 밖의 건물이 보이지 않음)
+  - 헤드리스(아이폰 UA, 화면 390 × 700, `?gpulog`, 「날아서 둘러보기」 4분)의 GPU 요청량, 2026-12-16
+    - 전: 시작 화면 305 MB(텍스처 225), 둘러보기 100초 424 MB · 120초 439 MB 로 계속 늘어남(텍스처 250 · 버퍼 179)
+    - 후(KTX2 · 임포스터 · 동네 치우기 · 대역 모델): 시작 화면 205 MB(텍스처 122), 둘러보기 120초에 가장 많아 325 MB(텍스처 130 · 버퍼 189), 동네를 치운 뒤 282 ~ 297 MB
+    - 헤드리스는 ETC1S 를 BC7(1 바이트)로 풀어, 아이폰(ETC2, 0.5 바이트)보다 텍스처가 큼
+    - 남은 큰 것: 런타임에 그리는 캔버스 텍스처 29 MB(현수막 2048 폭 띠, 게시판 1600 × 900), 땅 지도 19 → 5 MB(압축 뒤), 후처리 버퍼 16 MB, 사람 얼굴 아틀라스 8 MB
+  - 남은 것
     - 화면 폭 390 은 6 GB 기종도 작은 텍스처 모드가 됨(브라우저가 램을 알려 주지 않음). `?lite=0` 으로 보통 모드
+    - 런타임 캔버스 텍스처(현수막 · 게시판)를 작은 텍스처 모드에서 작게, 칸을 치우는 거리 줄이기: 실제 기기에서 여유가 모자라면
   - 실제 기기에서 보는 법: `/iphone-test`(BrowserStack Live · Automate, 진단 스위치와 화면의 진단 줄 읽는 법)
     - `&gpulog`: GPU 에 요청한 텍스처 · 버퍼 · 렌더버퍼의 양과 직전에 한 일(`gpulog.js`). 컨텍스트를 잃은 창, 닫힌 뒤 다음 로딩의 「닫히기 전」 줄에 보임
     - `skip=portraits,post,bitmaps,stream,late,parallel`: 하나씩 끄기. `hog=gpu|buf|cpu`: 더미 메모리를 6초마다 늘려 여유를 측정
@@ -1106,6 +1114,8 @@ blender -b --factory-startup --python blender/build.py            # 모든 GLB �
 blender -b --factory-startup --python blender/build.py -- blend   # + 편집용 assets_src/yonsei1997_campus.blend
 blender -b --factory-startup --python blender/sky_bake.py         # 하늘 텍스처, 태양 방향, 해를 지운 환경광
 node tools/bake_sun_shadows.mjs <포트>   # (web 에서 npx vite 를 띄운 뒤) 폰용 구운 해 그림자 · 걷는 면 높이
+node tools/far_cells.mjs <포트>          # 작은 텍스처 모드(4 GB 아이폰)가 받는 칸의 먼 대역 모델 (건물 · 랜드마크 GLB 뒤에)
+python tools/lite_textures.py            # 작은 텍스처 모드의 KTX2 텍스처 (PBR · 잎 · 간판 · 하늘을 고친 뒤, mobile_textures.py 다음)
 python3 tools/fetch_mocap.py                                      # 사람 리그의 모션 캡처 원본 (assets_src/mocap/, 33 MB)
 blender -b --factory-startup --python blender/characters.py       # 사람 17명 + 리그 2개 (assets_src/quaternius/ · assets_src/mocap/ 필요)
 blender -b --factory-startup --python blender/characters.py -- hoops   # 농구 시합의 동작 클립 파일 둘(hoops-*.glb)만

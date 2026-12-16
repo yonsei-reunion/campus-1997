@@ -67,6 +67,32 @@ function phoneCopies() {
   return out;
 }
 
+// The GPU-compressed copies for a phone short of memory (tools/lite_textures.py): source -> [its KTX2, sRGB, flipped],
+// for the sources the copies were made from as they are now (src/materials.js liteKtx). A source served as its WebP
+// (assetHashes) is named so too, as the game asks for it then.
+function liteCopies() {
+  const pub = new URL('./public/', import.meta.url).pathname;
+  let rec = {};
+  try { rec = JSON.parse(readFileSync(new URL('../tools/lite_sources.json', import.meta.url), 'utf8')); } catch { /* none yet */ }
+  const out = {};
+  for (const [key, [ktx, , , srgb, flip, sha]] of Object.entries(rec)) {
+    if (!existsSync(join(pub, key)) || !existsSync(join(pub, ktx))) continue;
+    if (createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') !== sha) continue;
+    out[key] = [ktx, srgb ? 1 : 0, flip ? 1 : 0];
+  }
+  return out;
+}
+
+// The cells' stand-ins for a phone short of memory (tools/far_cells.mjs): offered only while the two GLBs the cells
+// are cut from are the ones they were made from (src/chunks.js liteFar)
+function farFresh() {
+  try {
+    const ix = JSON.parse(readFileSync(new URL('./public/assets/models/far/index.json', import.meta.url), 'utf8'));
+    return ['buildings', 'landmarks'].every((k) => createHash('sha1')
+      .update(readFileSync(new URL(`./public/assets/models/campus_${k}.glb`, import.meta.url))).digest('hex') === ix.src[k]);
+  } catch { return false; }
+}
+
 // The first files main.js asks for (src/main.js main()), named in play.html (the game) so that they come down beside the scripts
 // rather than after them: main.js fetches the same URLs (src/util.js versioned()) and takes these answers.
 const FIRST = ['data/campus.json', 'data/materials.json', 'data/sky.json', 'data/entrances.json', 'data/terrain_near.bin',
@@ -147,6 +173,8 @@ export default defineConfig(({ command }) => {
       __BUILD__: JSON.stringify(build),
       __ASSETS__: JSON.stringify(hashes),
       __PHONE__: JSON.stringify(phoneCopies()),
+      __LITE_KTX__: JSON.stringify(liteCopies()),
+      __FAR_CELLS__: JSON.stringify(farFresh()),
     },
   };
 });

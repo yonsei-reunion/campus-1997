@@ -12,6 +12,13 @@ import { texturesReady } from './materials.js';
 import { cellStandIn, FAR_IN, FAR_OUT } from './farlod.js';
 import { compileLate, paintTurn } from './warmup.js';
 import { ev } from './gpulog.js';
+import { versioned } from './util.js';
+
+// A phone short of memory (util.js LITE) never has the cells past its reach to make their stand-ins from: it takes
+// them made already (tools/far_cells.mjs, while they match the GLBs: vite.config.js farFresh), each cell's within
+// LITE_FAR of the view, shown while the cell itself is not in (liteFar)
+const FAR_CELLS = __FAR_CELLS__;
+const LITE_FAR = 1000;
 
 export const NEAR_R = 250;                // m from the gate (and from wherever the walk is set down) to the cell's box
 const AHEAD = 3;                          // download ahead of the one cell being assembled
@@ -231,6 +238,60 @@ export class CampusChunks {
     }
   }
 
+  // A phone short of memory (util.js LITE): the cells' stand-ins from a file (tools/far_cells.mjs), one at a time,
+  // the nearest first, those within LITE_FAR of the view; each shown while its cell is not in (_place, _drop). Some
+  // 14 MB on the GPU when all are in, where the cells themselves are 141 MB; their arrays let go once up there (none
+  // is walked or hit: the walker's walls are the cells').
+  async liteFar(dir, focus) {
+    if (!FAR_CELLS) return;
+    let ix;
+    try { ix = await (await fetch(versioned(dir + 'index.json'))).json(); } catch { return; }
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (this.arrivals.size) continue;
+      const [x, y] = focus();
+      const next = this.files.filter((f) => !f.lite && !f.in && ix.cells[f.file] && away(f, x, y) <= LITE_FAR)
+        .sort((a, b) => away(a, x, y) - away(b, x, y))[0];
+      if (!next) continue;
+      try {
+        const buf = await (await fetch(versioned(dir + next.file.replace(/\.glb$/, '.bin')))).arrayBuffer();
+        next.lite = this._liteStandIn(next, ix.cells[next.file], buf);
+      } catch (e) {
+        console.warn('campus cell stand-in', next.file, e);
+        next.lite = new THREE.Group();          // (not asked for again)
+      }
+    }
+  }
+
+  _liteStandIn(f, list, buf) {
+    const group = new THREE.Group();
+    group.name = 'far:' + f.file;
+    const gone = function () { this.array = new this.array.constructor(0); };
+    for (const m of list) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new THREE.InterleavedBuffer(new Int16Array(buf, m.pos, m.n * 4), 4);
+      const nrm = new THREE.InterleavedBuffer(new Int8Array(buf, m.nrm, m.n * 4), 4);
+      geo.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true));
+      geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(nrm, 3, 0, true));
+      geo.setAttribute('solid', new THREE.BufferAttribute(new Uint16Array(buf, m.solid, m.n * 4), 4, true));
+      if (m.bake !== null) geo.setAttribute('bake', new THREE.BufferAttribute(new Uint8Array(buf, m.bake, m.n * 4), 4, true));
+      geo.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf, m.idx, m.ni) : new Uint16Array(buf, m.idx, m.ni), 1));
+      geo.computeBoundingSphere();
+      for (const a of [pos, nrm, geo.attributes.solid, geo.attributes.bake, geo.index]) a?.onUpload(gone);
+      const mesh = new THREE.Mesh(geo, this.lib.solid(m.kind === 'baked'));
+      mesh.name = `far|${m.kind}|${f.file}`;
+      mesh.position.set(...m.mid);
+      mesh.scale.setScalar(m.half);
+      group.add(mesh);
+    }
+    this.onPrepare?.(group);
+    this.groups[f.kind].add(group);
+    group.updateMatrixWorld(true);              // (the cells' groups hold still: world.js holdStill)
+    group.visible = !f.in;
+    ev(`칸 ${f.file} 대역`);
+    return group;
+  }
+
   // A phone short of memory (util.js LITE): of a cell's vertices the page itself reads the positions and the index
   // alone (the walker's walls: a BVH, rays), 32 of the cells' 141 MB; the normals, texture coordinates and the three
   // painted attributes (bake, edge, solid) are for the GPU. Their arrays are let go once each is up there, an empty
@@ -256,6 +317,7 @@ export class CampusChunks {
     if (q >= 0) this.farQueue.splice(q, 1);
     f.group = f.meshes = f.bounds = null;
     f.in = f.urgent = false;
+    if (f.lite) f.lite.visible = true;
     f.p = null;
     this.left++;
     ev(`칸 ${f.file} 치움`);
@@ -307,6 +369,7 @@ export class CampusChunks {
       for (const m of meshes) this.groups[f.kind].add(m);
     }
     f.in = true;
+    if (f.lite) f.lite.visible = false;
     if (f.cell) { f.meshes = meshes; this.farQueue.push(f); this._nextFar(); }
     if (this.late) this.onAdd?.(meshes);
     if (--this.left === 0) this._allIn();

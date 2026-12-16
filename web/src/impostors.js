@@ -14,10 +14,12 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ATMOS, DITHER, derivedCopy, patchShader, pcss } from './materials.js';
-import { MOBILE } from './util.js';
+import { MOBILE, LITE } from './util.js';
 
 const VIEWS = 8;                   // directions round the tree (the first from +z, turning towards +x)
-const CELL = MOBILE ? 64 : 128;    // a side view's width in texels (twice that high); the view from above CELL x CELL
+// a side view's width in texels (twice that high); the view from above CELL x CELL. A phone short of memory (util.js
+// LITE): 32, its 54 atlases 23 -> 6 MB on the GPU (a tree 230 m off is some 80 pixels high on its screen)
+const CELL = LITE ? 32 : MOBILE ? 64 : 128;
 const W = 4 * CELL, H = 5 * CELL;  // 4 x 2 side views, the view from above in a third row
 export const FADE = 30;            // metres of cross-fade between the model and its impostor
 // the side views' share falls to the view from above between these heights of the view over the tree (radians)

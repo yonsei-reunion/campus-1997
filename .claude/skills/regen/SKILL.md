@@ -77,6 +77,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    ```
    - `Content-Length` 가 디스크의 파일과 다르면 그 vite 는 다른 트리나 옛 파일을 내보내는 것이다. rebase · checkout 뒤에는 vite 를 다시 띄운다(바뀐 파일을 index.html 로 돌려줘 `Unexpected token '<'` 로 굽기가 실패한다).
    - `web/public/assets/textures/sun_shadow.png` · `sun_ground.png` 를 쓴다.
+   - 건물 · 랜드마크 GLB 가 바뀌었으면 이어서 `node tools/far_cells.mjs <포트>`: 작은 텍스처 모드(4 GB 아이폰)가 받는 칸의 먼 대역 모델(`web/public/assets/models/far/`). 두 GLB 의 sha1 이 맞지 않으면 빌드가 내보내지 않아, 그 폰에서 250 m 밖의 건물이 사라진다.
    - 끌 때는 `ss -ltnp | grep :<포트>` 에서 pid 를 읽어 `kill <pid>`. `pkill -f` · `pgrep -f … | xargs kill` 은 자기 셸까지 죽인다.
 7. **뒤 확인.**
    - 화면: `node tools/snapshots.mjs --port <포트> --spec <고친 곳의 카메라 json> --raw $S/shots --no-compose` 로 찍어 **열어 본다**. 폰 경로도 한 번: `--query '?touch'`. `failed shader programs` · `texture units` · `console errors` 가 찍히면 고친다.
@@ -84,10 +85,10 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    - 걷기: 땅 · 계단 · 데크를 고쳤으면 `walk-probe` 스킬.
    - `tools/photofit/.cache/lm_verts.npz` 는 랜드마크 GLB 의 꼭짓점 사본인데 GLB 의 날짜를 보지 않는다. `-- landmarks` 를 돌렸으면 지운다(다음에 읽을 때 다시 만들어짐). 다른 에이전트가 사진 맞춤을 돌리는 중이면 지우지 말고 임시 파일에 새로 써서 `os.replace` 로 바꾼다.
    - 재질: `python3 -c "import json;a=json.load(open('blender/materials.json'));b=json.load(open('web/public/data/materials.json'));print(a==b, set(a)-set(b))"` 가 `True set()` 이어야 한다. 웹 사본에 없는 재질은 게임에서 자홍색이다. `blender/materials.json` 은 손으로 맞춘 형식이라 json.dump 로 다시 쓰지 않고 글로 덧붙인다.
-   - 텍스처: 잎 · 낙엽 PNG 를 손으로 고쳤으면 `python tools/webp_textures.py`, PBR 텍스처 · 하늘을 고쳤으면 `python tools/mobile_textures.py`(둘 다 인자 없이 돌리면 없거나 낡은 것만 다시 만든다. `git status` 로 `tools/webp_sources.json` · `tools/mobile_sources.json` 이 함께 바뀌었는지 본다).
+   - 텍스처: 잎 · 낙엽 PNG 를 손으로 고쳤으면 `python tools/webp_textures.py`, PBR 텍스처 · 하늘을 고쳤으면 `python tools/mobile_textures.py` 뒤에 `python tools/lite_textures.py`(작은 텍스처 모드의 KTX2 사본, 셋 다 인자 없이 돌리면 없거나 낡은 것만 다시 만든다. `git status` 로 `tools/webp_sources.json` · `tools/mobile_sources.json` · `tools/lite_sources.json` 이 함께 바뀌었는지 본다).
    - README · 고증의 화면이 달라졌으면 `update-snapshots` 스킬.
 8. **커밋.** 생성 파일은 소스 커밋과 따로, 맨 끝에 한 번(`shared-commit` 스킬). 흔히 바뀌는 것:
-   `data/campus.json`, `data/debug_map.png`, `data/entrances_generic.json`, `data/terrain_*.npy`, `web/public/data/campus.json` · `entrances.json` · `terrain_*.bin` · `road_meta.json`, `web/public/assets/models/*.glb`(과 `props/` · `veg/`), `web/public/assets/textures/ground_*.png` · `sun_shadow.png` · `sun_ground.png`. `web/public/assets/models/campus/`(칸 파일)는 git 밖이다. `git status --short` 로 실제 바뀐 것만 이름으로 더한다.
+   `data/campus.json`, `data/debug_map.png`, `data/entrances_generic.json`, `data/terrain_*.npy`, `web/public/data/campus.json` · `entrances.json` · `terrain_*.bin` · `road_meta.json`, `web/public/assets/models/*.glb`(과 `props/` · `veg/`), `web/public/assets/textures/ground_*.png` · `sun_shadow.png` · `sun_ground.png`, `web/public/assets/models/far/`. `web/public/assets/models/campus/`(칸 파일)는 git 밖이다. `git status --short` 로 실제 바뀐 것만 이름으로 더한다.
 
 ## 알려진 함정
 

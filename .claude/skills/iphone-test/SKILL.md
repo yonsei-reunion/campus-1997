@@ -71,7 +71,7 @@ node .claude/skills/iphone-test/bs.mjs ladder --device "iPhone 13" --os 17
 | `gpulog` | GPU 에 요청한 텍스처 · 버퍼 · 렌더버퍼를 세고, 한 일을 시각과 함께 적음. 아래 진단 줄이 모두 이것으로 켜짐 |
 | `lite` · `lite=0` | 작은 텍스처 모드를 켬 · 끔(기본은 기기로 정함) |
 | `parallel` | 아이폰에서도 셰이더를 한꺼번에 컴파일(고치기 전의 방식: 대조용) |
-| `skip=a,b` | `portraits` 초상화, `post` 후처리, `bitmaps` 올린 텍스처의 원본, `stream` 로딩 뒤의 칸, `late` 늦은 텍스처, `parallel` 한꺼번에 컴파일 |
+| `skip=a,b` | `portraits` 초상화, `post` 후처리, `bitmaps` 올린 텍스처의 원본, `stream` 로딩 뒤의 칸, `late` 늦은 텍스처, `parallel` 한꺼번에 컴파일, `ktx` 압축 텍스처(전처럼 그림으로), `far` 칸의 먼 대역 모델 |
 | `hog=gpu` · `buf` · `cpu`(`:64`) | 로딩 15초 뒤부터 6초마다 32 MB(또는 적은 수)씩 더미 텍스처 · 버퍼 · 배열을 잡음: 남은 여유를 측정 |
 
 ## 화면에 뜨는 것 읽기

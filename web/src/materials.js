@@ -1,6 +1,6 @@
 // Shared PBR material library, built from data/materials.json (same file Blender uses).
 import * as THREE from 'three';
-import { MOBILE, LITE, SKIP, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
+import { MOBILE, LITE, SKIP, GPULOG, versioned, mulberry, phoneCopy, smallCopy, sharedBlob } from './util.js';
 import { ev } from './gpulog.js';
 import { LITTER_MATS, createLitter, litterEdit } from './litter.js';
 import { wallTone, edgeWear } from './walltone.js';
@@ -33,7 +33,9 @@ const keepImage = new WeakSet();
 const LET_GO = LITE || SKIP.has('bitmaps');
 export function upload(t) {
   gpu?.initTexture(t);
-  if (LET_GO && gpu && !keepImage.has(t) && !copiesOf.get(t)?.length && !waiting.get(t)?.length && t.image?.close) t.image.close();
+  if (!LET_GO || !gpu || keepImage.has(t) || copiesOf.get(t)?.length || waiting.get(t)?.length) return;
+  if (t.image?.close) t.image.close();
+  else if (t.isCompressedTexture) t.mipmaps = [];             // (a compressed one's levels: materials.js loadKtx)
 }
 
 // Desktops: the big textures that have a phone's copy (tools/mobile_textures.py: the close ground and walls, the sky)
@@ -67,8 +69,8 @@ export function upgradeTextures() {
       if (e.done) continue;                     // (a late texture asked for since by what does wait: loadTex)
       e.done = true;
       const { t, url, srgb, flipY, max } = e;
-      const img = await new Promise((r) => imageTexture(url, { srgb, flipY, max }, (nt) => r(nt.image), () => r(null)));
-      if (!img) continue;
+      const nt = await new Promise((r) => imageTexture(url, { srgb, flipY, max }, r, () => r(null)));
+      if (!nt) continue;
       if (gap) await gap;
       ev(`늦은 텍스처 ${url.replace(/\?.*/, '').split('/').slice(-2).join('/')}`);
       const old = t.image;
@@ -76,9 +78,9 @@ export function upgradeTextures() {
       // another size into it, which WebGL refuses)
       t.dispose();
       for (const c of copiesOf.get(t) || []) c.dispose();
-      t.image = img;
+      takeImage(t, nt);
       t.needsUpdate = true;
-      for (const c of copiesOf.get(t) || []) c.needsUpdate = true;
+      for (const c of copiesOf.get(t) || []) { sameAs(c, t); c.needsUpdate = true; }
       for (const draw of packsOf.get(t) || []) draw();      // (it lets its sources go on the GPU: uploaded after)
       upload(t);
       old?.close?.();
@@ -285,6 +287,7 @@ function liteMax(url, max) {
 // keep: its image stays in the page after it is up (upload above: another WebGL context will take it too).
 export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false } = {}, onLoad, onError) {
   if (LITE) max = liteMax(url, max);
+  if (GPULOG) (window.__texAsked ??= []).push({ url, srgb, flipY, max, share, keep });
   if (!BITMAPS) {
     return texLoader.load(url, (t) => {
       if (max < Infinity) { t.image = shrinkImage(t.image, max); t.needsUpdate = true; }
@@ -297,18 +300,71 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   t.userData.url = url;                 // (tools/loadbudget.mjs: which files a part of the scene shows)
   const opts = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
     colorSpaceConversion: srgb ? 'default' : 'none' };
+  const ktx = !keep && liteKtx(url, srgb, flipY);
   // (its turn among the loading screen's downloads: above)
   const first = ordered && !share && firstDepth > 0;
   if (first) firstsLeft++;
   const wait = ordered && !share && !first && (modelsLeft || firstsLeft) ? new Promise((go) => heldBack.push(go)) : null;
-  const image = wait ? wait.then(() => decode(url, share, opts, max)) : decode(url, share, opts, max);
+  const get = ktx ? () => loadKtx(ktx) : () => decode(url, share, opts, max);
+  const image = wait ? wait.then(get) : get();
   image.then((img) => {
-    t.image = img;
+    if (img.isCompressedTexture) compressedInto(t, img, max);
+    else t.image = img;
     t.needsUpdate = true;
     onLoad?.(t);
   }).catch((e) => { console.warn('texture not loaded:', e?.message ?? e); onError?.(e); })
     .finally(() => { if (first) { firstsLeft--; letGo(); } });
   return t;
+}
+
+// A phone short of memory (util.js LITE) takes a texture GPU-compressed where there is a KTX2 copy of its file
+// (tools/lite_textures.py): ETC2 or ASTC on an iPhone, a quarter to an eighth of the memory of the image (4 bytes a
+// pixel) at the same size. An iPhone 13 closed the page in a long tour with 251 MB of textures asked of the GPU, the
+// largest part of it (TECH_NOTE.md 「4 GB 아이폰」). The copy is made at the size LITE draws that texture down to, and
+// flipped and in the colour space it is asked for; asked for another way, the image comes as before. The texture
+// stays the same object (the materials, its tiled copies and the packs hold it): compressedInto makes it a compressed
+// one when the file is in.
+const LITE_KTX = LITE && !SKIP.has('ktx') ? __LITE_KTX__ : {};
+function liteKtx(url, srgb, flipY) {
+  let key = url.split('?')[0].replace(/^\.\//, '');
+  const e = LITE_KTX[key] ?? (key.endsWith('.webp') ? LITE_KTX[key.slice(0, -5) + '.jpg'] ?? LITE_KTX[key.slice(0, -5) + '.png'] : null);
+  return e && !!e[1] === srgb && !!e[2] === flipY ? versioned(e[0]) : null;
+}
+let ktxLoader = null;
+function loadKtx(url) {
+  ktxLoader ??= Promise.all([import('three/examples/jsm/loaders/KTX2Loader.js'), gpuReady]).then(([{ KTX2Loader }, renderer]) => {
+    // (one worker: a phone short of memory, and the files come one or two at a time)
+    const l = new KTX2Loader().setTranscoderPath('assets/basis/').setWorkerLimit(1);
+    l.detectSupport(renderer);
+    return l;
+  });
+  return ktxLoader.then((l) => l.loadAsync(url));
+}
+// t (a texture made for an image) as the compressed texture c, its larger levels left out past `max`; its tiled
+// copies, made before, take it the same way (loadTex)
+const COMPRESSED = ['mipmaps', 'format', 'type', 'generateMipmaps', 'minFilter'];
+function compressedInto(t, c, max = Infinity) {
+  let mips = c.mipmaps;
+  while (mips.length > 1 && Math.max(mips[0].width, mips[0].height) > max) mips = mips.slice(1);
+  Object.setPrototypeOf(t, THREE.CompressedTexture.prototype);      // (its clones are made compressed too)
+  t.isCompressedTexture = true;
+  t.mipmaps = mips;
+  t.image = { width: mips[0].width, height: mips[0].height };
+  t.format = c.format;
+  t.type = c.type;
+  t.generateMipmaps = false;
+  t.minFilter = mips.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+}
+// t takes the image (or the compressed levels) of nt, a texture imageTexture made for the same file
+function takeImage(t, nt) {
+  if (nt.isCompressedTexture) compressedInto(t, nt);
+  else t.image = nt.image;
+}
+function sameAs(copy, t) {
+  if (!t.isCompressedTexture || copy.isCompressedTexture) return;
+  Object.setPrototypeOf(copy, THREE.CompressedTexture.prototype);
+  copy.isCompressedTexture = true;
+  for (const k of COMPRESSED) copy[k] = t[k];
 }
 
 // NOTE: flipY=false everywhere -> matches glTF UV convention (v=0 at the top of the image)
@@ -338,7 +394,7 @@ export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobile
     loading.set(e.t, pr);
     imageTexture(e.url, { srgb, flipY, max: e.max, share: sh }, (nt) => {
       e.t.dispose();
-      e.t.image = nt.image;
+      takeImage(e.t, nt);
       e.t.needsUpdate = true;
       upload(e.t);
       pending.delete(pr); done();
@@ -352,7 +408,7 @@ export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobile
     const { first, full } = firstUrl(url, mobileMax);
     const t = imageTexture(versioned(first), { srgb, flipY, max: MOBILE ? mobileMax : Infinity, share }, (tx) => {
       // clones share the image Source but keep their own version -> bump them once data exists
-      for (const c of waiting.get(tx) || []) c.needsUpdate = true;
+      for (const c of waiting.get(tx) || []) { sameAs(c, tx); c.needsUpdate = true; }
       waiting.delete(tx);
       upload(tx);
       pending.delete(pr); done(); texIn();

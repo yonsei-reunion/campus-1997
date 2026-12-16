@@ -110,11 +110,16 @@ function wrap(gl) {
     [gl.RGB16F]: 8, [gl.RGBA16F]: 8, [gl.R32F]: 4, [gl.RG32F]: 8, [gl.RGBA32F]: 16, [gl.R11F_G11F_B10F]: 4,
     [gl.DEPTH_COMPONENT16]: 2, [gl.DEPTH_COMPONENT24]: 4, [gl.DEPTH_COMPONENT32F]: 4, [gl.DEPTH24_STENCIL8]: 4,
     [gl.DEPTH32F_STENCIL8]: 8, [gl.RGBA]: 4, [gl.RGB]: 4, [gl.LUMINANCE]: 1, [gl.ALPHA]: 1,
+    // GPU-compressed (materials.js loadKtx): ETC1 / ETC2 RGB, S3TC DXT1 half a byte a pixel; ETC2 with alpha, ASTC
+    // 4x4, BC7, DXT3 / 5 one byte
+    0x8D64: 0.5, 0x9274: 0.5, 0x9275: 0.5, 0x9276: 0.5, 0x9277: 0.5, 0x9278: 1, 0x9279: 1, 0x93B0: 1, 0x93D0: 1,
+    0x8E8C: 1, 0x8E8D: 1, 0x83F0: 0.5, 0x83F1: 0.5, 0x83F2: 1, 0x83F3: 1, 0x8C4C: 0.5, 0x8C4D: 0.5, 0x8C4E: 1, 0x8C4F: 1,
   };
   const bpp = (f) => bytesOf[f] ?? 4;
   const sum = { tex: 0, buf: 0, rb: 0, peak: 0 };
   const tex = new Map(), buf = new Map(), rb = new Map();       // object -> bytes
   const at = {};                                                 // binding point -> object
+  const dims = new WeakMap();                                    // texture -> 'w×h format' (a tool's breakdown)
   const set = (map, kind, o, n) => {
     if (!o) return;
     sum[kind] += n - (map.get(o) ?? 0);
@@ -132,6 +137,7 @@ function wrap(gl) {
   on('bindTexture', (target, o) => { at[target] = o; });
   // (storage made with its levels has them counted: generateMipmap adds nothing then)
   const levelsOf = (o, levels) => { if (o && levels > 1) o.__mips = true; return levels > 1 ? 4 / 3 : 1; };
+  on('texStorage2D', (target, levels, f, w, h) => dims.set(at[target], `${w}×${h} ${f.toString(16)} L${levels}`));
   on('texStorage2D', (target, levels, f, w, h) => set(tex, 'tex', at[target], w * h * bpp(f) * faces(target) * levelsOf(at[target], levels)));
   on('texStorage3D', (target, levels, f, w, h, d) => set(tex, 'tex', at[target], w * h * d * bpp(f) * levelsOf(at[target], levels)));
   on('texImage2D', (target, level, f, ...r) => {
@@ -139,6 +145,7 @@ function wrap(gl) {
     const src = r.length >= 5 ? { width: r[0], height: r[1] } : r[2];
     const w = src?.width ?? src?.videoWidth ?? 0, h = src?.height ?? src?.videoHeight ?? 0;
     const o = boundTex(target), cube = target !== gl.TEXTURE_2D;
+    if (o) dims.set(o, `${w}×${h} ${f.toString(16)}${cube ? ' cube' : ''}`);
     set(tex, 'tex', o, cube ? (tex.get(o) ?? 0) + w * h * bpp(f) : w * h * bpp(f));
   });
   on('generateMipmap', (target) => { const o = at[target]; if (o && tex.has(o) && !o.__mips) { o.__mips = true; set(tex, 'tex', o, tex.get(o) * 4 / 3); } });
@@ -225,6 +232,10 @@ function wrap(gl) {
     },
     // the last second's rewrites by buffer: [the buffer's KB, times written]
     get rewrites() { return bigLast; },
+    // bytes asked for one GL texture or buffer (a tool's breakdown by name: renderer.properties' __webglTexture)
+    bytes(o) { return tex.get(o) ?? buf.get(o) ?? 0; },
+    get textures() { return [...tex].map(([o, b]) => [o, b, dims.get(o) ?? '']); },
+    get buffers() { return [...buf]; },
     get line() { return `GPU ${mb(sum.tex + sum.buf + sum.rb)} MB(텍스처 ${mb(sum.tex)} · 버퍼 ${mb(sum.buf)} · 렌더버퍼 ${mb(sum.rb)})`; },
     // the largest textures: [MB, how many of that size]
     get top() { const by = {}; for (const n of tex.values()) { const k = (n / 1048576).toFixed(1); by[k] = (by[k] ?? 0) + 1; } return Object.entries(by).map(([k, n]) => [+k, n]).sort((a, b) => b[0] * b[1] - a[0] * a[1]).slice(0, 8); },
