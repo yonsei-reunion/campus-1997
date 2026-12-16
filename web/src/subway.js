@@ -1,19 +1,24 @@
 // 2호선 신촌역 안 (2026-12-05): one station under the junction for all eight entrances (campus.json town.entrances).
-// Each corner's two stairs come down to a small hall of their own, a passage from there to the concourse under the
-// middle of the junction (매표소, 승차권 자동발매기, the exit map), two lines of gates, and beyond each the stairs down to
-// its side platform, the trains of both ways coming in and going out. Loaded only when the walker says yes to
+// Each corner's two stairs come down to a small hall of their own and from there into the concourse, one long hall
+// over the platforms and bent with them (매표소, 승차권 자동발매기, the exit map): two groups of gates, west and east,
+// each with a row for either platform, and inside each row two stairs down to its side platform (four to a
+// platform), the trains of both ways coming in and going out. Loaded only when the walker says yes to
 // 「신촌역 안으로 들어가시겠습니까?」; the walker comes out by whichever stairs it goes up.
 // (main.js enterSubway: a dynamic import, no file of its own beyond this code: every surface is drawn here, its
 // pictures on canvases), and drawn as a scene of its own: while the walker is inside, nothing of the campus or the
 // streets is updated or drawn (main.js frame), so it costs the walk outside nothing.
 //
 // The 1997 station (고증 4.10.13): opened 1984-05-22, under 신촌로 at the junction; two side platforms on two tracks, one
-// way each (no crossing over inside the gates), so the north gates go to the platform for 이대 · 시청 (외선순환,
-// left-hand running: the north track eastwards) and the south ones to the one for 홍대입구 · 합정 (내선순환). No platform
+// way each (no crossing over inside the gates), so the north gates go to the platform for 홍대입구 · 합정 (외선순환;
+// 2호선 keeps to the right: the north track westwards, as the name plate photographed on the north platform in 2007
+// points) and the south ones to the one for 이대 · 시청 (내선순환). No platform
 // doors then (2009), magnetic tickets through tripod gates, bought at the machines or the booth (1구간 보통권: 400원,
-// 450원 from 1997-07-04). The layout is the usual shallow cut-and-cover station of the line (concourse B1, platform
-// B2), not the plan of 신촌역 itself. What is 신촌역's own: the platforms bent with the line (PF_R), the signs' colours
-// (the way out yellow, the line's green), the name plates (number 40, Shinch'on), the cream and green trains.
+// 450원 from 1997-07-04). The layout is 신촌역's own as its guide map of 2026 draws it (서울교통공사 역 이용안내도,
+// reference/2026_신촌역_역이용안내도.jpg; 고증 4.10.13 「지금의 역 이용안내도에서 읽은 구조」): the concourse along the
+// tracks, exits 1 - 4 into the middle of its north side, 7 · 8 at its south-west corner, 5 · 6 at the south-east, the
+// gates and the stairs as above. The map is not to scale: the sizes are fitted to the eight entrances of the 1997
+// scans and to the platforms. Also 신촌역's own: the platforms bent with the line (PF_R), the signs' colours (the way
+// out yellow, the line's green), the name plates (number 40, Shinch'on), the cream and green trains.
 //
 // Coordinates: three's (x east, y up, z = -north), drawn through a frame: (u, v, h) → the world (Builder.w). The world
 // frame has u = x, v = y (campus), h = the height above sea; an entrance's frame has u along its long side towards its
@@ -48,12 +53,14 @@ function bend(x, y) {
   const sg = Math.sign(u), th = sg * a, v = y - PF_YC;
   return [PF_XM + sg * (PF_FLAT + PF_R * Math.sin(a)) - v * Math.sin(th), PF_YC + PF_R * (1 - Math.cos(a)) + v * Math.cos(th), th];
 }
-// a world point's place across the straight layout (its y): which platform it is on
-function unbendY(x, y) {
+// a world point's place in the straight layout
+function unbend(x, y) {
   const u = x - PF_XM;
-  if (Math.abs(u) <= PF_FLAT) return y;
-  return PF_YC + PF_R - Math.hypot(x - (PF_XM + Math.sign(u) * PF_FLAT), y - (PF_YC + PF_R));
+  if (Math.abs(u) <= PF_FLAT) return [x, y];
+  const sg = Math.sign(u), cx = PF_XM + sg * PF_FLAT, cy = PF_YC + PF_R;
+  return [PF_XM + sg * (PF_FLAT + PF_R * Math.atan2(sg * (x - cx), cy - y)), PF_YC + PF_R - Math.hypot(x - cx, y - cy)];
 }
+const bent = (pts) => pts.map(([x, y]) => bend(x, y).slice(0, 2));
 // [x0, x1] in pieces short enough to follow the bend (3.6 m: six of the walls' 0.6 m pictures)
 function pieces(x0, x1) {
   const out = [x0];
@@ -61,26 +68,42 @@ function pieces(x0, x1) {
   out.push(x1);
   return out;
 }
-// the builder of the station: a frame marked bent draws its (u, v) (the straight layout's x, y) through bend()
+// the builder of the station: a frame marked bent lies in the straight layout (its x, y, c, s there) and is drawn
+// through bend(); a frame with m -1 has its v turned over (a stair of the other hand: its faces turned back here)
+const straight = (f, u, v) => { const vv = f.m < 0 ? -v : v; return [f.x + u * f.c - vv * f.s, f.y + u * f.s + vv * f.c]; };
 class Bent extends Builder {
   w(u, v, h) {
-    if (!this.f.bent) return super.w(u, v, h);
-    const [x, y] = bend(u, v);
-    return [x, h, -y];
+    const f = this.f;
+    if (!f.bent) return super.w(u, f.m < 0 ? -v : v, h);
+    const [x, y] = bend(...straight(f, u, v));
+    return [x, f.z + h, -y];
+  }
+  quad(m, a, b, c, d, su = 1, sv = 1, uv0 = [0, 0], uvs = null) {
+    if (!(this.f.m < 0)) return super.quad(m, a, b, c, d, su, sv, uv0, uvs);
+    return super.quad(m, d, c, b, a, su, sv, uv0, uvs && [uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3], uvs[0], uvs[1]]);
   }
 }
 const SW = 1.3;                            // half the width of the stairs down to a platform
-// the concourse (world x, y) and its two paid sides (north, south): between PAID_X, behind the gates at GATE_N / GATE_S
-const HX0 = -130, HX1 = -64, HY0 = -972, HY1 = -948;
-const PAID_X = [-112, -82], GATE_N = -956, GATE_S = -964;
-// the corners: their two stairs, how far under the higher walk their small hall lies, where its passage comes into
-// the concourse. 'line': the two stairs come down head-on, the hall between them (a passage out of its side);
-// 'hub': they come down at an angle, into a hall of the given box (world x0, x1, y0, y1)
+// The concourse: laid out in the platforms' straight (x, y) and bent with them. Its two gate groups (PENS: west,
+// east), each a paid strip along either long wall between x0 and x1 behind a row of gates (GATE_N / GATE_S) about
+// gx, and in each strip the tops of two stairs down to that side's platform: the west one goes down westwards, the
+// east one eastwards (so the inner two of a platform come down towards each other at its middle)
+const HX0 = -151, HX1 = -43, HY0 = -972, HY1 = -948;
+const GATE_N = -956, GATE_S = -964;
+const PENS = [{ x0: -136.6, x1: -107.4, gx: -122, sx: [-130, -114] }, { x0: -86.6, x1: -57.4, gx: -72, sx: [-80, -64] }];
+// the way in from exits 1 - 4: a neck out of the middle of the north wall (its middle x, half width, its head's y)
+const NECK = { x: -97, hw: 4, y: -941.5 };
+// the corners: their two stairs, how far under the higher walk their small hall lies (or its level), how it joins
+// the concourse.
+// 'line': the two stairs come down head-on, the hall between them; a passage out of its side as far as via, then
+// along the concourse to the neck (to), down to the concourse's level on the way.
+// 'hub': they come down at an angle, into a hall of the given box (world x0, x1, y0, y1); mouth: a passage from it
+// into the concourse's south wall there (the straight layout's x); none: the box itself reaches into the concourse
 const CORNERS = [
-  { ex: [1, 2], kind: 'line', depth: 6.6, mouth: [-117.9, HY1], label: ['신촌 로터리 · 금강제화', '연세대학교'] },
-  { ex: [3, 4], kind: 'line', depth: 6.0, mouth: [-78.2, HY1], label: ['신촌 로터리 · 홍익문고', '연세대학교'] },
-  { ex: [5, 6], kind: 'hub', depth: 6.6, box: [-46.6, -40.6, -985.3, -979.5], mouth: [HX1, -967], label: ['신촌로', ''] },
-  { ex: [7, 8], kind: 'hub', depth: 6.2, box: [-155.6, -148.4, -975.35, -969.0], mouth: [HX0, -967], label: ['그랜드백화점', ''] },
+  { ex: [1, 2], kind: 'line', depth: 6.6, via: [-119.5, -944], to: [-100, -944], label: ['신촌 로터리 · 금강제화', '연세대학교'] },
+  { ex: [3, 4], kind: 'line', depth: 6.0, via: [-75.5, -944], to: [-94, -944], label: ['신촌 로터리 · 홍익문고', '연세대학교'] },
+  { ex: [5, 6], kind: 'hub', depth: 6.6, box: [-46.6, -40.6, -985.3, -979.5], mouth: -47, label: ['신촌로', ''] },
+  { ex: [7, 8], kind: 'hub', level: HALL, box: [-156.5, -148.4, -975.8, -967.0], label: ['그랜드마트', ''] },
 ];
 // The signs' colours (중앙일보 1984-05-19, at the line's opening: 2호선's signs green, the ways out yellow; the same
 // in the stations of 1999, 서울연구원 33198 · 33560; the samples of 「서울지하철 디자인 통합규정」 1982 in 서울역사박물관's
@@ -157,14 +180,14 @@ function stairOf(e, lvl) {
   const Lh = L / 2, hw = (W - 0.4) / 2, ub = Lh - FLIGHT * TREAD - LANDING - n2 * TREAD;
   return { e, no, f: { x: ex, y: ey, z: ez, c: Math.cos(ang), s: Math.sin(ang) }, ang, L, W, Lh, hw, drop, n2, r2, ub, lvl };
 }
-// the plan: the stairs, the rooms (corner halls, passages, the concourse), the passages' mouths
+// the plan: the stairs, the rooms (corner halls, passages, the neck, the concourse), how each corner comes in
 export function stationPlan(entrances) {
   const byNo = new Map(entrances.map((e) => [e[5], e]));
   const stairs = [], rooms = [], mouths = [];
   for (const cn of CORNERS) {
     const es = cn.ex.map((no) => byNo.get(no)).filter(Boolean);
     if (es.length < 2) continue;
-    const lvl = Math.max(...es.map((e) => e[6])) - cn.depth;
+    const lvl = cn.level ?? Math.max(...es.map((e) => e[6])) - cn.depth;
     const S = es.map((e) => stairOf(e, lvl));
     const feet = S.map((s) => [s.f.x + s.ub * s.f.c, s.f.y + s.ub * s.f.s]);
     // each stair's own room in front of its foot (its sides as the flight's): its foot as a room too (not drawn)
@@ -192,22 +215,38 @@ export function stationPlan(entrances) {
       for (const s of S) rooms.push(room([s.f.x + (s.ub - 0.8) * s.f.c, s.f.y + (s.ub - 0.8) * s.f.s], s.ang, 0.8, s.hw, { z0: lvl, name: `foot${s.no}` }));
     }
     rooms.push(hub);
-    // the passage: from the hall's middle to a metre inside the concourse's wall at the mouth, level where it lies in
-    // either room, a ramp between
-    const m = cn.mouth, inward = m[1] === HY1 ? [0, -1] : m[0] === HX1 ? [-1, 0] : m[0] === HX0 ? [1, 0] : [0, 1];
-    const p1 = [m[0] + inward[0] * 1.0, m[1] + inward[1] * 1.0];
-    const hw = cn.kind === 'line' ? 1.6 : 1.8;
-    const pass = roomAB(p0, p1, hw, { z0: lvl, z1: HALL, name: `pass${cn.ex.join('')}` });
-    const out = (r, s) => !inRoom(r, ...at(pass, s, -hw), 0) && !inRoom(r, ...at(pass, s, hw), 0);
-    let f0 = 0; while (f0 < 2 * pass.hl && !out(hub, -pass.hl + f0)) f0 += 0.1;
-    pass.f0 = f0 + 0.4;
-    pass.f1 = 1.0 / Math.max(0.3, Math.abs(pass.a[0] * inward[0] + pass.a[1] * inward[1])) + 0.4;
-    rooms.push(pass);
-    mouths.push({ cn, m, inward, pass, hub, S, lvl });
+    const mo = { cn, hub, S, lvl, legs: [] };
+    if (cn.via) {
+      // out of the hall's side on its own level as far as via, then along the concourse into the neck, a ramp down
+      // to the concourse's level on the way (each leg runs on past the turn: the two overlap there)
+      const hw = 1.6, un = (p, q) => { const d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...d); return [d[0] / l, d[1] / l]; };
+      const da = un(p0, cn.via), db = un(cn.via, cn.to);
+      mo.legs.push(roomAB(p0, [cn.via[0] + da[0] * hw, cn.via[1] + da[1] * hw], hw, { z0: lvl, name: `pass${cn.ex.join('')}a` }));
+      mo.legs.push(roomAB([cn.via[0] - db[0] * hw, cn.via[1] - db[1] * hw], cn.to, hw, { z0: lvl, z1: HALL, f0: 2 * hw + 0.4, f1: 1.6, name: `pass${cn.ex.join('')}` }));
+    } else if (cn.mouth !== undefined) {
+      // from the hall's middle to a metre inside the concourse's south wall, level where it lies in either room, a
+      // ramp between
+      const [mx, my, th] = bend(cn.mouth, HY0 + 1.0), inward = [-Math.sin(th), Math.cos(th)], hw = 1.8;
+      const pass = roomAB(p0, [mx, my], hw, { z0: lvl, z1: HALL, name: `pass${cn.ex.join('')}` });
+      const out = (r, q) => !inRoom(r, ...at(pass, q, -hw), 0) && !inRoom(r, ...at(pass, q, hw), 0);
+      let f0 = 0; while (f0 < 2 * pass.hl && !out(hub, -pass.hl + f0)) f0 += 0.1;
+      pass.f0 = f0 + 0.4;
+      pass.f1 = 1.0 / Math.max(0.3, Math.abs(pass.a[0] * inward[0] + pass.a[1] * inward[1])) + 0.4;
+      mo.legs.push(pass);
+    }
+    rooms.push(...mo.legs);
+    mouths.push(mo);
   }
-  const hall = room([(HX0 + HX1) / 2, (HY0 + HY1) / 2], 0, (HX1 - HX0) / 2, (HY1 - HY0) / 2, { z0: HALL, ceil: CEIL_HALL, floor: false, name: 'hall' });
-  rooms.push(hall);
-  return { stairs, rooms, mouths, hall };
+  rooms.push(roomAB([NECK.x, HY1 - 1.0], [NECK.x, NECK.y], NECK.hw, { z0: HALL, name: 'neck' }));
+  // the concourse as a row of boxes along the bend (each a chord of it, long enough to meet the next at the outer
+  // wall): their walls and ceilings are made with the other rooms' (roomWalls), its floor in concourse()
+  const cut = (x0, x1, k) => Array.from({ length: k + 1 }, (_, i) => x0 + (x1 - x0) * i / k);
+  const xs = [...cut(HX0, PF_XM - PF_FLAT, 4), ...cut(PF_XM + PF_FLAT, HX1, 4)], hw = (HY1 - HY0) / 2;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [cx, cy, th] = bend((xs[i] + xs[i + 1]) / 2, (HY0 + HY1) / 2);
+    rooms.push(room([cx, cy], th, (xs[i + 1] - xs[i]) / 2 * (th ? (PF_R + hw) / PF_R : 1) + 0.05, hw, { z0: HALL, ceil: CEIL_HALL, floor: false, name: `conc${i}` }));
+  }
+  return { stairs, rooms, mouths };
 }
 
 // ---------------------------------------------------------------- the station
@@ -245,7 +284,7 @@ export class Subway {
   // the frame faces are drawn and walls set through
   at(f) { this.f = f; this.b.f = f; this.wb.f = f; }
   // campus (x, y) of a point (u, v) of the frame
-  cxy(u, v, f = this.f) { return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
+  cxy(u, v, f = this.f) { const p = straight(f, u, v); return f.bent ? bend(...p).slice(0, 2) : p; }
   // a wall to the walker: a thin box along (u0, v0) - (u1, v1) of the frame; into col
   wall(u0, v0, u1, v1, t = 0.1, col = this.col) {
     const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * t, nv = du / l * t;
@@ -472,7 +511,7 @@ export class Subway {
         b.flat('ceil', P.map((p, k) => [p[0], p[1], H[k] + R.ceil]), 0, 0.6, false);
       }
       // lamps down its middle
-      if (R.name !== 'hall') for (let s = -R.hl + 1.2; s < R.hl - 0.8; s += 3.2) {
+      if (!R.name.startsWith('conc')) for (let s = -R.hl + 1.2; s < R.hl - 0.8; s += 3.2) {
         const p = at(R, s, 0);
         this.lampW(p[0], p[1], floorAt(R, ...p) + R.ceil - 0.02, Math.atan2(R.n[1], R.n[0]));
       }
@@ -525,62 +564,69 @@ export class Subway {
   // ---------------------------------------------------------------- the concourse
   concourse() {
     const b = this.b, H = HALL, CH = HALL + CEIL_HALL;
-    const holes = this.pfStairs = [
-      // the stairs down to each platform: (top x, its middle y, its way down: -1 west, +1 east, the platform)
-      { x: -90, y: PF_YC + TRACK_W + 0.3 + PF_W - SW, dir: -1, side: 'N' },
-      { x: -104, y: PF_YC - TRACK_W - 0.3 - PF_W + SW, dir: 1, side: 'S' },
-    ];
+    // (in the straight layout's x, y, drawn through bend(): long faces in short pieces along x)
+    this.at(this.bent);
+    const along = (x0, x1, fn) => { const c = pieces(x0, x1); for (let i = 0; i + 1 < c.length; i++) fn(c[i], c[i + 1]); };
+    // the stairs down to the platforms, four to each: (top x, its middle y, its way down: -1 west, +1 east, the
+    // platform); against the platforms' back walls
+    const yN = PF_YC + TRACK_W + 0.3 + PF_W - SW, yS = PF_YC - TRACK_W - 0.3 - PF_W + SW;
+    const holes = this.pfStairs = PENS.flatMap((pen) => [[yN, 'N'], [yS, 'S']].flatMap(([y, side]) => [
+      { x: pen.sx[0], y, dir: -1, side }, { x: pen.sx[1], y, dir: 1, side }]));
     const OPEN = 6;                                     // the hole in the floor over the top of each flight
     const holeBox = (s) => [Math.min(s.x, s.x + s.dir * OPEN), Math.max(s.x, s.x + s.dir * OPEN), s.y - SW, s.y + SW];
-    for (const [x0, x1, y0, y1] of minus([HX0, HX1, HY0, HY1], holes.map(holeBox))) {
-      b.flat('floor', [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], H, 0.5, true);
-      this.wb.floor('w', x0, x1, y0, y1, H);
-    }
-    // columns down the middle
-    for (const cx of [-121, -104, -90, -73]) {
+    // (the floor a little past the walls: they are chords of the bend)
+    for (const [x0, x1, y0, y1] of minus([HX0 - 0.3, HX1 + 0.3, HY0 - 0.3, HY1 + 0.3], holes.map(holeBox))) along(x0, x1, (xa, xb) => {
+      b.flat('floor', [[xa, y0], [xb, y0], [xb, y1], [xa, y1]], H, 0.5, true);
+      this.wb.floor('w', xa, xb, y0, y1, H);
+    });
+    // columns down the middle (none before the neck and the booth)
+    for (let cx = PF_XM - 42; cx <= PF_XM + 42; cx += 12) {
       b.box('wall', cx - 0.35, cx + 0.35, PF_YC - 0.35, PF_YC + 0.35, H, CH, 'xXyY', 0.6);
-      this.col.addPolygon([[cx - 0.4, PF_YC - 0.4], [cx + 0.4, PF_YC - 0.4], [cx + 0.4, PF_YC + 0.4], [cx - 0.4, PF_YC + 0.4]]);
+      this.col.addPolygon(bent([[cx - 0.4, PF_YC - 0.4], [cx + 0.4, PF_YC - 0.4], [cx + 0.4, PF_YC + 0.4], [cx - 0.4, PF_YC + 0.4]]));
     }
-    for (let x = HX0 + 3; x < HX1 - 1; x += 6.5) for (const y of [HY0 + 2.5, PF_YC - 2, PF_YC + 2, HY1 - 2.5]) this.lampW(x, y, CH - 0.02, 0);
-    // ---- the gates: two lines across the paid sides, each a row of cabinets with tripod arms, rails to the walls
-    const gates = 9, gap = 0.85, cab = 0.3, span = gates * cab + (gates - 1) * gap, gx0 = -97 - span / 2;
-    for (const [gy, side] of [[GATE_N, 1], [GATE_S, -1]]) {
+    for (let x = HX0 + 3; x < HX1 - 1; x += 6.5) for (const y of [HY0 + 2.5, PF_YC - 2, PF_YC + 2, HY1 - 2.5]) { const [bx, by, th] = bend(x, y); this.lampW(bx, by, CH - 0.02, th); }
+    // ---- the gates: the west and the east group, each a row across either paid strip: cabinets with tripod arms,
+    // rails from the row's ends to the strip's fences, the fences to the concourse's wall
+    const gates = 9, gap = 0.85, cab = 0.3, span = gates * cab + (gates - 1) * gap;
+    const rail = (p, q) => {
+      const [x0, x1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0])], [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
+      b.box('metal', x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, H + 0.95, H + 1.0);
+      const L = Math.hypot(x1 - x0, y1 - y0);
+      for (let s = 0; s <= L; s += 1.0) { const x = x0 + (x1 - x0) * s / L, y = y0 + (y1 - y0) * s / L; b.box('metal', x - 0.025, x + 0.025, y - 0.025, y + 0.025, H, H + 0.95, 'xXyY'); }
+      if (x1 - x0 > y1 - y0) along(x0, x1, (xa, xb) => this.wallW(...bent([[xa, y0], [xb, y0]]), 0.06));
+      else this.wallW(...bent([[x0, y0], [x0, y1]]), 0.06);
+    };
+    for (const pen of PENS) for (const [gy, side] of [[GATE_N, 1], [GATE_S, -1]]) {
+      const gx0 = pen.gx - span / 2;
       for (let k = 0; k < gates; k++) {
         const x0 = gx0 + k * (cab + gap);
         b.box('cabinet', x0, x0 + cab, gy - 0.7, gy + 0.7, H, H + 0.95);
         b.box('black', x0 + 0.02, x0 + cab - 0.02, gy - side * 0.5, gy - side * 0.2, H + 0.95, H + 0.96, 'Z');    // (the slot, on the way in)
-        this.col.addPolygon([[x0, gy - 0.7], [x0 + cab, gy - 0.7], [x0 + cab, gy + 0.7], [x0, gy + 0.7]]);
+        this.col.addPolygon(bent([[x0, gy - 0.7], [x0 + cab, gy - 0.7], [x0 + cab, gy + 0.7], [x0, gy + 0.7]]));
         if (k < gates - 1) {
-          const xa = x0 + cab, o = this.wallW([xa, gy], [xa + gap, gy], 0.06);
+          const xa = x0 + cab, o = this.wallW(...bent([[xa, gy], [xa + gap, gy]]), 0.06);
           this.gates.push({ x: xa + gap / 2, y: gy, side, xa, o, open: 0, t: 0 });
         }
       }
-      // rails from the end gates to the paid side's fences, and the fences to the concourse's wall
-      const yw = side > 0 ? HY1 : HY0;
-      const rail = (p, q) => {
-        const [x0, x1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0])], [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
-        b.box('metal', x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, H + 0.95, H + 1.0);
-        const L = Math.hypot(x1 - x0, y1 - y0);
-        for (let s = 0; s <= L; s += 1.0) { const x = x0 + (x1 - x0) * s / L, y = y0 + (y1 - y0) * s / L; b.box('metal', x - 0.025, x + 0.025, y - 0.025, y + 0.025, H, H + 0.95, 'xXyY'); }
-        this.wallW(p, q, 0.06);
-      };
-      rail([gx0, gy], [PAID_X[0], gy]);
-      rail([gx0 + span, gy], [PAID_X[1], gy]);
-      rail([PAID_X[0], gy], [PAID_X[0], yw]);
-      rail([PAID_X[1], gy], [PAID_X[1], yw]);
+      const yw = side > 0 ? HY1 + 0.3 : HY0 - 0.3;        // (into the wall: a chord of the bend)
+      rail([pen.x0, gy], [gx0, gy]);
+      rail([gx0 + span, gy], [pen.x1, gy]);
+      rail([pen.x0, gy], [pen.x0, yw]);
+      rail([pen.x1, gy], [pen.x1, yw]);
       // over the gates: the way in on the free side, the way out on the paid side
-      const way = side > 0 ? ['이대 · 시청 방면', '외선순환'] : ['홍대입구 · 합정 방면', '내선순환'];
+      const way = side > 0 ? ['홍대입구 · 합정 방면', '외선순환'] : ['이대 · 시청 방면', '내선순환'];
       // (as the corporation's sign standard of 1982 draws it: the line's dot and where the trains go on a pale panel,
       // then 타는 곳 · Tracks white on the line's colour)
       const inSign = board(1536, 192, GREEN, [{ circle: GREEN, x: 96, y: 96, r: 56 },
         { t: way[0], size: 64, color: '#111', x: 180, align: 'left', y: 78 }, { t: `(${way[1]})`, size: 38, weight: 500, color: '#444', x: 182, align: 'left', y: 146 },
         { t: '타는 곳', size: 86, color: '#fff', x: 850, align: 'left', y: 98 }, { t: 'Tracks', size: 60, weight: 500, color: '#fff', x: 1490, align: 'right', y: 100 }],
       { color: PANEL, x: 10, y: 10, w: 780, h: 172 });
-      this.sign(inSign, -97, gy - side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-      this.sign(outSign('1 ~ 8번 출구'), -97, gy + side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      this.sign(inSign, pen.gx, gy - side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+      this.sign(outSign('1 ~ 8번 출구'), pen.gx, gy + side * 2.2, CH - 0.45, 4.2, 0.52, side > 0 ? Math.PI / 2 : -Math.PI / 2);
     }
-    // ---- 매표소: a booth against the south wall at the east end, windows towards the hall
-    const TB0 = -80, TB1 = -73, TV = HY0 + 3.2;
+    // ---- 매표소: a booth against the south wall between the two groups, windows towards the hall (where the guide
+    // map of 2026 has a room; in the bend's straight middle, as the machines and the exit maps)
+    const TB0 = -100.5, TB1 = -93.5, TV = HY0 + 3.2;
     b.box('booth', TB0, TB1, HY0, TV, H, H + 1.05, 'xXY');
     b.box('glass', TB0, TB1, TV - 0.06, TV - 0.02, H + 1.05, H + 2.3, 'Y');
     b.box('booth', TB0, TB1, HY0, TV, H + 2.3, CH, 'xXYz');
@@ -589,7 +635,7 @@ export class Subway {
     this.col.addPolygon([[TB0, HY0], [TB1, HY0], [TB1, TV + 0.3], [TB0, TV + 0.3]]);
     this.sign(board(1024, 160, GREY, [{ t: '표 파는 곳', size: 88, color: '#fff', x: 60, align: 'left', y: 84 }, { t: 'Tickets', size: 60, weight: 500, color: '#fff', x: 964, align: 'right', y: 86 }]), (TB0 + TB1) / 2, TV + 0.02, H + 2.65, 2.6, 0.4, Math.PI / 2);
     for (let k = 0; k < 3; k++) this.machines.push({ x: TB0 + 1.2 + k * 2.3, y: TV + 0.9, what: '매표소' });
-    // 승차권 자동발매기: three at the west end, two beside the booth, against the south wall; the fares over them. The
+    // 승차권 자동발매기: three west of the booth, two east of it, against the south wall; the fares over them. The
     // machines of the 1986 fare system: big, bright stainless steel, coins only (the button first, then the coins);
     // the notes' slot and the touch screen came later
     const machine = (cx) => {
@@ -600,26 +646,40 @@ export class Subway {
       this.col.addPolygon([[cx - 0.5, HY0], [cx + 0.5, HY0], [cx + 0.5, HY0 + 0.65], [cx - 0.5, HY0 + 0.65]]);
       this.machines.push({ x: cx, y: HY0 + 1.2, what: '자동발매기' });
     };
-    for (const cx of [-126.5, -125.2, -123.9, -70.6, -69.3]) machine(cx);
+    for (const cx of [-105.6, -104.3, -103.0, -91.0, -89.7]) machine(cx);
     const fares = board(1536, 288, GREY, [{ t: '승차권 자동발매기', size: 76, color: '#fff', x: 80, align: 'left', y: 80 },
       { t: '보통권', size: 50, color: '#e6e6e2', x: 80, align: 'left', y: 200 }, { t: `1구간  ${this.fare}원`, size: 72, color: '#fff', x: 1460, align: 'right', y: 200 }]);
-    this.sign(fares, -125.2, HY0 + 0.02, H + 2.45, 3.2, 0.6, Math.PI / 2);
-    this.sign(fares, -69.95, HY0 + 0.02, H + 2.45, 2.6, 0.49, Math.PI / 2);
-    // ---- the passages' mouths: the exits' numbers over each, seen from the concourse; the way back in the corner's
-    // hall; the exit map on the north wall at both ends
+    this.sign(fares, -104.3, HY0 + 0.02, H + 2.45, 3.2, 0.6, Math.PI / 2);
+    this.sign(fares, -90.35, HY0 + 0.02, H + 2.45, 2.6, 0.49, Math.PI / 2);
+    // ---- the ways out, seen from the concourse: over the neck 1 - 4, at its head 1 · 2 to the left and 3 · 4 to the
+    // right; over the south-east passage's mouth 5 · 6; at the south-west corner 7 · 8. In each passage the way
+    // to the trains. The exit map on the north wall either side of the neck
+    const lab = (c) => c.label.filter(Boolean).join(' · '), cn = (no) => this.plan.mouths.find((mo) => mo.cn.ex[0] === no);
+    this.sign(outSign('1 ~ 4번 출구', '연세대학교 · 신촌 로터리', '↑'), NECK.x, HY1 - 2.4, CH - 0.45, 3.6, 0.45, -Math.PI / 2, true);
+    if (cn(1)) this.sign(outSign('1 · 2번 출구', lab(cn(1).cn), '←'), NECK.x - 2.0, NECK.y - 0.03, H + CEIL - 0.5, 3.4, 0.43, -Math.PI / 2);
+    if (cn(3)) this.sign(outSign('3 · 4번 출구', lab(cn(3).cn), '→'), NECK.x + 2.0, NECK.y - 0.03, H + CEIL - 0.5, 3.4, 0.43, -Math.PI / 2);
+    // (the south-west corner's hall opens into the concourse's end: its exits across the concourse there, read on
+    // the way west)
+    if (cn(7)) this.sign(outSign('7 · 8번 출구', lab(cn(7).cn), '↑'), HX0 + 7, PF_YC - 6, CH - 0.45, 3.6, 0.45, 0, true);
+    this.at(this.world);
     for (const mo of this.plan.mouths) {
-      const [p, q] = [mo.pass.a, mo.inward], cnr = mo.cn, dir = Math.atan2(p[1], p[0]);
-      const mx = mo.m[0] + q[0] * 2.4, my = mo.m[1] + q[1] * 2.4;
-      this.sign(outSign(`${cnr.ex.join(' · ')}번 출구`, cnr.label.filter(Boolean).join(' · '), '↑'), mx, my, CH - 0.45, 3.6, 0.45, dir, true);
-      const s = -mo.pass.hl + mo.pass.f0 + 1.0, [bx, by] = at(mo.pass, s, 0);
-      this.sign(lineSign('타는 곳 · 표 파는 곳', 'Tracks · Tickets'), bx, by, floorAt(mo.pass, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
+      const P = mo.legs.at(-1), cnr = mo.cn;
+      if (!P) continue;
+      const dir = Math.atan2(P.a[1], P.a[0]);
+      if (!cnr.via) {
+        const [mx, my] = at(P, P.hl + 1.4, 0);
+        this.sign(outSign(`${cnr.ex.join(' · ')}번 출구`, lab(cnr), '↑'), mx, my, CH - 0.45, 3.6, 0.45, dir, true);
+      }
+      const q = -P.hl + P.f0 + 1.0, [bx, by] = at(P, q, 0);
+      this.sign(lineSign('타는 곳 · 표 파는 곳', 'Tracks · Tickets'), bx, by, floorAt(P, bx, by) + CEIL - 0.35, 2.8, 0.35, dir + Math.PI, true);
     }
     const map = this.mapBoard();
     if (map) {
-      for (const x of [-126.4, -67.6]) this.sign(map(x, HY1), x, HY1 - 0.03, H + 1.75, 2.4, 1.8, -Math.PI / 2);
+      for (const x of [-104.5, -89.5]) this.sign(map(x, HY1), x, HY1 - 0.03, H + 1.75, 2.4, 1.8, -Math.PI / 2);
     }
     // ---- the stairs down to the platforms
     for (const s of holes) this.platformStairs(s, OPEN);
+    this.at(this.world);
   }
 
   // the exit map (출구 안내도): the junction's roads (the cars' lanes, broad), the eight exits, a few buildings, where it
@@ -661,7 +721,9 @@ export class Subway {
   // -u its way down, the hole over its top in the concourse's floor ringed by a balustrade, under the floor its own
   // sloping ceiling down to the platform; on the platform a box of walls round it against the back wall
   platformStairs(s, OPEN) {
-    const f = { x: s.x, y: s.y, z: HALL, c: -s.dir, s: 0 };     // (u: against the way down; v: north for N, south for S)
+    // (u: against the way down; v: towards the back wall, north for N and south for S: turned over for the stairs of
+    // the other hand; in the straight layout, bent with the platforms)
+    const f = { x: s.x, y: s.y, z: HALL, c: -s.dir, s: 0, bent: true, m: -s.dir * (s.side === 'N' ? 1 : -1) };
     this.at(f);
     const b = this.b;
     let u = 0, h = 0;
@@ -732,7 +794,7 @@ export class Subway {
     b.wallU('wall', -SW - PT, SW, 0, low, pc, 1, 0.6);
     this.wall(0, -SW - PT, 0, SW, 0.1, this.colPf);
     this.at(this.world);
-    s.foot = this.cxy(pb, 0, f);
+    s.foot = [s.x - s.dir * pb, s.y];                   // (in the straight layout, as its box)
     s.box = [Math.min(s.x, s.foot[0]), Math.max(s.x, s.foot[0]), s.y - SW, s.y + SW];
   }
 
@@ -766,8 +828,7 @@ export class Subway {
       b.strip('wallPf', xa, xb, yN1, B2, PC, B2, PC, -1, 0.72); b.strip('dark', xa, xb, yN1 - 0.01, B2, B2 + 0.12, B2, B2 + 0.12, -1, 1);
       b.strip('wallPf', xa, xb, yS1, B2, PC, B2, PC, 1, 0.72); b.strip('dark', xa, xb, yS1 + 0.01, B2, B2 + 0.12, B2, B2 + 0.12, 1, 1);
     });
-    const boards = [];
-    for (let x = X0 + 15; x < X1 - 10; x += 30) if (!boxes.some((bx) => x > bx[0] - 3 && x < bx[1] + 3)) boards.push(x);
+    const boards = [-185, -160, -122, -97, -72, -34, -9].filter((x) => !boxes.some((bx) => x > bx[0] - 3 && x < bx[1] + 3));
     for (let x = X0 + 4.2; x < X1 - 2; x += 7.2) {
       if (boards.some((bx) => Math.abs(x - bx) < 2.6) || boxes.some((bx) => x > bx[0] - 2 && x < bx[1] + 2)) continue;
       b.box('pier', x - 0.6, x + 0.6, yN1 - 0.22, yN1, B2, PC, 'xXy', 0.3);
@@ -809,8 +870,9 @@ export class Subway {
     // 시찰」): a big plate with round ends, the station's number on a disc at its left (신촌 the 40th from 시청앞; two
     // figures still in February 2000, 서울연구원 34620 성내 15), the name and under it the name in the Roman letters of
     // the time (the 1984 rules: 시 shi, ㅊ ch'). Beside it the next station white on the line's green with an arrow,
-    // the one before in grey without (중앙일보 1984-05-19). The north track runs east, to 이대; seen from either
-    // platform the next station is on the right
+    // the one before in grey without (중앙일보 1984-05-19). The line keeps to the right: the north track runs west, to
+    // 홍대입구, the south one east, to 이대; facing either back wall the next station is on the left (as on the north
+    // platform in 2007, reference/2007_신촌역_승강장.jpg: 「← 홍대입구」 left of the plate)
     const plate = canvas(1056, 384, (x, w, h) => {
       const pill = (m) => { x.beginPath(); x.roundRect(m, m, w - 2 * m, h - 2 * m, (h - 2 * m) / 2); x.fill(); };
       x.fillStyle = GREEN; pill(0);
@@ -821,24 +883,18 @@ export class Subway {
       x.fillStyle = '#111'; x.font = `700 156px ${FONT}`; x.fillText('신 촌', 660, 158);
       x.fillStyle = '#333'; x.font = `500 58px ${FONT}`; x.fillText("Shinch'on", 660, 286);
     });
-    const strip = (name, next) => board(640, 128, next ? GREEN : PANEL, [{ t: next ? `${name}  →` : name, size: 76, color: next ? '#fff' : '#8a8a86', y: 68 }]);
+    const strip = (name, next) => board(640, 128, next ? GREEN : PANEL, [{ t: next ? `←  ${name}` : name, size: 76, color: next ? '#fff' : '#8a8a86', y: 68 }]);
     const names = { '홍대입구': [strip('홍대입구', false), strip('홍대입구', true)], '이대': [strip('이대', false), strip('이대', true)] };
     for (const x of boards) {
-      for (const [y, yaw, prev, next] of [[yN1 - 0.03, -Math.PI / 2, '홍대입구', '이대'], [yS1 + 0.03, Math.PI / 2, '이대', '홍대입구']]) {
+      for (const [y, yaw, prev, next] of [[yN1 - 0.03, -Math.PI / 2, '이대', '홍대입구'], [yS1 + 0.03, Math.PI / 2, '홍대입구', '이대']]) {
         const right = yaw < 0 ? 1 : -1;                       // (east is to the right on the north wall, to the left on the south)
         this.sign(plate, x, y, B2 + 2.0, 2.2, 0.8, yaw);
-        this.sign(names[prev][0], x - right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
-        this.sign(names[next][1], x + right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
+        this.sign(names[prev][0], x + right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
+        this.sign(names[next][1], x - right * 1.85, y, B2 + 2.0, 1.25, 0.25, yaw);
       }
     }
-    // the way out over each platform, both faces, pointing at its stairs
-    for (const s of this.pfStairs) {
-      const y = s.side === 'N' ? yN0 + 1.8 : yS0 - 1.8;
-      for (const d of [-1, 1]) {
-        const x = s.foot[0] - s.dir * 8 * (d > 0 ? 1 : 0) + d * 10;
-        this.sign(outSign('1 ~ 8번 출구'), x, y, PC - 0.4, 4.0, 0.5, d > 0 ? 0 : Math.PI, true);
-      }
-    }
+    // the way out over each platform, both faces: beyond the outer stairs and between the stairs
+    for (const y of [yN0 + 1.8, yS0 - 1.8]) for (const x of [-166, -122, -97, -72, -28]) this.sign(outSign('1 ~ 8번 출구'), x, y, PC - 0.4, 4.0, 0.5, 0, true);
     this.at(this.world);
     this.pf = { yN0, yN1, yS0, yS1, tN, tS, rb };
   }
@@ -858,8 +914,8 @@ export class Subway {
     for (let u = u0; u > u1; u -= 3.2) {
       const h = hAt(u);
       if (h === null) continue;
-      const [x, y] = this.cxy(u, v);
-      this.lampW(x, y, this.f.z + h, Math.atan2(this.f.s, this.f.c) + Math.PI / 2);
+      const [x, y] = this.cxy(u, v), th = this.f.bent ? bend(...straight(this.f, u, v))[2] : 0;
+      this.lampW(x, y, this.f.z + h, Math.atan2(this.f.s, this.f.c) + Math.PI / 2 + th);
     }
   }
 
@@ -871,7 +927,7 @@ export class Subway {
     const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, alphaTest: 0.5 });   // (a plate with round ends: its corners cut)
     const g = new THREE.PlaneGeometry(w, hh);
     const [x, y, z] = this.b.w(u, v, h);
-    const ry0 = Math.atan2(this.f.s, this.f.c) + yaw + Math.PI / 2 + (this.f.bent ? bend(u, v)[2] : 0);
+    const ry0 = Math.atan2(this.f.s, this.f.c) + yaw + Math.PI / 2 + (this.f.bent ? bend(...straight(this.f, u, v))[2] : 0);
     const mk = (ry) => {
       const m = new THREE.Mesh(g, mat);
       m.position.set(x, y, z);
@@ -902,8 +958,9 @@ export class Subway {
   makeGateArms() {
     const g = new THREE.BoxGeometry(0.5, 0.04, 0.04).translate(0.25, 0, 0);
     for (const gt of this.gates) {
-      const m = new THREE.Mesh(g, this.M.metal);
-      m.position.set(gt.xa, HALL + 0.88, -gt.y);
+      const m = new THREE.Mesh(g, this.M.metal), [bx, by, th] = bend(gt.xa, gt.y);
+      m.position.set(bx, HALL + 0.88, -by);
+      m.rotation.y = th;
       this.scene.add(m);
       gt.mesh = m;
     }
@@ -949,9 +1006,9 @@ export class Subway {
       this.scene.add(im);
       return im;
     });
-    // the north track eastwards (외선, to 이대), the south one westwards (내선, to 홍대입구)
+    // the north track westwards (외선순환, to 홍대입구), the south one eastwards (내선순환, to 이대)
     const mk = (tc, dir, t) => ({ tc, dir, t, grp: { visible: false }, state: 'away' });
-    this.trains.push(mk(tN, 1, 18), mk(tS, -1, 58));
+    this.trains.push(mk(tN, -1, 18), mk(tS, 1, 58));
     this.trainLen = CARS * CAR;
     this.carM = new THREE.Matrix4();
     this.updateTrains(0);
@@ -1012,6 +1069,7 @@ export class Subway {
   // ticket kept by the gate at the way out); without one it stays shut and says so
   updateGates(dt, x, y, z) {
     const onHall = Math.abs(z - HALL) < 0.6;
+    [x, y] = unbend(x, y);                              // (the gates stand in the straight layout)
     for (const g of this.gates) {
       const rel = (y - g.y) * g.side, near = onHall && Math.abs(x - g.x) < 0.55 && Math.abs(rel) < 0.95;
       if (near && !g.open) {
@@ -1041,8 +1099,9 @@ export class Subway {
   }
   // the place's name at (x, y campus, z 해발: the walker's feet), for a note put there (src/memos.js)
   placeAt(x, y, z) {
-    if (z < HALL - 1.2) return z < B2 + 1.2 ? `신촌역 승강장 (${unbendY(x, y) > PF_YC ? '이대 · 시청' : '홍대입구 · 합정'} 방면)` : '신촌역 승강장 계단';
-    if (Math.abs(z - HALL) < 0.6 && x > HX0 && x < HX1 && y > HY0 && y < HY1) return '신촌역 대합실';
+    const [sx, sy] = unbend(x, y);
+    if (z < HALL - 1.2) return z < B2 + 1.2 ? `신촌역 승강장 (${sy > PF_YC ? '홍대입구 · 합정' : '이대 · 시청'} 방면)` : '신촌역 승강장 계단';
+    if (Math.abs(z - HALL) < 0.6 && sx > HX0 && sx < HX1 && sy > HY0 && sy < HY1) return '신촌역 대합실';
     let best = null, bd = Infinity;
     for (const S of this.S) { const d = Math.hypot(x - S.f.x, y - S.f.y); if (d < bd) { bd = d; best = S; } }
     return best ? `신촌역 ${best.no}번 출구 쪽` : '신촌역';
@@ -1050,7 +1109,8 @@ export class Subway {
   // on the paid side of the gates (the platforms, their stairs, the concourse past the gates)
   paidAt(x, y, z) {
     if (z < HALL - 1.2) return true;
-    return Math.abs(z - HALL) < 0.6 && x > PAID_X[0] && x < PAID_X[1] && (y > GATE_N || y < GATE_S);
+    const [sx, sy] = unbend(x, y);
+    return Math.abs(z - HALL) < 0.6 && sy > HY0 && sy < HY1 && (sy > GATE_N || sy < GATE_S) && PENS.some((pen) => sx > pen.x0 && sx < pen.x1);
   }
   // the prompt for the walker where it stands (main.js frame), and what its key does (main.js openNearby)
   prompt(player, mobile) {

@@ -265,8 +265,8 @@
         cover = 1 - smooth(u / 0.25);
         if (u > 2.2) {
           key('KeyW', false);
-          this.put(-125.2, -968.7, 14.0, Math.PI);
-          walkCam(P(-122.6, -966.6, 15.65), P(-125.5, -971.6, 15.35), 46);
+          this.put(-104.3, -968.7, 14.0, Math.PI);
+          walkCam(P(-101.7, -966.6, 15.65), P(-104.6, -971.6, 15.35), 46);
           key('KeyW', true);
           go('ticket');
           settle(4);
@@ -275,8 +275,9 @@
         if (st.stop == null && (-pl.pos.z < -970.15 || (u > 0.6 && Math.abs(pl.speed) < 0.1))) { st.stop = t; key('KeyW', false); }
         if (st.stop != null && t - st.stop > 0.55 && !st.bought) { st.bought = true; key('KeyE', true); key('KeyE', false); }
         if (st.stop != null && t - st.stop > 1.9) {
-          this.put(-97.57, -957.8, 14.0, 0);
-          walkCam(P(-99.6, -961.4, 15.75), P(-96.6, -955, 15.0), 55);
+          // (서쪽 개찰구 묶음의 북쪽 줄, 가운데 틈: 대합실이 휘어 북쪽에서 동쪽으로 3.3° 돌아 있음)
+          this.put(-121.29, -957.45, 14.0, -0.058);
+          walkCam(P(-123.3, -961.05, 15.75), P(-120.3, -954.65, 15.0), 55);
           key('KeyW', true);
           go('gate');
           settle(4);
@@ -284,8 +285,9 @@
       } else if (st.ph === 'gate') {
         if (-pl.pos.z > -953.9 || u > 3.4) {
           key('KeyW', false);
-          this.put(-112.6, -953.4, 7.73, 2.25);
-          this.s.trains[0].t = 3.2;                                   // (이대 · 시청 방면 전동차가 막 들어서는 때)
+          // (북쪽 승강장: 동쪽 개찰구 묶음의 두 계단 사이. 2호선은 오른쪽으로 다녀 북쪽 선로의 전동차는 동쪽에서 옴)
+          this.put(-69.89, -952.85, 7.73, -2.18);
+          this.s.trains[0].t = 3.2;                                   // (홍대입구 · 합정 방면 전동차가 막 들어서는 때)
           this.pfCam(0);
           go('platform');
           settle(4);
@@ -303,7 +305,7 @@
       cap('c1', 'street', 'ticket', '<b>신촌역 안으로</b><span>출입구 여덟 곳에서 <i>계단을 내려가</i></span><small>대합실 · 개찰구 · 승강장까지</small>');
       cap('c2', 'ticket', 'gate', '<b>승차권을 사고</b><span>1구간 보통권 <i>450원</i></span><small>1997년 7월의 운임</small>');
       cap('c3', 'gate', 'platform', '<b>개찰구를 지나</b><span>승차권이 없으면 막대가 돌지 않습니다</span>');
-      cap('c4', 'platform', 'none', '<b>승강장으로</b><span>이대 · 시청 방면 전동차가 들어옵니다</span>');
+      cap('c4', 'platform', 'none', '<b>승강장으로</b><span>홍대입구 · 합정 방면 전동차가 들어옵니다</span>');
       return { done: st.ph === 'platform' && u > 4.3, note: st.ph, mark: u < DT ? st.ph : undefined };
     },
     // 계단: 내려가는 사람을 뒤 위에서 따라감(앞으로 계단참과 대합실 쪽). 밑에서 올려다보면 치마 안쪽의 어두운 면이 넓게 보인다
@@ -312,10 +314,10 @@
       const u = (p.x - f.x) * f.c + (-p.z - f.y) * f.s;
       walkCam(P(...this.w(Math.min(u + 2.3, this.s.E.Lh + 1.1), 0.5), p.y + 2.2), P(...this.w(u - 1.7, 0), p.y + 0.45), 56);
     },
-    // 승강장: 서연의 어깨 너머로, 서쪽에서 들어오는 전동차
+    // 승강장: 서연의 어깨 너머로, 동쪽에서 들어오는 전동차(승강장이 휘어 동쪽이 북쪽으로 올라감)
     pfCam(u) {
       const k = smooth(u / 4.3);
-      walkCam(P(lerp(-108.4, -109.3, k), -951.0, 9.35), P(-140, -956.3, 8.7), 52);
+      walkCam(P(lerp(-74.08, -74.94, k), lerp(-950.71, -950.75, k), 9.35), P(-43.0, -952.1, 8.7), 52);
     },
   };
 

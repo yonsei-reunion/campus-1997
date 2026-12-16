@@ -1311,6 +1311,7 @@ reference/ 사진 출처
 - 2호선 신촌역 안(2026-12-16, reference/고증/4.10.13_신촌역_안.md)
   - 2007_신촌역_승강장.jpg: Wikimedia Commons "Shch02.jpg" (2007-12-02, Marcopolis, 퍼블릭 도메인, 받은 그대로 788px). 굽은 승강장, 선로 사이 기둥 줄, 뒤 벽의 타일과 갈색 기둥, 노란 「나가는 곳」 판
   - 2005_2호선_전동차_초퍼제어_253편성.jpg: Wikimedia Commons "SMSC Line2 Melco253.jpg" (2005-07-06, User:Subway06, CC BY 3.0, 받은 그대로 800px). 1993년에 들어온 초퍼제어 전동차의 도색
+  - 2026_신촌역_역이용안내도.jpg: 서울교통공사 「역이용안내도」(공공데이터포털 https://www.data.go.kr/data/15004974/fileData.do, 2026-08-31 기준, 이용허락범위 제한 없음) 묶음의 「2호선/240 신촌역_1.jpg」(4498 px)를 1800 px 로 줄임(2026-12-17). 지금의 대합실 · 승강장 · 출구 계단의 짜임(reference/고증/4.10.13_신촌역_안.md 「지금의 역 이용안내도에서 읽은 구조」)
   - 사진은 저장하지 않고 보며 측정: Wikimedia Commons "SeoulMetro 2 Sinchon Station.jpg"(2008-08-13, User:G43, CC BY 3.0), "240sinchon.jpg"(2009-01-29, Sz1161, CC BY-SA 3.0), "Seoul Subway Line 2 Sinchon Station Platform.JPG"(2010-03-01, 이경준, GFDL), "Seoul-metro-240-Sinchon-station-platform-20181121-081752.jpg" · "…081828.jpg"(2018-11-21, LERK, CC BY-SA 4.0): 승강장의 곡선, 뒤 벽, 둥근 기둥, 계단
   - 사진은 저장하지 않고 보며 측정: 서울연구원 「사진으로 본 서울」 33198(1999년 11월 경복궁역), 33559 · 33560(1999년 11월 지하철 서울역): 2000년 개편 전 안내판의 색과 꼴
   - 사진은 저장하지 않고 보며 측정: 우만위키 「역명판」의 2호선 잠실역 옛 역명판 사진(https://tcatmon.com/wiki/%EC%97%AD%EB%AA%85%ED%8C%90): 로마자 개정 전 표기
@@ -1318,3 +1319,4 @@ reference/ 사진 출처
   - 그림은 저장하지 않고 보며 읽음: 서울역사박물관 『서울의 지하철』(2024년 전시 도록, 웹용 PDF, https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1012&seq=20241128162557242) 298 ~ 299쪽의 「서울지하철 디자인 통합규정」(1982년) 안내판 견본과 1980년대 승 · 하차 이용안내 판, 272 ~ 273쪽 · 294 ~ 295쪽의 1985 ~ 1995년 역 사진
   - 사진은 저장하지 않고 보며 읽음: 서울기록원 서울사진아카이브 「시정사진 컬렉션: 서울 지하철 2호선」(https://archives.seoul.go.kr/photo/collection/detail/22)의 「염보현 서울시장, 서울 지하철 2호선 시찰」(1984년 이대역 역명판) · 「염보현 서울시장, 서울 지하철 2호선 연장 구간 시승」 · 「2호선 서울 지하철 역사 전경」, 서울연구원 「지하철 출근 모습」 통합코드 02107108 ~ 02107113(2000년 2월 성내역): 역명판의 꼴 · 역번호, 전동차의 도색
   - OpenStreetMap 의 2호선 선로(way 321173435 · 628689299, © OpenStreetMap contributors, ODbL): 역 양쪽 선로의 방향만 읽음
+  - 글만 읽음(2026-12-17): 웨이백 머신의 서울지하철공사 누리집 1998-02-23 저장본 「신촌」(http://web.archive.org/web/19980223082909/http://www.seoulsubway.co.kr:80/korea/map/52.htm): 로마자 「Shinch'on」, 첫차 · 막차의 시각과 종착역, 관공서 및 주요기관
