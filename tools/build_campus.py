@@ -6439,6 +6439,7 @@ LANDMARKS = [
          title='연세대학교 정문', year='1997',
          text='신촌 로터리에서 걸어 올라오면 만나는 정문. 여기서 백양로가 북쪽 본관까지 곧게 뻗어 있다.'),
     dict(id='baekyangro', name='백양로', pos=[-82, -300], r=26, photo=['photos/baekyangro_1997_pano.jpg', 'photos/yongo_banner_news_1997.jpg', 'photos/baekyangro_2001.jpg'],
+         credit='사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 이중윤 동문 (2001년, 셋째)',
          title='그때의 백양로', year='1997',
          text='1997년의 백양로는 차와 사람이 함께 오가던 아스팔트 길이었다. 2차선 차도 양옆의 둥근 회양목, 넓은 보도와 은행나무 가로수, 그리고 길을 가로지른 현수막들. 연고제가 있는 가을이면 신촌 상점들이 건 푸른 응원 현수막이 줄지어 걸려 「제2백양로의 파란물결」이라 불렸다.'),
     dict(id='engineering', name='제1공학관', pos=[-104, -262], r=20, photo=['photos/engineering_2003.jpg'],
@@ -6446,6 +6447,7 @@ LANDMARKS = [
          credit='사진: 이중윤 동문 (2003년 12월, 남동쪽 모서리)',
          text='정문을 들어서면 왼편으로 길게 늘어선 공학관. 2003년 12월 저녁 사진에는 남동쪽 모서리 돌벽 아래 오토바이와 자전거가 빼곡하다.'),
     dict(id='centennial', name='백주년기념관', pos=[-30, -215], r=26, photo=['photos/centennial_1997.jpg', 'photos/centennial_2001.jpg'],
+         credit='사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 이중윤 동문 (2001년, 둘째)',
          title='백주년기념관', year='1997',
          text='원통형 매스가 인상적인 백주년기념관. 1997년 백양로 오른편 풍경의 중심이었다.'),
     # the museum's own door in the hall's 백양로 porch (blender/landmarks.py museum_porch), at the foot of its flight
@@ -6456,7 +6458,7 @@ LANDMARKS = [
          text='백주년기념관의 백양로 쪽 현관 북쪽, 흰 벽과 흰 원통 사이로 비스듬히 기운 유리벽과 흰 관 기둥이 서 있고 「YONSEI UNIVERSITY MUSEUM」 긴 현수막이 걸려 있었다. 짙은 차양 아래 유리문으로 들어가면 박물관. 1996년 봄엔 「세계한민족 화학학술대회」와 박물관 강좌 「민요의 현장을 찾아서」 현수막이 걸렸고, 공대 여러 학과가 이 계단에서 졸업 사진을 찍었다.'),
     dict(id='eagle', name='독수리상', pos=EAGLE['pos'], r=16, photo=['photos/eagle_2024.jpg', 'photos/eagle_2001.jpg'],
          title='독수리상', year='1997',
-         credit='사진: 상경97 김태봉 동문 (2024년 가을, 2026 재상봉 25주년 기념문집 「연세의 계절」) · 동문 제공 (2001년)',
+         credit='사진: 상경97 김태봉 동문 (2024년 가을, 2026 재상봉 25주년 기념문집 「연세의 계절」) · 이중윤 동문 (2001년)',
          text='연세의 상징 독수리. 높은 기둥 위에서 날개를 편 독수리가 정문 쪽으로 백양로를 내려다본다.'),
     dict(id='hwalcheon', name='활천대', pos=FOUNTAIN['pos'], r=12, photo=['photos/hwalcheon_old.jpg'],
          title='활천대 (活泉臺)', year='1974',
@@ -6506,7 +6508,7 @@ LANDMARKS = [
          photo=['photos/yeonhui_2023.jpg', 'photos/yeonhui_2024a.jpg', 'photos/yeonhui_2024b.jpg', 'photos/seongam_magnolia_2024.jpg', 'photos/yeonhui_2001.jpg'],
          title='연희관 가는 길', year='1956',
          credit='사진: 교육97 김연희 동문 (2023년 봄) · 다음 카페 「훌리건 천국」 이호성 (2024년) · 연세대학교 기록원 (2024년 봄, 성암관 앞 목련). '
-                '첫째 · 넷째는 2026 재상봉 25주년 기념문집 「연세의 계절」. 다섯째는 동문 제공 (2001년)',
+                '첫째 · 넷째는 2026 재상봉 25주년 기념문집 「연세의 계절」. 다섯째는 이중윤 동문 (2001년)',
          text='1956년에 지은 석조 건물. 담쟁이 덮인 벽과 회양목 정원 사이로, 대우관까지 이어지는 오르막길이 시작된다. '
               '정원 동쪽에는 둥근 탑 둘 사이로 현관을 낸 성암관이 서 있다.'),
     # 한국어학당 (언어연구교육원, 1991): on the terrace before its porch (tools/kli97.py; the 2004 photos: the long front
@@ -6518,7 +6520,7 @@ LANDMARKS = [
     # 음대 계단: at the foot of the flight (MUSIC_STAIR97 below: the line of the 1996 winter scans), by 대강당's south-east corner
     dict(id='music_stair', name='음대 계단', pos=[89.0, -6.0], r=9, photo=['photos/music_stair_2004a.jpg', 'photos/music_stair_2004b.jpg', 'photos/music_stair_2001.jpg'],
          title='음대 계단', year='1997',
-         credit='사진: 이중윤 동문 (2004년) · 동문 제공 (2001년)',
+         credit='사진: 이중윤 동문 (2004 · 2001년)',
          text='대강당 옆에서 음악관 서쪽 마당으로 오르는 숲속의 긴 계단. 「음대 계단」이라 불렀다. 오르는 길에 참이 여러 번 있다.'),
     # 외솔 흉상: before the bust on the island at the fork to 노천극장 (OESOL_BUST below, which looks west-south-west)
     dict(id='oesol', name='외솔 흉상', pos=[102.1, 169.5], r=6, photo=['photos/oesol_bust_2007.jpg', 'photos/widang_bust_1997.jpg'],
