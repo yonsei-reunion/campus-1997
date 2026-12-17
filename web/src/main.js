@@ -1416,6 +1416,23 @@ async function main() {
       z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.8, ask: '태림레코드 안으로 들어가시겠습니까?', name: '태림레코드' };
   })();
   const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
+  // the interiors along the 신촌 streets on the map's 신촌 sheet, each with its picture of the 실내 list (games.js): a
+  // press there sets the walker down before the door, facing it, within reach of its prompt. 신촌역 is on the sheet
+  // already (its marker is exit 2); the shops are no named buildings, so they come in here
+  {
+    const before = (m, n) => {
+      const [x, y] = colliders.resolve(m.x + n[0] * 1.1, m.y + n[1] * 1.1, 0.6);
+      return { x, y, yaw: Math.atan2(n[0], -n[1]) };
+    };
+    const icon = (kind) => INDOOR_LIST.find(([k]) => k === kind)?.[3] ?? '';
+    const shops = [ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean)
+      .map((m) => ({ id: `town-${m.kind}`, name: m.name, pos: [m.mx, m.my], indoor: icon(m.kind), ...before(m, m.front.n) }));
+    const ex = ENTS.find((m) => m.e[5] === 2);
+    const town = ui.town.map((p) => (ex && p.name === '신촌역 (2호선)'
+      ? { ...p, indoor: icon('subway'), ...before(ex, [Math.cos(ex.e[2]), Math.sin(ex.e[2])]) } : p));
+    // (these first: where names crowd, theirs are the ones placed)
+    ui.town = [...shops, ...town].sort((a, b) => !!b.indoor - !!a.indoor);
+  }
   const entranceNear = () => {
     let best = null, bd = 2.2;
     for (const m of DOORS) {

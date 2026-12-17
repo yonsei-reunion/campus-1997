@@ -39,7 +39,9 @@ export class UI {
     this.minimap = $('#minimap');
     this.minimapCtx = this.minimap.getContext('2d');
     this.north = [];            // [{ name, pos, x, y, yaw }]: the places of the big map's inset (main.js, places.js NORTH)
-    this.town = [];             // the same for 신촌's places, pinned on the 신촌 sheet (main.js, places.js AREAS' last)
+    // the same for 신촌's places, pinned on the 신촌 sheet (main.js, places.js AREAS' last); indoor: the picture of one
+    // the walker can go into, drawn in its pin
+    this.town = [];
     this.view = 'campus';       // the big map's sheet (VIEWS)
     this.mapCanvas = this._renderMap();
     // 무악학사 · 북문's roads are in no path of campus.json: drawn from the terrain's own map of the north once it is in
@@ -347,6 +349,7 @@ export class UI {
     if (!VIEWS[view]) return;
     this.view = view;
     $('#maptitle').textContent = VIEWS[view].title;
+    $('#mapindoor').hidden = view !== 'town';
     document.querySelectorAll('[data-mapview]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mapview === view)));
     if (!this.mapOpen) return;
     this._sizeBig(px, py); this._drawBig(px, py);
@@ -372,14 +375,15 @@ export class UI {
     if (inset) taken.push([inset.x - 5 * f, inset.y - 5 * f, inset.x + inset.w + 5 * f, inset.y + inset.h + 23 * f]);
     const big = `bold ${Math.round(15 * f)}px "Noto Sans KR", sans-serif`, small = `bold ${Math.round(11 * f)}px "Noto Sans KR", sans-serif`;
     x.font = big;
-    const lh = 22 * f, pad = 12 * f, gap = 12 * f;
+    const lh = 22 * f, pad = 12 * f;
     // (every marker first, so no name covers another place's marker)
     // (신촌's places with them, pinned in the town's grey: no card to collect there)
     const spotTags = [...this.spots, ...this.town.map((p) => ({ ...p, town: true }))]
       .map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
-    for (const { X, Y } of spotTags) taken.push([X - 9 * f, Y - 9 * f, X + 9 * f, Y + 9 * f]);
+    const rad = (l) => (l.indoor ? 13 : 9) * f;        // (a pin with a picture in it is larger)
+    for (const { l, X, Y } of spotTags) { const r = rad(l); taken.push([X - r, Y - r, X + r, Y + r]); }
     for (const q of spotTags) {
-      const { l, X, Y } = q, w = x.measureText(l.name).width + pad;
+      const { l, X, Y } = q, w = x.measureText(l.name).width + pad, gap = rad(l) + 3 * f;
       const tries = [[X - w / 2, Y - gap - lh], [X - w / 2, Y + gap], [X + gap, Y - lh / 2], [X - gap - w, Y - lh / 2]];
       q.t = tries.map(([a, b]) => [a, b, a + w, b + lh]).find(free) || null;
       if (q.t) taken.push(q.t);
@@ -401,11 +405,17 @@ export class UI {
       x.fillStyle = n.color; x.strokeStyle = 'rgba(40,40,40,.55)'; x.lineWidth = 1;
       x.fillRect(X - 4 * f, Y - 4 * f, 8 * f, 8 * f); x.strokeRect(X - 4 * f, Y - 4 * f, 8 * f, 8 * f);
     }
-    x.font = big;
-    for (const { l, X, Y, t } of spotTags) {
-      const ink = l.town ? '#4a5260' : '#143c8c';
-      dot(x, X, Y, 9 * f, this.collected.has(l.id) ? '#f2c230' : '#fff', ink, 3 * f);
+    // (the pins with a picture last, over a neighbour's: 신촌역's stairs are at 금강제화's corner)
+    for (const { l, X, Y, t } of [...spotTags].sort((a, b) => !!a.l.indoor - !!b.l.indoor)) {
+      const ink = l.indoor ? '#b3261e' : l.town ? '#4a5260' : '#143c8c';
+      dot(x, X, Y, rad(l), this.collected.has(l.id) ? '#f2c230' : '#fff', ink, 3 * f);
+      if (l.indoor) {
+        x.font = `${Math.round(14 * f)}px "Noto Sans KR", sans-serif`; x.textBaseline = 'middle'; x.fillStyle = ink;
+        x.fillText(l.indoor, X, Y + f);
+        x.textBaseline = 'alphabetic';
+      }
       if (!t) continue;
+      x.font = big;
       x.fillStyle = 'rgba(255,253,246,.92)'; x.fillRect(t[0], t[1], t[2] - t[0], lh);
       x.fillStyle = ink; x.fillText(l.name, (t[0] + t[2]) / 2, t[1] + 16 * f);
     }

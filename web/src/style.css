@@ -571,6 +571,12 @@ body.birds #stick { display: none; }
   #tourbar.tb-more .tour-bar button.more { background: rgba(255,255,255,.3); }
 }
 
+/* (an upright phone: the 신촌 sheet's 「안으로 들어갈 수 있는 곳」 on a line of its own) */
+@media (max-width: 640px) {
+  #mapindoor:not([hidden]) { display: block; }
+  #mapindoor .sep { display: none; }
+}
+
 /* 신촌역 안으로 (main.js askSubway): the question, and the black the way in and out goes through */
 #subway-ask { position: fixed; inset: 0; z-index: 26; display: grid; place-items: center; background: rgba(10,18,28,.35); padding: 8px; }
 #subway-ask .ask { background: var(--paper); border-radius: 10px; padding: 20px 26px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.35); text-align: center; }
