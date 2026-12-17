@@ -633,7 +633,13 @@ async function main() {
           for (const [f0, f1, s0, s1] of BOOTH_WALLS)
             colliders.addPolygon([[f0, s0], [f1, s0], [f1, s1], [f0, s1]].map(([f, t]) => [x + fx * f - fy * t, y + fy * f + fx * t]), true);
         }
-        else if (kind !== 'motorbike') colliders.addCircle(x, y, COLLIDE[kind] ?? 0.55);
+        // a parked scooter (blender/bikes.py: 0.94 m behind its middle to 0.82 m before it, its body 0.5 m wide; the bars
+        // and mirrors, 0.70 m, are over a walker's hips): they stand side by side, so a row of them is a wall
+        else if (kind === 'motorbike') {
+          const fx = Math.cos(rot), fy = Math.sin(rot);
+          colliders.addPolygon([[0.82, 0.25], [-0.94, 0.25], [-0.94, -0.25], [0.82, -0.25]].map(([f, t]) => [x + fx * f - fy * t, y + fy * f + fx * t]), true);
+        }
+        else colliders.addCircle(x, y, COLLIDE[kind] ?? 0.55);
       }
       kit.commit();
       kit.addTo(scene);
@@ -765,7 +771,7 @@ async function main() {
   const R = campus.baekyangro;
   const center = new Path(R.pts, groundAt);
   const eWalk = R.median + R.lane + R.curb + (R.verge || 0);      // inner edge of the sidewalk
-  // The crowd keeps off the parked cars and off 성산로. A walk of today's map crosses a car park of 1997 here and
+  // The crowd keeps off the parked cars and scooters and off 성산로. A walk of today's map crosses a car park of 1997 here and
   // there (the parked cars are the 1997 scans': tools/cars97.py), and 백양로's own line starts 9 m out on 성산로's
   // carriageway: the people walked through thirteen parked cars, and the street's cars drove through them at the
   // gate. Each walk is cut to its longest stretch that keeps WALK_CLEAR off every parked car's body and off the
@@ -775,19 +781,22 @@ async function main() {
   const WALK_CLEAR = 0.75;          // (people keep up to 0.4 m to a side of their line, and are half a metre wide)
   const offWalk = (() => {
     const CELL = 8, grid = new Map(), key = (i, j) => (i + 512) * 1024 + j + 512;
-    for (const c of campus.cars || []) {
-      const k = key(Math.floor(c[1] / CELL), Math.floor(c[2] / CELL));
+    // (each a box [length, width, x, y, heading]: the parked cars' bodies, and the scooters parked before 제1공학관)
+    const put = (bl, bw, x, y, ang) => {
+      const k = key(Math.floor(x / CELL), Math.floor(y / CELL));
       if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push(c);
-    }
+      grid.get(k).push([bl, bw, x, y, ang]);
+    };
+    for (const [k, x, y, ang] of campus.cars || []) put(...(CAR_BODY[k] ?? CAR_BODY.sedan), x, y, ang);
+    for (const [k, x, y, rot] of campus.props) if (k === 'motorbike') put(1.76, 0.5, x, y, rot);
     const road = campus.town?.road, rp = road?.pts ?? [], far = (road?.half ?? 0) + 1.0;
     const ry1 = Math.max(-Infinity, ...rp.map((q) => q[1])) + far;       // (성산로 lies south of everything walked here)
     return (x, y) => {
       const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
       for (let a = i - 1; a <= i + 1; a++) {
         for (let b = j - 1; b <= j + 1; b++) {
-          for (const [k, cx, cy, ang] of grid.get(key(a, b)) ?? []) {
-            const dx = x - cx, dy = y - cy, co = Math.cos(ang), si = Math.sin(ang), [bl, bw] = CAR_BODY[k] ?? CAR_BODY.sedan;
+          for (const [bl, bw, cx, cy, ang] of grid.get(key(a, b)) ?? []) {
+            const dx = x - cx, dy = y - cy, co = Math.cos(ang), si = Math.sin(ang);
             if (Math.hypot(Math.max(0, Math.abs(dx * co + dy * si) - bl / 2), Math.max(0, Math.abs(-dx * si + dy * co) - bw / 2)) < WALK_CLEAR) return true;
           }
         }
@@ -996,6 +1005,7 @@ async function main() {
     Object.fromEntries(runKinds.map((k) => [k, [P[`car_${k}_far`], P[`car_${k}_far2`]]])));      // (their looks from off)
   if (P.scooter) traffic.addBikes(scene, P.scooter, bikeLanes, MOBILE ? 3 : 5, cast, ['p01', 'p02', 'p04', 'p03', 'p01', 'p09', 'p13']);
   for (const c of traffic.cars) shadows.addDynamic(c.root, c.len / 2 + 1.5);
+  crowd.cars = traffic.cars;          // (the walkers wait for a car across their way: life.js Crowd.carAhead)
   const walkers = crowd.people.filter((p) => p.path);        // (the cars wait for them: life.js Traffic)
   const gates = new BoothGates(scene, P.barrier_arm, R.booth, groundAt, shadows);
   // 성산로's cars and city buses (src/town.js); the sound hears them with 백양로's

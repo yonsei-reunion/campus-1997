@@ -385,6 +385,7 @@ const _hip = new THREE.Vector3(), _head = new THREE.Vector3();
 // line and how fast (m/s sideways at a full stride), from how far off the camera it is done at all, and how long a
 // walker waits for you standing in the way before going round
 const SEE = 2.4, WIDE = 0.78, OFF_MAX = 1.0, SIDESTEP = 0.75, STEER2 = 60 * 60, PATIENCE = 2.6;
+const CAR_WAIT = 6;          // seconds a walker waits for a car across their way (Crowd.carAhead)
 const _YOU = { walking: false };
 // the head of somebody sitting turns no further than this (rad), the neck doing its share
 const LOOK_MAX = 0.6;
@@ -503,6 +504,7 @@ export class Crowd {
     this.frame = 0;
     this.season = 'summer';        // main.js keeps it on the month picked
     this.bubbles = null;           // talk.js Bubbles (main.js); without it people still stop and wave, silently
+    this.cars = null;              // life.js Traffic's cars (main.js): the walkers wait for one across their way
     this.talks = [];               // end times of the conversations going on
     this.cues = [];                // gestures timed to the lines: { at, p }
     this.says = [];                // who speaks when: { at, until, p } (they talk with their hands meanwhile)
@@ -553,6 +555,28 @@ export class Crowd {
     }
     return out;
   }
+  // Whether a walker at (x, y) going d is about to step into a car's way (this.cars: life.js Traffic's, main.js).
+  // A car's way: the band it brakes for walkers in (1.5 m either side of its line: Traffic.update), from its tail
+  // to as far ahead as it goes in the next second or so; of a car standing, its body and a step round it. The cars
+  // brake for a walker ahead in that band, but one coming at a car's side walked into it, and the car then drove
+  // on through them: at the bend where the loops leave 백양로's head, about one walker in ten minutes. A walker
+  // already in the band goes on out of it (the car brakes for them): the two never wait for each other.
+  carAhead(x, y, d) {
+    for (const c of this.cars) {
+      const dx = x - c.x, dy = y - c.y;
+      if (dx > 18 || dx < -18 || dy > 18 || dy < -18 || c.away > 0) continue;
+      const still = c.v < 0.3 || c.back, hl = c.len / 2;
+      const band = still ? (c.bike ? 0.6 : 1.2) : 1.6, fore = hl + (still ? 0.3 : 0.5 + c.v * 1.2), aft = -hl - 0.3;
+      const a0 = dx * c.hx + dy * c.hy, l0 = -dx * c.hy + dy * c.hx;
+      if (l0 < band && l0 > -band && a0 > aft && a0 < fore) continue;
+      const da = d.x * c.hx + d.y * c.hy, dl = -d.x * c.hy + d.y * c.hx;
+      for (const f of [0.45, 0.9]) {
+        const a = a0 + da * f, l = l0 + dl * f;
+        if (l < band && l > -band && a > aft && a < fore) return true;
+      }
+    }
+    return false;
+  }
   // where a walker steps aside to, and how much of their pace is left: p at (x, y) going d, their left n = (-d.y, d.x)
   steer(p, d, x, y, player) {
     let push = 0, slow = 1;
@@ -596,6 +620,10 @@ export class Crowd {
         const ahead = tx * d.x + ty * d.y;
         const blocked = td < 1.3 && ahead > 0.2 * td && Math.abs(-tx * d.y + ty * d.x) < 0.6 && p.blockedT < PATIENCE;
         const halt = t < p.chatUntil || gesturing(a);       // talking: stand still facing the other
+        // a car coming across the way a step ahead, or standing there: they wait for it to pass, a few seconds, then
+        // go on (a car that stays where it is, in its stall; a line of cars)
+        if (this.cars && !halt && this.carAhead(wx, wy, d)) p.carT = (p.carT || 0) + dt; else p.carT = 0;
+        const waitCar = p.carT > 0 && p.carT < CAR_WAIT;
         if (far > STEER2) { p.offTo = 0; p.slow = 1; }
         else if ((this.frame & 1) === p.tick) this.steer(p, d, wx, wy, player);
         // where they are going, and how fast: standing to talk or for you in the way, else at their pace (less behind
@@ -609,7 +637,7 @@ export class Crowd {
         else {
           p.pace += (p.slow - p.pace) * (1 - Math.exp(-dt * 6));
           const left = p.dir > 0 ? p.path.length - p.s : p.s;
-          to = Math.min(p.speed * p.pace, Math.sqrt(2 * GAIT.dec * 0.6 * left) + 0.12);
+          to = waitCar ? 0 : Math.min(p.speed * p.pace, Math.sqrt(2 * GAIT.dec * 0.6 * left) + 0.12);
           want = along;
         }
         // (facing far off the way to go - turned round at a path's end, or after talking to somebody: round first)
@@ -1242,7 +1270,7 @@ export class Traffic {
         d.normalize();
       } else L.dir(c.s, d);
       const g = back ? -1 : 1;
-      c.x = p.x; c.y = p.y; c.hx = d.x * g; c.hy = d.y * g;
+      c.x = p.x; c.y = p.y; c.hx = d.x * g; c.hy = d.y * g; c.back = back;
       // car model: +X forward
       c.root.rotation.y = Math.atan2(c.hy, c.hx);
       if (L.tracks) {

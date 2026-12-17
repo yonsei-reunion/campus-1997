@@ -233,3 +233,85 @@ LIB_W_CARS = [(-106.41, -91.83, 255.3, 'm', 'w'), (-107.98, -97.41, 75.3, 'm', '
 TB_ROAD_CARS = [(187.65, -164.57, 40.0, 'v', 'w'), (191.68, -161.12, 40.0, 'm', 'd'), (196.04, -157.46, 40.0, 'm', 'd'),
                 (202.56, -152.0, 40.0, 'm', 'd'),
                 (180.89, -162.74, 220.0, 'm', 'w'), (184.72, -159.52, 220.0, 'm', 'd'), (188.67, -156.2, 220.0, 'm', 'w')]
+
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 세운 차끼리 겹친 곳: 스캔에서 읽은 자리(0.135 m/화소)와 처음 놓은 자리에 게임의 차 모형(티코 3.3 m ~ 승용 4.8 m)을 놓으면
+# 이웃한 두 차의 모서리가 조금 겹치는 데가 있다. build_campus.py 가 맨 끝에 부른다(차의 모델이 정해진 뒤).
+# 크기는 모형의 전체 길이(범퍼까지) × 차체 폭: blender/cars.py SPECS, .claude/skills/walk-probe/cars.py SIZE 와 같은 값
+BODY = {'sedan': (4.70, 1.77), 'sedan2': (4.80, 1.72), 'hatch': (3.57, 1.605), 'tico': (3.34, 1.40), 'van': (4.70, 1.69),
+        'taxi': (4.70, 1.77),
+        'motorbike': (1.76, 0.72)}       # (소품의 스쿠터: 손잡이 · 거울 폭까지. [이름, x, y, 방향] 이라 차와 같은 칸)
+
+
+def _corners(c, grow=0.0):
+    L, W = BODY.get(c[0], (4.6, 1.75))
+    co, si = math.cos(c[3]), math.sin(c[3])
+    h, w = L / 2 + grow, W / 2 + grow
+    return np.array([(c[1] + u * co - v * si, c[2] + u * si + v * co) for u, v in ((h, w), (h, -w), (-h, -w), (-h, w))])
+
+
+def _push(a, b):
+    """두 볼록 네모가 겹치면 b 를 a 에서 떼는 가장 짧은 벡터(분리축), 겹치지 않으면 None"""
+    best = None
+    for q in (a, b):
+        for k in range(2):
+            e = q[k + 1] - q[k]
+            n = np.array([-e[1], e[0]]) / math.hypot(*e)
+            pa, pb = a @ n, b @ n
+            d = min(pa.max(), pb.max()) - max(pa.min(), pb.min())
+            if d <= 0:
+                return None
+            if best is None or d < best[0]:
+                best = (d, n if (b.mean(0) - a.mean(0)) @ n >= 0 else -n)
+    return best[1] * best[0]
+
+
+def step_apart(cars, gap=0.06, most=0.5, rounds=60):
+    """cars(campus.json 의 [모델, x, y, 방향, 색]) 가운데 차체 네모가 겹친 두 차를 서로 반대로 비켜 놓는다(제자리에서 x, y 만).
+    gap: 떼어 놓을 틈(m). most: 한 차가 처음 자리에서 옮겨지는 한도(넘으면 짝이 나머지를 감).
+    돌려주는 것: dict(pairs 처음 겹친 쌍 수, moved {목록 순번: 옮긴 거리 m}, left 끝내 남은 쌍 수)"""
+    at0 = [(c[1], c[2]) for c in cars]
+    pos = [np.array(p, float) for p in at0]
+    first = None
+
+    def pairs():
+        R = [_corners([c[0], p[0], p[1], c[3]], gap / 2) for c, p in zip(cars, pos)]
+        cell = {}
+        for i, p in enumerate(pos):
+            cell.setdefault((int(p[0] // 6), int(p[1] // 6)), []).append(i)
+        out = []
+        for (cx, cy), ids in cell.items():
+            for i in ids:
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        for j in cell.get((cx + dx, cy + dy), ()):
+                            if j > i:
+                                v = _push(R[i], R[j])
+                                if v is not None and math.hypot(*v) > 1e-3:
+                                    out.append((i, j, v))
+        return out
+
+    left = []
+    for _ in range(rounds):
+        left = pairs()
+        if first is None:
+            first = len(left)
+        if not left:
+            break
+        for i, j, v in left:
+            # (한도에 닿은 차는 서고 짝이 다 감)
+            fi = 0.0 if math.hypot(*(pos[i] - at0[i])) >= most else 0.5
+            fj = 0.0 if math.hypot(*(pos[j] - at0[j])) >= most else 0.5
+            if fi + fj == 0:
+                continue
+            pos[i] = pos[i] - v * (fi / (fi + fj)) * 1.02
+            pos[j] = pos[j] + v * (fj / (fi + fj)) * 1.02
+    moved = {}
+    for i, (c, p) in enumerate(zip(cars, pos)):
+        d = math.hypot(*(p - at0[i]))
+        if d > 1e-6:
+            c[1], c[2] = round(float(p[0]), 2), round(float(p[1]), 2)
+            moved[i] = round(d, 2)
+    return dict(pairs=first or 0, moved=moved, left=len(pairs()) if left else 0)

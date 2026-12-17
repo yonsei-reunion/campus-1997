@@ -6326,11 +6326,14 @@ for s_ in (1.8, 4.4, 7.0, 9.6):
 CAR_GROUPS['교육관 북쪽 마당'] = cars[_n_gy:]
 # motorbikes in front of the south end of 제1공학관 (the 1997 photo: by its south-east corner, next to the island): from
 # 5 m before its south face (LATE_FOOTPRINT_1997) south-south-east to 19 m, as photo A shows them through PHOTO_A with
-# the ground there the 2.3 m lower that the corner's foot wants (reference/고증.md 3.8)
+# the ground there the 2.3 m lower that the corner's foot wants (reference/고증.md 3.8).  Each stands across the row,
+# side by side, its front to the west (photo A has their sides to the camera; the alumnus's photo of 2003 has them
+# packed so).  Till 2026-12-18 they pointed south, nearly along the row, each 1.76 m long through the next 1.1 m on.
+MB_HEAD = math.atan2(-14.0, 9.0) - math.pi / 2        # (the row's own direction, turned a right angle clockwise)
 for k in range(16):
     t_ = k / 15
     x, y = -127.8 + 9.0 * t_ + rng.uniform(-.3, .3), -285.0 - 14.0 * t_
-    P('motorbike', x, y, -1.385 + rng.uniform(-.2, .2))
+    P('motorbike', x, y, MB_HEAD + rng.uniform(-.2, .2))
 
 # keep the carriageway clear: nothing static may stand on 백양로's driving lanes
 def on_carriageway(x, y):
@@ -12580,6 +12583,12 @@ print('독수리상 서쪽 마당: shrubs taken out %d, props %d, trees moved as
 _e97_n = eng97.move_off(trees, shrubs, props)
 _e97_s = eng97.move_off_south(trees, shrubs, props)       # (제3공학관 남쪽: to the garden's trees; photo A's motorbikes)
 _e97_sw = eng97.south_walks(out['paths'])
+# (the scooters side by side: where two of the row touch - the seven moved ones stand 0.6 - 0.8 m apart, their bars
+# 0.70 m wide - they step apart, as the parked cars do at the end)
+_mb_apart = cars97.step_apart([p_ for p_ in props if p_[0] == 'motorbike'], gap=0.04, rounds=400)
+print('오토바이 줄: %d pairs touching, %d stepped apart (most %.2f m), left %d' % (
+    _mb_apart['pairs'], len(_mb_apart['moved']), max(_mb_apart['moved'].values(), default=0.0), _mb_apart['left']))
+assert not _mb_apart['left'], _mb_apart
 print('제3공학관 남쪽 · 남쪽 동 남동쪽 정원: trees moved to the garden %d, shrubs taken out %d, props %d, motorbikes moved %d; '
       'walks out %d, in %d' % (len(_e97_s[0]), _e97_s[1], _e97_s[2], _e97_s[3], *_e97_sw), _e97_s[0])
 _e97_nn = eng97.move_off_north(trees, shrubs, props)      # (제2공학관 북쪽 길 · 공학관 사이: off the 1997 asphalt)
@@ -14223,6 +14232,13 @@ out['colliders'] += _ssn_walls
 _ssn_n = ssnorth97.move_off(out['trees'], out['shrubs'], out['props'], out['cars'])
 print('성산로 북쪽 집 줄: houses %d, trees moved %d, shrubs out %d, props %d, cars %d, map points moved %d'
       % (len(_ssn_walls), len(_ssn_n[0]), _ssn_n[1], _ssn_n[2], _ssn_n[3], ssnorth97.repath(out['paths'])), _ssn_n[0])
+# 세운 차끼리 겹친 곳 (tools/cars97.py step_apart, reference/고증/2.10): 스캔에서 읽은 자리에 게임의 차 모형을 놓으면 이웃한 두
+# 차의 모서리가 겹치는 데가 있다(2026-12-18 에 열세 쌍, 0.05 ~ 0.31 m²). 겹친 두 차만 서로 반대로 비켜 놓는다. 맨 끝에:
+# 땅 · 심기 · 차로는 옮기기 전의 자리로 이미 정해졌고, 뽑기 없음
+_apart = cars97.step_apart(out['cars'])
+print('세운 차끼리 겹친 곳: %d pairs, %d cars stepped apart (most %.2f m), left %d' % (
+    _apart['pairs'], len(_apart['moved']), max(_apart['moved'].values(), default=0.0), _apart['left']))
+assert not _apart['left'], _apart
 datum.to_sea(out, DATUM)
 # what only Blender reads (meshes and decks it builds into the GLBs, the planting's ghosts, the datum): left out of the
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;

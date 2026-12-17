@@ -730,11 +730,21 @@ def move_off_south(trees, shrubs, props):
     props[:] = [p for p in props if not zone.contains(Point(p[1], p[2]))]
     lawn, _ = garden()
     mb = 0
-    for p in props:
-        if p[0] == 'motorbike' and lawn.buffer(0.4).contains(Point(p[1], p[2])):
+    # (the moved ones stand across the lawn's edge, fronts to the west as the rest of the row, side by side: along
+    # the edge they are 0.78 m apart, a scooter's bars 0.70 m wide, so each keeps only a part of its own turn)
+    bikes = [p for p in props if p[0] == 'motorbike']
+    head = sum(p[3] for p in bikes) / max(1, len(bikes))
+    west = math.atan2(-_S, -_C)                         # (the frame's -u)
+    for p in bikes:
+        if lawn.buffer(0.4).contains(Point(p[1], p[2])):
             u_, v_ = (float(c) for c in uv(p[1], p[2]))
             p[1], p[2] = (round(c, 2) for c in xy(GARDEN_UV[1] + 0.9, v_))
+            p[3] = round(west + 0.3 * (p[3] - head), 3)
             mb += 1
+        else:
+            # (the rest, along the island's kerb east of the lane: 0.7 m forward, off the kerb and its grass, which a
+            # scooter standing across the row had its rear half over)
+            p[1], p[2] = round(p[1] + 0.7 * math.cos(p[3]), 2), round(p[2] + 0.7 * math.sin(p[3]), 2)
     return moved, n0[0] - len(shrubs), n0[1] - len(props), mb
 
 
