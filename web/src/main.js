@@ -43,6 +43,7 @@ import { Curbs } from './curbs.js';
 import { Verge } from './verge.js';
 import { Sound, VOLUME } from './audio.js';
 import { addTown, Street } from './town.js';
+import { CAR_BODY } from './carmesh.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
@@ -680,8 +681,11 @@ async function main() {
       farKits[k].add(m4, col);
       far2Kits[k].add(m4, col);
       far3Kits[k]?.add(m4, col);
-      colliders.addCircle(x + Math.cos(ang) * 1.2, y + Math.sin(ang) * 1.2, 1.0);
-      colliders.addCircle(x - Math.cos(ang) * 1.2, y - Math.sin(ang) * 1.2, 1.0);
+      // the walker's wall: the car's body in plan. (Two circles of 1 m till 2026-12-18: between them the walker's
+      // middle came 0.3 m inside a saloon's doors, and they stood half a metre out before a 티코's bumpers.)
+      // thin: no hall's inside, so the camera behind the walker passes over it (player.js insideBuilding)
+      const [bl, bw] = CAR_BODY[k] ?? CAR_BODY.sedan, fx = Math.cos(ang) / 2, fy = Math.sin(ang) / 2;
+      colliders.addPolygon([[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([f, t]) => [x + fx * f * bl - fy * t * bw, y + fy * f * bl + fx * t * bw]), true);
     });
     for (const k in carKits) {
       for (const kit of [carKits[k], farKits[k], far2Kits[k], far3Kits[k]]) { if (!kit) continue; kit.commit(); kit.addTo(scene); }
@@ -761,11 +765,69 @@ async function main() {
   const R = campus.baekyangro;
   const center = new Path(R.pts, groundAt);
   const eWalk = R.median + R.lane + R.curb + (R.verge || 0);      // inner edge of the sidewalk
+  // The crowd keeps off the parked cars and off 성산로. A walk of today's map crosses a car park of 1997 here and
+  // there (the parked cars are the 1997 scans': tools/cars97.py), and 백양로's own line starts 9 m out on 성산로's
+  // carriageway: the people walked through thirteen parked cars, and the street's cars drove through them at the
+  // gate. Each walk is cut to its longest stretch that keeps WALK_CLEAR off every parked car's body and off the
+  // carriageway (clearWalk). A footway left shorter than the 45 m a walk has to be (one that ran along a row of
+  // cars parked by the drive at 과학관's south-east corner) gives its place in the list to the next long footway: its place, so
+  // that the people of the other walks stay on theirs.
+  const WALK_CLEAR = 0.75;          // (people keep up to 0.4 m to a side of their line, and are half a metre wide)
+  const offWalk = (() => {
+    const CELL = 8, grid = new Map(), key = (i, j) => (i + 512) * 1024 + j + 512;
+    for (const c of campus.cars || []) {
+      const k = key(Math.floor(c[1] / CELL), Math.floor(c[2] / CELL));
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(c);
+    }
+    const road = campus.town?.road, rp = road?.pts ?? [], far = (road?.half ?? 0) + 1.0;
+    const ry1 = Math.max(-Infinity, ...rp.map((q) => q[1])) + far;       // (성산로 lies south of everything walked here)
+    return (x, y) => {
+      const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+      for (let a = i - 1; a <= i + 1; a++) {
+        for (let b = j - 1; b <= j + 1; b++) {
+          for (const [k, cx, cy, ang] of grid.get(key(a, b)) ?? []) {
+            const dx = x - cx, dy = y - cy, co = Math.cos(ang), si = Math.sin(ang), [bl, bw] = CAR_BODY[k] ?? CAR_BODY.sedan;
+            if (Math.hypot(Math.max(0, Math.abs(dx * co + dy * si) - bl / 2), Math.max(0, Math.abs(-dx * si + dy * co) - bw / 2)) < WALK_CLEAR) return true;
+          }
+        }
+      }
+      if (y < ry1) for (let q = 1; q < rp.length; q++) if (closestOnSegment(x, y, rp[q - 1][0], rp[q - 1][1], rp[q][0], rp[q][1])[2] < far) return true;
+      return false;
+    };
+  })();
+  const clearWalk = (pts) => {
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const len = cum[cum.length - 1], n = Math.max(1, Math.ceil(len / 0.25));
+    const at = (s) => {
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < s) i++;
+      const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+    };
+    let s0 = 0, s1 = -1, from = null, cut = false;
+    for (let k = 0; k <= n; k++) {
+      const s = len * k / n;
+      if (offWalk(...at(s))) { cut = true; from = null; continue; }
+      from ??= s;
+      if (s - from > s1 - s0) { s0 = from; s1 = s; }
+    }
+    if (!cut) return pts;                       // (as it was: most of them)
+    if (s1 <= s0) return [];
+    return [at(s0), ...pts.filter((_, i) => cum[i] > s0 + 0.01 && cum[i] < s1 - 0.01), at(s1)];
+  };
   const paths = [];
-  for (const off of [eWalk + R.walk * 0.4, eWalk + R.walk * 0.68, -(eWalk + R.walk * 0.4), -(eWalk + R.walk * 0.68)]) paths.push(new Path(center.offset(off), groundAt));
-  for (const p of campus.paths) {
-    if (p.kind !== 'footway' || p.pts.length < 2) continue;
-    if (polylineLength(p.pts) > 45 && Math.abs(p.pts[0][0]) < 260 && p.pts[0][1] > -380 && p.pts[0][1] < 420 && paths.length < 26) paths.push(new Path(p.pts, groundAt));
+  for (const off of [eWalk + R.walk * 0.4, eWalk + R.walk * 0.68, -(eWalk + R.walk * 0.4), -(eWalk + R.walk * 0.68)]) paths.push(new Path(clearWalk(center.offset(off)), groundAt));
+  {
+    const long = (pts) => pts.length > 1 && polylineLength(pts) > 45;
+    const walks = campus.paths.filter((p) => p.kind === 'footway' && long(p.pts) && Math.abs(p.pts[0][0]) < 260 && p.pts[0][1] > -380 && p.pts[0][1] < 420);
+    const first = 26 - paths.length, spare = walks.slice(first);
+    for (const p of walks.slice(0, first)) {
+      let pts = clearWalk(p.pts);
+      while (!long(pts) && spare.length) pts = clearWalk(spare.shift().pts);
+      if (long(pts)) paths.push(new Path(pts, groundAt));
+    }
   }
   // (the one in 언더우드관's garden stands on the path that runs east-south-east from the statue: (58, 200), where it
   // was, is the round shrub inside a hedged bed)
@@ -817,9 +879,10 @@ async function main() {
   // small talk over their heads; what they say follows the month (crowd.season)
   crowd.season = season;
   crowd.bubbles = new Bubbles($('#bubbles'), camera);
-  // 연세로's two sidewalks to 신촌 로터리 (campus.json town.walks): a crowd of their own, its own random stream. Seen
-  // from the gate and from above only (nobody walks there): six walking on a phone. Updated only while the view is
-  // within reach of them (life.js Crowd: 190 m), and once more after, to take them out of the scene.
+  // 연세로's two sidewalks to 신촌 로터리 (campus.json town.walks): a crowd of their own, its own random stream; six
+  // walking on a phone. The walker is pushed out of them as out of the campus's people (their movers, in frame).
+  // Updated only while the view is within reach of them (life.js Crowd: 190 m), and once more after, to take them
+  // out of the scene.
   // 신촌 로터리 (tools/sinchon_rotary.py town.waiting): standing about in front of 홍익문고 and 그레이스백화점 and at
   // the two bus stops, alone (looking out for someone) or in twos and threes; fewer on the phone
   const rotWait = campus.town?.waiting;
@@ -2655,6 +2718,8 @@ async function main() {
     if (started) {
       crowd.movers(player.x, player.y, player.movers);
       traffic.movers(player.x, player.y, player.movers);
+      street?.movers(player.x, player.y, player.movers);
+      if (townCrowd?.shown) townCrowd.movers(player.x, player.y, player.movers, true);
       birthday?.movers(player.x, player.y, player.movers);
       shootout?.movers(player.x, player.y, player.movers);
       digicam.update(dt);

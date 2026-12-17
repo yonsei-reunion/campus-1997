@@ -510,7 +510,6 @@ export class Crowd {
     this.excuseAt = 0;             // the next time a blocked walker may speak up
     this._near = [];
   }
-  // circles the player collides with (one reused circle per person: this runs every frame)
   // hidden: nobody about (the running game, race.js): all out of the scene, standing still; back where they were
   set hidden(on) {
     this._hidden = on;
@@ -518,8 +517,10 @@ export class Crowd {
   }
   get hidden() { return !!this._hidden; }
 
-  movers(px, py, out = []) {
-    out.length = 0;
+  // circles the player collides with (one reused circle per person: this runs every frame)
+  // keep: appended to what out holds (the town's people after the campus's: main.js)
+  movers(px, py, out = [], keep = false) {
+    if (!keep) out.length = 0;
     if (this._hidden) return out;
     for (const p of this.people) {
       const x = p.a.holder.position.x, y = -p.a.holder.position.z;

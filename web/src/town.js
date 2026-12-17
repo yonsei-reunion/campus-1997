@@ -6,7 +6,7 @@ import { bindMaterials, mergeStatic } from './world.js';
 import { drapeTerrain } from './terrain.js';
 import { Path, CAR_COLORS } from './life.js';
 import { pcss, globalPatch } from './materials.js';
-import { oneMesh, painted, carMaterial, setBrakeLights } from './carmesh.js';
+import { oneMesh, painted, carMaterial, setBrakeLights, CAR_BODY } from './carmesh.js';
 import { MOBILE, mulberry } from './util.js';
 
 const SEEN = 380;          // cars farther than this from the view are not drawn
@@ -210,6 +210,30 @@ export class Street {
     }
     this.heads?.update(this, camPos);
     this.peds?.update(this, camPos);
+  }
+
+  // Circles along each car and bus near the walker, appended to out: the walker is pushed out of them, as out of
+  // 백양로's cars (life.js Traffic.movers). Till 2026-12-18 these had none: a car waiting at its light, or one the
+  // walker came at from the side (it brakes only for a walker ahead on its lane), was walked through. A circle is as
+  // wide as the body, so a bus's are larger; they stand close enough that the walker's own circle (0.32 m) does not
+  // get in between two of them.
+  movers(px, py, out) {
+    if (this._hidden) return out;
+    for (const c of this.cars) {
+      if (!c.root.visible) continue;
+      const x = c.root.position.x, y = -c.root.position.z, reach = c.len / 2 + 6;
+      if (Math.abs(x - px) > reach || Math.abs(y - py) > reach) continue;
+      const fx = Math.cos(c.root.rotation.y), fy = Math.sin(c.root.rotation.y);
+      const r = Math.max(0.75, (CAR_BODY[c.kind] ?? CAR_BODY.sedan)[1] / 2 + 0.02), span = Math.max(0, c.len - 2 * r);
+      const circles = (c.circles ||= Array.from({ length: Math.ceil(span / (1.5 * r)) + 1 }, () => ({ x: 0, y: 0, r })));
+      const n = circles.length;
+      for (let k = 0; k < n; k++) {
+        const t = n > 1 ? (k / (n - 1) - 0.5) * span : 0;
+        circles[k].x = x + fx * t; circles[k].y = y + fy * t;
+        out.push(circles[k]);
+      }
+    }
+    return out;
   }
 
   move(cars, dt, camPos, walker, camera) {

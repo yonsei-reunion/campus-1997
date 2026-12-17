@@ -6,6 +6,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pcss, globalPatch } from './materials.js';
 
+// The cars' bodies in plan, [length, width] in metres (blender/cars.py SPECS L and W, blender/town.py's bus): what a
+// walker cannot walk into. A model's own box is some 25 cm wider, by its two door mirrors, which are no wall.
+export const CAR_BODY = { sedan: [4.58, 1.77], sedan2: [4.66, 1.72], hatch: [3.43, 1.605], tico: [3.20, 1.40], van: [4.56, 1.69],
+  taxi: [4.58, 1.77], bus: [10.6, 2.46] };
+
 const GLASS = new THREE.Color(0.035, 0.045, 0.055);
 const LAMP = { light_red: new THREE.Color(0.45, 0.02, 0.02), light_white: new THREE.Color(0.85, 0.85, 0.8), light_amber: new THREE.Color(0.85, 0.4, 0.04) };
 
