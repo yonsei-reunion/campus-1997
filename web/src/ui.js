@@ -42,6 +42,7 @@ export class UI {
     // the same for 신촌's places, pinned on the 신촌 sheet (main.js, places.js AREAS' last); indoor: the picture of one
     // the walker can go into, drawn in its pin
     this.town = [];
+    this.indoor = new Map();    // the memory spots the walker can go into: name → { indoor, x, y, yaw } (main.js), as in town
     this.view = 'campus';       // the big map's sheet (VIEWS)
     this.mapCanvas = this._renderMap();
     // 무악학사 · 북문's roads are in no path of campus.json: drawn from the terrain's own map of the north once it is in
@@ -280,7 +281,13 @@ export class UI {
           if (dd < nd) { nd = dd; near = p; }
         }
         if (near) { px = near.x; py = near.y; facing = near.yaw; }
-        else for (const l of this.spots) if (Math.hypot(l.pos[0] - px, l.pos[1] - py) < snap) [px, py] = l.pos;
+        else {
+          // (a memory spot: the nearest; one with an interior, its door)
+          for (const l of this.spots) { const dd = Math.hypot(l.pos[0] - px, l.pos[1] - py); if (dd < nd) { nd = dd; near = l; } }
+          const door = near && this.indoor.get(near.name);
+          if (door) { px = door.x; py = door.y; facing = door.yaw; }
+          else if (near) [px, py] = near.pos;
+        }
       }
       for (const b of this.c.buildings) if (pointInPoly(px, py, b.footprint)) return;
       this.toggleMap(false);
@@ -349,7 +356,6 @@ export class UI {
     if (!VIEWS[view]) return;
     this.view = view;
     $('#maptitle').textContent = VIEWS[view].title;
-    $('#mapindoor').hidden = view !== 'town';
     document.querySelectorAll('[data-mapview]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mapview === view)));
     if (!this.mapOpen) return;
     this._sizeBig(px, py); this._drawBig(px, py);
@@ -378,7 +384,7 @@ export class UI {
     const lh = 22 * f, pad = 12 * f;
     // (every marker first, so no name covers another place's marker)
     // (신촌's places with them, pinned in the town's grey: no card to collect there)
-    const spotTags = [...this.spots, ...this.town.map((p) => ({ ...p, town: true }))]
+    const spotTags = [...this.spots.map((l) => ({ ...l, indoor: this.indoor.get(l.name)?.indoor })), ...this.town.map((p) => ({ ...p, town: true }))]
       .map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
     const rad = (l) => (l.indoor ? 13 : 9) * f;        // (a pin with a picture in it is larger)
     for (const { l, X, Y } of spotTags) { const r = rad(l); taken.push([X - r, Y - r, X + r, Y + r]); }

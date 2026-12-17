@@ -571,9 +571,9 @@ body.birds #stick { display: none; }
   #tourbar.tb-more .tour-bar button.more { background: rgba(255,255,255,.3); }
 }
 
-/* (an upright phone: the 신촌 sheet's 「안으로 들어갈 수 있는 곳」 on a line of its own) */
+/* (an upright phone: the map's 「안으로 들어갈 수 있는 곳」 on a line of its own) */
 @media (max-width: 640px) {
-  #mapindoor:not([hidden]) { display: block; }
+  #mapindoor { display: block; }
   #mapindoor .sep { display: none; }
 }
 
