@@ -1734,6 +1734,12 @@ def layout(geo, town, extras, ground, taken_z):
     l13_open = unary_union([Polygon(p_) for p_ in yro97.LANE13['open']])
     W_parts.append(l13_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
                                                     if b[6] > 0 and _box(b).intersects(l13_open.buffer(0.4))])))
+    # and the ground round the shop, between the houses from the alley down to 연세로11길 (yro97.LANE13 `near`)
+    l13_near = Polygon(yro97.LANE13['near'])
+    l13_near = l13_near.difference(unary_union([_box(b).buffer(0.4, join_style=2) for b in blocks
+                                                    if b[6] > 0 and _box(b).intersects(l13_near.buffer(0.4))]))
+    half_ = yro97.LANE13['NARROW'] / 2
+    W_parts.append(l13_near.buffer(-half_, join_style=2).buffer(half_, join_style=2))
     # 명물길 (yro97.MYEONGMUL_LINES; 2026-12-05, user's request): from 연세로's east walk in along the street, every house
     # standing in it cut out
     mm_open = unary_union([LineString(l_).buffer(yro97.MYEONGMUL_HALF, cap_style='flat') for l_ in yro97.MYEONGMUL_LINES])
@@ -1746,7 +1752,8 @@ def layout(geo, town, extras, ground, taken_z):
     # before a rows' house that stands behind its row's front (yro97.SETBACK; 2026-12-13, 태림레코드's): from the walk in
     # to its wall, as the walk's back is the other houses' fronts
     W_parts += yro_forecourts(blocks, 0.3, 0.0, 0.0)
-    Wk = unary_union(W_parts).buffer(0.05).buffer(-0.05)
+    # (simplified by 1 cm: the buffers' round joins were sixteen boxes of the wall at every house corner)
+    Wk = unary_union(W_parts).buffer(0.05).buffer(-0.05).simplify(0.01)
     walk_open, walk_holes, barrier = [], [], []
     kn_ = extras['kerb_n'][np.argsort(extras['kerb_n'][:, 0])]
     # (no wall on 성산로's north kerb or north of it: the campus's side)

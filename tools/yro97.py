@@ -533,6 +533,13 @@ LANE13 = dict(
            (-172.0, -527.2), (-168.2, -527.2), (-167.6, -526.2), (-161.5, -525.5), (-161.4, -525.1), (-154.5, -524.9),
            (-154.3, -527.6), (-144.0, -527.6), (-143.9, -523.8), (-134.0, -523.2), (-123.0, -522.5), (-121.0, -521.2),
            (-113.0, -521.4), (-104.0, -521.5)]],
+    # the ground round it (2026-12-18, user's request: to walk about near the shop): the alley on to its last houses read
+    # in the scans (N1 · H, x -196), the open ground between the houses of the block down to 연세로11길, and that lane west
+    # to the same end, so that the two lanes meet behind H.  Every house is cut out, and the slots too narrow to walk
+    # (under NARROW m).  What stood in the yards in 1997 is not known (고증 4.10.12)
+    near=[(-200.0, -524.2), (-172.0, -521.6), (-144.0, -523.0), (-125.0, -520.0), (-109.0, -520.0),
+          (-109.0, -556.0), (-167.0, -564.2), (-200.0, -564.2)],
+    NARROW=0.8,
     # the town's own boxes along the alley that go (a point in each): the north row's two-storey boxes, the south row's
     gone=[(-143.7, -515.39), (-152.35, -516.44), (-161.7, -516.82), (-168.19, -517.33), (-176.66, -518.59),
           (-184.42, -519.26), (-191.85, -519.87), (-129.8, -528.54), (-139.51, -527.16), (-150.98, -532.19),
