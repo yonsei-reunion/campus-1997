@@ -415,6 +415,8 @@ export class Jokgu extends CourtGame {
       if (this.tNow - P.from < p.wait) return;
       // 공 뒤에 선다(네트 쪽을 보고)
       W.x = P.m.x + s0 * this.standoff(p, P); W.y = P.m.y;
+      // (내 선수는 눌러야만 찬다: press. 전에는 닿는 거리에 서 있으면 여기서 컴퓨터가 대신 찼음)
+      if (this.mine(p)) return;
       if (tl <= LEAD && b.state === 'live' && (this.rally.side !== p.team || this.rally.may(p.team, p.id))) {
         // (달려오는 중이면 닿을 무렵 닿는 거리에 들 때 미리 차기 시작한다: 몸은 차는 동안 이어 간다. 전에는 닿는 거리에 든 뒤에야
         //  시작해서, 늦게 온 공은 0.05 ~ 0.1 s 에 몸이 1.5 m 를 옮겨 갔음)
