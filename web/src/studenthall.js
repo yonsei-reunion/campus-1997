@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Colliders } from './player.js';
-import { crowdLook, play, STUDENTS } from './characters.js';
+import { crowdLook, locomotion, play, STUDENTS } from './characters.js';
 import { ArmPose } from './armpose.js';
 import { bake } from './bakepose.js';
 import { covers, spines } from './bookpics.js';
@@ -46,6 +46,15 @@ const RET = [34.4, 36.2];                   // 퇴식구, in the wall v = SERVE[
 const EAT = 16;                             // seconds to finish a tray
 const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer sides)
 
+// those walking about (guessed): to and fro between two stops, standing a while at each. pts: the way in (u, v), h: the
+// floor, face: which way they stand at the first and the last stop, wait: for how long (s)
+const ROUNDS = [
+  { h: 0, pts: [[22.75, 15.0], [23.5, 12.4], [26.8, 9.6], [30.6, 6.2], [33.5, 5.7], [35.0, 6.0], [35.0, 19.9], [36.9, 20.6]], face: [[-1, 0], [0.6, 1]], wait: [7, 6] },      // the drinks machines - the serving counter
+  { h: 0, pts: [[27.2, 3.5], [29.6, 5.9], [33.5, 6.4], [35.6, 6.6], [35.6, 19.7], [47.9, 19.9], [49.5, 19.1]], face: [[0, -1], [1, 0]], wait: [4, 8] },                        // the door - the snacks
+  { h: B1, pts: [[35.7, 20.9], [42.9, 20.1], [47.9, 20.1]], face: [[-1, 0.3], [0, -1]], wait: [6, 9] },                                                                         // 슬기샘: the door - the stands
+];
+const STROLL = 1.15;
+
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 function bend(bone, axis, angle) {          // (library.js bendWorld)
   if (!bone || !angle) return;
@@ -65,7 +74,7 @@ export class StudentHall extends Room {
     Object.assign(this, { kind: 'union', title: '학생회관', hush: 0.15, zone: 8, camLift: 0 });
     this.DU = door.u;
     this.up = this.col; this.down = new Colliders();       // (the walker's walls by floor: update)
-    this.people = []; this.sitters = []; this.seats = []; this.free = [];
+    this.people = []; this.sitters = []; this.seats = []; this.free = []; this.walkers = []; this.movers = [];
     this.tray = null;                                      // { g, f: how much is left (1 .. 0) } while the walker has one
     this.build();
   }
@@ -86,7 +95,7 @@ export class StudentHall extends Room {
     M.rail = std({ color: 0x5a3c26, roughness: 0.5 });
     M.jamb = std({ color: 0x2c2e32, roughness: 0.6 });
     M.steel = std({ color: 0xc2c6ca, roughness: 0.3, metalness: 0.65 });
-    M.top = std({ color: 0xb9bab6, roughness: 0.4 });                // the tables' formica
+    M.top = std({ color: 0x9aa5ad, roughness: 0.36 });                // the tables' formica
     M.seat = std({ color: 0x24282c, roughness: 0.34 });
     M.chrome = std({ color: 0xd4dbdd, roughness: 0.25, metalness: 0.28 });
     M.grey = std({ color: 0xa3a9a9, roughness: 0.6 });               // the stalls' counters
@@ -313,6 +322,22 @@ export class StudentHall extends Room {
     M.rice = std({ color: 0xf6f4ec, roughness: 0.85 });
     M.kimchi = std({ color: 0xb23a22, roughness: 0.5 });
     M.radish = std({ color: 0xd8663a, roughness: 0.4 });
+    // ---- fittings every such hall had (guessed: none of them is in the photographs but the ceiling's small heads)
+    M.red = std({ color: 0xb3221c, roughness: 0.45 });
+    M.hose = std({ color: 0x1c1c1e, roughness: 0.7 });
+    M.exit = (() => {                                              // an exit light: the running figure and the door, without words
+      const t = tex(canvas(256, 96, (x, w, h) => {
+        x.fillStyle = '#17804a'; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#f4fbf4'; x.fillRect(150, 14, 62, 70); x.fillStyle = '#17804a'; x.fillRect(158, 22, 46, 62);
+        x.strokeStyle = '#f4fbf4'; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
+        x.beginPath(); x.arc(112, 24, 9, 0, 7); x.fillStyle = '#f4fbf4'; x.fill();
+        x.beginPath(); x.moveTo(104, 38); x.lineTo(92, 58); x.lineTo(110, 66); x.lineTo(104, 84); x.stroke();     // trunk, the leg ahead
+        x.beginPath(); x.moveTo(92, 58); x.lineTo(72, 66); x.lineTo(60, 84); x.stroke();                           // the leg behind
+        x.beginPath(); x.moveTo(104, 40); x.lineTo(126, 46); x.lineTo(138, 38); x.stroke();                        // the arm ahead
+        x.beginPath(); x.moveTo(102, 40); x.lineTo(84, 38); x.lineTo(74, 48); x.stroke();
+      }));
+      return std({ roughness: 0.4, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 });
+    })();
     this.M = M;
     this.drawPoster();
     return M;
@@ -366,9 +391,12 @@ export class StudentHall extends Room {
     this.o.season = v;
     this.drawPoster();
     const on = v === 'summer';                 // (5월 26일 ~ 6월 5일)
-    for (const m of this.sale ?? []) m.visible = on;
+    for (const m of this.sale ?? []) m.visible = on && !(m.name.endsWith('_shade') && this.lightMap?.shaded);
     if (this.saleCol) this.saleCol.off = !on;
+    this.lightMap?.bake();
   }
+  // left out of the shade drawn from above (studenthall-light.js): glass, the painted patches, the walker
+  shadeHide(o) { return o === this.o.player?.actor.holder || o === this.tray?.g || this.walkers.some((w) => w.a.holder === o) || /_(shade|pane|glass|leaf|lamp|blob)$/.test(o.name); }
 
   // ---------------------------------------------------------------- the whole
   build() {
@@ -377,6 +405,7 @@ export class StudentHall extends Room {
     this.hall(); this.gift(); this.stair(); this.foyer();
     this.dining(); this.stalls(); this.serving();
     this.shop();
+    this.fittings();
     this.lightMap = hallLight(this, B1, CE, CB, G, WELL);
     this.finish(M, ['wall', 'stairWall', 'ceil', 'floor', 'giftFloor', 'floorB', 'glass', 'wood', 'panel', 'step', 'books', 'dark', 'white']);
     // the sale before 슬기샘, in meshes of its own (setSeason)
@@ -386,8 +415,17 @@ export class StudentHall extends Room {
     this.sale = this.meshes(M, 'studenthall_sale_');
     this.b = kept;
     this.setSeason(this.o.season);
-    this.scene.add(new THREE.HemisphereLight(0xfdfdf8, 0xd6d2c8, 2.1));
-    const [sx, sy] = this.cxy(this.DU, -4), [tx, ty] = this.cxy(this.DU, 6), day = new THREE.DirectionalLight(0xe8eef4, 0.35);
+    // (the patches painted under things: only where the shade cannot be drawn from above)
+    if (this.lightMap.shaded) this.scene.traverse((o) => { if (o.name.endsWith('_shade')) o.visible = false; });
+    this.lightMap.bake();
+    // under the walker's feet (the rest of the shade is drawn once: studenthall-light.js)
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), M.shade);
+    this.blob.name = 'studenthall_blob'; this.blob.renderOrder = 1; this.blob.visible = false;
+    this.scene.add(this.blob);
+    // (kept low: with more of it the whole room sat at the top of the tone curve, where the shade under things and the
+    // lamps' glints on the floor could not be told from the lit floor)
+    this.scene.add(new THREE.HemisphereLight(0xfdfdf8, 0xd6d2c8, 0.95));
+    const [sx, sy] = this.cxy(this.DU, -4), [tx, ty] = this.cxy(this.DU, 6), day = new THREE.DirectionalLight(0xe8eef4, 0.16);
     day.position.set(sx, this.f.z + 3, -sy); day.target.position.set(tx, this.f.z, -ty);
     this.scene.add(day, day.target);
   }
@@ -397,9 +435,60 @@ export class StudentHall extends Room {
       const u = u0 + (i + 0.5) * (u1 - u0) / nu, v = v0 + (j + 0.5) * (v1 - v0) / nv;
       if (skip?.(u, v)) continue;
       this.fixtures.push([u, v, h]);
-      this.ubox('grey', u - 0.163, u + 0.163, v - 0.635, v + 0.635, h - 0.036, h, 'bfkse');
-      this.face('lamp', [[u - 0.15, v - 0.62, h - 0.038], [u + 0.15, v - 0.62, h - 0.038], [u + 0.15, v + 0.62, h - 0.038], [u - 0.15, v + 0.62, h - 0.038]], [0, 0, -1], UV1);
+      this.ubox('white', u - 0.163, u + 0.163, v - 0.635, v + 0.635, h - 0.03, h, 'bfkse');
+      this.face('lamp', [[u - 0.15, v - 0.62, h - 0.032], [u + 0.15, v - 0.62, h - 0.032], [u + 0.15, v + 0.62, h - 0.032], [u - 0.15, v + 0.62, h - 0.032]], [0, 0, -1], UV1);
+      // a sprinkler head between this lamp and the next ones (the photos: small dark heads on the ceiling)
+      const a = u + (u1 - u0) / nu / 2, e = v + (v1 - v0) / nv / 2;
+      if (i + 1 < nu && j + 1 < nv && !skip?.(a, e)) {
+        this.disc('chrome', a, e, 0.034, h - 0.012, h, false, 8, 1);
+        this.disc('jamb', a, e, 0.016, h - 0.05, h - 0.012, false, 6, 1.6);
+      }
     }
+  }
+  // an upright round plate (a hanging sign, a clock's back) facing ±n, its middle at (u, v, h)
+  plate(m, u, v, h, R, n, N = 16) {
+    const t = [-n[1], n[0]], P = (i) => { const a = 2 * Math.PI * i / N; return [u + t[0] * Math.cos(a) * R, v + t[1] * Math.cos(a) * R, h + Math.sin(a) * R]; };
+    for (const s of [1, -1]) for (let i = 0; i < N; i++) this.face(m, [[u + s * n[0] * 0.006, v + s * n[1] * 0.006, h], P(i).map((q, k) => q + (k < 2 ? s * n[k] * 0.006 : 0)), P(i + 1).map((q, k) => q + (k < 2 ? s * n[k] * 0.006 : 0)), [u + s * n[0] * 0.006, v + s * n[1] * 0.006, h]], [s * n[0], s * n[1], 0]);
+  }
+  // ---------------------------------------------------------------- fittings (guessed, but for the heads on the ceiling and the switch on a column)
+  fittings() {
+    const up = this.up, down = this.down;
+    // fire extinguishers standing by the walls
+    const ext = (u, v, h, col) => {
+      this.disc('red', u, v, 0.068, h + 0.012, h + 0.4, false, 10, 1);
+      this.disc('red', u, v, 0.04, h + 0.4, h + 0.455, false, 8, 1.7);
+      this.disc('hose', u, v, 0.075, h, h + 0.012, false, 10, 1);
+      this.ubox('hose', u - 0.045, u + 0.045, v - 0.012, v + 0.012, h + 0.455, h + 0.5);
+      this.ubox('hose', u + 0.05, u + 0.075, v - 0.012, v + 0.012, h + 0.1, h + 0.47, 'fkse');
+      col.addCircle(...this.cxy(u, v), 0.12);
+    };
+    ext(26.0, HALL[3] - 0.14, 0, up); ext(HALL[0] + 0.16, 22.6, 0, up); ext(CAF[0] + 0.16, 8.4, 0, up); ext(CAF[0] + 0.16, 20.6, 0, up);
+    ext(SHOP[0] + 0.16, SDOOR[1] + 0.5, B1, down); ext(FOY[0] + 0.16, 23.4, B1, down);
+    // exit lights: over the front's door, on the way out of 맛나샘 and of 슬기샘, hung before the stair's foot
+    const exit = (P, n) => {
+      const [a, e] = P, d = [e[0] - a[0], e[1] - a[1]], l = Math.hypot(...d), t = [d[0] / l, d[1] / l];
+      const C = (s, w, h) => [a[0] + t[0] * s - n[0] * w, a[1] + t[1] * s - n[1] * w, h];
+      this.label('exit', [C(0, 0, a[2]), C(l, 0, a[2]), C(l, 0, a[2] + 0.135), C(0, 0, a[2] + 0.135)], [...n, 0]);
+      this.rbox('white', { o: [a[0] - n[0] * 0.05, a[1] - n[1] * 0.05], d: t, n }, -0.012, l + 0.012, 0, 0.049, a[2] - 0.012, a[2] + 0.147, 'tbkse');
+    };
+    exit([[this.DU + 0.18, G + 0.1, 2.3], [this.DU - 0.18, G + 0.1, 2.3]], [0, 1]);
+    exit([[CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 - 0.18, 2.4], [CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 + 0.18, 2.4]], [1, 0]);
+    exit([[SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 - 0.18, B1 + 2.3], [SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 + 0.18, B1 + 2.3]], [1, 0]);
+    exit([[32.18, WELL[3] + 0.9, CB - 0.3], [31.82, WELL[3] + 0.9, CB - 0.3]], [0, 1]);
+    for (const u of [31.86, 32.14]) this.ubox('steel', u - 0.004, u + 0.004, WELL[3] + 0.87, WELL[3] + 0.878, CB - 0.153, CB, 'fkse');
+    // a bin for the paper cups beside the drinks machines, a mat inside the door
+    const [bu, bv] = [HALL[0] + 0.3, 11.1];
+    this.disc('grey', bu, bv, 0.17, 0, 0.6, false, 12, 0.86); this.disc('hose', bu, bv, 0.12, 0, 0.602, true, 12);
+    up.addCircle(...this.cxy(bu, bv), 0.2);
+    this.ubox('dark', this.DU - 1.25, this.DU + 1.25, G + 0.2, G + 1.5, 0, 0.008, 't');
+    // a switch plate on each column (the photo: a small pale plate on the left column)
+    for (const [u, v, h] of [[24.4, 10.4, 0], [24.4, 18.2, 0], ...COLS.map(([a, e]) => [a, e, 0])]) {
+      this.ubox('white', u - 0.04, u + 0.04, v + CW, v + CW + 0.008, h + 1.2, h + 1.32, 'ftbse');
+      this.ubox('grey', u - 0.012, u + 0.012, v + CW + 0.008, v + CW + 0.012, h + 1.235, h + 1.285, 'f');
+    }
+    // the round sign hung in 슬기샘 (the photo: a white disc over the counter's far side; its words not read)
+    this.plate('white', 40.6, 12.9, CB - 0.5, 0.21, [1, 0]);
+    for (const s of [-1, 1]) this.ubox('steel', 40.596, 40.604, 12.9 + s * 0.09 - 0.004, 12.9 + s * 0.09 + 0.004, CB - 0.3, CB, 'fkse');
   }
   shade(u0, u1, v0, v1, h, m = 0.18) { this.face('shade', [[u0 - m, v0 - m, h + 0.004], [u1 + m, v0 - m, h + 0.004], [u1 + m, v1 + m, h + 0.004], [u0 - m, v1 + m, h + 0.004]], [0, 0, 1], UV1); }
 
@@ -986,10 +1075,60 @@ export class StudentHall extends Room {
       this.scene.add(a.holder); this.people.push({ a }); k++;
       await next();
     }
-    this.meshes(this.M, 'studenthall_people_');
+    for (const [n, q] of ROUNDS.entries()) {
+      if (mob && n) break;
+      const id = STUDENTS[(k * 5 + 4) % STUDENTS.length], a = look(id, 3600 + k), blob = this.blob.clone();
+      a.stand = 'idle';
+      play(a, 'idle', { fade: 0 });
+      blob.name = 'studenthall_blob'; blob.visible = true;
+      this.scene.add(a.holder, blob);
+      this.walkers.push({ a, q, blob, i: 0, dir: 1, at: [...q.pts[0]], d: [...q.face[0]], v: 0, pause: 1 + r() * q.wait[0], m: { x: 0, y: 0, r: 0.3 } });
+      k++;
+      await next();
+    }
+    const patches = this.meshes(this.M, 'studenthall_people_');
+    if (this.lightMap.shaded) for (const m of patches) m.visible = false;
     this.b = kept;
     await this.fill(baked, r, mob ? 4 : 9);
     this.trays([...near, ...baked]);
+    this.lightMap.bake();                     // (with those sitting and standing)
+  }
+  // those walking: on along the way, turning as they go; standing at its ends; waiting while the walker is in the way
+  stroll(dt, player, pu, pv, ph) {
+    this.movers.length = 0;
+    for (const w of this.walkers) {
+      const { a, q, at, d } = w, ends = [0, q.pts.length - 1];
+      let want = d;
+      if (w.pause > 0) {
+        w.pause -= dt; w.v = 0;
+        want = q.face[w.i ? 1 : 0];
+        if (w.pause <= 0) w.dir = w.i ? -1 : 1;
+      } else {
+        const t = q.pts[w.i + w.dir], du = t[0] - at[0], dv = t[1] - at[1], l = Math.hypot(du, dv) || 1e-6;
+        want = [du / l, dv / l];
+        const tu = pu - at[0], tv = pv - at[1], inWay = Math.abs(ph - q.h) < 1 && Math.hypot(tu, tv) < 0.85 && tu * d[0] + tv * d[1] > 0;
+        const turned = d[0] * want[0] + d[1] * want[1];
+        w.v += ((inWay || turned < 0.3 ? 0 : STROLL) - w.v) * Math.min(1, dt * 5);
+        const step = Math.min(l, w.v * dt);
+        at[0] += want[0] * step; at[1] += want[1] * step;
+        if (l - step < 0.04) {
+          w.i += w.dir;
+          if (ends.includes(w.i)) w.pause = q.wait[w.i ? 1 : 0] * (0.7 + Math.random() * 0.6);
+        }
+      }
+      // (turned at 3.5 rad/s; from straight behind, round by the left)
+      const cr = d[0] * want[1] - d[1] * want[0], dot = d[0] * want[0] + d[1] * want[1], ang = Math.atan2(dot < -0.999 ? 1 : cr, dot), turn = Math.sign(ang) * Math.min(Math.abs(ang), dt * 3.5);
+      const c = Math.cos(turn), sn = Math.sin(turn);
+      [d[0], d[1]] = [d[0] * c - d[1] * sn, d[0] * sn + d[1] * c];
+      const [x, y] = this.cxy(at[0], at[1]);
+      a.holder.position.set(x, this.f.z + q.h, -y);
+      a.holder.rotation.y = this.yawFor(d[0], d[1]) + Math.PI;
+      locomotion(a, w.v);
+      a.mixer.update(dt);
+      w.blob.position.set(x, this.f.z + q.h + 0.012, -y);
+      if (Math.abs(ph - q.h) < 1) { w.m.x = x; w.m.y = y; this.movers.push(w.m); }
+    }
+    player.movers = this.movers;
   }
   // the others at the tables: a few of them sat down and frozen, copied to the seats (library.js fillSeats)
   async fill(seats, r, n) {
@@ -1016,7 +1155,7 @@ export class StudentHall extends Room {
       const g = geos.length ? mergeGeometries(geos) : null;
       geos.forEach((q) => q.dispose()); lk.geo.dispose();
       if (!g) continue;
-      const mesh = new THREE.Mesh(g, lk.material);
+      const mesh = new THREE.Mesh(g, this.lightMap.shaded ? this.lightMap.person(lk.material) : lk.material);
       mesh.name = 'studenthall_sitters'; mesh.matrixAutoUpdate = false;
       this.scene.add(mesh); this.sitters.push(mesh);
     }
@@ -1158,6 +1297,8 @@ export class StudentHall extends Room {
   update(dt, player) {
     const [u, v, h] = this.where(player);
     player.col = h < -1.1 ? this.down : this.up;
+    this.blob.visible = !this.sitting && !player.hideBody && (h > -0.03 || h < B1 + 0.03);
+    this.blob.position.set(player.pos.x, player.pos.y + 0.012, player.pos.z);
     player.camTop = 2.25; player.camDistMax = 2.9;
     for (const p of this.people) {
       p.a.mixer.update(dt);
@@ -1166,6 +1307,7 @@ export class StudentHall extends Room {
       const c = p.t % p.w, k = c < 0.7 ? c / 0.7 : c < 1.1 ? 1 : c < 1.8 ? (1.8 - c) / 0.7 : 0;
       this.eatPose(p, k * k * (3 - 2 * k));
     }
+    this.stroll(dt, player, u, v, h);
     if (h > -1 && u > CAF[0] - 1) { this.noise = (this.noise ?? 1) - dt; if (this.noise < 0) { this.noise = 0.5 + Math.random() * 2.2; this.clink(0.06 + Math.random() * 0.12); } }
     if (this.sitting) {
       const walk = player.keys && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => player.keys.has(k)) || player.stick?.length?.() > 0.4;
@@ -1253,7 +1395,7 @@ export class StudentHall extends Room {
     this.dropTray();
     this.lightMap.dispose();
     super.dispose();
-    for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
+    for (const q of [...this.people, ...this.walkers]) q.a.holder.parent?.remove(q.a.holder);
   }
 }
 const _f = new THREE.Vector3(), _l = new THREE.Vector3();
