@@ -617,11 +617,12 @@ ARM_THICK = {('women', 'Formal'): dict(by=(1.0, 1.23, 1.26, 1.33, 1.25),
                                        taper=dict(skin=[(0.95, 1.0), (1.0, 1.03), (1.05, 1.24), (1.1, 1.38), (1.2, 1.08), (1.3, 1.0)],
                                                   cloth=[(0.95, 1.0), (1.0, 1.0), (1.05, 1.13), (1.1, 1.30), (1.2, 1.08), (1.3, 1.0)])),
              ('umc', 'Adventurer'): dict(by=(1.0, 1.0, 1.14, 1.15, 1.11), cloth=0.0)}
-# The packs' clips hold the arms away from the body (the standing, walking and sitting clips are motion capture now,
-# blender/mocap.py; the pack's wave and reach are kept).  The arm that is not gesturing in toward the body, as the
-# standing clips hold it: clip -> the side, degrees in, degrees the forearm is turned about its length
-ARMS_IN = {'umc': {'emote-yes': ('R', 7, 0), 'interact-right': ('L', 7, 0)},
-           'women': {'emote-yes': ('R', 9, 45), 'interact-right': ('L', 9, 45)}}
+# The pack's wave and reach (the other clips are motion capture, blender/mocap.py) are whole-body clips of a stance
+# of their own: the feet nearer each other and one turned out 59 degrees, the knees bent 16 - 31 degrees (9 - 12
+# standing), the women's feet not keyed at all.  A person who waved slid both feet and sank on the way into the clip
+# and out of it.  Only the arm that gestures is taken from them now, and what the head does over the clip's first
+# frame; everything else stands as the standing clip does (gesture_on_idle).  clip -> the side of that arm
+GESTURES = {'emote-yes': 'L', 'interact-right': 'R'}
 
 
 def is_umc_finger(name):
@@ -6352,42 +6353,34 @@ def head_shake(arm, base, head='Head', neck='Neck'):
     return keys
 
 
-def arms_in(arm, act, sides, add, twist):
-    """The upper arms (of `sides`) of a clip turned in toward the body about the model's front-back axis by `add`
-    degrees, the forearms turned about their own length by `twist` (ARMS_IN): at every key of theirs."""
-    use_action(arm, act)
-    for side, sx in (('L', 1), ('R', -1)):
-        if side not in sides:
+def gesture_on_idle(arm, act, side, base):
+    """The keys of a clip made of the pack's gesture `act`: the arm of `side` (collar to hand) as the pack has it at
+    every frame, the neck and the head turned from `base` as the pack turns them from its first frame, every other
+    bone as in `base` (the standing clip's pose: pose_from)."""
+    f0, f1 = (int(round(f)) for f in act.frame_range)
+    mine = [n + side for n in ('Shoulder.', 'UpperArm.', 'LowerArm.', 'Wrist.')]
+    first = pose_from(arm, act, f0)
+    keys = []
+    for f in range(f0, f1 + 1):
+        pose = pose_from(arm, act, f)
+        b = dict(base)
+        for n in mine:
+            b[n] = pose[n]
+        for n in ('Neck', 'Head'):
+            b[n] = base[n] @ first[n].inverted() @ pose[n]
+        keys.append((f - f0, b))
+    return keys, mine + ['Neck', 'Head']
+
+
+def hold_between(act, moving):
+    """The bones not in `moving` hold one pose for the whole clip: their keys between the first and the last dropped."""
+    for fc in fcurves(act):
+        if '"' not in fc.data_path or fc.data_path.split('"')[1] in moving:
             continue
-        for name, turn in (('UpperArm.' + side, lambda pb: rotate_about_head(pb, 'Y', sx * add)),
-                           ('LowerArm.' + side, lambda pb: setattr(pb, 'matrix_basis', pb.matrix_basis @ Matrix.Rotation(math.radians(sx * twist), 4, 'Y')))):
-            if not (add if name.startswith('Upper') else twist):
-                continue
-            path = f'pose.bones["{name}"].rotation_quaternion'
-            frames = sorted({k.co.x for fc in fcurves(act) if fc.data_path == path for k in fc.keyframe_points})
-            pb = arm.pose.bones[name]
-            pb.rotation_mode = 'QUATERNION'
-            keys = []
-            for f in frames:
-                bpy.context.scene.frame_set(int(f), subframe=f - int(f))
-                bpy.context.view_layer.update()
-                turn(pb)
-                bpy.context.view_layer.update()
-                q = pb.rotation_quaternion.copy()
-                if keys and keys[-1][1].dot(q) < 0:
-                    q.negate()
-                keys.append((f, q))
-            for fc in fcurves(act):
-                if fc.data_path == path:
-                    for k in fc.keyframe_points:
-                        v = next(q for f, q in keys if f == k.co.x)[fc.array_index]
-                        k.handle_left.y += v - k.co.y
-                        k.handle_right.y += v - k.co.y
-                        k.co.y = v
-                    fc.update()
-    use_action(arm, None)
-    for pb in arm.pose.bones:
-        pb.matrix_basis = Matrix.Identity(4)
+        pts = fc.keyframe_points
+        for k in range(len(pts) - 2, 0, -1):
+            pts.remove(pts[k], fast=True)
+        fc.update()
 
 
 def build_rig(rid):
@@ -6408,11 +6401,14 @@ def build_rig(rid):
             if a is None:
                 raise SystemExit(f'{rid}: no action {src}')
             acts[clip] = a
-    for clip, turn in ARMS_IN[rig].items():
-        arms_in(arm, acts[clip], *turn)
     meta = {'seat': SEAT}
     meta.update(mocap.build(rig, arm, acts, s, fps))        # motion capture: standing, walking, running, sitting
-    acts['emote-no'] = new_action(arm, 'emote-no', head_shake(arm, pose_from(arm, acts['idle'], 0)))
+    stand = pose_from(arm, acts['idle'], 0)
+    acts['emote-no'] = new_action(arm, 'emote-no', head_shake(arm, stand))
+    for clip, side in GESTURES.items():
+        keys, moving = gesture_on_idle(arm, acts[clip], side, stand)
+        acts[clip] = new_action(arm, clip, keys)
+        hold_between(acts[clip], moving)
     prune_actions(acts.values(), drop=is_umc_finger)
     for a in acts.values():
         for fc in fcurves(a):

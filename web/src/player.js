@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { locomotion, turnStep } from './characters.js';
 import { HeadLook } from './headlook.js';
+import { FootPlant } from './footplant.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
 import { eyeOf } from './who.js';
 
@@ -313,6 +314,7 @@ export class Player {
     this.movers = [];
     this.ray = new THREE.Raycaster();
     this.ray.firstHitOnly = true;
+    this._groundHit = (x, z, out) => this.groundHit(x, z, out);
     this.walls = [];                  // static building / landmark meshes (with BVHs): columns, porches, stair walls the footprints miss
     this.wallRays = WALL_RAY_H;
     this.wray = new THREE.Raycaster();
@@ -372,6 +374,8 @@ export class Player {
     this.headBone = actor.root.getObjectByName('Head') || null;
     this.look?.reset();
     this.look = new HeadLook(actor.root, actor.holder);
+    this.feet?.reset();
+    this.feet = new FootPlant(actor);
     actor.holder.rotation.z = 0;
     if (this.cam) this.cam.headAvg = null;
     // first person: one more ring of wall rays at the eyes (a sill, a pilaster or a rail the footprint leaves out)
@@ -536,6 +540,20 @@ export class Player {
     return hits[0].point.y + (!this.lift ? 0 : o === this.walk[0] ? this.lift(x, -z) : this.deckWalk?.has(o) ? this.lift(x, -z, true) : 0);
   }
 
+  // the walked ground under (x, z) for a foot (footplant.js): into out its height, its normal and whether it is a
+  // stair (walk_stairs: a ramp over level treads); false where none is within reach of a step
+  groundHit(x, z, out) {
+    this.ray.set(this._from.set(x, this.pos.y + STEP, z), this.down);
+    this.ray.far = STEP + 0.6;
+    const hits = this.ray.intersectObjects(this.walk, false);
+    if (!hits.length || !hits[0].face) return false;
+    const h = hits[0], o = h.object;
+    out.y = h.point.y + (!this.lift ? 0 : o === this.walk[0] ? this.lift(x, -z) : this.deckWalk?.has(o) ? this.lift(x, -z, true) : 0);
+    out.n.copy(h.face.normal).transformDirection(o.matrixWorld);
+    out.level = o.name === 'walk_stairs';
+    return true;
+  }
+
   // One step of the walk, from three (x, y, z) (y: the feet) to (nx, nz): round the colliders (col.resolve: halls,
   // trees, props, and `movers`), off the wall meshes (pushFromWalls), then the ground under it from STEP over the feet
   // (groundAt; the terrain's heightfield where nothing walked is under it). push false: straight there (standing still).
@@ -597,7 +615,7 @@ export class Player {
   }
 
   update(dt) {
-    if (this.scripted) { this.speed = 0; this.vy = 0; this.look.reset(); this.sway(dt, 0); this.updateCamera(dt); return; }
+    if (this.scripted) { this.speed = 0; this.vy = 0; this.look.reset(); this.feet.reset(); this.sway(dt, 0); this.updateCamera(dt); return; }
     const h0 = this.heading;
     const inp = this.goal ? this.goalInput(dt) : this.enabled ? this.input() : { fwd: 0, turn: 0, run: false };
     if (inp.tilt) {
@@ -656,7 +674,10 @@ export class Player {
     const spin = dt > 0 ? clamp(wrapAngle(this.heading - h0) / dt, -SWAY.spin, SWAY.spin) : 0;
     this.sway(dt, pace * spin);
     this.look.release();
+    this.feet.release();
     this.actor.mixer.update(dt);
+    // the feet on the ground under them (a slope, a kerb); not in the air, nor when the body is not drawn
+    this.feet.update(dt, this._groundHit, ny, ny === g && !this.fpv && !this.hideBody);
     this.gaze(dt, spin);
     this.updateCamera(dt, inp);
   }

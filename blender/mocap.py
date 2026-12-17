@@ -1169,6 +1169,9 @@ STRIDE_RUN, STRIDE_BRISK = 1.08, 1.15
 # negative value pitches a part forward). The jog (35_17) holds its head back the same 11 degrees over a chest at 8.
 _RUN = dict(lean=11.0, posture={'neck': -19.0, 'head': -21.0})
 _JOG = dict(posture={'neck': -9.0, 'head': -11.0})
+# The fast walk (08_01: the walker's own walk, 'walk-brisk') holds its head back 12 degrees over an upright chest, the
+# neck 6: the chin up all the way.  Brought forward to a level head, as the plain walk's (07_01) is
+_BRISK = dict(posture={'neck': -6.0, 'head': -12.0})
 # Standing, a person's elbows are a little bent and the hands hang before the thighs: the men's takes held the
 # arms straight (the elbow bent 4 degrees, the women's 13), and a straight arm with the hand at its end reads long
 # (고증 4.13.5). Degrees the elbows bend more in the standing clips (to about 15 - 16)
@@ -1179,10 +1182,10 @@ CLIPS = {
     'umc': {
         'walk': dict(take=('cmu', '07_01'), cycle=(71, 202)),
         'walk-slow': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252)),
-        'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215)),
+        'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215), **_BRISK),
         'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, arm_out=8, **_JOG),
         'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, arm_out=8, stride=STRIDE_RUN, **_RUN),
-        'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=STRIDE_BRISK),
+        'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=STRIDE_BRISK, **_BRISK),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=STRIDE_STEP),
         'idle': dict(take=('100style', 'Neutral_ID'), stand=(600, 960), fps=15, hold_feet=True, elbow=ELBOW_STAND['umc']),
         'idle-shift': dict(take=('accad', 'Male2_A2_Sway'), stand=(100, 1000), fps=15, hold_feet=True, pose=-5, stance=0.85,
@@ -1198,11 +1201,12 @@ CLIPS = {
     'women': {
         'walk': dict(take=('accad', 'Female1_B03_Walk1'), cycle=(96, 134), **_F1),
         'walk-slow': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=0.92, sway=0.7, arm_out=9),
-        'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92, sway=0.7, arm_out=10),
+        'walk-fast': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92, sway=0.7, arm_out=10, **_BRISK),
         'sprint': dict(take=('cmu', '35_17'), cycle=(35, 126), run=True, fps=30, stride=0.92, sway=0.7, arm_out=10, **_JOG),
         'run': dict(take=('cmu', '127_07'), cycle=(42, 122), run=True, fps=30, stride=0.92 * STRIDE_RUN, sway=0.7, arm_out=10,
                     **_RUN),
-        'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92 * STRIDE_BRISK, sway=0.7, arm_out=10),
+        'walk-brisk': dict(take=('cmu', '08_01'), cycle=(94, 215), stride=0.92 * STRIDE_BRISK, sway=0.7, arm_out=10,
+                           **_BRISK),
         'step': dict(take=('100style', 'Neutral_FW'), cycle=(1170, 1252), stride=0.92 * STRIDE_STEP, sway=0.7, arm_out=9),
         'idle': dict(take=('accad', 'Female1_A01_Stand'), stand=(5, 70), fps=15, hold_feet=True, arm_out=4,
                      elbow=ELBOW_STAND['women'], **_F1),
