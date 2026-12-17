@@ -5,7 +5,8 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 
 // a posed person as one still mesh in world space: its far model's (or the full one's) triangles, skinned by the bones
 // as they are now. Returns { geo, material } (the material shared with the model)
-export function bake(a) {
+// (part: how much of those triangles to keep; 1: all, for seats one sits down next to)
+export function bake(a, part = 1 / 3) {
   let src = null;
   a.root.traverse((o) => { if (o.isSkinnedMesh && (!src || o.name.endsWith('_far'))) src = o; });
   if (!src) return null;
@@ -31,7 +32,7 @@ export function bake(a) {
   // fewer triangles again (a seat at least a few metres off: about a third of the far model's), then only the
   // vertices they use
   let idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
-  try { [idx] = MeshoptSimplifier.simplify(idx, P, 3, Math.floor(idx.length / 9) * 3, 0.02); } catch { /* as it is */ }
+  if (part < 1) try { [idx] = MeshoptSimplifier.simplify(idx, P, 3, Math.floor(idx.length * part / 3) * 3, 0.02); } catch { /* as it is */ }
   const map = new Int32Array(n).fill(-1), keep = [];
   for (const i of idx) if (map[i] < 0) { map[i] = keep.length; keep.push(i); }
   const pick = (A, sz) => { const O = new A.constructor(keep.length * sz); keep.forEach((i, j) => { for (let c = 0; c < sz; c++) O[j * sz + c] = A[i * sz + c]; }); return O; };

@@ -1,0 +1,1047 @@
+// 학생회관 안 (2026-12-17): 1층 현관 홀 · 맛나샘(식당)과 지하 1층 슬기샘(서점). 따로 그린 장면(main.js enterIndoor:
+// 「학생회관 안으로 들어가시겠습니까?」 뒤에 불러옴; 안에 있는 동안 캠퍼스는 그리지 않음). 모든 면을 여기서 그린다.
+//
+// 고증 3.3.1. 사진에서 옮긴 것:
+// - 학교 홈페이지 「교내시설」의 사진(1997년 5월 저장, reference/학교홈페이지/Html_School_Facility_*.jpg)
+//   식당(5): 크림색 벽 · 아래쪽이 짙은 회색인 네모 기둥, 검은 의자 넷이 한 줄인 긴 식탁, 흰 천장의 형광등, 안쪽 벽의 흰
+//   간판(붉은 밑줄, 「후라이드치킨」)과 매점 칸, 음료 냉장고 둘, 화분, 기둥에 붙은 주황 벽보, 벽시계
+//   서점(8): 모서리가 둥근 ㄷ자 계산대, 책장을 두른 기둥, 벽을 두른 책장, 흰 낮은 진열대, 나무 잡지꽂이
+//   보람샘(2): 옅은 나무 판의 앞면, 붙인 글자, 유리 낀 두 짝 문. 자판기(3): 빨강 하나 · 크림색 셋
+// - 이중윤 동문의 2001년 사진 「오늘의 메뉴」 안내판(reference/동문_이중윤/2001_맛나샘_오늘의_메뉴_안내판.jpg)
+// - 자리: 맛나샘은 학생회관 1층(서울신문 1997-05-09), 슬기샘 · 알뜰샘은 지하 1층, 보람샘은 1층(뒤의 기록)
+// - 메뉴 설렁탕 · 식판 · 퇴식구: 연세춘추 1997-09-29 10면. 슬기샘 앞 할인 판매: 1997-05-26 11면
+// 짐작: 방의 크기와 배치, 계단의 자리, 배식대, 사진에서 읽지 못한 글자(비워 둠)
+//
+// Coordinates (indoorkit.js Builder): u along the 백양로 front from the main block's north end southwards, v inwards
+// (east) from the screen's face, h over the ground floor (the deck: main.js UNION_DOOR.z). The glass is 2 m in from the
+// screen (blender/landmarks.py union), the door at the head of the flight up to the deck.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Colliders } from './player.js';
+import { crowdLook, play, STUDENTS } from './characters.js';
+import { ArmPose } from './armpose.js';
+import { bake } from './bakepose.js';
+import { covers, spines } from './bookpics.js';
+import { FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Room, UV1 } from './indoorroom.js';
+
+const G = 2.0;                              // the glass of the front
+const CE = 2.85, B1 = -3.5, CB = B1 + 2.7;  // the ground floor's hung ceiling; the basement's floor and ceiling
+const HALL = [21, 33.4, G, 24.5];           // the hall: u0, u1, v0, v1
+const CAF = [33.6, 50.4, G, 24.5];          // 맛나샘, up to the stalls' counters; the stalls behind them to BACK
+const BACK = 54.0;
+const CDOOR = [4.4, 7.6], CDOOR_H = 2.3;    // the way from the hall into 맛나샘 (along v)
+const WELL = [30.6, 33.4, 12.0, 17.6];      // the stair down: 20 risers eastwards along the hall's south wall
+const RISERS = 20, RISE = -B1 / RISERS, TREAD = (WELL[3] - WELL[2]) / RISERS;
+const FOY = [24, 33.4, WELL[3], 24.5];      // the foot of the stair
+const SHOP = [33.6, 54.0, 4.0, 24.5];       // 슬기샘
+const SDOOR = [19.4, 22.2], SDOOR_H = 2.2;
+const GIFT = [14.6, 20.8, 4.6, 10.4], GDOOR = [6.4, 8.6];       // 보람샘
+const COLS = [[42.0, 8.25], [42.0, 16.35], [49.0, 8.25], [49.0, 16.35]], CW = 0.38;   // the columns (both floors), half their width
+const TU = [37.5, 40.4, 43.6, 46.5], TV = [4.2, 6.9, 9.6, 12.3, 15.0, 17.7];   // the tables' middles
+const TL = 1.0, TD = 0.4, TOP = 0.73, SEATS = [-0.75, -0.25, 0.25, 0.75], CH = 0.62;   // a table's half length and depth; a chair's middle from the table's
+const SERVE = [37.0, 46.4, 21.6, 22.3];     // the serving counter
+const RET = [34.4, 36.2];                   // 퇴식구, in the wall v = SERVE[3]
+const EAT = 16;                             // seconds to finish a tray
+const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer sides)
+
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
+function bend(bone, axis, angle) {          // (library.js bendWorld)
+  if (!bone || !angle) return;
+  bone.parent.getWorldQuaternion(_p);
+  _q.setFromAxisAngle(axis, angle);
+  bone.quaternion.premultiply(_p.clone().invert().multiply(_q).multiply(_p));
+  bone.updateWorldMatrix(false, true);
+}
+const SPINE = ['Abdomen', 'Torso', 'Chest', 'Neck', 'Head'];
+
+export class StudentHall extends Room {
+  // door: main.js UNION_DOOR ({ frame: { x, y, c, s }, u, mx, my, front: { t, n }, z }); opts: { renderer, camera, player,
+  // mobile, cast, audio, season, openShop(): 슬기샘의 책 창 (main.js) }
+  constructor(door, opts) {
+    super('studenthall', { ...door.frame, z: door.z }, opts);
+    this.door = door;
+    Object.assign(this, { kind: 'union', title: '학생회관', hush: 0.15, zone: 8, camLift: 0 });
+    this.DU = door.u;
+    this.up = this.col; this.down = new Colliders();       // (the walker's walls by floor: update)
+    this.people = []; this.sitters = []; this.seats = []; this.free = [];
+    this.tray = null;                                      // { g, f: how much is left (1 .. 0) } while the walker has one
+    this.build();
+  }
+
+  // ---------------------------------------------------------------- pictures
+  materials() {
+    const M = {}, std = (o) => new THREE.MeshStandardMaterial(o);
+    const mob = this.o.mobile, sz = mob ? 256 : 512;
+    const pic = (w, h, draw, o = {}) => std({ roughness: 0.7, map: tex(canvas(mob ? w / 2 : w, mob ? h / 2 : h, (x, cw, ch) => { x.scale(cw / w, ch / h); draw(x, w, h); })), ...o });
+    M.wall = std({ color: 0xe9e4d0, roughness: 0.92 });
+    M.ceil = std({ roughness: 0.95, emissive: 0x6a6a66, map: tex(tiles(2, sz, [244, 244, 240], '#cfcfc8', 2, 11, 900)) });
+    M.floor = std({ roughness: 0.38, map: tex(tiles(4, sz, [214, 208, 190], '#b3ab98', 2, 1997, 1600)) });
+    M.floorB = std({ roughness: 0.38, map: tex(tiles(4, sz, [212, 214, 208], '#b2b4ae', 2, 1996, 1600)) });
+    M.dark = std({ color: 0x4a4e52, roughness: 0.7 });               // the columns' foot
+    M.step = std({ roughness: 0.6, map: tex(tiles(1, 256, [150, 146, 136], '#86827a', 1, 5, 900)) });
+    M.nosing = std({ color: 0x3c3a36, roughness: 0.6 });
+    M.rail = std({ color: 0x5a3c26, roughness: 0.5 });
+    M.jamb = std({ color: 0x2c2e32, roughness: 0.6 });
+    M.steel = std({ color: 0xc2c6ca, roughness: 0.3, metalness: 0.65 });
+    M.top = std({ color: 0xb9bab6, roughness: 0.4 });                // the tables' formica
+    M.seat = std({ color: 0x1d1f22, roughness: 0.5 });
+    M.grey = std({ color: 0xa3a9a9, roughness: 0.6 });               // the stalls' counters
+    M.white = std({ color: 0xe6e8e6, roughness: 0.7 });              // 슬기샘's shelves and low cases
+    M.pale = std({ color: 0xb4c0c6, roughness: 0.55 });              // its counter
+    M.paleTop = std({ color: 0xcdd6da, roughness: 0.45 });
+    M.brown = std({ color: 0x6a5444, roughness: 0.6 });
+    M.glass = new THREE.MeshBasicMaterial({ color: 0x2c3840 });       // (backdrop(): the campus seen through it)
+    M.pane = std({ color: 0xbfd0d4, roughness: 0.1, transparent: true, opacity: 0.22, depthWrite: false });
+    M.shade = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      map: tex(canvas(64, 64, (x, w) => {                    // (a soft patch under the tables and cases)
+        for (let i = 0; i < 14; i++) { x.fillStyle = 'rgba(24,20,12,0.05)'; x.beginPath(); x.roundRect(i, i, w - 2 * i, w - 2 * i, 14 - i * 0.8); x.fill(); }
+      })) });
+    M.lamp = std({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 1.5, emissiveMap: tex(canvas(64, 256, (x, w, h) => {
+      x.fillStyle = '#c4c4bf'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#ffffff'; x.fillRect(w * 0.14, 6, w * 0.28, h - 12); x.fillRect(w * 0.58, 6, w * 0.28, h - 12);
+    })) });
+    // pale wood: 보람샘's front (its grain upright), the magazine rack, the vending machines' wall (darker, M.panel)
+    const grain = (a, b, seed) => canvas(256, 256, (x, w, h) => {
+      const r = rnd(seed);
+      x.fillStyle = a; x.fillRect(0, 0, w, h);
+      x.strokeStyle = b;
+      for (let i = 0; i < 90; i++) {
+        const u = r() * w, s = (r() - 0.5) * 8;
+        x.globalAlpha = 0.08 + r() * 0.22; x.lineWidth = 0.6 + r() * 1.6;
+        x.beginPath(); x.moveTo(u, 0); x.bezierCurveTo(u + s, h * 0.3, u - s, h * 0.7, u, h); x.stroke();
+      }
+      x.globalAlpha = 1;
+    });
+    M.wood = std({ roughness: 0.5, map: tex(grain('#d3a468', '#8a5a2a', 3)) });
+    M.woodEdge = std({ color: 0x9a6a38, roughness: 0.5 });
+    M.panel = std({ roughness: 0.55, map: tex(grain('#6e4a34', '#2e1a10', 4)) });
+    // ---- words (only those read in a photograph or a paper of the time)
+    M.gift = std({ roughness: 0.6, transparent: true, map: tex(canvas(1024, 256, (x, w, h) => {       // 「보람샘」: letters cut out and set on the wood
+      x.clearRect(0, 0, w, h); x.font = `700 130px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      [...'보람샘'].forEach((c, i) => { x.fillStyle = 'rgba(40,20,5,0.45)'; x.fillText(c, w * (0.2 + i * 0.3) + 5, h / 2 + 6); x.fillStyle = '#7a4a1e'; x.fillText(c, w * (0.2 + i * 0.3), h / 2); });
+    })) });
+    const plate = (t, bg, fg, w = 768) => std({ roughness: 0.6, map: tex(board(mob ? w / 2 : w, mob ? 96 : 192, bg, [{ t, size: mob ? 58 : 116, color: fg, y: mob ? 50 : 100 }])) });
+    M.signM = plate('맛나샘', '#efdcb8', '#2a2018');                  // (the wooden name tags of the 2001 board, large)
+    M.signS = plate('슬기샘', '#2f5f9e', '#ffffff');                  // (the photo's hanging signs: blue on white, not read)
+    M.signA = plate('알뜰샘', '#ffffff', '#2b3f8c');
+    M.signR = plate('퇴식구', '#ffffff', '#1f3b63');
+    M.stall = (() => {                                              // the stalls' boards: white, an orange-red line under
+      const s = (t, side) => pic(1024, 160, (x, w, h) => {
+        x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, w, h); x.fillStyle = '#e2512e'; x.fillRect(0, h - 22, w, 22);
+        x.fillStyle = '#1c1c20'; x.font = `800 92px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = 'center';
+        x.fillText(t, w * side, h * 0.46);
+      });
+      M.stallF = s('후라이드치킨', 0.42);
+      return s('과자', 0.32);
+    })();
+    M.menu = pic(512, 1400, (x, w, h) => this.drawMenu(x, w, h));
+    M.green = std({ color: 0x0f4238, roughness: 0.6 });
+    this.posterCv = canvas(256, 352, () => {});
+    M.poster = std({ roughness: 0.8, map: tex(this.posterCv) });
+    M.saleSign = plate('대학출판물 · 원서 할인 판매', '#fbf6e2', '#b3261e', 1536);
+    // ---- goods
+    M.books = std({ roughness: 0.75, map: tex(spines(mob)) });
+    M.covers = std({ roughness: 0.6, map: tex(covers(sz)) });
+    M.snacks = pic(1024, 512, (x, w, h) => {                        // bags of snacks on dark shelves
+      const r = rnd(21), C = ['#d8742a', '#e0a53a', '#b5362c', '#8c4a24', '#e6c64e', '#4a7a4e', '#c9502e'];
+      x.fillStyle = '#2a2320'; x.fillRect(0, 0, w, h);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 18; i++) {
+        const bw = w / 18, bh = h / 4, x0 = i * bw, y0 = j * bh;
+        x.fillStyle = C[Math.floor(r() * C.length)]; x.beginPath(); x.roundRect(x0 + 4, y0 + 22 + r() * 8, bw - 8, bh - 36, 8); x.fill();
+        x.fillStyle = 'rgba(255,245,220,0.75)'; x.fillRect(x0 + 12, y0 + 46 + r() * 10, bw - 24, 14);
+        x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0 + 8, y0 + 34, 6, bh - 58);
+      }
+      for (let j = 1; j <= 4; j++) { x.fillStyle = '#6b5f55'; x.fillRect(0, j * h / 4 - 10, w, 10); }
+    });
+    const cooler = (head) => pic(512, 1024, (x, w, h) => {          // a drinks cooler: its header, cans and bottles behind the glass
+      const r = rnd(head.length * 7), C = ['#c23a30', '#e6e2d6', '#2a5a9c', '#e08a2a', '#3c7a4a', '#b8c4cc', '#6a3a22'];
+      x.fillStyle = head; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#dfe8ea'; x.fillRect(34, 190, w - 68, h - 320);
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 11; i++) {
+        const y = 190 + (j + 1) * (h - 320) / 5;
+        x.fillStyle = C[Math.floor(r() * C.length)]; x.fillRect(42 + i * 39, y - 92, 31, 84);
+        x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(46 + i * 39, y - 88, 6, 76);
+      }
+      x.fillStyle = 'rgba(255,255,255,0.85)'; x.beginPath(); x.ellipse(w / 2, 95, 150, 46, 0, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#c8ced2'; x.lineWidth = 12; x.strokeRect(34, 190, w - 68, h - 320);
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(34, h - 100, w - 68, 60);
+    }, { roughness: 0.35 });
+    M.coolB = cooler('#1f3f8f'); M.coolR = cooler('#b5241e');
+    const vend = (body, art) => pic(512, 1024, (x, w, h) => {       // a hot-drinks machine: a picture over a dark panel of buttons, the cup's door
+      x.fillStyle = body; x.fillRect(0, 0, w, h);
+      x.fillStyle = art; x.fillRect(36, 40, w - 72, 280);
+      const g = x.createRadialGradient(w * 0.55, 170, 20, w * 0.55, 170, 130);
+      g.addColorStop(0, '#4a2614'); g.addColorStop(0.55, '#7a4a28'); g.addColorStop(0.62, '#f6f2ea'); g.addColorStop(0.8, '#e6ddd0'); g.addColorStop(0.82, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fillRect(36, 40, w - 72, 280);
+      x.fillStyle = '#1d1e22'; x.fillRect(36, 340, w - 72, 110);
+      for (let i = 0; i < 8; i++) { x.fillStyle = '#d9d6cc'; x.fillRect(58 + i * 50, 366, 36, 22); x.fillStyle = '#e0a53a'; x.fillRect(58 + i * 50, 400, 36, 12); }
+      x.fillStyle = '#2a2b30'; x.fillRect(w * 0.42, 560, 120, 120); x.fillStyle = '#101114'; x.fillRect(w * 0.42 + 14, 574, 92, 92);
+      x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 4; x.strokeRect(3, 3, w - 6, h - 6); x.strokeRect(20, 480, w - 40, h - 520);
+    }, { roughness: 0.4 });
+    M.vendR = vend('#b8372c', '#e8c9a0'); M.vendC = vend('#e4ddc6', '#c9a15a');
+    M.vendSide = std({ color: 0xcfc8b2, roughness: 0.5 });
+    M.mag = pic(512, 256, (x, w, h) => {                            // magazines face out, without words
+      const r = rnd(8);
+      x.fillStyle = '#3a2a1e'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 6; i++) { const u = i * w / 6 + 6, c = `hsl(${r() * 360} ${30 + r() * 40}% ${45 + r() * 30}%)`; x.fillStyle = c; x.fillRect(u, 16, w / 6 - 12, h - 26); x.fillStyle = 'rgba(255,255,255,0.8)'; x.fillRect(u + 8, 26, w / 6 - 28, 26); x.fillStyle = 'rgba(40,30,30,0.35)'; x.beginPath(); x.ellipse(u + w / 12 - 6, 150, 22, 44, 0, 0, 7); x.fill(); }
+    });
+    M.goods = pic(512, 512, (x, w, h) => {                          // 보람샘's shelves: cups, plaques, shirts folded
+      const r = rnd(5), C = ['#1f3b7a', '#f2efe6', '#c9a23c', '#8c2f2b', '#dfe4ea', '#2f5a46'];
+      x.fillStyle = '#e9e6dc'; x.fillRect(0, 0, w, h);
+      for (let j = 0; j < 4; j++) {
+        x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, j * 128, w, 30);
+        for (let i = 0; i < 8; i++) { const k = r(), u = i * 64 + 8, b = j * 128 + 116; x.fillStyle = C[Math.floor(r() * 6)]; if (k < 0.4) x.fillRect(u, b - 44, 40, 44); else if (k < 0.7) { x.beginPath(); x.arc(u + 24, b - 34, 30, 0, 7); x.fill(); } else x.fillRect(u - 2, b - 70, 48, 70); }
+        x.fillStyle = '#b9a27a'; x.fillRect(0, j * 128 + 116, w, 12);
+      }
+    });
+    M.notices = pic(1024, 300, (x, w, h) => {                       // sheets pinned on cork, without words
+      const r = rnd(77), C = ['#f6f3ea', '#f2e7b8', '#dbe8f2', '#f3d7cf', '#f6f3ea', '#e2efd8'];
+      x.fillStyle = '#b98d5c'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '70,40,15' : '240,215,170'},0.25)`; x.fillRect(r() * w, r() * h, 2, 2); }
+      for (let u = 14; u < w - 70;) {
+        const pw = 60 + r() * 60, ph = pw * (1.2 + r() * 0.3), y = 12 + r() * Math.max(4, h - ph - 24);
+        x.save(); x.translate(u + pw / 2, y + ph / 2); x.rotate((r() - 0.5) * 0.06);
+        x.fillStyle = 'rgba(0,0,0,0.2)'; x.fillRect(-pw / 2 + 2, -ph / 2 + 3, pw, ph); x.fillStyle = C[Math.floor(r() * C.length)]; x.fillRect(-pw / 2, -ph / 2, pw, ph);
+        x.fillStyle = 'rgba(40,40,60,0.75)'; x.fillRect(-pw * 0.36, -ph * 0.4, pw * (0.5 + r() * 0.22), ph * 0.07);
+        x.fillStyle = 'rgba(60,60,70,0.4)'; for (let j = 0; j < 9; j++) x.fillRect(-pw * 0.38, -ph * 0.24 + j * ph * 0.07, pw * (0.4 + r() * 0.36), 2);
+        x.fillStyle = '#c23a30'; x.beginPath(); x.arc(0, -ph / 2 + 6, 3.5, 0, 7); x.fill(); x.restore();
+        u += pw + 4 + r() * 18;
+      }
+    });
+    M.clock = std({ roughness: 0.5, map: tex(canvas(128, 128, (x, w) => {
+      x.fillStyle = '#2a2a2c'; x.beginPath(); x.arc(64, 64, 63, 0, 7); x.fill(); x.fillStyle = '#f2f2ee'; x.beginPath(); x.arc(64, 64, 54, 0, 7); x.fill();
+      x.strokeStyle = '#1c1c1e'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; x.lineWidth = i % 3 ? 2 : 4; x.beginPath(); x.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); x.lineTo(64 + Math.cos(a) * 51, 64 + Math.sin(a) * 51); x.stroke(); }
+      x.lineWidth = 5; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + 12, 64 - 28); x.stroke(); x.lineWidth = 3; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + 8, 64 + 44); x.stroke();     // (half past twelve)
+    })), alphaTest: 0.5 });
+    M.leaf = std({ side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.7, map: tex(canvas(256, 256, (x, w) => {
+      x.clearRect(0, 0, w, w);
+      const r = rnd(5);
+      for (let i = 0; i < 46; i++) {
+        const a = -Math.PI / 2 + (r() - 0.5) * 2.8, l = 40 + r() * 130, cx = w / 2 + Math.cos(a) * l * 0.62, cy = w - 12 + Math.sin(a) * l;
+        x.fillStyle = `rgb(${34 + r() * 30},${78 + r() * 52},${34 + r() * 26})`;
+        x.save(); x.translate(cx, cy); x.rotate(a + Math.PI / 2); x.beginPath(); x.ellipse(0, 0, 9 + r() * 5, 34 + r() * 16, 0, 0, 7); x.fill(); x.restore();
+      }
+    })) });
+    M.pot = std({ color: 0xb9b4a8, roughness: 0.8 });
+    M.food = std({ color: 0xffffff, roughness: 0.6, map: tex(canvas(256, 64, (x) => {         // the serving wells: rice, kimchi, radish, greens
+      ['#f3efe2', '#b8402a', '#e6d9b4', '#4c6a34'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 64, 0, 64, 64); const r = rnd(i + 1); for (let k = 0; k < 120; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,20,0'},0.16)`; x.fillRect(i * 64 + r() * 60, r() * 60, 5, 4); } });
+    })) });
+    M.kitchen = std({ roughness: 0.4, map: tex(tiles(5, sz, [232, 236, 232], '#b9beba', 3, 4)) });
+    M.signBlank = std({ roughness: 0.6, map: tex(canvas(256, 64, (x, w, h) => { x.fillStyle = '#eef2f4'; x.fillRect(0, 0, w, h); x.fillStyle = '#2f5f9e'; x.fillRect(0, h - 14, w, 14); })) });
+    M.stallRed = std({ color: 0xb9281f, roughness: 0.5 });
+    M.chicken = std({ color: 0xa8622a, roughness: 0.85 });
+    M.till = std({ color: 0xd2ccb8, roughness: 0.6 });
+    M.bowl = std({ color: 0xeeeeea, roughness: 0.35, side: THREE.DoubleSide });
+    M.soup = std({ color: 0xe9e2d0, roughness: 0.25 });
+    M.rice = std({ color: 0xf6f4ec, roughness: 0.85 });
+    M.kimchi = std({ color: 0xb23a22, roughness: 0.5 });
+    M.radish = std({ color: 0xd8663a, roughness: 0.4 });
+    this.M = M;
+    this.drawPoster();
+    return M;
+  }
+  // 「오늘의 메뉴」 (이중윤 동문's photo of 2001): a green head, a cream board; two green plates of the hours, a wooden
+  // tag and a light blue frame to each dining hall. The photo's dishes cannot be read: the one dish known of 1997
+  // (설렁탕, 연세춘추 1997-09-29: 「학생식당」, the hall's name or the halls' in general) stands on the sheet of the hall it is
+  // served in here, the others have a picture only. The maker's mark of 2001 (the firm was LG유통 in
+  // 1997) is left out
+  drawMenu(x, w, h) {
+    x.fillStyle = '#eee9da'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#0f4238'; x.fillRect(0, 0, w, 130);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#eef4ee'; x.font = `700 66px ${FONT}`; x.fillText('오늘의 메뉴', w / 2, 68);
+    const hours = (y, a, b) => {
+      x.fillStyle = '#4f8a4a'; x.fillRect(96, y, 350, 120); x.fillStyle = '#f2f7ee'; x.font = `700 33px ${FONT}`;
+      x.textAlign = 'left'; x.fillText('시간', 114, y + 34); x.fillText('안내', 114, y + 88); x.textAlign = 'right'; x.fillText(a, 430, y + 34); x.fillText(b, 430, y + 88); x.textAlign = 'center';
+    };
+    const sheet = (y, name, dish) => {
+      x.fillStyle = '#e8cf9c'; x.fillRect(40, y + 10, 74, 150); x.fillStyle = '#c8642e'; x.fillRect(40, y + 6, 74, 10);
+      x.fillStyle = '#2a2018'; const s = [...name], z = Math.min(40, 132 / s.length); x.font = `700 ${z}px ${FONT}`; s.forEach((c, i) => x.fillText(c, 77, y + 88 + (i - (s.length - 1) / 2) * z * 1.04));
+      x.fillStyle = '#7fc4c8'; x.fillRect(136, y, 300, 220); x.fillStyle = '#fbfbf8'; x.fillRect(148, y + 12, 276, 196);
+      if (dish) { x.fillStyle = '#26305e'; x.font = `800 50px ${FONT}`; x.fillText(dish, 286, y + 60); }
+      for (const cx of dish ? [286] : [216, 356]) {
+        const cy = y + (dish ? 145 : 110);
+        x.fillStyle = '#8a8f98'; x.beginPath(); x.ellipse(cx, cy, 58, 38, 0, 0, 7); x.fill();
+        x.fillStyle = dish ? '#f1ebdc' : cx < 286 ? '#a8452c' : '#d8b878'; x.beginPath(); x.ellipse(cx, cy - 4, 46, 28, 0, 0, 7); x.fill();
+        x.fillStyle = '#5c8a3c'; for (let i = 0; i < 7; i++) x.fillRect(cx - 24 + i * 7, cy - 12 + (i * 13) % 16, 6, 4);
+      }
+    };
+    hours(146, '08:20-15:00', '16:00-18:30');
+    sheet(290, '맛나샘', '설렁탕');
+    hours(560, '11:00-14:00', '16:00-18:30');
+    sheet(704, '고를샘');
+    sheet(1000, '학생식당');
+  }
+  // the orange bill on a column (the photo's words cannot be read): from the summer on, what the students' union put up in
+  // the dining halls in May 1997 (서울신문 1997-05-09)
+  drawPoster() {
+    const x = this.posterCv.getContext('2d'), w = 256, h = 352, on = this.o.season !== 'spring';
+    x.fillStyle = '#e9a52c'; x.fillRect(0, 0, w, h);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (on) { x.fillStyle = '#1e1a16'; x.font = `900 38px ${FONT}`; x.fillText('음식쓰레기를', w / 2, 66); x.fillText('줄입시다', w / 2, 116); }
+    else { x.fillStyle = '#1e1a16'; x.fillRect(30, 44, w - 60, 38); x.fillRect(58, 96, w - 116, 34); }
+    x.fillStyle = '#fbf8ee'; x.fillRect(30, 170, 92, 110); x.fillRect(134, 170, 92, 110);
+    x.fillStyle = 'rgba(40,40,40,0.5)'; for (let j = 0; j < 7; j++) for (const u of [40, 144]) x.fillRect(u, 184 + j * 12, 72 - (j * 17) % 30, 4);
+    if (on) { x.fillStyle = '#1e1a16'; x.font = `700 20px ${FONT}`; x.fillText('연세대학교 총학생회', w / 2, 318); }
+    this.M.poster.map.needsUpdate = true;
+  }
+  setSeason(v) {
+    this.o.season = v;
+    this.drawPoster();
+    const on = v === 'summer';                 // (5월 26일 ~ 6월 5일)
+    for (const m of this.sale ?? []) m.visible = on;
+    if (this.saleCol) this.saleCol.off = !on;
+  }
+
+  // ---------------------------------------------------------------- the whole
+  build() {
+    const M = this.materials();
+    this.hall(); this.gift(); this.stair(); this.foyer();
+    this.dining(); this.stalls(); this.serving();
+    this.shop();
+    this.finish(M, ['wall', 'ceil', 'floor', 'floorB', 'glass', 'wood', 'panel', 'step', 'books', 'dark', 'white']);
+    // the sale before 슬기샘, in meshes of its own (setSeason)
+    const kept = this.b;
+    this.b = this.newBuilder();
+    this.saleTable();
+    this.sale = this.meshes(M, 'studenthall_sale_');
+    this.b = kept;
+    this.setSeason(this.o.season);
+    this.scene.add(new THREE.HemisphereLight(0xfdfdf8, 0xd6d2c8, 2.1));
+    const [sx, sy] = this.cxy(this.DU, -4), [tx, ty] = this.cxy(this.DU, 6), day = new THREE.DirectionalLight(0xe8eef4, 0.35);
+    day.position.set(sx, this.f.z + 3, -sy); day.target.position.set(tx, this.f.z, -ty);
+    this.scene.add(day, day.target);
+  }
+  lamps(u0, u1, v0, v1, h, pu = 2.9, pv = 2.7, skip = null) {
+    const nu = Math.max(1, Math.round((u1 - u0) / pu)), nv = Math.max(1, Math.round((v1 - v0) / pv));
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const u = u0 + (i + 0.5) * (u1 - u0) / nu, v = v0 + (j + 0.5) * (v1 - v0) / nv;
+      if (skip?.(u, v)) continue;
+      this.face('lamp', [[u - 0.15, v - 0.62, h - 0.01], [u + 0.15, v - 0.62, h - 0.01], [u + 0.15, v + 0.62, h - 0.01], [u - 0.15, v + 0.62, h - 0.01]], [0, 0, -1], UV1);
+    }
+  }
+  shade(u0, u1, v0, v1, h, m = 0.18) { this.face('shade', [[u0 - m, v0 - m, h + 0.004], [u1 + m, v0 - m, h + 0.004], [u1 + m, v1 + m, h + 0.004], [u0 - m, v1 + m, h + 0.004]], [0, 0, 1], UV1); }
+
+  // ---------------------------------------------------------------- the hall on the ground floor
+  hall() {
+    const { b, wb, DU } = this, [U0, U1, V0, V1] = HALL, [w0, w1, w2, w3] = WELL;
+    const lay = (u0, u1, v0, v1) => { b.flat('floor', [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], 0, 1.6); wb.floor('w', u0, u1, v0, v1, 0); };
+    lay(U0, w0, V0, V1); lay(w0, U1, V0, w2); lay(w0, U1, w3, V1);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CE, 1.2, false);
+    this.lamps(U0, U1, V0 + 0.4, V1, CE, 3.1, 3.2);
+    // walls: north (보람샘's front stands before it: gift()), east, south (the way into 맛나샘)
+    this.wallRun('wall', [U0, V0], [U0, GIFT[2]], 0, CE, [1, 0, 0]);
+    this.wallRun('wall', [U0, GIFT[3]], [U0, V1], 0, CE, [1, 0, 0]);
+    this.wallRun('wall', [U0, V1], [U1, V1], 0, CE, [0, -1, 0]);
+    this.wallRun('wall', [U1, V0], [U1, V1], 0, CE, [-1, 0, 0], [[CDOOR[0] - V0, CDOOR[1] - V0, CDOOR_H]]);
+    this.sill(U1, CAF[0], CDOOR, 0, CDOOR_H);
+    wb.floor('w', U1 - 0.05, CAF[0] + 0.05, ...CDOOR, 0);
+    this.label('signM', [[U1 - 0.04, CDOOR[0] + 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.76], [U1 - 0.04, CDOOR[0] + 0.8, 2.76]], [-1, 0, 0]);
+    // the front: glass from wall to wall, the double door in the middle
+    this.front(U0, U1, 0, [DU - 1.2, DU + 1.2]);
+    // the shut steel doors at the far end (what was behind them is not known)
+    for (const u of [24.2, 27.4]) { this.ubox('jamb', u - 1.0, u + 1.0, V1 - 0.05, V1, 0, 2.2, 'ksetf'); this.ubox('grey', u - 0.92, u - 0.02, V1 - 0.07, V1 - 0.05, 0.02, 2.12, 'k'); this.ubox('grey', u + 0.02, u + 0.92, V1 - 0.07, V1 - 0.05, 0.02, 2.12, 'k'); }
+    // the drinks machines along the north wall (the photo: one red, the others cream, a dark wood-panelled wall behind)
+    const v = 12.0;
+    this.face('panel', [[U0 + 0.02, v - 0.6, 0], [U0 + 0.02, v + 5.2, 0], [U0 + 0.02, v + 5.2, CE], [U0 + 0.02, v - 0.6, CE]], [1, 0, 0], null, 1.2, 2.4);
+    for (let i = 0; i < 4; i++) {
+      const a = v + i * 1.02, m = i === 0 ? 'vendR' : 'vendC';
+      this.ubox('vendSide', U0 + 0.05, U0 + 0.8, a, a + 0.98, 0, 1.85, 'tfk');
+      this.label(m, [[U0 + 0.8, a, 0], [U0 + 0.8, a + 0.98, 0], [U0 + 0.8, a + 0.98, 1.85], [U0 + 0.8, a, 1.85]], [1, 0, 0]);
+    }
+    this.shade(U0 + 0.05, U0 + 0.8, v, v + 4.06, 0);
+    this.box(this.up, U0, U0 + 0.82, v - 0.02, v + 4.08);
+    this.VEND = [U0 + 0.8, v, v + 4.06];
+    // 「오늘의 메뉴」 by the way into 맛나샘, facing the door: 0.62 m wide, 1.78 m high on a dark green foot
+    const mu = U1 - 0.5, mv = CDOOR[1] + 0.75;
+    this.ubox('green', mu - 0.42, mu + 0.42, mv - 0.28, mv + 0.28, 0, 0.16, 'tfkse');
+    this.ubox('green', mu - 0.33, mu + 0.33, mv - 0.08, mv + 0.08, 0.16, 1.86, 'tfkse');
+    this.label('menu', [[mu - 0.31, mv - 0.085, 0.17], [mu + 0.31, mv - 0.085, 0.17], [mu + 0.31, mv - 0.085, 1.85], [mu - 0.31, mv - 0.085, 1.85]], [0, -1, 0]);
+    this.box(this.up, mu - 0.42, mu + 0.42, mv - 0.28, mv + 0.28);
+    this.shade(mu - 0.42, mu + 0.42, mv - 0.28, mv + 0.28, 0);
+    this.MENU = [mu, mv];
+    for (const q of [[24.4, 10.4], [24.4, 18.2]]) this.column(...q, 0, CE, this.up);
+    // a notice board by the machines (papers without words), benches before it and between the columns (guessed)
+    this.ubox('woodEdge', U0, U0 + 0.05, 17.4, 21.2, 0.9, 2.05, 'tbefk'); this.label('notices', [[U0 + 0.052, 17.46, 0.96], [U0 + 0.052, 21.14, 0.96], [U0 + 0.052, 21.14, 1.99], [U0 + 0.052, 17.46, 1.99]], [1, 0, 0]);
+    this.BENCH = [[24.2, 24.6, 13.2, 15.4], [28.4, 28.8, 13.2, 15.4], [28.4, 28.8, 16.4, 18.6]];
+    for (const [a, e, p, q] of this.BENCH) {
+      for (let k = 0; k < 3; k++) this.ubox('wood', a + k * 0.14, a + k * 0.14 + 0.12, p, q, 0.4, 0.44, 'tbfkse');
+      for (const w of [p + 0.2, q - 0.24]) { this.ubox('jamb', a + 0.02, a + 0.06, w, w + 0.04, 0, 0.4, 'fkse'); this.ubox('jamb', e - 0.06, e - 0.02, w, w + 0.04, 0, 0.4, 'fkse'); this.ubox('jamb', a + 0.02, e - 0.02, w, w + 0.04, 0.36, 0.4, 'fkb'); }
+      this.box(this.up, a, e, p, q); this.shade(a, e, p, q, 0);
+    }
+    // to the walker
+    const c = this.up;
+    this.line(c, U0, V0, U1, V0); this.line(c, U0, V1, U1, V1);
+    this.line(c, U0, V0, U0, GDOOR[0]); this.line(c, U0, GDOOR[1], U0, V1);
+    this.line(c, 33.5, V0, 33.5, CDOOR[0]); this.line(c, 33.5, CDOOR[1], 33.5, V1);
+  }
+  // the glass of the front from inside between u0 and u1: door: the double door's two ends
+  front(u0, u1, sill, door) {
+    const top = 2.6, v = G;
+    const g = (a, e, h0, h1) => this.face('glass', [[a, v, h0], [e, v, h0], [e, v, h1], [a, v, h1]], [0, 1, 0]);
+    this.face('wall', [[u0, v, top], [u1, v, top], [u1, v, CE], [u0, v, CE]], [0, 1, 0]);
+    if (sill) this.ubox('wall', u0, u1, v, v + 0.18, 0, sill, 'tf');
+    const cuts = door ? [[u0, door[0]], [door[1], u1]] : [[u0, u1]];
+    for (const [a, e] of cuts) {
+      const n = Math.max(1, Math.round((e - a) / 1.7)), w = (e - a) / n;
+      for (let i = 0; i < n; i++) g(a + i * w + 0.03, a + (i + 1) * w - 0.03, sill, top);
+      for (let i = 0; i <= n; i++) this.ubox('jamb', a + i * w - 0.03, a + i * w + 0.03, v, v + 0.07, sill, top, 'fse');
+      this.ubox('jamb', a, e, v, v + 0.07, sill, sill + 0.06, 'tf'); this.ubox('jamb', a, e, v, v + 0.07, top - 0.06, top, 'bf');
+    }
+    if (!door) return;
+    const m = (door[0] + door[1]) / 2;
+    g(door[0], m - 0.02, 0, 2.12); g(m + 0.02, door[1], 0, 2.12); g(door[0], door[1], 2.18, top);
+    this.ubox('jamb', door[0], door[1], v, v + 0.08, 2.12, 2.18, 'bf'); this.ubox('jamb', m - 0.02, m + 0.02, v, v + 0.06, 0, 2.12, 'fse');
+    for (const s of [-1, 1]) this.ubox('steel', m + s * 0.12 - 0.015, m + s * 0.12 + 0.015, v + 0.06, v + 0.1, 0.8, 1.35, 'fse');
+  }
+
+  // ---------------------------------------------------------------- 보람샘: the pale wooden front, its leaves open, a small shop behind
+  gift() {
+    const { b, wb } = this, [u0, u1, v0, v1] = GIFT, F = HALL[0] + 0.12, DH = 2.05;
+    const M2 = [v0 + 0.02, v1 - 0.02];
+    // the front: panels beside the door, over it the broad board with the letters, a thin dark groove between
+    this.wallRun('wood', [F, M2[0]], [F, M2[1]], 0, CE, [1, 0, 0], [[GDOOR[0] - M2[0], GDOOR[1] - M2[0], DH]], 1.1);
+    for (const v of M2) this.ubox('wood', HALL[0], F, v - 0.01, v + 0.01, 0, CE, 'fk');
+    this.ubox('woodEdge', F, F + 0.015, ...M2, DH + 0.14, DH + 0.165, 'tbe');
+    this.label('gift', [[F + 0.02, 6.2, 2.28], [F + 0.02, 8.8, 2.28], [F + 0.02, 8.8, 2.8], [F + 0.02, 6.2, 2.8]], [1, 0, 0]);
+    for (const [a, e] of [[v0 + 0.5, GDOOR[0] - 0.3], [GDOOR[1] + 0.3, v1 - 0.5]]) {          // a framed pane each side
+      this.ubox('woodEdge', F, F + 0.03, a, e, 1.0, 2.0, 'tbefk'); this.label('goods', [[F + 0.032, a + 0.06, 1.06], [F + 0.032, e - 0.06, 1.06], [F + 0.032, e - 0.06, 1.94], [F + 0.032, a + 0.06, 1.94]], [1, 0, 0]);
+    }
+    // the two leaves, open into the hall: three lights high and low, a row of small squares between
+    for (const [v, s] of [[GDOOR[0], -1], [GDOOR[1], 1]]) {
+      const a = F + 0.02, e = F + 1.06, t = 0.04, va = v + (s < 0 ? -t : 0), vb = va + t;
+      for (const [p, q] of [[a, a + 0.1], [a + 0.33, a + 0.39], [a + 0.65, a + 0.71], [e - 0.1, e]]) this.ubox('wood', p, q, va, vb, 0.02, DH, 'fkset');
+      for (const [p, q] of [[0.02, 0.18], [0.86, 0.92], [1.06, 1.12], [DH - 0.1, DH]]) this.ubox('wood', a, e, va, vb, p, q, 'fktb');
+      this.ubox('pane', a + 0.1, e - 0.1, v - 0.004 + s * 0.02, v + 0.004 + s * 0.02, 0.18, DH - 0.1, 'f');
+      this.box(this.up, a, e, va, vb);
+    }
+    // the room
+    b.flat('floor', [[u0, v0], [F, v0], [F, v1], [u0, v1]], 0, 1.6); wb.floor('w', u0, HALL[0] + 0.1, v0, v1, 0);
+    b.flat('ceil', [[u0, v0], [F, v0], [F, v1], [u0, v1]], CE, 1.2, false);
+    this.lamps(u0, u1, v0, v1, CE, 3, 3);
+    this.wallRun('wall', [u0, v0], [u0, v1], 0, CE, [1, 0, 0]);
+    this.wallRun('wall', [u0, v0], [F, v0], 0, CE, [0, 1, 0]); this.wallRun('wall', [u0, v1], [F, v1], 0, CE, [0, -1, 0]);
+    this.wallRun('wall', [F - 0.1, v0], [F - 0.1, v1], 0, CE, [-1, 0, 0], [[GDOOR[0] - v0, GDOOR[1] - v0, DH]]);
+    this.sill(F - 0.1, F, GDOOR, 0, DH);
+    for (const [p, q, n] of [[[u0 + 0.3, v0 + 0.4], [u0 + 0.3, v1 - 0.4], [1, 0, 0]], [[u0 + 0.6, v0 + 0.3], [u1 - 0.9, v0 + 0.3], [0, 1, 0]], [[u0 + 0.6, v1 - 0.3], [u1 - 0.9, v1 - 0.3], [0, -1, 0]]]) {
+      this.face('goods', [[...p, 0.1], [...q, 0.1], [...q, 2.0], [...p, 2.0]], n, null, 1.9, 1.9);
+      const lo = [Math.min(p[0], q[0]), Math.min(p[1], q[1])], hi = [Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+      const B = [lo[0] - (n[0] ? 0.3 : 0), hi[0], lo[1] - (n[1] > 0 ? 0.3 : 0), hi[1] + (n[1] < 0 ? 0.3 : 0)];
+      this.ubox('woodEdge', ...B, 2.0, 2.04, 'tbefks');
+      this.box(this.up, ...B);
+    }
+    // the counter inside, at the right of the door
+    this.ubox('wood', 18.9, 20.2, 8.9, 9.4, 0, 0.9, 'fkse'); this.ubox('white', 18.87, 20.23, 8.87, 9.43, 0.9, 0.93, 'tfkse');
+    this.box(this.up, 18.9, 20.2, 8.9, 9.4);
+    const c = this.up;
+    this.line(c, u0, v0, HALL[0], v0); this.line(c, u0, v1, HALL[0], v1); this.line(c, u0, v0, u0, v1);
+  }
+
+  // ---------------------------------------------------------------- the stair down: one flight east along the south wall
+  stair() {
+    const { wb } = this, [u0, u1, v0, v1] = WELL;
+    for (let i = 0; i < RISERS; i++) {
+      const v = v0 + i * TREAD, h = -i * RISE, h1 = h - RISE;
+      this.face('step', [[u0, v, h], [u1, v, h], [u1, v, h1], [u0, v, h1]], [0, 1, 0]);
+      this.face('step', [[u0, v, h1], [u1, v, h1], [u1, v + TREAD, h1], [u0, v + TREAD, h1]], [0, 0, 1]);
+      this.ubox('nosing', u0 + 0.1, u1 - 0.1, v + TREAD - 0.045, v + TREAD, h1, h1 + 0.004, 't');
+    }
+    wb.quad('w', [u0, v0, 0], [u1, v0, 0], [u1, v1, B1 + RISE / 2], [u0, v1, B1 + RISE / 2]);
+    // the walls beside the flight, under the hall's floor; the hall's slab at its far end; the parapet round the hole
+    for (const [u, w] of [[u0, 1], [u1, -1]]) this.face('wall', [[u, v0, -0.4], [u, v1, B1 - 0.4], [u, v1, 0], [u, v0, 0]], [w, 0, 0], null, 2, 2);
+    this.face('wall', [[u0, v1, CB], [u1, v1, CB], [u1, v1, 0], [u0, v1, 0]], [0, -1, 0]);
+    this.ubox('wall', u0 - 0.12, u0, v0, v1 + 0.12, 0, 0.92, 'kse'); this.ubox('wall', u0, u1, v1, v1 + 0.12, 0, 0.92, 'kf');
+    this.ubox('rail', u0 - 0.15, u0 + 0.03, v0 - 0.02, v1 + 0.15, 0.92, 0.98, 'tbfkse'); this.ubox('rail', u0, u1, v1 - 0.03, v1 + 0.15, 0.92, 0.98, 'tbfk');
+    // a handrail down the south wall
+    const hr = (v) => 0.88 - ((v - v0) / (v1 - v0)) * -B1;
+    this.face('rail', [[u1 - 0.07, v0, hr(v0)], [u1 - 0.07, v1, hr(v1)], [u1 - 0.07, v1, hr(v1) + 0.05], [u1 - 0.07, v0, hr(v0) + 0.05]], [-1, 0, 0]);
+    this.face('rail', [[u1 - 0.07, v0, hr(v0) + 0.05], [u1 - 0.07, v1, hr(v1) + 0.05], [u1, v1, hr(v1) + 0.05], [u1, v0, hr(v0) + 0.05]], [0, 0, 1]);
+    // which way 슬기샘 is: on the wall over the stair's head
+    this.label('signS', [[u1 - 0.03, v0 - 1.1, 1.55], [u1 - 0.03, v0 + 0.5, 1.55], [u1 - 0.03, v0 + 0.5, 1.95], [u1 - 0.03, v0 - 1.1, 1.95]], [-1, 0, 0]);
+    this.line(this.up, u0 - 0.06, v0, u0 - 0.06, v1 + 0.06, 0.13); this.line(this.up, u0 - 0.06, v1 + 0.06, u1, v1 + 0.06, 0.13);
+    this.line(this.down, u0 - 0.06, v0 - 2, u0 - 0.06, v1, 0.13); this.line(this.down, 33.5, v0 - 2, 33.5, SDOOR[0]);
+  }
+
+  // ---------------------------------------------------------------- the foot of the stair: 슬기샘's door, 알뜰샘's (shut)
+  foyer() {
+    const { b, wb } = this, [U0, U1, V0, V1] = FOY;
+    b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], B1, 1.6); wb.floor('w', U0, U1, V0, V1, B1);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CB, 1.2, false);
+    this.lamps(U0, U1, V0 + 0.6, V1, CB, 3, 3);
+    this.wallRun('wall', [U0, V0], [WELL[0], V0], B1, CB, [0, 1, 0]);
+    this.wallRun('wall', [U0, V0], [U0, V1], B1, CB, [1, 0, 0]);
+    this.wallRun('wall', [U0, V1], [U1, V1], B1, CB, [0, -1, 0]);
+    this.wallRun('wall', [U1, V0], [U1, V1], B1, CB, [-1, 0, 0], [[SDOOR[0] - V0, SDOOR[1] - V0, B1 + SDOOR_H]]);
+    this.sill(U1, SHOP[0], SDOOR, B1, B1 + SDOOR_H);
+    wb.floor('w', U1 - 0.05, SHOP[0] + 0.05, ...SDOOR, B1);
+    this.label('signS', [[U1 - 0.03, SDOOR[0] + 0.5, CB - 0.45], [U1 - 0.03, SDOOR[1] - 0.5, CB - 0.45], [U1 - 0.03, SDOOR[1] - 0.5, CB - 0.05], [U1 - 0.03, SDOOR[0] + 0.5, CB - 0.05]], [-1, 0, 0]);
+    this.ubox('jamb', U0, U0 + 0.05, 19.8, 22.2, B1, B1 + 2.1, 'etfk'); this.ubox('pane', U0 + 0.05, U0 + 0.06, 19.9, 22.1, B1 + 0.9, B1 + 2.0, 'e');
+    this.ubox('steel', U0 + 0.05, U0 + 0.1, 20.9, 20.93, B1 + 0.85, B1 + 1.3, 'efk');
+    this.label('signA', [[U0 + 0.03, 20.2, B1 + 2.2], [U0 + 0.03, 21.8, B1 + 2.2], [U0 + 0.03, 21.8, B1 + 2.6], [U0 + 0.03, 20.2, B1 + 2.6]], [1, 0, 0]);
+    const c = this.down;
+    this.line(c, U0, V0, WELL[0], V0); this.line(c, U0, V0, U0, V1); this.line(c, U0, V1, U1, V1);
+    this.line(c, 33.5, SDOOR[1], 33.5, V1);
+  }
+  // the sale before 슬기샘 (생협: 26 May - 5 June 1997, university presses' books and foreign ones)
+  saleTable() {
+    const u0 = 25.4, u1 = 28.6, v0 = 18.6, v1 = 19.6, t = B1 + 0.78;
+    this.ubox('white', u0, u1, v0, v1, B1 + 0.04, t, 'tfkse');
+    this.piles(u0, u1, v0, v1, t, rnd(26));
+    this.label('saleSign', [[u0 + 0.2, v1 + 0.005, B1 + 0.36], [u1 - 0.2, v1 + 0.005, B1 + 0.36], [u1 - 0.2, v1 + 0.005, B1 + 0.71], [u0 + 0.2, v1 + 0.005, B1 + 0.71]], [0, 1, 0]);
+    this.shade(u0, u1, v0, v1, B1);
+    this.saleCol = this.box(this.down, u0, u1, v0, v1);
+    this.SALE = [u0, u1, v0, v1];
+  }
+
+  // ---------------------------------------------------------------- 맛나샘: the room, its tables
+  dining() {
+    const { b, wb } = this, [U0, U1, V0, V1] = CAF, VW = SERVE[3];
+    b.flat('floor', [[U0, V0], [BACK, V0], [BACK, V1], [U0, V1]], 0, 1.6); wb.floor('w', U0, U1, V0, VW, 0);
+    b.flat('ceil', [[U0, V0], [BACK, V0], [BACK, V1], [U0, V1]], CE, 1.2, false);
+    this.lamps(U0 + 0.3, U1, V0 + 0.4, V1, CE, 2.9, 2.7, (u, v) => COLS.some((c) => Math.abs(c[0] - u) < 0.6 && Math.abs(c[1] - v) < 1.0));
+    this.wallRun('wall', [U0, V0], [U0, V1], 0, CE, [1, 0, 0], [[CDOOR[0] - V0, CDOOR[1] - V0, CDOOR_H]]);
+    this.front(U0, BACK, 0.9, null);
+    // a dark band along the walls, as the columns' foot
+    this.ubox('dark', U0, U0 + 0.012, V0 + 0.2, CDOOR[0], 0, 0.95, 'et'); this.ubox('dark', U0, U0 + 0.012, CDOOR[1], VW, 0, 0.95, 'et');
+    for (const [u, v] of COLS) this.column(u, v, 0, CE, this.up);
+    const [cu, cv] = COLS[0];                                    // (the photo: the bill on the near column, a pipe beside it)
+    this.label('poster', [[cu - CW - 0.01, cv - 0.22, 1.15], [cu - CW - 0.01, cv + 0.22, 1.15], [cu - CW - 0.01, cv + 0.22, 1.76], [cu - CW - 0.01, cv - 0.22, 1.76]], [-1, 0, 0]);
+    this.ubox('steel', cu - 0.03, cu + 0.03, cv - CW - 0.07, cv - CW - 0.01, 0, CE, 'kse');
+    // the tables: pale tops on steel legs, four black chairs a side
+    const r = rnd(1997);
+    for (const v of TV) for (const u of TU) {
+      this.ubox('top', u - TL, u + TL, v - TD, v + TD, TOP - 0.03, TOP, 't'); this.ubox('steel', u - TL, u + TL, v - TD, v + TD, TOP - 0.035, TOP - 0.002, 'fkseb');
+      for (const s of [-1, 1]) {
+        for (const q of [-1, 1]) this.ubox('steel', u + s * 0.86 - 0.016, u + s * 0.86 + 0.016, v + q * 0.3 - 0.016, v + q * 0.3 + 0.016, 0, TOP - 0.03, 'fkse');
+        for (const k of SEATS) { this.chair(u + k, v + s * CH, s); this.seats.push({ u: u + k, v: v + s * CH, s, key: r() }); }
+      }
+      this.shade(u - TL, u + TL, v - CH - 0.1, v + CH + 0.1, 0, 0.3);
+      this.box(this.up, u - TL, u + TL, v - CH - 0.18, v + CH + 0.18);
+    }
+    this.plant(48.9, 12.4, 0, 1.7, this.up);
+    const c = this.up;
+    this.line(c, U0, V0, BACK, V0); this.line(c, U0, VW, U1, VW); this.line(c, U1, V0, U1, VW);
+  }
+  // a chair at (u, v), its back on the side s (+1: +v)
+  chair(u, v, s) {
+    const w = 0.2, t = 0.011, B = (m, u0, u1, a, e, h0, h1, f) => this.ubox(m, u0, u1, Math.min(v + s * a, v + s * e), Math.max(v + s * a, v + s * e), h0, h1, f);
+    B('seat', u - w, u + w, -0.2, 0.17, 0.42, 0.455, 'tfkse');
+    B('seat', u - w, u + w, 0.17, 0.205, 0.55, 0.84, 'tbfkse');
+    for (const k of [-w + 0.02, w - 0.02]) { B('steel', u + k - t, u + k + t, 0.16, 0.16 + 2 * t, 0, 0.56, 'fkse'); B('steel', u + k - t, u + k + t, -0.18, -0.18 + 2 * t, 0, 0.42, 'fkse'); }
+  }
+  column(u, v, h0, h1, col) {
+    this.ubox('wall', u - CW, u + CW, v - CW, v + CW, h0 + 0.95, h1, 'fkse'); this.ubox('dark', u - CW - 0.01, u + CW + 0.01, v - CW - 0.01, v + CW + 0.01, h0, h0 + 0.95, 'tfkse');
+    this.box(col, u - CW, u + CW, v - CW, v + CW);
+  }
+  plant(u, v, h, size, col) {
+    this.ubox('pot', u - 0.2, u + 0.2, v - 0.2, v + 0.2, h, h + 0.4, 'tfkse');
+    const w = size * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 4, c = Math.cos(a) * w, s = Math.sin(a) * w;
+      this.b.quad('leaf', [u - c, v - s, h + 0.3], [u + c, v + s, h + 0.3], [u + c, v + s, h + 0.3 + size], [u - c, v - s, h + 0.3 + size], 1, 1, null, UV1);
+    }
+    col.addCircle(...this.cxy(u, v), 0.3);
+  }
+
+  // ---------------------------------------------------------------- the far wall: two stalls under their boards, the drinks coolers
+  stalls() {
+    const S = CAF[1], VW = SERVE[3], piers = [[G, 8.2], [15.2, 16.1], [20.4, VW]], open = [[8.2, 15.2, 'stallF'], [16.1, 20.4, 'stall']], H = 0.95;
+    for (const [a, e] of piers) this.wallRun('wall', [S, a], [S, e], 0, CE, [-1, 0, 0]);
+    for (const [a, e, sign] of open) {
+      this.face('wall', [[S, a, 2.72], [S, e, 2.72], [S, e, CE], [S, a, CE]], [-1, 0, 0]);
+      this.label(sign, [[S - 0.06, a, 2.15], [S - 0.06, e, 2.15], [S - 0.06, e, 2.72], [S - 0.06, a, 2.72]], [-1, 0, 0]);
+      this.ubox('white', S - 0.06, S, a, e, 2.15, 2.72, 'tbfk');
+      this.ubox('grey', S - 0.02, S + 0.55, a, e, 0, H - 0.03, 's'); this.ubox('top', S - 0.06, S + 0.55, a, e, H - 0.03, H, 'tbse');
+      for (const [v, w] of [[a, 1], [e, -1]]) this.face('wall', [[S, v, 0], [BACK, v, 0], [BACK, v, CE], [S, v, CE]], [0, w, 0]);
+      this.face('wall', [[BACK, a, 0], [BACK, e, 0], [BACK, e, CE], [BACK, a, CE]], [-1, 0, 0]);
+    }
+    const [c0, c1] = open[1], [f0, f1] = open[0];
+    // the snacks on dark shelves, a red wire stand of them on the counter
+    this.label('snacks', [[BACK - 0.3, c0 + 0.2, 0.9], [BACK - 0.3, c1 - 0.2, 0.9], [BACK - 0.3, c1 - 0.2, 2.1], [BACK - 0.3, c0 + 0.2, 2.1]], [-1, 0, 0]);
+    this.label('snacks', [[S - 0.5, c0 + 0.3, 0.35], [S - 0.5, c0 + 1.7, 0.35], [S - 0.34, c0 + 1.7, 1.15], [S - 0.34, c0 + 0.3, 1.15]], [-1, 0, 0.2]);
+    for (const v of [c0 + 0.26, c0 + 1.7]) this.ubox('stallRed', S - 0.54, S - 0.1, v, v + 0.04, 0, 1.2, 'tfkse');
+    this.ubox('stallRed', S - 0.54, S - 0.1, c0 + 0.26, c0 + 1.74, 0.28, 0.32, 'tbs'); this.ubox('stallRed', S - 0.36, S - 0.1, c0 + 0.26, c0 + 1.74, 1.16, 1.2, 'tbse');
+    this.box(this.up, S - 0.55, S, c0 + 0.24, c0 + 1.76);
+    // the fryers under a steel hood, trays of chicken behind a glass
+    this.ubox('steel', BACK - 0.8, BACK, f0 + 0.5, f1 - 0.6, 0, 0.9, 'ts'); this.ubox('steel', BACK - 1.0, BACK, f0 + 0.4, f1 - 2.4, 1.75, 2.15, 'bskf');
+    for (let i = 0; i < 3; i++) this.ubox('seat', BACK - 0.7, BACK - 0.2, f0 + 0.9 + i * 0.9, f0 + 1.5 + i * 0.9, 0.9, 0.905, 't');
+    this.ubox('pane', S + 0.1, S + 0.105, f0 + 1.2, f0 + 3.2, H, H + 0.4, 's'); this.ubox('steel', S + 0.1, S + 0.5, f0 + 1.2, f0 + 3.2, H, H + 0.05, 'tsfk');
+    this.ubox('chicken', S + 0.16, S + 0.44, f0 + 1.3, f0 + 3.1, H + 0.05, H + 0.13, 'tsfk');
+    // the clock on the pier right of them (the photo), the coolers on the one at the left, a grey counter before them
+    this.label('clock', [[S - 0.02, 7.1, 2.0], [S - 0.02, 7.6, 2.0], [S - 0.02, 7.6, 2.5], [S - 0.02, 7.1, 2.5]], [-1, 0, 0]);
+    for (const [v, m] of [[20.5, 'coolR'], [21.35, 'coolB']]) {
+      this.ubox('white', S - 0.7, S, v, v + 0.8, 0, 1.95, 'tfk');
+      this.label(m, [[S - 0.7, v, 0], [S - 0.7, v + 0.8, 0], [S - 0.7, v + 0.8, 1.95], [S - 0.7, v, 1.95]], [-1, 0, 0]);
+    }
+    this.box(this.up, S - 0.72, S, 20.5, VW);
+    this.shade(S - 0.7, S, 20.5, VW, 0);
+  }
+  // ---------------------------------------------------------------- the serving counter and 퇴식구 along the east side (guessed: the photo has none)
+  serving() {
+    const [a, e, v0, v1] = SERVE, H = 0.88, top = 2.2, { b } = this;
+    const wall = (p, q, h0 = 0, h1 = CE) => this.wallRun('wall', [p, v1], [q, v1], h0, h1, [0, -1, 0]);
+    wall(CAF[0], RET[0]); wall(RET[0], RET[1], 0, 0.9); wall(RET[0], RET[1], 1.75, CE); wall(RET[1], a); wall(a, e, top); wall(e, CAF[1]);
+    // the kitchen behind: white tiles, steel
+    for (const [p, q] of [[a, e], [RET[0], RET[1]]]) {
+      this.face('kitchen', [[p, CAF[3], 0], [q, CAF[3], 0], [q, CAF[3], CE], [p, CAF[3], CE]], [0, -1, 0], null, 1, 1);
+      for (const [u, w] of [[p, 1], [q, -1]]) this.face('kitchen', [[u, v1, 0], [u, CAF[3], 0], [u, CAF[3], CE], [u, v1, CE]], [w, 0, 0], null, 1, 1);
+    }
+    this.ubox('steel', a + 0.4, e - 0.4, CAF[3] - 0.7, CAF[3], 0, 0.9, 'tk');
+    for (let i = 0; i < 4; i++) { const u = a + 1.4 + i * 2.1; this.ubox('steel', u - 0.35, u + 0.35, CAF[3] - 0.65, CAF[3] - 0.1, 0.9, 1.4, 'tkse'); }
+    // the counter: a grey front, a steel top with the wells, a glass over it, the rail the trays slide on
+    this.ubox('grey', a, e, v0, v1, 0.08, H - 0.04, 'kse'); this.ubox('dark', a + 0.02, e - 0.02, v0 + 0.05, v1, 0, 0.08, 'kse'); this.ubox('steel', a - 0.02, e + 0.02, v0, v1, H - 0.04, H, 'tkse');
+    for (const k of [0, 0.09, 0.18]) this.ubox('steel', a, e, v0 - 0.28 + k, v0 - 0.255 + k, H - 0.08, H - 0.06, 'tbk');
+    for (let i = 0; i < 4; i++) {
+      const u = a + 3.2 + i * 1.5;
+      b.quad('food', [u - 0.55, v0 + 0.2, H + 0.005], [u + 0.55, v0 + 0.2, H + 0.005], [u + 0.55, v1 - 0.08, H + 0.005], [u - 0.55, v1 - 0.08, H + 0.005], 1, 1, null, [i / 4, 0, (i + 1) / 4, 0, (i + 1) / 4, 1, i / 4, 1]);
+    }
+    this.ubox('pane', a + 2.4, e - 0.2, v0 + 0.1, v0 + 0.105, H + 0.12, H + 0.5, 'k');
+    for (let u = a + 2.4; u <= e - 0.1; u += 2.2) this.ubox('steel', u - 0.015, u + 0.015, v0 + 0.09, v0 + 0.12, H, H + 0.5, 'kse');
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) this.ubox('steel', a + 0.15 + i * 0.6, a + 0.6 + i * 0.6, v0 + 0.18, v0 + 0.52, H + j * 0.022, H + j * 0.022 + 0.016, 'tkse');       // the trays
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) this.ubox('white', a + 1.45 + i * 0.24, a + 1.63 + i * 0.24, v0 + 0.25, v0 + 0.43, H + j * 0.05, H + j * 0.05 + 0.045, 'tkse');   // the bowls
+    this.box(this.up, a, e, v0 - 0.25, v1);
+    this.shade(a, e, v0 - 0.1, v1, 0);
+    // 퇴식구
+    this.ubox('steel', RET[0], RET[1], v1 - 0.35, CAF[3], 0.86, 0.9, 'tbkse');
+    this.label('signR', [[RET[0] + 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 2.25], [RET[0] + 0.1, v1 - 0.02, 2.25]], [0, -1, 0]);
+    for (let j = 0; j < 4; j++) this.ubox('steel', RET[0] + 0.3, RET[0] + 0.75, v1 + 0.2, v1 + 0.54, 0.9 + j * 0.03, 0.92 + j * 0.03, 'tkse');
+    this.box(this.up, RET[0], RET[1], v1 - 0.35, v1);
+  }
+
+  // ---------------------------------------------------------------- 슬기샘
+  shop() {
+    const { b, wb } = this, [U0, U1, V0, V1] = SHOP, r = rnd(626), c = this.down;
+    this.rr = r;
+    b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], B1, 1.6); wb.floor('w', U0, U1, V0, V1, B1);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CB, 1.2, false);
+    this.lamps(U0 + 0.3, U1 - 0.3, V0 + 0.3, V1 - 0.3, CB, 2.9, 2.7, (u, v) => COLS.some((q) => Math.abs(q[0] - u) < 0.7 && Math.abs(q[1] - v) < 1.1));
+    for (const [u, v] of [[38.5, 12.6], [45.5, 12.6], [51.6, 18], [45.5, 21.4], [38.5, 21.4], [45.5, 5.6]]) this.ubox('dark', u - 0.2, u + 0.2, v - 0.2, v + 0.2, CB - 0.015, CB - 0.01, 'b');      // air vents
+    this.wallRun('wall', [U0, V0], [U0, V1], B1, CB, [1, 0, 0], [[SDOOR[0] - V0, SDOOR[1] - V0, B1 + SDOOR_H]]);
+    this.wallRun('wall', [U1, V0], [U1, V1], B1, CB, [-1, 0, 0]);
+    this.wallRun('wall', [U0, V0], [U1, V0], B1, CB, [0, 1, 0]); this.wallRun('wall', [U0, V1], [U1, V1], B1, CB, [0, -1, 0]);
+    this.line(c, U0, V0, U1, V0); this.line(c, U0, V1, U1, V1); this.line(c, U1, V0, U1, V1); this.line(c, 33.5, V0, 33.5, SDOOR[0]);
+    // shelves round the walls
+    this.cases = [];
+    this.rack([U0, V0 + 0.35], [0, 1], [1, 0], SDOOR[0] - 0.9 - V0 - 0.35);
+    this.rack([U0 + 0.35, V0], [1, 0], [0, 1], U1 - U0 - 0.7);
+    this.rack([U1, V0 + 0.35], [0, 1], [-1, 0], V1 - V0 - 0.7);
+    this.rack([36.2, V1], [1, 0], [0, -1], U1 - 0.35 - 36.2);
+    // each column with shelves about it, a white head over them
+    for (const [u, v] of COLS) {
+      const d = 0.28, w = CW + 0.02;
+      this.ubox('white', u - w, u + w, v - w, v + w, B1, CB, 'fkse');
+      for (const [o, t, n] of [[[u - w, v - w], [1, 0], [0, -1]], [[u - w, v + w], [1, 0], [0, 1]], [[u - w, v - w], [0, 1], [-1, 0]], [[u + w, v - w], [0, 1], [1, 0]]]) this.rack(o, t, n, 2 * w, d, 6, false);
+      this.box(c, u - w - d, u + w + d, v - w - d, v + w + d);
+    }
+    // stands back to back across the room's far half, white low cases with books lying on them by the counter
+    for (const v of [6.4, 10.6, 14.2, 18.8, 21.4]) {
+      const a = 43.6, e = 47.4;
+      for (const n of [1, -1]) this.rack([a, v], [1, 0], [0, n], e - a, 0.26, 4, false);
+      this.ubox('white', a - 0.03, a, v - 0.26, v + 0.26, B1, B1 + 1.45, 'tfkse'); this.ubox('white', e, e + 0.03, v - 0.26, v + 0.26, B1, B1 + 1.45, 'tfkse');
+      this.ubox('white', a, e, v - 0.26, v + 0.26, B1 + 1.42, B1 + 1.45, 't');
+      this.box(c, a - 0.04, e + 0.04, v - 0.28, v + 0.28); this.shade(a, e, v - 0.26, v + 0.26, B1);
+    }
+    this.TABLES = [[36.6, 40.2, 6.0, 7.0], [36.6, 40.2, 9.0, 10.0], [36.6, 40.2, 11.9, 12.7], [50.4, 51.4, 6.2, 11.0], [50.4, 51.4, 13.0, 18.0]];
+    for (const [u0, u1, v0, v1] of this.TABLES) {
+      const t = B1 + 0.78;
+      this.ubox('white', u0, u1, v0, v1, B1 + 0.06, t, 'tfkse'); this.ubox('dark', u0 + 0.03, u1 - 0.03, v0 + 0.03, v1 - 0.03, B1, B1 + 0.06, 'fkse');
+      this.piles(u0, u1, v0, v1, t, r);
+      this.box(c, u0 - 0.02, u1 + 0.02, v0 - 0.02, v1 + 0.02); this.shade(u0, u1, v0, v1, B1);
+    }
+    this.counter();
+    // the signs hung from the ceiling (the photo: one blue on white, one red; their words cannot be read: plain)
+    for (const [m, u, v, w] of [['signBlank', 44.0, 16.2, 0.7], ['stallRed', 44.0, 12.0, 0.4], ['signBlank', 39.0, 8.0, 0.7]]) {
+      this.ubox(m, u - 0.012, u + 0.012, v - w, v + w, CB - 0.55, CB - 0.28, 'tbfkse');
+      for (const s of [-1, 1]) this.ubox('steel', u - 0.004, u + 0.004, v + s * w * 0.8 - 0.004, v + s * w * 0.8 + 0.004, CB - 0.28, CB, 'fkse');
+    }
+    // low cases of books standing, between the counter and the stands
+    for (const [a, e, v] of [[43.6, 47.4, 4.95], [49.2, 53.2, 20.0], [49.2, 53.2, 22.2]]) {
+      for (const n of [1, -1]) this.rack([a, v], [1, 0], [0, n], e - a, 0.26, 3, false);
+      this.ubox('white', a - 0.03, a, v - 0.26, v + 0.26, B1, B1 + 1.12, 'tfkse'); this.ubox('white', e, e + 0.03, v - 0.26, v + 0.26, B1, B1 + 1.12, 'tfkse');
+      this.box(c, a - 0.04, e + 0.04, v - 0.28, v + 0.28); this.shade(a, e, v - 0.26, v + 0.26, B1);
+    }
+    // the wooden stand of magazines by the door (the photo's right corner)
+    const mu = 35.1, m0 = 22.9, m1 = 24.3;
+    for (let k = 0; k < 3; k++) {
+      const a = B1 + 0.25 + k * 0.42, u = mu + 0.45 - k * 0.15;
+      this.label('mag', [[u, m0 + 0.04, a], [u, m1 - 0.04, a], [u - 0.14, m1 - 0.04, a + 0.36], [u - 0.14, m0 + 0.04, a + 0.36]], [1, 0, 0.3]);
+      this.ubox('wood', u - 0.02, u + 0.04, m0, m1, a - 0.04, a + 0.07, 'tbe');
+    }
+    for (const v of [m0 - 0.03, m1]) this.ubox('wood', mu - 0.05, mu + 0.5, v, v + 0.03, B1, B1 + 1.5, 'tfkse');
+    this.box(c, mu - 0.1, mu + 0.52, m0 - 0.04, m1 + 0.04);
+    this.plant(35.0, 18.0, B1, 1.1, c); this.plant(43.0, 12.4, B1, 1.1, c);
+  }
+  // a bookcase along a wall or a stand's side: o its start on the wall's face, d along, n into the room; rows of spines
+  rack(o, d, n, len, depth = 0.28, rows = 6, solid = true) {
+    const q = { o, d, n }, P = 0.1, pitch = 0.335, H = B1 + P + rows * pitch + 0.02, bays = Math.max(1, Math.round(len / 1.0)), bw = len / bays, r = this.rr;
+    this.rbox('white', q, 0, len, 0, depth, B1, B1 + P, 'f'); this.rbox('white', q, 0, len, 0, depth, H - 0.02, H, 'tbf');
+    for (let k = 0; k <= bays; k++) this.rbox('white', q, Math.max(0, k * bw - 0.012), Math.min(len, k * bw + 0.012), 0, depth, B1 + P, H, 'fse');
+    for (let k = 0; k < bays; k++) for (let j = 0; j < rows; j++) {
+      const s0 = k * bw + 0.012, s1 = (k + 1) * bw - 0.012, h0 = B1 + P + j * pitch, h1 = h0 + pitch - 0.018, e = depth - 0.05;
+      this.rbox('white', q, s0, s1, 0, depth, h0 - 0.018, h0, 'tf');
+      const row = Math.floor(r() * 8), off = r(), w = (s1 - s0) / 2, at = (s, h) => [o[0] + s * d[0] + e * n[0], o[1] + s * d[1] + e * n[1], h];
+      this.face('books', [at(s0, h0), at(s1, h0), at(s1, h1), at(s0, h1)], [n[0], n[1], 0], [off, 1 - (row + 1) / 8, off + w, 1 - (row + 1) / 8, off + w, 1 - row / 8, off, 1 - row / 8]);
+    }
+    if (solid) this.poly(this.down, [[0, -0.05], [len, -0.05], [len, depth + 0.02], [0, depth + 0.02]].map(([s, e]) => [o[0] + s * d[0] + e * n[0], o[1] + s * d[1] + e * n[1]]));
+    this.cases.push({ o, d, n, len, depth });
+  }
+  // books lying in piles on a table's top
+  piles(u0, u1, v0, v1, t, r) {
+    const nu = Math.floor((u1 - u0 - 0.06) / 0.25), nv = Math.floor((v1 - v0 - 0.06) / 0.31);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      if (r() < 0.06) continue;
+      const cu = u0 + 0.04 + (i + 0.5) * (u1 - u0 - 0.08) / nu, cv = v0 + 0.04 + (j + 0.5) * (v1 - v0 - 0.08) / nv, a = 0.08 + r() * 0.02, e = 0.11 + r() * 0.02, h = t + 0.03 + r() * 0.12;
+      const k = Math.floor(r() * 16), x = (k % 4) / 4, y = 1 - Math.floor(k / 4) / 4;
+      this.face('covers', [[cu - a, cv - e, h], [cu + a, cv - e, h], [cu + a, cv + e, h], [cu - a, cv + e, h]], [0, 0, 1], [x, y - 0.25, x + 0.25, y - 0.25, x + 0.25, y, x, y]);
+      this.ubox('white', cu - a, cu + a, cv - e, cv + e, t, h, 'fkse');
+    }
+  }
+  // the counter: U-shaped, open to the far side, the corner by the door rounded; a screen and the till on it
+  counter() {
+    const [u0, u1, v0, v1] = CTR, W = 0.55, H = B1 + 0.98, R = 0.7, N = 6;
+    // the outer line from the open end along -v's side … : (u1, v0) → (u0, v0) → (u0, v1 - R) ~ (u0 + R, v1) → (u1, v1)
+    const out = [[u1, v0], [u0, v0]], inn = [[u1, v0 + W], [u0 + W, v0 + W]];
+    for (let i = 0; i <= N; i++) {
+      const a = Math.PI + (i / N) * -Math.PI / 2, c = [u0 + R, v1 - R];
+      out.push([c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R]); inn.push([c[0] + Math.cos(a) * (R - W), c[1] + Math.sin(a) * (R - W)]);
+    }
+    out.push([u1, v1]); inn.push([u1, v1 - W]);
+    for (let i = 0; i + 1 < out.length; i++) {
+      const a = out[i], e = out[i + 1], p = inn[i], q = inn[i + 1], d = [e[0] - a[0], e[1] - a[1]], l = Math.hypot(...d) || 1, n = [-d[1] / l, d[0] / l];
+      const o = (a[0] + e[0]) / 2 * 1 - (p[0] + q[0]) / 2, w = (a[1] + e[1]) / 2 - (p[1] + q[1]) / 2, m = n[0] * o + n[1] * w > 0 ? n : [-n[0], -n[1]];
+      this.face('pale', [[...a, B1], [...e, B1], [...e, H - 0.05], [...a, H - 0.05]], [...m, 0]);
+      this.face('brown', [[...a, H - 0.05], [...e, H - 0.05], [...e, H], [...a, H]], [...m, 0]);
+      this.face('brown', [[...p, B1], [...q, B1], [...q, H], [...p, H]], [-m[0], -m[1], 0]);
+      this.face('paleTop', [[...a, H], [...e, H], [...q, H], [...p, H]], [0, 0, 1]);
+      this.poly(this.down, [a, e, q, p]);
+    }
+    for (const [a, e] of [[v0, v0 + W], [v1 - W, v1]]) this.face('pale', [[u1, a, B1], [u1, e, B1], [u1, e, H], [u1, a, H]], [1, 0, 0]);
+    this.line(this.down, u1 - 0.05, v0, u1 - 0.05, v1);                         // (the staff's side)
+    this.shade(u0, u1, v0, v1, B1);
+    // the till and a screen (슬기샘's books were on a computer from 1996-03), papers
+    this.ubox('till', u0 + 1.4, u0 + 1.85, v1 - 0.5, v1 - 0.1, H, H + 0.16, 'tfkse'); this.ubox('till', u0 + 1.45, u0 + 1.8, v1 - 0.36, v1 - 0.3, H + 0.16, H + 0.32, 'tfkse');
+    this.ubox('till', u0 + 0.08, u0 + 0.48, v0 + 0.9, v0 + 1.3, H, H + 0.36, 'tfkse'); this.ubox('seat', u0 + 0.48, u0 + 0.485, v0 + 0.94, v0 + 1.26, H + 0.06, H + 0.32, 'e');
+    for (const [a, e] of [[u0 + 2.2, v1 - 0.4], [u0 + 2.7, v1 - 0.36], [u0 + 1.2, v0 + 0.25]]) this.ubox('white', a, a + 0.22, e, e + 0.3, H, H + 0.03, 'tfkse');
+  }
+
+  // ---------------------------------------------------------------- people
+  // a figure sitting on a chair: the hips on its seat, then bent a little over the tray, the right hand with the spoon
+  // between the bowl and the mouth (k: 0 at the bowl, 1 at the mouth)
+  seatAt(a, q) {
+    const [x, y] = this.cxy(q.u, q.v);
+    a.holder.position.set(x, this.f.z, -y);
+    a.holder.rotation.y = this.yawFor(0, -q.s) + Math.PI;
+    this.seatDown(a, this.f.z, 0.455);
+  }
+  eatPose(p, k) {
+    const a = p.a, bones = p.bones ??= SPINE.map((n) => a.root.getObjectByName(n)).filter(Boolean);
+    // (a bone left as this bent it is put back first: the mixer writes only what changes; library.js posture)
+    p.st ??= new Map();
+    for (const b of bones) { const st = p.st.get(b); if (st && b.quaternion.equals(st.out)) b.quaternion.copy(st.base); }
+    for (const b of bones) { const st = p.st.get(b) ?? { base: new THREE.Quaternion(), out: new THREE.Quaternion() }; st.base.copy(b.quaternion); p.st.set(b, st); }
+    a.holder.updateMatrixWorld(true);
+    const ry = a.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), left = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry));
+    for (const n of ['Abdomen', 'Torso', 'Chest']) bend(a.root.getObjectByName(n), left, p.lean / 3);
+    bend(a.root.getObjectByName('Neck'), left, p.head * (1 - k * 0.5) * 0.4); bend(a.root.getObjectByName('Head'), left, p.head * (1 - k * 0.5) * 0.6);
+    a.holder.updateMatrixWorld(true);
+    const mouth = a.root.getObjectByName('Head').getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 0.25).addScaledVector(left, -0.1);
+    const base = a.holder.position.clone().setY(this.f.z + TOP + 0.05);
+    const bowl = base.clone().addScaledVector(fwd, 0.42).addScaledVector(left, -0.14).add(_v.set(0, 0.06, 0)), rest = base.clone().addScaledVector(fwd, 0.36).addScaledVector(left, 0.2);
+    const R = bowl.lerp(mouth.add(_v.set(0, -0.1, 0)), k), down = new THREE.Vector3(0, -1, 0);
+    (p.arms ??= new ArmPose(a)).apply([rest, R], [left.clone().addScaledVector(down, 0.5).normalize(), left.clone().negate().addScaledVector(down, 0.6).normalize()], 1);
+    for (const b of bones) p.st.get(b).out.copy(b.quaternion);
+  }
+  async populate() {
+    const { cast, mobile: mob } = this.o;
+    if (!cast) { this.free = this.seats; return; }
+    const r = rnd(1997), next = () => new Promise((res) => requestAnimationFrame(res));
+    const seats = [...this.seats].sort((p, q) => p.key - q.key), near = seats.filter((q) => q.u < 45 && q.v < 16).slice(0, mob ? 4 : 9), rest = seats.filter((q) => !near.includes(q));
+    const baked = rest.slice(0, mob ? 26 : 74);
+    this.free = rest.slice(baked.length);
+    let k = 0;
+    const look = (id, n) => cast.make(id, null, crowdLook(id, n));
+    for (const q of near) {
+      const id = STUDENTS[(k * 7 + 3) % STUDENTS.length], a = look(id, 3300 + k), p = { a, sit: q, lean: 0.1 + r() * 0.1, head: 0.16 + r() * 0.14, t: r() * 6, w: 4 + r() * 3 };
+      play(a, 'sit', { fade: 0 }); a.mixer.update(r() * 2);
+      this.seatAt(a, q); this.eatPose(p, 0);
+      this.scene.add(a.holder); this.people.push(p); k++;
+      await next();
+    }
+    // those standing: before the serving counter, behind it, at the stalls, in 보람샘 and 슬기샘
+    const stand = [[38.2, SERVE[2] - 0.75, 0.15, 1], [39.1, SERVE[2] - 0.8, -1, 0.2], [52.0, 12.4, -1, 0], [42.2, 23.1, 0, -1], [16.6, 7.4, -1, 0.2], [19.5, 9.75, 0, -1], [22.1, 19.0, -1, 0.2], [22.2, 13.4, -1, 0], [30.0, 8.3, 0.4, 1], [30.5, 9.2, -0.2, -1],
+      [39.6, 16.4, -0.4, 1, B1], [48.2, 12.4, 1, 0.1, B1], [38.4, 8.0, 0, 1, B1], [46, 23.6, 0, 1, B1], [49.6, 18.9, 0.3, 1, B1], [40.6, 5.0, 0.1, -1, B1], [38.6, 18.5, 0, -1, B1, 'p11'], [42.3, 13.6, -0.6, -1, B1], [48.4, 9.2, 0.2, 1, B1], [45, 12.2, 0, -1, B1], [52.3, 9.6, -1, 0, B1], [36.3, 5.0, -0.2, -1, B1]].filter((q, i) => !mob || [0, 2, 3, 6, 8, 10].includes(i));
+    for (const [u, v, du, dv, h = 0, who] of stand) {
+      const id = who ?? STUDENTS[(k * 5 + 2) % STUDENTS.length], a = look(id, 3400 + k), [x, y] = this.cxy(u, v);
+      play(a, 'idle', { fade: 0 }); a.mixer.update(r() * 3);
+      a.holder.position.set(x, this.f.z + h, -y); a.holder.rotation.y = this.yawFor(du, dv) + Math.PI;
+      (h ? this.down : this.up).addCircle(x, y, 0.28);
+      this.scene.add(a.holder); this.people.push({ a }); k++;
+      await next();
+    }
+    await this.fill(baked, r, mob ? 4 : 9);
+    this.trays([...near, ...baked]);
+  }
+  // the others at the tables: a few of them sat down and frozen, copied to the seats (library.js fillSeats)
+  async fill(seats, r, n) {
+    const looks = [], home = { u: 40, v: 10, s: 1 };
+    for (let k = 0; k < n; k++) {
+      const id = STUDENTS[(k * 5 + 1) % STUDENTS.length], a = this.o.cast.make(id, null, crowdLook(id, 3500 + k));
+      play(a, 'sit', { fade: 0 }); a.mixer.update(r() * 2);
+      this.seatAt(a, home); a.mixer.update(0);
+      this.eatPose({ a, lean: 0.08 + r() * 0.12, head: 0.14 + r() * 0.16 }, [0, 0.2, 0.6, 0, 1, 0.15][k % 6]);
+      a.holder.updateMatrixWorld(true);
+      const g = bake(a, this.o.mobile ? 1 / 3 : 1);
+      if (g) looks.push({ ...g, at: a.holder.matrixWorld.clone(), seats: [] });
+      if (k % 3 === 2) await new Promise((res) => requestAnimationFrame(res));
+    }
+    if (!looks.length) return;
+    seats.forEach((q, k) => looks[k % looks.length].seats.push(q));
+    const inv = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    for (const lk of looks) {
+      inv.copy(lk.at).invert();
+      const geos = lk.seats.map((q) => {
+        const [x, y] = this.cxy(q.u, q.v);
+        return lk.geo.clone().applyMatrix4(M.compose(new THREE.Vector3(x, lk.at.elements[13], -y), Q.setFromAxisAngle(_y, this.yawFor(0, -q.s) + Math.PI), one).multiply(inv));
+      });
+      const g = geos.length ? mergeGeometries(geos) : null;
+      geos.forEach((q) => q.dispose()); lk.geo.dispose();
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, lk.material);
+      mesh.name = 'studenthall_sitters'; mesh.matrixAutoUpdate = false;
+      this.scene.add(mesh); this.sitters.push(mesh);
+    }
+  }
+  // the trays before them
+  trays(seats) {
+    const kept = this.b;
+    this.b = this.newBuilder();
+    const r = rnd(8);
+    for (const q of seats) {
+      const v = q.v - q.s * 0.45, h = TOP, d = -q.s, C = (m, u, w, a, e, h0, h1, f = 'tfkse') => this.ubox(m, q.u + u - a, q.u + u + a, v + w * d - e, v + w * d + e, h0, h1, f);
+      C('steel', 0, 0, 0.2, 0.14, h + 0.002, h + 0.02);
+      const su = -q.s;                          // (the sitter's right hand is towards u = -s · …: the bowl on that side)
+      this.disc('white', q.u + su * 0.09, v + 0.02 * d, 0.078, h + 0.02, h + 0.085); this.disc(r() < 0.75 ? 'soup' : 'white', q.u + su * 0.09, v + 0.02 * d, 0.07, 0, h + 0.087 - r() * 0.001, true);
+      this.disc('white', q.u - su * 0.09, v - 0.03 * d, 0.055, h + 0.02, h + 0.06); this.disc('rice', q.u - su * 0.09, v - 0.03 * d, 0.048, 0, h + 0.065, true);
+      this.disc('kimchi', q.u - su * 0.1, v + 0.08 * d, 0.035, 0, h + 0.026, true);
+    }
+    this.meshes(this.M, 'studenthall_trays_');
+    this.b = kept;
+  }
+  // an upright round thing (its side from h0 to h1 and top), or its top alone
+  disc(m, u, v, R, h0, h1, flat = false, N = 10) {
+    const P = (i, h, k = 1) => [u + Math.cos(2 * Math.PI * i / N) * R * k, v + Math.sin(2 * Math.PI * i / N) * R * k, h];
+    for (let i = 0; i < N; i++) {
+      this.face(m, [[u, v, h1], P(i, h1), P(i + 1, h1), [u, v, h1]], [0, 0, 1]);
+      const a = 2 * Math.PI * (i + 0.5) / N;
+      if (!flat) this.face(m, [P(i, h0, 0.7), P(i + 1, h0, 0.7), P(i + 1, h1), P(i, h1)], [Math.cos(a), Math.sin(a), -0.1]);
+    }
+  }
+
+  // ---------------------------------------------------------------- a tray of one's own
+  takeTray() {
+    const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, this.M[m]); o.position.set(x, y, z); g.add(o); return o; };
+    // (the group: x to the carrier's left, z ahead, y up)
+    add(new THREE.BoxGeometry(0.4, 0.016, 0.29), 'steel', 0, 0.008, 0);
+    for (const [x, z, w, d] of [[0, 0.139, 0.4, 0.012], [0, -0.139, 0.4, 0.012], [0.194, 0, 0.012, 0.29], [-0.194, 0, 0.012, 0.29], [0, 0.035, 0.376, 0.008], [0.035, 0.09, 0.008, 0.1]]) add(new THREE.BoxGeometry(w, 0.012, d), 'steel', x, 0.02, z);
+    add(new THREE.CylinderGeometry(0.08, 0.055, 0.065, 20, 1, true), 'white', -0.09, 0.048, -0.05).material = this.M.bowl;
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.004, 20), 'white', -0.09, 0.018, -0.05);
+    const soup = add(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), 'soup', -0.09, 0.07, -0.05);
+    add(new THREE.CylinderGeometry(0.058, 0.04, 0.045, 18, 1, true), 'white', 0.09, 0.038, -0.05).material = this.M.bowl;
+    const rice = add(new THREE.SphereGeometry(0.053, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'rice', 0.09, 0.045, -0.05);
+    const kimchi = add(new THREE.SphereGeometry(0.04, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'kimchi', 0.12, 0.015, 0.088), radish = add(new THREE.SphereGeometry(0.038, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 'radish', -0.03, 0.015, 0.088);
+    for (const s of [0, 1]) add(new THREE.BoxGeometry(0.005, 0.004, 0.21), 'steel', -0.175 - s * 0.009 + 0.01, 0.03, -0.02);
+    this.tray = { g, f: 1, soup, rice, kimchi, radish };
+    this.level();
+    this.scene.add(g);
+    this.clink(0.5);
+  }
+  // what is left on it
+  level() {
+    const { f, soup, rice, kimchi, radish } = this.tray, y = 0.024 + 0.05 * f, R = 0.055 + (y - 0.016) / 0.065 * 0.023;
+    soup.position.y = y; soup.scale.setScalar(R); soup.visible = f > 0.02;
+    rice.scale.set(0.5 + 0.5 * f, Math.max(0.01, 0.8 * f), 0.5 + 0.5 * f); rice.visible = f > 0.05;
+    kimchi.scale.set(0.4 + 0.6 * f, Math.max(0.01, 0.5 * f), 0.4 + 0.6 * f); radish.scale.copy(kimchi.scale); kimchi.visible = radish.visible = f > 0.12;
+  }
+  dropTray() {
+    if (!this.tray) return;
+    this.tray.g.removeFromParent();
+    this.tray.g.traverse((o) => o.geometry?.dispose());
+    this.tray = null;
+    this.arms?.release();
+  }
+  carry(player) {
+    const a = player.actor, h = player.heading, g = this.tray.g, fwd = _f.set(Math.sin(h), 0, Math.cos(h)), left = _l.set(Math.cos(h), 0, -Math.sin(h));
+    g.position.copy(player.pos).addScaledVector(fwd, 0.36).setY(player.pos.y + 1.0);
+    g.rotation.y = h;
+    if (this.arms?.actor !== a) this.arms = new ArmPose(a);
+    const hand = (s) => g.position.clone().addScaledVector(left, s * 0.205).addScaledVector(fwd, -0.07).add(_v.set(0, -0.005, 0)), pole = (s) => left.clone().multiplyScalar(s * 0.6).add(_v.set(0, -0.8, 0)).normalize();
+    this.arms.apply([hand(1), hand(-1)], [pole(1), pole(-1)], 1);
+  }
+
+  // ---------------------------------------------------------------- sitting down (library.js sitDown): the view at a sitter's eyes
+  freeNear(u, v) {
+    let best = null, bd = 0.95;
+    for (const q of this.free) { const d = Math.hypot(u - q.u, v - q.v); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+  sitDown(player, q) {
+    this.sitting = { q };
+    const [x, y] = this.cxy(q.u, q.v);
+    player.scripted = true; player.hideBody = true; player.speed = 0;
+    player.pos.set(x, this.f.z, -y);
+    player.heading = this.yawFor(0, -q.s);
+    player.cam.orbit = 0;
+    player.keys?.clear();
+    this.sitKeys = false;
+    if (this.tray) {
+      const [tx, ty] = this.cxy(q.u, q.v - q.s * 0.45);
+      this.arms?.release();
+      this.tray.g.position.set(tx, this.f.z + TOP, -ty);
+      this.tray.g.rotation.y = this.yawFor(0, -q.s) + Math.PI;
+      this.clink(0.5);
+    }
+  }
+  standUp(player) {
+    const q = this.sitting.q;
+    this.sitting = null;
+    player.scripted = false; player.hideBody = false;
+    const [x, y] = this.cxy(q.u, q.v + q.s * 0.62);
+    player.teleport(x, y, player.heading + player.cam.orbit);
+    player.pos.y = this.f.z;
+    player.cam.orbit = 0; player.cam.ready = false;
+  }
+  sitView(player) {
+    const cam = this.o.camera, q = this.sitting.q, k = this.tray ? 0.12 : 0, [x, y] = this.cxy(q.u, q.v - q.s * k), eye = this.f.z + 1.17;
+    const a = player.heading + player.cam.orbit + Math.PI, pitch = (this.tray ? -0.72 : -0.3) - Math.max(-0.6, Math.min(0.9, player.cam.lift ?? 0)) * 0.5;
+    cam.position.set(x, eye, -y);
+    cam.lookAt(x + Math.sin(a) * Math.cos(pitch), eye + Math.sin(pitch), -y + Math.cos(a) * Math.cos(pitch));
+    player.cam.set?.copy(cam.position);
+  }
+
+  // ---------------------------------------------------------------- sounds: dishes now and then, the drinks machine (audio.js _tone · _burst)
+  out97() {
+    const s = this.o.audio, ctx = s?.ctx;
+    if (!ctx || ctx.state !== 'running' || !s.master) return null;
+    const g = ctx.createGain();
+    g.gain.value = 1 / this.hush; g.connect(s.master);
+    setTimeout(() => { try { g.disconnect(); } catch { /* */ } }, 2500);
+    return g;
+  }
+  clink(k = 0.2) {
+    const o = this.out97(), s = this.o.audio;
+    if (!o) return;
+    const at = s.ctx.currentTime, n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) { const f = 2300 + Math.random() * 2400, t = at + i * (0.05 + Math.random() * 0.1); s._tone(o, { at: t, f, f1: f * 0.98, gain: 0.05 * k, attack: 0.001, decay: 0.12 }); s._burst(o, { at: t, f: f * 1.4, q: 1.2, gain: 0.05 * k, attack: 0.001, decay: 0.02 }); }
+  }
+  brew() {
+    const o = this.out97(), s = this.o.audio;
+    if (!o) return;
+    const at = s.ctx.currentTime;
+    s._tone(o, { at, f: 300, f1: 220, gain: 0.12, attack: 0.002, decay: 0.07 }); s._burst(o, { at: at + 0.35, f: 900, q: 0.8, gain: 0.06, attack: 0.002, decay: 0.05 });
+    for (let i = 0; i < 12; i++) s._burst(o, { at: at + 0.6 + i * 0.1, f: 2600 - i * 60, q: 0.6, gain: 0.02, attack: 0.02, decay: 0.12 });
+  }
+
+  // ---------------------------------------------------------------- each frame
+  where(player) { const [u, v] = this.uv(player.pos.x, -player.pos.z); return [u, v, player.pos.y - this.f.z]; }
+  update(dt, player) {
+    const [u, v, h] = this.where(player);
+    player.col = h < -1.1 ? this.down : this.up;
+    player.camTop = 2.25; player.camDistMax = 2.9;
+    for (const p of this.people) {
+      p.a.mixer.update(dt);
+      if (!p.sit) continue;
+      p.t += dt;                                           // (a spoonful every few seconds: up in 0.7 s, down in 0.7 s)
+      const c = p.t % p.w, k = c < 0.7 ? c / 0.7 : c < 1.1 ? 1 : c < 1.8 ? (1.8 - c) / 0.7 : 0;
+      this.eatPose(p, k * k * (3 - 2 * k));
+    }
+    if (h > -1 && u > CAF[0] - 1) { this.noise = (this.noise ?? 1) - dt; if (this.noise < 0) { this.noise = 0.5 + Math.random() * 2.2; this.clink(0.06 + Math.random() * 0.12); } }
+    if (this.sitting) {
+      const walk = player.keys && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => player.keys.has(k)) || player.stick?.length?.() > 0.4;
+      if (walk && !this.sitKeys) { this.standUp(player); return; }
+      this.sitKeys = walk;
+      const T = this.tray;
+      if (T && T.f > 0) {
+        T.f = Math.max(0, T.f - dt / EAT); this.level();
+        T.s = (T.s ?? 1.2) - dt; if (T.s < 0) { T.s = 1.2 + Math.random(); this.clink(0.22); }
+      }
+      this.sitView(player);
+      return;
+    }
+    if (this.tray) {
+      if (u < HALL[1] || h < -0.5) { this.dropTray(); this.say?.('식판은 식당에 두고 나왔어요', 2200); } else this.carry(player);
+    }
+    // out by the front's door, once the walker has been further in
+    if (v > G + 1.7) this.outArmed = true;
+    if (this.outArmed && v < G + 0.55 && Math.abs(u - this.DU) < 1.35 && h > -0.5) { this.outArmed = false; this.onLeave?.(); return; }
+    this.backStep(dt);
+  }
+  placeAt(x, y, z) {
+    const [u, v] = this.uv(x, y);
+    if (z - this.f.z < -1.6) return u > SHOP[0] ? '슬기샘' : '학생회관 지하 1층';
+    return u > CAF[0] ? '맛나샘' : u < HALL[0] ? '보람샘' : '학생회관';
+  }
+  // what is within reach: 'serve' 'return' 'seat' 'vend' 'books' 'sale'
+  near(player) {
+    const [u, v, h] = this.where(player), box = (a, e, c, d, r) => Math.hypot(Math.max(a - u, 0, u - e), Math.max(c - v, 0, v - d)) < r;
+    if (h < -3) {
+      if (this.sale[0]?.visible && box(...this.SALE, 0.9)) return 'sale';
+      return u > SHOP[0] && (this.TABLES.some((q) => box(...q, 0.8)) || this.cases.some((c) => { const du = u - c.o[0], dv = v - c.o[1], s = du * c.d[0] + dv * c.d[1], e = du * c.n[0] + dv * c.n[1]; return s > -0.1 && s < c.len + 0.1 && e > 0 && e < c.depth + 0.8; })) ? 'books' : null;
+    }
+    if (h < -0.5) return null;
+    if (u > CAF[0]) {
+      if (this.tray && box(RET[0], RET[1], SERVE[3] - 0.35, SERVE[3], 1.35)) return 'return';
+      if (!this.tray && box(SERVE[0], SERVE[1], SERVE[2] - 0.25, SERVE[3], 0.95)) return 'serve';
+      return this.freeNear(u, v) ? 'seat' : null;
+    }
+    const [vu, v0, v1] = this.VEND;
+    return u > HALL[0] && box(HALL[0], vu, v0, v1, 0.9) ? 'vend' : null;
+  }
+  prompt(player, mobile) {
+    const tap = mobile ? '눌러서 ' : '';
+    if (this.sitting) return !this.tray ? `${tap}일어나기` : this.tray.f > 0 ? `먹는 중… · ${tap}그만 먹고 일어나기` : `다 먹었어요 · ${tap}식판 들고 일어나기`;
+    return { serve: `배식대 · ${tap}설렁탕 받기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
+      vend: `자판기 · ${tap}커피 뽑기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기` }[this.near(player)] ?? null;
+  }
+  action(player) {
+    if (this.sitting) { this.standUp(player); return true; }
+    const k = this.near(player);
+    if (k === 'serve') { this.takeTray(); this.say?.('설렁탕을 받았어요 · 빈자리에 앉아서 먹어요', 2600); }
+    else if (k === 'return') {
+      const f = this.tray.f;
+      this.dropTray(); this.clink(0.6);
+      this.say?.(f <= 0 ? '남김없이 먹었어요 · 1997년 5월 축제 때는 남기지 않은 학생에게 요구르트를 줬어요' : '잔반을 남겼어요 · 다음에는 먹을 만큼만 덜어요', 4200);
+    } else if (k === 'seat') this.sitDown(player, this.freeNear(...this.where(player)));
+    else if (k === 'vend') { this.brew(); this.say?.('따뜻한 커피 한 잔을 뽑았어요', 2200); }
+    else if (k === 'books' || k === 'sale') this.o.openShop?.();
+    else return false;
+    return true;
+  }
+  // set down for a note: the nearest spot of its floor one can stand on
+  arrive(at) {
+    const low = at.z - this.f.z < -0.9, col = low ? this.down : this.up, h = low ? B1 : 0;
+    const inside = (u, v) => (low ? (u > FOY[0] && u < FOY[1] && v > FOY[2] && v < FOY[3]) || (u > SHOP[0] && u < SHOP[1] && v > SHOP[2] && v < SHOP[3])
+      : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < SERVE[3]) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3]));
+    for (let r = 0; r <= 4; r += 0.15) {
+      const n = r ? Math.ceil(r * 14) : 1;
+      for (let k = 0; k < n; k++) {
+        const x = at.x + r * Math.cos(k / n * Math.PI * 2), y = at.y + r * Math.sin(k / n * Math.PI * 2);
+        if (inside(...this.uv(x, y)) && col.clear(x, y, 0.32)) { this.o.player.col = col; return { ...at, x, y, z: this.f.z + h + 0.4 }; }
+      }
+    }
+    return { ...this.start(), z: this.f.z };
+  }
+  start() { const [x, y] = this.cxy(this.DU, G + 1.0); return { x, y, z: this.f.z, yaw: this.yawFor(0.25, 1) }; }
+  out() {
+    const { mx, my, front: { n } } = this.door;
+    return { x: mx + n[0] * 1.3, y: my + n[1] * 1.3, yaw: Math.atan2(n[0], -n[1]) - Math.PI };
+  }
+  dispose() {
+    const p = this.o.player;
+    if (this.sitting && p) { p.scripted = false; p.hideBody = false; this.sitting = null; }
+    this.dropTray();
+    super.dispose();
+    for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
+  }
+}
+const _f = new THREE.Vector3(), _l = new THREE.Vector3();

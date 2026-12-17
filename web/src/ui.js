@@ -385,12 +385,15 @@ export class UI {
     // (every marker first, so no name covers another place's marker)
     // (신촌's places with them, pinned in the town's grey: no card to collect there)
     const spotTags = [...this.spots.map((l) => ({ ...l, indoor: this.indoor.get(l.name)?.indoor })), ...this.town.map((p) => ({ ...p, town: true }))]
+      .sort((a, b) => !!b.indoor - !!a.indoor)               // (where names crowd, those of the places one can go into are placed)
       .map((l) => { const [X, Y] = scr(l.pos); return { l, X, Y, t: null }; }).filter((q) => inView(q.X, q.Y, 20 * f));
     const rad = (l) => (l.indoor ? 13 : 9) * f;        // (a pin with a picture in it is larger)
     for (const { l, X, Y } of spotTags) { const r = rad(l); taken.push([X - r, Y - r, X + r, Y + r]); }
     for (const q of spotTags) {
       const { l, X, Y } = q, w = x.measureText(l.name).width + pad, gap = rad(l) + 3 * f;
-      const tries = [[X - w / 2, Y - gap - lh], [X - w / 2, Y + gap], [X + gap, Y - lh / 2], [X - gap - w, Y - lh / 2]];
+      const e = 8 * f;        // (over, under, right, left; then under and over to one side)
+      const tries = [[X - w / 2, Y - gap - lh], [X - w / 2, Y + gap], [X + gap, Y - lh / 2], [X - gap - w, Y - lh / 2],
+        [X - w + e, Y + gap], [X - e, Y + gap], [X - w + e, Y - gap - lh], [X - e, Y - gap - lh]];
       q.t = tries.map(([a, b]) => [a, b, a + w, b + lh]).find(free) || null;
       if (q.t) taken.push(q.t);
     }

@@ -1415,9 +1415,22 @@ async function main() {
     return { kind: 'recordshop', W, front: { a, t, n, len: W }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
       z: hfNear.height(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.8, ask: '태림레코드 안으로 들어가시겠습니까?', name: '태림레코드' };
   })();
-  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
+  // 학생회관's doors: the glass behind the arcade at the head of the flight up to the deck (tools/union97.py: the 1997
+  // scans' flight and the main block's west face; blender/landmarks.py union). The hall's wall to the walker is the
+  // screen's face, so the walker is asked on the deck before it. frame: the interior's (u from the block's north end
+  // southwards, v inwards); z: the deck's floor
+  const UNION_DOOR = (() => {
+    const b = campus.buildings.find((q) => q.style === 'lm:union'), U = b?.union97;
+    if (!U?.main || !U.stair) return null;
+    const [sw, nw] = U.main, len = Math.hypot(nw[0] - sw[0], nw[1] - sw[1]), t = [(sw[0] - nw[0]) / len, (sw[1] - nw[1]) / len], n = [t[1], -t[0]];      // (t: southwards; n: outward, towards 백양로)
+    const { a, b: e } = U.stair, u = ((a[0] + e[0]) / 2 - nw[0]) * t[0] + ((a[1] + e[1]) / 2 - nw[1]) * t[1];
+    const mx = nw[0] + t[0] * u, my = nw[1] + t[1] * u;
+    return { kind: 'union', frame: { x: nw[0], y: nw[1], c: t[0], s: t[1] }, u, front: { a: nw, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
+      z: b.base + 0.3, hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' };
+  })();
+  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, UNION_DOOR, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
   // the interiors on the map, each with its picture of the 실내 list (games.js): a press there sets the walker down
-  // before the door, facing it, within reach of its prompt. 중앙도서관 · 대강당 are memory spots of the campus sheet and
+  // before the door, facing it, within reach of its prompt. 중앙도서관 · 대강당 · 학생회관 are memory spots of the campus sheet and
   // 신촌역 is on the 신촌 sheet already (its marker is exit 2); the shops are no named buildings, so they come in here
   {
     const before = (m, n) => {
@@ -1430,7 +1443,7 @@ async function main() {
     const ex = ENTS.find((m) => m.e[5] === 2);
     const town = ui.town.map((p) => (ex && p.name === '신촌역 (2호선)'
       ? { ...p, indoor: icon('subway'), ...before(ex, [Math.cos(ex.e[2]), Math.sin(ex.e[2])]) } : p));
-    ui.indoor = new Map([LIB_DOOR, AUD_DOOR].filter(Boolean).map((m) => [m.name, { indoor: icon(m.kind), ...before(m, m.front.n) }]));
+    ui.indoor = new Map([LIB_DOOR, AUD_DOOR, UNION_DOOR].filter(Boolean).map((m) => [m.name, { indoor: icon(m.kind), ...before(m, m.front.n) }]));
     // (these first: where names crowd, theirs are the ones placed)
     ui.town = [...shops, ...town].sort((a, b) => !!b.indoor - !!a.indoor);
   }
@@ -1522,6 +1535,10 @@ async function main() {
       const { Auditorium } = await import('./auditorium.js');
       return new Auditorium(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season });
     }
+    if (m.kind === 'union') {
+      const { StudentHall } = await import('./studenthall.js');
+      return new StudentHall(m, { renderer, camera, player, mobile: MOBILE, cast, audio: sound, season, openShop: () => openBookTable(null, '슬기샘') });
+    }
     if (m.kind === 'library') {
       const { Library } = await import('./library.js');
       const n = at ? libFloor(at.z) : floor ?? 1;
@@ -1598,7 +1615,7 @@ async function main() {
   };
   // (the library: the floor that was asked for)
   const reloadInto = (m, floor) => reloadFresh(`indoor=${m.kind === 'library' ? `library${floor ?? 1}` : m.kind}`);
-  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…', poolhall: '당구장 안을 준비하는 중…', recordshop: '레코드 가게 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
+  const fadeWait = (m) => { $('#fade').dataset.wait = { library: '도서관 안을 준비하는 중…', auditorium: '대강당 안을 준비하는 중…', bookshop: '서점 안을 준비하는 중…', poolhall: '당구장 안을 준비하는 중…', recordshop: '레코드 가게 안을 준비하는 중…', union: '학생회관 안을 준비하는 중…' }[m.kind] ?? '역 안을 준비하는 중…'; };
   const enterIndoor = async (m, at = null, floor = null) => {
     indoorBusy = true;
     player.enabled = false;
@@ -1712,6 +1729,7 @@ async function main() {
     $('#in-subway').hidden = game || indoor?.kind === 'subway' || !ENTS.length;
     $('#in-library').hidden = game || indoor?.kind === 'library' || !LIB_DOOR;
     $('#in-auditorium').hidden = game || indoor?.kind === 'auditorium' || !AUD_DOOR;
+    $('#in-union').hidden = game || indoor?.kind === 'union' || !UNION_DOOR;
     $('#in-bookshop').hidden = game || indoor?.kind === 'bookshop' || !ONUL_DOOR;
     $('#in-poolhall').hidden = game || indoor?.kind === 'poolhall' || !POOL_DOOR;
     $('#in-recordshop').hidden = game || indoor?.kind === 'recordshop' || !REC_DOOR;
@@ -1740,6 +1758,7 @@ async function main() {
   $('#in-subway').addEventListener('click', (e) => goIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], e));
   $('#in-library').addEventListener('click', (e) => goIndoor(LIB_DOOR, e));
   $('#in-auditorium').addEventListener('click', (e) => goIndoor(AUD_DOOR, e));
+  $('#in-union').addEventListener('click', (e) => goIndoor(UNION_DOOR, e));
   $('#in-bookshop').addEventListener('click', (e) => goIndoor(ONUL_DOOR, e));
   $('#in-poolhall').addEventListener('click', (e) => goIndoor(POOL_DOOR, e));
   $('#in-recordshop').addEventListener('click', (e) => goIndoor(REC_DOOR, e));
@@ -1753,6 +1772,7 @@ async function main() {
   $('#in-subway-start').addEventListener('click', () => startIndoor(ENTS.find((m) => m.e[5] === 1) ?? ENTS[0]));
   $('#in-library-start').addEventListener('click', () => startIndoor(LIB_DOOR));
   $('#in-auditorium-start').addEventListener('click', () => startIndoor(AUD_DOOR));
+  $('#in-union-start').addEventListener('click', () => startIndoor(UNION_DOOR));
   $('#in-bookshop-start').addEventListener('click', () => startIndoor(ONUL_DOOR));
   $('#in-poolhall-start').addEventListener('click', () => startIndoor(POOL_DOOR));
   $('#in-recordshop-start').addEventListener('click', () => startIndoor(REC_DOOR));
@@ -1760,6 +1780,7 @@ async function main() {
   if (!ENTS.length) $('#in-subway-start').hidden = true;
   if (!LIB_DOOR) $('#in-library-start').hidden = $('#in-lib-floors-start').hidden = true;
   if (!AUD_DOOR) $('#in-auditorium-start').hidden = true;
+  if (!UNION_DOOR) $('#in-union-start').hidden = true;
   if (!ONUL_DOOR) $('#in-bookshop-start').hidden = true;
   if (!POOL_DOOR) $('#in-poolhall-start').hidden = true;
   if (!REC_DOOR) $('#in-recordshop-start').hidden = true;
@@ -2373,7 +2394,16 @@ async function main() {
     const { a, t, n } = REC_DOOR.front, dx = x - a[0], dy = y - a[1], u = -(dx * n[0] + dy * n[1]), v = dx * t[0] + dy * t[1];
     return u > 0 && u < 8.45 && v > 0.2 && v < REC_DOOR.W * 2 / 3 - 0.07 && (u > 1.0 || facesIn(m, n));
   };
+  // a note inside 학생회관 (zone 8): behind the front's glass (studenthall.js: 2 m in from the screen's face, where the
+  // walker outside cannot come; a stake put from the deck stands under 1 m in), from the basement's floor to the ground
+  // floor's ceiling
+  const unionInside = (x, y, z) => {
+    if (!UNION_DOOR || z < UNION_DOOR.z - 3.6 || z > UNION_DOOR.z + 3) return false;
+    const { frame: f, front } = UNION_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
+    return u > 10 && u < front.len && v > 1.9 && v < 24.6;
+  };
   const stationZone = (n) => {
+    if (unionInside(n.x, n.y, n.z)) return 8;
     if (libInside(n.x, n.y, n.z, n)) return 3;
     if (audInside(n.x, n.y, n.z, n)) return 4;
     if (onulInside(n.x, n.y, n.z, n)) return 5;
@@ -2407,7 +2437,7 @@ async function main() {
       const zn = stationZone(n);
       if (zn === 1 || zn >= 3) {
         if (indoorBusy) return;
-        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : zn === 6 ? 'poolhall' : zn === 7 ? 'recordshop' : 'subway';
+        const kind = zn === 3 ? 'library' : zn === 4 ? 'auditorium' : zn === 5 ? 'bookshop' : zn === 6 ? 'poolhall' : zn === 7 ? 'recordshop' : zn === 8 ? 'union' : 'subway';
         x = n.x + fx * 1.8; y = n.y + fy * 1.8;          // (the passages and the rows of desks are narrow: straight before it)
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
@@ -2420,7 +2450,7 @@ async function main() {
           return;
         }
         if (indoor) await leaveIndoor(true);
-        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : kind === 'recordshop' ? REC_DOOR : LIB_DOOR;
+        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : kind === 'recordshop' ? REC_DOOR : kind === 'union' ? UNION_DOOR : LIB_DOOR;
         if (kind === 'subway') {
           let bd = Infinity;
           for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
@@ -2486,10 +2516,11 @@ async function main() {
     onBuy: (b) => ui.toast(`「${b.t}」을 샀어요 · 책가방에 넣었어요`, 2200),
     onClose: () => { player.enabled = started && !paused && !indoorBusy; },
   });
-  const openBookTable = (shared = null) => {
-    if (indoor?.kind !== 'bookshop' || indoorBusy) return;
+  // (shop: 학생회관의 슬기샘에서 열면 그 이름)
+  const openBookTable = (shared = null, shop = null) => {
+    if (!['bookshop', 'union'].includes(indoor?.kind) || indoorBusy) return;
     player.enabled = false; player.keys.clear(); touch.reset(); player.stick.set(0, 0); ui.setPrompt(null);
-    bookTable.open(shared);
+    bookTable.open(shared, shop);
   };
   $('#tapebtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); if (cassette.on) cassette.close(); else cassette.open(); });
   $('#memolistbtn').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); listMemos(); });
@@ -2811,6 +2842,7 @@ async function main() {
   window.__y97 = { get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
     get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
+    get union() { return indoor?.kind === 'union' ? indoor : null; }, enterUnion: (at) => enterIndoor(UNION_DOOR, at), unionDoor: UNION_DOOR,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
@@ -2886,7 +2918,7 @@ async function main() {
       else if (indoor) {
         sound.start(); startWalk();
         const lf = /^library(\d)?$/.exec(indoor);
-        const went = goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : indoor === 'recordshop' ? REC_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
+        const went = goIndoor(lf ? LIB_DOOR : indoor === 'auditorium' ? AUD_DOOR : indoor === 'bookshop' ? ONUL_DOOR : indoor === 'poolhall' ? POOL_DOOR : indoor === 'recordshop' ? REC_DOOR : indoor === 'union' ? UNION_DOOR : ENTS.find((m) => m.e[5] === 1) ?? ENTS[0], null, lf?.[1] ? +lf[1] : null);
         // (a friend's bag of books in the address: the table's card at once, theirs first)
         if (indoor === 'bookshop' && BAG_PARAM.length) went.then(() => openBookTable(BAG_PARAM));
       }

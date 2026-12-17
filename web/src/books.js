@@ -5,7 +5,7 @@
 // 본문은 싣지 않는다. 표지는 그 무렵 판의 그림을 서점 사이트에서 불러오고(books97.js c), 그림이 없거나 못 받으면
 // 제목을 얹은 빈 표지(색은 id 에서).
 import { safeGet, safeSet, copyButton } from './util.js';
-import { BOOKS, SHOP_NEWS, booksFor, coverSite, coverUrl, inkOf, issueOf, namesOf, won } from './books97.js';
+import { BOOKS, COOP_NEWS, SHOP_NEWS, booksFor, coverSite, coverUrl, inkOf, issueOf, namesOf, won } from './books97.js';
 import './books.css';
 
 const KEY = 'y97-books';
@@ -38,8 +38,11 @@ export class BookTable {
   }
   get on() { return !this.root.hidden; }
   // shared: 주소에 실려 온 친구의 책(books97.js pickBooks)
-  open(shared = null) {
+  // shop: 책을 보는 가게(없으면 오늘의 책). 학생회관 슬기샘(studenthall.js)도 같은 책 · 같은 책가방을 쓴다
+  open(shared = null, shop = null) {
     if (shared) this.shared = shared;
+    this.shop = shop;
+    this.root.setAttribute('aria-label', shop ? `${shop} 진열대` : '오늘의 책 평대');
     this.list();
     this.root.hidden = false;
     this.root.querySelector('.bs-book, .bs-x')?.focus();
@@ -51,14 +54,14 @@ export class BookTable {
     this.o.onClose?.();
   }
   list() {
-    const season = this.o.season?.(), own = ownedBooks(), books = booksFor(season), mine = BOOKS.filter((b) => own.includes(b.id));
+    const season = this.o.season?.(), news = this.shop ? COOP_NEWS[season] : SHOP_NEWS[season], own = ownedBooks(), books = booksFor(season), mine = BOOKS.filter((b) => own.includes(b.id));
     const row = (list) => list.map((b) => `<button type="button" class="bs-book${own.includes(b.id) ? ' own' : ''}" data-id="${b.id}">${cover(b)}${own.includes(b.id) ? '<s>산 책</s>' : ''}</button>`).join('');
     this.root.innerHTML = `<div class="bs-panel">
-      <header><div><b>오늘의 책 · 평대</b><small>1997년 연세춘추의 서평 · 「새로 나온 책」 · 추천 도서에 나온 책 ${books.length}권. 책을 눌러 살펴보고 사요</small></div><button class="bs-x" type="button">닫기</button></header>
+      <header><div><b>${this.shop ? `${esc(this.shop)} · 진열대` : '오늘의 책 · 평대'}</b><small>1997년 연세춘추의 서평 · 「새로 나온 책」 · 추천 도서에 나온 책 ${books.length}권. 책을 눌러 살펴보고 사요</small></div><button class="bs-x" type="button">닫기</button></header>
       <div class="bs-scroll">
-        ${SHOP_NEWS[season] ? `<p class="bs-news">${esc(SHOP_NEWS[season])}</p>` : ''}
+        ${news ? `<p class="bs-news">${esc(news)}</p>` : ''}
         ${this.shared?.length ? `<h4>친구가 고른 책 <small>${this.shared.length}권</small></h4><div class="bs-rack">${row(this.shared)}</div>` : ''}
-        <h4>평대의 책 <small>${books.length}권</small></h4>
+        <h4>${this.shop ? '진열대' : '평대'}의 책 <small>${books.length}권</small></h4>
         <div class="bs-rack">${row(books)}</div>
         <h4>내 책가방 <small>${mine.length}권</small></h4>
         ${mine.length ? `<div class="bs-rack">${row(mine)}</div><p class="bs-bag"><button type="button" class="bs-copy">책가방 주소 복사</button> 이 주소를 받은 친구는 서점에 들어와 내가 고른 책을 봐요</p>`
@@ -87,7 +90,7 @@ export class BookTable {
         </div>
       </div>
       <div class="bs-acts">
-        <button type="button" class="bs-back">← 평대로</button>
+        <button type="button" class="bs-back">← ${this.shop ? '진열대로' : '평대로'}</button>
         ${own ? '<button type="button" class="bs-drop">책가방에서 빼기</button>' : '<button type="button" class="bs-buy">이 책 사기</button>'}
       </div>
     </div>`;
