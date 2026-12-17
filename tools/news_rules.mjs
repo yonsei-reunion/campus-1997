@@ -1,4 +1,4 @@
-// 새 소식 한 날짜의 형식과 규칙(CLAUDE.md 「새 소식」). tools/news_db.mjs 가 읽고 쓰기 전에 이것으로 다듬고 점검한다.
+// 새 소식 한 날짜의 형식과 규칙(.claude/skills/news/SKILL.md 「규칙」). tools/news_db.mjs 가 읽고 쓰기 전에 이것으로 다듬고 점검한다.
 // 콘솔 · 파일 · DoltHub 를 건드리지 않는다(그림 파일이 있는지는 exists 로 받음): web/test/news-rules.test.js 가 시험한다.
 //
 // 한 날짜: { _base?, date, summary: [...], groups: [{ category, items, images? }] }

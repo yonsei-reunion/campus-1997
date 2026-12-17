@@ -5,6 +5,7 @@
 - Codex의 `AGENTS.md`와 `.agents/skills`는 각각 `CLAUDE.md`와 `.claude/skills`를 가리키는 심볼릭 링크다. 규칙 · 스킬 · 보조 스크립트는 원본에서 고친다.
 - 문서에 나오는 스킬은 Claude Code에서 `/update-snapshots`, Codex에서 `$update-snapshots`처럼 부른다. 스크립트는 두 환경 모두 저장소 루트에서 문서의 `.claude/skills/…` 경로로 실행한다.
 - 스킬에서 `Read` · `Edit`를 쓰는 단계는 Codex에서 해당 파일이나 이미지를 열어 확인하거나 파일을 수정하면 된다.
+- `.claude/rules/` 의 파일은 머리말 `paths` 에 맞는 파일을 열 때 Claude Code가 함께 읽는다. Codex는 아래 절이 그 파일을 가리킬 때 직접 연다.
 
 ## 글에 쓰는 말
 
@@ -19,82 +20,20 @@
 
 ## 새 소식 (DoltHub `benelog/yonsei-1997` 의 표 `releases`)
 
-새 소식은 DoltHub 에만 있다(저장소에 json 사본을 두지 않는다). `news.html` 페이지와 첫 페이지(`index.html`)의 「새 소식」 탭이 그 표를 `web/src/releases.js` 로 읽어 `web/src/notes.js` 로 그린다. 메타모아 업데이트 소식(`tools/metamoa_update.py`)도 그 표를 읽는다.
-
-새 소식이 생기면 로컬에서 `tools/news_db.mjs` 로 DoltHub 에 바로 쓴다(토큰은 `notes-worker/.dev.vars`).
-
-```bash
-node tools/news_db.mjs get <날짜> $S/news.json   # 그 날짜를 받음(없으면 빈 틀), 다음 그림 번호
-#   $S/news.json 을 고친다(아래 형식)
-node tools/news_db.mjs check $S/news.json         # 규칙 점검
-node tools/news_db.mjs put $S/news.json           # 점검하고 씀. get 한 뒤 다른 세션이 그 날짜를 고쳤으면 거절 → 다시 get 해서 합침
-```
-
-- 캡처 그림은 저장소(`web/public/assets/news/`)에 커밋 · push 한다. 글은 커밋하지 않는다.
-- `list` · `dump <파일>` · `delete <날짜>` 도 있다(`tools/news_db.mjs` 머리말).
-
-### 형식 (한 날짜)
-
-```json
-{
-  "date": "2026-11-07",
-  "summary": ["큰 변화 하나", "큰 변화 둘"],
-  "groups": [
-    {
-      "category": "건물",
-      "items": [
-        "짧은 항목",
-        { "text": "묶는 항목", "items": ["하위 항목", "하위 항목"] }
-      ],
-      "images": [{ "src": "assets/news/NN_name.jpg", "alt": "캡션" }]
-    }
-  ]
-}
-```
-
-- 날짜마다 한 줄. 같은 날짜의 변경은 그 날짜를 `get` 해서 `groups` 에 더한다(새로 만들어 덮지 않음). `get` 한 파일의 `_base` 는 그대로 둔다.
-- 날짜 옆 제목(`title`)은 쓰지 않는다. 날짜만 보이고 내용은 카테고리가 나눈다.
-- `summary` 는 그날의 큰 변화만 짧은 항목 두세 개(많아야 다섯)로, 모두 합쳐 100자 안쪽. 한 줄로 길게 잇지 않는다. `news.html` 은 날짜 목록에 이 요약을 보이고, 날짜마다 `news.html?d=<날짜>` 페이지가 따로 있다. 같은 날짜에 항목을 더하면 요약도 다시 본다.
-- 캡처(`images`)는 그 내용을 다룬 카테고리 안에 둔다. 파일은 `web/public/assets/news/` 에만 둔다(`docs/` 에 사본을 두지 않음).
-
-### 카테고리
-
-같은 날짜 안에서는 카테고리별로 정리하고, 이 이름과 순서를 쓴다(그날 없는 것은 뺌).
-
-1. 사람: 캐릭터, 옷차림, 인사 · 대화
-2. 건물: 외관, 현관 · 계단, 새로 넣거나 뺀 건물, 이름
-3. 땅 · 정원: 지형, 앞마당, 정원, 화단
-4. 백양로: 길의 자리 · 높이, 현수막, 길가 나무 · 잔디, 차, 초소
-5. 시설: 농구장, 분수, 정구장, 공중전화
-6. 추억 카드
-7. 화면 · 조작: 계절, 시점, 이름표, 모바일 조작, 창
-8. 걷기 · 충돌
-9. 성능
-10. 자료: reference 폴더, 고증 문서
-
-### 문장
-
-- 간결하게. 한 항목에 한 가지만, 명사형으로 끝낸다(「~을 없앰」, 「~로」).
-- 쉼표로 셋 넘게 이어지거나 대상 · 부분이 여럿이면 하위 목록으로 나눈다. 하위 목록은 논리 구조를 따른다.
-  - 건물 · 장소마다 한 항목을 두고, 그 아래에 부분별로(벽 · 현관 · 지붕 · 자리 …) 「부분: 내용」
-  - 두 단계까지가 기본, 꼭 필요할 때만 세 단계
-- 바뀐 값은 「전 → 후」 (예: 「다섯 단 → 열여섯 단」, 「20.6 m → 12 m」).
-- 자료(사진 · 지도 · 문서)는 항목 끝 괄호에 짧게: 「(1996년 단체사진)」, 「(2009년 거리뷰)」. 이슈 번호와 측정 방법의 긴 설명은 넣지 않는다(고증은 `reference/고증/`, 구현은 커밋 메시지에).
-- 같은 말(「사진대로」, 「자료:」 같은 머리말)을 항목마다 되풀이하지 않는다.
+- 새 소식은 DoltHub 에만 있다(저장소에 json 사본을 두지 않는다). 쓸 때는 `news` 스킬을 따른다. 형식 · 카테고리의 이름과 순서 · 문장 규칙의 원문은 그 스킬의 「규칙」이다(`.claude/skills/news/SKILL.md`).
+- 로컬에서 `tools/news_db.mjs` 로 DoltHub 에 바로 쓴다: `get <날짜> <파일>` → 고침 → `check` → `put`. 같은 날짜의 변경은 그 날짜를 `get` 해서 `groups` 에 더한다(새로 만들어 덮지 않음).
+- 캡처 그림은 `web/public/assets/news/` 에만 두고 커밋 · push 한다. 글은 커밋하지 않는다.
 
 ## 고증 자료
 
 - 고증 기록은 주제마다 `reference/고증/<절 번호>_<주제>.md` 에 있고, `reference/고증.md` 는 절 번호 → 파일 목차다. 코드 · 커밋 · 이슈의 「고증.md 3.4」는 그 절 번호의 파일을 가리킨다.
-  - 목차는 장(`##`) · 묶음(`###`)마다 표가 있다. 장소(건물 · 마당 · 길)로는 `reference/고증/장소로_찾기.md`, 결론이 안 난 것은 `reference/고증/남은_한계.md`.
-  - 찾을 때는 목차에서 파일을 고르거나 `grep -rn <말> reference/고증/`. 2,500줄 한 파일로 되돌리지 않는다.
-  - 새 주제는 다음 절 번호로 새 파일을 만들고 목차의 그 묶음 표에 한 줄, `장소로_찾기.md` 의 그 장소 줄에 절 번호를 더한다.
-  - 한 파일이 30 KB를 크게 넘으면 하위 절 파일로 나눈다. 원래 파일 이름은 그대로 두고(코드 · 이슈가 그 경로를 가리킴) 개요 뒤에 「하위 절」 목록을 둔다. 꼭지는 굵은 글씨 문단이 아니라 `##` · `###` 제목으로 써서 GitHub 개요로 찾게 한다.
-  - 고증 파일을 더하거나 「남은 한계」 표를 고친 뒤 `python tools/gojeung_index.py` 를 돌린다. 목차 표가 모든 파일을 가리키는지 · 40 KB 넘는 파일을 점검하고, `남은_한계.md`(손으로 고치지 않음)를 다시 쓴다.
+  - 찾을 때는 목차에서 파일을 고르거나 `grep -rn <말> reference/고증/`. 장소(건물 · 마당 · 길)로는 `reference/고증/장소로_찾기.md`, 결론이 안 난 것은 `reference/고증/남은_한계.md`.
+  - 적는 법은 `reference/고증.md` 머리말의 「적기」에 있다(새 주제의 절 번호와 목차 줄, 30 KB 를 넘는 파일 나누기, 꼭지를 제목으로 쓰기). 고증 파일을 새로 만들거나 나누기 전에 읽는다.
+  - 고증 파일을 더하거나 「남은 한계」 표를 고친 뒤 `python tools/gojeung_index.py` 를 돌린다. 목차를 점검하고 `남은_한계.md`(손으로 고치지 않음)를 다시 쓴다.
 - 백양로는 재창조 공사(2013년 8월 ~ 2015년 8월, 2015년 10월 7일 봉헌식)로 중심선 · 폭 · 길가가 바뀌었다. 백양로의 자리 · 폭 · 길가에는 공사 전 자료 가운데 확실한 것만 반영한다.
   - 공사 전 자료: 1997년 항공 사진(사진 A), 카카오 로드뷰 2008년 8월 · 2010년 12월 · 2011년 4월
   - 지금 OSM · 지금 사진 · 최근 로드뷰는 근거로 쓰지 않는다. 공사 뒤에도 그대로인 건물(중앙도서관 · 학생회관 · 백주년기념관 · 대강당)의 모서리를 기준점으로 쓸 때만 쓴다.
-  - 로드뷰의 카카오 위치 · 방위 값은 쓰지 않는다. 2011년 노드는 도로 링크 위에 붙인 값이고, 옛 파노라마(2010년 12월)는 2011년 노드 선 위로 옮겨 놓은 값이라 실제 찍은 자리와 1 ~ 3 m 다르다. 카카오 북쪽도 파노라마마다 몇 도 틀린다.
-  - 자리는 파노라마마다 방위를 미지수로 두고, 한 화면 안에서 바뀌지 않은 건물 모서리 사이의 각으로 푼다(`tools/roadview/README.md`). 확실하지 않으면 바꾸지 않는다.
+  - 로드뷰의 카카오 위치 · 방위 값은 쓰지 않는다(실제 찍은 자리와 1 ~ 3 m, 북쪽이 몇 도 다름). 자리는 파노라마마다 방위를 미지수로 두고, 한 화면 안에서 바뀌지 않은 건물 모서리 사이의 각으로 푼다(까닭과 방법: `tools/roadview/README.md` 「측정할 때」). 확실하지 않으면 바꾸지 않는다.
 - 캠퍼스 어디서나 1997년에 가까운 자료를 먼저 쓴다. 공사 전 자료끼리도 오래된 것이 앞선다(로드뷰는 2008 → 2010 → 2011년 순).
 - 1997년 뒤 바뀌지 않았을 건물 모양 · 계단 모양은 카카오 로드뷰를 함께 참고한다. 공사 전 것을 먼저 보고, 그 각도에서 안 보이는 면만 최근 것으로 본다.
 - 자료끼리 어긋나면 엄밀하게 교차검증한다.
@@ -114,25 +53,17 @@ node tools/news_db.mjs put $S/news.json           # 점검하고 씀. get 한 �
 
 ## 생성 파일과 다시 만들기
 
-- 다시 만드는 순서는 `TECH_NOTE.md` 「에셋 파이프라인」에 있다. 요약하면 `tools/build_campus.py` → `blender/build.py -- landmarks` → `-- buildings` → `-- landmarks` → `node tools/bake_sun_shadows.mjs <포트>` 이다.
-- `campus.json` 은 두 벌이다. `data/campus.json` 은 Blender 가, `web/public/data/campus.json` 은 웹이 읽는다. 둘 다 `build_campus.py` 가 쓰니 자리 · 회전 값은 json 이 아니라 `build_campus.py` 에서 고친다.
-  - 웹 사본에는 Blender 만 읽는 키(`build_campus.py` 의 `BLENDER_ONLY`: `med_west` · 덱 · `rnd_ghosts` 등)가 없다. 그 키를 읽는 도구는 `data/campus.json` 을 읽고, 게임이 새로 읽게 되면 목록에서 뺀다.
-- `build_campus.py` 의 무작위 심기는 전역 `rng` 하나를 쓴다. 그래서 새 땅 · 길 하나가 캠퍼스 전체 나무를 옮길 수 있다.
-  - 새 땅은 `PAV_PRE` / `ASPH_PRE` 뒤에 넣고, `rng` 를 뽑는 횟수를 지킨다.
-  - 1997년에 없던 건물은 `GONE_1997` 로 뺀다. 그러면 `rnd_ghosts` 가 Blender 쪽 난수를 지킨다.
-  - 다시 만든 뒤 나무 · 관목 · 소품 · 차를 자리로 비교해, 고친 곳에서 먼 변화가 없는지 본다.
-- 땅을 칠할 때는 `draw_line` / `draw_poly` 를 쓴다. 따로 그린 층은 `_ypaint` 로 칠하고 `_YN` 에 이름을 단 뒤 `splat_aa` 에 넣는다. 게임이 읽는 땅 지도는 이 기록을 8배로 다시 그린 것이다.
-- `blender/materials.json` 은 손으로 맞춘 형식이라 글로 덧붙인다. 웹 사본 `web/public/data/materials.json` 은 json.dump 로 다시 쓴다. 웹 사본에 없는 재질은 자홍색으로 나온다.
-- 나무와 잎 아틀라스(`vegetation.make_tree`, `make_textures.py`)는 씨앗이 `hash(str)` 라 프로세스마다 바뀐다. 전체를 다시 만들면 모든 나무가 바뀌니 새 이름만 만든다(`make_textures.py <이름>`).
-- 잎 · 낙엽 PNG, PBR JPG, 관목 겉면 JPG(`hedge_*`: `make_shrub_textures.py` 가 함께 씀), 동상 JPG(`statues/`: `-- statues` 뒤에 `python tools/webp_textures.py`), 구운 해 그림자 PNG, 사람의 가까운 얼굴 PNG(`people/faces/`: `characters.py` 가 쓴 뒤 `python tools/webp_textures.py`)는 게임이 곁의 WebP 로 받는다. 텍스처 도구 · `bake_sun_shadows.mjs` 는 함께 쓰지만, 손으로 고친 파일은 `python tools/webp_textures.py` 를 돌린다(안 돌리면 원래 파일로 나감, PBR 은 `assets_src/` 원본에서 만듦). PBR 텍스처 · 하늘을 고치면 폰용 사본도 `python tools/mobile_textures.py` 로 다시 만든다(PBR 사본의 WebP 도 함께). 그 뒤 `python tools/lite_textures.py` 로 작은 텍스처 모드의 KTX2 사본을 다시 만든다(낡은 사본은 빌드가 내보내지 않고 그림으로 받음).
-- 건물 · 랜드마크 GLB 를 다시 만들면 `node tools/far_cells.mjs <포트>` 로 작은 텍스처 모드의 칸 대역 모델(`web/public/assets/models/far/`)도 다시 만든다. GLB 와 맞지 않으면 그 폰에서 250 m 밖의 건물이 보이지 않는다.
-- `tools/build_campus.py` 와 `blender/` 는 **작업면**(해발 + `tools/datum.py` 의 `tilt(x, y)`) 위에서 땅을 깔고 메시를 짓고, 내보낼 때 뺀다. 무작위 심기 · 길 단면 · 창과 텍스처의 자리가 그 면에서 정해져 있어서다.
-  - 소스의 절대 높이는 해발로, 자리와 함께 적고 읽는 곳에서 올린다(`datum.up(x, y, z)` · `datum.up3` · `datum.up_at` · `datum.up_uv`). 측량 표고를 쓸 때도 같다. 주석의 높이도 해발로 적는다.
-  - 기울기 · 먼 두 곳의 높이차를 상수로 둘 때는 작업면의 값임을 곁에 적는다(해발에서는 동쪽으로 0.52 %p, 북쪽으로 0.25 %p 작다).
-  - `build_campus.py` 안의 `Hn` · `ground_h()` 와 `blender/` 의 `CAMPUS` · `ground()` 는 작업면의 값이고, `data/terrain_*.npy` · `campus.json` · GLB 는 해발이다(작업면이 필요한 도구는 `datum.to_work`).
-  - `campus.json` 에 절대 높이 필드를 새로 더하면 `datum.heights()` 에 그 필드와 자리 규칙을 한 줄 더한다. 빠뜨리면 그 숫자만 작업면 값으로 남는다.
-  - 건물은 한 값(`buildings[].tilt`)으로 내려가 기울지 않고, 발치 7.5 m 의 땅이 함께 내려간다. 건물이 아닌데 수평이어야 하는 것(코트 · 객석 · 긴 담)은 `build_campus.py` 끝의 `_dz_zones` 에 더한다.
-  - 다시 만든 뒤 `Y97_WORK_DUMP=<폴더>` 로 받은 작업면의 결과를 전과 비교하면(잎마다 같아야 함) 심기가 흔들리지 않았는지 한 번에 알 수 있다.
+- 다시 만드는 순서는 `regen` 스킬과 `TECH_NOTE.md` 「에셋 파이프라인」에 있다. 요약하면 `tools/build_campus.py` → `blender/build.py -- landmarks` → `-- buildings` → `-- landmarks` → `node tools/bake_sun_shadows.mjs <포트>` 이다.
+- `tools/build_campus.py`(와 그것이 부르는 `tools/*97.py` 등) · `blender/` · 텍스처 도구를 고치기 전에 `.claude/rules/build.md` 를 읽는다. 다루는 것:
+  - `campus.json` 두 벌과 Blender 만 읽는 키
+  - 전역 `rng` 를 흔들지 않고 땅 · 길 · 건물을 더하고 빼는 법
+  - 땅 칠, `materials.json`, 나무와 잎 아틀라스, 텍스처의 WebP · 폰용 · KTX2 사본, 칸 대역 모델
+  - 작업면에서 높이를 적고 읽는 법(`datum.up*` · `datum.heights()` · `_dz_zones`)
+- 그 파일을 열지 않는 일에서도 지킬 것:
+  - 자리 · 회전 값은 `campus.json` 이 아니라 `build_campus.py` 에서 고친다(`campus.json` 두 벌은 그것이 씀).
+  - 나무와 잎 아틀라스는 전체를 다시 만들지 않고 새 이름만 만든다(전체를 다시 만들면 모든 나무가 바뀜).
+  - `build_campus.py` 와 `blender/` 안의 높이는 **작업면**(해발 + `tools/datum.py` 의 `tilt(x, y)`)의 값이고, `campus.json` · `data/terrain_*.npy` · GLB 는 해발이다. 소스 · 주석에 적는 절대 높이는 해발로 적는다.
+  - 건물은 한 값으로 내려가 기울지 않고 발치의 땅이 함께 내려간다. 그래서 건물 곁의 게임 땅이 제 자리 해발과 다르다.
 
 ## 여러 세션
 

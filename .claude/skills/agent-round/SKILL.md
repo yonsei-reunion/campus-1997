@@ -41,7 +41,7 @@ description: 여러 이슈 · 구역을 worktree 에이전트들에게 나눠 �
    ```
 4. **`$S/brief.md` 를 쓴다.** 지난 라운드의 brief 가 스크래치에 남아 있으면 그것에서 시작한다. 들어갈 절:
    - **시작**: 첫 단계 `git -C <worktree> fetch -q && git -C <worktree> reset --hard integ-<이름>`. 공유 트리에서는 아무것도 고치거나 커밋하지 않는다. `cd` 대신 절대 경로 · `git -C`. worktree 에 `web/node_modules` · `.venv` · `assets_src` 심볼릭 링크. 자기 스크래치 `$S/agents/<이름>/` 와 `progress.txt`(측정한 값 · 결정 · 남은 일을 계속 고쳐 씀: 다른 모델이 이어받을 수 있게).
-   - **먼저 읽을 것**: `CLAUDE.md` 전부, `TECH_NOTE.md` 「에셋 파이프라인」, `reference/고증.md` 와 맡은 곳의 고증 파일, 맡은 이슈의 본문 · 댓글 전부, 일에 맞는 스킬(`regen` · `walk-probe` · `aerial-measure` · `news`).
+   - **먼저 읽을 것**: `CLAUDE.md` 전부(`build_campus.py` · `blender/` 를 고치는 일이면 `.claude/rules/build.md` 도), `TECH_NOTE.md` 「에셋 파이프라인」, `reference/고증.md` 와 맡은 곳의 고증 파일, 맡은 이슈의 본문 · 댓글 전부, 일에 맞는 스킬(`regen` · `walk-probe` · `aerial-measure` · `news`).
    - **목표**: 줄마다 끝은 (가) 게임에 옮김 / 결론 → 고증 파일에 근거 · 잔차, 「남은 한계」 줄을 빼거나 줄임, (다) 일부 좁혀짐 → 고증에 적고 줄을 고침, (나) 새 자료가 꼭 있어야 함 → 그 줄의 「찾아본 곳」에 이번에 본 곳. 「찾았지만 게임에 안 옮김」으로 남기지 않는다.
    - **도구**: vite 는 자기 포트 · 자기 `cacheDir`(아래), 끌 때는 `ss -ltnp | grep :<포트>` 의 pid 로, rebase 뒤에는 다시 띄움. Blender 는 `flock -w 900 $S/blender.lock blender …`, 로그에서 `Traceback` 을 grep. 브라우저를 쓰면 자기 탭만.
    - **지킬 것**: 자리 값은 `build_campus.py` 에서, 심기가 흔들리지 않게(늦은 방식 먼저, 다시 만든 뒤 `.claude/skills/regen/diff_campus.py` 로 목록을 인덱스로 비교), 높이는 해발 · `datum.up*`, **생성 파일(GLB, `campus.json` 두 벌, 땅 지도 · 해 그림자 PNG, 잎 아틀라스)은 커밋하지 않음, 새 소식은 DoltHub 에 쓰지 않음**(자기 worktree 에서 만들어 확인은 함, 새 소식은 초안만), 커밋은 자기 소스 · 문서만 이름으로(`-A` 금지) · 덩어리마다 · 메시지 규칙(`.claude/skills/shared-commit/check_msg.py`), 끝나기 전 `git rebase integ-<이름>`, **push · 이슈 만들기 · 댓글 · 라벨은 하지 않음**.

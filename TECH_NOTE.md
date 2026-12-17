@@ -41,7 +41,7 @@ npm test             # web/test: 순위 판정 · 순위 서버 · 판정 자료
 
 ## 새 소식
 
-새 소식은 DoltHub `benelog/yonsei-1997` 의 표 `releases` 에만 있습니다(2026-12-01 까지의 `web/public/data/releases.json` 은 git 이력에만). 형식과 쓰는 규칙은 [`CLAUDE.md`](CLAUDE.md) 에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
+새 소식은 DoltHub `benelog/yonsei-1997` 의 표 `releases` 에만 있습니다(2026-12-01 까지의 `web/public/data/releases.json` 은 git 이력에만). 형식과 쓰는 규칙은 [`news` 스킬](.claude/skills/news/SKILL.md)의 「규칙」에 있습니다. 캡처는 `web/public/assets/news/` 에만 둡니다.
 
 - 읽는 곳: 게임 안 「새 소식」 창, `news.html`(날짜 목록과 요약, 날짜마다 `news.html?d=2026-11-06`), 첫 페이지의 「새 소식」 탭(`#news/<날짜>`)이 `web/src/releases.js` 로 읽고 `web/src/notes.js` 로 그림. 목록은 날짜 · 요약 · 카테고리만 받고, 날짜를 누르면 그 날짜의 내용을 받아 펼침. `tools/metamoa_update.py`(메타모아 업데이트 소식, Actions)도 이 표를 읽음
 - 쓰는 곳: 로컬에서 `node tools/news_db.mjs get · check · put`. 토큰은 환경 변수 `DOLT_TOKEN` 이나 `notes-worker/.dev.vars`(Worker 와 같은 값)

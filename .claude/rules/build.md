@@ -1,0 +1,46 @@
+---
+paths:
+  - "tools/build_campus.py"
+  - "tools/datum.py"
+  - "tools/*97.py"
+  - "tools/gate_town.py"
+  - "tools/sinchon_rotary.py"
+  - "tools/muak.py"
+  - "tools/seomun.py"
+  - "tools/dongmun.py"
+  - "tools/west_ground.py"
+  - "tools/make_textures.py"
+  - "tools/make_shrub_textures.py"
+  - "tools/prepare_web_textures.py"
+  - "tools/webp_textures.py"
+  - "tools/mobile_textures.py"
+  - "tools/lite_textures.py"
+  - "tools/bake_sun_shadows.mjs"
+  - "tools/far_cells.mjs"
+  - "blender/**"
+---
+
+# 생성 파일의 소스를 고칠 때
+
+`tools/build_campus.py`(와 그것이 부르는 `tools/*97.py` 등) · `blender/` · 텍스처 도구를 고칠 때의 규칙이다. Claude Code 는 위 `paths` 의 파일을 열 때 이 파일을 함께 읽고, Codex 는 `CLAUDE.md` 「생성 파일과 다시 만들기」가 가리킬 때 직접 연다. 다시 만드는 절차는 `regen` 스킬에 있다.
+
+- 다시 만드는 순서는 `TECH_NOTE.md` 「에셋 파이프라인」에 있다. 요약하면 `tools/build_campus.py` → `blender/build.py -- landmarks` → `-- buildings` → `-- landmarks` → `node tools/bake_sun_shadows.mjs <포트>` 이다.
+- `campus.json` 은 두 벌이다. `data/campus.json` 은 Blender 가, `web/public/data/campus.json` 은 웹이 읽는다. 둘 다 `build_campus.py` 가 쓰니 자리 · 회전 값은 json 이 아니라 `build_campus.py` 에서 고친다.
+  - 웹 사본에는 Blender 만 읽는 키(`build_campus.py` 의 `BLENDER_ONLY`: `med_west` · 덱 · `rnd_ghosts` 등)가 없다. 그 키를 읽는 도구는 `data/campus.json` 을 읽고, 게임이 새로 읽게 되면 목록에서 뺀다.
+- `build_campus.py` 의 무작위 심기는 전역 `rng` 하나를 쓴다. 그래서 새 땅 · 길 하나가 캠퍼스 전체 나무를 옮길 수 있다.
+  - 새 땅은 `PAV_PRE` / `ASPH_PRE` 뒤에 넣고, `rng` 를 뽑는 횟수를 지킨다.
+  - 1997년에 없던 건물은 `GONE_1997` 로 뺀다. 그러면 `rnd_ghosts` 가 Blender 쪽 난수를 지킨다.
+  - 다시 만든 뒤 나무 · 관목 · 소품 · 차를 자리로 비교해, 고친 곳에서 먼 변화가 없는지 본다.
+- 땅을 칠할 때는 `draw_line` / `draw_poly` 를 쓴다. 따로 그린 층은 `_ypaint` 로 칠하고 `_YN` 에 이름을 단 뒤 `splat_aa` 에 넣는다. 게임이 읽는 땅 지도는 이 기록을 8배로 다시 그린 것이다.
+- `blender/materials.json` 은 손으로 맞춘 형식이라 글로 덧붙인다. 웹 사본 `web/public/data/materials.json` 은 json.dump 로 다시 쓴다. 웹 사본에 없는 재질은 자홍색으로 나온다.
+- 나무와 잎 아틀라스(`vegetation.make_tree`, `make_textures.py`)는 씨앗이 `hash(str)` 라 프로세스마다 바뀐다. 전체를 다시 만들면 모든 나무가 바뀌니 새 이름만 만든다(`make_textures.py <이름>`).
+- 잎 · 낙엽 PNG, PBR JPG, 관목 겉면 JPG(`hedge_*`: `make_shrub_textures.py` 가 함께 씀), 동상 JPG(`statues/`: `-- statues` 뒤에 `python tools/webp_textures.py`), 구운 해 그림자 PNG, 사람의 가까운 얼굴 PNG(`people/faces/`: `characters.py` 가 쓴 뒤 `python tools/webp_textures.py`)는 게임이 곁의 WebP 로 받는다. 텍스처 도구 · `bake_sun_shadows.mjs` 는 함께 쓰지만, 손으로 고친 파일은 `python tools/webp_textures.py` 를 돌린다(안 돌리면 원래 파일로 나감, PBR 은 `assets_src/` 원본에서 만듦). PBR 텍스처 · 하늘을 고치면 폰용 사본도 `python tools/mobile_textures.py` 로 다시 만든다(PBR 사본의 WebP 도 함께). 그 뒤 `python tools/lite_textures.py` 로 작은 텍스처 모드의 KTX2 사본을 다시 만든다(낡은 사본은 빌드가 내보내지 않고 그림으로 받음).
+- 건물 · 랜드마크 GLB 를 다시 만들면 `node tools/far_cells.mjs <포트>` 로 작은 텍스처 모드의 칸 대역 모델(`web/public/assets/models/far/`)도 다시 만든다. GLB 와 맞지 않으면 그 폰에서 250 m 밖의 건물이 보이지 않는다.
+- `tools/build_campus.py` 와 `blender/` 는 **작업면**(해발 + `tools/datum.py` 의 `tilt(x, y)`) 위에서 땅을 깔고 메시를 짓고, 내보낼 때 뺀다. 무작위 심기 · 길 단면 · 창과 텍스처의 자리가 그 면에서 정해져 있어서다.
+  - 소스의 절대 높이는 해발로, 자리와 함께 적고 읽는 곳에서 올린다(`datum.up(x, y, z)` · `datum.up3` · `datum.up_at` · `datum.up_uv`). 측량 표고를 쓸 때도 같다. 주석의 높이도 해발로 적는다.
+  - 기울기 · 먼 두 곳의 높이차를 상수로 둘 때는 작업면의 값임을 곁에 적는다(해발에서는 동쪽으로 0.52 %p, 북쪽으로 0.25 %p 작다).
+  - `build_campus.py` 안의 `Hn` · `ground_h()` 와 `blender/` 의 `CAMPUS` · `ground()` 는 작업면의 값이고, `data/terrain_*.npy` · `campus.json` · GLB 는 해발이다(작업면이 필요한 도구는 `datum.to_work`).
+  - `campus.json` 에 절대 높이 필드를 새로 더하면 `datum.heights()` 에 그 필드와 자리 규칙을 한 줄 더한다. 빠뜨리면 그 숫자만 작업면 값으로 남는다.
+  - 건물은 한 값(`buildings[].tilt`)으로 내려가 기울지 않고, 발치 7.5 m 의 땅이 함께 내려간다. 건물이 아닌데 수평이어야 하는 것(코트 · 객석 · 긴 담)은 `build_campus.py` 끝의 `_dz_zones` 에 더한다.
+  - 다시 만든 뒤 `Y97_WORK_DUMP=<폴더>` 로 받은 작업면의 결과를 전과 비교하면(잎마다 같아야 함) 심기가 흔들리지 않았는지 한 번에 알 수 있다.
+

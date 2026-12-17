@@ -1,4 +1,4 @@
-// 새 소식 한 날짜의 형식 · 규칙(tools/news_rules.mjs: CLAUDE.md 「새 소식」).
+// 새 소식 한 날짜의 형식 · 규칙(tools/news_rules.mjs: .claude/skills/news/SKILL.md 「규칙」).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkEntry, tidy, show, parts, ORDER } from '../../tools/news_rules.mjs';
@@ -61,7 +61,7 @@ describe('checkEntry', () => {
     ]);
   });
 
-  test('카테고리 목록은 CLAUDE.md 의 열 개', () => {
+  test('카테고리 목록은 news 스킬 「규칙」의 열 개', () => {
     assert.equal(ORDER.length, 10);
     assert.equal(ORDER[0], '사람');
     assert.equal(ORDER.at(-1), '자료');

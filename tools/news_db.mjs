@@ -3,7 +3,7 @@
 //
 //   node tools/news_db.mjs list [N]                 날짜 · 요약 (기본 10개)
 //   node tools/news_db.mjs get <날짜> <파일>         그 날짜를 고칠 파일로 받음(없는 날짜면 빈 틀). 다음 그림 번호도 알려 줌
-//   node tools/news_db.mjs check <파일|날짜>         CLAUDE.md 「새 소식」 규칙 점검(날짜면 DB 의 것). 「틀림」이 있으면 종료 코드 1
+//   node tools/news_db.mjs check <파일|날짜>         news 스킬 「규칙」 점검(날짜면 DB 의 것). 「틀림」이 있으면 종료 코드 1
 //   node tools/news_db.mjs put <파일> [--force]      점검하고 그 날짜를 씀. get 한 뒤 누가 그 날짜를 고쳤으면 거절(--force 로 덮음)
 //   node tools/news_db.mjs delete <날짜>
 //   node tools/news_db.mjs dump <파일>               표 전체를 json 배열로(새 날짜가 앞: 백업 · 주간 영상 · 에이전트에게 건넬 때)
@@ -72,7 +72,7 @@ const nextPicture = () => {
   return Math.max(0, ...nums) + 1;
 };
 
-// ------------------------------------------------------------------ rules (CLAUDE.md 「새 소식」: news_rules.mjs)
+// ------------------------------------------------------------------ rules (news 스킬 「규칙」: news_rules.mjs)
 function check(e) {
   const { bad, note, summary } = checkEntry(e, { exists: (src) => existsSync(ROOT + 'web/public/' + src) });
   if (summary) console.log(`${e.date || '?'} 요약 ${summary.items}항목 ${summary.chars}자: ${summary.text}`);
