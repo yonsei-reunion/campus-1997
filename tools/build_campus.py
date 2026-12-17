@@ -14235,6 +14235,8 @@ print('성산로 북쪽 집 줄: houses %d, trees moved %d, shrubs out %d, props
 # 세운 차끼리 겹친 곳 (tools/cars97.py step_apart, reference/고증/2.10): 스캔에서 읽은 자리에 게임의 차 모형을 놓으면 이웃한 두
 # 차의 모서리가 겹치는 데가 있다(2026-12-18 에 열세 쌍, 0.05 ~ 0.31 m²). 겹친 두 차만 서로 반대로 비켜 놓는다. 맨 끝에:
 # 땅 · 심기 · 차로는 옮기기 전의 자리로 이미 정해졌고, 뽑기 없음
+# (그 앞에, 스캔의 자리대로는 머리가 벽에 박히는 차를 뒤로 물림: cars97.WALL_BACK)
+print('벽에 닿은 차: %d backed off the wall' % cars97.back_off(out['cars']))
 _apart = cars97.step_apart(out['cars'])
 print('세운 차끼리 겹친 곳: %d pairs, %d cars stepped apart (most %.2f m), left %d' % (
     _apart['pairs'], len(_apart['moved']), max(_apart['moved'].values(), default=0.0), _apart['left']))
