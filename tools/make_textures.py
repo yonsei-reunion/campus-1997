@@ -1163,6 +1163,43 @@ def lane97_tex():
 
 lane97_tex()
 
+
+
+# back97.png (material back97_sign; tools/back97.py SIGNS, blender/town.py back97): the boards of 연세로's side streets
+# opened on 2026-12-18, 2 x 8 cells of 512 x 128.  The names are the anthologies' maps'; colours and lettering made up
+def back97_tex():
+    if ONLY and 'back97' not in ONLY:
+        return
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import back97
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+    img = Image.new('RGB', (1024, 1024), (150, 148, 142))
+    d = ImageDraw.Draw(img)
+    for i, (txt, bg, fg, kind) in enumerate(back97.SIGNS):
+        x0, y0 = (i % 2) * 512, (i // 2) * 128
+        d.rectangle([x0, y0, x0 + 511, y0 + 127], fill=bg)
+        edge = tuple(int(c * 0.7) for c in bg) if kind == 1 else tuple(int(c * 0.75) for c in fg)
+        d.rectangle([x0 + 5, y0 + 5, x0 + 506, y0 + 122], outline=edge, width=4)
+        size = 100
+        while True:
+            f = ImageFont.truetype(fb, size, index=1)
+            w = d.textlength(txt, font=f)
+            if w < 440 or size < 30:
+                break
+            size -= 2
+        if kind == 2:                                         # (letters with a dark edge: the cut acrylic of the time)
+            d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm', stroke_width=5,
+                   stroke_fill=tuple(int(c * 0.3) for c in fg))
+        else:
+            d.text((x0 + 256 - w / 2 + 3, y0 + 67), txt, font=f, fill=tuple(int(c * 0.55) for c in bg), anchor='lm')
+            d.text((x0 + 256 - w / 2, y0 + 64), txt, font=f, fill=fg, anchor='lm')
+    img.save(os.path.join(OUT, 'back97.png'), optimize=True)
+    to_webp(os.path.join(OUT, 'back97.png'))           # (lossless: tools/webp_textures.py SIGNS)
+    print('back97')
+
+
+back97_tex()
+
 if not ONLY or "shop_display" in ONLY:
     from shop_displays import atlas
     path = os.path.join(OUT, "shop_display.png")

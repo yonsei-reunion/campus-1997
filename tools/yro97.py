@@ -73,7 +73,7 @@ ROWS = {
                                                               # row's, SETBACK; its walls FRONTS · blender/taerim97.py)
         # 연세로4길 to 연세로2길: three low houses, then three- and four-storey ones (the towers of today came later);
         # the four at its south end are YRO_FIXED's
-        (-779.5, -788.3, 2, 4, 10.0, [('프리타임', 1), ('영당구장', 2)]),
+        (-779.5, -788.3, 2, 4, 10.0, [('프리타임', 1)]),
         (-788.4, -798.4, 2, 4, 10.0, [('베를린호프', 1)]),
         (-798.5, -808.6, 2, 3, 10.0, [('복지다방', 2)]),     # (and 복지당구장 · 복지 탁구 on its upright signs: VS_HOUSE)
         # (동화은행 · 안과 stood here by the photos' order until 2026-12-02: they are the corner house's north of 명물길)
@@ -959,7 +959,9 @@ FRONTS = {
     (1, -766.0): dict(src='ph', kind='taerim', top=16.2, lev=[0.0, 3.5, 6.35, 9.35, 12.3, 15.4], wall='taerim_stone',
                       top_wall='panel_white', frame='frame_dark', lean=(0.15, 2.2, 0.2), proud=0.4, stair=3.13, slits=5,
                       roof=[(1.15, 8.15, 5.75, 9.35, 2.05, 'wood_dark', 'roof_flat')]),
-    (1, -784.0): dict(src='rv', top=5.9, par=0.3, win=('band', 1.3, 0.8)),
+    # (연세로4길's south corner: the roof falls from 8.0 m at the front to 6.3 m at the back in seven pairs of the scans, the
+    # middle 7.6 +- 0.4; the house was gone by the roadview of 2008-11, a building site)
+    (1, -784.0): dict(src='rv', top=7.6, par=0.3, win=('band', 1.3, 0.8)),
     (1, -793.0): dict(src='rv', top=7.0, par=0.6, win=('punch', 3, 1.8, 1.3)),
     (1, -804.0): dict(src='rv', top=7.2, par=0.6, win=('band', 1.4, 0.85)),
     (1, -815.0): dict(src=None, top=10.6),

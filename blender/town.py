@@ -1029,6 +1029,24 @@ def _lane_poles(mb, d):
 LANE97_DISH = [(-144.3, -549.4, 12.6, 1.0)]
 
 
+def _lane_boards(mb, boards, mat, high):
+    """shops' boards 0.18 m deep: [x, y, z, the way it faces, w, h, cell], cells of 512 x 128 two across from the top of an
+    atlas 1024 px wide and `high` px tall"""
+    for x, y, z, ang, w, h, idx in boards:
+        nx, ny = math.cos(ang), math.sin(ang)
+        tx, ty = -ny, nx
+        u0, v1 = (idx % 2) / 2, 1 - (idx // 2) * 128 / high
+        a_, b_ = (x - tx * w / 2, y - ty * w / 2), (x + tx * w / 2, y + ty * w / 2)
+        mb.face([(a_[0], a_[1], z - h / 2), (b_[0], b_[1], z - h / 2), (b_[0], b_[1], z + h / 2), (a_[0], a_[1], z + h / 2)], mat,
+                uvs=[(u0, v1 - 128 / high), (u0 + 0.5, v1 - 128 / high), (u0 + 0.5, v1), (u0, v1)])
+        dd = 0.18
+        pa, pb = (a_[0] - nx * dd, a_[1] - ny * dd), (b_[0] - nx * dd, b_[1] - ny * dd)
+        for c0, c1 in ((pa, a_), (b_, pb)):
+            mb.face([(c0[0], c0[1], z - h / 2), (c1[0], c1[1], z - h / 2), (c1[0], c1[1], z + h / 2), (c0[0], c0[1], z + h / 2)], 'metal_dark')
+        mb.face([(a_[0], a_[1], z + h / 2), (b_[0], b_[1], z + h / 2), (pb[0], pb[1], z + h / 2), (pa[0], pa[1], z + h / 2)], 'metal_dark')
+        mb.face([(pa[0], pa[1], z - h / 2), (pb[0], pb[1], z - h / 2), (b_[0], b_[1], z - h / 2), (a_[0], a_[1], z - h / 2)], 'metal_dark')
+
+
 def lane97():
     """연세로11길, the lane in to 챔프2 오락실 (tools/yro97.py LANE97, tools/sinchon_rotary.py lane97; 고증 4.10.10): its
     houses are blocks (houses(), their boards shops()); here what stands in the lane itself: the utility poles, the
@@ -1053,19 +1071,7 @@ def lane97():
             mb.face(fr, mat)
             for xs in (a, b):
                 _rod(mb, Vector((xs, yw, z + hw)), Vector((xs, ye, z + he)), 0.02, 'metal_dark')
-    for x, y, z, ang, w, h, idx in d.get('boards', []):       # (the shops' boards: lane97.png's top half, 2 x 8 cells)
-        nx, ny = math.cos(ang), math.sin(ang)
-        tx, ty = -ny, nx
-        u0, v1 = (idx % 2) / 2, 1 - (idx // 2) * 128 / 2048
-        a_, b_ = (x - tx * w / 2, y - ty * w / 2), (x + tx * w / 2, y + ty * w / 2)
-        mb.face([(a_[0], a_[1], z - h / 2), (b_[0], b_[1], z - h / 2), (b_[0], b_[1], z + h / 2), (a_[0], a_[1], z + h / 2)], 'lane97_sign',
-                uvs=[(u0, v1 - 128 / 2048), (u0 + 0.5, v1 - 128 / 2048), (u0 + 0.5, v1), (u0, v1)])
-        dd = 0.18
-        pa, pb = (a_[0] - nx * dd, a_[1] - ny * dd), (b_[0] - nx * dd, b_[1] - ny * dd)
-        for c0, c1 in ((pa, a_), (b_, pb)):
-            mb.face([(c0[0], c0[1], z - h / 2), (c1[0], c1[1], z - h / 2), (c1[0], c1[1], z + h / 2), (c0[0], c0[1], z + h / 2)], 'metal_dark')
-        mb.face([(a_[0], a_[1], z + h / 2), (b_[0], b_[1], z + h / 2), (pb[0], pb[1], z + h / 2), (pa[0], pa[1], z + h / 2)], 'metal_dark')
-        mb.face([(pa[0], pa[1], z - h / 2), (pb[0], pb[1], z - h / 2), (b_[0], b_[1], z - h / 2), (a_[0], a_[1], z - h / 2)], 'metal_dark')
+    _lane_boards(mb, d.get('boards', []), 'lane97_sign', 2048)        # (the shops' boards: lane97.png's top half, 2 x 8 cells)
     for x, y, h, r in LANE97_DISH:
         _dish(mb, x, y, ground(x, y) + h, r, random.Random(1997))
     for x0, x1, y0, y1, h, mat in d.get('canopies', []):     # (a canvas roof on four posts over a flat roof)
@@ -1083,6 +1089,17 @@ def lane13():
     d = T.get('lane13')
     if d:
         _lane_poles(mb, d)
+    return mb
+
+
+def back97():
+    """연세로's side streets opened on 2026-12-18 (tools/back97.py; 고증 4.10.14): their houses are blocks (houses()); here the
+    shops' boards (back97.png) and the utility poles with their wires"""
+    mb = MeshBuilder('town_back97')
+    d = T.get('back97')
+    if d:
+        _lane_poles(mb, d)
+        _lane_boards(mb, d.get('boards', []), 'back97_sign', 1024)
     return mb
 
 
@@ -2335,7 +2352,7 @@ def build():
     if not T:
         return []
     # (성산로 북쪽, 동문회관 동쪽의 집 줄: blender/ssnorth.py, baked with 연세로's fronts)
-    return houses() + [landmarks(), lane97(), lane13(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)]
+    return houses() + [landmarks(), lane97(), lane13(), back97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)]
 
 
 # ----------------------------------------------------------------------------- the city bus

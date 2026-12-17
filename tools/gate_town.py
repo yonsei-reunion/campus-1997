@@ -134,9 +134,13 @@ CHURCH_GROUND = [
     (90.0, -517.5, -0.32), (95.0, -517.5, -0.22), (100.0, -517.5, 0.0),
     (20.0, -511.5, -0.94), (30.0, -511.5, -0.59), (37.5, -511.5, -0.3), (45.0, -511.5, -0.3), (52.5, -511.5, -0.3),
     (60.0, -511.5, -0.3), (67.5, -511.5, -0.3), (75.0, -511.5, -0.3), (90.0, -511.5, 0.0), (95.0, -530.0, 0.0),
-    (55.0, -506.0, 0.0), (75.0, -506.0, 0.0), (95.0, -506.0, 0.0), (50.0, -552.0, 0.0), (70.0, -552.0, 0.0),
-    (90.0, -552.0, 0.0)]
-CHURCH_GROUND_BOX = (-53.0, 105.0, -556.0, -504.0)      # (x0, x1, y0, y1: the field eases to nothing over 5 m inside it)
+    (55.0, -506.0, 0.0), (75.0, -506.0, 0.0), (95.0, -506.0, 0.0),
+    # (2026-12-18, the south lane opened: reference/고증/4.10.14) its floor between the houses, the scans' lowest level of
+    # 1996 - 1999 along y -553 .. -551 in 5 m steps: x 57 .. 95 in 10 - 13 pairs, x 15 .. 55 in a few (shade)
+    (15.0, -552.0, -0.17), (20.0, -552.0, -0.26), (30.0, -552.0, -0.48), (40.0, -552.0, -0.55), (50.0, -552.0, -0.57), (60.0, -552.0, -0.48),
+    (70.0, -552.0, -0.47), (80.0, -552.0, -0.3), (90.0, -552.0, -0.2), (100.0, -552.0, -0.2),
+    (-45.0, -558.0, 0.0), (-25.0, -558.0, 0.0), (-5.0, -558.0, 0.0), (5.0, -558.0, 0.0)]
+CHURCH_GROUND_BOX = (-53.0, 105.0, -561.0, -504.0)      # (x0, x1, y0, y1: the field eases to nothing over 5 m inside it)
 # The paved terrace between the church's south wall and 연세로12길 (reference/고증/4.8.5 「땅과 측량 면의 차」, #258): 0.5 -
 # 1.0 m over the game's ground in three flights (1996 · 1997 · 1999), its step down to the lane at y -551.5 .. -553 not
 # read.  Only the grid's two rows between the wall and the lane go up (scan - game by x, eased to nothing at its ends),

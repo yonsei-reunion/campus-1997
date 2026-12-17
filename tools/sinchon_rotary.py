@@ -34,6 +34,7 @@ from PIL import Image, ImageDraw
 import gate_town as gt
 import ssr97
 import yro97
+import back97
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SOUTH = dict(x0=-600.0, y0=-1200.0, step=5.0, nx=201, ny=81)          # x -600 .. 400, y -1200 .. -800
@@ -1177,6 +1178,7 @@ def layout(geo, town, extras, ground, taken_z):
     yro_shops += more_boards
     ln_vsigns = ln_vsigns + more_vsigns
     town['lane13'] = lane13(blocks, ground)                           # (연세로13길: 오늘의 책's alley of 1997, after all)
+    town['back97'] = back_houses97(blocks, ground)                    # (the side streets opened 2026-12-18, after all)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -1241,6 +1243,18 @@ def layout(geo, town, extras, ground, taken_z):
                     run.append(q)
             if len(run) > 1:
                 kerbs.append(R2(run))
+    # 연세로's kerbs broken at its side streets' mouths, turned in along the walk's end (back97.MOUTHS).  The ginkgos are
+    # decided by GAPS, not by the kerbs, so none is drawn anew: those that stood in a mouth are moved at the end
+    mouth_cut, kerb_ret = mouths97(ya)
+    cut_ = []
+    for run in kerbs:
+        ls = LineString(run)
+        if not ls.intersects(mouth_cut):
+            cut_.append(run)
+            continue
+        rest = ls.difference(mouth_cut)
+        cut_ += [R2(list(g_.coords)) for g_ in getattr(rest, 'geoms', [rest]) if g_.length > 0.3]
+    kerbs = cut_ + [R2(r_) for r_ in kerb_ret]
     # each arm: where it leaves the junction (its kerbs clear of the others'), a crossing there, a stop line behind it
     def mouths(arms_, cw_):
         out = {}
@@ -1745,6 +1759,16 @@ def layout(geo, town, extras, ground, taken_z):
     mm_open = unary_union([LineString(l_).buffer(yro97.MYEONGMUL_HALF, cap_style='flat') for l_ in yro97.MYEONGMUL_LINES])
     W_parts.append(mm_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks
                                                    if b[6] > 0 and _box(b).intersects(mm_open.buffer(0.4))])))
+    # 연세로's side streets (tools/back97.py OPEN; 2026-12-18): from its walks in between the houses read in the scans, every
+    # house cut out, and the slots too narrow to walk
+    bk_open = unary_union([Polygon(p_) for p_ in back97.OPEN])
+    bk_open = bk_open.difference(unary_union([_box(b).buffer(0.4, join_style=2) for b in blocks
+                                              if b[6] > 0 and _box(b).intersects(bk_open.buffer(0.4))]))
+    bk_open = bk_open.difference(ch_bus)
+    half_ = back97.NARROW / 2
+    bk_open = bk_open.buffer(-half_, join_style=2).buffer(half_, join_style=2).simplify(0.08)
+    bk_way = unary_union([LineString(l_) for l_ in back97.WAYS])          # (the yards a house shuts off are no walk)
+    W_parts += [g_ for g_ in getattr(bk_open, 'geoms', [bk_open]) if g_.intersects(bk_way)]
     # 성산로 on past the game's end (ssr97.layout ext_poly, x 330 .. 621; 2026-12-05, user's request): its carriageway and
     # both walks, open along the north kerb (the campus's side) as west of x 340, walled at its east end and along the
     # south walk's back (the footbridges' flights stay walls)
@@ -2051,8 +2075,11 @@ def layout(geo, town, extras, ground, taken_z):
     fore = yro_forecourts(blocks, 0.25, 0.25, 0.15)
     paints = dict(asphalt=[box(TSPLAT['x0'], TSPLAT['y0'], TSPLAT['x1'], TSPLAT['y1']).difference(
                       Point(*ISLAND['c']).buffer(ISLAND['r'] - 0.1))],
-                  pavers=[walk, yard] + fore + [unary_union([Polygon(e_).buffer(0.6) for e_ in [[(x_, y_) for x_, y_ in c_] for c_ in coll]])],
+                  pavers=[walk.difference(mouth_cut), yard] + fore + [unary_union([Polygon(e_).buffer(0.6) for e_ in [[(x_, y_) for x_, y_ in c_] for c_ in coll]])],
                   hole=holes)
+    # (and on the campus's own map, north of y -640: gate_town's walks, painted after this)
+    extras['paints']['pavers'] = [g_.difference(mouth_cut) for g_ in extras['paints']['pavers']]
+    extras['paints']['asphalt'] = extras['paints']['asphalt'] + [mouth_cut.intersection(box(-140.0, -645.0, -50.0, -500.0))]
     # 연세로's own rows (kind 2 in the rows' atlas): their ground floor as 연세로11길's, lane97.png's bays in place of the
     # band of blank boards (the 16th field, blender/town.py _lane_front; 2026-11-29: the boards showed as squares in
     # the film).  At the very end: nothing before this reads the fields added (no draw hangs on them)
@@ -2064,6 +2091,7 @@ def layout(geo, town, extras, ground, taken_z):
     town['kerbs'] += kerbs
     town['paint'] += paint
     town['zebra'] += zebra
+    town['zebra'] += back97.zebra_bars()                        # (over the side streets' mouths, the 1997 scans)
     town['lanes'] += lanes
     town['signals'] = signals
     town['heads'] = heads
@@ -2123,7 +2151,16 @@ def layout(geo, town, extras, ground, taken_z):
     ped_coll = [R2([(x_ - 0.18, y_ - 0.18), (x_ + 0.18, y_ - 0.18), (x_ + 0.18, y_ + 0.18), (x_ - 0.18, y_ + 0.18)]) for x_, y_, *_ in peds]
     # (연세로11길's utility poles: walked round)
     ped_coll += [R2([(x_ - 0.2, y_ - 0.2), (x_ + 0.2, y_ - 0.2), (x_ + 0.2, y_ + 0.2), (x_ - 0.2, y_ + 0.2)])
-                 for x_, y_, *_ in yro97.LANE97['poles'] + yro97.LANE13.get('poles', [])]
+                 for x_, y_, *_ in yro97.LANE97['poles'] + yro97.LANE13.get('poles', []) + back97.POLES]
+    for lst_, moves in ((trees, back97.TREES), (props, back97.LAMPS)):   # (out of the mouths, in their places in the lists)
+        for x_, y_, x1_, y1_ in moves:
+            q = [t_ for t_ in lst_ if t_[0] in ('ginkgo', 'lamp_arm') and abs(t_[1] - x_) < 0.3 and abs(t_[2] - y_) < 0.3]
+            if len(q) != 1:
+                raise SystemExit('back97: %d at (%.2f, %.2f)' % (len(q), x_, y_))
+            q[0][1:3] = [x1_, y1_]
+    left = [t_[:3] for t_ in trees + props if t_[0] in ('ginkgo', 'lamp_arm') and mouth_cut.contains(Point(t_[1], t_[2]))]
+    if left:
+        print('back97: still in a mouth:', left)
     return dict(markers=markers, props=props, colliders=barrier + coll + ped_coll, paints=paints, paths=paths, corner=corner, trees=trees,
                 shrubs=shrubs, shrubs_late=shrubs_late, walk_open=walk_open, walk_holes=walk_holes)
 
@@ -2801,6 +2838,83 @@ def lane13(blocks, ground):
                 tails=[list(q) for q in ln.get('tails', [])], drops=[list(q) for q in ln.get('drops', [])])
     print('연세로13길: %d house(s) of 1997, %d box(es) gone, %d pole(s)' % (len(out), n_gone, len(site['poles'])))
     return site
+
+
+def mouths97(ya):
+    """연세로's side streets' mouths (tools/back97.py MOUTHS): the ground of each over the walk, kerb to front wall, and the
+    kerbs' returns along the walk's ends (a rounded corner, then in to the wall)"""
+    cut, ret = [], []
+    for side, spans in back97.MOUTHS.items():                       # (+1 east, at -n)
+        for y0, y1, *deep in spans:
+            s0, s1 = sorted(float(ya.ls.project(Point(gt.YONSEI_X if y_ > -640 else -97.0, y_))) for y_ in (y0, y1))
+            wk = deep[0] if deep else (gt.YONSEI_WALK if y0 > -640 else (YRO_WALK_E if side > 0 else YRO_WALK_W))
+            o0, o1 = ya.half - 0.35, ya.half + wk + 0.15
+            lo, hi = sorted((-side * o0, -side * o1))
+            cut.append(ya.poly(lo, hi, s0, s1))
+            for s_, sg in ((s0, -1.0), (s1, 1.0)):
+                r = min(1.2, wk * 0.35)
+                arc = [(ya.half + r * (1 - math.cos(a_)), s_ + sg * r * (1 - math.sin(a_))) for a_ in np.linspace(0, math.pi / 2, 6)]
+                pts = [tuple(ya.at(q_)[0] - ya.at(q_)[2] * side * o_) for o_, q_ in arc + [(ya.half + wk, s_)]]
+                ret.append(pts)
+    return unary_union(cut), ret
+
+
+def back_houses97(blocks, ground):
+    """the houses of 연세로's side streets as the July 1997 scans have them (tools/back97.py HOUSES; 고증 4.10.14): the town's
+    boxes standing in back97.CLEAR or in a house here go (b[6] < 0, their draws kept; 연세로's rows and the houses of the
+    other tables stay) and the scans' come at the very end of the blocks, drawing after every stream before them.
+    Returns the shops' boards (back97.png) and the poles and wires"""
+    FACE = dict(N=-90.0, S=90.0, E=180.0, W=0.0)             # (the way from the front in: L runs away from the front)
+    out, boards = [], []
+    for h in back97.HOUSES:
+        x0, x1, y0, y1 = h['box']
+        turn, face = h.get('turn', 0.0), h['face']
+        L, W = (y1 - y0, x1 - x0) if face in 'NS' else (x1 - x0, y1 - y0)
+        ang = math.radians(FACE[face] + turn)
+        cx, cy, lv = (x0 + x1) / 2, (y0 + y1) / 2, h['lv']
+        hip = h.get('roof') == 'hip'
+        b = [round(cx, 2), round(cy, 2), round(L, 2), round(W, 2), round(math.atan2(math.sin(ang), math.cos(ang)), 4), 0.0, int(lv),
+             YRO_WALL + int(h['wall']), h.get('slab', 3), int(hip), int(bool(h.get('shop', 1))), int(bool(h.get('tank'))), 3.0, 1, 1,
+             int(h.get('shop', 1))]
+        b[5] = _front_base(b, ground)
+        if hip:                                                 # (a tiled house: the town's own atlas, down to its lowest corner)
+            b[7], b[5] = {0: 0, 1: 0, 2: 1, 4: 3}.get(int(h['wall']), 2), _low_foot(b, ground)
+        # (the roof's top over the sea: the storeys as high as reach it; a tiled roof's top is its ridge)
+        eave = datum.up(cx, cy, h['top']) - ((min(L, W) / 2 + 0.45) * 0.42 if hip else 0.0)
+        b[12] = round(max(2.2, (eave - b[5] - 0.3) / lv), 3)
+        if hip and W > L:                                       # (blender/town.py's ridge runs along L: the long side)
+            b[2], b[3], b[4] = b[3], b[2], round(b[4] + math.pi / 2, 4)
+            b[10], b[15] = 0, 0
+        out.append(b)
+        u = np.array([math.cos(ang), math.sin(ang)])
+        t = np.array([-u[1], u[0]])
+        nd = t if (t[0] > 0 if abs(t[0]) > abs(t[1]) else t[1] > 0) else -t
+        fa = math.atan2(-u[1], -u[0])
+        top = b[5] + 0.3 + b[12] * lv
+        for name, f_, *at in h.get('shops', []):                # (at: m along the front from its middle; a side's face)
+            wide = at[1] if len(at) > 1 else (5.0 if f_ == 1 else 4.0)
+            w = min(W - 0.6, wide)
+            hh = round(min(1.25, w / 4), 2)
+            q = np.array([cx, cy]) - u * (L / 2 + 0.14) + nd * (at[0] if at else 0.0)
+            z = b[5] + 0.3 + (max(b[12], 2.6 + hh / 2 + 0.1) + 0.05 if f_ == 1 else b[12] * (f_ - 1) + 0.45)
+            boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(min(z, top - hh / 2 - 0.05), 2), round(fa, 4),
+                           round(w, 2), hh, back97.CELL[name]])
+    all_ = unary_union([_box(b) for b in out])
+    clear = unary_union([Polygon(p_) for p_ in back97.CLEAR])
+    shapely.prepare(all_)
+    shapely.prepare(clear)
+    n_gone = 0
+    for b in blocks:
+        if b[6] <= 0 or b[10] == 2 or len(b) > 12:
+            continue
+        pg = _box(b)
+        if clear.contains(Point(b[0], b[1])) or shapely.intersects(all_, pg.buffer(-1.2)):
+            b[6] = -b[6]
+            n_gone += 1
+    blocks += out
+    print('연세로의 옆길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (len(out), n_gone, len(boards), len(back97.POLES)))
+    return dict(boards=boards, poles=[list(q) for q in back97.POLES], spans=[list(q) for q in back97.SPANS],
+                tails=[list(q) for q in back97.TAILS], drops=[list(q) for q in back97.DROPS])
 
 
 def champ97(blocks, ground):

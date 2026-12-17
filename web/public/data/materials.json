@@ -1287,6 +1287,12 @@
   "rough": 0.5,
   "emissiveMap": true
  },
+ "back97_sign": {
+  "_doc": "연세로 옆길의 가게 간판 (tools/back97.py SIGNS, blender/town.py back97): back97.png, 2 x 8 칸",
+  "image": "back97.png",
+  "rough": 0.5,
+  "emissiveMap": true
+ },
  "lane13": {
   "_doc": "연세로13길 오늘의 책의 열린 앞면 · 줄무늬 셔터 · 유리문 · 건물 이름 글자 (tools/make_textures.py lane13_tex, blender/lane13.py): lane13.png",
   "image": "lane13.png",
