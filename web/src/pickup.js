@@ -25,13 +25,8 @@ import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet, versioned } from './util.js';
 import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
 import * as dunkSynth from './dunksynth.js';
-import './pickup.css';
+import { TEAMS, TOPS, CourtSfx, CourtGame } from './courtgame.js';
 
-const TEAMS = [{ name: '청팀', vest: '#1c3f94', css: 'blue' }, { name: '백팀', vest: '#f1eee4', css: 'white' }];
-// the parts of each model's top (its materials' names: blender/characters.py), worn in the team's colour
-// (`/top`: that material without the trousers of it, characters.js dressed: the professor's suit is one material)
-const TOPS = { p01: ['LightBrown'], p02: ['Check', 'LightGreen'], p03: ['Purple'], p04: ['Purple'], p05: ['LightBrown', 'Stripe', 'Stripe2'], p06: ['Suit'],
-  p07: ['Suit/top'], p08: ['Worker_Vest'], p09: ['White'], p13: ['Black'], p15: ['LimeGreen', 'Stripe'], p16: ['Green', 'LightGreen'] };
 const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'],
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
 const RECORDS = 'y97-pickup-records', PREFS = 'y97-pickup-prefs';
@@ -71,23 +66,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const J0 = (J) => J.delay > 0;          // (a joy still waiting to begin)
 const DUNK_SFX = ['made/0', 'made/1', 'miss/0', 'miss/1', 'let/0', 'let/1', 'land/0', 'land/1'];
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- sounds (the game's own, not through the walk's
 // master: that is turned down as in any interior)
-class Sfx {
-  constructor(sound) { this.s = sound; this.g = null; this.bedG = null; this.bufs = new Map(); }
-  get out() {
-    const s = this.s;
-    if (!s?.ctx || s.ctx.state !== 'running') return null;
-    if (!this.g) {
-      this.g = s._gain(0.9); this.g.connect(s.ctx.destination);
-      // (the dunk's buffers, a few ms each: made one a frame, ahead of the first dunk)
-      DUNK_SFX.forEach((k, i) => setTimeout(() => this.buf(k), 50 * (i + 1)));
-    }
-    this.g.gain.value = s.on ? 0.9 : 0;
-    return this.g;
-  }
+class Sfx extends CourtSfx {
+  constructor(sound) { super(sound); this.bufs = new Map(); }
+  // (the dunk's buffers, a few ms each: made one a frame, ahead of the first dunk)
+  opened() { DUNK_SFX.forEach((k, i) => setTimeout(() => this.buf(k), 50 * (i + 1))); }
   // a dunk sound (dunksynth.js) by its key `kind/variant`, made the first time it is asked for
   buf(key) {
     let b = this.bufs.get(key);
@@ -113,39 +99,21 @@ class Sfx {
   slam(made) { this.play(made ? 'made' : 'miss'); }
   letGo() { this.play('let'); }
   land(k = 1) { this.play('land', k); }
-  bounce(k = 1) {
-    const o = this.out; if (!o) return;
-    this.s._tone(o, { f: 210, f1: 95, gain: 0.32 * k, attack: 0.002, decay: 0.11 });
-    this.s._burst(o, { f: 1400, q: 0.7, gain: 0.16 * k, attack: 0.001, decay: 0.025 });
-  }
   rim() {
     const o = this.out; if (!o) return;
     for (const [f, g, d] of [[412, 0.22, 0.22], [1096, 0.14, 0.3], [2314, 0.07, 0.16]]) this.s._tone(o, { f, gain: g, attack: 0.001, decay: d });
   }
   board() { const o = this.out; if (o) this.s._tone(o, { f: 170, f1: 110, gain: 0.4, attack: 0.002, decay: 0.14 }); }
   swish() { const o = this.out; if (o) this.s._burst(o, { f: 5200, f1: 2600, q: 0.8, gain: 0.3, attack: 0.02, decay: 0.2 }); }
-  catch() { const o = this.out; if (o) this.s._burst(o, { f: 900, q: 0.6, gain: 0.2, attack: 0.001, decay: 0.04 }); }
-  // a sneaker's scuff on the asphalt (a sharp cut, a stop)
-  scuff(k = 1) { const o = this.out; if (o) this.s._burst(o, { f: 2400, f1: 1500, q: 1.2, gain: 0.07 * k, attack: 0.003, decay: 0.07 }); }
-  whistle(long = false) {
-    const o = this.out; if (!o) return;
-    const t0 = this.s.ctx.currentTime, n = long ? 9 : 5;
-    for (let i = 0; i < n; i++) this.s._tone(o, { at: t0 + i * 0.045, type: 'square', f: i % 2 ? 2870 : 2750, gain: 0.05, attack: 0.004, hold: 0.03, decay: 0.03 });
-  }
-  buzzer() {
-    const o = this.out; if (!o) return;
-    for (const f of [196, 198.5]) this.s._tone(o, { type: 'sawtooth', f, gain: 0.07, attack: 0.01, hold: 0.85, decay: 0.12 });
-  }
-  beep(hi = false) { const o = this.out; if (o) this.s._tone(o, { type: 'square', f: hi ? 1320 : 880, gain: 0.05, attack: 0.004, hold: hi ? 0.3 : 0.1, decay: 0.05 }); }
 }
 
-export class Pickup {
+export class Pickup extends CourtGame {
   // o: { scene, camera, player, cast, sound, mobile, court (campus.json statues.court), shadows, blobs, crowd,
   //      ensure: (x, y) => Promise | null (the halls round the court built: chunks.js), hero: () => id,
   //      portrait: (id) => canvas | null, fade: (on, text) => Promise, onStart: async () => void (under the black:
   //      the walk's other things let go of), onBegin: (game) => void, onQuit: (game) => void, onFail: (err) => void }
   constructor(o) {
-    this.o = o;
+    super(o);
     this.state = 'off';               // off | loading | play | over
     this.pickOpen = false;
     this.resultsOpen = false;
@@ -153,7 +121,6 @@ export class Pickup {
     this.sfx = new Sfx(o.sound);
     this.clips = null;                // { rig: { clips: [AnimationClip], meta: {name: {...}} } }, once fetched
     this.keys = new Set();
-    this.hidden = new Set();          // the walk's people kept out of sight meanwhile
     this.held = false;
     this.paused = false;
     this.players = [];
@@ -175,14 +142,6 @@ export class Pickup {
   get busy() { return this.pickOpen || this.resultsOpen || this.state === 'loading'; }
 
   // ---------------------------------------------------------------- the court's frame
-  // court (X along it from the south stand to the north one, Y across towards 백양로, Z up) to the world
-  world(x, y, z, out = new THREE.Vector3()) {
-    const F = this.F;
-    return out.copy(F.o).addScaledVector(F.ex, x).addScaledVector(F.ey, y).addScaledVector(UP, z);
-  }
-  court(v) { const F = this.F, dx = v.x - F.o.x, dz = v.z - F.o.z; return { x: dx * F.ex.x + dz * F.ex.z, y: dx * F.ey.x + dz * F.ey.z, z: v.y - F.o.y }; }
-  // a holder's rotation.y facing along the court's angle a (cos a along X, sin a along Y)
-  yawOf(a) { const F = this.F, c = Math.cos(a), s = Math.sin(a); return Math.atan2(F.ex.x * c + F.ey.x * s, F.ex.z * c + F.ey.z * s); }
   // the one the keys move (not while the game plays itself: headless checks)
   mine(p) { return p === this.ctrl && !this.auto; }
   count(k) { this.counts[k] = (this.counts[k] || 0) + 1; }
@@ -214,6 +173,8 @@ export class Pickup {
       this.scene = o.scene;
       this.F = { o: new THREE.Vector3(C.pos[0], floor, -C.pos[1]), ex: new THREE.Vector3(c, 0, -s), ey: new THREE.Vector3(-s, 0, -c),
         half: C.L / 2, wide: Math.min(C.W / 2, 6), rimX: C.L / 2 - DIM.rimIn, boardX: C.L / 2 - BOARD.in, rimZ: DIM.rimZ, rimR: BASKET.r, three: DIM.three };
+      // (the walk's people keep off the court till the game is over: life.js)
+      o.crowd?.keepOff({ x: C.pos[0], y: C.pos[1], r: C.L / 2 + 5 });
       // the walker: on the court, unseen, the view not theirs
       pl.teleport(C.pos[0], C.pos[1]);
       Object.assign(pl, { enabled: false, scripted: true, hideBody: true, speed: 0 });
@@ -423,24 +384,11 @@ export class Pickup {
   teardown() {
     this.rimRest();
     this.clearGame();
-    for (const hd of this.hidden) hd.visible = true;
-    this.hidden.clear();
+    this.o.crowd?.keepOff(null);
     const pl = this.o.player;
     Object.assign(pl, { scripted: false, hideBody: false, camOverride: null });
     this.scene = null;
   }
-  // the walk's crowd: those who wander onto the court are not seen till the game is over
-  clearCrowd() {
-    const F = this.F, r2 = (F.half + 5) ** 2;
-    for (const p of this.o.crowd?.people ?? []) {
-      const hd = p.a?.holder;
-      if (!hd) continue;
-      const near = (hd.position.x - F.o.x) ** 2 + (hd.position.z - F.o.z) ** 2 < r2;
-      if (near && hd.visible) { hd.visible = false; this.hidden.add(hd); }
-      else if (!near && this.hidden.has(hd)) { hd.visible = true; this.hidden.delete(hd); }
-    }
-  }
-
   // let go of the game: back to the walk (main.js onQuit)
   stop() {
     this.closePicker();
@@ -1768,7 +1716,6 @@ export class Pickup {
     const tgt = this.state === 'play' && this.phase === 'live' && !this.auto && b.state === 'held' && b.holder === me && (me.state === 'free' || me.state === 'hold') ? this.passTarget(me) : null;
     this.passRing.visible = !!tgt;
     if (tgt) this.world(tgt.x, tgt.y, 0.03, this.passRing.position);
-    if (this.tNow - (this.crowdAt ?? -1) > 0.25) { this.crowdAt = this.tNow; this.clearCrowd(); }
     // the camera: from 대강당's side, across the court; along it with the ball (the walk's rig places it: player.js
     // camOverride, a frame later)
     const vf = c.aspect >= 1.6 ? VIEW.fov : clamp(2 * Math.atan(Math.tan(VIEW.fov * Math.PI / 360) * 16 / 9 / c.aspect) * 180 / Math.PI, VIEW.fov, 95);
@@ -1850,44 +1797,6 @@ export class Pickup {
       ['#38c96a', top - Q(gr), top + Q(gr)], ['#ffd23a', top + Q(gr), top + Q(ye)], ['#d9534a', top + Q(ye), SHOT.LATE]];
     this.gauge.style.backgroundImage = `linear-gradient(90deg, ${stops.map(([c, a, b]) => `${c} ${pc(a)} ${pc(b)}`).join(', ')})`;
   }
-  // a word from a player, over the head (스크린!, 여기!, 나이스!)
-  // (the calls in play -- 여기!, 스크린! -- one at a time, not on top of each other)
-  call(p, text, ms = 1000, minor = false) {
-    if (!this.callsEl || this.state !== 'play') return;
-    if (minor && this.tNow - (this.minorT ?? -9) < 1.2) return;
-    if (minor) this.minorT = this.tNow;
-    let c = this.calls.find((x) => x.p === p) || this.calls.find((x) => x.until < this.tNow);
-    if (!c) { const el = document.createElement('span'); this.callsEl.appendChild(el); c = { el, p: null, until: 0 }; this.calls.push(c); }
-    Object.assign(c, { p, until: this.tNow + ms / 1000 });
-    c.el.textContent = text;
-    c.el.className = TEAMS[p.team].css;
-  }
-  drawCalls() {
-    const cam = this.o.camera;
-    for (const c of this.calls) {
-      const on = c.until > this.tNow && this.state === 'play';
-      if (on) {
-        _w.copy(c.p.a.holder.position); _w.y += c.p.h + 0.25;
-        _w.project(cam);
-        c.el.style.transform = `translate(${((_w.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _w.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
-      }
-      if (c.el.hidden === on) c.el.hidden = !on;
-    }
-  }
-  say(text, ms = 1300, team = null) {
-    const m = this.el.msg;
-    m.textContent = text;
-    m.className = team === null ? 'msg' : `msg ${TEAMS[team].css}`;
-    m.hidden = false;
-    this.msgT = performance.now() + ms;
-  }
-  hint(text, ms = 1400) {
-    const m = this.el.hint;
-    m.textContent = text;
-    m.hidden = false;
-    this.hintT = performance.now() + ms;
-  }
-
   // ---------------------------------------------------------------- keys, fingers
   readInput() {
     const I = this.in, K = this.keys, on = (list) => list.some((c) => K.has(c));
@@ -1924,24 +1833,8 @@ export class Pickup {
     });
     addEventListener('blur', () => { this.keys.clear(); if (this.held) this.press('shoot', false); });
     // fingers: the left of the screen is the stick, three buttons on the right
-    const T = this.touchEl, pad = T.querySelector('.pad'), knob = pad.querySelector('i'), S = this.stick;
-    const moveTo = (e) => {
-      const dx = e.clientX - S.ox, dy = e.clientY - S.oy, l = Math.hypot(dx, dy), k = l > 46 ? 46 / l : 1;
-      S.x = dx * k / 46; S.y = -dy * k / 46;
-      knob.style.transform = `translate(${(S.ox + dx * k).toFixed(0)}px, ${(S.oy + dy * k).toFixed(0)}px)`;
-    };
-    pad.addEventListener('pointerdown', (e) => {
-      if (S.id !== null) return;
-      e.preventDefault();
-      pad.setPointerCapture?.(e.pointerId);
-      Object.assign(S, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
-      knob.hidden = false;
-      moveTo(e);
-    });
-    pad.addEventListener('pointermove', (e) => { if (e.pointerId === S.id) moveTo(e); });
-    const up = (e) => { if (e.pointerId !== S.id) return; S.id = null; S.x = S.y = 0; knob.hidden = true; };
-    pad.addEventListener('pointerup', up);
-    pad.addEventListener('pointercancel', up);
+    this.wireStick();
+    const T = this.touchEl;
     for (const [cls, what] of [['.b-shoot', 'shoot'], ['.b-pass', 'pass'], ['.b-steal', 'steal']]) {
       const b = T.querySelector(cls);
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); this.press(what, true); });
@@ -2021,12 +1914,6 @@ export class Pickup {
     this.redraft();
     this.pickEl.hidden = false;
     this.pickEl.querySelector('.go').focus({ preventScroll: true });
-  }
-  // a face of the picker, from the page's portrait of them (again when one comes in late: main.js draws those who
-  // are nobody to walk as when the game is first asked for)
-  drawFace(id) {
-    const c = this.pickEl?.querySelector(`.heroes button[data-id=${id}] canvas`), src = this.o.portrait?.(id);
-    try { if (c && src?.width) { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); } } catch { /* blank */ }
   }
   closePicker(keep = false) {
     if (!this.pickOpen) return;

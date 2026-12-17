@@ -1,0 +1,182 @@
+/* 대강당 앞마당의 두 경기: 농구 시합(pickup.js) · 족구(jokgu.js). courtgame.js 와 함께 실림 */
+body:is(.pickup, .jokgu) #place, body:is(.pickup, .jokgu) #minimap, body:is(.pickup, .jokgu) #stamps, body:is(.pickup, .jokgu) #birdbtn, body:is(.pickup, .jokgu) #mapbtn, body:is(.pickup, .jokgu) #blabels, body:is(.pickup, .jokgu) #prompt,
+body:is(.pickup, .jokgu) #touch, body:is(.pickup, .jokgu) #viewbtn, body:is(.pickup, .jokgu) #memobtn, body:is(.pickup, .jokgu) #memolistbtn, body:is(.pickup, .jokgu) #camerabtn, body:is(.pickup, .jokgu) #bubbles,
+body:is(.pickup, .jokgu) #datestamp, body:is(.pickup, .jokgu) #toast { display: none !important; }
+
+/* the score, the clocks */
+:is(#pickuphud, #jokguhud) { position: fixed; top: calc(12px + var(--st, 0px)); left: 0; right: 0; z-index: 11; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; pointer-events: none; color: var(--hud-ink, #f4f1e8); font-family: var(--title, sans-serif); }
+:is(#pickuphud, #jokguhud)[hidden], :is(#pickuphud, #jokguhud) [hidden] { display: none; }
+:is(#pickuphud, #jokguhud) .bar { display: flex; align-items: stretch; gap: 6px; }
+:is(#pickuphud, #jokguhud) .bar > div { background: var(--hud-bg, rgba(14, 22, 34, .66)); border-radius: 12px; padding: 5px 14px 7px; text-align: center; min-width: 92px;
+  backdrop-filter: blur(6px); }
+:is(#pickuphud, #jokguhud) small { display: block; font: 700 11px var(--font, sans-serif); opacity: .8; }
+:is(#pickuphud, #jokguhud) b { font-weight: 400; font-size: 32px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+:is(#pickuphud, #jokguhud) .team { border-bottom: 4px solid transparent; }
+:is(#pickuphud, #jokguhud) .team.blue { border-color: #2f5fd0; }
+:is(#pickuphud, #jokguhud) .team.white { border-color: #f1eee4; }
+:is(#pickuphud, #jokguhud) .team.has small::after { content: ' ●'; color: #ffb02e; }
+:is(#pickuphud, #jokguhud) .mid { position: relative; }
+:is(#pickuphud, #jokguhud) .mid b { color: var(--yellow, #ffe76a); }
+:is(#pickuphud, #jokguhud) .shot { position: absolute; right: -4px; bottom: -8px; min-width: 26px; padding: 1px 5px; border-radius: 8px; background: #16202e; color: #ffb02e;
+  font: 700 13px/1.4 var(--font, sans-serif); font-style: normal; font-variant-numeric: tabular-nums; }
+:is(#pickuphud, #jokguhud) .shot:empty { display: none; }
+:is(#pickuphud, #jokguhud) .shot.low { background: #c0392b; color: #fff; }
+:is(#pickuphud, #jokguhud) .msg { margin: 0; padding: 7px 18px 9px; border-radius: 999px; background: var(--yellow, #ffe76a); color: var(--ink, #16202e); font-size: 24px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25); white-space: nowrap; }
+:is(#pickuphud, #jokguhud) .msg.blue { background: #1c3f94; color: #fff; }
+:is(#pickuphud, #jokguhud) .msg.white { background: #f1eee4; color: #16202e; }
+:is(#pickuphud, #jokguhud) .hint { margin: 0; padding: 4px 12px; border-radius: 999px; background: rgba(14, 22, 34, .7); font: 700 14px var(--font, sans-serif); }
+:is(#pickuphud, #jokguhud) .how { position: fixed; left: 50%; bottom: calc(14px + var(--sb, 0px)); transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 10px;
+  background: rgba(14, 22, 34, .6); font: 600 13px/1.5 var(--font, sans-serif); white-space: nowrap; width: max-content; }
+:is(#pickuphud, #jokguhud) .how kbd { display: inline-block; margin: 0 3px 0 8px; padding: 0 7px; border-radius: 5px; background: #f4f1e8; color: #16202e; font: 700 12px/1.6 var(--font, sans-serif); }
+:is(#pickuphud, #jokguhud) .how kbd:first-child { margin-left: 0; }
+html.touch :is(#pickuphud, #jokguhud) .how { display: none; }
+
+/* the name over the one you play */
+:is(#pickuplabel, #jokgulabel) { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; padding: 2px 9px 3px; border-radius: 999px; background: #ffd23a; color: #16202e;
+  font: 700 13px/1.4 var(--font, sans-serif); white-space: nowrap; will-change: transform; }
+:is(#pickuplabel, #jokgulabel)[hidden] { display: none; }
+:is(#pickuplabel, #jokgulabel)::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #ffd23a; border-bottom: 0; }
+
+/* a word from a player over the head: 스크린!, 여기!, 나이스! */
+:is(#pickupcalls, #jokgucalls) { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+:is(#pickupcalls, #jokgucalls)[hidden], :is(#pickupcalls, #jokgucalls) span[hidden] { display: none; }
+:is(#pickupcalls, #jokgucalls) span { position: absolute; left: 0; top: 0; padding: 2px 9px 3px; border-radius: 10px; font: 800 13px/1.35 var(--font, sans-serif); white-space: nowrap;
+  background: #fff; color: #16202e; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); will-change: transform; }
+:is(#pickupcalls, #jokgucalls) span.blue { background: #1c3f94; color: #fff; }
+:is(#pickupcalls, #jokgucalls) span::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: inherit; border-bottom: 0; }
+:is(#pickupcalls, #jokgucalls) span.blue::after { border-top-color: #1c3f94; }
+:is(#pickupcalls, #jokgucalls) span.white::after { border-top-color: #fff; }
+
+/* the jump shot's timing: green = the top of the jump */
+#pickupgauge { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; width: 120px; height: 12px; border-radius: 6px;
+  border: 2px solid rgba(14, 22, 34, .8); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); will-change: transform; }
+#pickupgauge[hidden] { display: none; }
+#pickupgauge i { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px #16202e; }
+#pickupgauge.good i { background: #38c96a; }
+#pickupgauge.ok i { background: #ffd23a; }
+#pickupgauge.bad i { background: #d9534a; }
+
+/* fingers: the stick's half of the screen, three buttons */
+:is(#pickuptouch, #jokgutouch) { position: fixed; inset: 0; z-index: 12; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+:is(#pickuptouch, #jokgutouch)[hidden] { display: none; }
+:is(#pickuptouch, #jokgutouch) .pad { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
+:is(#pickuptouch, #jokgutouch) .pad i { position: fixed; left: -34px; top: -34px; width: 68px; height: 68px; border-radius: 50%; background: rgba(255, 255, 255, .35);
+  border: 2px solid rgba(255, 255, 255, .7); pointer-events: none; }
+:is(#pickuptouch, #jokgutouch) .pad i[hidden] { display: none; }
+:is(#pickuptouch, #jokgutouch) button { position: absolute; pointer-events: auto; touch-action: none; width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75);
+  background: rgba(14, 22, 34, .5); color: #fff; font: 700 15px/1.15 var(--font, sans-serif); padding: 0 4px; word-break: keep-all; }
+:is(#pickuptouch, #jokgutouch) button[hidden] { display: none; }
+:is(#pickuptouch, #jokgutouch) button.on { background: rgba(255, 210, 58, .85); color: #16202e; }
+:is(#pickuptouch, #jokgutouch) .b-shoot { right: calc(18px + var(--sr, 0px)); bottom: calc(30px + var(--sb, 0px)); width: 92px; height: 92px; font-size: 18px; background: rgba(192, 57, 43, .7); }
+:is(#pickuptouch, #jokgutouch) .b-pass { right: calc(122px + var(--sr, 0px)); bottom: calc(22px + var(--sb, 0px)); }
+:is(#pickuptouch, #jokgutouch) .b-steal { right: calc(30px + var(--sr, 0px)); bottom: calc(134px + var(--sb, 0px)); }
+
+/* the cards: choosing, the result */
+:is(#pickuppick, #jokgupick), :is(#pickupresult, #jokguresult) { position: fixed; inset: 0; z-index: 26; display: grid; place-items: center; background: rgba(10, 18, 28, .5); padding: 12px; }
+:is(#pickuppick, #jokgupick) { z-index: 35; }       /* (over the title card too) */
+:is(#pickuppick, #jokgupick)[hidden], :is(#pickupresult, #jokguresult)[hidden] { display: none; }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) .card { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 18px 20px; border-radius: 8px; width: min(780px, 100%);
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); font-family: var(--font, sans-serif); }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--blue, #143c8c); }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) h2::before { content: ''; display: inline-block; width: .56em; height: .56em; margin-right: .3em; vertical-align: .1em; background: var(--ac, #e4572e);
+  -webkit-mask: var(--bk-star) center / contain no-repeat; mask: var(--bk-star) center / contain no-repeat; }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) button { font: 700 14px var(--font, sans-serif); cursor: pointer; }
+/* (the buttons stay in sight while a low screen scrolls the card) */
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) .btns { display: flex; gap: 8px; margin-top: 14px; position: sticky; bottom: -18px; padding: 8px 0 18px; margin-bottom: -18px; background: var(--paper, #fffdf6); }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) .btns button { flex: 1; border-radius: 8px; padding: 12px 8px; font-size: 15px; background: #fff; color: var(--ink, #16202e); border: 2px solid var(--ink, #16202e); }
+:is(#pickuppick, #pickupresult, #jokgupick, #jokguresult) .btns :is(.go, .again) { flex: 2; background: var(--blue, #143c8c); color: #fff; border-color: var(--blue, #143c8c); }
+
+:is(#pickuppick, #jokgupick) .lead { margin: 0 0 10px; font-size: 14px; line-height: 1.55; color: #34404f; }
+:is(#pickuppick, #jokgupick) .cols { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 18px; }
+:is(#pickuppick, #jokgupick) h3 { margin: 0 0 6px; font: 800 14px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); display: flex; align-items: center; justify-content: space-between; }
+:is(#pickuppick, #jokgupick) .heroes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+:is(#pickuppick, #jokgupick) .heroes button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px 4px; border-radius: 8px; border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); min-width: 0; }
+/* (the team each is in: 청팀 · 백팀 strips as on the teams' boxes, those resting greyed) */
+:is(#pickuppick, #jokgupick) .heroes button.blue { border-top: 5px solid #1c3f94; }
+:is(#pickuppick, #jokgupick) .heroes button.white { border-top: 5px solid #b9b3a2; }
+:is(#pickuppick, #jokgupick) .heroes button.rest { border-top: 5px solid #e6e1d4; background: #f3f1ec; }
+:is(#pickuppick, #jokgupick) .heroes button.rest :is(canvas, b) { opacity: .55; }
+:is(#pickuppick, #jokgupick) .heroes button.on { border-color: var(--blue, #143c8c); border-top-color: #1c3f94; background: #e7eefc; }
+:is(#pickuppick, #jokgupick) .heroes canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #e9e3d2; }
+:is(#pickuppick, #jokgupick) .heroes b { font-size: 12.5px; white-space: nowrap; }
+:is(#pickuppick, #jokgupick) .heroes small { font-size: 10.5px; font-weight: 700; color: #6a7380; }
+:is(#pickuppick, #jokgupick) .stat { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #f3eedd; }
+:is(#pickuppick, #jokgupick) .stat p { margin: 0 0 6px; font-size: 14px; }
+:is(#pickuppick, #jokgupick) .stat p b { font-size: 16px; margin-right: 4px; }
+:is(#pickuppick, #jokgupick) .stat em { font-style: normal; font-weight: 700; font-size: 12px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #c0392b; color: #fff; }
+:is(#pickuppick, #jokgupick) .stat .bar { display: grid; grid-template-columns: 5.2em 1fr 2em; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.75; }
+:is(#pickuppick, #jokgupick) .stat .bar i { height: 8px; border-radius: 4px; background: #dcd4bd; overflow: hidden; }
+:is(#pickuppick, #jokgupick) .stat .bar u { display: block; height: 100%; background: var(--blue, #143c8c); }
+:is(#pickuppick, #jokgupick) .stat .bar b { text-align: right; font-variant-numeric: tabular-nums; }
+:is(#pickuppick, #jokgupick) .stat .note { margin: 6px 0 0; font-size: 12px; color: #6a7380; }
+:is(#pickuppick, #jokgupick) .row { display: grid; grid-template-columns: 5.4em 1fr; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+:is(#pickuppick, #jokgupick) .seg { display: flex; gap: 4px; }
+:is(#pickuppick, #jokgupick) .seg button { flex: 1; padding: 7px 2px; border-radius: 7px; border: 2px solid #d8d0bb; background: #fff; color: var(--ink, #16202e); white-space: nowrap; font-size: 13px; }
+:is(#pickuppick, #jokgupick) .seg button.on { border-color: var(--blue, #143c8c); background: var(--blue, #143c8c); color: #fff; }
+:is(#pickuppick, #jokgupick) .seg button:disabled { opacity: .35; cursor: default; }
+:is(#pickuppick, #jokgupick) .set h3 { margin-top: 12px; }
+:is(#pickuppick, #jokgupick) .shuffle { padding: 3px 10px; border-radius: 999px; border: 2px solid var(--mint-ink, #0e6f6b); background: #fff; color: var(--mint-ink, #0e6f6b); font-size: 12px; }
+:is(#pickuppick, #jokgupick) .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:is(#pickuppick, #jokgupick) .teams > div { border-radius: 8px; padding: 7px 9px; border-top: 5px solid #1c3f94; background: #eef2fb; }
+:is(#pickuppick, #jokgupick) .teams > div.white { border-color: #b9b3a2; background: #f6f3ea; }
+:is(#pickuppick, #jokgupick) .teams h4 { margin: 0 0 3px; font-size: 13px; }
+:is(#pickuppick, #jokgupick) .teams ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; }
+:is(#pickuppick, #jokgupick) .teams li { display: flex; justify-content: space-between; gap: 6px; }
+:is(#pickuppick, #jokgupick) .stat .rel { margin: 6px 0 0; font-size: 12.5px; color: #34404f; }
+:is(#pickuppick, #jokgupick) .stat .rel b { font-size: 12.5px; margin: 0; }
+:is(#pickuppick, #jokgupick) .tip { margin: -2px 0 6px; font-size: 12px; color: #6a7380; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) li button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 6px; margin: 1px 0; padding: 2px 6px;
+  border-radius: 6px; border: 2px solid transparent; background: transparent; color: var(--ink, #16202e); font: 400 13px/1.5 var(--font, sans-serif); text-align: left; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) li button:not(:disabled):hover { border-color: #b9c6e4; background: #fff; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) li button.sel { border-color: #e4572e; background: #fff3ec; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) li button:disabled { cursor: default; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) li button.me b::after { content: ' ★'; color: #e4572e; }
+:is(#pickuppick, #jokgupick) :is(.teams, .bench) small { color: #6a7380; font-size: 11.5px; white-space: nowrap; }
+:is(#pickuppick, #jokgupick) .bench { margin-top: 8px; border-radius: 8px; padding: 7px 9px; background: #f3f1ec; }
+:is(#pickuppick, #jokgupick) .bench h4 { margin: 0 0 3px; font-size: 13px; }
+:is(#pickuppick, #jokgupick) .bench ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+
+:is(#pickupresult, #jokguresult) .card { width: min(560px, 100%); text-align: center; }
+:is(#pickupresult, #jokguresult) .big { margin: 2px 0 4px; font: 400 58px/1 var(--title, sans-serif); color: var(--blue, #143c8c); font-variant-numeric: tabular-nums; }
+:is(#pickupresult, #jokguresult) .big.lost { color: #c0392b; }
+:is(#pickupresult, #jokguresult) .sub { margin: 0 0 10px; font-size: 13px; color: #56606d; }
+:is(#pickupresult, #jokguresult) table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+:is(#pickupresult, #jokguresult) thead th { text-align: left; font-size: 13px; padding: 3px 6px; border-bottom: 3px solid #1c3f94; }
+:is(#pickupresult, #jokguresult) table.white thead th { border-color: #b9b3a2; }
+:is(#pickupresult, #jokguresult) thead td { font-size: 11.5px; color: #6a7380; border-bottom: 3px solid #1c3f94; padding: 3px 4px; }
+:is(#pickupresult, #jokguresult) table.white thead td { border-color: #b9b3a2; }
+:is(#pickupresult, #jokguresult) tbody th { text-align: left; font-weight: 700; padding: 3px 6px; }
+:is(#pickupresult, #jokguresult) tbody th small { margin-left: 6px; font-weight: 700; font-size: 10.5px; color: #6a7380; }
+:is(#pickupresult, #jokguresult) tbody td { padding: 3px 4px; border-bottom: 1px dashed #d8d0bb; }
+:is(#pickupresult, #jokguresult) tbody tr.me { background: #fff3b0; }
+:is(#pickupresult, #jokguresult) .rec { margin: 0; font-weight: 700; font-size: 14px; }
+:is(#pickupresult, #jokguresult) .btns { flex-wrap: wrap; }
+
+@media (max-width: 700px) {
+  :is(#pickuppick, #jokgupick) .cols { grid-template-columns: 1fr; gap: 10px; }
+  :is(#pickuppick, #jokgupick) .card { padding: 14px 13px; }
+  :is(#pickuppick, #jokgupick) .heroes canvas { max-width: 54px; }
+  :is(#pickuphud, #jokguhud) b { font-size: 24px; }
+  :is(#pickuphud, #jokguhud) .bar > div { min-width: 66px; padding: 4px 9px 6px; }
+  :is(#pickuphud, #jokguhud) .msg { font-size: 19px; }
+  :is(#pickupresult, #jokguresult) .big { font-size: 46px; }
+}
+/* a phone held sideways: the cards' two columns kept, less height */
+@media (max-height: 480px) {
+  :is(#pickuphud, #jokguhud) { top: calc(6px + var(--st, 0px)); gap: 4px; }
+  :is(#pickuphud, #jokguhud) b { font-size: 22px; }
+  :is(#pickuphud, #jokguhud) .bar > div { padding: 2px 10px 4px; }
+  :is(#pickuppick, #jokgupick) .heroes canvas { max-width: 44px; }
+  :is(#pickuppick, #jokgupick) .stat .bar { line-height: 1.45; }
+  :is(#pickuptouch, #jokgutouch) button { width: 66px; height: 66px; }
+  :is(#pickuptouch, #jokgutouch) .b-shoot { width: 80px; height: 80px; }
+  :is(#pickuptouch, #jokgutouch) .b-pass { right: calc(108px + var(--sr, 0px)); }
+  :is(#pickuptouch, #jokgutouch) .b-steal { bottom: calc(118px + var(--sb, 0px)); }
+}
+/* a phone held upright: the score at the left, clear of the menu's button */
+@media (max-width: 520px) and (orientation: portrait) {
+  :is(#pickuphud, #jokguhud) .bar { align-self: flex-start; margin-left: 8px; gap: 4px; }
+  :is(#pickuphud, #jokguhud) .bar > div { min-width: 58px; padding: 4px 6px 6px; }
+}

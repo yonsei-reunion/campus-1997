@@ -1,0 +1,13 @@
+/* 족구 (jokgu.js): 창 · 점수판 · 버튼의 모양은 courtgame.css, 여기는 족구에만 있는 것 */
+/* 이번 공격에서 찬 횟수(세 번 안에 넘김) */
+#jokguhud .touches { display: flex; justify-content: center; gap: 6px; margin: 4px 0 0; }
+#jokguhud .touches i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(244, 241, 232, .55); }
+#jokguhud .touches i.on { background: #ffb02e; border-color: #ffb02e; }
+#jokguhud .touches.them i.on { background: #f1eee4; border-color: #f1eee4; }
+#jokguhud .mid b { font-size: 22px; line-height: 1.35; }
+#jokgupick .card { width: min(620px, 100%); }
+#jokgupick .teams { margin-top: 2px; }
+#jokgutouch .b-shoot { background: rgba(192, 57, 43, .7); }
+#jokgutouch .b-pass { background: rgba(28, 63, 148, .7); }
+@media (max-height: 480px) { #jokguhud .mid b { font-size: 16px; } #jokguhud .touches { margin-top: 0; } }
+@media (max-width: 520px) { #jokguhud .mid b { font-size: 17px; line-height: 1.5; } }

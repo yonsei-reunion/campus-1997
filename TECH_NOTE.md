@@ -109,6 +109,8 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `hoops.js` · `ballpose.js` · `shootout.js` | 걷다가 줍는 농구공과 타이밍 슛, 농구 동작(슛 · 받기 · 줍기 · 패스), 1분 슛 게임. 처음 화면에서는 받지 않음 |
 | `ballflight.js` | 농구공이 날아가는 길: 림 · 백보드에 부딪힘과 들어감(`stepShot`), 중력 · 공 반지름 · 림 · 백보드 치수. 농구 시합과 1분 슛 게임이 함께 씀(three.js 없음, `npm test`) |
 | `pickup.js` · `pickuprules.js` · `hoopspose.js` | 농구 시합: 대강당 앞 농구장의 3 : 3 ~ 6 : 6 경기(선수 · 공 · 규칙 · 상대 AI · 옆에서 보는 카메라), three.js 없는 자료(선수 열둘의 포지션 · 능력치 · 슛을 놓는 때, 팀 짜기, 슛 확률), 시합에만 쓰는 클립과 그 위의 팔 IK(드리블 · 레이업 · 덩크 · 점프 · 뺏기 · 수비: 캐릭터 페이지도 씀). 게임을 열 때 받음 |
+| `courtgame.js` · `courtgame.css` | 대강당 앞마당의 두 경기(농구 시합 · 족구)가 함께 쓰는 것: 팀 이름 · 색과 윗옷, 소리, 코트 좌표, 화면 글(외침 · 알림), 가상 스틱, 고르는 창 · 점수판 · 버튼의 모양 |
+| `jokgu.js` · `jokgurules.js` · `jokgupose.js` · `jokgu.css` | 족구: 진행 · 입력 · 카메라, three.js 없는 규칙과 셈(공의 바운드 · 네트 · 판정 · 점수 · 컴퓨터의 선택: `npm test`), 발 · 머리의 동작(다리 IK)과 축구공 |
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
@@ -543,6 +545,22 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 전적은 이 브라우저의 `localStorage` `y97-pickup-records` 에만 남습니다(전체 순위 없음: `games.js` `NO_RANK`).
 - 헤드리스 확인: `__y97.pickup.start({ hero, mode, n, mins, level, goal })` 로 바로 시작하고, `auto = true` 면 우리 팀도 스스로 뜁니다. `manual = true` 뒤 `frame(1/30)` 을 돌리면 그리지 않고 한 판(4분)을 3초에 끝내고, `counts` 에 슛 종류별 성공 · 실패, 스틸 · 블록 · 아웃 · 리바운드 · 페이크(`fake`, 속은 수비 `fake+`) · 크로스오버(`cross`, 따돌림 `cross+`) · 스크린에 걸림(`screen`) · 수비를 밀다 뺏김(`strip`) · 뛰어오르다 수비와 부딪힘(`bump`) 횟수가 쌓입니다. 동작만 볼 때는 캐릭터 페이지의 주소 `people.html?move=덩크&slow=0.3#p04`(동작 이름 · 농구 동작의 빠르기 · 크게 볼 사람). `shotLog = []` 를 두면 슛마다 출발점 · 겨냥점 · 속도 · `chance` 가 쌓여 node 에서 `stepShot` 으로 다시 날려 볼 수 있습니다. `view = { p, dx, dy, dz, fov }` 는 한 선수를 가까이서 보고, `view = { pos: [x, y, z], look: [x, y, z], fov }` 는 코트 좌표의 아무 곳에 카메라를 둡니다(안내 영상 `tools/trailer/pickup_segments.js`).
 
+### 족구
+
+대강당 앞 족구장(`campus.json` `statues.jokgu`: 고증 4.5)에서 2 : 2 로 하는 11점 한 세트입니다(`jokgu.js`, `?game=jokgu`). 첫 화면 · 메뉴에서 열 때 `import()` 합니다.
+
+- 규칙과 셈은 `jokgurules.js` 한 곳에 있고 화면을 모릅니다.
+  - `advance`: 공을 1/240 s 걸음으로 보내며 일어난 일(`bounce` · `cross` · `tape` · `net` · `under` · `around` · `roll`)을 알림. `predict` 는 같은 셈으로 앞일을 미리 냄
+  - `Rally`: 그 일과 차기(`touch`)로 한 랠리를 판정. 세 번 안에, 찰 때마다 그 앞에 한 번까지 튀겨도 됨, 한 사람이 잇달아 두 번 차지 않음, 선에 닿으면 안
+  - `struck(from, shot, q)`: 겨냥과 어긋남(`q`, 0 ~ 1)에서 공의 처음 속도를 냄. 어긋날수록 `SPREAD` 만큼 흩어지고 낮게 깔려 네트에 걸림
+  - `taker` · `meet` · `choose` · `openSpot`: 누가 맡을지, 어디서 만날지, 같은 편에게 띄울지 넘길지, 빈 곳. 난이도는 `LEVELS`(달리기 · 반응 · 어긋남 · 공의 빠르기 · 빈 곳을 고를 확률)
+- 공의 길이 바뀔 때마다 `replan()` 이 갈 길(`samples`)과 맡을 사람(`plan`)을 새로 정합니다. 넘어가는 공은 찬 순간부터 받을 편이 움직입니다.
+- 내가 누르면(`press`) 그때부터 0.62 s 안에서 차기 가장 좋은 때를 찾아, 그보다 `LEAD`(0.22 s) 앞에 눌렀으면 `q` 가 0에 가깝습니다. 흰 고리(`beat`)는 그때에 맞춰 줄어듭니다. 맡은 공 쪽으로 방향을 대강 누르면 그 자리로 곧장 이끕니다(`move`).
+- 차기(`startSwing`)는 공에 닿을 때와 자리를 먼저 정하고 몸을 그 뒤로 옮깁니다. 프레임 안에서도 닿는 순간까지만 공을 보낸 뒤 찹니다(`ballStep`). 자세는 `jokgupose.js` 가 발목을 그 자리로 보냅니다(발은 `Root` 의 자식이라 자리와 회전을 따로 줌).
+- 걷는 사람: 경기하는 동안 `Crowd.keepOff({ x, y, r })`(`life.js`)가 코트 둘레를 비웁니다. 그 안을 걷던 사람은 길을 따라 밖으로 옮기고, 오던 사람은 길 끝에서처럼 돌아섭니다. 농구 시합도 이것을 씁니다(전에는 0.25 s 마다 감춘 사람을 `crowd.view` 가 다음 프레임에 다시 보이게 했음).
+- 전적은 이 브라우저의 `localStorage` `y97-jokgu-records` 에만 남습니다(`NO_RANK`).
+- 헤드리스 확인: `__y97.loadJokgu()` 뒤 `__y97.jokgu.start({ hero, level, teams })`, `auto = true` 면 내 선수도 스스로 뜁니다. `manual = true` 뒤 `frame(1/30)` 을 돌리면 한 세트를 몇 초에 끝내고 `log`(점수마다 이긴 팀 · 까닭 · 찬 횟수) · `counts` 에 쌓입니다. `view = { p, dx, dy, dz, fov }` 로 한 사람을 가까이 봅니다.
+
 ### 달리기
 
 - 캠퍼스 달리기(`race.js`): 코스 다섯 가운데 하나를 골라 문(땅에 선 빛의 고리)을 차례로 지나 결승까지의 시간을 잽니다. 첫 화면 「캠퍼스 달리기」나 메뉴(<kbd>Esc</kbd>)에서 코스 카드를 열 때 `import()` 합니다(`window.__y97.loadRace()`).
@@ -750,7 +768,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 
 - 시작 버튼 전에 받는 양(전): 데스크톱 326건 · 37.8 MB, 폰 경로 320건 · 35.6 MB. 시작 뒤 데스크톱 29.8 MB(칸 12.8, 2K 텍스처 15.1), 폰 경로 16.8 MB
   - 시작 전 37.8 MB: WebP 14.0, JPG 10.0, 칸 GLB 4.7, 그 밖의 GLB 2.0, PNG 1.9, 사람 GLB 1.6, HDR 1.0, JSON 0.76, 글꼴 0.6, JS 0.6
-  - 코드는 미니 게임 아홉 모듈이 이미 따로 받아져 더 쪼갤 것이 없음. 다른 계절의 잎, 250 m 밖의 칸, 2K 텍스처, 정문 밖 GLB 도 이미 늦게 받음
+  - 코드는 미니 게임 열 모듈이 이미 따로 받아져 더 쪼갤 것이 없음. 다른 계절의 잎, 250 m 밖의 칸, 2K 텍스처, 정문 밖 GLB 도 이미 늦게 받음
 - 같은 날 줄인 것: 시작 전 37.8 → 34.6 MB, 폰 경로 35.6 → 32.5 MB
   - 관목의 겉면 텍스처(`hedge_*.jpg` 와 노멀 맵): WebP 로. `tools/make_shrub_textures.py` 가 JPG 를 저장한 그 그림에서, 그 그림에 대한 PSNR 이 JPG 이상인 가장 낮은 품질로 만듭니다(`webp_textures.py` `src_webp`, PBR 맵과 같은 규칙). 여름 한 벌 4.93 → 3.10 MB, 폰(색만) 1.85 → 0.97 MB. 다시 만든 JPG · 잎 PNG 는 바이트까지 전과 같음
   - 시작 화면 배경(`baekyangro_1997_pano.jpg`, 2100 px · 724 KB): 1400 px WebP 사본 179 KB(`_bg.webp`). 추억 카드는 원본 그대로

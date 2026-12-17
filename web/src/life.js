@@ -517,6 +517,27 @@ export class Crowd {
   }
   get hidden() { return !!this._hidden; }
 
+  // a round of ground nobody of the crowd comes onto ({ x, y, r }; null: again as ever): the court of a game under way
+  // (courtgame.js). Those walking in it are put back along their way to its edge, those who stand or sit there (and
+  // whose whole way lies in it) are gone meanwhile; whoever comes to it turns round, as at their path's end
+  keepOff(zone) {
+    this.zone = zone;
+    const v = new THREE.Vector2();
+    for (const p of this.people) {
+      p.away = false;
+      const h = p.a.holder.position;
+      if (!zone || !this.inZone(p.walking ? p.path.at(p.s, v).x : h.x, p.walking ? v.y : -h.z)) continue;
+      p.away = true;
+      if (!p.walking) continue;
+      for (let k = 1; p.away && k * 0.5 < p.path.length; k++) for (const s of [p.s - k * 0.5, p.s + k * 0.5]) {
+        if (s < 0 || s > p.path.length || this.inZone(p.path.at(s, v).x, v.y)) continue;
+        p.dir = s < p.s ? -1 : 1;
+        p.s = s; p.off = p.offTo = 0; p.v = 0; p.away = false;
+        break;
+      }
+    }
+  }
+  inZone(x, y) { const z = this.zone; return (x - z.x) ** 2 + (y - z.y) ** 2 < z.r * z.r; }
   // circles the player collides with (one reused circle per person: this runs every frame)
   // keep: appended to what out holds (the town's people after the campus's: main.js)
   movers(px, py, out = [], keep = false) {
@@ -561,6 +582,7 @@ export class Crowd {
     const v = this.v, d = this.d;
     for (const p of this.people) {
       const a = p.a, hp = a.holder.position;
+      if (p.away) { if (a.holder.parent) this.scene.remove(a.holder); continue; }
       const far = (hp.x - camPos.x) ** 2 + (hp.z - camPos.z) ** 2;
       let speed = 0, want = null, strideSpeed = 0;
       if (p.walking) {
@@ -604,6 +626,10 @@ export class Crowd {
             d.multiplyScalar(-1);
           }
           p.path.at(p.s, v);
+          if (this.zone && this.inZone(v.x, v.y)) {
+            p.s -= p.dir * speed * dt;
+            if (!this.inZone(p.path.at(p.s, v).x, v.y)) { p.dir = -p.dir; p.off = -p.off - 2 * p.side; d.multiplyScalar(-1); }
+          }
           // sideways no faster than the stride allows (nobody slides standing), and facing where that takes them
           const step = Math.max(-1, Math.min(1, (p.offTo - p.off) / (SIDESTEP * dt || 1))) * SIDESTEP * Math.min(1, speed / p.speed + 0.25);
           p.off += step * dt;

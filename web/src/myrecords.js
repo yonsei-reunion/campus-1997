@@ -1,5 +1,5 @@
 // 이 브라우저의 미니 게임 기록 한 줄씩: 메뉴(Esc)의 미니 게임 카드와 출발 창의 미니 게임 버튼(main.js)이 쓴다.
-// 기록은 게임마다 localStorage 에 있다(src/race.js · photoquiz.js · pager.js · cheer.js · timetable.js · bdaygame.js · pickup.js · billiards/match.js,
+// 기록은 게임마다 localStorage 에 있다(src/race.js · photoquiz.js · pager.js · cheer.js · timetable.js · bdaygame.js · pickup.js · jokgu.js · billiards/match.js,
 // 슛 게임은 main.js shootBest). 코스 · 시간표 · 곡마다 따로 쌓이는 셋은 이름을 붙인다.
 //   캠퍼스 달리기: 마지막으로 달린 코스의 최고 시간
 //   강의실 찾기: 마지막으로 한 시간표의 최고 시간, 쉬운 모드는 따로
@@ -67,8 +67,11 @@ function cheer() {
 }
 
 // 농구 시합: [{ us, them, at, … }] (순위 없이 전적만: src/pickuprules.js tally)
-function pickup() {
-  const { win, lose } = tally(read('y97-pickup-records'));
+const pickup = () => winLose('y97-pickup-records');
+// 족구: [{ us, them, at, level, hero }] (순위 없이 전적만: src/jokgu.js)
+const jokgu = () => winLose('y97-jokgu-records');
+function winLose(key) {
+  const { win, lose } = tally(read(key));
   return win + lose ? `${win}승${NB}${lose}패` : '';
 }
 
@@ -94,6 +97,7 @@ export function myRecords() {
     class: lecture(),
     bday: bday < Infinity ? mine(mmss(bday)) : '',
     pickup: pickup(),
+    jokgu: jokgu(),
     billiards: billiards(),
   };
 }

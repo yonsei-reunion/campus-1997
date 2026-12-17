@@ -2121,7 +2121,8 @@ async function main() {
   // 농구 시합 (src/pickup.js): basketball on the court before 대강당, three to six a side, with its own view from the
   // side and its own keys: the walker waits on the court unseen while it is on
   let pickup = null, pickupLoad = null;
-  pickupFace = (id) => pickup?.drawFace(id);
+  let jokgu = null, jokguLoad = null;
+  pickupFace = (id) => { pickup?.drawFace(id); jokgu?.drawFace(id); };
   // (the court's own balls, hoops.js, lie where they are but are not seen meanwhile)
   const courtBalls = (on) => { for (const b of ball?.balls ?? []) b.mesh.visible = on; };
   const pickupGame = { on: () => !!pickup?.on, busy: () => !!pickup?.busy, stop: () => pickup?.stop(),
@@ -2132,12 +2133,14 @@ async function main() {
   // (its players who are nobody to walk as -- 민수, the professor, a staff member -- have no portrait on the title card:
   // theirs are drawn on canvases of their own when the game is first asked for, and its picker told as each comes in)
   const benchPics = new Map();
-  const benchFaces = (ids) => {
+  const benchFaces = (all) => {
+    const ids = all.filter((id) => !HEROES.includes(id) && !benchPics.has(id));        // (족구 has the same ones)
     for (const id of ids) benchPics.set(id, Object.assign(document.createElement('canvas'), { width: 150, height: 190 }));
-    if (ids.length) portraits(cast, ids, (id, bmp) => { benchPics.get(id).getContext('2d').drawImage(bmp, 0, 0); bmp.close(); pickup?.drawFace(id); });
+    if (ids.length) portraits(cast, ids, (id, bmp) => { benchPics.get(id).getContext('2d').drawImage(bmp, 0, 0); bmp.close(); pickupFace(id); });
   };
-  const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup, IDS }) => (benchFaces(IDS.filter((id) => !HEROES.includes(id))), pickup = new Pickup({
-    scene, camera, player, cast, sound, crowd, shadows, blobs, mobile: MOBILE, court: S.court, hero: () => heroId,
+  // what 농구 시합 and 족구 (the two games on 대강당's yard, courtgame.js) are given: entry: theirs in `games`
+  const courtOpts = (key, entry, where) => ({
+    scene, camera, player, cast, sound, crowd, shadows, blobs, mobile: MOBILE, hero: () => heroId,
     ensure: (x, y) => chunks.ensure(x, y),
     portrait: (id) => pickEl.querySelector(`button[data-id=${id}] canvas`) ?? benchPics.get(id),
     fade: (on, text = null) => { if (text) $('#fade').dataset.wait = text; return fadeTo(on, !!text); },
@@ -2148,7 +2151,7 @@ async function main() {
       shootout?.stop();
       race?.stop();
       race?.closePicker();
-      stopGames(pickupGame);
+      stopGames(entry);
       digicam.close();
       if (ui.memoryOpen) ui.closeMemory();
       if (ui.mapOpen) ui.toggleMap(false);
@@ -2164,27 +2167,42 @@ async function main() {
       courtBalls(false);
       forest.update(camera.position, true);
     },
-    onFail: (err) => { player.enabled = started && !paused; gameFailed('pickup', err); },
+    onFail: (err) => { player.enabled = started && !paused; gameFailed(key, err); },
     onPickClosed: () => { player.enabled = started && !paused; },
     onQuit: () => {
       courtBalls(true);
       player.keys.clear();
       touch.reset();
       resume();
-      ui.toast('농구장에서 산책을 이어 가요');
+      ui.toast(`${where}에서 산책을 이어 가요`);
     },
-  }))).catch((err) => { pickupLoad = null; return gameFailed('pickup', err); }));
-  const openPickup = async (e) => {
+  });
+  const openCourt = (load) => async (e) => {
     e?.stopPropagation(); e?.currentTarget?.blur();
-    const g = await loadPickup();
+    const g = await load();
     if (!g || g.on) return;
     if (started) { paused = false; $('#pause').hidden = true; player.enabled = false; }
     g.openPicker();
   };
+  const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup, IDS }) => (benchFaces(IDS), pickup = new Pickup({ ...courtOpts('pickup', pickupGame, '농구장'), court: S.court })))
+    .catch((err) => { pickupLoad = null; return gameFailed('pickup', err); }));
+  const openPickup = openCourt(loadPickup);
   $('#pickup-start').hidden = !S.court;
   $('#pickup-start').addEventListener('click', (e) => { sound.start(); openPickup(e); });
   $('#pickup-go').addEventListener('click', openPickup);
   $('#pickup-quit').addEventListener('click', (e) => { e.stopPropagation(); pickup?.stop(); });
+  // 족구 (src/jokgu.js): two a side over the net on the yard's south half, the other three played by the computer
+  const jokguGame = { on: () => !!jokgu?.on, busy: () => !!jokgu?.busy, stop: () => jokgu?.stop(),
+    update: (dt, t, p) => { if (jokgu?.active && ball?.free.mesh.visible) courtBalls(false); jokgu?.update(dt, t, p); },
+    pauseButtons: (game) => { $('#jokgu-go').hidden = game || !S.jokgu; $('#jokgu-quit').hidden = !jokgu?.on; } };
+  games.push(jokguGame);
+  const loadJokgu = () => (jokguLoad ||= import('./jokgu.js').then(({ Jokgu, IDS }) => (benchFaces(IDS), jokgu = new Jokgu({ ...courtOpts('jokgu', jokguGame, '족구장'), court: S.jokgu })))
+    .catch((err) => { jokguLoad = null; return gameFailed('jokgu', err); }));
+  const openJokgu = openCourt(loadJokgu);
+  $('#jokgu-start').hidden = !S.jokgu;
+  $('#jokgu-start').addEventListener('click', (e) => { sound.start(); openJokgu(e); });
+  $('#jokgu-go').addEventListener('click', openJokgu);
+  $('#jokgu-quit').addEventListener('click', (e) => { e.stopPropagation(); jokgu?.stop(); });
   // 강의실 찾기 (src/timetable.js): a timetable picked from the title card or the settings card, its halls' doors in turn
   let lecture = null, lectureLoad = null;
   const lectureGame = {
@@ -2259,7 +2277,7 @@ async function main() {
   // a mini game under way has its address (./?game=<key>) as a history entry (src/nav.js): the browser's back lets go
   // of it, to the title card when it was started from there, else to the walk. Each game marks the body while it is
   // on (the class names below); the click that started it says from where
-  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday', pickup: 'pickup' };
+  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday', pickup: 'pickup', jokgu: 'jokgu' };
   let gameOn = null, gameFromTitle = false, clickOnTitle = false;
   addEventListener('click', () => { clickOnTitle = !started; }, true);
   new MutationObserver(() => {
@@ -2605,8 +2623,8 @@ async function main() {
     if (indoor?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
-    // (농구 시합 has its own keys: here only the settings card)
-    if (pickup?.active) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
+    // (농구 시합 and 족구 have their own keys: here only the settings card)
+    if (pickup?.active || jokgu?.active) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
     // (the settings card is open: Enter is its focused button's, and no card opens behind it)
     if (paused && (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')) return;
     if (e.code === 'KeyB' && !ui.memoryOpen) { enterBird(); return; }
@@ -2913,7 +2931,7 @@ async function main() {
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
-    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; },
+    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; }, loadJokgu, get jokgu() { return jokgu; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
     // (the kits whole for it: it draws them from above, tile by tile)
     bakeSunMap: async () => {
@@ -2956,6 +2974,7 @@ async function main() {
   $('#class-start').disabled = false;
   $('#bday-start').disabled = false;
   $('#pickup-start').disabled = false;
+  $('#jokgu-start').disabled = false;
   $('#billiards-start').disabled = false;
   document.querySelectorAll('#panel-indoor button').forEach((b) => { b.disabled = false; });
   // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game
