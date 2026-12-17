@@ -11,6 +11,8 @@
 // c 표지 그림의 주소(알라딘 · 예스24, 둘 다 CORS 로 줌: 3D 평대의 캔버스에도 그림), ed 그 표지의 판(출판사 · 서점 사이트에 적힌
 // 출간 연월). 1997년이나 그 전에 나온 판만 쓴다(뒤의 개정판 · 다른 출판사 판은 쓰지 않음). 그런 판의 그림이 없는 책은 c 없이
 // 글자 표지로 둔다
+import { TEXTS } from './texts97.js';
+
 export const BOOKS = [
   // 이 서점 서가에 있던 책: 1997-10-29 경찰이 압수한 25권 가운데 기사에 이름이 나온 둘
   { id: 'capital', t: '자본론', by: '카를 마르크스 지음', pub: '', won: null, at: ['1997-11-03', 1, '「오늘의 책」 등 사회과학 서점 운영인 4명 구속'],
@@ -152,8 +154,10 @@ export const namesOf = (b) => b.by.replace(/ (지음|엮음|옮김)/g, '');
 export const won = (n) => (n ? `${n.toLocaleString('ko-KR')}원` : '');
 // 「1997년 4월 14일 5면」
 export const issueOf = (b) => { const [y, m, d] = b.at[0].split('-').map(Number); return `연세춘추 ${y}년 ${m}월 ${d}일 ${b.at[1]}면`; };
+// 책가방에 담을 수 있는 책 모두: 평대의 책과 슬기샘의 수업 교재(texts97.js)
+export const ALL = [...BOOKS, ...TEXTS];
 // 주소에 실은 책 id 목록(?books=a.b.c) → 아는 책만, 차례대로, 한 번씩
 export const pickBooks = (ids) => {
   const seen = new Set();
-  return String(ids ?? '').split(/[.,]/).map((id) => BOOKS.find((b) => b.id === id)).filter((b) => b && !seen.has(b.id) && seen.add(b.id));
+  return String(ids ?? '').split(/[.,]/).map((id) => ALL.find((b) => b.id === id)).filter((b) => b && !seen.has(b.id) && seen.add(b.id));
 };

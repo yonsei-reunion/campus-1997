@@ -22,6 +22,8 @@ import { crowdLook, locomotion, play, STUDENTS } from './characters.js';
 import { ArmPose } from './armpose.js';
 import { bake } from './bakepose.js';
 import { covers, spines } from './bookpics.js';
+import { coverUrl, inkOf, namesOf } from './books97.js';
+import { TEXTS } from './texts97.js';
 import { FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
 import { hallLight } from './studenthall-light.js';
 import { Room, UV1 } from './indoorroom.js';
@@ -54,6 +56,7 @@ const ROUNDS = [
   { h: B1, pts: [[35.7, 20.9], [42.9, 20.1], [47.9, 20.1]], face: [[-1, 0.3], [0, -1]], wait: [6, 9] },                                                                         // 슬기샘: the door - the stands
 ];
 const STROLL = 1.15;
+const X_COLS = 6, X_ROWS = 4;               // the course books' covers (texts97.js) in one picture
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 function bend(bone, axis, angle) {          // (library.js bendWorld)
@@ -156,6 +159,10 @@ export class StudentHall extends Room {
     // ---- goods
     M.books = std({ roughness: 0.75, map: tex(spines(mob)) });
     M.covers = std({ roughness: 0.6, map: tex(covers(sz)) });
+    // the course books on the table by the counter (texts97.js): the name, who wrote it and the publisher on a plain cover,
+    // the cover's picture over it as it comes in (bookshop.js drawTitles · drawCovers)
+    this.textCv = canvas(X_COLS * (mob ? 96 : 192), X_ROWS * (mob ? 128 : 256), () => {});
+    M.texts = std({ roughness: 0.6, map: tex(this.textCv) });
     M.snacks = pic(1024, 512, (x, w, h) => {                        // bags of snacks on dark shelves
       const r = rnd(21), C = ['#d8742a', '#e0a53a', '#b5362c', '#8c4a24', '#e6c64e', '#4a7a4e', '#c9502e'];
       x.fillStyle = '#2a2320'; x.fillRect(0, 0, w, h);
@@ -340,7 +347,57 @@ export class StudentHall extends Room {
     })();
     this.M = M;
     this.drawPoster();
+    this.drawTexts();
+    const words = TEXTS.map((b) => b.t + namesOf(b) + b.pub).join('');
+    if (words) Promise.all(['700', '500'].map((w) => document.fonts?.load(`${w} 64px "Noto Sans KR"`, words))).then(() => { if (!this.gone) this.drawTexts(); }).catch(() => {});
     return M;
+  }
+  drawTexts() {
+    const cv = this.textCv, x = cv.getContext('2d'), cw = cv.width / X_COLS, ch = cv.height / X_ROWS;
+    // (broken between words; a word too long for a line, between its letters)
+    const lines = (text, maxW) => {
+      const o = []; let l = '';
+      o.cut = false;
+      for (const word of text.split(' ')) {
+        const t = l ? l + ' ' + word : word;
+        if (x.measureText(t).width <= maxW) { l = t; continue; }
+        if (l) o.push(l);
+        l = '';
+        for (const c of [...word]) { if (x.measureText(l + c).width > maxW && l) { o.push(l); l = c; o.cut = true; } else l += c; }
+      }
+      if (l) o.push(l);
+      return o;
+    };
+    this.art ??= {};
+    TEXTS.slice(0, X_COLS * X_ROWS).forEach((b, i) => {
+      const x0 = (i % X_COLS) * cw, y0 = Math.floor(i / X_COLS) * ch, [bg, fg] = inkOf(b.id), pad = cw * 0.1;
+      x.fillStyle = bg; x.fillRect(x0, y0, cw, ch);
+      x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(x0, y0, cw * 0.035, ch);                // (the spine's side)
+      x.fillStyle = fg; x.textAlign = 'left'; x.textBaseline = 'top';
+      let size = ch * 0.105, L = [];
+      for (; size > ch * 0.055; size *= 0.92) { x.font = `700 ${Math.round(size)}px ${FONT}`; L = lines(b.t, cw - pad * 2); if (L.length <= 4 && !L.cut) break; }
+      L.slice(0, 5).forEach((l, k) => x.fillText(l, x0 + pad, y0 + ch * 0.1 + k * size * 1.2));
+      const y1 = y0 + ch * 0.1 + Math.min(5, L.length) * size * 1.2 + ch * 0.04;
+      x.font = `500 ${Math.round(ch * 0.055)}px ${FONT}`;
+      lines(namesOf(b), cw - pad * 2).slice(0, 2).forEach((l, k) => { if (y1 + (k + 1) * ch * 0.07 < y0 + ch * 0.84) x.fillText(l, x0 + pad, y1 + k * ch * 0.07); });
+      x.fillRect(x0 + pad, y0 + ch * 0.87, cw - pad * 2, Math.max(1, ch * 0.006));
+      if (b.pub) { x.font = `500 ${Math.round(ch * 0.048)}px ${FONT}`; x.fillText(b.pub, x0 + pad, y0 + ch * 0.895); }
+      const put = (img) => {
+        const iw = img.naturalWidth, ih = img.naturalHeight, k = Math.min(iw / cw, ih / ch), sw = cw * k, sh = ch * k;
+        if (!iw || !ih) return;
+        x.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x0, y0, cw, ch);
+        x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(x0, y0, cw * 0.035, ch);
+      };
+      const url = coverUrl(b, cw);
+      if (this.art[b.id]?.complete) put(this.art[b.id]);
+      else if (url && !this.art[b.id]) {
+        const img = this.art[b.id] = new Image();
+        img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
+        img.onload = () => { if (!this.gone) { put(img); this.M.texts.map.needsUpdate = true; } };
+        img.src = url;
+      }
+    });
+    if (this.M?.texts) this.M.texts.map.needsUpdate = true;
   }
   // 「오늘의 메뉴」 (이중윤 동문's photo of 2001): a green head, a cream board; two green plates of the hours, a wooden
   // tag and a light blue frame to each dining hall. The photo's dishes cannot be read: the one dish known of 1997
@@ -899,7 +956,7 @@ export class StudentHall extends Room {
     for (const [u0, u1, v0, v1] of this.TABLES) {
       const t = B1 + 0.78;
       this.ubox('white', u0, u1, v0, v1, B1 + 0.06, t, 'tfkse'); this.ubox('dark', u0 + 0.03, u1 - 0.03, v0 + 0.03, v1 - 0.03, B1, B1 + 0.06, 'fkse');
-      this.piles(u0, u1, v0, v1, t, r);
+      this.piles(u0, u1, v0, v1, t, r, v0 === 11.9);            // (the table nearest the counter: the course books)
       this.box(c, u0 - 0.02, u1 + 0.02, v0 - 0.02, v1 + 0.02); this.shade(u0, u1, v0, v1, B1);
     }
     this.counter();
@@ -940,13 +997,18 @@ export class StudentHall extends Room {
     this.cases.push({ o, d, n, len, depth });
   }
   // books lying in piles on a table's top
-  piles(u0, u1, v0, v1, t, r) {
-    const nu = Math.floor((u1 - u0 - 0.06) / 0.25), nv = Math.floor((v1 - v0 - 0.06) / 0.31);
+  // (texts: the tops are the course books of texts97.js, one after the other)
+  piles(u0, u1, v0, v1, t, r, texts = false) {
+    const nu = Math.floor((u1 - u0 - 0.06) / 0.25), nv = Math.floor((v1 - v0 - 0.06) / 0.31), nt = Math.min(TEXTS.length, X_COLS * X_ROWS);
+    let n = 0;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       if (r() < 0.06) continue;
       const cu = u0 + 0.04 + (i + 0.5) * (u1 - u0 - 0.08) / nu, cv = v0 + 0.04 + (j + 0.5) * (v1 - v0 - 0.08) / nv, a = 0.08 + r() * 0.02, e = 0.11 + r() * 0.02, h = t + 0.03 + r() * 0.12;
       const k = Math.floor(r() * 16), x = (k % 4) / 4, y = 1 - Math.floor(k / 4) / 4;
-      this.face('covers', [[cu - a, cv - e, h], [cu + a, cv - e, h], [cu + a, cv + e, h], [cu - a, cv + e, h]], [0, 0, 1], [x, y - 0.25, x + 0.25, y - 0.25, x + 0.25, y, x, y]);
+      if (texts && nt) {
+        const q = n++ % nt, tx = (q % X_COLS) / X_COLS, ty = 1 - Math.floor(q / X_COLS) / X_ROWS;
+        this.face('texts', [[cu - a, cv - e, h], [cu + a, cv - e, h], [cu + a, cv + e, h], [cu - a, cv + e, h]], [0, 0, 1], [tx, ty - 1 / X_ROWS, tx + 1 / X_COLS, ty - 1 / X_ROWS, tx + 1 / X_COLS, ty, tx, ty]);
+      } else this.face('covers', [[cu - a, cv - e, h], [cu + a, cv - e, h], [cu + a, cv + e, h], [cu - a, cv + e, h]], [0, 0, 1], [x, y - 0.25, x + 0.25, y - 0.25, x + 0.25, y, x, y]);
       const copies = Math.round((h - t) / 0.028);
       for (const [p, q] of [[[a, -e], [a, e]], [[a, e], [-a, e]], [[-a, -e], [a, -e]]]) {
         const P = ([du, dv], z) => [cu + du, cv + dv, z];
@@ -1393,6 +1455,7 @@ export class StudentHall extends Room {
     const p = this.o.player;
     if (this.sitting && p) { p.scripted = false; p.hideBody = false; this.sitting = null; }
     this.dropTray();
+    this.gone = true;
     this.lightMap.dispose();
     super.dispose();
     for (const q of [...this.people, ...this.walkers]) q.a.holder.parent?.remove(q.a.holder);

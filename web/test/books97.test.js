@@ -1,7 +1,8 @@
 // 오늘의 책 평대의 책 (src/books97.js): 책 자료와 계절 · 주소 규칙.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOOKS, SEASON_DAY, booksFor, pickBooks, issueOf, namesOf, inkOf, won, coverUrl, coverSite } from '../src/books97.js';
+import { ALL, BOOKS, SEASON_DAY, booksFor, pickBooks, issueOf, namesOf, inkOf, won, coverUrl, coverSite } from '../src/books97.js';
+import { TEXTS } from '../src/texts97.js';
 import { onulBoards } from '../src/onulboards.js';
 
 test('책마다 id 가 다르고, 제목 · 지은이 · 실린 지면 · 소개가 있다', () => {
@@ -56,6 +57,30 @@ test('표지 그림의 크기: 그릴 너비에 맞게', () => {
   assert.match(coverUrl(al, 192), /\/cover200\//);
   assert.match(coverUrl(ye, 96), /\/M$/);
   assert.match(coverUrl(ye, 192), /\/L$/);
+});
+
+test('슬기샘의 수업 교재: 수업 · 근거 · 소개가 있고 id 가 평대의 책과 겹치지 않는다', () => {
+  assert.equal(new Set(ALL.map((b) => b.id)).size, ALL.length);
+  assert.equal(ALL.length, BOOKS.length + TEXTS.length);
+  assert.ok(TEXTS.length >= 12 && TEXTS.length <= 24, `교재 ${TEXTS.length}권`);       // (진열대 그림 6 x 4 칸)
+  for (const b of TEXTS) {
+    assert.match(b.id, /^[a-z0-9]+$/, b.id);
+    assert.ok(b.t && b.by && b.pub && b.course && b.col && b.src && b.say, b.id);
+    assert.ok(b.say.length <= 80, `${b.id}: 소개 ${b.say.length}자`);
+    assert.match(b.src, /(199[6-9])년 \d+월/, b.id);                               // (근거의 저장 · 발행 연월)
+    assert.ok(['y', 'n'].includes(b.sure), b.id);
+    assert.equal(b.won, null, b.id);                                              // (1997년 값이 적힌 자료 없음)
+    assert.ok(inkOf(b.id) && namesOf(b).length, b.id);
+    if (!b.c) { assert.equal(coverUrl(b), null, b.id); assert.equal(b.ed, undefined, b.id); continue; }
+    assert.match(b.c, /^https:\/\/image\.aladin\.co\.kr\/product\/\d+\/\d+\/cover200\/[0-9A-Za-z_]+\.(jpg|gif)$/, b.id);
+    const y = Number(b.ed?.match(/(\d{4})년/)?.[1]);
+    assert.ok(y >= 1980 && y <= 1997, `${b.id}: ${b.ed}`);
+  }
+  assert.ok(TEXTS.filter((b) => b.sure === 'y').length >= 10);
+});
+
+test('책가방 주소에는 교재도 실린다', () => {
+  assert.deepEqual(pickBooks('psych.toji.psych').map((b) => b.id), ['psych', 'toji']);
 });
 
 test('실린 곳과 값의 글', () => {
