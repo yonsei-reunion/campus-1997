@@ -2491,7 +2491,7 @@ async function main() {
   const unionInside = (x, y, z) => {
     if (!UNION_DOOR || z < UNION_DOOR.z - 3.6 || z > UNION_DOOR.z + 3) return false;
     const { frame: f, front } = UNION_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
-    return u > 0.5 && u < front.len && v > 1.9 && v < 24.6;
+    return u > 0.5 && u < front.len + 16.6 && v > 1.9 && v < 24.6;      // (to the far wall of 맛나샘, south of the main block: studenthall.js MAT)
   };
   const stationZone = (n) => {
     if (unionInside(n.x, n.y, n.z)) return 8;

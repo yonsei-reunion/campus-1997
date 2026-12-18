@@ -1,14 +1,16 @@
-// 학생회관 안 (2026-12-17): 1층 현관 홀 · 맛나샘(식당)과 지하 1층 슬기샘(서점). 따로 그린 장면(main.js enterIndoor:
+// 학생회관 안 (2026-12-17): 1층 현관 홀 · 하얀샘(매점) · 맛나샘(식당)과 지하 1층 슬기샘(서점). 따로 그린 장면(main.js enterIndoor:
 // 「학생회관 안으로 들어가시겠습니까?」 뒤에 불러옴; 안에 있는 동안 캠퍼스는 그리지 않음). 모든 면을 여기서 그린다.
 //
 // 고증 3.3.1. 사진에서 옮긴 것:
 // - 학교 홈페이지 「교내시설」의 사진(1997년 5월 저장, reference/학교홈페이지/Html_School_Facility_*.jpg)
-//   식당(5): 크림색 벽 · 아래쪽이 짙은 회색인 네모 기둥, 검은 의자 넷이 한 줄인 긴 식탁, 흰 천장의 형광등, 안쪽 벽의 흰
-//   간판(붉은 밑줄, 「후라이드치킨」)과 매점 칸, 음료 냉장고 둘, 화분, 기둥에 붙은 주황 벽보, 벽시계
+//   하얀샘(5: 1996-11 저장 「생활협동조합」 쪽이 「하얀샘」 제목 바로 밑에 실은 사진): 크림색 벽 · 아래쪽이 짙은 회색인 네모
+//   기둥, 검은 의자 넷이 한 줄인 긴 식탁, 흰 천장의 형광등, 안쪽 벽의 흰 간판(붉은 밑줄, 「후라이드치킨」)과 매점 칸, 음료
+//   냉장고 둘, 화분, 기둥에 붙은 주황 벽보, 벽시계
 //   서점(8): 모서리가 둥근 ㄷ자 계산대, 책장을 두른 기둥, 벽을 두른 책장, 흰 낮은 진열대, 나무 잡지꽂이
 //   보람샘(2): 옅은 나무 판의 앞면, 붙인 글자, 유리 낀 두 짝 문. 자판기(3): 빨강 하나 · 크림색 셋
 // - 이중윤 동문의 2001년 사진 「오늘의 메뉴」 안내판(reference/동문_이중윤/2001_맛나샘_오늘의_메뉴_안내판.jpg)
-// - 자리: 맛나샘은 학생회관 1층(서울신문 1997-05-09), 슬기샘 · 알뜰샘은 지하 1층, 보람샘은 1층(뒤의 기록)
+// - 자리: 맛나샘은 학생회관 1층(서울신문 1997-05-09), 슬기샘 · 알뜰샘은 지하 1층, 보람샘은 1층(뒤의 기록).
+//   하얀샘은 「학생회관 1층(맛나샘 1층 식당 옆)」(학교 홈페이지 2002-02): 홀 남쪽 방이 하얀샘, 그 남쪽 옆이 맛나샘
 // - 메뉴 설렁탕 · 식판 · 퇴식구: 연세춘추 1997-09-29 10면. 슬기샘 앞 할인 판매: 1997-05-26 11면
 // - 한일은행 연세지점(지하 1층): 학교 홈페이지 1996-11 「학생회관에 … 은행과 우체국」, 2000-06 「지하층에는 … 우체국, 은행」,
 //   연세춘추 1997-03-03 15면 · 1997-09-01 1면(ID카드). 간판은 1996년 6월 신촌지점의 것(서울연구원 52204)에서
@@ -35,9 +37,14 @@ import { Room, UV1 } from './indoorroom.js';
 const G = 2.0;                              // the glass of the front
 const CE = 2.85, B1 = -3.5, CB = B1 + 2.7;  // the ground floor's hung ceiling; the basement's floor and ceiling
 const HALL = [21, 33.4, G, 24.5];           // the hall: u0, u1, v0, v1
-const CAF = [33.6, 50.4, G, 24.5];          // 맛나샘, up to the stalls' counters; the stalls behind them to BACK
+const CAF = [33.6, 50.4, G, 24.5];          // 하얀샘 (the photo's room), up to the stalls' counters; the stalls behind them to BACK
 const BACK = 54.0;
-const CDOOR = [4.4, 7.6], CDOOR_H = 2.3;    // the way from the hall into 맛나샘 (along v)
+const CDOOR = [4.4, 7.6], CDOOR_H = 2.3;    // the way from the hall into 하얀샘 (along v)
+// 맛나샘 (「맛나샘 1층 식당」 beside 하얀샘: the school's pages of 2002; guessed: that it lay south of 하얀샘, its size and all in it)
+const MAT = [54.2, 72.6, G, 24.5];
+const MPASS = [3.0, 6.2], MPASS_H = 2.4;    // the way to it through 하얀샘's south wall, west of the stalls (along v)
+const MCOLS = [[61.0, 8.25], [61.0, 16.35], [68.0, 8.25], [68.0, 16.35]];
+const MTU = [56.6, 59.5, 62.6, 65.5, 69.4]; // its tables' middles (the rows: TV)
 const WELL = [30.6, 33.4, 12.0, 17.6];      // the stair down: 20 risers eastwards along the hall's south wall
 const RISERS = 20, RISE = -B1 / RISERS, TREAD = (WELL[3] - WELL[2]) / RISERS;
 const FOY = [24, 33.4, WELL[3], 24.5];      // the foot of the stair
@@ -47,8 +54,10 @@ const GIFT = [14.6, 20.8, 4.6, 10.4], GDOOR = [6.4, 8.6];       // 보람샘
 const COLS = [[42.0, 8.25], [42.0, 16.35], [49.0, 8.25], [49.0, 16.35]], CW = 0.38;   // the columns (both floors), half their width
 const TU = [37.5, 40.4, 43.6, 46.5], TV = [4.2, 6.9, 9.6, 12.3, 15.0, 17.7];   // the tables' middles
 const TL = 1.0, TD = 0.4, TOP = 0.73, SEATS = [-0.75, -0.25, 0.25, 0.75], CH = 0.62;   // a table's half length and depth; a chair's middle from the table's
-const SERVE = [37.0, 46.4, 21.6, 22.3];     // the serving counter
-const RET = [34.4, 36.2];                   // 퇴식구, in the wall v = SERVE[3]
+const SERVE = [58.0, 67.4, 21.6, 22.3];     // 맛나샘's serving counter
+const RET = [55.4, 57.2];                   // 퇴식구, in the wall v = SERVE[3]
+const KW = SERVE[3];                        // the east wall of the three rooms with tables (the kitchens behind it)
+const FRY = [8.2, 15.2], SNACK = [16.1, 20.4];      // 하얀샘's two stalls in its south wall (along v)
 const EAT = 16;                             // seconds to finish a tray
 const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer sides)
 // 한일은행 연세지점 (guessed but for its name, floor and sign): under the hall, west of the stair's foot
@@ -71,11 +80,12 @@ const GTU = [2.5, 5.4, 8.6, 11.5], GAU = [17.4], GAV = [13.0, 15.7, 18.4];     /
 const GCOLS = [[7.0, 8.25], [7.0, 16.35], [14.0, 16.35]];
 const WELLS = 9, DISH = (i) => GLINE[1] - 1.6 - i * 0.6;      // the line's wells (three mains, four sides, kimchi, one more), then rice and two soups in pots
 const inGor = (u, v) => u < GOR[1] || (u < GARM[1] && v > GARM[2]);
+const inMat = (u) => u > MAT[0] - 0.3;
 
 // those walking about (guessed): to and fro between two stops, standing a while at each. pts: the way in (u, v), h: the
 // floor, face: which way they stand at the first and the last stop, wait: for how long (s)
 const ROUNDS = [
-  { h: 0, pts: [[22.75, 15.0], [23.5, 12.4], [26.8, 9.6], [30.6, 6.2], [33.5, 5.7], [35.0, 6.0], [35.0, 19.9], [36.9, 20.6]], face: [[-1, 0], [0.6, 1]], wait: [7, 6] },      // the drinks machines - the serving counter
+  { h: 0, pts: [[22.75, 15.0], [23.5, 12.4], [26.8, 9.6], [30.6, 6.2], [33.5, 5.7], [35.2, 5.55], [49.2, 5.55], [50.6, 4.6], [54.4, 4.6], [55.0, 6.4], [55.0, 19.9], [57.6, 20.7]], face: [[-1, 0], [0.6, 1]], wait: [7, 6] },      // the drinks machines - 맛나샘's serving counter
   { h: 0, pts: [[27.2, 3.5], [29.6, 5.9], [33.5, 6.4], [35.6, 6.6], [35.6, 19.7], [47.9, 19.9], [49.5, 19.1]], face: [[0, -1], [1, 0]], wait: [4, 8] },                        // the door - the snacks
   { h: B1, pts: [[35.7, 20.9], [42.9, 20.1], [47.9, 20.1]], face: [[-1, 0.3], [0, -1]], wait: [6, 9] },                                                                         // 슬기샘: the door - the stands
   { h: 0, pts: [[23.2, 21.6], [21.9, 22.9], [19.6, 22.9], [15.6, 21.4], [14.0, 20.9]], face: [[1, -0.3], [-0.3, 1]], wait: [5, 7] },                                            // the hall - 고를샘's line
@@ -102,7 +112,8 @@ export class StudentHall extends Room {
     Object.assign(this, { kind: 'union', title: '학생회관', hush: 0.15, zone: 8, camLift: 0 });
     this.DU = door.u;
     this.up = this.col; this.down = new Colliders();       // (the walker's walls by floor: update)
-    this.people = []; this.sitters = []; this.seats = []; this.seats2 = []; this.free = []; this.walkers = []; this.movers = [];
+    this.people = []; this.sitters = []; this.seats = []; this.seats2 = []; this.seats3 = []; this.free = [];
+    this.walkers = []; this.movers = [];
     this.tray = null;                                      // { g, f: how much is left (1 .. 0) } while the walker has one
     this.build();
   }
@@ -168,6 +179,8 @@ export class StudentHall extends Room {
     M.signA = plate('알뜰샘', '#ffffff', '#2b3f8c');
     M.signR = plate('퇴식구', '#ffffff', '#1f3b63');
     M.signG = plate('고를샘', '#efdcb8', '#2a2018');
+    M.signH = plate('하얀샘', '#efdcb8', '#2a2018');
+    M.signW = plate('조합원 한마디', '#ffffff', '#1f3b63', 1024);       // (the box at each shop's door: the co-op's pages of 1997)
     M.stall = (() => {                                              // the stalls' boards: white, an orange-red line under
       const s = (t, side) => pic(1024, 160, (x, w, h) => {
         x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, w, h); x.fillStyle = '#e2512e'; x.fillRect(0, h - 22, w, 22);
@@ -539,7 +552,7 @@ export class StudentHall extends Room {
     this.shop();
     this.bank();
     this.fittings();
-    this.lightMap = hallLight(this, B1, CE, CB, G, WELL, [GOR[1], HALL[0] - 0.05]);
+    this.lightMap = hallLight(this, B1, CE, CB, G, WELL, [GOR[1], HALL[0] - 0.05], [CAF[1], MAT[0]], MAT[1] + 3.4);
     this.finish(M, ['wall', 'stairWall', 'ceil', 'floor', 'giftFloor', 'floorB', 'glass', 'wood', 'panel', 'step', 'books', 'dark', 'white']);
     // the sale before 슬기샘, in meshes of its own (setSeason)
     const kept = this.b;
@@ -596,9 +609,9 @@ export class StudentHall extends Room {
       col.addCircle(...this.cxy(u, v), 0.12);
     };
     ext(26.0, HALL[3] - 0.14, 0, up); ext(HALL[0] + 0.16, GDR[0] - 0.2, 0, up); ext(CAF[0] + 0.16, 8.4, 0, up); ext(CAF[0] + 0.16, 20.6, 0, up);
-    ext(GARM[1] - 0.16, 20.9, 0, up);
+    ext(GARM[1] - 0.16, 20.9, 0, up); ext(MAT[0] + 0.16, 8.4, 0, up); ext(MAT[1] - 0.16, 19.6, 0, up);
     ext(SHOP[0] + 0.16, SDOOR[1] + 0.5, B1, down); ext(FOY[0] + 0.16, 23.4, B1, down); ext(BANK[1] - 0.16, 10.8, B1, down);
-    // exit lights: over the front's door, on the way out of 맛나샘 and of 슬기샘, hung before the stair's foot
+    // exit lights: over the front's door, on the way out of 하얀샘, 맛나샘, 고를샘 and 슬기샘, hung before the stair's foot
     const exit = (P, n) => {
       const [a, e] = P, d = [e[0] - a[0], e[1] - a[1]], l = Math.hypot(...d), t = [d[0] / l, d[1] / l];
       const C = (s, w, h) => [a[0] + t[0] * s - n[0] * w, a[1] + t[1] * s - n[1] * w, h];
@@ -608,6 +621,7 @@ export class StudentHall extends Room {
     exit([[this.DU + 0.18, G + 0.1, 2.3], [this.DU - 0.18, G + 0.1, 2.3]], [0, 1]);
     exit([[CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 - 0.18, 2.4], [CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 + 0.18, 2.4]], [1, 0]);
     exit([[GARM[1] - 0.07, (GDR[0] + GDR[1]) / 2 + 0.18, 2.4], [GARM[1] - 0.07, (GDR[0] + GDR[1]) / 2 - 0.18, 2.4]], [-1, 0]);
+    exit([[MAT[0] + 0.07, (MPASS[0] + MPASS[1]) / 2 - 0.18, MPASS_H + 0.12], [MAT[0] + 0.07, (MPASS[0] + MPASS[1]) / 2 + 0.18, MPASS_H + 0.12]], [1, 0]);
     exit([[SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 - 0.18, B1 + 2.3], [SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 + 0.18, B1 + 2.3]], [1, 0]);
     exit([[32.18, WELL[3] + 0.9, CB - 0.3], [31.82, WELL[3] + 0.9, CB - 0.3]], [0, 1]);
     for (const u of [31.86, 32.14]) this.ubox('steel', u - 0.004, u + 0.004, WELL[3] + 0.87, WELL[3] + 0.878, CB - 0.153, CB, 'fkse');
@@ -617,7 +631,7 @@ export class StudentHall extends Room {
     up.addCircle(...this.cxy(bu, bv), 0.2);
     this.ubox('dark', this.DU - 1.25, this.DU + 1.25, G + 0.2, G + 1.5, 0, 0.008, 't');
     // a switch plate on each column (the photo: a small pale plate on the left column)
-    for (const [u, v, h] of [[24.4, 10.4, 0], [24.4, 18.2, 0], ...[...COLS, ...GCOLS].map(([a, e]) => [a, e, 0])]) {
+    for (const [u, v, h] of [[24.4, 10.4, 0], [24.4, 18.2, 0], ...[...COLS, ...GCOLS, ...MCOLS].map(([a, e]) => [a, e, 0])]) {
       this.ubox('white', u - 0.04, u + 0.04, v + CW, v + CW + 0.008, h + 1.2, h + 1.32, 'ftbse');
       this.ubox('grey', u - 0.012, u + 0.012, v + CW + 0.008, v + CW + 0.012, h + 1.235, h + 1.285, 'f');
     }
@@ -634,7 +648,7 @@ export class StudentHall extends Room {
     lay(U0, w0, V0, V1); lay(w0, U1, V0, w2); lay(w0, U1, w3, V1);
     b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CE, 1.2, false);
     this.lamps(U0, U1, V0 + 0.4, V1, CE, 3.1, 3.2);
-    // walls: north (보람샘's front stands before it: gift()), east, south (the way into 맛나샘)
+    // walls: north (보람샘's front stands before it: gift()), east, south (the way into 하얀샘)
     this.wallRun('wall', [U0, V0], [U0, GIFT[2]], 0, CE, [1, 0, 0]);
     this.wallRun('wall', [U0, GIFT[3]], [U0, V1], 0, CE, [1, 0, 0], [[GDR[0] - GIFT[3], GDR[1] - GIFT[3], GDR_H]]);       // (the way into 고를샘: gorul())
     this.label('signG', [[U0 + 0.04, GDR[0] + 0.5, 2.4], [U0 + 0.04, GDR[1] - 0.5, 2.4], [U0 + 0.04, GDR[1] - 0.5, 2.76], [U0 + 0.04, GDR[0] + 0.5, 2.76]], [1, 0, 0]);
@@ -642,7 +656,11 @@ export class StudentHall extends Room {
     this.wallRun('wall', [U1, V0], [U1, V1], 0, CE, [-1, 0, 0], [[CDOOR[0] - V0, CDOOR[1] - V0, CDOOR_H]]);
     this.sill(U1, CAF[0], CDOOR, 0, CDOOR_H);
     wb.floor('w', U1 - 0.05, CAF[0] + 0.05, ...CDOOR, 0);
-    this.label('signM', [[U1 - 0.04, CDOOR[0] + 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.76], [U1 - 0.04, CDOOR[0] + 0.8, 2.76]], [-1, 0, 0]);
+    this.label('signH', [[U1 - 0.04, CDOOR[0] + 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.4], [U1 - 0.04, CDOOR[1] - 0.8, 2.76], [U1 - 0.04, CDOOR[0] + 0.8, 2.76]], [-1, 0, 0]);
+    // 「조합원 한마디」: the box for members' notes by the shop's door (its words from the co-op's pages; its look guessed)
+    const wv = CDOOR[0] - 0.75;
+    this.ubox('white', U1 - 0.16, U1, wv - 0.17, wv + 0.17, 1.02, 1.36, 'tbfks'); this.ubox('jamb', U1 - 0.162, U1 - 0.16, wv - 0.1, wv + 0.1, 1.3, 1.315, 's');
+    this.label('signW', [[U1 - 0.163, wv - 0.15, 1.08], [U1 - 0.163, wv + 0.15, 1.08], [U1 - 0.163, wv + 0.15, 1.2], [U1 - 0.163, wv - 0.15, 1.2]], [-1, 0, 0]);
     // the front: glass from wall to wall, the double door in the middle
     this.front(U0, U1, 0, [DU - 1.2, DU + 1.2]);
     // the shut steel doors at the far end (what was behind them is not known)
@@ -675,7 +693,8 @@ export class StudentHall extends Room {
     this.shade(U0 + 0.05, U0 + 0.8, v, v + 4.06, 0);
     this.box(this.up, U0, U0 + 0.82, v - 0.02, v + 4.08);
     this.VEND = [U0 + 0.8, v, v + 4.06];
-    // 「오늘의 메뉴」 by the way into 맛나샘, facing the door: 0.62 m wide, 1.78 m high on a dark green foot
+    // 「오늘의 메뉴」 of the three dining halls by the way south (하얀샘, 맛나샘 beyond it), facing the door: 0.62 m wide,
+    // 1.78 m high on a dark green foot
     const mu = U1 - 0.5, mv = CDOOR[1] + 0.75;
     this.ubox('green', mu - 0.42, mu + 0.42, mv - 0.28, mv + 0.28, 0, 0.16, 'tfkse');
     this.ubox('green', mu - 0.33, mu + 0.33, mv - 0.08, mv + 0.08, 0.16, 1.86, 'tfkse');
@@ -839,9 +858,9 @@ export class StudentHall extends Room {
     this.SALE = [u0, u1, v0, v1];
   }
 
-  // ---------------------------------------------------------------- 맛나샘: the room, its tables
+  // ---------------------------------------------------------------- 하얀샘: the room and its tables (the photo), the way on to 맛나샘
   dining() {
-    const { b, wb } = this, [U0, U1, V0, V1] = CAF, VW = SERVE[3];
+    const { b, wb } = this, [U0, U1, V0, V1] = CAF, VW = KW;
     b.flat('floor', [[U0, V0], [BACK, V0], [BACK, V1], [U0, V1]], 0, 1.6); wb.floor('w', U0, U1, V0, VW, 0);
     b.flat('ceil', [[U0, V0], [BACK, V0], [BACK, V1], [U0, V1]], CE, 1.2, false);
     this.lamps(U1, BACK, 8.2, 20.4, CE, 3, 3);
@@ -862,8 +881,24 @@ export class StudentHall extends Room {
     const r = rnd(1997);
     for (const v of TV) for (const u of TU) this.table(u, v, this.seats, r);
     this.plant(48.9, 12.4, 0, 1.7, this.up);
+    // the east wall (the photo's left: a plain cream wall, a dark frame on it and a dark bench under that)
+    this.wallRun('wall', [U0, VW], [U1, VW], 0, CE, [0, -1, 0]);
+    this.ubox('dark', U0, U1 - 0.7, VW - 0.012, VW, 0, 0.95, 'kt');
+    this.ubox('jamb', 39.2, 40.8, VW - 0.04, VW, 1.35, 2.25, 'tbkse'); this.ubox('seat', 39.26, 40.74, VW - 0.045, VW - 0.04, 1.41, 2.19, 'k');
+    this.HBENCH = [38.4, 41.6, VW - 0.5, VW];
+    { const [a, e, p, q] = this.HBENCH;
+      this.ubox('seat', a, e, p, q, 0.3, 0.44, 'tkse'); this.ubox('seat', a, e, q - 0.1, q, 0.44, 0.8, 'tkse'); this.ubox('jamb', a + 0.05, e - 0.05, p + 0.04, q, 0, 0.3, 'kse');
+      this.box(this.up, a, e, p, q); this.shade(a, e, p, q, 0); }
+    // the way on to 맛나샘 through the south wall, west of the stalls: its floor, walls, a lamp, the name over it
+    const S = U1, [p0, p1] = MPASS;
+    b.flat('floor', [[S, p0], [MAT[0], p0], [MAT[0], p1], [S, p1]], 0, 1.6); wb.floor('w', S - 0.05, MAT[0] + 0.05, p0, p1, 0);
+    b.flat('ceil', [[S, p0], [MAT[0], p0], [MAT[0], p1], [S, p1]], MPASS_H, 1.2, false);
+    this.wallRun('wall', [S, p0], [MAT[0], p0], 0, MPASS_H, [0, 1, 0]); this.wallRun('wall', [S, p1], [MAT[0], p1], 0, MPASS_H, [0, -1, 0]);
+    this.lamps(S + 0.5, MAT[0] - 0.5, p0 + 0.3, p1 - 0.3, MPASS_H, 4, 4);
+    this.label('signM', [[S - 0.04, p0 + 0.8, MPASS_H + 0.05], [S - 0.04, p1 - 0.8, MPASS_H + 0.05], [S - 0.04, p1 - 0.8, MPASS_H + 0.4], [S - 0.04, p0 + 0.8, MPASS_H + 0.4]], [-1, 0, 0]);
     const c = this.up;
-    this.line(c, U0, V0, BACK, V0); this.line(c, U0, VW, U1, VW); this.line(c, U1, V0, U1, VW);
+    this.line(c, U0, V0, BACK, V0); this.line(c, U0, VW, U1, VW); this.line(c, U1, V0, U1, p0); this.line(c, U1, p1, U1, VW);
+    this.line(c, U1, p0 - 0.1, MAT[0], p0 - 0.1); this.line(c, U1, p1 + 0.1, MAT[0], p1 + 0.1);
   }
   // a table at (u, v) with its eight chairs; their seats into `seats` (r: each seat's place in the order they are taken)
   table(u, v, seats, r) {
@@ -914,8 +949,8 @@ export class StudentHall extends Room {
 
   // ---------------------------------------------------------------- the far wall: two stalls under their boards, the drinks coolers
   stalls() {
-    const S = CAF[1], VW = SERVE[3], piers = [[G, 8.2], [15.2, 16.1], [20.4, VW]], open = [[8.2, 15.2, 'stallF'], [16.1, 20.4, 'stall']], H = 0.95;
-    for (const [a, e] of piers) this.wallRun('wall', [S, a], [S, e], 0, CE, [-1, 0, 0]);
+    const S = CAF[1], VW = KW, piers = [[G, FRY[0]], [FRY[1], SNACK[0]], [SNACK[1], VW]], open = [[...FRY, 'stallF'], [...SNACK, 'stall']], H = 0.95;
+    for (const [a, e] of piers) this.wallRun('wall', [S, a], [S, e], 0, CE, [-1, 0, 0], a === G ? [[MPASS[0] - G, MPASS[1] - G, MPASS_H]] : []);
     for (const [a, e, sign] of open) {
       this.face('wall', [[S, a, 2.72], [S, e, 2.72], [S, e, CE], [S, a, CE]], [-1, 0, 0]);
       this.label(sign, [[S - 0.06, a, 2.15], [S - 0.06, e, 2.15], [S - 0.06, e, 2.72], [S - 0.06, a, 2.72]], [-1, 0, 0]);
@@ -945,27 +980,46 @@ export class StudentHall extends Room {
     this.box(this.up, S - 0.72, S, 20.5, VW);
     this.shade(S - 0.7, S, 20.5, VW, 0);
   }
-  // ---------------------------------------------------------------- the serving counter and 퇴식구 along the east side (guessed: the photo has none)
+  // ---------------------------------------------------------------- 맛나샘: the room south of 하얀샘, its tables, the serving counter and
+  // 퇴식구 along the east side. Its name, its floor (서울신문 1997-05-09) and that it lay beside 하얀샘 (the school's pages of
+  // 2002) are from the sources; no picture of it is known: the room's place, size and all in it are guessed, the tables and
+  // chairs those of 하얀샘's photo
   serving() {
-    const [a, e, v0, v1] = SERVE, H = 0.88, top = 2.2, { b } = this;
+    const [a, e, v0, v1] = SERVE, H = 0.88, top = 2.2, { b, wb } = this, [U0, U1, V0, V1] = MAT, c = this.up;
+    b.flat('floor', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], 0, 1.6); wb.floor('w', U0, U1, V0, v1, 0);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CE, 1.2, false);
+    this.lamps(U0 + 0.3, U1 - 0.2, V0 + 0.4, V1, CE, 2.9, 2.7, (u, v) => MCOLS.some((q) => Math.abs(q[0] - u) < 0.6 && Math.abs(q[1] - v) < 1.0));
+    this.wallRun('wall', [U0, V0], [U0, v1], 0, CE, [1, 0, 0], [[MPASS[0] - V0, MPASS[1] - V0, MPASS_H]]);
+    this.wallRun('wall', [U1, V0], [U1, v1], 0, CE, [-1, 0, 0]);
+    this.front(U0, U1, 0.9, null);
+    this.ubox('dark', U0, U0 + 0.012, V0 + 0.2, MPASS[0], 0, 0.95, 'et'); this.ubox('dark', U0, U0 + 0.012, MPASS[1], v1, 0, 0.95, 'et');
+    this.ubox('dark', U1 - 0.012, U1, V0 + 0.2, v1, 0, 0.95, 'st');
+    for (const [u, v] of MCOLS) this.column(u, v, 0, CE, c);
+    // (the students' union's bill of May 1997 hung in the three dining halls: 서울신문 1997-05-09)
+    const [cu, cv] = MCOLS[0];
+    this.label('poster', [[cu - CW - 0.011, cv - 0.22, 1.15], [cu - CW - 0.011, cv + 0.22, 1.15], [cu - CW - 0.011, cv + 0.22, 1.76], [cu - CW - 0.011, cv - 0.22, 1.76]], [-1, 0, 0]);
+    const r = rnd(1996);
+    for (const v of TV) for (const u of MTU) this.table(u, v, this.seats3, r);
+    this.line(c, U0, V0, U1, V0); this.line(c, U0, v1, U1, v1); this.line(c, U1, V0, U1, v1);
+    this.line(c, U0, V0, U0, MPASS[0]); this.line(c, U0, MPASS[1], U0, v1);
     const wall = (p, q, h0 = 0, h1 = CE) => this.wallRun('wall', [p, v1], [q, v1], h0, h1, [0, -1, 0]);
-    wall(CAF[0], RET[0]); wall(RET[0], RET[1], 0, 0.9); wall(RET[0], RET[1], 1.75, CE); wall(RET[1], a); wall(a, e, top); wall(e, CAF[1]);
+    wall(U0, RET[0]); wall(RET[0], RET[1], 0, 0.9); wall(RET[0], RET[1], 1.75, CE); wall(RET[1], a); wall(a, e, top); wall(e, U1);
     // the kitchen behind: white tiles, steel
     for (const [p, q] of [[a, e], [RET[0], RET[1]]]) {
-      this.face('kitchen', [[p, CAF[3], 0], [q, CAF[3], 0], [q, CAF[3], CE], [p, CAF[3], CE]], [0, -1, 0], null, 1, 1);
-      for (const [u, w] of [[p, 1], [q, -1]]) this.face('kitchen', [[u, v1, 0], [u, CAF[3], 0], [u, CAF[3], CE], [u, v1, CE]], [w, 0, 0], null, 1, 1);
+      this.face('kitchen', [[p, V1, 0], [q, V1, 0], [q, V1, CE], [p, V1, CE]], [0, -1, 0], null, 1, 1);
+      for (const [u, w] of [[p, 1], [q, -1]]) this.face('kitchen', [[u, v1, 0], [u, V1, 0], [u, V1, CE], [u, v1, CE]], [w, 0, 0], null, 1, 1);
     }
-    this.ubox('steel', a + 0.4, e - 0.4, CAF[3] - 0.7, CAF[3], 0, 0.9, 'tk');
+    this.ubox('steel', a + 0.4, e - 0.4, V1 - 0.7, V1, 0, 0.9, 'tk');
     // Lidded pots on the workbench, handles and a shelf of bowls above.
-    const back = CAF[3] - 0.37;
-    this.ubox('steel', a + 0.4, e - 0.4, back, CAF[3], 1.65, 1.69);
+    const back = V1 - 0.37;
+    this.ubox('steel', a + 0.4, e - 0.4, back, V1, 1.65, 1.69);
     for (let i = 0; i < 4; i++) {
       const u = a + 1.4 + i * 2.1;
       this.disc('steel', u, back, 0.29, 0.9, 1.28, false, 16, 0.95);
       this.disc('chrome', u, back, 0.31, 1.27, 1.31);
       this.disc('jamb', u, back, 0.05, 1.31, 1.36);
       this.ubox('chrome', u - 0.36, u + 0.36, back - 0.035, back + 0.035, 1.2, 1.23);
-      this.ubox('steel', u - 0.02, u + 0.02, CAF[3] - 0.04, CAF[3], 1.43, 1.65);
+      this.ubox('steel', u - 0.02, u + 0.02, V1 - 0.04, V1, 1.43, 1.65);
       for (let j = 0; j < 3; j++) this.bowls(u + (j - 1) * 0.22, back + 0.15, 1.69, 3 + (i + j) % 4);
     }
     // the counter: a grey front, a steel top with the wells, a glass over it, the rail the trays slide on
@@ -989,7 +1043,7 @@ export class StudentHall extends Room {
     this.box(this.up, a, e, v0 - 0.25, v1);
     this.shade(a, e, v0 - 0.1, v1, 0);
     // 퇴식구
-    this.ubox('steel', RET[0], RET[1], v1 - 0.35, CAF[3], 0.86, 0.9, 'tbkse');
+    this.ubox('steel', RET[0], RET[1], v1 - 0.35, V1, 0.86, 0.9, 'tbkse');
     this.label('signR', [[RET[0] + 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 2.25], [RET[0] + 0.1, v1 - 0.02, 2.25]], [0, -1, 0]);
     for (let j = 0; j < 4; j++) this.ubox('steel', RET[0] + 0.3, RET[0] + 0.75, v1 + 0.2, v1 + 0.54, 0.9 + j * 0.03, 0.92 + j * 0.03, 'tkse');
     this.box(this.up, RET[0], RET[1], v1 - 0.35, v1);
@@ -1402,12 +1456,14 @@ export class StudentHall extends Room {
   }
   async populate() {
     const { cast, mobile: mob } = this.o;
-    if (!cast) { this.free = [...this.seats, ...this.seats2]; return; }
+    if (!cast) { this.free = [...this.seats, ...this.seats2, ...this.seats3]; return; }
     const r = rnd(1997), next = () => new Promise((res) => requestAnimationFrame(res));
-    const seats = [...this.seats].sort((p, q) => p.key - q.key), near = seats.filter((q) => q.u < 45 && q.v < 16).slice(0, mob ? 4 : 9), rest = seats.filter((q) => !near.includes(q));
-    const seats2 = [...this.seats2].sort((p, q) => p.key - q.key), baked2 = seats2.slice(0, mob ? 14 : 62);       // (고를샘: all of them frozen)
-    const baked = [...rest.slice(0, mob ? 26 : 74), ...baked2];
-    this.free = [...rest.slice(baked.length - baked2.length), ...seats2.slice(baked2.length)];
+    // 맛나샘: a few who move (those nearest the way in), the others frozen; 하얀샘 and 고를샘: all of them frozen
+    const seats = [...this.seats3].sort((p, q) => p.key - q.key), near = seats.filter((q) => q.u < 64 && q.v < 16).slice(0, mob ? 4 : 9), rest = seats.filter((q) => !near.includes(q));
+    const seats1 = [...this.seats].sort((p, q) => p.key - q.key), baked1 = seats1.slice(0, mob ? 10 : 34);
+    const seats2 = [...this.seats2].sort((p, q) => p.key - q.key), baked2 = seats2.slice(0, mob ? 14 : 62);
+    const baked3 = rest.slice(0, mob ? 16 : 58), baked = [...baked3, ...baked1, ...baked2];
+    this.free = [...rest.slice(baked3.length), ...seats1.slice(baked1.length), ...seats2.slice(baked2.length)];
     let k = 0;
     const look = (id, n) => cast.make(id, null, crowdLook(id, n));
     for (const q of near) {
@@ -1417,8 +1473,8 @@ export class StudentHall extends Room {
       this.scene.add(a.holder); this.people.push(p); k++;
       await next();
     }
-    // those standing: before the serving counter, behind it, at the stalls, in 보람샘 and 슬기샘
-    const stand = [[38.2, SERVE[2] - 0.75, 0.15, 1], [39.1, SERVE[2] - 0.8, -1, 0.2], [52.0, 12.4, -1, 0], [42.2, 23.1, 0, -1], [16.6, 7.4, -1, 0.2], [19.5, 9.75, 0, -1], [22.1, 19.0, -1, 0.2], [22.2, 13.4, -1, 0], [30.0, 8.3, 0.4, 1], [30.5, 9.2, -0.2, -1],
+    // those standing: before 맛나샘's serving counter, behind it, in 하얀샘's stall, in 보람샘 and 슬기샘
+    const stand = [[SERVE[0] + 1.2, SERVE[2] - 0.75, 0.15, 1], [SERVE[0] + 2.1, SERVE[2] - 0.8, -1, 0.2], [52.0, 12.4, -1, 0], [SERVE[0] + 5.2, 23.1, 0, -1], [16.6, 7.4, -1, 0.2], [19.5, 9.75, 0, -1], [22.1, 19.0, -1, 0.2], [22.2, 13.4, -1, 0], [30.0, 8.3, 0.4, 1], [30.5, 9.2, -0.2, -1],
       [39.6, 16.4, -0.4, 1, B1], [48.2, 12.4, 1, 0.1, B1], [38.4, 8.0, 0, 1, B1], [46, 23.6, 0, 1, B1], [49.6, 18.9, 0.3, 1, B1], [40.6, 5.0, 0.1, -1, B1], [38.6, 18.5, 0, -1, B1, 'p11'], [42.3, 13.6, -0.6, -1, B1], [48.4, 9.2, 0.2, 1, B1], [45, 12.2, 0, -1, B1], [52.3, 9.6, -1, 0, B1], [36.3, 5.0, -0.2, -1, B1]].filter((q, i) => !mob || [0, 2, 3, 6, 8, 10].includes(i));
     // 고를샘: at the till, behind the line, along it
     stand.push(...[[GLINE[0] + 0.36, GLINE[3] + 0.55, 0, -1], [DISH(1), GLINE[2] - 0.72, 0.1, 1], [DISH(4) + 0.1, GLINE[3] + 0.6, 0, -1], [DISH(6), GLINE[2] - 0.75, -0.2, 1], [DISH(10) + 0.1, GLINE[2] - 0.72, 0, 1]].slice(0, mob ? 2 : 5));
@@ -1516,7 +1572,7 @@ export class StudentHall extends Room {
   }
   // the others at the tables: a few of them sat down and frozen, copied to the seats (library.js fillSeats)
   async fill(seats, r, n) {
-    const looks = [], home = { u: 40, v: 10, s: 1 };
+    const looks = [], home = { u: MTU[1], v: 10, s: 1 };
     for (let k = 0; k < n; k++) {
       const id = STUDENTS[(k * 5 + 1) % STUDENTS.length], a = this.o.cast.make(id, null, crowdLook(id, 3500 + k));
       play(a, 'sit', { fade: 0 }); a.mixer.update(r() * 2);
@@ -1551,6 +1607,12 @@ export class StudentHall extends Room {
     const r = rnd(8);
     for (const q of seats) {
       const v = q.v - q.s * 0.45, h = TOP, d = -q.s, C = (m, u, w, a, e, h0, h1, f = 'tfkse') => this.ubox(m, q.u + u - a, q.u + u + a, v + w * d - e, v + w * d + e, h0, h1, f);
+      if (q.u > CAF[0] && q.u < CAF[1]) {       // 하얀샘: a paper cup or a can, now and then a small dish (what was on them is not known)
+        const k = r(), su = -q.s;
+        this.disc(k < 0.8 ? 'white' : 'red', q.u + su * 0.1, v + 0.02 * d, k < 0.8 ? 0.034 : 0.03, h, h + (k < 0.8 ? 0.085 : 0.115), false, 8, k < 0.8 ? 0.78 : 1);
+        if (r() < 0.45) { this.disc('white', q.u - su * 0.08, v - 0.03 * d, 0.075, h, h + 0.014, false, 10, 0.8); this.disc(r() < 0.5 ? 'main1' : 'main2', q.u - su * 0.08, v - 0.03 * d, 0.05, h + 0.014, h + 0.03, false, 8, 0.9); }
+        continue;
+      }
       C('steel', 0, 0, 0.2, 0.14, h + 0.002, h + 0.02);
       for (const x of [0.176, 0.186]) C('chrome', d * x, 0, 0.003, 0.112, h + 0.02, h + 0.025);
       C('chrome', 0, 0, 0.003, 0.095, h + 0.02, h + 0.026);
@@ -1728,7 +1790,7 @@ export class StudentHall extends Room {
       return;
     }
     if (this.tray) {
-      if ((this.tray.pick ? u > GARM[1] + 0.3 : u < HALL[1]) || h < -0.5) { this.dropTray(); this.say?.('식판은 식당에 두고 나왔어요', 2200); } else this.carry(player);
+      if ((this.tray.pick ? u > GARM[1] + 0.3 : u < CAF[1] + 0.3) || h < -0.5) { this.dropTray(); this.say?.('식판은 식당에 두고 나왔어요', 2200); } else this.carry(player);
     }
     // out by the front's door, once the walker has been further in
     if (v > G + 1.7) this.outArmed = true;
@@ -1738,9 +1800,9 @@ export class StudentHall extends Room {
   placeAt(x, y, z) {
     const [u, v] = this.uv(x, y);
     if (z - this.f.z < -1.6) return u > SHOP[0] ? '슬기샘' : u < BANK[1] && this.uv(x, y)[1] < BANK[3] + 0.1 ? '한일은행 연세지점' : '학생회관 지하 1층';
-    return u > CAF[0] ? '맛나샘' : u > HALL[0] ? '학생회관' : inGor(u, v) ? '고를샘' : '보람샘';
+    return inMat(u) ? '맛나샘' : u > CAF[0] ? '하얀샘' : u > HALL[0] ? '학생회관' : inGor(u, v) ? '고를샘' : '보람샘';
   }
-  // what is within reach: 'serve' 'pick' 'return' 'seat' 'vend' 'books' 'sale' 'cash' 'teller'
+  // what is within reach: 'serve' 'pick' 'return' 'seat' 'vend' 'fry' 'snack' 'word' 'books' 'sale' 'cash' 'teller'
   near(player) {
     const [u, v, h] = this.where(player), box = (a, e, c, d, r) => Math.hypot(Math.max(a - u, 0, u - e), Math.max(c - v, 0, v - d)) < r;
     if (h < -3) {
@@ -1749,9 +1811,14 @@ export class StudentHall extends Room {
       return u > SHOP[0] && (this.TABLES.some((q) => box(...q, 0.8)) || this.cases.some((c) => { const du = u - c.o[0], dv = v - c.o[1], s = du * c.d[0] + dv * c.d[1], e = du * c.n[0] + dv * c.n[1]; return s > -0.1 && s < c.len + 0.1 && e > 0 && e < c.depth + 0.8; })) ? 'books' : null;
     }
     if (h < -0.5) return null;
-    if (u > CAF[0]) {
+    if (inMat(u)) {
       if (this.tray && box(RET[0], RET[1], SERVE[3] - 0.35, SERVE[3], 1.35)) return 'return';
       if (!this.tray && box(SERVE[0], SERVE[1], SERVE[2] - 0.25, SERVE[3], 0.95)) return 'serve';
+      return this.freeNear(u, v) ? 'seat' : null;
+    }
+    if (u > CAF[0]) {
+      if (box(CAF[1] - 0.1, CAF[1], FRY[0], FRY[1], 1.0)) return 'fry';
+      if (box(CAF[1] - 0.7, CAF[1], SNACK[0], KW, 1.0)) return 'snack';
       return this.freeNear(u, v) ? 'seat' : null;
     }
     if (u < HALL[0] && inGor(u, v)) {
@@ -1760,13 +1827,14 @@ export class StudentHall extends Room {
       return this.freeNear(u, v) ? 'seat' : null;
     }
     const [vu, v0, v1] = this.VEND;
+    if (u > HALL[0] && box(HALL[1] - 0.16, HALL[1], CDOOR[0] - 0.92, CDOOR[0] - 0.58, 0.9)) return 'word';
     return u > HALL[0] && box(HALL[0], vu, v0, v1, 0.9) ? 'vend' : null;
   }
   prompt(player, mobile) {
     const tap = mobile ? '눌러서 ' : '';
     if (this.sitting) return !this.tray ? `${tap}일어나기` : this.tray.f > 0 ? `먹는 중… · ${tap}그만 먹고 일어나기` : `다 먹었어요 · ${tap}식판 들고 일어나기`;
     return { serve: `배식대 · ${tap}설렁탕 받기`, pick: `고를샘 배식대 · ${tap}반찬 골라 담기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
-      vend: `자판기 · ${tap}커피 뽑기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기`,
+      vend: `자판기 · ${tap}커피 뽑기`, fry: `하얀샘 · ${tap}후라이드치킨 사기`, snack: `하얀샘 매점 · ${tap}과자와 음료수 사기`, word: `조합원 한마디 · ${tap}살펴보기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기`,
       cash: `현금지급기 · ${tap}만 원 찾기`, teller: `한일은행 창구 · ${tap}물어보기` }[this.near(player)] ?? null;
   }
   action(player) {
@@ -1780,6 +1848,11 @@ export class StudentHall extends Room {
       this.say?.(f <= 0 ? '남김없이 먹었어요 · 1997년 5월 축제 때는 남기지 않은 학생에게 요구르트를 줬어요' : '잔반을 남겼어요 · 다음에는 먹을 만큼만 덜어요', 4200);
     } else if (k === 'seat') this.sitDown(player, this.freeNear(...this.where(player)));
     else if (k === 'vend') { this.brew(); this.say?.('따뜻한 커피 한 잔을 뽑았어요', 2200); }
+    // 하얀샘 (the co-op's pages of 1996 - 97): run by the students' union from 16 October 1983, snacks in place of a meal,
+    // biscuits, ice cream and drinks; cakes to order a day ahead; a box for members' words at each shop's door
+    else if (k === 'fry') { this.clink(0.3); this.say?.('후라이드치킨을 샀어요 · 하얀샘은 식사 대신 먹을 분식과 과자, 아이스크림, 음료수를 팔았어요', 4200); }
+    else if (k === 'snack') { this.clink(0.3); this.say?.('과자와 음료수를 샀어요 · 하얀샘은 1983년 10월 총학생회가 직영으로 시작한 학생회관 매점이에요', 4200); }
+    else if (k === 'word') this.say?.('생협 매장 입구마다 불편한 점을 적어 넣는 「조합원 한마디」 함이 있었어요', 3600);
     else if (k === 'books' || k === 'sale') this.o.openShop?.();
     else if (k === 'cash') {
       // 연세춘추 1997-03-03 15면: the students' card that was to be a cash card too was put off; 1997-09-01 1면: from the
@@ -1796,7 +1869,7 @@ export class StudentHall extends Room {
   arrive(at) {
     const low = at.z - this.f.z < -0.9, col = low ? this.down : this.up, h = low ? B1 : 0;
     const inside = (u, v) => (low ? (u > FOY[0] && u < FOY[1] && v > FOY[2] && v < FOY[3]) || (u > SHOP[0] && u < SHOP[1] && v > SHOP[2] && v < SHOP[3]) || (u > BANK[0] && u < BANK[1] && v > TELLER[3] && v < BANK[3])
-      : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < SERVE[3]) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3])
+      : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < KW) || (u >= CAF[1] && u <= MAT[0] && v > MPASS[0] + 0.3 && v < MPASS[1] - 0.3) || (u > MAT[0] && u < MAT[1] && v > G && v < KW) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3])
       || (u > GOR[0] && u < GOR[1] && v > G && v < GLINE[2]) || (u >= GOR[1] && u < GARM[1] && v > GARM[2] && v < GARM[3]));
     for (let r = 0; r <= 4; r += 0.15) {
       const n = r ? Math.ceil(r * 14) : 1;
