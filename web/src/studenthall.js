@@ -10,6 +10,8 @@
 // - 이중윤 동문의 2001년 사진 「오늘의 메뉴」 안내판(reference/동문_이중윤/2001_맛나샘_오늘의_메뉴_안내판.jpg)
 // - 자리: 맛나샘은 학생회관 1층(서울신문 1997-05-09), 슬기샘 · 알뜰샘은 지하 1층, 보람샘은 1층(뒤의 기록)
 // - 메뉴 설렁탕 · 식판 · 퇴식구: 연세춘추 1997-09-29 10면. 슬기샘 앞 할인 판매: 1997-05-26 11면
+// - 한일은행 연세지점(지하 1층): 학교 홈페이지 1996-11 「학생회관에 … 은행과 우체국」, 2000-06 「지하층에는 … 우체국, 은행」,
+//   연세춘추 1997-03-03 15면 · 1997-09-01 1면(ID카드). 간판은 1996년 6월 신촌지점의 것(서울연구원 52204)에서
 // 짐작: 방의 크기와 배치, 계단의 자리, 배식대, 사진에서 읽지 못한 글자(비워 둠)
 //
 // Coordinates (indoorkit.js Builder): u along the 백양로 front from the main block's north end southwards, v inwards
@@ -47,6 +49,14 @@ const SERVE = [37.0, 46.4, 21.6, 22.3];     // the serving counter
 const RET = [34.4, 36.2];                   // 퇴식구, in the wall v = SERVE[3]
 const EAT = 16;                             // seconds to finish a tray
 const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer sides)
+// 한일은행 연세지점 (guessed but for its name, floor and sign): under the hall, west of the stair's foot
+const BANK = [17.0, 30.4, 5.0, 17.4];
+const BDOOR = [28.5, 30.1], BDOOR_H = 2.1, BWIN = [24.2, 28.3];     // its door and window in the wall to the stair's foot (along u)
+const TELLER = [17.0, 27.6, 9.4, 10.1];     // the counter along u (the staff on its -v side), its return to the west wall at u 27.0 - 27.6
+const TELLERS = [19.0, 21.2, 23.4, 25.6];   // the windows' middles
+const ATM = [27.9, 30.1, 5.0, 5.75];        // the cash machines along the west wall
+const SOFAS = [[17.7, 19.5, 17.4], [19.7, 21.5, 17.4], [21.7, 23.5, 17.4], [19.0, 20.8, 14.3], [21.2, 23.0, 14.3]];   // u0, u1, the back's far side (v): facing -v
+const SLIPS = [25.2, 26.8, 13.0, 13.6];     // the desk to write slips at
 
 // those walking about (guessed): to and fro between two stops, standing a while at each. pts: the way in (u, v), h: the
 // floor, face: which way they stand at the first and the last stop, wait: for how long (s)
@@ -345,6 +355,47 @@ export class StudentHall extends Room {
       }));
       return std({ roughness: 0.4, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 });
     })();
+    // ---- 한일은행 연세지점. The board after 신촌지점's of June 1996 (서울연구원 52204): a white panel with the orange-red
+    // mark (five petals over a dark stem), a navy one with the name in white round letters and 「HANIL BANK」 small.
+    // The branch's name from the school's pages of 1996 and 연세춘추 1997-03-03. Everything else in the room is guessed
+    const NAVY = '#1b2552', mark = (x, cx, cy, R) => {
+      x.fillStyle = '#e2512e';
+      for (const a of [-80, -40, 0, 40, 80]) { x.save(); x.translate(cx, cy); x.rotate(a * Math.PI / 180); x.beginPath(); x.ellipse(0, -R * 0.62, R * 0.17, R * 0.36, 0, 0, 7); x.fill(); x.restore(); }
+      x.fillStyle = '#2a2a30'; x.fillRect(cx - R * 0.07, cy + R * 0.02, R * 0.14, R * 0.78);
+    };
+    const lit = (c, k = 0.3) => { const t = tex(c); return std({ roughness: 0.5, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k }); };
+    M.bankSign = lit(canvas(mob ? 1024 : 2048, mob ? 128 : 256, (x, cw, ch) => {
+      x.scale(cw / 2048, ch / 256);
+      x.fillStyle = '#f3f1ea'; x.fillRect(0, 0, 400, 256); mark(x, 200, 150, 100);
+      x.fillStyle = NAVY; x.fillRect(400, 0, 1648, 256);
+      x.fillStyle = '#f6f6f2'; x.textBaseline = 'middle'; x.textAlign = 'left';
+      x.font = `800 176px ${FONT}`; [...'한일은행'].forEach((c, i) => x.fillText(c, 470 + i * 262, 134));
+      x.font = `700 54px ${FONT}`; x.fillText('HANIL', 1560, 96); x.fillText('BANK', 1560, 162);
+    }));
+    M.bankBranch = plate('연세지점', '#f3f1ea', NAVY);
+    M.signB = plate('한일은행', NAVY, '#ffffff');
+    M.bankHead = lit(canvas(1024, 128, (x, w, h) => { x.fillStyle = NAVY; x.fillRect(0, 0, w, h); x.fillStyle = '#f3f1ea'; x.fillRect(0, 0, 150, h); mark(x, 75, 76, 50); x.fillStyle = '#e2512e'; x.fillRect(150, h - 16, w - 150, 16); }), 0.25);
+    M.navy = std({ color: 0x1b2552, roughness: 0.5 });
+    M.ivory = std({ color: 0xe6dfcc, roughness: 0.6 });
+    M.sofa = std({ color: 0x7a4a32, roughness: 0.42 });
+    M.atm = pic(512, 1024, (x, w, h) => {                           // a cash machine's front: the mark, a screen, the keys, the slots (no words)
+      x.fillStyle = '#dcd6c4'; x.fillRect(0, 0, w, h);
+      x.fillStyle = NAVY; x.fillRect(0, 0, w, 150); x.fillStyle = '#f3f1ea'; x.fillRect(196, 20, 120, 110); mark(x, 256, 88, 44);
+      x.fillStyle = '#3a3d42'; x.fillRect(40, 190, w - 80, 400);
+      const g = x.createLinearGradient(0, 230, 0, 480); g.addColorStop(0, '#2c5f8a'); g.addColorStop(1, '#1d3f63');
+      x.fillStyle = g; x.beginPath(); x.roundRect(86, 226, 250, 200, 16); x.fill();
+      x.fillStyle = 'rgba(220,240,255,0.6)'; for (let j = 0; j < 4; j++) x.fillRect(110, 262 + j * 38, 150 + (j * 37) % 50, 9);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) { x.fillStyle = j === 3 && i !== 1 ? (i ? '#3f7a4a' : '#b3392c') : '#cfd1cc'; x.fillRect(362 + i * 30, 240 + j * 44, 24, 34); }
+      x.fillStyle = '#15171a'; x.fillRect(96, 470, 170, 14); x.fillRect(96, 520, 300, 30);       // the card's slot, the notes'
+      x.fillStyle = '#9aa0a2'; x.fillRect(90, 464, 182, 4); x.fillRect(90, 514, 312, 4);
+      x.fillStyle = '#c9c2ae'; x.fillRect(0, 640, w, 6); x.strokeStyle = 'rgba(60,50,40,0.35)'; x.lineWidth = 4; x.strokeRect(3, 3, w - 6, h - 6); x.strokeRect(30, 690, w - 60, 290);
+      x.fillStyle = '#2a2826'; x.fillRect(0, 996, w, 28);
+    }, { roughness: 0.45 });
+    M.crt = (() => { const t = tex(canvas(128, 96, (x, w, h) => { x.fillStyle = '#0c1410'; x.fillRect(0, 0, w, h); x.fillStyle = '#5fd68a'; for (let j = 0; j < 7; j++) x.fillRect(10, 10 + j * 11, 40 + (j * 53) % 60, 4); })); return std({ roughness: 0.3, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.7 }); })();
+    M.slips = pic(256, 64, (x, w, h) => {                           // the slips in their pigeonholes: pale colours, ruled, without words
+      x.fillStyle = '#5a4634'; x.fillRect(0, 0, w, h);
+      ['#f4f0e2', '#f3d9de', '#d9e8f2', '#e9efcf', '#f4f0e2', '#f6e3b8'].forEach((c, i) => { x.fillStyle = c; x.fillRect(4 + i * 42, 8, 36, h - 14); x.fillStyle = 'rgba(40,50,90,0.4)'; for (let j = 0; j < 4; j++) x.fillRect(8 + i * 42, 16 + j * 10, 28, 2); });
+    });
     this.M = M;
     this.drawPoster();
     this.drawTexts();
@@ -462,6 +513,7 @@ export class StudentHall extends Room {
     this.hall(); this.gift(); this.stair(); this.foyer();
     this.dining(); this.stalls(); this.serving();
     this.shop();
+    this.bank();
     this.fittings();
     this.lightMap = hallLight(this, B1, CE, CB, G, WELL);
     this.finish(M, ['wall', 'stairWall', 'ceil', 'floor', 'giftFloor', 'floorB', 'glass', 'wood', 'panel', 'step', 'books', 'dark', 'white']);
@@ -520,7 +572,7 @@ export class StudentHall extends Room {
       col.addCircle(...this.cxy(u, v), 0.12);
     };
     ext(26.0, HALL[3] - 0.14, 0, up); ext(HALL[0] + 0.16, 22.6, 0, up); ext(CAF[0] + 0.16, 8.4, 0, up); ext(CAF[0] + 0.16, 20.6, 0, up);
-    ext(SHOP[0] + 0.16, SDOOR[1] + 0.5, B1, down); ext(FOY[0] + 0.16, 23.4, B1, down);
+    ext(SHOP[0] + 0.16, SDOOR[1] + 0.5, B1, down); ext(FOY[0] + 0.16, 23.4, B1, down); ext(BANK[1] - 0.16, 10.8, B1, down);
     // exit lights: over the front's door, on the way out of 맛나샘 and of 슬기샘, hung before the stair's foot
     const exit = (P, n) => {
       const [a, e] = P, d = [e[0] - a[0], e[1] - a[1]], l = Math.hypot(...d), t = [d[0] / l, d[1] / l];
@@ -725,6 +777,7 @@ export class StudentHall extends Room {
     }
     // which way 슬기샘 is: on the wall over the stair's head
     this.label('signS', [[u1 - 0.03, v0 - 1.1, 1.55], [u1 - 0.03, v0 + 0.5, 1.55], [u1 - 0.03, v0 + 0.5, 1.95], [u1 - 0.03, v0 - 1.1, 1.95]], [-1, 0, 0]);
+    this.label('signB', [[u1 - 0.03, v0 + 0.7, 1.55], [u1 - 0.03, v0 + 2.3, 1.55], [u1 - 0.03, v0 + 2.3, 1.95], [u1 - 0.03, v0 + 0.7, 1.95]], [-1, 0, 0]);
     this.line(this.up, u0 - 0.06, v0, u0 - 0.06, v1 + 0.06, 0.13); this.line(this.up, u0 - 0.06, v1 + 0.06, u1, v1 + 0.06, 0.13);
     this.line(this.down, u0 - 0.06, v0 - 2, u0 - 0.06, v1, 0.13); this.line(this.down, 33.5, v0 - 2, 33.5, SDOOR[0]);
   }
@@ -735,8 +788,7 @@ export class StudentHall extends Room {
     b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], B1, 1.6); wb.floor('w', U0, U1, V0, V1, B1);
     b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CB, 1.2, false);
     this.lamps(U0, U1, V0 + 0.6, V1, CB, 3, 3);
-    this.wallRun('wall', [U0, V0], [WELL[0], V0], B1, CB, [0, 1, 0]);
-    this.wallRun('wall', [U0, V0], [U0, V1], B1, CB, [1, 0, 0]);
+    this.wallRun('wall', [U0, V0], [U0, V1], B1, CB, [1, 0, 0]);          // (the wall to the bank: bank())
     this.wallRun('wall', [U0, V1], [U1, V1], B1, CB, [0, -1, 0]);
     this.wallRun('wall', [U1, V0], [U1, V1], B1, CB, [-1, 0, 0], [[SDOOR[0] - V0, SDOOR[1] - V0, B1 + SDOOR_H]]);
     this.sill(U1, SHOP[0], SDOOR, B1, B1 + SDOOR_H);
@@ -746,7 +798,7 @@ export class StudentHall extends Room {
     this.ubox('steel', U0 + 0.05, U0 + 0.1, 20.9, 20.93, B1 + 0.85, B1 + 1.3, 'efk');
     this.label('signA', [[U0 + 0.03, 20.2, B1 + 2.2], [U0 + 0.03, 21.8, B1 + 2.2], [U0 + 0.03, 21.8, B1 + 2.6], [U0 + 0.03, 20.2, B1 + 2.6]], [1, 0, 0]);
     const c = this.down;
-    this.line(c, U0, V0, WELL[0], V0); this.line(c, U0, V0, U0, V1); this.line(c, U0, V1, U1, V1);
+    this.line(c, U0, V0, BDOOR[0], V0); this.line(c, BDOOR[1], V0, WELL[0], V0); this.line(c, U0, V0, U0, V1); this.line(c, U0, V1, U1, V1);
     this.line(c, 33.5, SDOOR[1], 33.5, V1);
   }
   // the sale before 슬기샘 (생협: 26 May - 5 June 1997, university presses' books and foreign ones)
@@ -982,6 +1034,129 @@ export class StudentHall extends Room {
     this.box(c, mu - 0.1, mu + 0.52, m0 - 0.04, m1 + 0.04);
     this.plant(35.0, 18.0, B1, 1.1, c); this.plant(43.0, 12.4, B1, 1.1, c);
   }
+  // ---------------------------------------------------------------- 한일은행 연세지점 (지하 1층): the name, the floor and the board
+  // are from the sources (the file's head); the room's place under the hall, its size and all that stands in it are guessed
+  bank() {
+    const { b, wb } = this, [U0, U1, V0, V1] = BANK, c = this.down, F = FOY[2], H = B1, top = B1 + BDOOR_H;
+    b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], H, 1.6); wb.floor('w', U0, U1, V0, V1, H);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CB, 1.2, false);
+    this.lamps(U0 + 0.2, U1 - 0.2, V0 + 0.3, V1 - 0.3, CB, 2.7, 3.1);
+    this.wallRun('wall', [U0, V0], [U0, V1], H, CB, [1, 0, 0]); this.wallRun('wall', [U1, V0], [U1, V1], H, CB, [-1, 0, 0]);
+    this.wallRun('wall', [U0, V0], [U1, V0], H, CB, [0, 1, 0]);
+    this.wallRun('wall', [U0, V1], [FOY[0], V1], H, CB, [0, -1, 0]);
+    this.ubox('dark', U0, FOY[0], V1 - 0.02, V1, H, H + 0.11, 'tk');
+    this.ubox('dark', U0, U0 + 0.02, TELLER[3] + 0.04, V1, H, H + 0.11, 'te'); this.ubox('dark', U1 - 0.02, U1, V0, V1, H, H + 0.11, 'ts');
+    // the front to the stair's foot: a window, the door at its south end, the board over the window
+    const holes = [[BWIN[0] - FOY[0], BWIN[1] - FOY[0], top], [BDOOR[0] - FOY[0], BDOOR[1] - FOY[0], top]];
+    this.wallRun('wall', [FOY[0], F], [WELL[0], F], H, CB, [0, 1, 0], holes);
+    this.wallRun('wall', [FOY[0], V1], [U1, V1], H, CB, [0, -1, 0], holes);
+    this.ubox('wall', BWIN[0], BWIN[1], V1, F, H, H + 0.9, 'fk'); this.ubox('paleTop', BWIN[0], BWIN[1], V1 - 0.03, F + 0.03, H + 0.9, H + 0.93, 'tfk');
+    for (const [a, e, lo] of [[...BWIN, H + 0.93], [...BDOOR, H]]) {
+      this.face('jamb', [[a, V1, top], [e, V1, top], [e, F, top], [a, F, top]], [0, 0, -1]);
+      this.face('jamb', [[a, V1, lo], [a, F, lo], [a, F, top], [a, V1, top]], [1, 0, 0]); this.face('jamb', [[e, V1, lo], [e, F, lo], [e, F, top], [e, V1, top]], [-1, 0, 0]);
+    }
+    const mid = (V1 + F) / 2, n = 3, w = (BWIN[1] - BWIN[0]) / n;
+    for (let i = 0; i < n; i++) this.ubox('pane', BWIN[0] + i * w + 0.03, BWIN[0] + (i + 1) * w - 0.03, mid - 0.004, mid + 0.004, H + 0.93, top, 'fk');
+    for (let i = 1; i < n; i++) this.ubox('chrome', BWIN[0] + i * w - 0.03, BWIN[0] + i * w + 0.03, mid - 0.03, mid + 0.03, H + 0.93, top, 'fkse');
+    this.face('step', [[BDOOR[0], V1, H + 0.002], [BDOOR[1], V1, H + 0.002], [BDOOR[1], F, H + 0.002], [BDOOR[0], F, H + 0.002]], [0, 0, 1]);
+    wb.floor('w', BDOOR[0], BDOOR[1], V1 - 0.05, F + 0.05, H);
+    // (its two glass leaves stand open into the room)
+    for (const u of BDOOR) {
+      const s = u === BDOOR[0] ? -1 : 1, a = u + s * 0.01, e = u + s * 0.05;
+      const B = (m, v0, v1, h0, h1, f) => this.ubox(m, Math.min(a, e), Math.max(a, e), v0, v1, h0, h1, f);
+      B('chrome', V1 - 0.8, V1 - 0.74, H + 0.02, top - 0.02); B('chrome', V1 - 0.06, V1, H + 0.02, top - 0.02);
+      B('chrome', V1 - 0.8, V1, H + 0.02, H + 0.2); B('chrome', V1 - 0.8, V1, top - 0.1, top - 0.02);
+      this.ubox('pane', (a + e) / 2 - 0.004, (a + e) / 2 + 0.004, V1 - 0.74, V1 - 0.06, H + 0.2, top - 0.1, 'se');
+      this.ubox('steel', Math.min(e, e + s * 0.05), Math.max(e, e + s * 0.05), V1 - 0.72, V1 - 0.69, H + 0.85, H + 1.3);
+      this.line(c, u + s * 0.03, V1 - 0.8, u + s * 0.03, V1, 0.08);
+    }
+    this.ubox('dark', BDOOR[0] + 0.1, BDOOR[1] - 0.1, V1 - 1.3, V1 - 0.1, H, H + 0.008, 't');
+    this.label('bankSign', [[BWIN[0] + 0.25, F + 0.025, top + 0.1], [BWIN[1] - 0.25, F + 0.025, top + 0.1], [BWIN[1] - 0.25, F + 0.025, top + 0.55], [BWIN[0] + 0.25, F + 0.025, top + 0.55]], [0, 1, 0]);
+    this.ubox('white', BWIN[0] + 0.22, BWIN[1] - 0.22, F, F + 0.025, top + 0.07, top + 0.58, 'tbse');
+    this.label('bankBranch', [[BDOOR[0] + 0.2, F + 0.012, top + 0.17], [BDOOR[1] - 0.2, F + 0.012, top + 0.17], [BDOOR[1] - 0.2, F + 0.012, top + 0.47], [BDOOR[0] + 0.2, F + 0.012, top + 0.47]], [0, 1, 0]);
+    // the walker's walls
+    this.line(c, U0, V0, U1, V0); this.line(c, U0, V0, U0, V1); this.line(c, U1, V0, U1, V1);
+    this.line(c, U0, V1 + 0.1, BDOOR[0], V1 + 0.1); this.line(c, BDOOR[1], V1 + 0.1, U1 + 0.2, V1 + 0.1);
+
+    // the counter: an ivory front with a navy line, a ledge at 1.05 m, the tellers' desk behind at 0.74 m; its return to
+    // the west wall shuts the staff's side
+    const [c0, c1, d0, d1] = TELLER, R0 = 27.0;
+    this.ubox('ivory', c0, c1, d1 - 0.06, d1, H, H + 1.02, 'fk'); this.ubox('navy', c0, c1, d1, d1 + 0.004, H + 0.78, H + 0.86, 'f');
+    this.ubox('paleTop', c0, c1 + 0.03, d1 - 0.26, d1 + 0.04, H + 1.02, H + 1.05, 'tbfke');
+    this.ubox('paleTop', c0, R0, d0 - 0.35, d1 - 0.06, H + 0.71, H + 0.74, 'tbk');
+    this.ubox('ivory', R0, c1, V0, d1 - 0.06, H, H + 1.02, 'se'); this.ubox('navy', c1, c1 + 0.004, V0, d1, H + 0.78, H + 0.86, 'e');
+    this.ubox('paleTop', R0 - 0.03, c1 + 0.03, V0, d1 - 0.26, H + 1.02, H + 1.05, 'tbse');
+    this.ubox('dark', c0, c1, d1, d1 + 0.012, H, H + 0.1, 'f'); this.ubox('dark', c1, c1 + 0.012, V0, d1, H, H + 0.1, 'e');
+    this.box(c, c0, c1, d0, d1 + 0.04); this.box(c, R0, c1 + 0.03, V0, d1);
+    this.shade(c0, c1, d0, d1, H); this.shade(R0, c1, V0, d1, H);
+    for (const [i, u] of TELLERS.entries()) {
+      this.ubox('navy', u - 0.42, u - 0.4, d1 - 0.2, d1 - 0.02, H + 1.05, H + 1.4, 'tfkse');       // a low screen's post each side
+      this.ubox('navy', u + 0.4, u + 0.42, d1 - 0.2, d1 - 0.02, H + 1.05, H + 1.4, 'tfkse');
+      this.ubox('pane', u - 0.4, u + 0.4, d1 - 0.112, d1 - 0.104, H + 1.12, H + 1.4, 'fk');
+      this.ubox('white', u - 0.16, u + 0.16, d1 - 0.07, d1 + 0.02, H + 1.05, H + 1.062);               // a tray for the slips and the change
+      this.terminal(u + 0.62, d0 + 0.22, H + 0.74);
+      this.officeChair(u, d0 - 0.68, H, -1);
+      if (i < 3) this.ubox('pages', u - 0.3, u - 0.08, d0 - 0.2, d0 + 0.1, H + 0.74, H + 0.75 + i * 0.012, 'tfkse');
+    }
+    // behind them: three desks with their screens, steel cabinets along the west wall
+    this.BDESKS = [19.6, 22.4, 25.2];
+    for (const u of this.BDESKS) {
+      this.ubox('paleTop', u - 0.7, u + 0.7, 6.55, 7.25, H + 0.71, H + 0.74, 'tbfkse'); this.ubox('grey', u - 0.68, u + 0.68, 7.2, 7.23, H + 0.1, H + 0.71, 'fk');
+      for (const q of [u - 0.68, u + 0.64]) this.ubox('grey', q, q + 0.04, 6.57, 7.23, H, H + 0.71, 'se');
+      this.ubox('grey', u + 0.25, u + 0.64, 6.57, 7.2, H + 0.12, H + 0.71, 'sk');
+      this.terminal(u - 0.3, 6.98, H + 0.74);
+      this.officeChair(u, 6.12, H, -1);
+      this.shade(u - 0.7, u + 0.7, 6.55, 7.25, H);
+    }
+    for (let k = 0; k < 9; k++) {
+      const a = 17.3 + k * 1.02;
+      this.ubox('grey', a, a + 0.98, V0 + 0.02, V0 + 0.44, H, H + 1.8, 'tfse');
+      this.ubox('dark', a + 0.485, a + 0.495, V0 + 0.44, V0 + 0.443, H + 0.06, H + 1.76, 'f');
+      for (const q of [0.4, 0.56]) this.ubox('steel', a + q, a + q + 0.02, V0 + 0.44, V0 + 0.455, H + 0.95, H + 1.05);
+    }
+    // the cash machines by the west wall south of the counter's return, a lit head over them
+    const [a0, a1, m0, m1] = ATM, mw = (a1 - a0) / 3;
+    for (let k = 0; k < 3; k++) {
+      const a = a0 + k * mw + 0.02, e = a0 + (k + 1) * mw - 0.02;
+      this.ubox('ivory', a, e, m0 + 0.02, m1, H, H + 1.6, 'tse');
+      this.label('atm', [[a, m1, H], [e, m1, H], [e, m1, H + 1.6], [a, m1, H + 1.6]], [0, 1, 0]);
+      this.ubox('steel', a + 0.1, e - 0.1, m1, m1 + 0.09, H + 0.74, H + 0.76);
+    }
+    this.label('bankHead', [[a0, V0 + 0.03, H + 1.92], [a1, V0 + 0.03, H + 1.92], [a1, V0 + 0.03, H + 2.2], [a0, V0 + 0.03, H + 2.2]], [0, 1, 0]);
+    this.ubox('white', a0 - 0.02, a1 + 0.02, V0, V0 + 0.03, H + 1.9, H + 2.22, 'tbse');
+    this.box(c, a0, a1, m0, m1 + 0.04); this.shade(a0, a1, m0, m1, H);
+    // those waiting: vinyl benches along the east wall and a row before them, facing the counter
+    for (const [a, e, vb] of SOFAS) {
+      this.ubox('sofa', a, e, vb - 0.72, vb - 0.14, H + 0.16, H + 0.42, 'tfkse'); this.ubox('sofa', a, e, vb - 0.16, vb, H + 0.16, H + 0.82, 'tfkse');
+      for (const q of [a + 0.08, e - 0.12]) this.ubox('chrome', q, q + 0.04, vb - 0.66, vb - 0.04, H, H + 0.16, 'fkse');
+      this.box(c, a, e, vb - 0.72, vb); this.shade(a, e, vb - 0.72, vb, H);
+    }
+    // the desk to write slips at: a sloping top each side of a ridge of pigeonholes, pens on it
+    const [s0, s1, t0, t1] = SLIPS, tm = (t0 + t1) / 2;
+    for (const q of [s0 + 0.04, s1 - 0.1]) this.ubox('grey', q, q + 0.06, t0 + 0.06, t1 - 0.06, H, H + 0.98, 'fkse');
+    this.ubox('paleTop', s0, s1, t0, t1, H + 0.98, H + 1.02, 'tbfkse');
+    this.ubox('brown', s0 + 0.05, s1 - 0.05, tm - 0.07, tm + 0.07, H + 1.02, H + 1.2, 'tse');
+    for (const [v, nv] of [[tm - 0.071, -1], [tm + 0.071, 1]]) this.label('slips', [[s0 + 0.05, v, H + 1.02], [s1 - 0.05, v, H + 1.02], [s1 - 0.05, v, H + 1.2], [s0 + 0.05, v, H + 1.2]], [0, nv, 0]);
+    for (const [u, v] of [[s0 + 0.4, t0 + 0.12], [s1 - 0.4, t1 - 0.12]]) { this.disc('navy', u, v, 0.035, H + 1.02, H + 1.1); this.ubox('jamb', u - 0.004, u + 0.004, v - 0.004, v + 0.004, H + 1.1, H + 1.2); }
+    this.box(c, s0, s1, t0, t1); this.shade(s0, s1, t0, t1, H);
+    // a clock and a board of notices on the north wall, plants
+    this.label('clock', [[U0 + 0.02, 12.2, H + 1.95], [U0 + 0.02, 12.7, H + 1.95], [U0 + 0.02, 12.7, H + 2.45], [U0 + 0.02, 12.2, H + 2.45]], [1, 0, 0]);
+    this.ubox('woodEdge', U0, U0 + 0.04, 13.4, 15.8, H + 1.0, H + 1.9, 'tbefk'); this.label('notices', [[U0 + 0.042, 13.46, H + 1.06], [U0 + 0.042, 15.74, H + 1.06], [U0 + 0.042, 15.74, H + 1.84], [U0 + 0.042, 13.46, H + 1.84]], [1, 0, 0]);
+    this.plant(U0 + 0.45, 10.75, H, 1.3, c); this.plant(23.85, V1 - 0.4, H, 1.2, c); this.plant(U1 - 0.45, 9.9, H, 1.3, c);
+  }
+  // a screen on a desk, its face towards -v (the one sitting behind the counter), a keyboard before it
+  terminal(u, v, h) {
+    this.ubox('till', u - 0.19, u + 0.19, v - 0.18, v + 0.2, h + 0.05, h + 0.36, 'tfkse'); this.ubox('till', u - 0.12, u + 0.12, v - 0.1, v + 0.12, h, h + 0.05, 'fkse');
+    this.label('crt', [[u - 0.15, v - 0.182, h + 0.09], [u + 0.15, v - 0.182, h + 0.09], [u + 0.15, v - 0.182, h + 0.32], [u - 0.15, v - 0.182, h + 0.32]], [0, -1, 0]);
+    this.ubox('till', u - 0.2, u + 0.2, v - 0.42, v - 0.27, h, h + 0.025, 'tfkse');
+  }
+  // an office chair at (u, v) on the floor h, its back on the side s (+1: +v)
+  officeChair(u, v, h, s) {
+    const B = (m, a, e, p, q, h0, h1, f) => this.ubox(m, u + a, u + e, Math.min(v + s * p, v + s * q), Math.max(v + s * p, v + s * q), h + h0, h + h1, f);
+    B('seat', -0.22, 0.22, -0.22, 0.2, 0.4, 0.455, 'tbfkse'); B('seat', -0.2, 0.2, 0.2, 0.25, 0.56, 0.92, 'tbfkse');
+    B('steel', -0.02, 0.02, 0.2, 0.23, 0.44, 0.58, 'fkse'); B('steel', -0.025, 0.025, -0.025, 0.025, 0.06, 0.4, 'fkse');
+    B('steel', -0.26, 0.26, -0.025, 0.025, 0.03, 0.06, 'tfkse'); B('steel', -0.025, 0.025, -0.26, 0.26, 0.03, 0.06, 'tfkse');
+  }
   // a bookcase along a wall or a stand's side: o its start on the wall's face, d along, n into the room; rows of spines
   rack(o, d, n, len, depth = 0.28, rows = 6, solid = true) {
     const q = { o, d, n }, P = 0.1, pitch = 0.335, H = B1 + P + rows * pitch + 0.02, bays = Math.max(1, Math.round(len / 1.0)), bw = len / bays, r = this.rr;
@@ -1145,6 +1320,32 @@ export class StudentHall extends Room {
       blob.name = 'studenthall_blob'; blob.visible = true;
       this.scene.add(a.holder, blob);
       this.walkers.push({ a, q, blob, i: 0, dir: 1, at: [...q.pts[0]], d: [...q.face[0]], v: 0, pause: 1 + r() * q.wait[0], m: { x: 0, y: 0, r: 0.3 } });
+      k++;
+      await next();
+    }
+    // the bank: those at the counter, a cash machine and the slips' desk stand; the tellers and those waiting sit, frozen
+    for (const [u, v, du, dv] of mob ? [[TELLERS[1] + 0.05, TELLER[3] + 0.62, 0, -1]] : [[TELLERS[1] + 0.05, TELLER[3] + 0.62, 0, -1], [TELLERS[3] - 0.1, TELLER[3] + 0.6, 0.1, -1], [ATM[0] + 0.37, ATM[3] + 0.62, 0, -1], [SLIPS[0] + 0.5, SLIPS[3] + 0.5, 0.1, -1]]) {
+      this.shade(u - 0.14, u + 0.14, v - 0.14, v + 0.14, B1, 0.24);
+      const id = STUDENTS[(k * 5 + 2) % STUDENTS.length], a = look(id, 3700 + k), [x, y] = this.cxy(u, v);
+      play(a, 'idle', { fade: 0 }); a.mixer.update(r() * 3);
+      a.holder.position.set(x, this.f.z + B1, -y); a.holder.rotation.y = this.yawFor(du, dv) + Math.PI;
+      this.down.addCircle(x, y, 0.28);
+      this.scene.add(a.holder); this.people.push({ a }); k++;
+      await next();
+    }
+    const sat = [...[0, 1, 3].map((i) => [TELLERS[i], TELLER[2] - 0.68, 1, i === 3 ? 'p08' : 'p14']), [this.BDESKS[1], 6.12, 1, 'p08'], [SOFAS[0][0] + 0.5, SOFAS[0][2] - 0.43, -1], [SOFAS[4][0] + 1.2, SOFAS[4][2] - 0.43, -1], [SOFAS[2][0] + 1.3, SOFAS[2][2] - 0.43, -1]];
+    for (const [n, [u, v, dv, who]] of (mob ? sat.slice(0, 3) : sat).entries()) {
+      const id = who ?? STUDENTS[(k * 5 + 3) % STUDENTS.length], a = look(id, 3800 + k + n), [x, y] = this.cxy(u, v);
+      play(a, 'sit', { fade: 0 }); a.mixer.update(r() * 2);
+      a.holder.position.set(x, this.f.z + B1, -y); a.holder.rotation.y = this.yawFor(0, dv) + Math.PI;
+      this.seatDown(a, this.f.z + B1, who ? 0.455 : 0.42); a.mixer.update(0);
+      a.holder.updateMatrixWorld(true);
+      const g = bake(a, 1);
+      if (g) {
+        const mesh = new THREE.Mesh(g.geo, this.lightMap.shaded ? this.lightMap.person(g.material) : g.material);
+        mesh.name = 'studenthall_sitters'; mesh.matrixAutoUpdate = false;
+        this.scene.add(mesh); this.sitters.push(mesh);
+      }
       k++;
       await next();
     }
@@ -1354,6 +1555,17 @@ export class StudentHall extends Room {
     for (let i = 0; i < 12; i++) s._burst(o, { at: at + 0.6 + i * 0.1, f: 2600 - i * 60, q: 0.6, gain: 0.02, attack: 0.02, decay: 0.12 });
   }
 
+  // a cash machine: the keys, the notes counted, the drawer
+  cash() {
+    const o = this.out97(), s = this.o.audio;
+    if (!o) return;
+    const at = s.ctx.currentTime;
+    for (let i = 0; i < 4; i++) s._tone(o, { at: at + i * 0.16, f: 1320, f1: 1320, gain: 0.05, attack: 0.002, decay: 0.06 });
+    for (let i = 0; i < 9; i++) s._burst(o, { at: at + 0.9 + i * 0.07, f: 1800, q: 1.4, gain: 0.035, attack: 0.002, decay: 0.03 });
+    s._tone(o, { at: at + 1.7, f: 180, f1: 120, gain: 0.1, attack: 0.004, decay: 0.12 });
+    s._tone(o, { at: at + 1.95, f: 1760, f1: 1760, gain: 0.05, attack: 0.002, decay: 0.2 });
+  }
+
   // ---------------------------------------------------------------- each frame
   where(player) { const [u, v] = this.uv(player.pos.x, -player.pos.z); return [u, v, player.pos.y - this.f.z]; }
   update(dt, player) {
@@ -1393,13 +1605,14 @@ export class StudentHall extends Room {
   }
   placeAt(x, y, z) {
     const [u, v] = this.uv(x, y);
-    if (z - this.f.z < -1.6) return u > SHOP[0] ? '슬기샘' : '학생회관 지하 1층';
+    if (z - this.f.z < -1.6) return u > SHOP[0] ? '슬기샘' : u < BANK[1] && this.uv(x, y)[1] < BANK[3] + 0.1 ? '한일은행 연세지점' : '학생회관 지하 1층';
     return u > CAF[0] ? '맛나샘' : u < HALL[0] ? '보람샘' : '학생회관';
   }
-  // what is within reach: 'serve' 'return' 'seat' 'vend' 'books' 'sale'
+  // what is within reach: 'serve' 'return' 'seat' 'vend' 'books' 'sale' 'cash' 'teller'
   near(player) {
     const [u, v, h] = this.where(player), box = (a, e, c, d, r) => Math.hypot(Math.max(a - u, 0, u - e), Math.max(c - v, 0, v - d)) < r;
     if (h < -3) {
+      if (u < BANK[1] && v < BANK[3]) return box(...ATM, 1.25) ? 'cash' : box(TELLER[0], TELLER[1], TELLER[3], TELLER[3], 1.1) ? 'teller' : null;
       if (this.sale[0]?.visible && box(...this.SALE, 0.9)) return 'sale';
       return u > SHOP[0] && (this.TABLES.some((q) => box(...q, 0.8)) || this.cases.some((c) => { const du = u - c.o[0], dv = v - c.o[1], s = du * c.d[0] + dv * c.d[1], e = du * c.n[0] + dv * c.n[1]; return s > -0.1 && s < c.len + 0.1 && e > 0 && e < c.depth + 0.8; })) ? 'books' : null;
     }
@@ -1416,7 +1629,8 @@ export class StudentHall extends Room {
     const tap = mobile ? '눌러서 ' : '';
     if (this.sitting) return !this.tray ? `${tap}일어나기` : this.tray.f > 0 ? `먹는 중… · ${tap}그만 먹고 일어나기` : `다 먹었어요 · ${tap}식판 들고 일어나기`;
     return { serve: `배식대 · ${tap}설렁탕 받기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
-      vend: `자판기 · ${tap}커피 뽑기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기` }[this.near(player)] ?? null;
+      vend: `자판기 · ${tap}커피 뽑기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기`,
+      cash: `현금지급기 · ${tap}만 원 찾기`, teller: `한일은행 창구 · ${tap}물어보기` }[this.near(player)] ?? null;
   }
   action(player) {
     if (this.sitting) { this.standUp(player); return true; }
@@ -1429,13 +1643,21 @@ export class StudentHall extends Room {
     } else if (k === 'seat') this.sitDown(player, this.freeNear(...this.where(player)));
     else if (k === 'vend') { this.brew(); this.say?.('따뜻한 커피 한 잔을 뽑았어요', 2200); }
     else if (k === 'books' || k === 'sale') this.o.openShop?.();
+    else if (k === 'cash') {
+      // 연세춘추 1997-03-03 15면: the students' card that was to be a cash card too was put off; 1997-09-01 1면: from the
+      // autumn term the ID card, a cash card already, also lends books
+      const t = this.o.season;
+      this.cash();
+      this.say?.(t === 'spring' ? '현금카드로 만 원을 찾았어요 · 학생증과 현금카드를 합친 ID카드는 1997년 3월에 발급이 미뤄졌어요'
+        : t === 'summer' ? '현금카드로 만 원을 찾았어요' : 'ID카드로 만 원을 찾았어요 · 1997년 2학기부터 이 카드가 현금카드에 더해 도서관 대출증으로도 쓰였어요', 4200);
+    } else if (k === 'teller') this.say?.('등록금과 생협 출자금(한 구좌 5천 원)은 이 한일은행 연세지점에 냈어요', 3600);
     else return false;
     return true;
   }
   // set down for a note: the nearest spot of its floor one can stand on
   arrive(at) {
     const low = at.z - this.f.z < -0.9, col = low ? this.down : this.up, h = low ? B1 : 0;
-    const inside = (u, v) => (low ? (u > FOY[0] && u < FOY[1] && v > FOY[2] && v < FOY[3]) || (u > SHOP[0] && u < SHOP[1] && v > SHOP[2] && v < SHOP[3])
+    const inside = (u, v) => (low ? (u > FOY[0] && u < FOY[1] && v > FOY[2] && v < FOY[3]) || (u > SHOP[0] && u < SHOP[1] && v > SHOP[2] && v < SHOP[3]) || (u > BANK[0] && u < BANK[1] && v > TELLER[3] && v < BANK[3])
       : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < SERVE[3]) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3]));
     for (let r = 0; r <= 4; r += 0.15) {
       const n = r ? Math.ceil(r * 14) : 1;
