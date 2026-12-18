@@ -450,18 +450,24 @@ def library():
 
 
 # ============================================================================= 학생회관
-def union_deck(mb, b, L, W, u97):
+def union_deck(mb, b, L, W, u97, x_south=None, x_annex=None):
     """학생회관's deck along its west front (tools/union97.py, reference/고증/3.2-3.3 「학생회관 바닥과 서쪽 앞마당」), in the
     hall's frame (local -y out of the west face, z 0 its base, the floor 0.3 over it): the 1997 scans have its parapet
     6.3 m out from the screen's face, 0.7 m over the floor, and the broad flight in its middle down to the yard; the 1997
     photo a white wall under the parapet over a dark band of the storey beneath at the yard's level.  The deck's top and
-    the flight are walked (WALK_FACES), the deck's floor running under the arcade to the glazing"""
+    the flight are walked (WALK_FACES), the deck's floor running under the arcade to the glazing.
+    Its ends (reference/고증/3.3.3 「게임의 문과 부분」): x_south, the south wing's north face: the deck runs on to it (the
+    door of 맛나샘 1층 in that face: the photo of the 2020s, the scans' bright bars of the awning there).  x_annex, 학생회관
+    별관's south wall: a bridge of the deck's width over the lane between the two to the door of 고를샘 (the annex's upper
+    floor at the deck's level; how the two met in 1997 is not known: the scans have a low strip there)"""
     inv = mb.xf.inverted()
     loc = lambda p: inv @ Vector((p[0], p[1], mb.xf.translation.z))
     da, db = loc(u97['deck'][0]), loc(u97['deck'][1])
     yd = (da.y + db.y) / 2                                  # the parapet's outer face
     # (the 1997 deck runs 2.5 m on past the main block's south face before the low link, 1.4 m past its north face)
     xn, xs = max(-L / 2 - 3.0, min(da.x, db.x)), min(L / 2 + 3.0, max(da.x, db.x))
+    if x_south is not None:
+        xs = x_south
     sa, sb = loc(u97['stair']['a']), loc(u97['stair']['b'])
     xc, sw = (sa.x + sb.x) / 2, abs(sb.x - sa.x)
     zf, ph, t = 0.3, u97['parapet'], 0.25                  # the floor; the parapet's height and thickness
@@ -502,7 +508,17 @@ def union_deck(mb, b, L, W, u97):
         k = k1 + 0.3
     for x_ in (xn, xs):                                      # parapets across the deck's ends, back to the screen
         sg = 1 if x_ == xn else -1
+        if (x_ == xs and x_south is not None) or (x_ == xn and x_annex is not None):
+            continue                                         # (the south wing's wall; the bridge to the annex)
         mb.box((x_ + sg * t / 2, (yd + yb) / 2, zf + ph / 2), (t, yb - yd, ph), 'stone_white')
+    if x_annex is not None:
+        # the bridge: a slab 0.35 m thick from the deck's end to the annex's wall, parapets on both sides (the east one
+        # on along the deck's own edge to the main block's plinth)
+        ye = yb + 0.3
+        mb.box(((x_annex + xn) / 2, (yd + ye) / 2, zf - 0.175), (xn - x_annex, ye - yd, 0.35), 'stone_white', mats={'top': 'pavers'})
+        mb.box(((x_annex + xn) / 2, yd + t / 2, zf + ph / 2), (xn - x_annex, t, ph), 'stone_white')
+        xe = -L / 2 - 0.3
+        mb.box(((x_annex + xe) / 2, ye - t / 2, zf + ph / 2), (xe - x_annex, t, ph), 'stone_white')
     # the flight down to the yard (the 2009 photo: seventeen or eighteen low granite risers between white cheeks)
     stair_flight(mb, xc, yd, sw, zf, landing=u97['stair']['landing'], tread=u97['stair']['tread'], flare=0.0, cheek=cheek,
                  cheek_mat='stone_white', rail=False, gfn=gfn, risers=u97['stair']['risers'], mat='stone_step')
@@ -519,6 +535,35 @@ def union_deck(mb, b, L, W, u97):
         WALK_FACES.append([W_(xa_, yd + t, zf), W_(xb_, yd + t, zf), W_(xb_, yg, zf), W_(xa_, yg, zf)])
     WALK_FACES.append([W_(gap0 + cheek, yd - 0.2, zf), W_(gap1 - cheek, yd - 0.2, zf), W_(gap1 - cheek, yd + t + 0.2, zf),
                        W_(gap0 + cheek, yd + t + 0.2, zf)])
+    if x_annex is not None:
+        WALK_FACES.append([W_(x_annex + 0.02, yd + t, zf), W_(xn + 0.1, yd + t, zf), W_(xn + 0.1, yb + 0.3 - t, zf),
+                           W_(x_annex + 0.02, yb + 0.3 - t, zf)])
+
+
+def union_door(mb, P, s0, s1, z0, h, leaves=2, d=0.05, wall=None, canopy=0.0):
+    """A glazed door laid on a wall P over [s0, s1] from z0, h high: a panel of the wall's stuff round it (wall: where
+    it covers a window band behind), a dark frame, `leaves` glass leaves with a rail at the handles' height, a slab
+    of a canopy over it (canopy: how far out)"""
+    if wall:
+        flat_wall(mb, P, s0 - 0.3, s1 + 0.3, z0, z0 + h + 0.3, wall, d=d)
+        mb.quad(P(s0 - 0.3, z0 + h + 0.3, d), P(s1 + 0.3, z0 + h + 0.3, d), P(s1 + 0.3, z0 + h + 0.3, 0.0), P(s0 - 0.3, z0 + h + 0.3, 0.0), wall)
+        for s_, sg in ((s0 - 0.3, -1), (s1 + 0.3, 1)):
+            q = [P(s_, z0, d), P(s_, z0, 0.0), P(s_, z0 + h + 0.3, 0.0), P(s_, z0 + h + 0.3, d)]
+            mb.quad(*(q if sg > 0 else q[::-1]), wall)
+    df, dg = d + 0.02, d + 0.012
+    flat_wall(mb, P, s0, s1, z0, z0 + h, 'frame_dark', d=dg - 0.004)
+    w = (s1 - s0 - 0.12) / leaves
+    for k in range(leaves):
+        a = s0 + 0.06 + k * w
+        glass_run(mb, P, a + 0.05, a + w - 0.05, z0 + 0.12, z0 + h - 0.1, df, [], hall=True)
+        flat_wall(mb, P, a + 0.05, a + w - 0.05, z0 + 0.98, z0 + 1.06, 'frame_dark', d=df + 0.004)
+    for k in range(1, leaves, 2):                           # (a pull each side of every meeting of two leaves)
+        for sg in (-1, 1):
+            c = P(s0 + 0.06 + k * w + sg * 0.09, z0 + 1.1, df + 0.04)
+            mb.box(c, (0.03, 0.03, 0.4), 'metal')
+    if canopy:
+        t_ = Vector(P(1.0, 0.0)) - Vector(P(0.0, 0.0))
+        mb.box(P((s0 + s1) / 2, z0 + h + 0.42, canopy / 2), (s1 - s0 + 0.8, canopy, 0.12), 'stone_white', rotz=math.atan2(t_.y, t_.x))
 
 
 def union_local(mb, pts):
@@ -611,8 +656,21 @@ def union():
     g = st.get('g', 4.6)        # pilotis ground floor
     H = g + nf * fh
     mb.prism(offset_poly(rect(L, W), 0.3), -7 if u97 else -4, 0.3, 'stone_granite', 'stone_granite')
+    # the deck's ends: the south wing's north face, 학생회관 별관's south wall (both in the hall's frame; None without them)
+    x_south = x_annex = annex = None
+    if u97.get('south'):
+        x_south = min(p[0] for p in union_local(mb, u97['south']['c']))
+    try:
+        annex = union_local(mb, bld(1444448646)['footprint'])
+        # (its south wall: the edge nearest the hall, where the deck's middle line meets it)
+        a_, b_ = max(((annex[i], annex[(i + 1) % len(annex)]) for i in range(len(annex))), key=lambda e_: e_[0][0] + e_[1][0])
+        x_annex = a_[0] + (b_[0] - a_[0]) * ((-W / 2 - 3.0) - a_[1]) / (b_[1] - a_[1])
+        if not -6.0 < x_annex + L / 2 < -1.5:
+            x_annex = None
+    except Exception:
+        annex = None
     if u97:
-        union_deck(mb, b, L, W, u97)
+        union_deck(mb, b, L, W, u97, x_south=x_south, x_annex=x_annex)
     # recessed glazed ground floor + pilotis
     core = rect(L - 4, W - 4)
     for i in range(4):
@@ -731,6 +789,26 @@ def union():
         gd = local_ground(mb)(*Pe(sd, 0.0)[:2])
         union_low(mb, q, zf, S['top'], 'roof_slate', bands=((zf + 0.9, zf + 2.3), (zf + hs + 0.9, zf + hs + 2.6)),
                   door=(e_e, sd, gd), ribbon_edges={e_w, e_s}, fascia=True)
+        # its two doors to the dining halls (reference/고증/3.3.3 「게임의 문과 부분」; web/src/studenthall.js MDECK · MWEST: v
+        # from the screen's face, u from the main block's north end).  맛나샘 1층's in the north face at the deck's end,
+        # four glass leaves west of the corner (the photo of the 2020s), under an awning of white bars (the 1997 scans'
+        # four bright lines east to west before that face)
+        yb_, y_of, x_of = -W / 2, lambda v_: -W / 2 + v_, lambda u_: u_ - L / 2
+        Pn, Ln, tn, _ = edge_P(q[e_n], q[(e_n + 1) % 4])
+        sn = lambda v_: (Vector((x_south, y_of(v_), 0)) - Vector((*q[e_n], 0))).dot(tn)
+        s0_, s1_ = sorted((sn(-5.4), sn(-2.2)))
+        union_door(mb, Pn, s0_, s1_, 0.3, 2.3, leaves=4)
+        a0_, a1_ = sorted((sn(-5.9), sn(-0.3)))
+        for k_ in range(4):
+            mb.box(Pn((a0_ + a1_) / 2, 0.3 + 2.72, 0.45 + k_ * 0.62), (a1_ - a0_, 0.14, 0.16), 'stone_white', rotz=math.atan2(tn.y, tn.x))
+        for s_ in (a0_ + 0.1, (a0_ + a1_) / 2, a1_ - 0.1):
+            mb.box(Pn(s_, 0.3 + 2.58, 1.25), (0.14, 2.5, 0.14), 'stone_white', rotz=math.atan2(tn.y, tn.x))
+        # 맛나샘 (the lower floor)'s in the middle of the west face, from the forecourt (where it stood is not known)
+        Pw, Lw, tw, _ = edge_P(q[e_w], q[(e_w + 1) % 4])
+        sw_ = lambda u_: (Vector((x_of(u_), q[e_w][1], 0)) - Vector((*q[e_w], 0))).dot(tw)
+        s0_, s1_ = sorted((sw_(69.4), sw_(71.8)))
+        gw = max(local_ground(mb)(*Pw(s_, 0.0)[:2]) for s_ in (s0_, (s0_ + s1_) / 2, s1_))
+        union_door(mb, Pw, s0_, s1_, gw, 2.3, leaves=2, wall='plaster_white', canopy=1.2)
         # the ducts on the roof's south strip (the scans' white runs, u 1 - 8.4)
         a, bb = q[e_s], q[(e_s + 1) % 4]
         Ps, Ls, ts, _ = edge_P(a, bb)
@@ -743,6 +821,22 @@ def union():
         gk = min(local_ground(mb)(*p) for p in q)
         union_low(mb, q, gk, K['top'], 'roof_flat', bands=((K['top'] - 1.9, K['top'] - 1.1),),
                   ribbon_edges={edge_facing(q, (0, 1))})
+    # 학생회관 별관's two doors that its own model has not (reference/고증/3.3.3: the annex is a hall of blender/generic.py with
+    # the one door in the middle of its west face): 고를샘's in its south wall at the bridge's end, 한일은행's in the
+    # south end bay of its west face under the bank's board (web/src/main.js union_bank_board)
+    if annex and x_annex is not None:
+        i_s = max(range(len(annex)), key=lambda i: annex[i][0] + annex[(i + 1) % len(annex)][0])
+        Pa, La, ta, _ = edge_P(annex[i_s], annex[(i_s + 1) % len(annex)])
+        sa_ = lambda v_: (Vector((x_annex, -W / 2 + v_, 0)) - Vector((*annex[i_s], 0))).dot(ta)
+        s0_, s1_ = sorted((sa_(-5.5), sa_(-2.7)))
+        union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='concrete', canopy=1.0)
+        i_w = min(range(len(annex)), key=lambda i: annex[i][1] + annex[(i + 1) % len(annex)][1])
+        Pb, Lb, tb, _ = edge_P(annex[i_w], annex[(i_w + 1) % len(annex)])
+        # (from the face's south end: the board hangs over 0.45 - 3.85 m)
+        sb_ = (lambda s: s) if annex[i_w][0] > annex[(i_w + 1) % len(annex)][0] else (lambda s: Lb - s)
+        s0_, s1_ = sorted((sb_(1.3), sb_(3.0)))
+        gb = max(local_ground(mb)(*Pb(s_, 0.0)[:2]) for s_ in (s0_, (s0_ + s1_) / 2, s1_))
+        union_door(mb, Pb, s0_, s1_, gb, 2.2, leaves=2, wall='concrete')
     # (no banners on the front: the four long coloured ones hang in one photo alone, 1997_학생회관.jpg; the 1997 April
     # marathon's, the 2009 and 2025 photos and 학교연혁_학생회관.jpg show the screen bare, reference/고증 3.3)
     return [mb]

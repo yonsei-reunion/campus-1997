@@ -9,13 +9,14 @@
 export const B1 = -3.5;                     // the lower floors (the forecourt's level) under the deck's
 export const AW = -7.5, AS = -5.9, AN = -28.0;      // 별관: its west glass (inside), its south and north walls
 export const SW = -6.3, SN = 61.1, SS = 79.5;       // 남쪽 낮은 동: its west glass (inside), the dining room's north and south walls
-// at: the door's middle on the wall's outer line, n: outwards; low: at the forecourt's level. The bank's: under its board
-// (main.js: the annex's south end bay, where the photo of 1997 has a board); the shops': the annex's own door in the
-// middle of its west face (campus.json entry). Inside, the two rooms' doors stand elsewhere along that face
+// at: the door's middle on the wall's outer line, n: outwards; low: at the forecourt's level. Each stands at a door of
+// the model outside: the shops' the annex's own in the middle of its west face (campus.json entry), the others the
+// doors blender/landmarks.py union() lays on the walls (union_door: 고를샘's at the end of the bridge from the deck,
+// 맛나샘 1층's at the deck's south end, the bank's under its board, 맛나샘's in the south wing's west face)
 export const UNION_GATES = [
   { gate: 'main', part: 'main', n: [0, -1], hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' },       // (at: the head of the flight, main.js)
-  { gate: 'gorul', part: 'gorul', at: [-1.4, -3.3], n: [1, 0], hw: 1.8, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
-  { gate: 'matna1', part: 'main', at: [58.6, -3.3], n: [-1, 0], hw: 1.8, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
+  { gate: 'gorul', part: 'gorul', at: [-3.3, -4.1], n: [1, 0], hw: 1.4, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
+  { gate: 'matna1', part: 'main', at: [60.9, -3.8], n: [-1, 0], hw: 1.6, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
   { gate: 'bank', part: 'shops', at: [-5.6, -8.0], n: [0, -1], hw: 1.9, low: true, ask: '한일은행 연세지점 안으로 들어가시겠습니까?', name: '한일은행 연세지점' },
   { gate: 'shops', part: 'shops', at: [-14.7, -8.15], n: [0, -1], hw: 1.5, low: true, ask: '슬기샘 · 알뜰샘 안으로 들어가시겠습니까?', name: '슬기샘 · 알뜰샘' },
   { gate: 'matna', part: 'matna', at: [70.6, -6.6], n: [0, -1], hw: 1.3, low: true, ask: '맛나샘 안으로 들어가시겠습니까?', name: '맛나샘' },

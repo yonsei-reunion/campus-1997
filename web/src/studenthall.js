@@ -55,9 +55,13 @@ const CDOOR = [4.4, 7.6], CDOOR_H = 2.3;    // the way from the hall into 하얀
 // 맛나샘: the two floors of 남쪽 낮은 동 (연세춘추 of October 2000: 「맛나샘 1층」 and 「맛나샘 지하 식당」; the upper one's door at
 // the deck's south end: a photo of the 2020s, the canopy before it in the scans of July 1997; the school's pages of 2002:
 // 하얀샘 beside 「맛나샘 1층 식당」). One plan for both floors; guessed: the lower one's door, the rooms' size and all in them
+// what the three halls serve: the rows of 연세춘추's weekly table (reference/연세춘추/1998-03-30_주간_식단표_조각.jpg: 맛나샘 지하
+// soups and stews, 맛나샘 1층 one-dish meals, 고를샘 three dishes to choose from; its Monday's, the day of the dish it
+// recommends) -- and 설렁탕, the one dish known of 1997 (연세춘추 1997-09-29), a soup: 맛나샘 지하's here
+const MENU = { low: ['설렁탕', '오뎅찌개'], up: ['불고기비빔밥', '비후까스'], pick: ['비엔나야채볶음', '마파두부', '참치까스'] };
 const MAT = [SN, SS, SW, 24.5];
 const MPASS = [3.0, 6.2], MPASS_H = 2.4;    // the way to the upper one through 하얀샘's south wall, west of the stalls (along v)
-const MDECK = [-5.4, -2.6], MWEST = [69.4, 71.8], MDOOR_H = 2.3;      // the upper one's door from the deck (along v), the lower one's from the forecourt (along u)
+const MDECK = [-5.4, -2.2], MWEST = [69.4, 71.8], MDOOR_H = 2.3;      // the upper one's door from the deck (along v), the lower one's from the forecourt (along u)
 const MCOLS = [[67.9, 0.15], [67.9, 8.25], [67.9, 16.35], [74.9, 0.15], [74.9, 8.25], [74.9, 16.35]];
 const MTU = [63.5, 66.4, 69.5, 72.4, 76.3]; // its tables' middles
 const MTV = [-3.9, -1.2, 1.5, 4.2, 6.9, 9.6, 12.3, 15.0, 17.7];      // (the rows: TV, on to the west glass)
@@ -81,18 +85,18 @@ const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer si
 // sources; the room's size and all in it guessed). In its own frame (BANKF): its front (v = 17.4 … BFRONT) is the annex's
 // west face, at its south end
 const BANK = [17.0, 30.4, 5.0, 17.4], BFRONT = 17.6;
-const BDOOR = [28.5, 30.1], BDOOR_H = 2.1, BWIN = [24.2, 28.3];     // its door and window in the front (along u)
+const BDOOR = [17.4, 19.0], BDOOR_H = 2.1, BWIN = [19.4, 23.5];     // its door (at the face's south end, under the board outside) and window in the front (along u)
 const TELLER = [17.0, 27.6, 9.4, 10.1];     // the counter along u (the staff on its -v side), its return to the west wall at u 27.0 - 27.6
 const TELLERS = [19.0, 21.2, 23.4, 25.6];   // the windows' middles
 const ATM = [27.9, 30.1, 5.0, 5.75];        // the cash machines along the west wall
-const SOFAS = [[17.7, 19.5, 17.4], [19.7, 21.5, 17.4], [21.7, 23.5, 17.4], [19.0, 20.8, 14.3], [21.2, 23.0, 14.3]];   // u0, u1, the back's far side (v): facing -v
-const SLIPS = [25.2, 26.8, 13.0, 13.6];     // the desk to write slips at
+const SOFAS = [[23.9, 25.7, 17.4], [25.9, 27.7, 17.4], [27.9, 29.7, 17.4], [24.6, 26.4, 14.3], [26.8, 28.6, 14.3]];   // u0, u1, the back's far side (v): facing -v
+const SLIPS = [20.4, 22.0, 13.0, 13.6];     // the desk to write slips at
 
 // 고를샘 (its name of 1997, 「1층(대강당 쪽)」, 203평 and the dishes one chooses along a line from the school's pages of 2002; that
 // it was the annex's upper floor, level with the deck: one who studied there in 1997. Guessed: the door at the deck's
 // north end, the line along the kitchen's wall and all that stands in it)
 const GOR = [AN, AS, AW, 24.5];             // the room: the annex's upper floor, glass to the west and the north
-const GDR = [-6.4, -3.6], GDR_H = 2.3;      // its door from the deck, in the south wall (along v)
+const GDR = [-5.5, -2.7], GDR_H = 2.3;      // its door from the deck, in the south wall (along v)
 const GLINE = [-24.4, -15.4, 21.6, 22.3];   // the line's counter: one comes in at its south end (u1) and pays at the north one
 const GRET = [-27.5, -25.7];                // its 퇴식구, in the wall v = GLINE[3]
 const GTU = [-26.4, -23.5, -20.3, -17.4, -14.2, -11.3];      // the tables' middles (the rows: MTV)
@@ -150,7 +154,7 @@ export class StudentHall extends Room {
     // the ways out: at: the door's middle on the wall's inner face, n: inwards, hw: half its width
     const sub = (F, u, v, du, dv) => ({ at: fromSub(F, u, v), n: [du * F.c - dv * F.s, du * F.s + dv * F.c] });
     this.exits = {
-      main: [{ gate: 'main', at: [this.DU, G], n: [0, 1], hw: 1.35 }, { gate: 'matna1', at: [MAT[0], (MDECK[0] + MDECK[1]) / 2], n: [1, 0], hw: 1.3 }],
+      main: [{ gate: 'main', at: [this.DU, G], n: [0, 1], hw: 1.35 }, { gate: 'matna1', at: [MAT[0], (MDECK[0] + MDECK[1]) / 2], n: [1, 0], hw: 1.5 }],
       gorul: [{ gate: 'gorul', at: [GOR[1], (GDR[0] + GDR[1]) / 2], n: [-1, 0], hw: 1.3 }],
       shops: [{ gate: 'bank', ...sub(BANKF, (BDOOR[0] + BDOOR[1]) / 2, BANK[3], 0, -1), hw: 0.75 },
         { gate: 'shops', ...sub(SHOPF, PORCH, (EDOOR[0] + EDOOR[1]) / 2, 1, 0), hw: 1.15 }],
@@ -419,6 +423,16 @@ export class StudentHall extends Room {
     });
     M.till = std({ color: 0xd2ccb8, roughness: 0.6 });
     M.bowl = std({ color: 0xeeeeea, roughness: 0.35, side: THREE.DoubleSide });
+    // 불고기비빔밥 from above: rice under shreds of radish, greens, carrot and the meat in the middle
+    M.bibim = std({ roughness: 0.7, map: tex(canvas(128, 128, (x, w) => {
+      x.fillStyle = '#f1ecdf'; x.fillRect(0, 0, w, w);
+      const R = rnd(31);
+      for (const [col, a0] of [['#e9e4d2', 0], ['#4f7a34', 1.26], ['#d9772c', 2.51], ['#3f6a2c', 3.77], ['#e3c98a', 5.03]]) {
+        x.strokeStyle = col; x.lineWidth = 3;
+        for (let i = 0; i < 26; i++) { const a = a0 + R() * 1.1, r = 18 + R() * 40, cx = 64 + Math.cos(a) * r, cy = 64 + Math.sin(a) * r, t = R() * 6.3; x.beginPath(); x.moveTo(cx - Math.cos(t) * 7, cy - Math.sin(t) * 7); x.lineTo(cx + Math.cos(t) * 7, cy + Math.sin(t) * 7); x.stroke(); }
+      }
+      x.fillStyle = '#6a3a22'; for (let i = 0; i < 40; i++) { const a = R() * 6.3, r = R() * 17; x.fillRect(64 + Math.cos(a) * r - 3, 64 + Math.sin(a) * r - 2, 6, 4); }
+    })) });
     M.soup = std({ color: 0xe9e2d0, roughness: 0.25 });
     M.rice = std({ color: 0xf6f4ec, roughness: 0.85 });
     M.kimchi = std({ color: 0xb23a22, roughness: 0.5 });
@@ -522,10 +536,9 @@ export class StudentHall extends Room {
     if (this.M?.texts) this.M.texts.map.needsUpdate = true;
   }
   // 「오늘의 메뉴」 (이중윤 동문's photo of 2001): a green head, a cream board; two green plates of the hours, a wooden
-  // tag and a light blue frame to each dining hall. The photo's dishes cannot be read: the one dish known of 1997
-  // (설렁탕, 연세춘추 1997-09-29: 「학생식당」, the hall's name or the halls' in general) stands on the sheet of the hall it is
-  // served in here, the others have a picture only. The maker's mark of 2001 (the firm was LG유통 in
-  // 1997) is left out
+  // tag and a light blue frame to each dining hall. The photo's dishes cannot be read: the halls and their dishes are
+  // MENU's (연세춘추's table of the week of 1998-03-30 and 설렁탕 of 1997-09-29). The maker's mark of 2001 (the firm
+  // was LG유통 in 1997) is left out
   drawMenu(x, w, h) {
     x.fillStyle = '#eee9da'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#0f4238'; x.fillRect(0, 0, w, 130);
@@ -535,23 +548,27 @@ export class StudentHall extends Room {
       x.fillStyle = '#4f8a4a'; x.fillRect(96, y, 350, 120); x.fillStyle = '#f2f7ee'; x.font = `700 33px ${FONT}`;
       x.textAlign = 'left'; x.fillText('시간', 114, y + 34); x.fillText('안내', 114, y + 88); x.textAlign = 'right'; x.fillText(a, 430, y + 34); x.fillText(b, 430, y + 88); x.textAlign = 'center';
     };
-    const sheet = (y, name, dish) => {
+    // (name: a line or two on the wooden tag; dishes: their names over the plates, each plate's food in its colour)
+    const sheet = (y, name, dishes) => {
       x.fillStyle = '#e8cf9c'; x.fillRect(40, y + 10, 74, 150); x.fillStyle = '#c8642e'; x.fillRect(40, y + 6, 74, 10);
-      x.fillStyle = '#2a2018'; const s = [...name], z = Math.min(40, 132 / s.length); x.font = `700 ${z}px ${FONT}`; s.forEach((c, i) => x.fillText(c, 77, y + 88 + (i - (s.length - 1) / 2) * z * 1.04));
+      x.fillStyle = '#2a2018';
+      name.forEach((line, k) => { const s = [...line], z = Math.min(34, 132 / s.length); x.font = `700 ${z}px ${FONT}`; s.forEach((c, i) => x.fillText(c, 77 + (k - (name.length - 1) / 2) * 35, y + 88 + (i - (s.length - 1) / 2) * z * 1.04)); });
       x.fillStyle = '#7fc4c8'; x.fillRect(136, y, 300, 220); x.fillStyle = '#fbfbf8'; x.fillRect(148, y + 12, 276, 196);
-      if (dish) { x.fillStyle = '#26305e'; x.font = `800 50px ${FONT}`; x.fillText(dish, 286, y + 60); }
-      for (const cx of dish ? [286] : [216, 356]) {
-        const cy = y + (dish ? 145 : 110);
-        x.fillStyle = '#8a8f98'; x.beginPath(); x.ellipse(cx, cy, 58, 38, 0, 0, 7); x.fill();
-        x.fillStyle = dish ? '#f1ebdc' : cx < 286 ? '#a8452c' : '#d8b878'; x.beginPath(); x.ellipse(cx, cy - 4, 46, 28, 0, 0, 7); x.fill();
-        x.fillStyle = '#5c8a3c'; for (let i = 0; i < 7; i++) x.fillRect(cx - 24 + i * 7, cy - 12 + (i * 13) % 16, 6, 4);
-      }
+      x.fillStyle = '#26305e';
+      dishes.forEach(([dish], i) => { let z = dishes.length > 2 ? 30 : 38; x.font = `800 ${z}px ${FONT}`; z = Math.min(z, z * 256 / x.measureText(dish).width); x.font = `800 ${z}px ${FONT}`; x.fillText(dish, 286, y + (dishes.length > 2 ? 34 : 44) + i * (dishes.length > 2 ? 33 : 42)); });
+      const n = dishes.length, cy = y + (n > 2 ? 160 : 162), rx = n > 2 ? 40 : 52;
+      dishes.forEach(([, col], i) => {
+        const cx = 286 + (i - (n - 1) / 2) * (n > 2 ? 90 : 124);
+        x.fillStyle = '#8a8f98'; x.beginPath(); x.ellipse(cx, cy, rx, rx * 0.62, 0, 0, 7); x.fill();
+        x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy - 3, rx * 0.8, rx * 0.47, 0, 0, 7); x.fill();
+        x.fillStyle = '#5c8a3c'; for (let j = 0; j < 5; j++) x.fillRect(cx - rx * 0.4 + j * rx * 0.17, cy - 9 + (j * 13) % 12, 5, 3);
+      });
     };
     hours(146, '08:20-15:00', '16:00-18:30');
-    sheet(290, '맛나샘', '설렁탕');
+    sheet(290, ['맛나샘', '지하'], MENU.low.map((d) => [d, '#f1ebdc']));
     hours(560, '11:00-14:00', '16:00-18:30');
-    sheet(704, '고를샘');
-    sheet(1000, '학생식당');
+    sheet(704, ['맛나샘', '1층'], [[MENU.up[0], '#b98a52'], [MENU.up[1], '#a8622a']]);
+    sheet(1000, ['고를샘'], MENU.pick.map((d, i) => [d, ['#a8622a', '#b8402a', '#e0b848'][i]]));
   }
   // the orange bill on a column (the photo's words cannot be read): from the summer on, what the students' union put up in
   // the dining halls in May 1997 (서울신문 1997-05-09)
@@ -1271,12 +1288,11 @@ export class StudentHall extends Room {
     this.lamps(U0 + 0.2, U1 - 0.2, V0 + 0.3, V1 - 0.3, CB, 2.7, 3.1);
     this.wallRun('wall', [U0, V0], [U0, V1], H, CB, [1, 0, 0]); this.wallRun('wall', [U1, V0], [U1, V1], H, CB, [-1, 0, 0]);
     this.wallRun('wall', [U0, V0], [U1, V0], H, CB, [0, 1, 0]);
-    this.wallRun('wall', [U0, V1], [FOY[0], V1], H, CB, [0, -1, 0]);
-    this.ubox('dark', U0, FOY[0], V1 - 0.02, V1, H, H + 0.11, 'tk');
+    this.ubox('dark', BWIN[1], U1, V1 - 0.02, V1, H, H + 0.11, 'tk');
     this.ubox('dark', U0, U0 + 0.02, TELLER[3] + 0.04, V1, H, H + 0.11, 'te'); this.ubox('dark', U1 - 0.02, U1, V0, V1, H, H + 0.11, 'ts');
     // the front (the annex's west face): a window, the door beside it; the forecourt through them (backdrop())
-    const holes = [[BWIN[0] - FOY[0], BWIN[1] - FOY[0], top], [BDOOR[0] - FOY[0], BDOOR[1] - FOY[0], top]];
-    this.wallRun('wall', [FOY[0], V1], [U1, V1], H, CB, [0, -1, 0], holes);
+    const holes = [[BDOOR[0] - U0, BDOOR[1] - U0, top], [BWIN[0] - U0, BWIN[1] - U0, top]];
+    this.wallRun('wall', [U0, V1], [U1, V1], H, CB, [0, -1, 0], holes);
     this.face('glass', [[BWIN[0], F, H + 0.9], [BWIN[1], F, H + 0.9], [BWIN[1], F, top], [BWIN[0], F, top]], [0, -1, 0]);
     this.face('glass', [[BDOOR[0], F, H], [BDOOR[1], F, H], [BDOOR[1], F, top], [BDOOR[0], F, top]], [0, -1, 0]);
     this.ubox('wall', BWIN[0], BWIN[1], V1, F, H, H + 0.9, 'fk'); this.ubox('paleTop', BWIN[0], BWIN[1], V1 - 0.03, F + 0.03, H + 0.9, H + 0.93, 'tfk');
@@ -1370,7 +1386,7 @@ export class StudentHall extends Room {
     // a clock and a board of notices on the north wall, plants
     this.label('clock', [[U0 + 0.02, 12.2, H + 1.95], [U0 + 0.02, 12.7, H + 1.95], [U0 + 0.02, 12.7, H + 2.45], [U0 + 0.02, 12.2, H + 2.45]], [1, 0, 0]);
     this.ubox('woodEdge', U0, U0 + 0.04, 13.4, 15.8, H + 1.0, H + 1.9, 'tbefk'); this.label('notices', [[U0 + 0.042, 13.46, H + 1.06], [U0 + 0.042, 15.74, H + 1.06], [U0 + 0.042, 15.74, H + 1.84], [U0 + 0.042, 13.46, H + 1.84]], [1, 0, 0]);
-    this.plant(U0 + 0.45, 10.75, H, 1.3, c); this.plant(23.85, V1 - 0.4, H, 1.2, c); this.plant(U1 - 0.45, 9.9, H, 1.3, c);
+    this.plant(U0 + 0.45, 10.75, H, 1.3, c); this.plant(U1 - 0.45, V1 - 0.45, H, 1.2, c); this.plant(U1 - 0.45, 9.9, H, 1.3, c);
   }
   // a screen on a desk, its face towards -v (the one sitting behind the counter), a keyboard before it
   terminal(u, v, h) {
@@ -1695,28 +1711,33 @@ export class StudentHall extends Room {
   }
 
   // ---------------------------------------------------------------- a tray of one's own
-  // pick: 고를샘's (one of the three mains, two of the four sides, one of the two soups)
+  // pick: 고를샘's (one of the three mains, two of the four sides, one of the two soups). 맛나샘 1층's (the main part's):
+  // 불고기비빔밥 in the broad bowl, a clear soup in the small one
   takeTray(pick = false) {
+    const bibim = !pick && this.part === 'main';
     const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, this.M[m]); o.position.set(x, y, z); g.add(o); return o; };
     // (the group: x to the carrier's left, z ahead, y up)
     add(new THREE.BoxGeometry(0.4, 0.016, 0.29), 'steel', 0, 0.008, 0);
     for (const [x, z, w, d] of [[0, 0.139, 0.4, 0.012], [0, -0.139, 0.4, 0.012], [0.194, 0, 0.012, 0.29], [-0.194, 0, 0.012, 0.29], [0, 0.035, 0.376, 0.008], [0.035, 0.09, 0.008, 0.1]]) add(new THREE.BoxGeometry(w, 0.012, d), 'steel', x, 0.02, z);
     add(new THREE.CylinderGeometry(0.08, 0.055, 0.065, 20, 1, true), 'white', -0.09, 0.048, -0.05).material = this.M.bowl;
     add(new THREE.CylinderGeometry(0.055, 0.055, 0.004, 20), 'white', -0.09, 0.018, -0.05);
-    const soup = add(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), pick && Math.random() < 0.5 ? 'soup2' : 'soup', -0.09, 0.07, -0.05);
+    const soup = add(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), bibim ? 'bibim' : pick && Math.random() < 0.5 ? 'soup2' : 'soup', -0.09, 0.07, -0.05);
     add(new THREE.CylinderGeometry(0.058, 0.04, 0.045, 18, 1, true), 'white', 0.09, 0.038, -0.05).material = this.M.bowl;
     const rice = add(new THREE.SphereGeometry(0.053, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'rice', 0.09, 0.045, -0.05);
+    if (bibim) { rice.geometry.scale(0.92, 0.12, 0.92); rice.material = this.M.soup; rice.position.y = 0.052; }
     const kimchi = add(new THREE.SphereGeometry(0.04, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'kimchi', 0.12, 0.015, 0.088), radish = add(new THREE.SphereGeometry(0.038, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 'radish', -0.03, 0.015, 0.088);
     for (const s of [0, 1]) add(new THREE.BoxGeometry(0.005, 0.004, 0.21), 'steel', -0.175 - s * 0.009 + 0.01, 0.03, -0.02);
     const more = [];
+    let main = 0;
     if (pick) {
       const n = Math.floor(Math.random() * 4), k = (n + 1 + Math.floor(Math.random() * 3)) % 4;
       radish.material = this.M['side' + (n + 1)];
-      more.push(add(new THREE.SphereGeometry(0.052, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 'main' + (1 + Math.floor(Math.random() * 3)), 0.045, 0.015, 0.085));
+      main = Math.floor(Math.random() * 3);
+      more.push(add(new THREE.SphereGeometry(0.052, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 'main' + (1 + main), 0.045, 0.015, 0.085));
       more.push(add(new THREE.SphereGeometry(0.032, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 'side' + (k + 1), -0.115, 0.015, 0.09));
       kimchi.position.x = 0.145; radish.position.x = -0.04;
     }
-    this.tray = { g, f: 1, soup, rice, kimchi, radish, more, pick };
+    this.tray = { g, f: 1, soup, rice, kimchi, radish, more, pick, main };
     this.level();
     this.scene.add(g);
     this.clink(0.5);
@@ -1901,15 +1922,17 @@ export class StudentHall extends Room {
   prompt(player, mobile) {
     const tap = mobile ? '눌러서 ' : '';
     if (this.sitting) return !this.tray ? `${tap}일어나기` : this.tray.f > 0 ? `먹는 중… · ${tap}그만 먹고 일어나기` : `다 먹었어요 · ${tap}식판 들고 일어나기`;
-    return { serve: `배식대 · ${tap}설렁탕 받기`, pick: `고를샘 배식대 · ${tap}반찬 골라 담기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
+    return { serve: `배식대 · ${tap}${this.dish()} 받기`, pick: `고를샘 배식대 · ${tap}반찬 골라 담기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
       vend: `자판기 · ${tap}커피 뽑기`, fry: `하얀샘 · ${tap}후라이드치킨 사기`, snack: `하얀샘 매점 · ${tap}과자와 음료수 사기`, word: `조합원 한마디 · ${tap}살펴보기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기`,
       cash: `현금지급기 · ${tap}만 원 찾기`, teller: `한일은행 창구 · ${tap}물어보기` }[this.near(player)] ?? null;
   }
+  // the dish of this part's 맛나샘: 설렁탕 below, 불고기비빔밥 above (MENU)
+  dish() { return this.part === 'matna' ? MENU.low[0] : MENU.up[0]; }
   action(player) {
     if (this.sitting) { this.standUp(player); return true; }
     const k = this.near(player);
-    if (k === 'serve') { this.takeTray(); this.say?.('설렁탕을 받았어요 · 빈자리에 앉아서 먹어요', 2600); }
-    else if (k === 'pick') { this.takeTray(true); this.say?.('주요리와 반찬, 국을 골라 담았어요 · 빈자리에 앉아서 먹어요', 2800); }
+    if (k === 'serve') { this.takeTray(); this.say?.(`${this.dish()}을 받았어요 · 빈자리에 앉아서 먹어요`, 2600); }
+    else if (k === 'pick') { this.takeTray(true); this.say?.(`${MENU.pick[this.tray.main]}${this.tray.main === 1 ? '와' : '과'} 반찬, 국을 골라 담았어요 · 빈자리에 앉아서 먹어요`, 2800); }
     else if (k === 'return') {
       const f = this.tray.f;
       this.dropTray(); this.clink(0.6);
