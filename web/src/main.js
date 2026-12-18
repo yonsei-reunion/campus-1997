@@ -2491,7 +2491,7 @@ async function main() {
   const unionInside = (x, y, z) => {
     if (!UNION_DOOR || z < UNION_DOOR.z - 3.6 || z > UNION_DOOR.z + 3) return false;
     const { frame: f, front } = UNION_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
-    return u > 10 && u < front.len && v > 1.9 && v < 24.6;
+    return u > 0.5 && u < front.len && v > 1.9 && v < 24.6;
   };
   const stationZone = (n) => {
     if (unionInside(n.x, n.y, n.z)) return 8;

@@ -130,8 +130,9 @@ function hallShade(room, basement, start, width, depth) {
   };
 }
 
-export function hallLight(room, basement, ceiling, lowerCeiling, glass, well) {
-  const px = room.o.mobile ? 8 : 16, width = 44, depth = 28, start = 12;
+// shut: the stretch of the front (u0, u1) with a room and no glass behind it (보람샘)
+export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, shut) {
+  const px = room.o.mobile ? 8 : 16, width = 56, depth = 28, start = 0;
   const map = tex(canvas(2 * width * px, depth * px, (ctx) => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -171,11 +172,13 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well) {
     hallFrame: { value: new THREE.Vector4(x, y, c, s) },
     hallLevels: { value: new THREE.Vector4(z, basement, ceiling, lowerCeiling) },
     hallPlan: { value: new THREE.Vector4(start, width, depth, glass) },
+    hallShut: { value: new THREE.Vector2(...shut) },
   };
   const PARS = `
         varying vec3 hallPos;
         uniform sampler2D hallMap, hallShade, hallFloor;
         uniform vec4 hallFrame, hallLevels, hallPlan, hallWell, hallCut;
+        uniform vec2 hallShut;
         vec2 hallUV(vec3 p) {
           vec2 d = vec2(p.x, -p.z) - hallFrame.xy;
           return vec2(dot(d, hallFrame.zw), dot(d, vec2(-hallFrame.w, hallFrame.z)));
@@ -240,7 +243,7 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + PARS)
         .replace('#include <opaque_fragment>', `${HERE}
           vec3 light = texture2D(hallMap, at / scale).rgb;
-          float windowLight = (1.0 - low) * smoothstep(20.95, 21.1, uv.x) *
+          float windowLight = (1.0 - low) * (1.0 - smoothstep(hallShut.x - 0.15, hallShut.x, uv.x) * (1.0 - smoothstep(hallShut.y, hallShut.y + 0.15, uv.x))) *
                               (1.0 - smoothstep(hallPlan.w, hallPlan.w + 6., uv.y));
           vec3 tint = mix(vec3(1., 0.99, 0.96), vec3(0.84, 1.01, 1.09), low);
           ${mode === 'stair' ? `

@@ -12,6 +12,8 @@
 // - 메뉴 설렁탕 · 식판 · 퇴식구: 연세춘추 1997-09-29 10면. 슬기샘 앞 할인 판매: 1997-05-26 11면
 // - 한일은행 연세지점(지하 1층): 학교 홈페이지 1996-11 「학생회관에 … 은행과 우체국」, 2000-06 「지하층에는 … 우체국, 은행」,
 //   연세춘추 1997-03-03 15면 · 1997-09-01 1면(ID카드). 간판은 1996년 6월 신촌지점의 것(서울연구원 52204)에서
+// - 고를샘(1층 북쪽): 이름은 서울신문 1997-05-09(구내식당 맛나샘 · 고를샘 · 학생식당). 학교 홈페이지 2002-02 「식당과 매점」:
+//   「학생회관 1층(대강당 쪽)」, 카페테리아식(주요리 3 · 부요리 4 · 김치 1 · 국 2 · 밥 1 · 부식 1 에서 골라 담음)
 // 짐작: 방의 크기와 배치, 계단의 자리, 배식대, 사진에서 읽지 못한 글자(비워 둠)
 //
 // Coordinates (indoorkit.js Builder): u along the 백양로 front from the main block's north end southwards, v inwards
@@ -58,12 +60,25 @@ const ATM = [27.9, 30.1, 5.0, 5.75];        // the cash machines along the west 
 const SOFAS = [[17.7, 19.5, 17.4], [19.7, 21.5, 17.4], [21.7, 23.5, 17.4], [19.0, 20.8, 14.3], [21.2, 23.0, 14.3]];   // u0, u1, the back's far side (v): facing -v
 const SLIPS = [25.2, 26.8, 13.0, 13.6];     // the desk to write slips at
 
+// 고를샘 (its name of 1997, 「1층(대강당 쪽)」 and the dishes one chooses along a line from the school's pages of 2002; guessed: the
+// room's place north of the hall behind 보람샘, its size and all that stands in it)
+const GOR = [1.0, 14.4, G, 24.5];           // the room, its glass to the front
+const GARM = [14.4, 20.8, 10.6, 24.5];      // its arm behind 보람샘, to the door from the hall
+const GDR = [21.6, 24.2], GDR_H = 2.3;      // that door, in the hall's north wall (along v)
+const GLINE = [4.6, 13.6, 21.6, 22.3];      // the line's counter: one comes in at its south end (u1) and pays at the north one
+const GRET = [1.5, 3.3];                    // its 퇴식구, in the wall v = GLINE[3]
+const GTU = [2.5, 5.4, 8.6, 11.5], GAU = [17.4], GAV = [13.0, 15.7, 18.4];     // the tables' middles (the rows: TV), those of the arm
+const GCOLS = [[7.0, 8.25], [7.0, 16.35], [14.0, 16.35]];
+const WELLS = 9, DISH = (i) => GLINE[1] - 1.6 - i * 0.6;      // the line's wells (three mains, four sides, kimchi, one more), then rice and two soups in pots
+const inGor = (u, v) => u < GOR[1] || (u < GARM[1] && v > GARM[2]);
+
 // those walking about (guessed): to and fro between two stops, standing a while at each. pts: the way in (u, v), h: the
 // floor, face: which way they stand at the first and the last stop, wait: for how long (s)
 const ROUNDS = [
   { h: 0, pts: [[22.75, 15.0], [23.5, 12.4], [26.8, 9.6], [30.6, 6.2], [33.5, 5.7], [35.0, 6.0], [35.0, 19.9], [36.9, 20.6]], face: [[-1, 0], [0.6, 1]], wait: [7, 6] },      // the drinks machines - the serving counter
   { h: 0, pts: [[27.2, 3.5], [29.6, 5.9], [33.5, 6.4], [35.6, 6.6], [35.6, 19.7], [47.9, 19.9], [49.5, 19.1]], face: [[0, -1], [1, 0]], wait: [4, 8] },                        // the door - the snacks
   { h: B1, pts: [[35.7, 20.9], [42.9, 20.1], [47.9, 20.1]], face: [[-1, 0.3], [0, -1]], wait: [6, 9] },                                                                         // 슬기샘: the door - the stands
+  { h: 0, pts: [[23.2, 21.6], [21.9, 22.9], [19.6, 22.9], [15.6, 21.4], [14.0, 20.9]], face: [[1, -0.3], [-0.3, 1]], wait: [5, 7] },                                            // the hall - 고를샘's line
 ];
 const STROLL = 1.15;
 const X_COLS = 6, X_ROWS = 4;               // the course books' covers (texts97.js) in one picture
@@ -87,7 +102,7 @@ export class StudentHall extends Room {
     Object.assign(this, { kind: 'union', title: '학생회관', hush: 0.15, zone: 8, camLift: 0 });
     this.DU = door.u;
     this.up = this.col; this.down = new Colliders();       // (the walker's walls by floor: update)
-    this.people = []; this.sitters = []; this.seats = []; this.free = []; this.walkers = []; this.movers = [];
+    this.people = []; this.sitters = []; this.seats = []; this.seats2 = []; this.free = []; this.walkers = []; this.movers = [];
     this.tray = null;                                      // { g, f: how much is left (1 .. 0) } while the walker has one
     this.build();
   }
@@ -152,6 +167,7 @@ export class StudentHall extends Room {
     M.signS = plate('슬기샘', '#2f5f9e', '#ffffff');                  // (the photo's hanging signs: blue on white, not read)
     M.signA = plate('알뜰샘', '#ffffff', '#2b3f8c');
     M.signR = plate('퇴식구', '#ffffff', '#1f3b63');
+    M.signG = plate('고를샘', '#efdcb8', '#2a2018');
     M.stall = (() => {                                              // the stalls' boards: white, an orange-red line under
       const s = (t, side) => pic(1024, 160, (x, w, h) => {
         x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, w, h); x.fillStyle = '#e2512e'; x.fillRect(0, h - 22, w, 22);
@@ -324,6 +340,13 @@ export class StudentHall extends Room {
     M.food = std({ color: 0xffffff, roughness: 0.6, map: tex(canvas(256, 64, (x) => {         // the serving wells: rice, kimchi, radish, greens
       ['#f3efe2', '#b8402a', '#e6d9b4', '#4c6a34'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 64, 0, 64, 64); const r = rnd(i + 1); for (let k = 0; k < 120; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,20,0'},0.16)`; x.fillRect(i * 64 + r() * 60, r() * 60, 5, 4); } });
     })) });
+    // 고를샘's wells: three mains, four sides, kimchi, one more (their kinds are not known: plain colours)
+    M.food9 = std({ color: 0xffffff, roughness: 0.6, map: tex(canvas(576, 64, (x) => {
+      ['#a8622a', '#b8402a', '#e0b848', '#4c6a34', '#e6d9b4', '#3a2a22', '#c98a4a', '#b23a22', '#d9c48a'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 64, 0, 64, 64); const r = rnd(i + 31); for (let k = 0; k < 120; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,20,0'},0.16)`; x.fillRect(i * 64 + r() * 60, r() * 60, 5, 4); } });
+    })) });
+    M.main1 = std({ color: 0xa8622a, roughness: 0.8 }); M.main2 = std({ color: 0xb8402a, roughness: 0.5 }); M.main3 = std({ color: 0xe0b848, roughness: 0.6 });
+    M.side1 = std({ color: 0x4c6a34, roughness: 0.7 }); M.side2 = std({ color: 0xe6d9b4, roughness: 0.7 }); M.side3 = std({ color: 0x3a2a22, roughness: 0.5 }); M.side4 = std({ color: 0xc98a4a, roughness: 0.6 });
+    M.soup2 = std({ color: 0xa8793a, roughness: 0.3 });
     M.kitchen = std({ roughness: 0.4, map: tex(tiles(5, sz, [232, 236, 232], '#b9beba', 3, 4)) });
     M.signBlank = std({ roughness: 0.6, map: tex(canvas(256, 64, (x, w, h) => { x.fillStyle = '#eef2f4'; x.fillRect(0, 0, w, h); x.fillStyle = '#2f5f9e'; x.fillRect(0, h - 14, w, 14); })) });
     M.stallRed = std({ color: 0xb9281f, roughness: 0.5 });
@@ -512,10 +535,11 @@ export class StudentHall extends Room {
     this.fixtures = [];
     this.hall(); this.gift(); this.stair(); this.foyer();
     this.dining(); this.stalls(); this.serving();
+    this.gorul();
     this.shop();
     this.bank();
     this.fittings();
-    this.lightMap = hallLight(this, B1, CE, CB, G, WELL);
+    this.lightMap = hallLight(this, B1, CE, CB, G, WELL, [GOR[1], HALL[0] - 0.05]);
     this.finish(M, ['wall', 'stairWall', 'ceil', 'floor', 'giftFloor', 'floorB', 'glass', 'wood', 'panel', 'step', 'books', 'dark', 'white']);
     // the sale before 슬기샘, in meshes of its own (setSeason)
     const kept = this.b;
@@ -571,7 +595,8 @@ export class StudentHall extends Room {
       this.ubox('hose', u + 0.05, u + 0.075, v - 0.012, v + 0.012, h + 0.1, h + 0.47, 'fkse');
       col.addCircle(...this.cxy(u, v), 0.12);
     };
-    ext(26.0, HALL[3] - 0.14, 0, up); ext(HALL[0] + 0.16, 22.6, 0, up); ext(CAF[0] + 0.16, 8.4, 0, up); ext(CAF[0] + 0.16, 20.6, 0, up);
+    ext(26.0, HALL[3] - 0.14, 0, up); ext(HALL[0] + 0.16, GDR[0] - 0.2, 0, up); ext(CAF[0] + 0.16, 8.4, 0, up); ext(CAF[0] + 0.16, 20.6, 0, up);
+    ext(GARM[1] - 0.16, 20.9, 0, up);
     ext(SHOP[0] + 0.16, SDOOR[1] + 0.5, B1, down); ext(FOY[0] + 0.16, 23.4, B1, down); ext(BANK[1] - 0.16, 10.8, B1, down);
     // exit lights: over the front's door, on the way out of 맛나샘 and of 슬기샘, hung before the stair's foot
     const exit = (P, n) => {
@@ -582,6 +607,7 @@ export class StudentHall extends Room {
     };
     exit([[this.DU + 0.18, G + 0.1, 2.3], [this.DU - 0.18, G + 0.1, 2.3]], [0, 1]);
     exit([[CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 - 0.18, 2.4], [CAF[0] + 0.07, (CDOOR[0] + CDOOR[1]) / 2 + 0.18, 2.4]], [1, 0]);
+    exit([[GARM[1] - 0.07, (GDR[0] + GDR[1]) / 2 + 0.18, 2.4], [GARM[1] - 0.07, (GDR[0] + GDR[1]) / 2 - 0.18, 2.4]], [-1, 0]);
     exit([[SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 - 0.18, B1 + 2.3], [SHOP[0] + 0.07, (SDOOR[0] + SDOOR[1]) / 2 + 0.18, B1 + 2.3]], [1, 0]);
     exit([[32.18, WELL[3] + 0.9, CB - 0.3], [31.82, WELL[3] + 0.9, CB - 0.3]], [0, 1]);
     for (const u of [31.86, 32.14]) this.ubox('steel', u - 0.004, u + 0.004, WELL[3] + 0.87, WELL[3] + 0.878, CB - 0.153, CB, 'fkse');
@@ -591,7 +617,7 @@ export class StudentHall extends Room {
     up.addCircle(...this.cxy(bu, bv), 0.2);
     this.ubox('dark', this.DU - 1.25, this.DU + 1.25, G + 0.2, G + 1.5, 0, 0.008, 't');
     // a switch plate on each column (the photo: a small pale plate on the left column)
-    for (const [u, v, h] of [[24.4, 10.4, 0], [24.4, 18.2, 0], ...COLS.map(([a, e]) => [a, e, 0])]) {
+    for (const [u, v, h] of [[24.4, 10.4, 0], [24.4, 18.2, 0], ...[...COLS, ...GCOLS].map(([a, e]) => [a, e, 0])]) {
       this.ubox('white', u - 0.04, u + 0.04, v + CW, v + CW + 0.008, h + 1.2, h + 1.32, 'ftbse');
       this.ubox('grey', u - 0.012, u + 0.012, v + CW + 0.008, v + CW + 0.012, h + 1.235, h + 1.285, 'f');
     }
@@ -610,7 +636,8 @@ export class StudentHall extends Room {
     this.lamps(U0, U1, V0 + 0.4, V1, CE, 3.1, 3.2);
     // walls: north (보람샘's front stands before it: gift()), east, south (the way into 맛나샘)
     this.wallRun('wall', [U0, V0], [U0, GIFT[2]], 0, CE, [1, 0, 0]);
-    this.wallRun('wall', [U0, GIFT[3]], [U0, V1], 0, CE, [1, 0, 0]);
+    this.wallRun('wall', [U0, GIFT[3]], [U0, V1], 0, CE, [1, 0, 0], [[GDR[0] - GIFT[3], GDR[1] - GIFT[3], GDR_H]]);       // (the way into 고를샘: gorul())
+    this.label('signG', [[U0 + 0.04, GDR[0] + 0.5, 2.4], [U0 + 0.04, GDR[1] - 0.5, 2.4], [U0 + 0.04, GDR[1] - 0.5, 2.76], [U0 + 0.04, GDR[0] + 0.5, 2.76]], [1, 0, 0]);
     this.wallRun('wall', [U0, V1], [U1, V1], 0, CE, [0, -1, 0]);
     this.wallRun('wall', [U1, V0], [U1, V1], 0, CE, [-1, 0, 0], [[CDOOR[0] - V0, CDOOR[1] - V0, CDOOR_H]]);
     this.sill(U1, CAF[0], CDOOR, 0, CDOOR_H);
@@ -632,7 +659,7 @@ export class StudentHall extends Room {
     // Skirting ends at the door frames and the stair opening.
     for (const [a, e] of [[U0, 23.2], [25.2, 26.4], [28.4, U1]]) this.ubox('dark', a, e, V1 - 0.02, V1, 0, 0.11, 'tk');
     for (const [a, e] of [[V0, CDOOR[0]], [CDOOR[1], w2], [w3 + 0.12, V1]]) this.ubox('dark', U1 - 0.02, U1, a, e, 0, 0.11, 'tskf');
-    this.ubox('dark', U0, U0 + 0.03, GIFT[3], V1, 0, 0.11, 'te');
+    this.ubox('dark', U0, U0 + 0.03, GIFT[3], GDR[0], 0, 0.11, 'tfe'); this.ubox('dark', U0, U0 + 0.03, GDR[1], V1, 0, 0.11, 'tke');
     this.ubox('dark', w0 - 0.14, w0 - 0.12, w2, w3 + 0.12, 0, 0.11, 'tskf');
     // the drinks machines along the north wall (the photo: one red, the others cream, a dark wood-panelled wall behind)
     const v = 12.0;
@@ -668,7 +695,7 @@ export class StudentHall extends Room {
     // to the walker
     const c = this.up;
     this.line(c, U0, V0, U1, V0); this.line(c, U0, V1, U1, V1);
-    this.line(c, U0, V0, U0, GDOOR[0]); this.line(c, U0, GDOOR[1], U0, V1);
+    this.line(c, U0, V0, U0, GDOOR[0]); this.line(c, U0, GDOOR[1], U0, GDR[0]); this.line(c, U0, GDR[1], U0, V1);
     this.line(c, 33.5, V0, 33.5, CDOOR[0]); this.line(c, 33.5, CDOOR[1], 33.5, V1);
   }
   // the glass of the front from inside between u0 and u1: door: the double door's two ends
@@ -833,18 +860,20 @@ export class StudentHall extends Room {
     }
     // the tables: pale tops on steel legs, four black chairs a side
     const r = rnd(1997);
-    for (const v of TV) for (const u of TU) {
-      this.ubox('top', u - TL, u + TL, v - TD, v + TD, TOP - 0.03, TOP, 't'); this.ubox('steel', u - TL, u + TL, v - TD, v + TD, TOP - 0.035, TOP - 0.002, 'fkseb');
-      for (const s of [-1, 1]) {
-        for (const q of [-1, 1]) this.ubox('steel', u + s * 0.86 - 0.016, u + s * 0.86 + 0.016, v + q * 0.3 - 0.016, v + q * 0.3 + 0.016, 0, TOP - 0.03, 'fkse');
-        for (const k of SEATS) { this.chair(u + k, v + s * CH, s); this.seats.push({ u: u + k, v: v + s * CH, s, key: r() }); }
-      }
-      this.shade(u - TL, u + TL, v - CH - 0.1, v + CH + 0.1, 0, 0.3);
-      this.box(this.up, u - TL, u + TL, v - CH - 0.18, v + CH + 0.18);
-    }
+    for (const v of TV) for (const u of TU) this.table(u, v, this.seats, r);
     this.plant(48.9, 12.4, 0, 1.7, this.up);
     const c = this.up;
     this.line(c, U0, V0, BACK, V0); this.line(c, U0, VW, U1, VW); this.line(c, U1, V0, U1, VW);
+  }
+  // a table at (u, v) with its eight chairs; their seats into `seats` (r: each seat's place in the order they are taken)
+  table(u, v, seats, r) {
+    this.ubox('top', u - TL, u + TL, v - TD, v + TD, TOP - 0.03, TOP, 't'); this.ubox('steel', u - TL, u + TL, v - TD, v + TD, TOP - 0.035, TOP - 0.002, 'fkseb');
+    for (const s of [-1, 1]) {
+      for (const q of [-1, 1]) this.ubox('steel', u + s * 0.86 - 0.016, u + s * 0.86 + 0.016, v + q * 0.3 - 0.016, v + q * 0.3 + 0.016, 0, TOP - 0.03, 'fkse');
+      for (const k of SEATS) { this.chair(u + k, v + s * CH, s); seats.push({ u: u + k, v: v + s * CH, s, key: r() }); }
+    }
+    this.shade(u - TL, u + TL, v - CH - 0.1, v + CH + 0.1, 0, 0.3);
+    this.box(this.up, u - TL, u + TL, v - CH - 0.18, v + CH + 0.18);
   }
   // a chair at (u, v), its back on the side s (+1: +v)
   chair(u, v, s) {
@@ -964,6 +993,95 @@ export class StudentHall extends Room {
     this.label('signR', [[RET[0] + 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 1.85], [RET[1] - 0.1, v1 - 0.02, 2.25], [RET[0] + 0.1, v1 - 0.02, 2.25]], [0, -1, 0]);
     for (let j = 0; j < 4; j++) this.ubox('steel', RET[0] + 0.3, RET[0] + 0.75, v1 + 0.2, v1 + 0.54, 0.9 + j * 0.03, 0.92 + j * 0.03, 'tkse');
     this.box(this.up, RET[0], RET[1], v1 - 0.35, v1);
+  }
+
+  // ---------------------------------------------------------------- 고를샘: the dishes one chooses along a line, the tables, 퇴식구.
+  // From the sources: its name (1997), that it was on the ground floor towards 대강당 and that one chose among three
+  // mains, four sides, kimchi, two soups, rice and one more (the school's pages of 2002). Guessed: the room's place and
+  // size, the line along the kitchen's wall, the till at its end; the tables and chairs are 맛나샘's (the same firm ran both)
+  gorul() {
+    const { b, wb } = this, [U0, U1, V0, V1] = GOR, [A0, A1, W0] = GARM, [a, e, v0, v1] = GLINE, c = this.up, H = 0.88, top = 2.2;
+    b.flat('floor', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], 0, 1.6); b.flat('floor', [[A0, W0], [A1, W0], [A1, V1], [A0, V1]], 0, 1.6);
+    wb.floor('w', U0, U1, V0, v1, 0); wb.floor('w', A0, A1, W0, V1, 0);
+    b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CE, 1.2, false); b.flat('ceil', [[A0, W0], [A1, W0], [A1, V1], [A0, V1]], CE, 1.2, false);
+    this.lamps(U0 + 0.3, U1, V0 + 0.4, V1, CE, 2.9, 2.7, (u, v) => GCOLS.some((q) => Math.abs(q[0] - u) < 0.6 && Math.abs(q[1] - v) < 1.0));
+    this.lamps(A0 + 0.2, A1 - 0.2, W0 + 0.3, V1 - 0.2, CE, 3.0, 2.8);
+    // walls: north; the one to 보람샘's back and the arm's west; the arm's south with the door from the hall; its east
+    this.wallRun('wall', [U0, V0], [U0, V1], 0, CE, [1, 0, 0]);
+    this.wallRun('wall', [U1, V0], [U1, W0], 0, CE, [-1, 0, 0]);
+    this.wallRun('wall', [A0, W0], [A1, W0], 0, CE, [0, 1, 0]);
+    this.wallRun('wall', [A1, W0], [A1, V1], 0, CE, [-1, 0, 0], [[GDR[0] - W0, GDR[1] - W0, GDR_H]]);
+    this.wallRun('wall', [A0, V1], [A1, V1], 0, CE, [0, -1, 0]);
+    this.wallRun('wall', [A0, v1], [A0, V1], 0, CE, [1, 0, 0]);
+    this.sill(A1, HALL[0], GDR, 0, GDR_H);
+    wb.floor('w', A1 - 0.05, HALL[0] + 0.05, ...GDR, 0);
+    this.front(U0, U1, 0.9, null);
+    // (the dark band along the walls, as in 맛나샘)
+    this.ubox('dark', U0, U0 + 0.012, V0 + 0.2, v1, 0, 0.95, 'et'); this.ubox('dark', U1 - 0.012, U1, V0 + 0.2, W0, 0, 0.95, 'st');
+    this.ubox('dark', A0, A1, W0, W0 + 0.012, 0, 0.95, 'ft');
+    this.ubox('dark', A1 - 0.012, A1, W0, GDR[0], 0, 0.95, 'stf'); this.ubox('dark', A1 - 0.012, A1, GDR[1], V1, 0, 0.95, 'stk');
+    for (const [u, v] of GCOLS) this.column(u, v, 0, CE, c);
+    // (the students' union's bill of May 1997 was put up in this hall too: 서울신문 1997-05-09)
+    const [cu, cv] = GCOLS[2];
+    this.label('poster', [[cu + CW + 0.011, cv + 0.22, 1.15], [cu + CW + 0.011, cv - 0.22, 1.15], [cu + CW + 0.011, cv - 0.22, 1.76], [cu + CW + 0.011, cv + 0.22, 1.76]], [1, 0, 0]);
+    const r = rnd(1998);
+    for (const v of TV) for (const u of GTU) this.table(u, v, this.seats2, r);
+    for (const v of GAV) for (const u of GAU) this.table(u, v, this.seats2, r);
+
+    // the kitchen's wall: 퇴식구 at its north end, then the line's long opening; white tiles and steel behind
+    const wall = (p, q, h0 = 0, h1 = CE) => this.wallRun('wall', [p, v1], [q, v1], h0, h1, [0, -1, 0]);
+    wall(U0, GRET[0]); wall(GRET[0], GRET[1], 0, 0.9); wall(GRET[0], GRET[1], 1.75, CE); wall(GRET[1], a); wall(a, e, top); wall(e, U1);
+    for (const [p, q] of [[a, e], [GRET[0], GRET[1]]]) {
+      this.face('kitchen', [[p, V1, 0], [q, V1, 0], [q, V1, CE], [p, V1, CE]], [0, -1, 0], null, 1, 1);
+      for (const [u, w] of [[p, 1], [q, -1]]) this.face('kitchen', [[u, v1, 0], [u, V1, 0], [u, V1, CE], [u, v1, CE]], [w, 0, 0], null, 1, 1);
+    }
+    const back = V1 - 0.37;
+    this.ubox('steel', a + 0.4, e - 0.4, V1 - 0.7, V1, 0, 0.9, 'tk');
+    this.ubox('steel', a + 0.4, e - 0.4, back, V1, 1.65, 1.69);
+    for (let i = 0; i < 4; i++) {
+      const u = a + 1.3 + i * 2.1;
+      this.disc('steel', u, back, 0.29, 0.9, 1.28, false, 16, 0.95);
+      this.disc('chrome', u, back, 0.31, 1.27, 1.31);
+      this.disc('jamb', u, back, 0.05, 1.31, 1.36);
+      this.ubox('chrome', u - 0.36, u + 0.36, back - 0.035, back + 0.035, 1.2, 1.23);
+      this.ubox('steel', u - 0.02, u + 0.02, V1 - 0.04, V1, 1.43, 1.65);
+      for (let j = 0; j < 3; j++) this.bowls(u + (j - 1) * 0.22, back + 0.15, 1.69, 3 + (i + j) % 4);
+    }
+    // the line: a grey front, a steel top, the rail the trays slide on; from its south end the trays, the wells under a
+    // glass, rice and the two soups in pots, the till
+    this.ubox('grey', a, e, v0, v1, 0.08, H - 0.04, 'kse'); this.ubox('dark', a + 0.02, e - 0.02, v0 + 0.05, v1, 0, 0.08, 'kse'); this.ubox('steel', a - 0.02, e + 0.02, v0, v1, H - 0.04, H, 'tkse');
+    for (let i = 0; i <= 12; i++) {
+      const u = a + 0.02 + i * (e - a - 0.04) / 12;
+      this.ubox('chrome', u - 0.015, u + 0.015, v0 - 0.28, v0, H - 0.11, H - 0.08);
+      if (i > 0 && i < 12) this.ubox('steel', u - 0.006, u + 0.006, v0 - 0.003, v0, 0.08, H - 0.04, 'k');
+    }
+    for (const k of [0, 0.09, 0.18]) this.ubox('steel', a, e, v0 - 0.28 + k, v0 - 0.255 + k, H - 0.08, H - 0.06, 'tbk');
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) this.ubox('steel', e - 0.6 - i * 0.6, e - 0.15 - i * 0.6, v0 + 0.18, v0 + 0.52, H + j * 0.022, H + j * 0.022 + 0.016, 'tkse');
+    for (let i = 0; i < WELLS; i++) {
+      const u = DISH(i);
+      this.ubox('chrome', u - 0.27, u + 0.27, v0 + 0.18, v1 - 0.06, H, H + 0.018, 'tfkse');
+      b.quad('food9', [u - 0.25, v0 + 0.2, H + 0.02], [u + 0.25, v0 + 0.2, H + 0.02], [u + 0.25, v1 - 0.08, H + 0.02], [u - 0.25, v1 - 0.08, H + 0.02], 1, 1, null, [i / WELLS, 0, (i + 1) / WELLS, 0, (i + 1) / WELLS, 1, i / WELLS, 1]);
+    }
+    const g0 = DISH(WELLS - 1) - 0.32, g1 = DISH(0) + 0.32;
+    this.ubox('chrome', g0, g1, v0 + 0.085, v0 + 0.13, H + 0.48, H + 0.51);
+    this.ubox('pane', g0, g1, v0 + 0.1, v0 + 0.105, H + 0.12, H + 0.5, 'k');
+    for (let i = 0; i <= 3; i++) { const u = g0 + i * (g1 - g0) / 3; this.ubox('steel', u - 0.015, u + 0.015, v0 + 0.09, v0 + 0.12, H, H + 0.5, 'kse'); }
+    for (const [i, m] of [[WELLS, 'rice'], [WELLS + 1, 'soup'], [WELLS + 2, 'soup2']]) {
+      const u = DISH(i), v = v0 + 0.3;
+      this.disc(m === 'rice' ? 'white' : 'steel', u, v, 0.2, H, H + 0.16, false, 14, 0.92); this.disc(m, u, v, 0.172, 0, H + 0.163, true, 14);
+      this.bowls(u + 0.3, v0 + 0.56, H, 5 + i % 3);
+    }
+    this.register(a + 0.36, v0 + 0.36, H, -1);
+    this.box(c, a, e, v0 - 0.25, v1);
+    this.shade(a, e, v0 - 0.1, v1, 0);
+    // 퇴식구
+    this.ubox('steel', GRET[0], GRET[1], v1 - 0.35, V1, 0.86, 0.9, 'tbkse');
+    this.label('signR', [[GRET[0] + 0.1, v1 - 0.02, 1.85], [GRET[1] - 0.1, v1 - 0.02, 1.85], [GRET[1] - 0.1, v1 - 0.02, 2.25], [GRET[0] + 0.1, v1 - 0.02, 2.25]], [0, -1, 0]);
+    for (let j = 0; j < 4; j++) this.ubox('steel', GRET[0] + 0.3, GRET[0] + 0.75, v1 + 0.2, v1 + 0.54, 0.9 + j * 0.03, 0.92 + j * 0.03, 'tkse');
+    this.box(c, GRET[0], GRET[1], v1 - 0.35, v1);
+    // the walker's walls
+    this.line(c, U0 - 0.1, V0, U0 - 0.1, V1); this.line(c, U0, V0, U1 + 0.1, V0); this.line(c, U1 + 0.1, V0, U1 + 0.1, W0 - 0.1); this.line(c, A0, W0 - 0.1, A0 + 0.3, W0 - 0.1);
+    this.line(c, U0, v1, U1, v1); this.line(c, A0, v1, A0, V1); this.line(c, A0, V1, HALL[0], V1);
   }
 
   bowls(u, v, h, count) {
@@ -1284,11 +1402,12 @@ export class StudentHall extends Room {
   }
   async populate() {
     const { cast, mobile: mob } = this.o;
-    if (!cast) { this.free = this.seats; return; }
+    if (!cast) { this.free = [...this.seats, ...this.seats2]; return; }
     const r = rnd(1997), next = () => new Promise((res) => requestAnimationFrame(res));
     const seats = [...this.seats].sort((p, q) => p.key - q.key), near = seats.filter((q) => q.u < 45 && q.v < 16).slice(0, mob ? 4 : 9), rest = seats.filter((q) => !near.includes(q));
-    const baked = rest.slice(0, mob ? 26 : 74);
-    this.free = rest.slice(baked.length);
+    const seats2 = [...this.seats2].sort((p, q) => p.key - q.key), baked2 = seats2.slice(0, mob ? 14 : 62);       // (고를샘: all of them frozen)
+    const baked = [...rest.slice(0, mob ? 26 : 74), ...baked2];
+    this.free = [...rest.slice(baked.length - baked2.length), ...seats2.slice(baked2.length)];
     let k = 0;
     const look = (id, n) => cast.make(id, null, crowdLook(id, n));
     for (const q of near) {
@@ -1301,6 +1420,8 @@ export class StudentHall extends Room {
     // those standing: before the serving counter, behind it, at the stalls, in 보람샘 and 슬기샘
     const stand = [[38.2, SERVE[2] - 0.75, 0.15, 1], [39.1, SERVE[2] - 0.8, -1, 0.2], [52.0, 12.4, -1, 0], [42.2, 23.1, 0, -1], [16.6, 7.4, -1, 0.2], [19.5, 9.75, 0, -1], [22.1, 19.0, -1, 0.2], [22.2, 13.4, -1, 0], [30.0, 8.3, 0.4, 1], [30.5, 9.2, -0.2, -1],
       [39.6, 16.4, -0.4, 1, B1], [48.2, 12.4, 1, 0.1, B1], [38.4, 8.0, 0, 1, B1], [46, 23.6, 0, 1, B1], [49.6, 18.9, 0.3, 1, B1], [40.6, 5.0, 0.1, -1, B1], [38.6, 18.5, 0, -1, B1, 'p11'], [42.3, 13.6, -0.6, -1, B1], [48.4, 9.2, 0.2, 1, B1], [45, 12.2, 0, -1, B1], [52.3, 9.6, -1, 0, B1], [36.3, 5.0, -0.2, -1, B1]].filter((q, i) => !mob || [0, 2, 3, 6, 8, 10].includes(i));
+    // 고를샘: at the till, behind the line, along it
+    stand.push(...[[GLINE[0] + 0.36, GLINE[3] + 0.55, 0, -1], [DISH(1), GLINE[2] - 0.72, 0.1, 1], [DISH(4) + 0.1, GLINE[3] + 0.6, 0, -1], [DISH(6), GLINE[2] - 0.75, -0.2, 1], [DISH(10) + 0.1, GLINE[2] - 0.72, 0, 1]].slice(0, mob ? 2 : 5));
     const kept = this.b;
     this.b = this.newBuilder();
     for (const [u, v, du, dv, h = 0, who] of stand) {
@@ -1437,6 +1558,7 @@ export class StudentHall extends Room {
       this.disc('white', q.u + su * 0.09, v + 0.02 * d, 0.078, h + 0.02, h + 0.085); this.disc(r() < 0.75 ? 'soup' : 'white', q.u + su * 0.09, v + 0.02 * d, 0.07, 0, h + 0.087 - r() * 0.001, true);
       this.disc('white', q.u - su * 0.09, v - 0.03 * d, 0.055, h + 0.02, h + 0.06); this.disc('rice', q.u - su * 0.09, v - 0.03 * d, 0.048, 0, h + 0.065, true);
       this.disc('kimchi', q.u - su * 0.1, v + 0.08 * d, 0.035, 0, h + 0.026, true);
+      if (inGor(q.u, q.v)) this.disc('main' + (1 + Math.floor(r() * 3)), q.u, v - 0.088 * d, 0.04, h + 0.02, h + 0.045, false, 8, 0.85);       // (고를샘: a main dish)
     }
     this.meshes(this.M, 'studenthall_trays_');
     this.b = kept;
@@ -1452,19 +1574,28 @@ export class StudentHall extends Room {
   }
 
   // ---------------------------------------------------------------- a tray of one's own
-  takeTray() {
+  // pick: 고를샘's (one of the three mains, two of the four sides, one of the two soups)
+  takeTray(pick = false) {
     const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, this.M[m]); o.position.set(x, y, z); g.add(o); return o; };
     // (the group: x to the carrier's left, z ahead, y up)
     add(new THREE.BoxGeometry(0.4, 0.016, 0.29), 'steel', 0, 0.008, 0);
     for (const [x, z, w, d] of [[0, 0.139, 0.4, 0.012], [0, -0.139, 0.4, 0.012], [0.194, 0, 0.012, 0.29], [-0.194, 0, 0.012, 0.29], [0, 0.035, 0.376, 0.008], [0.035, 0.09, 0.008, 0.1]]) add(new THREE.BoxGeometry(w, 0.012, d), 'steel', x, 0.02, z);
     add(new THREE.CylinderGeometry(0.08, 0.055, 0.065, 20, 1, true), 'white', -0.09, 0.048, -0.05).material = this.M.bowl;
     add(new THREE.CylinderGeometry(0.055, 0.055, 0.004, 20), 'white', -0.09, 0.018, -0.05);
-    const soup = add(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), 'soup', -0.09, 0.07, -0.05);
+    const soup = add(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), pick && Math.random() < 0.5 ? 'soup2' : 'soup', -0.09, 0.07, -0.05);
     add(new THREE.CylinderGeometry(0.058, 0.04, 0.045, 18, 1, true), 'white', 0.09, 0.038, -0.05).material = this.M.bowl;
     const rice = add(new THREE.SphereGeometry(0.053, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'rice', 0.09, 0.045, -0.05);
     const kimchi = add(new THREE.SphereGeometry(0.04, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'kimchi', 0.12, 0.015, 0.088), radish = add(new THREE.SphereGeometry(0.038, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 'radish', -0.03, 0.015, 0.088);
     for (const s of [0, 1]) add(new THREE.BoxGeometry(0.005, 0.004, 0.21), 'steel', -0.175 - s * 0.009 + 0.01, 0.03, -0.02);
-    this.tray = { g, f: 1, soup, rice, kimchi, radish };
+    const more = [];
+    if (pick) {
+      const n = Math.floor(Math.random() * 4), k = (n + 1 + Math.floor(Math.random() * 3)) % 4;
+      radish.material = this.M['side' + (n + 1)];
+      more.push(add(new THREE.SphereGeometry(0.052, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 'main' + (1 + Math.floor(Math.random() * 3)), 0.045, 0.015, 0.085));
+      more.push(add(new THREE.SphereGeometry(0.032, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 'side' + (k + 1), -0.115, 0.015, 0.09));
+      kimchi.position.x = 0.145; radish.position.x = -0.04;
+    }
+    this.tray = { g, f: 1, soup, rice, kimchi, radish, more, pick };
     this.level();
     this.scene.add(g);
     this.clink(0.5);
@@ -1475,6 +1606,7 @@ export class StudentHall extends Room {
     soup.position.y = y; soup.scale.setScalar(R); soup.visible = f > 0.02;
     rice.scale.set(0.5 + 0.5 * f, Math.max(0.01, 0.8 * f), 0.5 + 0.5 * f); rice.visible = f > 0.05;
     kimchi.scale.set(0.4 + 0.6 * f, Math.max(0.01, 0.5 * f), 0.4 + 0.6 * f); radish.scale.copy(kimchi.scale); kimchi.visible = radish.visible = f > 0.12;
+    for (const m of this.tray.more) { m.scale.set(0.4 + 0.6 * f, Math.max(0.01, 0.6 * f), 0.4 + 0.6 * f); m.visible = f > 0.08; }
   }
   dropTray() {
     if (!this.tray) return;
@@ -1582,7 +1714,7 @@ export class StudentHall extends Room {
       this.eatPose(p, k * k * (3 - 2 * k));
     }
     this.stroll(dt, player, u, v, h);
-    if (h > -1 && u > CAF[0] - 1) { this.noise = (this.noise ?? 1) - dt; if (this.noise < 0) { this.noise = 0.5 + Math.random() * 2.2; this.clink(0.06 + Math.random() * 0.12); } }
+    if (h > -1 && (u > CAF[0] - 1 || inGor(u, v))) { this.noise = (this.noise ?? 1) - dt; if (this.noise < 0) { this.noise = 0.5 + Math.random() * 2.2; this.clink(0.06 + Math.random() * 0.12); } }
     if (this.sitting) {
       const walk = player.keys && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => player.keys.has(k)) || player.stick?.length?.() > 0.4;
       if (walk && !this.sitKeys) { this.standUp(player); return; }
@@ -1596,7 +1728,7 @@ export class StudentHall extends Room {
       return;
     }
     if (this.tray) {
-      if (u < HALL[1] || h < -0.5) { this.dropTray(); this.say?.('식판은 식당에 두고 나왔어요', 2200); } else this.carry(player);
+      if ((this.tray.pick ? u > GARM[1] + 0.3 : u < HALL[1]) || h < -0.5) { this.dropTray(); this.say?.('식판은 식당에 두고 나왔어요', 2200); } else this.carry(player);
     }
     // out by the front's door, once the walker has been further in
     if (v > G + 1.7) this.outArmed = true;
@@ -1606,9 +1738,9 @@ export class StudentHall extends Room {
   placeAt(x, y, z) {
     const [u, v] = this.uv(x, y);
     if (z - this.f.z < -1.6) return u > SHOP[0] ? '슬기샘' : u < BANK[1] && this.uv(x, y)[1] < BANK[3] + 0.1 ? '한일은행 연세지점' : '학생회관 지하 1층';
-    return u > CAF[0] ? '맛나샘' : u < HALL[0] ? '보람샘' : '학생회관';
+    return u > CAF[0] ? '맛나샘' : u > HALL[0] ? '학생회관' : inGor(u, v) ? '고를샘' : '보람샘';
   }
-  // what is within reach: 'serve' 'return' 'seat' 'vend' 'books' 'sale' 'cash' 'teller'
+  // what is within reach: 'serve' 'pick' 'return' 'seat' 'vend' 'books' 'sale' 'cash' 'teller'
   near(player) {
     const [u, v, h] = this.where(player), box = (a, e, c, d, r) => Math.hypot(Math.max(a - u, 0, u - e), Math.max(c - v, 0, v - d)) < r;
     if (h < -3) {
@@ -1622,13 +1754,18 @@ export class StudentHall extends Room {
       if (!this.tray && box(SERVE[0], SERVE[1], SERVE[2] - 0.25, SERVE[3], 0.95)) return 'serve';
       return this.freeNear(u, v) ? 'seat' : null;
     }
+    if (u < HALL[0] && inGor(u, v)) {
+      if (this.tray && box(GRET[0], GRET[1], GLINE[3] - 0.35, GLINE[3], 1.35)) return 'return';
+      if (!this.tray && box(GLINE[0], GLINE[1], GLINE[2] - 0.25, GLINE[3], 0.95)) return 'pick';
+      return this.freeNear(u, v) ? 'seat' : null;
+    }
     const [vu, v0, v1] = this.VEND;
     return u > HALL[0] && box(HALL[0], vu, v0, v1, 0.9) ? 'vend' : null;
   }
   prompt(player, mobile) {
     const tap = mobile ? '눌러서 ' : '';
     if (this.sitting) return !this.tray ? `${tap}일어나기` : this.tray.f > 0 ? `먹는 중… · ${tap}그만 먹고 일어나기` : `다 먹었어요 · ${tap}식판 들고 일어나기`;
-    return { serve: `배식대 · ${tap}설렁탕 받기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
+    return { serve: `배식대 · ${tap}설렁탕 받기`, pick: `고를샘 배식대 · ${tap}반찬 골라 담기`, return: `퇴식구 · ${tap}식판 반납하기`, seat: this.tray ? `빈자리 · ${tap}앉아서 먹기` : `빈자리 · ${tap}앉기`,
       vend: `자판기 · ${tap}커피 뽑기`, books: `슬기샘 · ${tap}책 살펴보기`, sale: `할인 판매대 · ${tap}책 살펴보기`,
       cash: `현금지급기 · ${tap}만 원 찾기`, teller: `한일은행 창구 · ${tap}물어보기` }[this.near(player)] ?? null;
   }
@@ -1636,6 +1773,7 @@ export class StudentHall extends Room {
     if (this.sitting) { this.standUp(player); return true; }
     const k = this.near(player);
     if (k === 'serve') { this.takeTray(); this.say?.('설렁탕을 받았어요 · 빈자리에 앉아서 먹어요', 2600); }
+    else if (k === 'pick') { this.takeTray(true); this.say?.('주요리와 반찬, 국을 골라 담았어요 · 빈자리에 앉아서 먹어요', 2800); }
     else if (k === 'return') {
       const f = this.tray.f;
       this.dropTray(); this.clink(0.6);
@@ -1658,7 +1796,8 @@ export class StudentHall extends Room {
   arrive(at) {
     const low = at.z - this.f.z < -0.9, col = low ? this.down : this.up, h = low ? B1 : 0;
     const inside = (u, v) => (low ? (u > FOY[0] && u < FOY[1] && v > FOY[2] && v < FOY[3]) || (u > SHOP[0] && u < SHOP[1] && v > SHOP[2] && v < SHOP[3]) || (u > BANK[0] && u < BANK[1] && v > TELLER[3] && v < BANK[3])
-      : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < SERVE[3]) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3]));
+      : (u > HALL[0] && u < HALL[1] && v > HALL[2] && v < HALL[3] && !(u > WELL[0] && v > WELL[2] && v < WELL[3])) || (u > CAF[0] && u < CAF[1] && v > G && v < SERVE[3]) || (u > GIFT[0] && u < GIFT[1] && v > GIFT[2] && v < GIFT[3])
+      || (u > GOR[0] && u < GOR[1] && v > G && v < GLINE[2]) || (u >= GOR[1] && u < GARM[1] && v > GARM[2] && v < GARM[3]));
     for (let r = 0; r <= 4; r += 0.15) {
       const n = r ? Math.ceil(r * 14) : 1;
       for (let k = 0; k < n; k++) {
