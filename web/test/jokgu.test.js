@@ -159,6 +159,25 @@ describe('차기', () => {
     assert.equal(J.partOf(1.44), null);
     assert.equal(J.partOf(1.7), 'head');
   });
+  test('닿는 높이는 키에 맞춤: 1.60 m 인 사람은 머리도 다리도 낮게', () => {
+    assert.equal(J.partOf(2.0), 'head');
+    assert.equal(J.partOf(2.0, 1.6), null);
+    assert.equal(J.partOf(1.4, 1.6), 'head');
+    assert.equal(J.partOf(1.3), 'foot');
+    assert.equal(J.partOf(1.3, 1.6), null);
+    assert.equal(J.partOf(0.5, 1.6), 'foot');
+    // 머리로 받으려 뛰는 높이의 한도가 키에 비례(전에는 1.60 m 가 0.55 m 를 뜀)
+    const top = (h) => J.jumpOf(J.HEAD.hi * h / J.TALL, h);
+    assert.ok(Math.abs(top(1.6) / 1.6 - top(J.TALL) / J.TALL) < 1e-9 && top(1.6) < 0.36 && top(J.TALL) < 0.4, `${top(1.6)} ${top(J.TALL)}`);
+    assert.ok(J.awkward(1.9, J.FOOT.best, 1.6) < Infinity && J.awkward(2.0, J.FOOT.best, 1.6) === Infinity);
+  });
+  test('늦게 시작한 차기는 발을 들어 올릴 틈이 있는 공을 고름', () => {
+    const s = [{ t: 0.07, x: 0, y: 0, z: 1.2 }, { t: 0.3, x: 0, y: 0, z: 0.6 }], p = { x: 0.3, y: 0 };
+    assert.equal(J.contactNear(s, p, 0.06, 0.5, J.KICK).t, 0.07);
+    assert.equal(J.contactNear(s, p, 0.06, 0.5, J.KICK, J.REACH, 0).t, 0.3);
+    assert.equal(J.contactNear(s.slice(0, 1), p, 0.06, 0.5, J.KICK, J.REACH, 0), null);
+    assert.ok(J.soonest(1.2) > 0.12 && J.soonest(0.4) === 0.06 && J.soonest(2.1) > J.soonest(1.75));
+  });
   test('빈 곳: 두 상대에게서 먼 곳을 고름', () => {
     const to = J.openSpot(0, [{ x: 6, y: 2 }, { x: 5, y: 1 }], { ...J.LEVELS.hard, eye: 1 }, C, mulberry32(1));
     assert.ok(to.x > 0 && to.y < 0 && J.inside(C, to.x, to.y));

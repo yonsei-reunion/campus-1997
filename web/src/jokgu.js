@@ -17,7 +17,7 @@ import { tallOf, isWoman } from './who.js';
 import { safeGet, safeSet } from './util.js';
 import { ROSTER, IDS, tally } from './pickuprules.js';
 import { TEAMS, TOPS, CourtSfx, CourtGame } from './courtgame.js';
-import { G, BALL, GOAL, TOUCHES, REACH, KICK, FOOT, LEVELS, MATE, WHY, Rally, courtOf, signOf, inside, advance, predict, struck, strain, missOf, contactNear,
+import { G, BALL, GOAL, TOUCHES, REACH, KICK, FOOT, LEVELS, MATE, WHY, Rally, courtOf, signOf, inside, advance, predict, struck, strain, missOf, contactNear, jumpOf,
   taker, choose, passTo, openSpot, winnerOf, pointFor, nextServe, serveSpot, homeSpot, serveDepth } from './jokgurules.js';
 import { LEAD, AFTER, DROP, AHEAD, measure, standOf, landDrop, poseKick, poseReady, makeSoccerBall } from './jokgupose.js';
 import './jokgu.css';
@@ -34,8 +34,8 @@ const BODY = 0.6;                         // 같은 편 둘이 이보다 가까�
 // 걷는 클립을 빨리 돌리지 않고 뛰는 클립으로 넘어가는 빠르기(m/s): 뛰던 사람은 RUN_AT[0] 까지 뛰고, 걷던 사람은 RUN_AT[1] 부터 뜀.
 // (컴퓨터의 3.0 ~ 3.6 m/s 는 characters.js 의 기본값 3.6 아래라 빠른 걸음 클립이 1.25 ~ 2.5배로 돌았음)
 const RUN_AT = [2.2, 2.5];
-// 몸을 돌리는 빠르기(rad/s): 움직일 때, 서 있을 때(발을 떼며 돎: TURN.step 보다 빨리 돌면 제자리걸음 클립)
-const TURN = { move: 8, stand: 4.5, step: 1.0 };
+// 몸을 돌리는 빠르기(rad/s): 움직일 때, 서 있을 때(발을 떼며 돎: TURN.step 보다 빨리 돌면 제자리걸음 클립), 차는 동안(닿기까지 고르게 볼 때)
+const TURN = { move: 8, stand: 4.5, step: 1.0, kick: 9 };
 const SHIFT = 7.5;                        // 차는 동안 몸이 공 뒤 자리로 옮겨 가는 가장 큰 빠르기(m/s)
 const MY_KICK = 13;                       // 내가 차 넘기는 공의 빠르기(m/s)
 
@@ -326,6 +326,8 @@ export class Jokgu extends CourtGame {
       // 보낼 쪽을 보고(제 뒤로 보내는 공은 네트 쪽을 반쯤), 공이 차는 발 앞에 오게 발을 옮긴다
       const out = Math.atan2(shot.to.y - m.y, shot.to.x - m.x), net = p.team ? Math.PI : 0;
       dir = net + clamp(wrap(out - net), -1.25, 1.25);
+      // (닿기까지 돌 수 있는 만큼만 돈다: 급한 차기는 보던 쪽에서 조금만. 전에는 0.07 s 에도 1 rad 넘게 돌았음)
+      dir = p.dir + clamp(wrap(dir - p.dir), -TURN.kick * tc, TURN.kick * tc);
       const c = Math.cos(dir), s = Math.sin(dir), lat = -(-(m.x - p.x) * s + (m.y - p.y) * c);      // (+: 오른쪽)
       side = type === 'head' || lat > -0.12 ? 1 : 0;
       const sd = side ? 1 : -1;
@@ -336,7 +338,7 @@ export class Jokgu extends CourtGame {
       to.x = p.x + (to.x - p.x) * k; to.y = p.y + (to.y - p.y) * k;
     } else side = 1;
     // (머리로: 땅을 떠나는 때 up, 공에 닿을 때가 가장 높고, 내려서는 때 land)
-    const jump = type === 'head' ? Math.max(0, m.z - p.h * 0.98) : 0, fall = Math.sqrt(2 * jump / G);
+    const jump = type === 'head' ? jumpOf(m.z, p.h) : 0, fall = Math.sqrt(2 * jump / G);
     p.sw = { kind: type, t: 0, tc, at: this.tNow + tc, end: tc + AFTER, side, B, ball: B ? this.world(B.x, B.y, B.z) : null, shot, q, from: { x: p.x, y: p.y }, to, dir0: p.dir, dir,
       v0: { x: p.vx, y: p.vy }, stand: { pos: this.world(to ? to.x : p.x, to ? to.y : p.y, 0), yaw: this.yawOf(dir) },
       jump, up: tc - Math.min(0.75 * tc, 0.9 * fall), land: tc + fall, gone: false };
@@ -381,8 +383,10 @@ export class Jokgu extends CourtGame {
     const can = b.state === 'live' && R && !R.over && this.samples?.length && n && !(R.side === 0 && !R.may(0, p.id));
     const mineSide = can ? this.samples.filter((s) => s.x < -0.1) : [];
     const best = over ? KICK : FOOT.best;
-    const ideal = can ? contactNear(mineSide, p.x, p.y, el, el + 0.62, best) : null;
-    const m = ideal && contactNear(mineSide, p.x, p.y, el + 0.06, el + 0.5, best);
+    const ideal = can ? contactNear(mineSide, p, el, el + 0.62, best) : null;
+    // (늦게 눌렀으면 발을 들어 올릴 틈이 있는 조금 뒤의 낮은 공을 찬다. 그런 공이 없을 때만 급히 참: 전에는 가슴 높이의 공도
+    //  0.07 s 에 찼음)
+    const m = ideal && (contactNear(mineSide, p, el + 0.06, el + 0.5, best, REACH, el) || contactNear(mineSide, p, el + 0.06, el + 0.5, best));
     if (!m) {
       // 헛차기
       this.startSwing(p, over ? 'over' : 'in', null, null, 1);
@@ -670,7 +674,7 @@ export class Jokgu extends CourtGame {
     if (L) this.land.material.color.set(L.out ? 0xff4a3a : 0xffffff);
     let at = null, left = 0;
     if (my && P.m && this.tNow < P.at + 0.25) {
-      const s = this.samples.filter((q) => q.x < -0.1), near = contactNear(s, me.x, me.y, el, el + 1.4, P.best);
+      const s = this.samples.filter((q) => q.x < -0.1), near = contactNear(s, me, el, el + 1.4, P.best);
       at = near && near.c < 1.2 ? near : P.m;
       left = (at === near ? near.t - el : P.at - this.tNow) - LEAD;
       if (me.sw) at = null;

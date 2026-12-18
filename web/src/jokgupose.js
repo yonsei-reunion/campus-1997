@@ -10,6 +10,8 @@
 //    정강이와 발의 각이 사람의 한계(약 110°)를 넘었다(받기의 23 ~ 26 %).
 //  - 버티는 발은 차기를 시작할 때 설 자리로 한 걸음 딛고 그 자리(월드)에 박힌다. 전에는 몸이 공 뒤로 옮겨 가는 동안 두 발이
 //    서 있는 클립 그대로라 땅 위를 0.6 ~ 0.75 m 끌렸다.
+//  - 발이 한두 프레임에 튀지 않게: 차는 발이 빼는 자리로 가는 시간과 딛는 걸음의 시간을 거리에 맞추고(VFOOT · VSTEP), 급한 차기
+//    (닿기까지 0.12 s 안쪽)는 뒤로 빼지 않는다. 몸에 대한 발의 속도가 14 m/s 를 넘는 프레임: 컴퓨터 넷의 네 세트에 57 → 1.
 //
 // p: 게임의 선수 { a(actor), form(ballpose.js BallForm), keep(hoopspose.js ArmKeep), h(키), leg · hipH · feet0(measure) }, X: axesOf(p).
 // S(한 번의 차기): { kind, t(시작한 뒤 s), tc(공에 닿는 때), side(0 왼발 · 1 오른발), ball(공에 닿는 자리, 월드 · 헛차기는 null),
@@ -25,6 +27,9 @@ export const DROP = { from: 1.02, at: 0.42 };         // 서브: 손을 떠나�
 export const AHEAD = { in: [0.4, 0.1], over: [0.46, 0.14], head: [0.17, 0], serve: [0.5, 0.12] };
 const THRU = 0.13;                        // 닿은 뒤 발이 더 나아가는 동안
 const REACH = 0.9;                        // 뜬 공에 닿을 때 다리를 편 정도(엉덩이 ~ 발목 / 다리 길이)
+// 발이 가는 빠르기(m/s, 가운데에서 가장 빠를 때): 차는 발이 빼는 자리까지, 딛는 발의 한 걸음. 그만큼 시간을 들인다
+// (전에는 뜬 공 밑으로 0.1 s 에 1 m 를, 급한 차기의 딛는 걸음은 두 프레임에 0.3 ~ 0.6 m 를 갔음)
+const VFOOT = 10, VSTEP = 6;
 
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -108,7 +113,8 @@ function stepOf(p, S, i, at = S.stand) {
   return P[i];
 }
 function stepAt(P, t, t0, t1) {
-  const u = clamp((t - t0) / Math.max(0.03, t1 - t0), 0, 1), d = P.P0.distanceTo(P.P1), k = ease(u);
+  // (먼 걸음은 t1 을 넘겨서도 이어 간다: 급한 차기는 닿은 뒤에 딛음)
+  const d = P.P0.distanceTo(P.P1), u = clamp((t - t0) / Math.max(0.03, t1 - t0, 1.5 * d / VSTEP), 0, 1), k = ease(u);
   const E = P.P0.clone().lerp(P.P1, k);
   E.y += (d < 0.05 ? 0 : Math.min(0.1, 0.03 + 0.2 * d)) * Math.sin(Math.PI * u);
   return { E, q: P.q0.clone().slerp(P.q1, k) };
@@ -141,7 +147,7 @@ export function poseKick(p, X, S, lift = 0) {
   const { stance } = p.form, t = S.t, tc = S.tc, sd = S.side === 1 ? 1 : -1, other = 1 - S.side;
   // (돌아오는 발은 곧바로 내려오기 시작해 천천히 선다: 전에는 든 채로 0.1 s 쯤 머물렀음)
   const back = clamp((S.end - t) / Math.max(0.05, S.end - tc - THRU), 0, 1);
-  const go = t < tc ? ease(t / Math.max(tc * 0.5, Math.min(tc, 0.1))) : t < tc + THRU ? 1 : back * back;
+  const base = Math.max(tc * 0.5, Math.min(tc, 0.1)), rise = (T) => (t < tc + THRU ? ease(t / T) : back * back);
   const out = ease((S.end - t) / 0.12);                 // (딛은 발을 클립에 돌려주는 끝)
   p.form.last = null;
   if (S.kind === 'head') {
@@ -159,7 +165,7 @@ export function poseKick(p, X, S, lift = 0) {
       if (hold > 0.01) legTo(p, X, i, at[i].E, { q: at[i].q }, hold, hold);
       if (lift > 0.005) toesDown(p, X, i, 0.6 * clamp(lift / 0.1, 0, 1));
     }
-    balance(p, X, 1, 0.75 * go);
+    balance(p, X, 1, 0.75 * rise(base));
     return;
   }
   const B = S.ball || X.o.clone().addScaledVector(X.f, 0.5).addScaledVector(UP, 0.45), z = B.y - X.o.y;
@@ -168,10 +174,15 @@ export function poseKick(p, X, S, lift = 0) {
   const n = over ? X.f.clone().multiplyScalar(0.92).addScaledVector(UP, 0.4 * (1 - high)) : X.f.clone().multiplyScalar(0.4).addScaledVector(UP, 0.92);
   n.normalize();
   const C = B.clone().addScaledVector(n, -(BALL + (over ? 0.05 : 0.07))).addScaledVector(X.f, over ? -lerp(0.07, 0.03, high) : -0.05).addScaledVector(UP, over ? -0.05 * high : 0);
-  // 뒤로 뺀 자리(뜬 공을 밀어 찰 때는 무릎을 든 자리), 차고 나서 가는 자리. 급히 차는 공은 덜 뺌
+  // 뒤로 뺀 자리(뜬 공을 밀어 찰 때는 무릎을 든 자리), 차고 나서 가는 자리. 급히 차는 공(닿기까지 0.12 s 안쪽)은 빼지 않고
+  // 닿는 자리로 곧장 간다(전에는 반만 덜 빼서, 0.07 ~ 0.1 s 에 뒤로 갔다가 앞으로 나오느라 발이 15 ~ 29 m/s 로 튀었음)
   const W = over ? X.o.clone().addScaledVector(X.f, lerp(-0.42, 0.16, high)).addScaledVector(X.r, sd * 0.13).addScaledVector(UP, lerp(0.34, 0.6 * p.hipH, high))
     : C.clone().addScaledVector(UP, -Math.min(0.28, Math.max(0.05, z - 0.28))).addScaledVector(X.f, -0.14);
-  W.lerp(C, 0.5 * clamp((0.2 - tc) / 0.1, 0, 1));
+  W.lerp(C, clamp((0.21 - tc) / 0.09, 0, 1));
+  // 차는 발이 클립의 자리에서 빼는 자리로 옮겨 가는 몫: 먼 자리는 VFOOT 에 맞춰 천천히. 닿기 전에 다 가고, 급한 차기만
+  // 두 프레임까지 늦게 닿는다(공은 제때 떠나고 발이 따라 나감)
+  S.far ??= stance.legs[S.side].foot.getWorldPosition(_K).distanceTo(W);
+  const go = rise(Math.max(base, Math.min(0.9 * tc + (0.1 * tc + 0.035) * clamp((0.16 - tc) / 0.06, 0, 1), 1.5 * S.far / VFOOT)));
   // (발등으로 찬 다리는 앞으로 펴며 올라간다: 0.34 m 만 보내면 무릎을 든 채 정강이가 늘어졌음)
   const F = C.clone().addScaledVector(n, over ? lerp(0.5, 0.1, high) : 0.14).addScaledVector(UP, over ? 0.1 * (1 - high) : 0);
   const E = V();

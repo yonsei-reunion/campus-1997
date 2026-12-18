@@ -197,30 +197,40 @@ export function nextServe(serve, winner) {
 
 // ---------------------------------------------------------------- 공을 만나는 자리
 // 발은 무릎 높이 안팎이 받기에 가장 좋고(best), 넘겨 찰 때는 다리를 높이 들어 가슴 앞까지(KICK: 네트보다 높이 떠야 곧게 감),
-// 그 위로 가슴 · 목에 오는 공은 받지 못함, 머리는 이마 높이(뛰면 더 위)
+// 그 위로 가슴 · 목에 오는 공은 받지 못함, 머리는 이마 높이(뛰면 더 위).
+// 다리를 들어 닿는 높이(FOOT.hi)와 머리의 높이(HEAD)는 키가 TALL 인 사람의 것이고, 다른 키는 그 비로 맞춘다(h: 선 키, m).
+// 전에는 누구나 같아서 1.60 m 인 여자 선수가 2.12 m 의 공까지 0.55 m 를 뛰어 머리로 받았다(남자는 0.39 m 까지)
 export const FOOT = { lo: 0.13, hi: 1.38, best: 0.5 }, HEAD = { lo: 1.5, hi: 2.12, best: 1.72 };
-export const KICK = 1.2;
-export const partOf = (z) => (z >= FOOT.lo && z <= FOOT.hi ? 'foot' : z >= HEAD.lo && z <= HEAD.hi ? 'head' : null);
+export const KICK = 1.2, TALL = 1.765;
+export function partOf(z, h = TALL) {
+  const k = h / TALL;
+  return z >= FOOT.lo && z <= FOOT.hi * k ? 'foot' : z >= HEAD.lo * k && z <= HEAD.hi * k ? 'head' : null;
+}
+// 머리로 받을 때 뛰어오르는 높이(m)
+export const jumpOf = (z, h = TALL) => Math.max(0, z - 0.98 * h);
 // 그 높이에서 차기가 얼마나 불편한가(0 편함, Infinity 못 참). best: 발로 차기 좋은 높이(넘겨 차기 KICK 은
 // 높이 떴을 때가 좋고, 머리로 내리꽂을 수 있으면 더 좋음)
-export function awkward(z, best = FOOT.best) {
-  const p = partOf(z);
-  return p === 'foot' ? Math.abs(z - best) : p !== 'head' ? Infinity : best === KICK ? (HEAD.hi - z) * 0.6 : 0.35 + Math.abs(z - HEAD.best);
+export function awkward(z, best = FOOT.best, h = TALL) {
+  const p = partOf(z, h), k = h / TALL;
+  return p === 'foot' ? Math.abs(z - best) : p !== 'head' ? Infinity : best === KICK ? (HEAD.hi * k - z) * 0.6 : 0.35 + Math.abs(z - HEAD.best * k);
 }
-// 길 samples 에서 지금 (x, y) 에 선 사람이 [t0, t1] 안에 차기 가장 좋은 때. reach: 한 걸음 내디뎌 닿는 거리
+// 그 높이의 공에 발 · 머리를 대기까지 적어도 걸리는 시간(s): 발은 10 m/s 쯤으로 들어 올리고, 머리는 뛰어올라야 함
+export const soonest = (z, h = TALL) => 0.06 + (partOf(z, h) === 'head' ? 0.35 * jumpOf(z, h) : Math.max(0, z - 0.45) / 10);
+// 길 samples 에서 지금 p { x, y, h } 에 선 사람이 [t0, t1] 안에 차기 가장 좋은 때. reach: 한 걸음 내디뎌 닿는 거리,
+// now: 차기를 시작하는 때(주면 그때부터 soonest 안에 닿지 못하는 높이는 뺌)
 export const REACH = 1.0;
-export function contactNear(samples, x, y, t0, t1, best = FOOT.best, reach = REACH) {
+export function contactNear(samples, p, t0, t1, best = FOOT.best, reach = REACH, now = null) {
   let hit = null;
   for (const s of samples) {
     if (s.t < t0 || s.t > t1) continue;
-    const d = Math.hypot(s.x - x, s.y - y);
-    if (d > reach) continue;
-    const c = awkward(s.z, best) + Math.max(0, d - 0.45) * 0.9;
-    if (c < Infinity && (!hit || c < hit.c)) hit = { ...s, d, c, part: partOf(s.z) };
+    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    if (d > reach || (now !== null && s.t - now < soonest(s.z, p.h) - 1e-9)) continue;
+    const c = awkward(s.z, best, p.h) + Math.max(0, d - 0.45) * 0.9;
+    if (c < Infinity && (!hit || c < hit.c)) hit = { ...s, d, c, part: partOf(s.z, p.h) };
   }
   return hit;
 }
-// 그 사람이 뛰어가 차기 가장 좋은 때와 자리. team 은 제 쪽(네트를 넘지 못함), delay: 움직이기까지의 틈(s)
+// 그 사람(p { x, y, h })이 뛰어가 차기 가장 좋은 때와 자리. team 은 제 쪽(네트를 넘지 못함), delay: 움직이기까지의 틈(s)
 export function meet(samples, p, team, C, speed, { delay = 0, best = FOOT.best, early = 0.12 } = {}) {
   const s0 = signOf(team);
   let hit = null;
@@ -228,8 +238,8 @@ export function meet(samples, p, team, C, speed, { delay = 0, best = FOOT.best, 
     if (s.x * s0 < 0.15 || s.x * s0 > C.half + 3.2 || Math.abs(s.y) > C.wide + 2.2) continue;
     const need = Math.max(0, Math.hypot(s.x - p.x, s.y - p.y) - 0.5), have = speed * Math.max(0, s.t - delay);
     if (need > have || s.t < 0.12) continue;
-    const c = awkward(s.z, best) + early * s.t * (best === KICK ? 0.3 : 1) + (have - need < 0.4 ? 0.25 : 0);
-    if (c < Infinity && (!hit || c < hit.c)) hit = { ...s, c, part: partOf(s.z) };
+    const c = awkward(s.z, best, p.h) + early * s.t * (best === KICK ? 0.3 : 1) + (have - need < 0.4 ? 0.25 : 0);
+    if (c < Infinity && (!hit || c < hit.c)) hit = { ...s, c, part: partOf(s.z, p.h) };
   }
   return hit;
 }
@@ -276,7 +286,7 @@ export function passTo(team, n, from, mate, C) {
   const s = signOf(team), y = clamp(mate.y * 0.75, -C.wide + 0.8, C.wide - 0.8);
   return n === 1 ? { kind: 'pass', to: { x: s * 2.6, y }, apex: 2.7 } : { kind: 'pass', to: { x: s * 1.5, y }, apex: 3.2 };
 }
-// 넘어온 공 · 같은 편이 보낸 공을 누가 찰까: 찰 수 있는 사람 가운데 편하게 닿는 쪽. players: [{ id, x, y, run, wait }]
+// 넘어온 공 · 같은 편이 보낸 공을 누가 찰까: 찰 수 있는 사람 가운데 편하게 닿는 쪽. players: [{ id, x, y, h, run, wait }]
 export function taker(samples, players, team, C, rally, best) {
   let pick = null;
   for (const p of players) {
