@@ -47,6 +47,7 @@ import { CAR_BODY } from './carmesh.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
+import { UNION_GATES, bankBoard, unionPart } from './studenthall-gates.js';
 import { DigiCam } from './digicam.js';
 import { Cassette, TapeShop, loadTapes } from './tapes.js';
 import { BookTable } from './books.js';
@@ -1501,7 +1502,38 @@ async function main() {
     return { kind: 'union', frame: { x: nw[0], y: nw[1], c: t[0], s: t[1] }, u, front: { a: nw, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
       z: b.base + 0.3, hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' };
   })();
-  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, UNION_DOOR, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
+  // 학생회관's six doors (studenthall-gates.js, 고증 3.3.3): the one above, the two at the deck's ends (고를샘 in the annex's upper
+  // floor, 맛나샘 1층 in 남쪽 낮은 동's) and three from the forecourt (한일은행 and 슬기샘 · 알뜰샘 in the annex's west face, 맛나샘 in
+  // 남쪽 낮은 동's). Each draws its own part of the hall; all are of the kind 'union'. z: where the walker stands before it
+  const UNION_DOORS = !UNION_DOOR ? [] : UNION_GATES.map((g) => {
+    const { frame: f, front, z: deck, u: du } = UNION_DOOR, at = g.at ?? [du, 0];
+    const dir = (a, e) => [a * f.c - e * f.s, a * f.s + e * f.c], n = dir(...g.n), t = [n[1], -n[0]];
+    const mx = f.x + at[0] * f.c - at[1] * f.s, my = f.y + at[0] * f.s + at[1] * f.c, x = mx + n[0] * 0.7, y = my + n[1] * 0.7;
+    return Object.assign(g.gate === 'main' ? UNION_DOOR : { kind: 'union', frame: f, mx, my, x, y, front: { ...front, t, n }, z: g.low ? hfNear.height(x, y) : deck, hw: g.hw, ask: g.ask, name: g.name },
+      { gate: g.gate, part: g.part, deck, du });
+  });
+  for (const m of UNION_DOORS) m.all = UNION_DOORS;
+  // 한일은행 연세지점's board on the annex's west face. reference/1997_학생회관.jpg has a long board with a red mark at its
+  // left end over the windows of that face's south end bay (its words too small to read); the bank was on that floor,
+  // in from the forecourt (고증 3.3.3), and a bank's board hung there still in 2008. Drawn after 신촌지점's of June 1996
+  {
+    const b = campus.buildings.find((q) => q.name === '학생회관 별관');
+    if (b && UNION_DOOR) {
+      const [sw, , , nw] = b.footprint, len = Math.hypot(nw[0] - sw[0], nw[1] - sw[1]), t = [(nw[0] - sw[0]) / len, (nw[1] - sw[1]) / len], n = [-t[1], t[0]];      // (n: outwards, west)
+      const c = document.createElement('canvas');
+      c.width = MOBILE ? 1024 : 2048; c.height = c.width / 8;
+      const tex = new THREE.CanvasTexture(c), draw = () => { bankBoard(c.getContext('2d'), c.width, c.height); tex.needsUpdate = true; };
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      draw();
+      document.fonts?.load('800 64px "Noto Sans KR"', '한일은행').then(draw).catch(() => {});
+      const W = 3.4, H = W / 8, s = 0.45 + W / 2, board = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+      board.name = 'union_bank_board';
+      board.position.set(sw[0] + t[0] * s + n[0] * 0.05, b.base + 2.78, -(sw[1] + t[1] * s + n[1] * 0.05));
+      board.rotation.y = Math.atan2(n[0], -n[1]);
+      scene.add(board);
+    }
+  }
+  const DOORS = [...ENTS, LIB_DOOR, AUD_DOOR, ...UNION_DOORS, ONUL_DOOR, POOL_DOOR, REC_DOOR].filter(Boolean);
   // the interiors on the map, each with its picture of the 실내 list (games.js): a press there sets the walker down
   // before the door, facing it, within reach of its prompt. 중앙도서관 · 대강당 · 학생회관 are memory spots of the campus sheet and
   // 신촌역 is on the 신촌 sheet already (its marker is exit 2); the shops are no named buildings, so they come in here
@@ -1660,7 +1692,7 @@ async function main() {
     Object.assign(player, { col: s.col, walk: [s.walkMesh], hf: { height: () => player.pos.y }, walls: [], lift: null, deckWalk: null, movers: [],
       camClip: (head, cam) => s.camClip(head, cam), camTop: s.camTop ?? null, camDistMax: s.camDistMax ?? null });
     s.scene.add(player.actor.holder);
-    memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y), s.zone, s.holds ? (n) => s.holds(n.z) : null);      // (its notes, put on its walls)
+    memos.enter(s.scene, s.camMeshes, (x, y) => s.placeAt(x, y, player.pos.y), s.zone, s.holds ? (n) => s.holds(n.z, n) : null);      // (its notes, put on its walls)
     post.ao.scene = post.render.scene = s.scene;
     if (post.taa) post.taa.reset = true;
     if (post.eye) post.eye.reset = true;
@@ -2488,13 +2520,19 @@ async function main() {
   // a note inside 학생회관 (zone 8): behind the front's glass (studenthall.js: 2 m in from the screen's face, where the
   // walker outside cannot come; a stake put from the deck stands under 1 m in), from the basement's floor to the ground
   // floor's ceiling
-  const unionInside = (x, y, z) => {
-    if (!UNION_DOOR || z < UNION_DOOR.z - 3.6 || z > UNION_DOOR.z + 3) return false;
-    const { frame: f, front } = UNION_DOOR, dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c;
-    return u > 0.5 && u < front.len + 16.6 && v > 1.9 && v < 24.6;      // (to the far wall of 맛나샘, south of the main block: studenthall.js MAT)
+  // (which of its four parts: studenthall-gates.js unionPart; the main block's 1층, the annex's two floors, 남쪽 낮은 동's)
+  const unionInside = (n) => {
+    if (!UNION_DOOR) return null;
+    const { frame: f, z } = UNION_DOOR, dx = n.x - f.x, dy = n.y - f.y;
+    return unionPart(dx * f.c + dy * f.s, -dx * f.s + dy * f.c, n.z - z, n.kind === 'stake');
+  };
+  // the door to go in by for a note in a part of 학생회관: of that part's, the nearest
+  const unionDoorFor = (n) => {
+    const part = unionInside(n);
+    return UNION_DOORS.filter((m) => m.part === part).sort((a, e) => Math.hypot(a.mx - n.x, a.my - n.y) - Math.hypot(e.mx - n.x, e.my - n.y))[0] ?? UNION_DOOR;
   };
   const stationZone = (n) => {
-    if (unionInside(n.x, n.y, n.z)) return 8;
+    if (unionInside(n)) return 8;
     if (libInside(n.x, n.y, n.z, n)) return 3;
     if (audInside(n.x, n.y, n.z, n)) return 4;
     if (onulInside(n.x, n.y, n.z, n)) return 5;
@@ -2533,7 +2571,7 @@ async function main() {
         const at = { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) };
         if (!started) startWalk(null, '쪽지가 붙은 곳으로 왔어요 · E 키나 쪽지를 눌러 읽어요');
         else { paused = false; $('#pause').hidden = true; }
-        if (indoor?.kind === kind && (kind !== 'library' || indoor.floor === libFloor(n.z))) { arriveIn(indoor, at); player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); resume(); return; }
+        if (indoor?.kind === kind && (kind !== 'library' || indoor.floor === libFloor(n.z)) && (kind !== 'union' || indoor.part === unionInside(n))) { arriveIn(indoor, at); player.cam.lift = 0; ui.toast('쪽지가 붙은 곳으로 왔어요'); resume(); return; }
         if (indoor?.kind === 'library' && kind === 'library') {
           indoor.switching = true;
           await switchFloor(libFloor(n.z), null, at);
@@ -2541,7 +2579,7 @@ async function main() {
           return;
         }
         if (indoor) await leaveIndoor(true);
-        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : kind === 'recordshop' ? REC_DOOR : kind === 'union' ? UNION_DOOR : LIB_DOOR;
+        let m = kind === 'auditorium' ? AUD_DOOR : kind === 'bookshop' ? ONUL_DOOR : kind === 'poolhall' ? POOL_DOOR : kind === 'recordshop' ? REC_DOOR : kind === 'union' ? unionDoorFor(n) : LIB_DOOR;
         if (kind === 'subway') {
           let bd = Infinity;
           for (const e of ENTS) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < bd) { bd = d; m = e; } }
@@ -2935,7 +2973,7 @@ async function main() {
   window.__y97 = { get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
     get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
-    get union() { return indoor?.kind === 'union' ? indoor : null; }, enterUnion: (at) => enterIndoor(UNION_DOOR, at), unionDoor: UNION_DOOR,
+    get union() { return indoor?.kind === 'union' ? indoor : null; }, enterUnion: (at, gate) => enterIndoor(UNION_DOORS.find((m) => m.gate === gate) ?? UNION_DOOR, at), unionDoor: UNION_DOOR, unionDoors: UNION_DOORS,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,

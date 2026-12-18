@@ -66,10 +66,10 @@ const FLOOR = `
   }`;
 
 // room.shadeHide(o): what is left out of the drawing from above (panes, the walker)
-function hallShade(room, basement, start, width, depth) {
+function hallShade(room, basement, start, width, depth, v0) {
   const r = room.o.renderer;
   if (!r || !(r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'))) return null;
-  const px = room.o.mobile ? 12 : 24, W = 2 * width * px, H = depth * px;
+  const px = room.o.mobile ? 12 : 24, W = Math.round(2 * width * px), H = Math.round(depth * px);
   const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
   const seen = new THREE.WebGLRenderTarget(W, H, { ...near, depthTexture: new THREE.DepthTexture(W, H) });
   seen.depthTexture.minFilter = seen.depthTexture.magFilter = THREE.NearestFilter;
@@ -79,7 +79,7 @@ function hallShade(room, basement, start, width, depth) {
   const rough = new THREE.WebGLRenderTarget(W, H, plain), floor = new THREE.WebGLRenderTarget(W, H, plain);
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
   const { c, s, z } = room.f, cam = new THREE.OrthographicCamera(-width / 2, width / 2, depth / 2, -depth / 2, 0, 1);
-  const [x, y] = room.cxy(start + width / 2, depth / 2);
+  const [x, y] = room.cxy(start + width / 2, v0 + depth / 2);
   cam.up.set(-s, 0, -c);                    // (the picture's s along u, its t along v)
   const blur = new THREE.ShaderMaterial({
     defines: { TAPS: Math.ceil(2.6 * WIDE * px) },
@@ -130,11 +130,15 @@ function hallShade(room, basement, start, width, depth) {
   };
 }
 
-// shut, shut2: the stretches of the front (u0, u1) with a room and no glass behind them (보람샘; the way from 하얀샘 to
-// 맛나샘 behind the stalls); width: the plan's length along u (m)
-export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, shut, shut2 = [0, 0], width = 56) {
-  const px = room.o.mobile ? 8 : 16, depth = 28, start = 0;
-  const map = tex(canvas(2 * width * px, depth * px, (ctx) => {
+// o: { basement, ceiling, lowerCeiling: the storeys' levels; glass: the front's glass (v); wing: [u, v], south of u the
+// glass stands at v (남쪽 낮은 동); shut, shut2: the stretches of the front (u0, u1) with a room and no glass behind them
+// (보람샘; the way from 하얀샘 to 맛나샘 behind the stalls); start, width: the plan along u, v0, depth: along v (m);
+// far: the wall opposite the glass (v); gift: the warm light on 보람샘's letters }
+export function hallLight(room, o) {
+  const { basement, ceiling, lowerCeiling, glass, wing = [1e6, 0], shut = [0, 0], shut2 = [0, 0], start, width, v0, depth, far = 24.5 } = o;
+  const well = [1e6, 1e6 + 1, 1e6, 1e6 + 1];       // (no stair's hole in a floor now)
+  const px = room.o.mobile ? 8 : 16;
+  const map = tex(canvas(Math.round(2 * width * px), Math.round(depth * px), (ctx) => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.scale(px, px);
@@ -153,17 +157,17 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, sh
     };
     for (const [u, v, h] of room.fixtures) {
       const x = u - start + (h < 0 ? width : 0);
-      pool(x, v, 2.8, 3.2, '#870000');
-      pool(x, v, 1.1, 1.65, '#006800');
-      pool(x, v, 0.43, 1.12, '#00b0ff');
+      pool(x, v - v0, 2.8, 3.2, '#870000');
+      pool(x, v - v0, 1.1, 1.65, '#006800');
+      pool(x, v - v0, 0.43, 1.12, '#00b0ff');
     }
     // Warm light on the lettering over 보람샘.
-    for (const v of [6.72, 7.5, 8.28]) pool(21.12 - start, v, 0.6, 0.72, '#920000');
+    if (o.gift) for (const v of [6.72, 7.5, 8.28]) pool(21.12 - start, v - v0, 0.6, 0.72, '#920000');
   }), 1, 1, false);
   map.flipY = false;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   const { x, y, z, c, s } = room.f;
-  const shade = hallShade(room, basement, start, width, depth);
+  const shade = hallShade(room, basement, start, width, depth, v0);
   const uniforms = {
     hallShade: { value: shade?.texture ?? null },
     hallFloor: { value: shade?.floor ?? null },
@@ -174,12 +178,13 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, sh
     hallLevels: { value: new THREE.Vector4(z, basement, ceiling, lowerCeiling) },
     hallPlan: { value: new THREE.Vector4(start, width, depth, glass) },
     hallShut: { value: new THREE.Vector4(...shut, ...shut2) },
+    hallWing: { value: new THREE.Vector4(wing[0], wing[1], v0, far) },
   };
   const PARS = `
         varying vec3 hallPos;
         uniform sampler2D hallMap, hallShade, hallFloor;
         uniform vec4 hallFrame, hallLevels, hallPlan, hallWell, hallCut;
-        uniform vec4 hallShut;
+        uniform vec4 hallShut, hallWing;
         vec2 hallUV(vec3 p) {
           vec2 d = vec2(p.x, -p.z) - hallFrame.xy;
           return vec2(dot(d, hallFrame.zw), dot(d, vec2(-hallFrame.w, hallFrame.z)));
@@ -203,7 +208,8 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, sh
           float above = h - low * hallLevels.y;
           float below = mix(hallLevels.z, hallLevels.w, low) - h;
           vec2 scale = vec2(2.0 * hallPlan.y, hallPlan.z);
-          vec2 at = uv + vec2(low * hallPlan.y - hallPlan.x, 0.);
+          vec2 at = uv + vec2(low * hallPlan.y - hallPlan.x, -hallWing.z);
+          float glassV = uv.x > hallWing.x ? hallWing.y : hallPlan.w;
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           vec2 pn = vec2(wn.x, -wn.z);
           vec2 lit = hallLit(at, scale, above, low, vec2(dot(pn, hallFrame.zw), dot(pn, vec2(-hallFrame.w, hallFrame.z))));
@@ -246,12 +252,12 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, sh
           vec3 light = texture2D(hallMap, at / scale).rgb;
           float windowLight = (1.0 - low) * (1.0 - smoothstep(hallShut.x - 0.15, hallShut.x, uv.x) * (1.0 - smoothstep(hallShut.y, hallShut.y + 0.15, uv.x))) *
                               (1.0 - smoothstep(hallShut.z, hallShut.z + 0.15, uv.x) * (1.0 - smoothstep(hallShut.w - 0.15, hallShut.w, uv.x))) *
-                              (1.0 - smoothstep(hallPlan.w, hallPlan.w + 6., uv.y));
+                              (1.0 - smoothstep(glassV, glassV + 6., uv.y));
           vec3 tint = mix(vec3(1., 0.99, 0.96), vec3(0.84, 1.01, 1.09), low);
           ${mode === 'stair' ? `
             // The side walls span both floors. Blend their light across the opening.
             float t = 1. - smoothstep(hallLevels.y, 0., h);
-            vec2 upper = (uv - vec2(hallPlan.x, 0.)) / scale;
+            vec2 upper = (uv - vec2(hallPlan.x, hallWing.z)) / scale;
             light = mix(texture2D(hallMap, upper), texture2D(hallMap, upper + vec2(0.5, 0.)), t).rgb;
             tint = mix(vec3(1., 0.99, 0.96), vec3(0.84, 1.01, 1.09), t);
             float k = (0.38 + 1.68 * light.r) * (1.0 - 0.43 * exp(-abs(h - hallLevels.y) * 6.0));
@@ -274,7 +280,7 @@ export function hallLight(room, basement, ceiling, lowerCeiling, glass, well, sh
             vec2 ray = (uv - hallUV(cameraPosition)) * below / max(0.1, cameraPosition.y - hallPos.y);
             vec2 hit = uv + ray;
             float fade = (1. - smoothstep(3., 9., length(ray))) *
-                         smoothstep(0., 0.8, min(hit.y - hallPlan.w, 24.5 - hit.y));
+                         smoothstep(0., 0.8, min(hit.y - glassV, hallWing.w - hit.y));
             outgoingLight += vec3(0.25, 0.28, 0.3) * fade * lit.x * texture2D(hallMap, (at + ray) / scale).b;
           ` : ''}
           #include <opaque_fragment>`);

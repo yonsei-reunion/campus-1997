@@ -119,8 +119,9 @@ export class Room {
     this.main = mainScene;
     this.backRT = new THREE.WebGLCubeRenderTarget(this.o.mobile ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: false });
     this.backCam = new THREE.CubeCamera(0.3, 2000, this.backRT);
-    const { mx, my, z, front: { n } } = this.door;
-    this.backCam.position.set(mx + n[0] * 1.4, z + 1.6, -(my + n[1] * 1.4));
+    // (from before the door; backAt(): [x, y, z] of another spot, where the room's glass looks other ways than the door's)
+    const { mx, my, z, front: { n } } = this.door, at = this.backAt?.() ?? [mx + n[0] * 1.4, my + n[1] * 1.4, z + 1.6];
+    this.backCam.position.set(at[0], at[2], -at[1]);
     this.renderBack();
     const mat = new THREE.ShaderMaterial({
       uniforms: { uCube: { value: this.backRT.texture } },
