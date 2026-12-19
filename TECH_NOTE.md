@@ -112,7 +112,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `courtgame.js` · `courtgame.css` | 대강당 앞마당의 두 경기(농구 시합 · 족구)가 함께 쓰는 것: 팀 이름 · 색과 윗옷, 소리, 코트 좌표, 화면 글(외침 · 알림), 가상 스틱, 고르는 창 · 점수판 · 버튼의 모양 |
 | `jokgu.js` · `jokgurules.js` · `jokgupose.js` · `jokgu.css` | 족구: 진행 · 입력 · 카메라, three.js 없는 규칙과 셈(공의 바운드 · 네트 · 판정 · 점수 · 컴퓨터의 선택: `npm test`), 발 · 머리의 동작(다리 IK)과 축구공 |
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
-| `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
+| `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 청송대 개울 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
 | `water/fountain.js` | 활천대 분수 물(Ultra Water) |
 | `ui.js` · `labels.js` · `places.js` · `news.js` · `notes.js` | 화면 UI, 건물 이름표, 추억 카드, 새 소식 |
@@ -309,7 +309,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 ### 소리
 
 - `audio.js` 가 잡음 버퍼와 오실레이터로 모든 소리를 합성합니다. 녹음 파일이 없어 내려받을 것도, 라이선스도 없습니다.
-- 듣는 자리는 카메라입니다. 분수 · 차 · 새 · 다른 사람의 발소리는 `PannerNode` 로 제자리에서 들립니다.
+- 듣는 자리는 카메라입니다. 분수 · 차 · 새 · 다른 사람의 발소리는 `PannerNode` 로 제자리에서 들립니다. 청송대 개울(`campus.json` 의 `stream`)과 성산로는 그 선에서 가장 가까운 점에서 들립니다.
 - 내 발소리는 걷기 · 뛰기 클립에서 발 뼈가 내려오는 순간에 내고, 땅 종류는 `ground_splat.png`(포장 · 흙 · 잔디)에서 읽습니다.
 - 다른 모듈은 콜백으로 알립니다: `birds.onTakeOff`, `ball.onSound`, `birthday.onSplash`.
 - 크기를 맞출 때는 헤드리스 Chromium(`--autoplay-policy=no-user-gesture-required`)에서 `sound.tap`(AnalyserNode)을 녹음해 대역별 크기를 잽니다.

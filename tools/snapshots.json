@@ -475,6 +475,9 @@
     {"name": "screenshots/church_front", "doc": "고증 4.8.5: 앞마당 남서쪽에서 본 창천교회 정면과 남쪽 벽(카카오 로드뷰 2008년 11월 2104118 쪽)",
      "cam": {"x": -70.0, "y": -558.0, "dh": 1.7, "tx": -47.0, "ty": -536.0, "tdh": 19.0, "fov": 82}, "size": [1000, 1300],
      "out": [{"path": "docs/screenshots/church_front.jpg", "width": 700}]},
+    {"name": "screenshots/cheongsong_stream", "doc": "고증 3.23.1: 청송대 산책로에서 북쪽으로 본 개울(물길의 자리는 1996년 11월 원본 스캔과 2008년 스카이뷰)",
+     "walk": {"x": 243, "y": 297.5, "yaw": 0.2}, "size": [1280, 800],
+     "out": [{"path": "docs/screenshots/cheongsong_stream.jpg", "width": 900}]},
 
     {"name": "anthology/underwood", "doc": "문집 「언더우드관 전경」: 언더우드 동상 뒤에서 정원 축을 따라",
      "cam": {"x": 48.4, "y": 192.7, "dh": 9, "tx": 60.25, "ty": 239.9, "tdh": 0, "fov": 55}, "size": [1388, 747],

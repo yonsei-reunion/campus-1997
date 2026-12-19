@@ -69,6 +69,7 @@ import jk97
 import kli97
 import alumni97
 import ssnorth97
+import stream97
 import datum
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -13343,6 +13344,12 @@ out['colliders'].append(_dz_box(ENG_STONE['pos'], math.radians(ENG_STONE['rot'])
 _es_i = min(range(len(out['trees'])), key=lambda i_: math.hypot(out['trees'][i_][1] + 97.37, out['trees'][i_][2] + 240.6))
 assert out['trees'][_es_i][0] == 'maple' and math.hypot(out['trees'][_es_i][1] + 97.37, out['trees'][_es_i][2] + 240.6) < 0.1, _es_i
 out['trees'][_es_i][:4] = ['fir', -99.0, -240.5, 0.31]
+# 청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook through the wood, on the leafless scans of
+# 1996-11 and Kakao's winter skyview of 2008; its line for the mesh (blender/landmarks.py stream) and the brook's sound
+# (web/src/audio.js), the trees the planting put in it off to its banks in their places in the list.  Late: no draw
+print('청송대 개울: trees off the brook', stream97.trees_aside(out['trees']))
+out['stream'] = stream97.data(out['paths'])
+print('   fords (arc lengths)', out['stream']['fords'])
 if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, to compare two builds on it)
     os.makedirs(os.environ['Y97_WORK_DUMP'], exist_ok=True)
     json.dump(out, open(os.path.join(os.environ['Y97_WORK_DUMP'], 'campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

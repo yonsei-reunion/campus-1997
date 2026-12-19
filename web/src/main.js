@@ -1025,8 +1025,11 @@ async function main() {
   grass.lift = player.lift = (x, y, deck) => curbs.lift(x, y, deck);     // the lawn raised along the kerbs
   player.deckWalk = new Set(stairWalk);                // (the decks' walked faces are with the flights': on them, deck)
   grass.drape = drapeAt;                               // and the blades on the raised ground's meshes
+  // (the stones, bed and water of 청송대's brook are stepped over, not walls: blender/landmarks.py stream. By their
+  // materials: the cells' meshes are merged by material, tools/split_glb.mjs)
+  const steppedOver = (o) => /^stream_/.test(o.material?.name ?? '');
   for (const name of ['buildings', 'landmarks']) {      // walls for the walker: BVHs built when first needed (player.js lazyBVH), shared with the bird's-eye roof picking
-    scene.getObjectByName(name)?.traverse((o) => { if (o.isMesh) { lazyBVH(o); player.walls.push(o); } });
+    scene.getObjectByName(name)?.traverse((o) => { if (o.isMesh && !steppedOver(o)) { lazyBVH(o); player.walls.push(o); } });
   }
   player.teleport(campus.spawn.pos[0], campus.spawn.pos[1], campus.spawn.yaw);
   // 정문 밖: past the line of 성산로's north kerb (tools/gate_town.py town.limit, the walker's barrier's north edge) the
@@ -3069,6 +3072,7 @@ async function main() {
   };
   chunks.onAdd = (meshes) => {
     for (const o of meshes) {
+      if (steppedOver(o)) continue;
       lazyBVH(o);
       player.walls.push(o);
     }

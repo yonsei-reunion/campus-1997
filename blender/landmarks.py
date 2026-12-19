@@ -10785,6 +10785,262 @@ def alumni():
     return out_
 
 
+def stream():
+    """청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook through the wood from the pool
+    under the head wall down to the east road.  The 5 m grid has no channel in it and none is cut: the water lies just
+    over the ground the game draws, level across its width and never rising downstream, between low banks in the
+    ground's own material ('terrain_drape') with natural stones along both edges and in the water.  At the head a
+    wall of dressed stones with two concrete pipes (the campus office's photo of before the 2021 works) and the
+    ground heaped behind it, a level pool under it held by a weir of stones; stepping stones where the game's walks
+    cross (S['fords']); at the foot a grated sump by the east road's sidewalk.  Its own random stream."""
+    S = CAMPUS.get('stream')
+    if not S:
+        return []
+    rr = random.Random(199611)
+    pts = [Vector(p) for p in S['pts']]
+    for _ in range(2):                                           # (the corners rounded: Chaikin, twice)
+        q = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            q += [a * 0.75 + b * 0.25, a * 0.25 + b * 0.75]
+        pts = q + [pts[-1]]
+    L = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        L.append(L[-1] + (b - a).length)
+    LEN = L[-1]
+    d0 = (pts[1] - pts[0]).normalized()
+    R0 = S['pool'] - 0.1                                         # (the pool reaches back to the wall's face)
+    U_POOL = S['pool_len'] * 0.2                                 # (level down to the weir)
+
+    def pos(u):
+        if u <= 0.0:
+            return pts[0] + d0 * u
+        u = min(u, LEN - 1e-6)
+        lo, hi = 0, len(L) - 2
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            lo, hi = (mid, hi) if L[mid] <= u else (lo, mid - 1)
+        return pts[lo] + (pts[lo + 1] - pts[lo]) * ((u - L[lo]) / max(L[lo + 1] - L[lo], 1e-9))
+
+    def frame(u):
+        d = (pos(u + 0.4) - pos(u - 0.4)).normalized() if 0.0 < u < LEN - 0.4 else \
+            (d0 if u <= 0.0 else (pts[-1] - pts[-2]).normalized())
+        return pos(u), d, Vector((-d.y, d.x))
+    ph = [rr.uniform(0.0, 6.28) for _ in range(4)]
+
+    def half(u):
+        w = S['half'] * (1.0 + 0.16 * math.sin(u * 0.55 + ph[0]) + 0.1 * math.sin(u * 1.3 + ph[1]))
+        if u < 0.0:
+            return S['pool'] * (0.8 + 0.2 * (1.0 + u / R0))
+        if u < S['pool_len']:
+            t = u / S['pool_len']
+            t = t * t * (3 - 2 * t)
+            return S['pool'] * (1 - t) + w * t
+        return w
+    # sections every 0.5 m: the water's level = the highest ground under it + 6 cm, level in the pool, never rising
+    # downstream
+    K = int(round((LEN + R0) / 0.5))
+    U = [-R0 + (LEN + R0) * k / K for k in range(K + 1)]
+    zs = []
+    for u in U:
+        p, _, n = frame(u)
+        h = half(u)
+        zs.append(max(ground_drawn(*(p + n * o)) for o in (-h, -h / 2, 0.0, h / 2, h)) + 0.06)
+    zp = max(z for u, z in zip(U, zs) if u <= U_POOL)
+    zw = [zp if u <= U_POOL else z for u, z in zip(U, zs)]
+    for k in range(K - 1, -1, -1):
+        zw[k] = max(zw[k], zw[k + 1])
+
+    def level(u):
+        f = min(max((u + R0) / (LEN + R0) * K, 0.0), K - 1e-6)
+        k = int(f)
+        return zw[k] + (zw[k + 1] - zw[k]) * (f - k)
+
+    def rock(mb, c, nrm, ln, dp, z0, z1, key, flat=0.0):
+        """a water-worn grey stone: c its foot's middle, ln long across nrm, dp deep, from z0 (sunk) up to z1, its
+        outline a few broad lobes, its crown a low cap; flat: a level top (a stepping stone).  One sheet of the
+        texture over it from above (no seam between its faces)"""
+        yaw = rr.uniform(-0.6, 0.6)
+        t0 = Vector((nrm.y, -nrm.x))
+        t, nr = t0 * math.cos(yaw) + nrm * math.sin(yaw), nrm * math.cos(yaw) - t0 * math.sin(yaw)
+        seg, rings = 12, 5
+        lob = [(rr.uniform(0.0, 0.12), rr.uniform(0.0, 6.28)), (rr.uniform(0.04, 0.16), rr.uniform(0.0, 6.28)),
+               (rr.uniform(0.0, 0.09), rr.uniform(0.0, 6.28))]
+        jit = [[rr.uniform(-0.035, 0.035) for _ in range(seg)] for _ in range(rings + 1)]
+        tx, ty = rr.uniform(-0.14, 0.14) * (1 - flat), rr.uniform(-0.14, 0.14) * (1 - flat)
+        cap = 0.34 + 0.4 * flat                                 # (the crown ring's radius)
+        ox, oy = rr.uniform(-0.1, 0.1) * ln, rr.uniform(-0.1, 0.1) * dp      # (the crown off the foot's middle)
+        Q = []
+        for j in range(rings + 1):
+            f = j / rings
+            th = (math.pi / 2) * f
+            rad = cap + (1 - cap) * math.cos(th) ** (0.75 - 0.35 * flat)
+            row = []
+            for i in range(seg):
+                a = 2 * math.pi * i / seg
+                r = rad * (1 + sum(A * math.cos((m + 1) * a - p0) for m, (A, p0) in enumerate(lob)) + jit[j][i])
+                cx, cy = 0.5 * ln * r * math.cos(a) + ox * f, 0.5 * dp * r * math.sin(a) + oy * f
+                cz = z0 + (z1 - z0) * (math.sin(th) ** 0.7) + (tx * cx + ty * cy) * f
+                q = c + t * cx + nr * cy
+                row.append((q.x, q.y, cz))
+            Q.append(row)
+        uv = lambda v: (v[0] + 0.45 * v[2], v[1] + 0.45 * v[2])
+        for j in range(rings):
+            for i in range(seg):
+                k = (i + 1) % seg
+                q = [Q[j][i], Q[j][k], Q[j + 1][k], Q[j + 1][i]]
+                mb.face(q, 'stream_stone', uvs=[uv(v) for v in q], smooth=key)
+        mb.face(Q[rings], 'stream_stone', uvs=[uv(v) for v in Q[rings]], smooth=key)
+
+    wt, bd, st, bk = MeshBuilder('lm_stream_water'), MeshBuilder('lm_stream_bed'), MeshBuilder('lm_stream_stones'), MeshBuilder('lm_stream_banks')
+    # the water and the bed under it
+    OW = (-1.0, -0.6, 0.0, 0.6, 1.0)
+    A = None
+    for k, u in enumerate(U):
+        p, _, n = frame(u)
+        h = half(u)
+        row = [(p + n * (h * o), zw[k]) for o in OW], [(p + n * ((h + 0.3) * o), zw[k] - 0.05) for o in OW]
+        if A is not None:
+            for i in range(len(OW) - 1):
+                for mbx, a_, b_, mat in ((wt, A[0], row[0], 'stream_water'), (bd, A[1], row[1], 'stream_bed')):
+                    mbx.face([(a_[i][0].x, a_[i][0].y, a_[i][1]), (a_[i + 1][0].x, a_[i + 1][0].y, a_[i + 1][1]),
+                              (b_[i + 1][0].x, b_[i + 1][0].y, b_[i + 1][1]), (b_[i][0].x, b_[i][0].y, b_[i][1])][::-1], mat,
+                             smooth='strm')
+        A = row
+    # the banks: from just under the water's edge up H over it within 0.3 m, level to 0.6 m, then down to the ground
+    # in an S (3 cm under it at the end); only where they stand over the ground (uphill of the water there is none)
+    def bank_ring(u, sg):
+        p, _, n = frame(u)
+        h, z = half(u), level(u)
+        H = 0.2 + 0.05 * math.sin(u * 0.8 + ph[2] + sg)
+        far = p + n * (sg * (h + 2.0))
+        run = min(4.2, max(1.7, (z + H - ground_drawn(far.x, far.y)) / 0.22))
+        out = []
+        for d in [-0.25, 0.0, 0.15, 0.3, 0.45, 0.6] + [0.6 + run * i / 6 for i in range(1, 7)] + [1.0 + run]:
+            q = p + n * (sg * (h + d))
+            g = ground_drawn(q.x, q.y)
+            if d <= 0.0:
+                zz = z - 0.04 + 0.06 * (d + 0.25) / 0.25
+            elif d <= 0.3:
+                t = d / 0.3
+                zz = z + 0.02 + (H - 0.02) * (1 - (1 - t) ** 1.6)
+            elif d <= 0.6:
+                zz = z + H
+            else:
+                t = min(1.0, (d - 0.6) / run)
+                w = 1.0 - t * t * (3 - 2 * t)
+                zz = g + (z + H - g) * w - 0.03 * (1 - w)
+            out.append((round(q.x, 4), round(q.y, 4), zz))
+        return out
+    nf = 0
+    for sg in (1, -1):
+        A = bank_ring(U[0], sg)
+        for k in range(1, K + 1):
+            B = bank_ring(U[k], sg)
+            for i in range(len(A) - 1):
+                q = [A[i], B[i], B[i + 1], A[i + 1]]
+                if all(z < ground_drawn(x, y) + 0.005 for x, y, z in q):
+                    continue
+                q = q if sg > 0 else q[::-1]
+                bk.face(q, 'terrain_drape', smooth='strm_bank')
+                WALK_FACES.append([tuple(v) for v in q])
+                nf += 1
+            A = B
+    # the stones: along both edges (gaps between them, none at the fords), a few in the water, the weir under the pool
+    fords = S.get('fords', [])
+    n_st = 0
+    for sg in (1, -1):
+        u = -R0 + 0.3
+        while u < LEN - 0.8:
+            ln = rr.uniform(0.3, 0.8) * (1.5 if rr.random() < 0.08 else 1.0)
+            dp = ln * rr.uniform(0.6, 0.9)
+            um = u + ln / 2
+            if all(abs(um - f) > 1.0 for f in fords):
+                p, _, n = frame(um)
+                z = level(um)
+                c = p + n * (sg * (half(um) + rr.uniform(0.0, 0.22)))
+                rock(st, c, n * sg, ln, dp, z - 0.14, z + min(0.55, 0.1 + ln * rr.uniform(0.25, 0.5)), 'st%d' % n_st)
+                n_st += 1
+            u += ln * (rr.uniform(0.85, 1.0) if rr.random() < 0.7 else rr.uniform(1.4, 2.6))
+    u = S['pool_len'] + 1.5
+    while u < LEN - 1.5:
+        if all(abs(u - f) > 1.2 for f in fords):
+            p, _, n = frame(u)
+            ln = rr.uniform(0.28, 0.6)
+            rock(st, p + n * (half(u) * rr.uniform(-0.65, 0.65)), n, ln, ln * rr.uniform(0.65, 0.9), level(u) - 0.1,
+                 level(u) + rr.uniform(0.04, 0.16), 'st%d' % n_st)
+            n_st += 1
+        u += rr.uniform(1.4, 3.4)
+    for row, (du, dz) in enumerate(((0.3, 0.0), (0.75, -0.16))):         # the weir: two rows of stones edge to edge
+        uw = U_POOL + du
+        p, d, n = frame(uw)
+        h = half(uw)
+        o = -h - 0.25 + 0.3 * row
+        while o < h + 0.2:
+            ln = rr.uniform(0.6, 1.0)
+            rock(st, p + n * (o + ln / 2) + d * rr.uniform(-0.1, 0.1), d, ln, rr.uniform(0.5, 0.75), level(U_POOL + 1.2) - 0.15,
+                 zp + dz + rr.uniform(-0.03, 0.06), 'st%d' % n_st)
+            n_st += 1
+            o += ln * 0.88
+    for f in fords:                                                       # stepping stones: flat tops 12 cm over the water
+        p, d, n = frame(f)
+        h = half(f)
+        m = max(3, int(round((2 * h + 0.5) / 0.62)))
+        for i in range(m):
+            o = (i - (m - 1) / 2) * 0.62
+            rock(st, p + n * o + d * rr.uniform(-0.06, 0.06), n, 0.5, 0.46, level(f) - 0.1, level(f) + 0.12, 'st%d' % n_st, flat=1.0)
+            n_st += 1
+    # the head wall across the pool's upper end: dressed stones in mortar, a concrete coping, two concrete pipes
+    hd = S['head']
+    wl = MeshBuilder('lm_stream_head')
+    n0 = Vector((-d0.y, d0.x))
+    cw = pts[0] - d0 * (R0 + hd['t'] / 2)
+    rot = math.atan2(n0.y, n0.x)
+    top = zp + hd['h']
+    wl.box((cw.x, cw.y, (zp - 0.4 + top) / 2), (hd['w'], hd['t'], top - zp + 0.4), 'stone_rubble_gray', rotz=rot, skip=('bottom',))
+    wl.box((cw.x, cw.y, top + 0.06), (hd['w'] + 0.12, hd['t'] + 0.12, 0.12), 'concrete', rotz=rot)
+    face0 = pts[0] - d0 * R0                                               # (the wall's face over the pool)
+    up = Vector((0.0, 0.0, 1.0))
+    for sg in (-1, 1):
+        c = Vector((face0.x, face0.y, zp + hd['pipe'] + 0.14)) + Vector((n0.x, n0.y, 0.0)) * (sg * hd['gap'] / 2)
+        ri, ro, seg = hd['pipe'], hd['pipe'] + 0.07, 16
+        P_ = lambda r, a, dep: tuple(c + Vector((n0.x, n0.y, 0.0)) * (r * math.cos(a)) + up * (r * math.sin(a)) + Vector((d0.x, d0.y, 0.0)) * dep)
+        for i in range(seg):
+            a, b = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+            wl.face([P_(ro, a, 0.0), P_(ro, b, 0.0), P_(ro, b, 0.1), P_(ro, a, 0.1)], 'concrete', smooth='pipe%d' % sg)      # the collar
+            wl.face([P_(ro, a, 0.1), P_(ro, b, 0.1), P_(ri, b, 0.1), P_(ri, a, 0.1)], 'concrete')                         # its end
+            wl.face([P_(ri, a, 0.1), P_(ri, b, 0.1), P_(ri, b, 0.015), P_(ri, a, 0.015)], 'concrete_dark', smooth='bore%d' % sg)
+        wl.face([P_(ri, 2 * math.pi * i / seg, 0.015) for i in range(seg)], 'void_black')     # (the bore: dark, just off the wall's face)
+    # the ground heaped behind the wall (the walk over the pipes): its top's level at the wall, down to the ground
+    # 3.8 m behind and 2.4 m either side
+    sm = lambda t: (lambda t_: t_ * t_ * (3 - 2 * t_))(min(1.0, max(0.0, t)))
+    back0 = pts[0] - d0 * (R0 + hd['t'])
+
+    def heap(a, v):
+        q = back0 + n0 * a - d0 * v
+        g = ground_drawn(q.x, q.y)
+        w = (1.0 - sm((abs(a) - hd['w'] / 2) / 2.4)) * (1.0 - sm(v / 3.8))
+        return (round(q.x, 4), round(q.y, 4), g + max(0.0, top - 0.02 - g) * w - 0.03 * (1 - w))
+    na, nv = int(round((hd['w'] + 5.0) / 0.5)), 9
+    for i in range(na):
+        for j in range(nv):
+            a0, a1 = -hd['w'] / 2 - 2.5 + (hd['w'] + 5.0) * i / na, -hd['w'] / 2 - 2.5 + (hd['w'] + 5.0) * (i + 1) / na
+            q = [heap(a0, 4.0 * j / nv), heap(a0, 4.0 * (j + 1) / nv), heap(a1, 4.0 * (j + 1) / nv), heap(a1, 4.0 * j / nv)]
+            if all(z < ground_drawn(x, y) + 0.005 for x, y, z in q):
+                continue
+            bk.face(q, 'terrain_drape', smooth='strm_heap')
+            WALK_FACES.append([tuple(v) for v in q])
+    # the sump at the foot: a concrete frame with a dark grating, the water running into it
+    ft = S['foot']
+    p, d, n = frame(LEN)
+    cs = p + d * (ft['w'] / 2 - 0.1)
+    rot = math.atan2(d.y, d.x)
+    zf = zw[K]
+    wl.box((cs.x, cs.y, zf - 0.2), (ft['w'], ft['w'], 0.5), 'concrete', rotz=rot, skip=('bottom',))
+    wl.box((cs.x, cs.y, zf + 0.055), (ft['w'] - 0.36, ft['w'] - 0.36, 0.02), 'metal_dark', rotz=rot, skip=('bottom',))
+    print('청송대 개울: %.1f m, water %.2f -> %.2f m (work), %d stones, %d bank faces, fords %s' % (LEN, zp, zw[K], n_st, nf, fords))
+    return [bd, bk, st, wl, wt]
+
+
 BUILDERS = {'library': library, 'union': union, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,
             'stimson': stimson, 'appenzeller': appenzeller, 'auditorium': auditorium, 'chapel': chapel,
             'engineering': engineering, 'hanok': hanok, 'yongjae': yongjae, 'none': lambda: [],

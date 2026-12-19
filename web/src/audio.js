@@ -211,6 +211,20 @@ export class Sound {
       this._chain(this._loop(this.white, 1.1), this._filter('highpass', 380, 0.5), this._filter('lowpass', 6200, 0.5), this.fountainG, this.fountain);
       this._chain(this._loop(this.pink, 0.7), this._filter('bandpass', 260, 0.8), this._gain(0.2), this.fountain);     // the basin's low gurgle
     }
+    // 청송대 개울 (campus.json stream, tools/stream97.py): a small brook's trickle from the nearest point of its line
+    const brook = this.campus.stream;
+    if (brook?.pts?.length > 1) {
+      this.brook = this._panner(0, 0, 0, 2.5, 1.9);
+      this.brookPts = [];
+      for (let i = 0; i + 1 < brook.pts.length; i++) {                  // (a point every 2 m or so)
+        const [ax, ay] = brook.pts[i], [bx, by] = brook.pts[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 2));
+        for (let k = 0; k < n; k++) this.brookPts.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
+      }
+      this.brookPts.push(brook.pts[brook.pts.length - 1]);
+      this.brookG = this._gain(0.16);
+      this._chain(this._loop(this.white, 1.3), this._filter('bandpass', 2400, 0.9), this._filter('highpass', 900, 0.5), this.brookG, this.brook);
+      this._chain(this._loop(this.pink, 0.8), this._filter('bandpass', 620, 1.4), this._gain(0.07), this.brook);     // the pool's low gurgle
+    }
     // 성산로 (campus.json town.road): the many lanes' steady rumble and hiss from the nearest point of the road
     const road = this.campus.town?.road;
     if (road) {
@@ -261,6 +275,13 @@ export class Sound {
     if (this.fountainG) this.fountainG.gain.setTargetAtTime(0.3 + 0.06 * Math.sin(t * 1.7) + 0.04 * Math.sin(t * 4.1), now, 0.2);
     this._birds(t, s, x, y, cp.y, alt, leafy);
     this._cars(now, s.traffic, x, y);
+    if (this.brook && (this.brookT = (this.brookT ?? 0) - dt) <= 0) {
+      this.brookT = 0.25;
+      let best = 1e18, bx = 0, by = 0;
+      for (const [px, py] of this.brookPts) { const d = (px - x) ** 2 + (py - y) ** 2; if (d < best) { best = d; bx = px; by = py; } }
+      this._place(this.brook, bx, this.hf.height(bx, by) + 0.2, -by);
+      this.brookG.gain.setTargetAtTime(0.15 + 0.03 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.7), now, 0.2);
+    }
     if (this.road && (this.roadT = (this.roadT ?? 0) - dt) <= 0) {
       this.roadT = 0.25;                                               // (the nearest point: four times a second)
       let best = 1e18, bx = 0, by = 0;

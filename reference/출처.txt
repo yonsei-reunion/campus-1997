@@ -1357,3 +1357,9 @@ reference/ 사진 출처
 - 학생회관 안(2026-12-17, reference/고증/3.3.1_학생회관_안.md)
   - 서울신문 1997-05-09 23면 「연대생 “음식쓰레기 줄이기” 선언/총학생회」: https://www.seoul.co.kr/news/1997/05/09/19970509023001 (맛나샘이 학생회관 1층, 세 구내식당, LG유통, 요구르트)
   - 나무위키 「연세대학교/신촌캠퍼스」: 보람샘 1층, 알뜰샘 · 슬기샘 지하 1층(백양누리로 옮기기 전)
+- 청송대 개울(2026-12-19, 사진 · 화면은 저장하지 않고 보며 측정, reference/고증/3.23.1_청송대_개울.md)
+  - 항공사진 서울특별시청 1996년 2차 27/15 · 27/16 · 26/15(1996-11-28 · 12-23, 잎 없음): 숲 바닥의 어두운 띠와 산책로
+  - 카카오맵 스카이뷰 과거 항공사진 2008년(겨울), 0.125 m/px: 물길의 두 가, 머리의 어두운 덩이, 산책로. 2009 ~ 2025년은 수관에 가림
+  - 1:5000 수치지형도 「서울078」 2006 · 2024년 판의 하천 · 세류 · 못 층, OpenStreetMap 의 못(way 1052189091, © OpenStreetMap contributors, ODbL)
+  - 연세대학교 발전기금 「청송대 푸른숲 가꾸기」(https://fund.yonsei.ac.kr/fro_end/html/dep_02/2300_6.php): 「연못과 물길 복원」의 공사 전 · 후 사진(before-pond.jpg · after-pond.jpg), 「청송대 스토리 공모전」 책자(Cheongsongdae_Story_Contest.pdf)의 글
+  - 글만 읽음: 연세춘추 2024-05-12 「연세의 역사와 추억이 깃든 청송대」(https://chunchu.yonsei.ac.kr/news/articleView.html?idxno=31211), 한국일보 2003-10-06 「대학가 이곳은/연세대 "청송대"」(https://www.hankookilbo.com/news/article/200310060027156843), 백세시대 2025-11-06 「내 마음의 성지」(https://www.100ssd.co.kr/news/articleView.html?idxno=202621)
