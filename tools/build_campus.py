@@ -7045,6 +7045,14 @@ for b_ in buildings:                    # (the halls in the wood: their floors f
         b_['base'], b_['top_ground'] = round(min(_ea_hs), 2), round(max(_ea_hs), 2)
 print('청송대 숲 · 동쪽 언덕:', EAST97_GRADE)
 tr_tilt_of(TR_E, TR_EN, TR_EO, TR_EK0, 'east (east97)')
+# 청송대 개울의 골과 찻길 곁 못 둘레 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the survey's contours filled
+# smooth had level steps at 55.0 and 60.0 m and no valley; the leafless scans of 1996 (two independent pairs) have a
+# terrace with the walk on it, a bank 2.5 - 4 m high down to the valley's floor north-west of it, and by the east
+# road a level place at the road's own height.  Late, here, as east97's: the planting has read the ground as it was
+_sv_took, STREAM97_GRADE = stream97.grade(Hn, X, Y, FIXED, harmonic_fill, TR_E, TR_EN)
+FIXED[_sv_took] = True
+print('청송대 개울의 골:', STREAM97_GRADE)
+tr_tilt_of(TR_E, TR_EN, TR_EO, TR_EK0, 'east (stream97)')
 # 알렌관 둘레 (tools/allen97.py, reference/고증/3.23 「알렌관 둘레」; #189, al): the hall's two levels of ground on the
 # 1996 · 1997 · 1999 scans (the court, the terrace between its ranges and the trench behind them, the west yard, the
 # strip south of it down from the car park's platform, the hill north of it and the works yard north of that), where
@@ -10462,6 +10470,10 @@ print('빌링슬리관 동쪽 찻길: moved off the new asphalt (trees, shrubs, 
 DMG_OLD, DMG_NEW, DMG_WALK = dongmungil97.strips()
 print('연대동문길: moved off the 1997 carriageway (trees, shrubs, props, cars)',
       [dongmungil97.clear(l_) for l_ in (trees, shrubs, props)] + [_dmg_cars], 'paths', dongmungil97.repath(paths_out), dongmungil97.repath(out['paths']))
+# 청송대 산책로 (stream97 WALK97): OSM's line between (218.7, 280.9) and (296.5, 313.8) on the pale strip of the four 1996
+# frames, the two walks that met it on to it.  Late: OSM's paving taken up (_yg below), the 1996 line paved (_yp)
+print('청송대 산책로: paths on the 1996 line', stream97.walk_repath(paths_out), stream97.walk_repath(out['paths']))
+ST_WALK_OLD, ST_WALK_NEW = stream97.walk_strips()
 _alm_paths = alumni97.repath(paths_out)
 out['paths'] += [p_ for p_ in _alm_paths if not any(p_ is q_ for q_ in out['paths'])]
 print('동문회관 둘레 길: OSM\'s loop on the 1997 drive, ramps and road', len(_alm_paths), len(alumni97.repath(out['paths'])))
@@ -10539,6 +10551,9 @@ _ypaint(_alm_lawn, _yg)
 _ypaint([bill97.OLD_STRIP], _yg)             # (빌링슬리관 동쪽 면 곁: OSM's asphalt west of the 1997 kerb, the planted strip; bill97)
 _ypaint([bill97.TRI_LAWN], _yg)              # (and the planted triangle north of the yard's bent kerb at the corner; bill97)
 _ypaint([DMG_OLD], _yg)                      # (연대동문길: OSM's asphalt west of the 1997 carriageway; dongmungil97)
+_ypaint([ST_WALK_OLD], _yg)                  # (청송대 산책로: OSM's paving off the 1996 line; stream97)
+for l_, w_ in ST_WALK_NEW:
+    _ypaint([l_], _yp, width=w_)
 for p_ in paths_out:                         # (the walks along it: their paving again, over the lawn)
     if p_['kind'] in ('footway', 'path', 'pedestrian') and len(p_['pts']) > 1 and LineString(p_['pts']).intersects(DMG_OLD.buffer(1.5)):
         _ypaint([[tuple(q_[:2]) for q_ in p_['pts']]], _yp, width=p_['w'])
@@ -11571,6 +11586,8 @@ _ypaint(_ssn_pav, _gp)
 _ypaint([DMG_WALK], _gp)                     # (... the walk behind its east row, s 77 - 104)
 _ypaint([KB97_FORE], _gd)                    # (광복관 앞마당: the gravel at the foot of the front flight)
 _ypaint(annex97.trail_polys(), _gd)          # (상대별관 북동쪽 세모 숲의 오솔길 두 갈래: bare earth; annex97)
+_ypaint([stream97.yard_poly([(p_['pts'], p_['w']) for p_ in paths_out if p_['kind'] in ('footway', 'path', 'steps') and len(p_['pts']) > 1
+                             and LineString(p_['pts']).distance(Point(175.0, 281.0)) < 25.0])], _gd)   # (청송대 못 둘레 마당: bare earth; stream97)
 _gw = Image.new('L', (SW, SH), 0)                # (백양관 앞 계단 길: paving over the asphalt laid under 백양로's mesh)
 _YN[id(_gw)] = '_gw'
 _ypaint([BK_COURT], _gw)
@@ -13344,10 +13361,14 @@ out['colliders'].append(_dz_box(ENG_STONE['pos'], math.radians(ENG_STONE['rot'])
 _es_i = min(range(len(out['trees'])), key=lambda i_: math.hypot(out['trees'][i_][1] + 97.37, out['trees'][i_][2] + 240.6))
 assert out['trees'][_es_i][0] == 'maple' and math.hypot(out['trees'][_es_i][1] + 97.37, out['trees'][_es_i][2] + 240.6) < 0.1, _es_i
 out['trees'][_es_i][:4] = ['fir', -99.0, -240.5, 0.31]
-# 청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook through the wood, on the leafless scans of
-# 1996-11 and Kakao's winter skyview of 2008; its line for the mesh (blender/landmarks.py stream) and the brook's sound
-# (web/src/audio.js), the trees the planting put in it off to its banks in their places in the list.  Late: no draw
-print('청송대 개울: trees off the brook', stream97.trees_aside(out['trees']))
+# 청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook along the floor of the wood's valley (the
+# leafless scans of 1996: STREAM97_GRADE above) down to the pipes under the path and the pond by the east road; its
+# line, the path over the pipes and the pond for the mesh (blender/landmarks.py stream) and the brook's sound
+# (web/src/audio.js); the trees the planting put in the brook, on the 1996 walk or in the pond off them in their
+# places in the list, the old walk's stains and cracks on to the 1996 line.  Late: no draw
+print('청송대 개울: trees off the brook', stream97.trees_aside(out['trees']),
+      'off the 1996 walk and the pond (trees, shrubs, props)', [stream97.clear(out[k_]) for k_ in ('trees', 'shrubs', 'props')],
+      'decals on to the 1996 walk', stream97.decals_follow(out['decals']))
 out['stream'] = stream97.data(out['paths'])
 print('   fords (arc lengths)', out['stream']['fords'])
 if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, to compare two builds on it)
@@ -13599,6 +13620,28 @@ print('장기원 기념관 동쪽 발치: trees, shrubs off the lane', jk97.east
       'walks (cut, gone)', jk97.east_paths(out['paths']), 'decals', jk97.east_decals(out['decals']))
 print('장기원 기념관 동쪽 길 -> 도서관 서쪽 길 돌계단:', jk97._BF[0], 'off it (trees, shrubs, props)',
       [jk97.bank_clear(out[k_]) for k_ in ('trees', 'shrubs', 'props')])
+# 청송대 못 (tools/stream97.py pond_grade; reference/고증/3.23.1_청송대_개울.md): sunk a metre under the yard beside it.
+# The nodes of the cells it reaches into down to its floor, the yard round it a deck over their cells at the ground's
+# own surface as it was, cut to the pond's outline (its rim's stones, the wall and the water: blender/landmarks.py
+# stream); nobody walks into it.  After everything that read the ground, as 장기원 기념관's above
+_sp_down, _sp_cells, ST_POND_DECK, ST_POND_H, ST_POND_INFO = stream97.pond_grade(Hn, X, Y)
+_sp_d = dwb_deck(_sp_cells, ST_POND_DECK, ST_POND_H, sub=8)      # (a 0.6 m lattice: the trench down to the pipes)
+_sp_n0 = len(out['med_west']['top']['v'])
+out['med_west']['top']['v'] += _sp_d['v']
+out['med_west']['top']['f'] += [[i_ + _sp_n0 for i_ in f_] for f_ in _sp_d['f']]
+for g_ in getattr(ST_POND_DECK, 'geoms', [ST_POND_DECK]):
+    _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
+    _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.5, 1.0)]
+    _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.5, 1.0)]
+    out['med_west']['plates'].append(dict(name='stream_pond', poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]],
+                                          holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
+                                          us=_pus, vs=_pvs, z=[[round(float(ST_POND_H(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
+# (a third of a metre outside the water's edge: the deck's last triangles stop short of the edge by a sliver, and a walker
+# at the wall's end, where no rim stone stands, fell through it to the pond's floor: walk probe 2026-12-20)
+out['colliders'].append([[round(x_, 2), round(y_, 2)] for x_, y_ in
+                         list(stream97.pond_poly().buffer(0.35, join_style=2).simplify(0.05).exterior.coords)[:-1]])
+print('청송대 못:', ST_POND_INFO, 'deck %d triangles; the ground over it by at most %.3f m' % (
+    len(_sp_d['f']), max(sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _sp_d['v'])))
 # 빌링슬리관 잔디 남동 귀퉁이 (tools/bill97.py yard_grade · yard_walls; reference/고증/3.12 「남동 귀퉁이와 연희관 서쪽 옆길의
 # 계단」): the 1997 scans' yard flat to the shelf's 2 m wall and the flight up to the lawn: the nodes behind the wall down to
 # the yard, the shelf, the path at the flight's head and the planted triangle a deck over their cells, the wall, the

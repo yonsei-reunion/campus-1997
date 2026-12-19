@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { OceanSim, defaultOceanParams } from './ultra-water/OceanSim.js';
 import { WaveCaustics } from './ultra-water/Caustics.js';
 import { patchShader } from '../materials.js';
+import { rippleGLSL } from './ripples.js';
 
 const N = 64;
 const CASCADES = [4.5, 1.5, 0.5, 0.19];    // 4.5 = 3 x 1.5 = 9 x 0.5 exactly, so the caustic tile (all three summed) tiles
@@ -85,41 +86,7 @@ varying vec3 vWorld;
 #define PED_R ${PED_R.toFixed(3)}
 #define RIM_H ${RIM_H.toFixed(3)}
 
-// --- Ultra Water (OceanSurface.js): hash, Poisson draw, impact rings ---------------------------------------------
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float poisson(float lam, float u) {
-  if (lam > 12.0) return max(0.0, floor(lam + sqrt(lam) * (u - 0.5) * 3.4 + 0.5));
-  float k = 0.0, p = exp(-lam), s = p;
-  for (int i = 0; i < 24; i++) { if (u <= s) break; k += 1.0; p *= lam / k; s += p; }
-  return k;
-}
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
-}
-// Ripple rings from objects hitting the water (Cauchy-Poisson): by stationary phase a
-// point impulse gives local wavenumber k = g t^2 / (4 r^2) at radius r and phase k r, so
-// long waves race ahead and short ones trail inside. A splash of radius L excites
-// ~ (kL)^2 exp(-(kL)^2); kMax band-limits to what the pixel can show.
-// Returns (height, dh/dx, dh/dz).
-vec3 impactWaves(vec2 xz, float kMax) {
-  vec3 o = vec3(0.0);
-  for (int i = 0; i < ${IMPACTS}; i++) {
-    vec4 e = uImpact[i];
-    if (e.w <= 0.0) continue;
-    vec2 dv = xz - e.xy;
-    float r = length(dv) + 1e-3, L = uImpactSize[i];
-    float k = 9.81 * e.z * e.z / (4.0 * r * r);
-    float kl2 = k * k * L * L;
-    float amp = e.w * 2.72 * kl2 * exp(-kl2 - k * k / (kMax * kMax) - 0.9 * e.z) * L / (L + r);
-    float ph = k * r;
-    o.x += amp * cos(ph);
-    o.yz += dv / r * (amp * k * sin(ph));
-  }
-  return o;
-}
-
+${rippleGLSL(IMPACTS)}
 // --- basin geometry (local: centre of the floor at the origin, y up) ---------------------------------------------
 // distance along the ray from p (inside radius R) to where it leaves radius R
 float exitCircle(vec2 p, vec2 d, float R) {

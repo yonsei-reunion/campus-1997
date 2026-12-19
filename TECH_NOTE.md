@@ -114,7 +114,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 청송대 개울 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
-| `water/fountain.js` | 활천대 분수 물(Ultra Water) |
+| `water/fountain.js` · `water/brook.js` | 활천대 분수 물, 청송대 개울 · 못의 물(Ultra Water) |
 | `ui.js` · `labels.js` · `places.js` · `news.js` · `notes.js` | 화면 UI, 건물 이름표, 추억 카드, 새 소식 |
 | `people.js` | 캠퍼스 사람들 페이지(`people.html`): 사람 17명만 그리는 구경 화면. 농구 동작(슛 · 패스, 농구 시합의 드리블 ~ 블록, 골 · 승리 뒤의 주먹 불끈 · 박수 · 만세 점프 · 아쉬움)도 고를 수 있음 |
 | `herozoom.js` | 제목 화면의 「크게 보기」: 고른 주인공 한 명을 창에 크게(누를 때 불러오고, 닫으면 렌더러를 버림) |
@@ -348,6 +348,10 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - Ultra Water(`web/src/water/ultra-water/`)의 FFT 물결 시뮬레이션과 바닥 빛무늬를 분수 크기(64² 격자, 4.5 m ~ 19 cm 네 층)로 줄여 씁니다(`web/src/water/fountain.js`).
 - 바닥 · 벽은 같은 셰이더에서 굴절된 시선으로 레이트레이스합니다.
 - 분수가 화면에 보이고 70 m 안쪽일 때만 계산합니다.
+- 청송대 개울과 못의 물도 같은 시뮬레이션을 씁니다(`web/src/water/brook.js`).
+  - 물의 면은 랜드마크 GLB 의 메시(재질 `stream_water`)이고, 게임이 그 재질을 이 셰이더로 바꿉니다. 꼭짓점이 물길의 어디인지(따라 간 거리 · 가로 거리 · 흐르는 쪽)는 `campus.json` 의 선에서 계산합니다.
+  - 잔물결은 물길의 좌표로 읽어 아래로 흘려보냅니다. 같은 무늬 둘을 2.6초씩 번갈아 흘리며 섞어 무늬가 늘어지지 않게 합니다. 물이 떨어지는 곳은 빠르고 희게, 못에서는 거의 멈춥니다.
+  - 숲의 그늘은 가까이서는 그림자 지도, 멀리와 폰에서는 구운 해 그림자로 받습니다. 개울이 화면에 보이고 60 m 안쪽일 때만 계산합니다.
 
 ### 로딩 화면
 
@@ -442,7 +446,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 남은 것
     - 화면 폭 390 은 6 GB 기종도 작은 텍스처 모드가 됨(브라우저가 램을 알려 주지 않음). `?lite=0` 으로 보통 모드
     - 런타임 캔버스 텍스처(현수막 · 게시판)를 작은 텍스처 모드에서 작게, 칸을 치우는 거리 줄이기: 실제 기기에서 여유가 모자라면
-  - 실제 기기에서 보는 법: `/iphone-test`(BrowserStack Live · Automate, 진단 스위치와 화면의 진단 줄 읽는 법)
+  - 실제 기기에서 보는 법: `/device-test`(BrowserStack Automate 의 아이폰 · 안드로이드 · 윈도우, 진단 스위치와 화면의 진단 줄 읽는 법)
     - `&gpulog`: GPU 에 요청한 텍스처 · 버퍼 · 렌더버퍼의 양과 직전에 한 일(`gpulog.js`). 컨텍스트를 잃은 창, 닫힌 뒤 다음 로딩의 「닫히기 전」 줄에 보임
     - `skip=portraits,post,bitmaps,stream,late,parallel`: 하나씩 끄기. `hog=gpu|buf|cpu`: 더미 메모리를 6초마다 늘려 여유를 측정
   - 이 기계에서 Safari 의 엔진으로 열어 보기: Playwright 의 WebKit(`playwright install webkit`, 빠진 `libmanette` · `libhidapi` 는 `apt-get download` 로 받아 `LD_LIBRARY_PATH` 에). Linux 판은 그림을 Skia 로 풀고 GL 을 소프트웨어로 돌려, 로딩 중 절반 넘게 죽고(Skia 의 텍스처 해제) 메모리 값(약 7 GB)도 아이폰과 다름. JS · 워커 · 네트워크 쪽 오류를 보는 데만 씀

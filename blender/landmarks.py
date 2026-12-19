@@ -2,6 +2,7 @@
 world coordinates (local frames are applied through MeshBuilder.xf)."""
 import math, random
 from mathutils import Vector, Matrix
+import common
 from common import MeshBuilder, ground, ground_top, ground_drawn, min_area_rect, local_frame, offset_poly, poly_area, CAMPUS, _odz, DATUM
 import generic
 
@@ -10786,17 +10787,23 @@ def alumni():
 
 
 def stream():
-    """청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook through the wood from the pool
-    under the head wall down to the east road.  The 5 m grid has no channel in it and none is cut: the water lies just
-    over the ground the game draws, level across its width and never rising downstream, between low banks in the
-    ground's own material ('terrain_drape') with natural stones along both edges and in the water.  At the head a
-    wall of dressed stones with two concrete pipes (the campus office's photo of before the 2021 works) and the
-    ground heaped behind it, a level pool under it held by a weir of stones; stepping stones where the game's walks
-    cross (S['fords']); at the foot a grated sump by the east road's sidewalk.  Its own random stream."""
+    """청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook along the floor of the wood's valley
+    (the ground: stream97.grade) from a pool at its head down to the path by the east road, under the path through two
+    concrete pipes and out into the pond.  The water lies just over the ground the game draws, level across its width
+    and never rising downstream, between low banks in the ground's own material ('terrain_drape') with natural stones
+    along both edges and in the water.  At the head a level pool ringed with stones, held by a weir of stones;
+    stepping stones where the game's walks cross (S['fords']).  At the foot (S['culvert'], S['pond']; roadview
+    2008 - 2010 and the campus office's photo of before the 2021 works): the path over the pipes with a rope rail on
+    white posts along its upstream edge, under its other edge a wall of dressed stones laid on the diagonal with the
+    two pipes' mouths, and from the wall's foot the pond: sunk under the yard (build_campus pulls its floor's nodes
+    down and decks the yard round it: stream97.pond_grade), its rim natural stones in courses, the water level.
+    Its own random stream."""
     S = CAMPUS.get('stream')
     if not S:
         return []
     rr = random.Random(199611)
+    # (the ground the game shows: the terrain as drawn, or by the pond the yard's deck over it)
+    gd = lambda x, y: max(ground_drawn(x, y), common.plate_z(x, y) or -1e9)
     pts = [Vector(p) for p in S['pts']]
     for _ in range(2):                                           # (the corners rounded: Chaikin, twice)
         q = [pts[0]]
@@ -10844,7 +10851,7 @@ def stream():
     for u in U:
         p, _, n = frame(u)
         h = half(u)
-        zs.append(max(ground_drawn(*(p + n * o)) for o in (-h, -h / 2, 0.0, h / 2, h)) + 0.06)
+        zs.append(max(gd(*(p + n * o)) for o in (-h, -h / 2, 0.0, h / 2, h)) + 0.06)
     zp = max(z for u, z in zip(U, zs) if u <= U_POOL)
     zw = [zp if u <= U_POOL else z for u, z in zip(U, zs)]
     for k in range(K - 1, -1, -1):
@@ -10855,7 +10862,7 @@ def stream():
         k = int(f)
         return zw[k] + (zw[k + 1] - zw[k]) * (f - k)
 
-    def rock(mb, c, nrm, ln, dp, z0, z1, key, flat=0.0):
+    def rock(mb, c, nrm, ln, dp, z0, z1, key, flat=0.0, mat='stream_stone'):
         """a water-worn grey stone: c its foot's middle, ln long across nrm, dp deep, from z0 (sunk) up to z1, its
         outline a few broad lobes, its crown a low cap; flat: a level top (a stepping stone).  One sheet of the
         texture over it from above (no seam between its faces)"""
@@ -10888,10 +10895,11 @@ def stream():
             for i in range(seg):
                 k = (i + 1) % seg
                 q = [Q[j][i], Q[j][k], Q[j + 1][k], Q[j + 1][i]]
-                mb.face(q, 'stream_stone', uvs=[uv(v) for v in q], smooth=key)
-        mb.face(Q[rings], 'stream_stone', uvs=[uv(v) for v in Q[rings]], smooth=key)
+                mb.face(q, mat, uvs=[uv(v) for v in q], smooth=key)
+        mb.face(Q[rings], mat, uvs=[uv(v) for v in Q[rings]], smooth=key)
 
     wt, bd, st, bk = MeshBuilder('lm_stream_water'), MeshBuilder('lm_stream_bed'), MeshBuilder('lm_stream_stones'), MeshBuilder('lm_stream_banks')
+    pr, sp = MeshBuilder('lm_stream_pond_rim'), MeshBuilder('lm_stream_trickle')
     # the water and the bed under it
     OW = (-1.0, -0.6, 0.0, 0.6, 1.0)
     A = None
@@ -10913,11 +10921,11 @@ def stream():
         h, z = half(u), level(u)
         H = 0.2 + 0.05 * math.sin(u * 0.8 + ph[2] + sg)
         far = p + n * (sg * (h + 2.0))
-        run = min(4.2, max(1.7, (z + H - ground_drawn(far.x, far.y)) / 0.22))
+        run = min(4.2, max(1.7, (z + H - gd(far.x, far.y)) / 0.22))
         out = []
         for d in [-0.25, 0.0, 0.15, 0.3, 0.45, 0.6] + [0.6 + run * i / 6 for i in range(1, 7)] + [1.0 + run]:
             q = p + n * (sg * (h + d))
-            g = ground_drawn(q.x, q.y)
+            g = gd(q.x, q.y)
             if d <= 0.0:
                 zz = z - 0.04 + 0.06 * (d + 0.25) / 0.25
             elif d <= 0.3:
@@ -10938,7 +10946,7 @@ def stream():
             B = bank_ring(U[k], sg)
             for i in range(len(A) - 1):
                 q = [A[i], B[i], B[i + 1], A[i + 1]]
-                if all(z < ground_drawn(x, y) + 0.005 for x, y, z in q):
+                if all(z < gd(x, y) + 0.005 for x, y, z in q):
                     continue
                 q = q if sg > 0 else q[::-1]
                 bk.face(q, 'terrain_drape', smooth='strm_bank')
@@ -10989,56 +10997,156 @@ def stream():
             o = (i - (m - 1) / 2) * 0.62
             rock(st, p + n * o + d * rr.uniform(-0.06, 0.06), n, 0.5, 0.46, level(f) - 0.1, level(f) + 0.12, 'st%d' % n_st, flat=1.0)
             n_st += 1
-    # the head wall across the pool's upper end: dressed stones in mortar, a concrete coping, two concrete pipes
-    hd = S['head']
     wl = MeshBuilder('lm_stream_head')
+    # (the 견치돌 wall's faces on their own: blender/bake.py leaves them unbaked, the pond's bed and rim under and beside
+    # them would count as halls shading them and the pale wall would come out dark)
+    cf = MeshBuilder('lm_stream_culvert')
+    # the pool's back: stones round it where the valley's head slope comes down (no wall: how the head looked is not
+    # known)
     n0 = Vector((-d0.y, d0.x))
-    cw = pts[0] - d0 * (R0 + hd['t'] / 2)
-    rot = math.atan2(n0.y, n0.x)
-    top = zp + hd['h']
-    wl.box((cw.x, cw.y, (zp - 0.4 + top) / 2), (hd['w'], hd['t'], top - zp + 0.4), 'stone_rubble_gray', rotz=rot, skip=('bottom',))
-    wl.box((cw.x, cw.y, top + 0.06), (hd['w'] + 0.12, hd['t'] + 0.12, 0.12), 'concrete', rotz=rot)
-    face0 = pts[0] - d0 * R0                                               # (the wall's face over the pool)
-    up = Vector((0.0, 0.0, 1.0))
-    for sg in (-1, 1):
-        c = Vector((face0.x, face0.y, zp + hd['pipe'] + 0.14)) + Vector((n0.x, n0.y, 0.0)) * (sg * hd['gap'] / 2)
-        ri, ro, seg = hd['pipe'], hd['pipe'] + 0.07, 16
-        P_ = lambda r, a, dep: tuple(c + Vector((n0.x, n0.y, 0.0)) * (r * math.cos(a)) + up * (r * math.sin(a)) + Vector((d0.x, d0.y, 0.0)) * dep)
-        for i in range(seg):
-            a, b = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
-            wl.face([P_(ro, a, 0.0), P_(ro, b, 0.0), P_(ro, b, 0.1), P_(ro, a, 0.1)], 'concrete', smooth='pipe%d' % sg)      # the collar
-            wl.face([P_(ro, a, 0.1), P_(ro, b, 0.1), P_(ri, b, 0.1), P_(ri, a, 0.1)], 'concrete')                         # its end
-            wl.face([P_(ri, a, 0.1), P_(ri, b, 0.1), P_(ri, b, 0.015), P_(ri, a, 0.015)], 'concrete_dark', smooth='bore%d' % sg)
-        wl.face([P_(ri, 2 * math.pi * i / seg, 0.015) for i in range(seg)], 'void_black')     # (the bore: dark, just off the wall's face)
-    # the ground heaped behind the wall (the walk over the pipes): its top's level at the wall, down to the ground
-    # 3.8 m behind and 2.4 m either side
-    sm = lambda t: (lambda t_: t_ * t_ * (3 - 2 * t_))(min(1.0, max(0.0, t)))
-    back0 = pts[0] - d0 * (R0 + hd['t'])
-
-    def heap(a, v):
-        q = back0 + n0 * a - d0 * v
-        g = ground_drawn(q.x, q.y)
-        w = (1.0 - sm((abs(a) - hd['w'] / 2) / 2.4)) * (1.0 - sm(v / 3.8))
-        return (round(q.x, 4), round(q.y, 4), g + max(0.0, top - 0.02 - g) * w - 0.03 * (1 - w))
-    na, nv = int(round((hd['w'] + 5.0) / 0.5)), 9
-    for i in range(na):
-        for j in range(nv):
-            a0, a1 = -hd['w'] / 2 - 2.5 + (hd['w'] + 5.0) * i / na, -hd['w'] / 2 - 2.5 + (hd['w'] + 5.0) * (i + 1) / na
-            q = [heap(a0, 4.0 * j / nv), heap(a0, 4.0 * (j + 1) / nv), heap(a1, 4.0 * (j + 1) / nv), heap(a1, 4.0 * j / nv)]
-            if all(z < ground_drawn(x, y) + 0.005 for x, y, z in q):
+    for k in range(9):
+        a = math.pi * (k / 8.0 - 0.5)
+        c = pts[0] - d0 * (R0 * 0.3) - (d0 * math.cos(a) + n0 * math.sin(a)) * (R0 * 0.9)
+        o = -(d0 * math.cos(a) + n0 * math.sin(a))
+        ln = rr.uniform(0.5, 0.95)
+        rock(st, c + o * rr.uniform(0.0, 0.15), o, ln, ln * rr.uniform(0.65, 0.9), zp - 0.15, zp + rr.uniform(0.22, 0.6), 'st%d' % n_st)
+        n_st += 1
+    # the foot: the path over the pipes, the wall and the pond
+    C, PD = S.get('culvert'), S.get('pond')
+    if C and PD:
+        up = Vector((0.0, 0.0, 1.0))
+        fl = Vector(C['flow']).normalized()                      # the water's way through the pipes
+        ac = Vector((-fl.y, fl.x))
+        at = Vector(C['at'])
+        tilt = lambda q: float(DATUM.at(q.x, q.y))
+        W = lambda q, z: (q.x, q.y, z + tilt(q))                 # (해발 at a place -> the working datum)
+        yard = lambda q: ground(q.x, q.y) - tilt(q)              # the ground or the yard's deck (해발)
+        poly = [Vector(q) for q in PD['poly']]
+        cen = sum(poly, Vector((0.0, 0.0))) / len(poly)
+        floor = ground_drawn(cen.x, cen.y) - tilt(cen)           # the pond's floor (해발: its nodes are level)
+        wlv = floor + PD['depth']                                # the water
+        face = at + fl * (C['path'] / 2 + 0.15)                  # the wall's face, on the pond
+        back = at - fl * (C['path'] / 2 + 0.15)                  # the pipes' upper mouths
+        top = yard(at)                                           # the path over the pipes
+        hw, t = C['w'] / 2, C['t']
+        inv = wlv + 0.15                                         # the pipes' floor on the pond: just over the water
+        inv_up = max(inv, zw[K] - 0.12 - tilt(back))             # and up the brook: just under its water there
+        on_wall = lambda q: abs((q - face).dot(fl)) < 0.4 and abs((q - face).dot(ac)) < hw + 0.3
+        # the outline cut every 0.7 m, and its sense (outward: right of an edge of a counter-clockwise outline)
+        ring = []
+        for a_, b_ in zip(poly, poly[1:] + poly[:1]):
+            m = max(1, int(round((b_ - a_).length / 0.7)))
+            ring += [a_ + (b_ - a_) * (i / m) for i in range(m)]
+        edges = list(zip(ring, ring[1:] + ring[:1]))
+        sgn = 1.0 if sum(a_.x * b_.y - b_.x * a_.y for a_, b_ in edges) > 0 else -1.0
+        # the water: a fan round the pond's middle
+        for a_, b_ in edges:
+            ma, mb_ = cen + (a_ - cen) * 0.5, cen + (b_ - cen) * 0.5
+            q0, q1 = [W(cen, wlv), W(ma, wlv), W(mb_, wlv)], [W(ma, wlv), W(a_, wlv), W(b_, wlv), W(mb_, wlv)]
+            wt.face(q0 if sgn > 0 else q0[::-1], 'stream_water', smooth='pond')
+            wt.face(q1 if sgn > 0 else q1[::-1], 'stream_water', smooth='pond')
+        # its lining from under the floor up to the yard's deck (wet earth behind the stones), but along the wall
+        for a_, b_ in edges:
+            if on_wall(a_) and on_wall(b_):
                 continue
-            bk.face(q, 'terrain_drape', smooth='strm_heap')
-            WALK_FACES.append([tuple(v) for v in q])
-    # the sump at the foot: a concrete frame with a dark grating, the water running into it
-    ft = S['foot']
-    p, d, n = frame(LEN)
-    cs = p + d * (ft['w'] / 2 - 0.1)
-    rot = math.atan2(d.y, d.x)
-    zf = zw[K]
-    wl.box((cs.x, cs.y, zf - 0.2), (ft['w'], ft['w'], 0.5), 'concrete', rotz=rot, skip=('bottom',))
-    wl.box((cs.x, cs.y, zf + 0.055), (ft['w'] - 0.36, ft['w'] - 0.36, 0.02), 'metal_dark', rotz=rot, skip=('bottom',))
+            e = (b_ - a_).normalized()
+            o = Vector((e.y, -e.x)) * sgn
+            q = [W(a_, floor - 0.2), W(b_, floor - 0.2), W(b_, yard(b_ + o * 0.3) + 0.03), W(a_, yard(a_ + o * 0.3) + 0.03)]
+            wl.face(q[::-1] if sgn > 0 else q, 'stream_bed')
+        # the rim's stones in courses of 0.4 m from the water up to the yard, the top course on the rim and each one
+        # under it a step further into the pond (two or three along the sidewalk's side, four on the yard's)
+        for course in range(6):
+            k = 0
+            while k < len(ring):
+                a_, b_ = edges[k]
+                e = (b_ - a_).normalized()
+                o = Vector((e.y, -e.x)) * sgn
+                ln = rr.uniform(0.55, 1.1)
+                zy = yard(a_ + o * 0.3)
+                nc = max(1, int(math.ceil((zy + 0.1 - (wlv - 0.25)) / 0.4)))      # the courses here
+                by_wall = abs((a_ - face).dot(ac)) < hw + 0.7 and abs((a_ - face).dot(fl)) < 1.5   # (the wall's face stays clear)
+                if course < nc and not on_wall(a_) and not (by_wall and course < nc - 1):
+                    z0 = wlv - 0.25 + course * 0.4
+                    z1 = min(z0 + rr.uniform(0.45, 0.62), zy + rr.uniform(0.08, 0.3)) if course < nc - 1 else zy + rr.uniform(0.08, 0.3)
+                    c = a_ + e * (ln * 0.4) - o * ((nc - 1 - course) * 0.24 + 0.12 + rr.uniform(-0.05, 0.08))
+                    rock(pr, c, o, ln, ln * rr.uniform(0.65, 0.9), z0 + tilt(a_), max(z1, z0 + 0.3) + tilt(a_), 'pr%d' % n_st, mat='pond_stone')
+                    n_st += 1
+                k += max(1, int(round(ln * 0.92 / 0.7)))
+        # the wall of dressed stones across the pond's upper end, laid on the diagonal (the stone's sheet turned 45
+        # deg), a concrete coping on it; its back in the path's fill
+        z0, z1 = floor - 0.3, top + 0.02
+        r2 = math.sqrt(0.5)
+        duv = lambda a, z: ((a + z) * r2, (z - a) * r2)
+        fa, fb = face - ac * hw, face + ac * hw
+        cf.face([W(fb, z0), W(fa, z0), W(fa, z1), W(fb, z1)], 'culvert_stone', uvs=[duv(hw, z0), duv(-hw, z0), duv(-hw, z1), duv(hw, z1)])
+        for sg_ in (-1.0, 1.0):                                  # its two ends
+            e0, e1 = face + ac * (sg_ * hw), face - fl * t + ac * (sg_ * hw)
+            q, uv = [W(e0, z0), W(e1, z0), W(e1, z1), W(e0, z1)], [duv(0.0, z0), duv(t, z0), duv(t, z1), duv(0.0, z1)]
+            cf.face(q if sg_ > 0 else q[::-1], 'culvert_stone', uvs=uv if sg_ > 0 else uv[::-1])
+        c0 = face - fl * (t / 2)
+        wl.box((c0.x, c0.y, z1 + 0.06 + tilt(c0)), (C['w'] + 0.16, t + 0.16, 0.12), 'concrete', rotz=math.atan2(ac.y, ac.x))
+        # the upper mouths' headwall: low, of the same stones
+        zb1 = min(top, inv_up + 2 * C['pipe'] + 0.45)
+        ba, bb = back - ac * hw, back + ac * hw
+        cf.face([W(ba, z0), W(bb, z0), W(bb, zb1), W(ba, zb1)], 'culvert_stone', uvs=[duv(-hw, z0), duv(hw, z0), duv(hw, zb1), duv(-hw, zb1)])
+        wl.face([W(ba, zb1), W(bb, zb1), W(bb + fl * 0.5, zb1), W(ba + fl * 0.5, zb1)], 'concrete')
+        # the two pipes' mouths: on the pond, and up the brook
+        ri, ro, seg = C['pipe'], C['pipe'] + 0.07, 16
+        for sg_ in (-1, 1):
+            for end, o in ((face, fl), (back, -fl)):
+                c = Vector(W(end + ac * (sg_ * C['gap'] / 2), (inv if o.dot(fl) > 0 else inv_up) + ri))
+                P_ = lambda r, a, dep: tuple(c + Vector((ac.x, ac.y, 0.0)) * (r * math.cos(a)) + up * (r * math.sin(a)) + Vector((o.x, o.y, 0.0)) * dep)
+                F_ = (lambda q: q) if o.dot(fl) > 0 else (lambda q: q[::-1])
+                key = '%d%d' % (sg_, o.dot(fl) > 0)
+                for i in range(seg):
+                    a, b = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+                    wl.face(F_([P_(ro, a, 0.0), P_(ro, b, 0.0), P_(ro, b, 0.1), P_(ro, a, 0.1)]), 'concrete', smooth='pipe' + key)      # the collar
+                    wl.face(F_([P_(ro, a, 0.1), P_(ro, b, 0.1), P_(ri, b, 0.1), P_(ri, a, 0.1)]), 'concrete')                        # its end
+                    wl.face(F_([P_(ri, a, 0.1), P_(ri, b, 0.1), P_(ri, b, 0.015), P_(ri, a, 0.015)]), 'concrete_dark', smooth='bore' + key)
+                wl.face(F_([P_(ri, 2 * math.pi * i / seg, 0.015) for i in range(seg)]), 'void_black')     # (the bore: dark, just off the face)
+            # the water out of the pipe into the pond (the fountain's spray: it runs)
+            c = face + ac * (sg_ * C['gap'] / 2)
+            w_ = ri * 0.62
+            sp.face([W(c - ac * w_ + fl * 0.12, inv + 0.03), W(c + ac * w_ + fl * 0.12, inv + 0.03),
+                     W(c + ac * w_ * 1.15 + fl * 0.3, wlv), W(c - ac * w_ * 1.15 + fl * 0.3, wlv)], 'water_spray')
+        # the low wall of natural stones behind the yard south of the pond: two courses
+        bw = [Vector(q) for q in S.get('back_wall', [])]
+        for a_, b_ in zip(bw, bw[1:]):
+            e = (b_ - a_).normalized()
+            o = Vector((e.y, -e.x))                              # (towards the terrace behind it)
+            u = 0.0
+            while u < (b_ - a_).length - 0.3:
+                ln = rr.uniform(0.6, 1.15)
+                q = a_ + e * (u + ln / 2)
+                g = ground(q.x, q.y)
+                rock(pr, q + o * rr.uniform(-0.08, 0.08), -o, ln, ln * rr.uniform(0.6, 0.85), g - 0.15, g + rr.uniform(0.38, 0.55), 'bw%d' % n_st, mat='pond_stone')
+                n_st += 1
+                if rr.random() < 0.75:
+                    q2 = q + o * 0.3 + e * rr.uniform(-0.2, 0.2)
+                    rock(pr, q2, -o, ln * 0.85, ln * 0.6, g + 0.3, g + rr.uniform(0.7, 0.95), 'bw%d' % n_st, mat='pond_stone')
+                    n_st += 1
+                u += ln * rr.uniform(0.9, 1.05)
+        # the rope rail along the path's upstream edge: white posts 2 m apart, two ropes hanging a little between them
+        rl = C.get('rail', 1.0)
+        e0, e1 = back + fl * 0.3 - ac * (hw + 3.0), back + fl * 0.3 + ac * (hw + 3.0)
+        m = max(2, int(round((e1 - e0).length / 2.0)))
+        posts = [e0 + (e1 - e0) * (i / m) for i in range(m + 1)]
+        gz = lambda q: ground(q.x, q.y)
+        for q in posts:
+            wl.cylinder((q.x, q.y), 0.045, gz(q) - 0.1, gz(q) + rl, 'paint_white', seg=8)
+        for a_, b_ in zip(posts, posts[1:]):
+            for hgt in (rl - 0.08, rl * 0.52):
+                prev = None
+                for i in range(7):
+                    f = i / 6.0
+                    q = a_ + (b_ - a_) * f
+                    cur = Vector((q.x, q.y, gz(a_) * (1 - f) + gz(b_) * f + hgt - 0.09 * 4 * f * (1 - f)))
+                    if prev is not None:
+                        d_, mid = cur - prev, (cur + prev) / 2
+                        wl.box((mid.x, mid.y, mid.z), (d_.length + 0.01, 0.03, 0.03), 'rope_white', rotz=math.atan2(d_.y, d_.x))
+                    prev = cur
     print('청송대 개울: %.1f m, water %.2f -> %.2f m (work), %d stones, %d bank faces, fords %s' % (LEN, zp, zw[K], n_st, nf, fords))
-    return [bd, bk, st, wl, wt]
+    return [bd, bk, st, pr, wl, cf, wt, sp]
 
 
 BUILDERS = {'library': library, 'union': union, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,

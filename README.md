@@ -436,7 +436,7 @@
   - 앉기 · 대화 · 팔짱 · 손 흔들기: Quaternius [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 · 2 와 위 팩의 클립, CC0
 - 언더우드 동상의 머리 · 손, 외솔 흉상의 머리 바탕: Blender 재단 [Human Base Meshes](https://www.blender.org/download/demo-files/#assets) v1.4.1, CC0
 - 글꼴: Noto Sans KR, Jua, Do Hyeon, Hahmlet (SIL OFL)
-- 분수 물결 · 빛무늬: [Ultra Water](https://github.com/Humpalumps/Ultra-Water), MIT
+- 분수 · 개울의 물결 · 빛무늬: [Ultra Water](https://github.com/Humpalumps/Ultra-Water), MIT
 - 언더우드 동상 사진: Wikimedia Commons User:Thinkinglex (2009, 퍼블릭 도메인), Rickinasia (2019) · 콩가루 (2011, CC BY-SA 4.0), Fumihiko Ueno (2010, CC BY 3.0).
   모델링 참고(배포하지 않음): 연세대 상징물 소개 페이지, 연세춘추 「'버추얼 캠퍼스', 우리대학교 네 번째 교정 출범」(2024)
 - 1997년 사진: `reference/` (2026 연세대학교 재상봉 25주년 기념문집 「응답하라 1997!」: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 동문 제공, 그 밖의 재상봉 기념문집, 파일별 출처는 `reference/출처.txt`).

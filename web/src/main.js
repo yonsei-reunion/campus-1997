@@ -32,6 +32,7 @@ import { onulBoards } from './onulboards.js';
 import { WalkLabels } from './labels.js';
 import { Bubbles } from './talk.js';
 import { FountainWater } from './water/fountain.js';
+import { BrookWater } from './water/brook.js';
 import { Birthday } from './birthday.js';
 import { startPlaces, NORTH, AREAS, OTHER_AREA } from './places.js';
 import { SunMap, bakeSunMap } from './bakedshadow.js';
@@ -494,6 +495,8 @@ async function main() {
   scene.add(amphGroup);
   // 활천 water: Ultra Water FFT ripples, caustics and the jet's rings (src/water/fountain.js)
   const fountainWater = campus.statues.fountain ? new FountainWater(renderer, scene, campus.statues.fountain, lib, sun, sunDir, { mobile: MOBILE }) : null;
+  // 청송대 개울's water, the same way (src/water/brook.js): on the landmarks' own sheet of water, as its cell comes in
+  const brookWater = campus.stream ? new BrookWater(renderer, scene, campus.stream, lib, sun, sunDir, sunMap, { mobile: MOBILE }) : null;
   progress('건물을 정리하는 중…', 70);
 
   const ray = new THREE.Raycaster();
@@ -1031,6 +1034,7 @@ async function main() {
   for (const name of ['buildings', 'landmarks']) {      // walls for the walker: BVHs built when first needed (player.js lazyBVH), shared with the bird's-eye roof picking
     scene.getObjectByName(name)?.traverse((o) => { if (o.isMesh && !steppedOver(o)) { lazyBVH(o); player.walls.push(o); } });
   }
+  scene.getObjectByName('landmarks')?.traverse((o) => brookWater?.adopt([o]));
   player.teleport(campus.spawn.pos[0], campus.spawn.pos[1], campus.spawn.yaw);
   // 정문 밖: past the line of 성산로's north kerb (tools/gate_town.py town.limit, the walker's barrier's north edge) the
   // walk goes on only where campus.json walk_open has it: 성산로's carriageway and south walk, 연세로's and 신촌 로터리's
@@ -2830,6 +2834,7 @@ async function main() {
     street?.update(dt, focus, started ? player : null, camera);
     gates.update(dt, traffic);
     fountainWater?.update(dt, camera);
+    brookWater?.update(dt, camera);
     lib.uniforms.uWindT.value = tAcc;     // the wind in the leaves, branches and banners (materials.js sway)
     if (!ballLoad && !ballMiss && S.court && (focus.x - S.court.pos[0]) ** 2 + (focus.z + S.court.pos[1]) ** 2 < 150 * 150) loadBall();
     ball?.update(dt, tAcc, started && !bird.active);
@@ -2973,14 +2978,15 @@ async function main() {
       renderer.setAnimationLoop(frame);
     },
   };
-  window.__y97 = { get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
+  window.__y97 = { lite: LITE, mobile: MOBILE,      // (the device tools say which path the page took: .claude/skills/device-test/bs.mjs)
+    get subway() { return indoor?.kind === 'subway' ? indoor : null; }, enterSubway: (no) => enterSubway(ENTS.find((m) => m.e[5] === no) ?? ENTS[0]), leaveSubway, entrances: ENTS,
     get library() { return indoor?.kind === 'library' ? indoor : null; }, enterLibrary: (at, floor) => enterIndoor(LIB_DOOR, at, floor),
     get auditorium() { return indoor?.kind === 'auditorium' ? indoor : null; }, enterAuditorium: (at) => enterIndoor(AUD_DOOR, at), audDoor: AUD_DOOR,
     get union() { return indoor?.kind === 'union' ? indoor : null; }, enterUnion: (at, gate) => enterIndoor(UNION_DOORS.find((m) => m.gate === gate) ?? UNION_DOOR, at), unionDoor: UNION_DOOR, unionDoors: UNION_DOORS,
     get bookshop() { return indoor?.kind === 'bookshop' ? indoor : null; }, enterBookshop: (at) => enterIndoor(ONUL_DOOR, at), onulDoor: ONUL_DOOR,
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
-    libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater,
+    libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater, brookWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; }, loadJokgu, get jokgu() { return jokgu; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
@@ -3076,6 +3082,7 @@ async function main() {
       lazyBVH(o);
       player.walls.push(o);
     }
+    brookWater?.adopt(meshes);
     shadows.added(meshes);
   };
   // (a cell taken out again on a phone short of memory: out of the walls, the outdoor ones too while a room is entered)
@@ -3087,6 +3094,7 @@ async function main() {
       for (const o of walls) if (!gone.has(o)) walls[n++] = o;
       walls.length = n;
     }
+    brookWater?.drop(meshes);
     shadows.added(meshes);
   };
   // (a phone short of memory: the cells round the view only, chunks.js stream)

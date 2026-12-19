@@ -450,7 +450,7 @@ $$\cos\gamma = \frac{a^2 + b^2 - c^2}{2ab}$$
 - **코스틱(caustics)**: 굴절된 햇빛이 바닥에 모여 생기는 밝은 무늬. 수면 격자를 바닥으로 투영해, 면적이 줄어든 만큼 밝게 칠하는 **면적비 스플래팅**으로 근사한다.
 - **프레넬 + GGX**: 수면은 거의 거울이라 6장의 반사 모델이 그대로 적용된다. 태양의 반짝임(glint)은 거칠기가 아주 작은 GGX 하이라이트다.
 
-**이 게임에서**: 활천대 분수 수면(`web/src/water/fountain.js`)은 Ultra Water의 시뮬레이션과 코스틱을 64² 격자, 4.5 m ~ 19 cm 네 캐스케이드로 줄여 쓴다.
+**이 게임에서**: 활천대 분수 수면(`web/src/water/fountain.js`)은 Ultra Water의 시뮬레이션과 코스틱을 64² 격자, 4.5 m ~ 19 cm 네 캐스케이드로 줄여 쓴다. 청송대 개울과 못(`web/src/water/brook.js`)은 같은 물결을 물길의 좌표로 읽어 아래로 흘려보낸다.
 
 ### 16. 성능의 감각
 
@@ -500,7 +500,7 @@ three.js용 화면 공간 앰비언트 오클루전 패스다. `EffectComposer` 
 
 ### Ultra Water
 
-three.js 바다 렌더러(MIT 라이선스)다. 그중 FFT 시뮬레이션(`OceanSim.js`)과 코스틱(`Caustics.js`)만 `web/src/water/ultra-water/` 에 들여와 분수 크기로 줄여 쓴다.
+three.js 바다 렌더러(MIT 라이선스)다. 그중 FFT 시뮬레이션(`OceanSim.js`)과 코스틱(`Caustics.js`)만 `web/src/water/ultra-water/` 에 들여와 분수와 개울 크기로 줄여 쓴다.
 저장소: https://github.com/Humpalumps/Ultra-Water
 
 ### glTF 2.0과 Draco
