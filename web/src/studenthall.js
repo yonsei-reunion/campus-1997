@@ -3,7 +3,8 @@
 // (studenthall-gates.js, 고증 3.3.3: 1997년에 다닌 동문의 기억과 뒤의 사진 · 기사로 정한 자리)
 // - 'main': 본동 1층의 현관 홀 · 보람샘 · 하얀샘(매점), 그 남쪽 남쪽 낮은 동 위층의 「맛나샘 1층」(뒤의 부를샘)
 // - 'gorul': 별관 2층의 고를샘(덱의 북쪽 끝에서)
-// - 'shops': 별관 1층의 한일은행 연세지점, 슬기샘(서점)과 알뜰샘(닫힌 문). 앞마당에서 가게 문으로
+// - 'shops': 별관 1층의 한일은행 연세지점, 슬기샘(서점)과 알뜰샘(닫힌 문). 앞마당에서 가게 문으로 들어가 로비에서 저마다의
+//   문으로(은행 문은 안에만: 동문의 기억)
 // - 'matna': 남쪽 낮은 동 아래층의 맛나샘(지하 식당). 앞마당에서
 //
 // 고증 3.3.1. 사진에서 옮긴 것:
@@ -44,7 +45,7 @@ import { TEXTS } from './texts97.js';
 import { FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
 import { hallLight } from './studenthall-light.js';
 import { Room, UV1 } from './indoorroom.js';
-import { AN, AS, AW, B1, NAVY, SN, SS, SW, bankMark, unionPart } from './studenthall-gates.js';
+import { AN, AS, AW, B1, NAVY, SN, SS, SW, bankBoard, bankMark, unionPart } from './studenthall-gates.js';
 
 const G = 2.0;                              // the glass of the front
 const CE = 2.85, CB = B1 + 2.7;             // the ground floor's hung ceiling; the lower floor's (B1: studenthall-gates.js)
@@ -81,11 +82,13 @@ const KW = SERVE[3];                        // the east wall of the three rooms 
 const FRY = [8.2, 15.2], SNACK = [16.1, 20.4];      // 하얀샘's two stalls in its south wall (along v)
 const EAT = 16;                             // seconds to finish a tray
 const CTR = [37.4, 41.6, 14.6, 18.0];       // 슬기샘's counter (its outer sides)
-// 한일은행 연세지점 (its name, that it was on the annex's ground floor entered from the forecourt and the board are from the
-// sources; the room's size and all in it guessed). In its own frame (BANKF): its front (v = 17.4 … BFRONT) is the annex's
-// west face, at its south end
+// 한일은행 연세지점 (its name, that it was on the annex's ground floor and the board are from the sources; that its door
+// was inside only, none to the forecourt: one who studied there in 1997. The room's size and all in it guessed). In its
+// own frame (BANKF): its front (v = 17.4 … BFRONT) is the annex's west face, at its south end; its north wall (u =
+// BANK[1]) the lobby's south one
 const BANK = [17.0, 30.4, 5.0, 17.4], BFRONT = 17.6;
-const BDOOR = [17.4, 19.0], BDOOR_H = 2.1, BWIN = [19.4, 23.5];     // its door (at the face's south end, under the board outside) and window in the front (along u)
+const BWIN = [17.6, 23.5];                  // the window in the front, under the board outside (along u)
+const BIN = [13.8, 15.4], BIN_H = 2.1;      // its door from the lobby, in the north wall (along v)
 const TELLER = [17.0, 27.6, 9.4, 10.1];     // the counter along u (the staff on its -v side), its return to the west wall at u 27.0 - 27.6
 const TELLERS = [19.0, 21.2, 23.4, 25.6];   // the windows' middles
 const ATM = [27.9, 30.1, 5.0, 5.75];        // the cash machines along the west wall
@@ -110,6 +113,7 @@ const BANKF = { o: [AS + BANK[0], AW + BFRONT], c: -1, s: 0 };
 const SHOPF = { o: [AS + SHOP[2], AW - PORCH], c: 0, s: 1 };
 const toSub = (F, u, v) => { const du = u - F.o[0], dv = v - F.o[1]; return [du * F.c + dv * F.s, -du * F.s + dv * F.c]; };
 const fromSub = (F, u, v) => [F.o[0] + u * F.c - v * F.s, F.o[1] + u * F.s + v * F.c];
+const BIN_S = BIN.map((v) => toSub(SHOPF, ...fromSub(BANKF, BANK[1], v))[0]).sort((a, b) => a - b);      // the bank's door along the lobby's wall (SHOPF's u)
 
 // those walking about (guessed): to and fro between two stops, standing a while at each. pts: the way in (u, v), h: the
 // floor, face: which way they stand at the first and the last stop, wait: for how long (s)
@@ -156,8 +160,7 @@ export class StudentHall extends Room {
     this.exits = {
       main: [{ gate: 'main', at: [this.DU, G], n: [0, 1], hw: 1.35 }, { gate: 'matna1', at: [MAT[0], (MDECK[0] + MDECK[1]) / 2], n: [1, 0], hw: 1.5 }],
       gorul: [{ gate: 'gorul', at: [GOR[1], (GDR[0] + GDR[1]) / 2], n: [-1, 0], hw: 1.3 }],
-      shops: [{ gate: 'bank', ...sub(BANKF, (BDOOR[0] + BDOOR[1]) / 2, BANK[3], 0, -1), hw: 0.75 },
-        { gate: 'shops', ...sub(SHOPF, PORCH, (EDOOR[0] + EDOOR[1]) / 2, 1, 0), hw: 1.15 }],
+      shops: [{ gate: 'shops', ...sub(SHOPF, PORCH, (EDOOR[0] + EDOOR[1]) / 2, 1, 0), hw: 1.15 }],
       matna: [{ gate: 'matna', at: [(MWEST[0] + MWEST[1]) / 2, MAT[2]], n: [0, 1], hw: 1.15 }],
     }[part];
     this.build();
@@ -459,6 +462,7 @@ export class StudentHall extends Room {
     const mark = bankMark;
     const lit = (c, k = 0.3) => { const t = tex(c); return std({ roughness: 0.5, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k }); };
     M.bankBranch = plate('연세지점', '#f3f1ea', NAVY);
+    M.bankSign = lit(canvas(1024, 128, (x, w, h) => bankBoard(x, w, h, FONT)), 0.3);      // over its door in the lobby
     M.bankHead = lit(canvas(1024, 128, (x, w, h) => { x.fillStyle = NAVY; x.fillRect(0, 0, w, h); x.fillStyle = '#f3f1ea'; x.fillRect(0, 0, 150, h); mark(x, 75, 76, 50); x.fillStyle = '#e2512e'; x.fillRect(150, h - 16, w - 150, 16); }), 0.25);
     M.navy = std({ color: 0x1b2552, roughness: 0.5 });
     M.ivory = std({ color: 0xe6dfcc, roughness: 0.6 });
@@ -725,8 +729,8 @@ export class StudentHall extends Room {
       });
       this.within(BANKF, () => {
         ext(BANK[1] - 0.16, 10.8, B1);
-        const m = (BDOOR[0] + BDOOR[1]) / 2;
-        exit([[m + 0.18, BANK[3] - 0.07, B1 + BDOOR_H + 0.1], [m - 0.18, BANK[3] - 0.07, B1 + BDOOR_H + 0.1]], [0, -1]);
+        const m = (BIN[0] + BIN[1]) / 2;
+        exit([[BANK[1] - 0.07, m + 0.18, B1 + BIN_H + 0.08], [BANK[1] - 0.07, m - 0.18, B1 + BIN_H + 0.08]], [-1, 0]);
       });
     }
   }
@@ -899,7 +903,11 @@ export class StudentHall extends Room {
     b.flat('floorB', [[P, V0], [U1, V0], [U1, V1], [P, V1]], B1, 1.6); wb.floor('w', P, U1, V0, V1, B1);
     b.flat('ceil', [[P, V0], [U1, V0], [U1, V1], [P, V1]], CB, 1.2, false);
     this.lamps(P + 0.4, U1, V0 + 0.3, V1 - 0.3, CB, 3, 3);
-    this.wallRun('wall', [P, V0], [U1, V0], B1, CB, [0, 1, 0]);                       // (the wall to the bank)
+    // south: the wall to the bank, its door (drawn with the bank's) and board over it
+    this.wallRun('wall', [P, V0], [U1, V0], B1, CB, [0, 1, 0], [[BIN_S[0] - P, BIN_S[1] - P, B1 + BIN_H]]);
+    const bm = (BIN_S[0] + BIN_S[1]) / 2;
+    this.label('bankSign', [[bm - 1.0, V0 + 0.034, B1 + 2.22], [bm + 1.0, V0 + 0.034, B1 + 2.22], [bm + 1.0, V0 + 0.034, B1 + 2.47], [bm - 1.0, V0 + 0.034, B1 + 2.47]], [0, 1, 0]);
+    this.ubox('white', bm - 1.02, bm + 1.02, V0, V0 + 0.03, B1 + 2.2, B1 + 2.49, 'tbfse');
     // north: 알뜰샘's door (shut), its name over it
     this.wallRun('wall', [P, V1], [U1, V1], B1, CB, [0, -1, 0]);
     const a0 = U0 + 2.6, a1 = U0 + 5.0, am = (a0 + a1) / 2;
@@ -915,8 +923,8 @@ export class StudentHall extends Room {
     this.glassWall({ o: [P, V0], d: [0, 1], n: [1, 0] }, V1 - V0, B1, 0, 2.45, [EDOOR[0] - V0, EDOOR[1] - V0], CB - B1);
     this.ubox('dark', P + 0.3, P + 1.6, EDOOR[0] + 0.1, EDOOR[1] - 0.1, B1, B1 + 0.008, 't');       // (a mat inside it)
     for (const [a, e] of [[P + 0.2, a0], [a1, U1]]) this.ubox('dark', a, e, V1 - 0.02, V1, B1, B1 + 0.11, 'tk');
-    this.ubox('dark', P + 0.2, U1, V0, V0 + 0.02, B1, B1 + 0.11, 'tf');
-    this.line(c, P, V0, U1, V0); this.line(c, P, V1, U1, V1); this.line(c, P, V0, P, V1);
+    for (const [a, e] of [[P + 0.2, BIN_S[0]], [BIN_S[1], U1]]) this.ubox('dark', a, e, V0, V0 + 0.02, B1, B1 + 0.11, 'tf');
+    this.line(c, P, V0, BIN_S[0], V0); this.line(c, BIN_S[1], V0, U1, V0); this.line(c, P, V1, U1, V1); this.line(c, P, V0, P, V1);
     this.line(c, 33.5, SDOOR[1], 33.5, V1);
   }
   // the sale before 슬기샘 (생협: 26 May - 5 June 1997, university presses' books and foreign ones)
@@ -1279,47 +1287,50 @@ export class StudentHall extends Room {
     this.plant(35.0, 18.0, B1, 1.1, c); this.plant(43.0, 12.4, B1, 1.1, c);
   }
   // ---------------------------------------------------------------- 한일은행 연세지점 (별관 1층, in BANKF): the name and the place (the
-  // south end of the annex's west face, in from the forecourt) are from the sources (the file's head); the room's size
-  // and all that stands in it are guessed. Its board hangs outside (main.js)
+  // south end of the annex's ground floor, in from the lobby behind the forecourt's door) are from the sources (the file's
+  // head); the room's size and all that stands in it are guessed. Its board hangs outside (main.js)
   bank() {
-    const { b, wb } = this, [U0, U1, V0, V1] = BANK, c = this.down, F = BFRONT, H = B1, top = B1 + BDOOR_H;
+    const { b, wb } = this, [U0, U1, V0, V1] = BANK, c = this.down, F = BFRONT, H = B1, top = B1 + BIN_H;
     b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], H, 1.6); wb.floor('w', U0, U1, V0, V1, H);
     b.flat('ceil', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], CB, 1.2, false);
     this.lamps(U0 + 0.2, U1 - 0.2, V0 + 0.3, V1 - 0.3, CB, 2.7, 3.1);
-    this.wallRun('wall', [U0, V0], [U0, V1], H, CB, [1, 0, 0]); this.wallRun('wall', [U1, V0], [U1, V1], H, CB, [-1, 0, 0]);
+    this.wallRun('wall', [U0, V0], [U0, V1], H, CB, [1, 0, 0]);
     this.wallRun('wall', [U0, V0], [U1, V0], H, CB, [0, 1, 0]);
     this.ubox('dark', BWIN[1], U1, V1 - 0.02, V1, H, H + 0.11, 'tk');
-    this.ubox('dark', U0, U0 + 0.02, TELLER[3] + 0.04, V1, H, H + 0.11, 'te'); this.ubox('dark', U1 - 0.02, U1, V0, V1, H, H + 0.11, 'ts');
-    // the front (the annex's west face): a window, the door beside it; the forecourt through them (backdrop())
-    const holes = [[BDOOR[0] - U0, BDOOR[1] - U0, top], [BWIN[0] - U0, BWIN[1] - U0, top]];
-    this.wallRun('wall', [U0, V1], [U1, V1], H, CB, [0, -1, 0], holes);
-    this.face('glass', [[BWIN[0], F, H + 0.9], [BWIN[1], F, H + 0.9], [BWIN[1], F, top], [BWIN[0], F, top]], [0, -1, 0]);
-    this.face('glass', [[BDOOR[0], F, H], [BDOOR[1], F, H], [BDOOR[1], F, top], [BDOOR[0], F, top]], [0, -1, 0]);
+    this.ubox('dark', U0, U0 + 0.02, TELLER[3] + 0.04, V1, H, H + 0.11, 'te');
+    // the front (the annex's west face): a window; the forecourt through it (backdrop())
+    const wtop = B1 + 2.1;
+    this.wallRun('wall', [U0, V1], [U1, V1], H, CB, [0, -1, 0], [[BWIN[0] - U0, BWIN[1] - U0, wtop]]);
+    this.face('glass', [[BWIN[0], F, H + 0.9], [BWIN[1], F, H + 0.9], [BWIN[1], F, wtop], [BWIN[0], F, wtop]], [0, -1, 0]);
     this.ubox('wall', BWIN[0], BWIN[1], V1, F, H, H + 0.9, 'fk'); this.ubox('paleTop', BWIN[0], BWIN[1], V1 - 0.03, F + 0.03, H + 0.9, H + 0.93, 'tfk');
-    for (const [a, e, lo] of [[...BWIN, H + 0.93], [...BDOOR, H]]) {
-      this.face('jamb', [[a, V1, top], [e, V1, top], [e, F, top], [a, F, top]], [0, 0, -1]);
-      this.face('jamb', [[a, V1, lo], [a, F, lo], [a, F, top], [a, V1, top]], [1, 0, 0]); this.face('jamb', [[e, V1, lo], [e, F, lo], [e, F, top], [e, V1, top]], [-1, 0, 0]);
+    {
+      const [a, e, lo] = [...BWIN, H + 0.93];
+      this.face('jamb', [[a, V1, wtop], [e, V1, wtop], [e, F, wtop], [a, F, wtop]], [0, 0, -1]);
+      this.face('jamb', [[a, V1, lo], [a, F, lo], [a, F, wtop], [a, V1, wtop]], [1, 0, 0]); this.face('jamb', [[e, V1, lo], [e, F, lo], [e, F, wtop], [e, V1, wtop]], [-1, 0, 0]);
     }
-    const mid = (V1 + F) / 2, n = 3, w = (BWIN[1] - BWIN[0]) / n;
-    for (let i = 0; i < n; i++) this.ubox('pane', BWIN[0] + i * w + 0.03, BWIN[0] + (i + 1) * w - 0.03, mid - 0.004, mid + 0.004, H + 0.93, top, 'fk');
-    for (let i = 1; i < n; i++) this.ubox('chrome', BWIN[0] + i * w - 0.03, BWIN[0] + i * w + 0.03, mid - 0.03, mid + 0.03, H + 0.93, top, 'fkse');
-    this.face('step', [[BDOOR[0], V1, H + 0.002], [BDOOR[1], V1, H + 0.002], [BDOOR[1], F, H + 0.002], [BDOOR[0], F, H + 0.002]], [0, 0, 1]);
-    wb.floor('w', BDOOR[0], BDOOR[1], V1 - 0.05, F + 0.05, H);
+    const mid = (V1 + F) / 2, n = 4, w = (BWIN[1] - BWIN[0]) / n;
+    for (let i = 0; i < n; i++) this.ubox('pane', BWIN[0] + i * w + 0.03, BWIN[0] + (i + 1) * w - 0.03, mid - 0.004, mid + 0.004, H + 0.93, wtop, 'fk');
+    for (let i = 1; i < n; i++) this.ubox('chrome', BWIN[0] + i * w - 0.03, BWIN[0] + i * w + 0.03, mid - 0.03, mid + 0.03, H + 0.93, wtop, 'fkse');
+    // the north wall: the door from the lobby (its board over it on the lobby's side: foyer())
+    this.wallRun('wall', [U1, V0], [U1, V1], H, CB, [-1, 0, 0], [[BIN[0] - V0, BIN[1] - V0, top]]);
+    for (const [a, e] of [[V0, BIN[0]], [BIN[1], V1]]) this.ubox('dark', U1 - 0.02, U1, a, e, H, H + 0.11, 'ts');
+    this.sill(U1, U1 + 0.2, BIN, H, top);                  // (through to the lobby's wall, 0.2 m north)
+    wb.floor('w', U1 - 0.05, U1 + 0.25, ...BIN, H);
     // (its two glass leaves stand open into the room)
-    for (const u of BDOOR) {
-      const s = u === BDOOR[0] ? -1 : 1, a = u + s * 0.01, e = u + s * 0.05;
-      const B = (m, v0, v1, h0, h1, f) => this.ubox(m, Math.min(a, e), Math.max(a, e), v0, v1, h0, h1, f);
-      B('chrome', V1 - 0.8, V1 - 0.74, H + 0.02, top - 0.02); B('chrome', V1 - 0.06, V1, H + 0.02, top - 0.02);
-      B('chrome', V1 - 0.8, V1, H + 0.02, H + 0.2); B('chrome', V1 - 0.8, V1, top - 0.1, top - 0.02);
-      this.ubox('pane', (a + e) / 2 - 0.004, (a + e) / 2 + 0.004, V1 - 0.74, V1 - 0.06, H + 0.2, top - 0.1, 'se');
-      this.ubox('steel', Math.min(e, e + s * 0.05), Math.max(e, e + s * 0.05), V1 - 0.72, V1 - 0.69, H + 0.85, H + 1.3);
-      this.line(c, u + s * 0.03, V1 - 0.8, u + s * 0.03, V1, 0.08);
+    for (const v of BIN) {
+      const s = v === BIN[0] ? -1 : 1, a = Math.min(v + s * 0.01, v + s * 0.05), e = Math.max(v + s * 0.01, v + s * 0.05), q = v + s * 0.05;
+      const B = (m, u0, u1, h0, h1) => this.ubox(m, u0, u1, a, e, h0, h1);
+      B('chrome', U1 - 0.8, U1 - 0.74, H + 0.02, top - 0.02); B('chrome', U1 - 0.06, U1, H + 0.02, top - 0.02);
+      B('chrome', U1 - 0.8, U1, H + 0.02, H + 0.2); B('chrome', U1 - 0.8, U1, top - 0.1, top - 0.02);
+      this.ubox('pane', U1 - 0.74, U1 - 0.06, (a + e) / 2 - 0.004, (a + e) / 2 + 0.004, H + 0.2, top - 0.1, 'fk');
+      this.ubox('steel', U1 - 0.72, U1 - 0.69, Math.min(q, q + s * 0.05), Math.max(q, q + s * 0.05), H + 0.85, H + 1.3);
+      this.line(c, U1 - 0.8, v + s * 0.03, U1, v + s * 0.03, 0.08);
     }
-    this.ubox('dark', BDOOR[0] + 0.1, BDOOR[1] - 0.1, V1 - 1.3, V1 - 0.1, H, H + 0.008, 't');
-    // (the branch's name inside, over the door)
-    this.label('bankBranch', [[BDOOR[0] + 0.2, V1 - 0.012, top + 0.17], [BDOOR[1] - 0.2, V1 - 0.012, top + 0.17], [BDOOR[1] - 0.2, V1 - 0.012, top + 0.47], [BDOOR[0] + 0.2, V1 - 0.012, top + 0.47]], [0, -1, 0]);
+    this.ubox('dark', U1 - 1.3, U1 - 0.1, BIN[0] + 0.1, BIN[1] - 0.1, H, H + 0.008, 't');
+    // (the branch's name inside, over the door and its exit light)
+    this.label('bankBranch', [[U1 - 0.012, BIN[1] - 0.2, top + 0.28], [U1 - 0.012, BIN[0] + 0.2, top + 0.28], [U1 - 0.012, BIN[0] + 0.2, top + 0.55], [U1 - 0.012, BIN[1] - 0.2, top + 0.55]], [-1, 0, 0]);
     // the walker's walls
-    this.line(c, U0, V0, U1, V0); this.line(c, U0, V0, U0, V1); this.line(c, U1, V0, U1, V1);
+    this.line(c, U0, V0, U1, V0); this.line(c, U0, V0, U0, V1); this.line(c, U1, V0, U1, BIN[0]); this.line(c, U1, BIN[1], U1, V1);
     this.line(c, U0, V1 + 0.1, U1 + 0.2, V1 + 0.1);
 
     // the counter: an ivory front with a navy line, a ledge at 1.05 m, the tellers' desk behind at 0.74 m; its return to

@@ -1502,9 +1502,9 @@ async function main() {
     return { kind: 'union', frame: { x: nw[0], y: nw[1], c: t[0], s: t[1] }, u, front: { a: nw, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7,
       z: b.base + 0.3, hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' };
   })();
-  // 학생회관's six doors (studenthall-gates.js, 고증 3.3.3): the one above, the two at the deck's ends (고를샘 in the annex's upper
-  // floor, 맛나샘 1층 in 남쪽 낮은 동's) and three from the forecourt (한일은행 and 슬기샘 · 알뜰샘 in the annex's west face, 맛나샘 in
-  // 남쪽 낮은 동's). Each draws its own part of the hall; all are of the kind 'union'. z: where the walker stands before it
+  // 학생회관's five doors (studenthall-gates.js, 고증 3.3.3): the one above, the two at the deck's ends (고를샘 in the annex's upper
+  // floor, 맛나샘 1층 in 남쪽 낮은 동's) and two from the forecourt (슬기샘 · 알뜰샘 in the annex's west face, the bank in from
+  // its lobby; 맛나샘 in 남쪽 낮은 동's). Each draws its own part of the hall; all are of the kind 'union'. z: where the walker stands before it
   const UNION_DOORS = !UNION_DOOR ? [] : UNION_GATES.map((g) => {
     const { frame: f, front, z: deck, u: du } = UNION_DOOR, at = g.at ?? [du, 0];
     const dir = (a, e) => [a * f.c - e * f.s, a * f.s + e * f.c], n = dir(...g.n), t = [n[1], -n[0]];
@@ -1514,8 +1514,8 @@ async function main() {
   });
   for (const m of UNION_DOORS) m.all = UNION_DOORS;
   // 한일은행 연세지점's board on the annex's west face. reference/1997_학생회관.jpg has a long board with a red mark at its
-  // left end over the windows of that face's south end bay (its words too small to read); the bank was on that floor,
-  // in from the forecourt (고증 3.3.3), and a bank's board hung there still in 2008. Drawn after 신촌지점's of June 1996
+  // left end over the windows of that face's south end bay (its words too small to read); the bank was on that floor
+  // (고증 3.3.3; its door inside only), and a bank's board hung there still in 2008. Drawn after 신촌지점's of June 1996
   {
     const b = campus.buildings.find((q) => q.name === '학생회관 별관');
     if (b && UNION_DOOR) {

@@ -821,22 +821,15 @@ def union():
         gk = min(local_ground(mb)(*p) for p in q)
         union_low(mb, q, gk, K['top'], 'roof_flat', bands=((K['top'] - 1.9, K['top'] - 1.1),),
                   ribbon_edges={edge_facing(q, (0, 1))})
-    # 학생회관 별관's two doors that its own model has not (reference/고증/3.3.3: the annex is a hall of blender/generic.py with
-    # the one door in the middle of its west face): 고를샘's in its south wall at the bridge's end, 한일은행's in the
-    # south end bay of its west face under the bank's board (web/src/main.js union_bank_board)
+    # 학생회관 별관's door that its own model has not (reference/고증/3.3.3: the annex is a hall of blender/generic.py with
+    # the one door in the middle of its west face): 고를샘's in its south wall at the bridge's end. (한일은행 had no door
+    # outside: one went in from the lobby behind the shops' door, one who studied there in 1997)
     if annex and x_annex is not None:
         i_s = max(range(len(annex)), key=lambda i: annex[i][0] + annex[(i + 1) % len(annex)][0])
         Pa, La, ta, _ = edge_P(annex[i_s], annex[(i_s + 1) % len(annex)])
         sa_ = lambda v_: (Vector((x_annex, -W / 2 + v_, 0)) - Vector((*annex[i_s], 0))).dot(ta)
         s0_, s1_ = sorted((sa_(-5.5), sa_(-2.7)))
         union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='concrete', canopy=1.0)
-        i_w = min(range(len(annex)), key=lambda i: annex[i][1] + annex[(i + 1) % len(annex)][1])
-        Pb, Lb, tb, _ = edge_P(annex[i_w], annex[(i_w + 1) % len(annex)])
-        # (from the face's south end: the board hangs over 0.45 - 3.85 m)
-        sb_ = (lambda s: s) if annex[i_w][0] > annex[(i_w + 1) % len(annex)][0] else (lambda s: Lb - s)
-        s0_, s1_ = sorted((sb_(1.3), sb_(3.0)))
-        gb = max(local_ground(mb)(*Pb(s_, 0.0)[:2]) for s_ in (s0_, (s0_ + s1_) / 2, s1_))
-        union_door(mb, Pb, s0_, s1_, gb, 2.2, leaves=2, wall='concrete')
     # (no banners on the front: the four long coloured ones hang in one photo alone, 1997_학생회관.jpg; the 1997 April
     # marathon's, the 2009 and 2025 photos and 학교연혁_학생회관.jpg show the screen bare, reference/고증 3.3)
     return [mb]
