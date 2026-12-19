@@ -2343,22 +2343,16 @@ OS_HIGH = 0.64                            # the chest's lower edge to the crown
 OS_HEAD = 0.375                           # chin to crown (1.6 x life)
 OS_UNIT = OS_HIGH / 0.64                  # (the chest is laid out as 0.64 m high)
 OS_NECK = 0.035                           # the middle of the neck behind the chest's (in the chest's layout)
-OS_BAND = (((-0.103, 0.29), (-0.018, 0.1315), (-0.008, 0.116)),       # the collar's two bands on the front (x, z, in the
-           ((0.103, 0.29), (0.0244, 0.132), (-0.068, 0.005)))         # chest's layout): his right one from the neck to the
-#                                           crossing, his left one over it and on to the edge
-OS_VEE = ((0.003, 0.145), (0.084, 0.3))   # the opening between them: its point (x, z), its upper corners (+-x, z)
-OS_TURN = 7.0                             # the head turned to his left (degrees)
+OS_TURN = 4.0                             # the head turned to his left (degrees)
 # the bronze as in the photo of 2007 (연세춘추, the only photo of this bust): an even pale grey-green all over, darker
 # in the hollows of the face and the folds, hardly any bare metal.  The colours are lighter and yellower than the
 # photo's, because the bust stands in the pines' shade under a blue sky (reference/고증/2.9.4 「흉상의 생김새」).
-OS_LOOK = dict(verdigris=0.85, wear=0.06, base=(0.385, 0.44, 0.32), green=(0.47, 0.535, 0.385), soot=(0.06, 0.07, 0.05),
-               bare=(0.36, 0.36, 0.26), rough=(0.8, 0.92, 0.6), metal=(0.15, 0.03, 0.6))
-OS_EYE = (0.2, 0.22, 0.0)                 # the eyes: lower by this share, longer by this; the iris' height
-OS_JAW = (0.2, 0.02, 0.08)                # the lower face wider by this share: the jaw, the neck; the chin narrower by this
+OS_LOOK = dict(verdigris=0.85, wear=0.06, base=(0.43, 0.49, 0.36), green=(0.72, 0.81, 0.61), soot=(0.16, 0.18, 0.13),
+               bare=(0.36, 0.36, 0.26), rough=(0.63, 0.72, 0.5), metal=(0.22, 0.09, 0.6))
+OS_EYE = (0.32, 0.15, 0.001)              # the eyes: lower by this share, longer by this; the iris' height
+OS_JAW = (0.15, 0.02, 0.02)               # the lower face wider by this share: the jaw, the neck; the chin narrower by this
 OS_LONG = (0.914, 1.14)                   # the head's height above the brows, from the mouth to the chin (_os_long)
 OS_LEAN = 0.9                             # the head's width, of the base head's
-OS_FOLD = (1.25, 1.15)                    # the folds of the coat wider and deeper than laid out (deep narrow ones bake as soot lines)
-OS_AO = 2.0                               # the shelter mask's power (_os_maps)
 
 
 def bust_foot(st, gfn):
@@ -2408,10 +2402,10 @@ def oesol_head(voxel=0.0011):
     P[:, 0] += np.sign(P[:, 0]) * 0.07 * (1 - np.exp(-np.abs(P[:, 0]) / 0.07)) * a
     P[:, 0] *= 1 - OS_JAW[2] * _smooth01(-0.082, -0.11, P[:, 2]) * _smooth01(-0.02, 0.008, P[:, 2] - zj) * _smooth01(0.06, 0.02, P[:, 1])
     P[:, 0] *= 1 - 0.02 * _smooth01(0.0, -0.03, P[:, 1]) * _smooth01(0.024, 0.01, np.abs(P[:, 2] + 0.071))  # (the mouth wide)
-    # a broad nose, its wings spread
-    P[:, 0] *= 1 + 0.1 * _smooth01(0.032, 0.018, np.abs(P[:, 0])) * _smooth01(0.014, 0.006, np.abs(P[:, 2] + 0.039)) * _smooth01(-0.01, -0.03, P[:, 1])
+    # the nose tapers from the wings to a narrow bridge
+    P[:, 0] *= 1 - 0.08 * _smooth01(0.032, 0.018, np.abs(P[:, 0])) * _smooth01(0.014, 0.006, np.abs(P[:, 2] + 0.039)) * _smooth01(-0.01, -0.03, P[:, 1])
     # the mouth straight, its corners turned a little down
-    P[:, 2] -= (0.0022 * _smooth01(0.01, 0.034, np.abs(P[:, 0])) * np.exp(-((P[:, 2] + 0.071) / 0.014) ** 2)
+    P[:, 2] -= (0.0038 * _smooth01(0.01, 0.034, np.abs(P[:, 0])) * np.exp(-((P[:, 2] + 0.071) / 0.014) ** 2)
                 * _smooth01(0.01, -0.02, P[:, 1]))
     ear = _smooth01(0.068, 0.08, np.abs(P[:, 0])) * _smooth01(0.04, 0.06, P[:, 1]) * _smooth01(0.14, 0.11, P[:, 1])
     P[:, 2] = np.where(ear > 0, -0.012 + (P[:, 2] + 0.012) * (1 + 0.2 * ear), P[:, 2])                  # long ears
@@ -2436,33 +2430,44 @@ def oesol_head(voxel=0.0011):
         S.push(ob, (sx * 0.029, -0.014, 0.0), 0.021, (0, 0.0032, 0))        # the eyes deep under the brow
         S.push(ob, (sx * 0.027, -0.026, 0.0155), 0.015, (0, -0.0016, -0.0012))   # ... which comes low over them
         S.inflate(ob, (sx * 0.057, -0.004, -0.026), 0.026, 0.0035)          # cheekbones
-        S.inflate(ob, (sx * 0.05, 0.0, -0.058), 0.046, -0.0024)              # the cheeks fallen in under them
+        S.inflate(ob, (sx * 0.05, 0.0, -0.058), 0.043, -0.005)              # the cheeks fallen in under them
         S.inflate(ob, (sx * 0.036, -0.02, -0.036), 0.024, -0.0022)          # ... and flat beside the nose
         S.inflate(ob, (sx * 0.06, 0.03, -0.01), 0.03, -0.002)               # the temples
-        S.push(ob, (sx * 0.088, 0.085, -0.02), 0.045, (sx * 0.015, -0.005, 0))   # big ears, standing out
+        S.push(ob, (sx * 0.088, 0.085, -0.02), 0.045, (sx * 0.012, -0.009, -0.003))   # big ears, standing out
         S.push(ob, (sx * 0.09, 0.09, -0.045), 0.03, (0, 0, -0.006))         # ... their lobes long
+        S.push(ob, (sx * 0.039, -0.008, -0.025), 0.029, (sx * 0.002, -0.004, 0.001))  # high cheek planes
+        S.push(ob, (sx * 0.028, -0.017, -0.073), 0.016, (0, 0.003, -0.001))  # mouth corners
+        S.push(ob, (sx * 0.029, -0.009, 0), 0.019, (0, 0, 0.0025))          # the lids arch over the iris
     tree = _tree(ob)
     on = lambda pts, lift=0.0: _onto(tree, pts, lift)
     st = []
     for sx in (-1, 1):
-        # the brow: a straight, low ridge over the eye
-        st.append((on([(sx * 0.008, -0.03, 0.0135), (sx * 0.023, -0.03, 0.0145), (sx * 0.04, -0.025, 0.0145),
-                       (sx * 0.053, -0.012, 0.0125)]), 0.009, 0.003, (0.2, 0.25)))
-        # the upper lid's fold, the bag under the eye and the line below it
-        st.append((on([(sx * 0.014, -0.02, 0.0065), (sx * 0.029, -0.02, 0.0072), (sx * 0.044, -0.015, 0.0065)]), 0.004, -0.0013))
-        st.append((on([(sx * 0.018, -0.02, -0.012), (sx * 0.032, -0.02, -0.0145), (sx * 0.046, -0.015, -0.011)]), 0.007, 0.0009))
-        st.append((on([(sx * 0.015, -0.02, -0.019), (sx * 0.03, -0.02, -0.0235), (sx * 0.046, -0.015, -0.021)]), 0.006, -0.0009))
-        # the fold from the wing of the nose past the mouth to beside the chin, deep
-        st.append((on([(sx * 0.021, -0.03, -0.034), (sx * 0.029, -0.03, -0.05), (sx * 0.036, -0.02, -0.066),
-                       (sx * 0.037, -0.02, -0.08)]), 0.008, -0.0024, (0.12, 0.4)))
-        st.append((on([(sx * 0.032, -0.02, -0.078), (sx * 0.034, -0.02, -0.092), (sx * 0.031, -0.02, -0.104)]), 0.008, -0.001))
-        # the hollow of the cheek, running down from the cheekbone; crow's feet
-        st.append((on([(sx * 0.058, -0.004, -0.04), (sx * 0.054, -0.004, -0.065), (sx * 0.046, 0.0, -0.09)]), 0.014, -0.001))
+        # Project the strokes from the front. Nearest points on the steep sides of the nose and the mouth
+        # would pull both ends of the cheek fold in towards the lips. Coordinates here in mm at life size.
+        def line(xz, width, height, taper=(0.2, 0.25)):
+            pts = [tree.ray_cast(Vector((sx * x / 1000, -1, z / 1000)), Vector((0, 1, 0)))[0] for x, z in xz]
+            st.append((pts, width / 1000, height / 1000, taper))
+
+        line([(6, 13), (19, 16), (34, 17), (47, 14), (53, 9)], 10, 4)       # brow
+        line([(6, 11), (5, 19), (8, 30)], 4, -1.3)
+        line([(13, 5), (24, 9), (33, 9), (42, 6), (47, 1)], 4, -1.6)       # upper eyelid
+        line([(12, -3), (22, -8), (34, -9), (46, -5)], 7, 2.1)
+        line([(13, -6), (21, -13), (33, -16), (44, -13), (49, -8)], 5, -1.9)
+        line([(16, -14), (24, -21), (37, -24)], 6, -1.5)
+        line([(43, -3), (50, -6), (56, -12)], 4, -1.2)
+        line([(19, -34), (22, -42), (29, -53), (34, -65), (35, -78), (31, -92)], 7, -3.6, (0.12, 0.32))
+        line([(25, -37), (30, -46), (38, -57), (41, -73)], 11, 2.5)        # cheek beside the fold
+        line([(54, -33), (49, -51), (46, -64), (43, -84)], 16, -2.5)
+        line([(4, -49), (5, -58), (8, -65)], 5, 1.2)                      # philtrum and lips
+        line([(0, -65), (6, -64), (16, -66), (25, -71)], 5, 1.3, (0, 0.3))
+        line([(0, -71), (10, -70), (19, -71), (27, -75), (29, -80)], 4, -1.7, (0, 0.18))
+        line([(0, -77), (11, -76), (20, -77)], 6, 1.2, (0, 0.3))
+        line([(27, -74), (28, -85), (24, -97)], 6, -2)
         # the cords of the neck
         st.append((on([(sx * 0.02, 0.03, -0.125), (sx * 0.026, 0.04, -0.16), (sx * 0.03, 0.05, -0.195)]), 0.011, 0.002, (0.3, 0.1)))
     # the hollow under the lower lip; lines across the forehead
     st.append((on([(-0.016, -0.03, -0.088), (0, -0.03, -0.0865), (0.016, -0.03, -0.088)]), 0.008, -0.002))
-    for z, w, h in ((0.038, 0.038, -0.0006), (0.054, 0.032, -0.0005)):
+    for z, w, h in ((0.034, 0.043, -0.001), (0.049, 0.039, -0.0008)):
         st.append((on([(-w, -0.02, z - 0.004), (-w * 0.4, -0.03, z + 0.001), (w * 0.3, -0.03, z - 0.0005), (w, -0.02, z - 0.003)]),
                    0.004, h))
     st.append((on([(-0.012, 0.02, -0.132), (0, 0.02, -0.14), (0.012, 0.02, -0.132)]), 0.01, 0.0018))      # the Adam's apple
@@ -2473,6 +2478,11 @@ def oesol_head(voxel=0.0011):
         loc, *_ = tree.ray_cast(Vector((sx * 0.032 * OS_LEAN, -1.0, OS_EYE[2])), Vector((0, 1, 0)))
         S.inflate(ob, tuple(loc), 0.0058, -0.0008, falloff=0.6)
         S.inflate(ob, tuple(loc), 0.0028, -0.001, falloff=0.6)
+    # Shorten the nose without lifting the mouth. The space below the nose is about a tenth of the face.
+    P = S.co(ob)
+    nose = _smooth01(0.034, 0.016, np.abs(P[:, 0])) * _smooth01(0.0, -0.016, P[:, 1])
+    P[:, 2] += 0.005 * nose * np.exp(-((P[:, 2] + 0.041) / 0.016) ** 2)
+    S.set_co(ob, P)
     _os_hair(ob)
     _os_long(ob)
     return ob
@@ -2501,7 +2511,7 @@ def _os_hair(ob):
     r = np.linalg.norm(d, axis=1)
     el = np.degrees(np.arcsin(np.clip(d[:, 2] / np.maximum(r, 1e-6), -1, 1)))
     az = np.degrees(np.arctan2(np.abs(d[:, 0]), -d[:, 1]))             # 0 in front .. 180 behind
-    low = np.interp(az, [0, 22, 40, 54, 66, 76, 84, 112, 122, 180], [40, 42, 44, 40, 17, 1, 7, 8, -26, -36])
+    low = np.interp(az, [0, 22, 40, 54, 66, 76, 84, 112, 122, 180], [41, 46, 48, 37, 20, 1, 7, 8, -26, -36])
     m = _smooth01(-3, 6, el - low)
     m *= _smooth01(0.012, 0.004, r - np.interp(el, [-40, 0, 40, 90], [0.097, 0.1, 0.103, 0.103]))   # (not the ears)
     # the locks: ridges that run from the forehead back over the crown and down the back of the head (lines of equal
@@ -2511,6 +2521,7 @@ def _os_hair(ob):
     psi = np.degrees(np.arctan2(d[:, 0], zc))                           # about that axis: 0 on top
     along = np.degrees(np.arctan2(d[:, 1], d[:, 2] + 0.03))            # from the front back
     ph = psi + 5.0 * np.sin(np.radians(along * 1.7 + psi * 1.3)) + 2.5 * np.sin(np.radians(along * 4.1 + psi * 2.3) + 1.0)
+    ph += 7 * np.sin(np.radians(along * 3 + 24)) + 1.3 * np.sin(np.radians(psi * 12 + along * 4))
     band = np.floor(ph / 10.0)
     lock = 0.5 + 0.5 * np.sin(np.radians(ph * 360 / 10.0 - 90))
     lock = lock ** 0.8 * (0.6 + 0.4 * np.sin(np.radians(along * 3) + band * 2.1))
@@ -2520,21 +2531,22 @@ def _os_hair(ob):
     full += 0.001 * np.exp(-((az - 90) / 40) ** 2) * np.exp(-((el - 28) / 22) ** 2)
     full += 0.0045 * np.exp(-((az - 62) / 30) ** 2) * np.exp(-((el - 48) / 20) ** 2)      # (the head broad at its upper corners)
     full *= 0.5 + 0.5 * _smooth01(-30, 10, el)
-    h = m * (full + 0.002 * lock + 0.0012 * fine)
+    h = m * (full + 0.0042 * lock + 0.0018 * fine)
     sculpt.set_co(ob, P + N * h[:, None])
 
 
 def oesol_chest():
     """The chest in the 두루마기 at the bust's size (z = 0 at its lower edge, facing -Y) and the bronze foot under it:
     round shoulders that fall from the collar - which stands round the neck up to the jaw - to the cut arms, the coat
-    rounding in under them to the foot (the outline after the 2007 photo: half widths at ten levels)."""
+    rounding in under them to the foot (the outline after the 2007 photo: half widths at successive heights)."""
     sp = _Soup()
-    R = [(0.0, 0.147, 0.1), (0.016, 0.176, 0.114), (0.032, 0.2, 0.124), (0.048, 0.225, 0.132), (0.064, 0.265, 0.138),
-         (0.08, 0.3, 0.142), (0.096, 0.319, 0.145), (0.112, 0.332, 0.146), (0.128, 0.338, 0.146), (0.144, 0.33, 0.145),
-         (0.16, 0.314, 0.142), (0.176, 0.287, 0.138), (0.192, 0.258, 0.133), (0.208, 0.224, 0.128), (0.224, 0.17, 0.121),
-         (0.24, 0.138, 0.114), (0.256, 0.118, 0.107), (0.272, 0.105, 0.102), (0.29, 0.098, 0.099)]
-    yc = lambda z: (OS_NECK + 0.02) * _sstep(z / 0.2)
-    sp.loft([_ring(z, ax, ay, k=2.4 if z < 0.13 else 2.1, y0=yc(z), n=48) for z, ax, ay in R])
+    R = [(0.0, 0.143, 0.108), (0.015, 0.185, 0.122), (0.03, 0.213, 0.132), (0.05, 0.251, 0.139),
+         (0.07, 0.292, 0.144), (0.08, 0.322, 0.146), (0.088, 0.337, 0.147), (0.11, 0.334, 0.148),
+         (0.13, 0.326, 0.147), (0.15, 0.313, 0.143), (0.17, 0.293, 0.139), (0.19, 0.258, 0.134),
+         (0.21, 0.208, 0.128), (0.23, 0.155, 0.12), (0.25, 0.119, 0.11), (0.27, 0.102, 0.102),
+         (0.29, 0.098, 0.099)]
+    yc = lambda z: OS_NECK * _sstep(z / 0.2)
+    sp.loft([_ring(z, ax, ay, k=2.1 + 0.3 * _sstep((0.18 - z) / 0.1), y0=yc(z), n=64) for z, ax, ay in R])
     fw, fd, fh = (v / OS_UNIT for v in OS_FOOT)
     sp.loft([[(sx * fw / 2, sy * fd / 2 + 0.01, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (-fh, 0.03)])
     # the collar's rim standing round the back and the sides of the neck
@@ -2548,72 +2560,54 @@ def oesol_chest():
     th = np.arctan2(P[:, 1], P[:, 0])
     w = _smooth01(0.05, 0.0, P[:, 2]) * _smooth01(-0.055, -0.001, P[:, 2])   # (the flat under the coat and the foot's top with it:
     #                                                                          a shorter ramp folds the surface over itself)
-    P[:, 2] += w * (0.01 * np.sin(th * 3 + 0.6) + 0.006 * np.sin(th * 7 + 2.0) + 0.003 * np.sin(th * 13))
-    # his right arm is cut lower than his left
-    P[:, 2] -= 0.01 * np.sign(P[:, 0]) * _smooth01(0.2, 0.33, np.abs(P[:, 0]))
-    # the skin of the neck and the breast in the opening between the collar's fronts, sunk under them: a triangle
-    # from the sides of the neck under the jaw to the crossing
-    (ax_, az_), top = OS_VEE
-    dl = ((P[:, 0] - ax_) * (top[1] - az_) + (P[:, 2] - az_) * top[0]) / math.hypot(top[0], top[1] - az_)
-    dr = (-(P[:, 0] - ax_) * (top[1] - az_) + (P[:, 2] - az_) * top[0]) / math.hypot(top[0], top[1] - az_)
-    P[:, 1] += 0.011 * _smooth01(0.0, 0.012, np.minimum(dl, dr)) * (P[:, 1] < yc(0.27)) * _smooth01(0.305, 0.285, P[:, 2])
+    P[:, 2] += w * (0.004 * np.sin(th * 3 + 0.6) + 0.003 * np.sin(th * 7 + 2.0) + 0.002 * np.sin(th * 13))
+    # In the photograph the cut at his left sleeve is higher by about 1/16 of the bust's height.
+    x, y, z = P.T
+    z += 0.035 * _smooth01(0.18, 0.335, x)
+    # Build up the two fronts in depth so the overlap stays flat where the chest turns under towards the foot.
+    front = _smooth01(0.025, -0.025, y) * _smooth01(-0.005, 0.021, z) * _smooth01(0.29, 0.245, z)
+    left = x - (0.61 * (z - 0.135) + 0.019)
+    right = -x - (0.59 * (z - 0.135) + 0.016)
+    y += front * 0.012 * _smooth01(-0.019, -0.033, np.maximum(left, right))
+
+    def lapel(d):
+        # Raised edge of the 동정, then the wide facing and the crease outside it.
+        return np.interp(d, [-0.04, -0.031, -0.025, -0.016, -0.012, -0.008, 0.019, 0.029, 0.036, 0.053],
+                         [0, -0.002, 0.012, 0.014, 0.01, 0.012, 0.009, 0.006, -0.006, 0])
+
+    y -= front * (lapel(left) + lapel(right) * _smooth01(-0.026, -0.046, left))
     S.set_co(ob, P)
     tree = _tree(ob)
-    on = lambda pts, lift=0.0: _onto(tree, pts, lift)
-
-    def front(x, z, d=1):               # the point of the coat's front at (x, z) (d = -1: of its back); beside the
-        for i in range(40):             # coat, the nearest point of its outline at that height
-            loc, *_ = tree.ray_cast(Vector((x * (1 - 0.03 * i), -d * 1.0, z)), Vector((0, d, 0)))
-            if loc is not None:
-                return tuple(loc)
-        return on([(0.0, -d * 0.3, z)])[0]
-
-    def band(pts, off, n=5):            # a line on the front through the points (x, z), `off` to its lower side
-        out = []
-        for a, b in zip(pts[:-1], pts[1:]):
-            dx, dz = b[0] - a[0], b[1] - a[1]
-            L = math.hypot(dx, dz)
-            nx, nz = (dz / L, -dx / L) if -dx / L < 0 else (-dz / L, dx / L)
-            out += [front(a[0] + dx * i / n + nx * off, a[1] + dz * i / n + nz * off) for i in range(0 if not out else 1, n + 1)]
-        return out
-
-    # the collar down the fronts: two broad flat bands from the sides of the neck to the crossing on the chest, his
-    # left front over his right and on down to the edge; the 동정 (the narrow band sewn on the collar) a fine step
-    # along each, the cloth cut in under the band's lower edge
     st = []
-    for pts, h, t1 in ((OS_BAND[0], 0.0045, 0.06), (OS_BAND[1], 0.006, 0.03)):
-        for off in (-0.013, 0.0, 0.013):
-            st.append((band(pts, off), 0.018, h, (0.03, t1)))
-    S.strokes(ob, st)
-    tree = _tree(ob)
-    st = []
-    for pts, t1 in ((OS_BAND[0], 0.1), (OS_BAND[1], 0.03)):
-        st.append((band(pts, -0.008), 0.003, -0.001, (0.03, t1)))
-        st.append((band(pts, 0.029), 0.007, -0.003, (0.03, t1)))
-        st.append((band(pts, -0.027), 0.006, -0.002, (0.03, t1 + 0.2)))
-    S.strokes(ob, st)
-    tree = _tree(ob)
-    st = []
-    # the folds of the cloth: from the shoulders in and down towards the crossing, the pull of the tie at his right
-    fr = lambda x, z: front(x, z)
-    bk = lambda x, z: front(x, z, -1)
+
+    def fold(path, width, height, side=1):
+        # Sample the arc on the actual shoulder. A chord between its ends runs inside the coat.
+        pts = []
+        for (x0, z0), (x1, z1) in zip(path, path[1:]):
+            for t in np.linspace(0, 1, 6, endpoint=False):
+                origin = (x0 + t * (x1 - x0), -side, z0 + t * (z1 - z0))
+                loc = tree.ray_cast(Vector(origin), Vector((0, side, 0)))[0]
+                if loc is not None:
+                    pts.append(loc)
+        if len(pts) > 1:
+            st.append((pts, width, height, (0.2, 0.25)))
+
+    # Folds fall almost vertically from the shoulders. At his right they gather towards the tie,
+    # and the upper lapel wrinkles across its width as it comes down over the other one.
     for sx in (-1, 1):
-        st.append((on([fr(sx * 0.285, 0.15), fr(sx * 0.215, 0.125), fr(sx * 0.14, 0.08), fr(sx * 0.09, 0.03)]),
-                   0.02, -0.0095, (0.2, 0.3)))
-        st.append((on([fr(sx * 0.3, 0.095), fr(sx * 0.225, 0.065), fr(sx * 0.16, 0.02)]), 0.018, -0.008, (0.25, 0.3)))
-        st.append((on([fr(sx * 0.225, 0.195), fr(sx * 0.17, 0.165), fr(sx * 0.125, 0.12)]), 0.015, 0.006, (0.3, 0.3)))
-        st.append((on([fr(sx * 0.265, 0.125), fr(sx * 0.19, 0.098), fr(sx * 0.115, 0.05)]), 0.016, 0.007, (0.3, 0.3)))
-        st.append((on([fr(sx * 0.15, 0.228), fr(sx * 0.21, 0.2), fr(sx * 0.28, 0.172)]), 0.014, -0.006, (0.3, 0.3)))
-        st.append((on([fr(sx * 0.215, 0.045), fr(sx * 0.16, 0.025), fr(sx * 0.115, 0.004)]), 0.014, 0.006, (0.3, 0.3)))
-        st.append((on([fr(sx * 0.3, 0.15), fr(sx * 0.285, 0.09), fr(sx * 0.25, 0.05)]), 0.014, -0.005, (0.25, 0.3)))
-        st.append((on([fr(sx * 0.19, 0.215), fr(sx * 0.13, 0.19), fr(sx * 0.085, 0.15)]), 0.011, -0.004, (0.3, 0.3)))
-        # the folds down the back and round the cut arm
-        st.append(([bk(sx * 0.08, 0.22), bk(sx * 0.12, 0.13), bk(sx * 0.11, 0.03)], 0.028, -0.005, (0.2, 0.2)))
-        st.append(([bk(sx * 0.2, 0.17), bk(sx * 0.22, 0.1), bk(sx * 0.19, 0.03)], 0.022, 0.004, (0.2, 0.2)))
-        st.append((on([(sx * 0.4, -0.06, 0.16), (sx * 0.4, -0.02, 0.09), (sx * 0.4, 0.0, 0.035)]), 0.018, -0.005, (0.2, 0.2)))
-    st.append((on([fr(-0.08, 0.04), fr(-0.135, 0.035), fr(-0.19, 0.045)]), 0.011, 0.004, (0.2, 0.4)))         # the tie's pull
-    st.append(([bk(0.0, 0.25), bk(0.0, 0.13), bk(0.0, 0.03)], 0.02, -0.004, (0.2, 0.2)))                     # the back seam
-    S.strokes(ob, [(q[0], q[1] * OS_FOLD[0], q[2] * OS_FOLD[1]) + tuple(q[3:]) for q in st])
+        fold([(sx * 0.145, 0.232), (sx * 0.13, 0.17), (sx * 0.112, 0.083)], 0.021, -0.009)
+        fold([(sx * 0.178, 0.221), (sx * 0.155, 0.157), (sx * 0.16, 0.043)], 0.03, 0.01)
+        fold([(sx * 0.225, 0.201), (sx * 0.201, 0.155), (sx * 0.196, 0.035)], 0.024, -0.013)
+        fold([(sx * 0.245, 0.193), (sx * 0.231, 0.133), (sx * 0.226, 0.06)], 0.027, 0.009)
+        fold([(sx * 0.276, 0.18), (sx * 0.267, 0.124), (sx * 0.285, 0.07)], 0.019, -0.008)
+        fold([(sx * 0.08, 0.22), (sx * 0.12, 0.13), (sx * 0.11, 0.03)], 0.028, -0.005, -1)
+        fold([(sx * 0.2, 0.17), (sx * 0.22, 0.1), (sx * 0.19, 0.03)], 0.022, 0.004, -1)
+    fold([(-0.219, 0.04), (-0.169, 0.074), (-0.106, 0.092), (-0.092, 0.147)], 0.023, -0.011)
+    fold([(-0.198, 0.024), (-0.16, 0.05), (-0.081, 0.07)], 0.026, 0.009)
+    fold([(-0.088, 0.019), (-0.034, 0.066), (0.047, 0.1), (0.113, 0.155)], 0.017, -0.008)
+    fold([(-0.065, 0.055), (0.012, 0.104), (0.067, 0.133), (0.102, 0.169)], 0.016, 0.008)
+    fold([(0, 0.25), (0, 0.13), (0, 0.03)], 0.02, -0.004, -1)
+    S.strokes(ob, st)
     ob.data.transform(Matrix.Scale(OS_UNIT, 4))
     return ob
 
@@ -2636,22 +2630,24 @@ def oesol_high():
 
 
 def _os_maps(raw):
-    """the maps from the baked masks: the shelter mask deepened, so that the face and the folds read in the shade of
-    the pines (as the Underwood statue's)"""
+    """Keep the patina visible even in the ears and under the jaw. The game also shades these hollows
+    with the landmarks' vertex occlusion. Bring out the upward-facing edges of the brows, hair and lapels."""
     ao = raw['ao'].copy()
-    ao[..., 0] = np.clip(ao[..., 0], 0, 1) ** OS_AO
-    sculpt.write_maps('oesol', raw['nor'], ao, raw['m0'], raw['m1'], raw['cover'], OS_LOOK)
+    ao[..., 0] = 0.24 + 0.76 * np.clip(ao[..., 0], 0, 1) ** 1.8
+    m0 = raw['m0'].copy()
+    m0[..., 1] = _smooth01(0.18, 0.79, m0[..., 1])
+    sculpt.write_maps('oesol', raw['nor'], ao, m0, raw['m1'], raw['cover'], OS_LOOK)
 
 
 def oesol_sculpt(size=1024, cache=None):
     """Sculpt the bust, bake it onto its light mesh and save both (sculpt.load('oesol')).  cache: a file that receives
     the baked masks, for trying another look without baking again (_os_maps)."""
     chest, head = oesol_high()
-    sculpt.clay(head, amp=0.0018, scale=0.045, seed=3)
+    sculpt.clay(head, amp=0.0026, scale=0.045, seed=3)
     sculpt.clay(chest, amp=0.0035, scale=0.07, seed=4)
     sculpt.clay(chest, amp=0.0012, scale=0.02, seed=5)
     # the light mesh: the face keeps more than the coat, and its islands are enlarged in the layout
-    lows = [sculpt.lowpoly(chest, 2600, 'os_low_chest'), sculpt.lowpoly(head, 3400, 'os_low_head')]
+    lows = [sculpt.lowpoly(chest, 3600, 'os_low_chest'), sculpt.lowpoly(head, 6400, 'os_low_head')]
     for i, o in enumerate(lows):
         a = o.data.attributes.new('part', 'INT', 'FACE')
         a.data.foreach_set('value', np.full(len(o.data.polygons), i, np.int32))

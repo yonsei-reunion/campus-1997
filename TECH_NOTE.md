@@ -151,7 +151,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 랜드마크는 `blender/landmarks.py` 에서 직접 모델링합니다(건물마다의 근거는 고증 3장). 동상은 `blender/statues.py`.
   - 청동(언더우드 동상의 몸, 독수리와 바위, 외솔 흉상, 용재 좌상과 의자)은 정밀 원형을 빚어 삼각형 수가 적은 메시에 굽습니다(`blender/sculpt.py`).
     - 원형: 겹친 덩어리를 복셀 격자에서 합치고 주름 · 깃 · 점토 자국을 눌러 넣은 백만 삼각형대의 메시
-    - 게임: 1만 ~ 1.5만 삼각형(흉상은 6천)의 메시(`data/statues/<이름>.npz`)에 원형의 굴곡을 노멀맵으로, 풍화(하늘 보는 면과 빗물 길의 녹청, 골의 그을음, 닳은 모서리의 금속)를 색 · ORM 맵으로(`web/public/assets/textures/statues/`, 1024 px 세 장씩)
+    - 게임: 삼각형 1만 ~ 1.5만 개로 만든 메시(`data/statues/<이름>.npz`)에 원형의 굴곡을 노멀맵으로, 풍화(하늘 보는 면과 빗물 길의 녹청, 골의 그을음, 닳은 모서리의 금속)를 색 · ORM 맵으로(`web/public/assets/textures/statues/`, 1024 px 세 장씩)
     - 재질: `materials.json` 의 `maps`(`bronze_underwood`, `bronze_eagle`, `bronze_oesol`, `bronze_yongjae`). 노멀맵은 glTF 관례(OpenGL)라 웹에서 `normalScale.y = −1`
 - 나머지 200여 동은 절차적 생성기 `blender/generic.py` 가 실제 외곽선 위에 세웁니다.
   - 창호(창틀 · 문설주 · 창대), 층 밴드, 파라펫, 옥상 설비, 녹색 방수 옥상, 물탱크, 상점 간판
