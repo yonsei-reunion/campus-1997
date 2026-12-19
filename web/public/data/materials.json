@@ -2037,5 +2037,40 @@
   ],
   "sat": 0.4,
   "rough": 0.92
+ },
+ "pond_stone": {
+  "_doc": "청송대 못의 테두리 자연석: 개울의 돌과 같은 돌(걷는 사람을 막는 쪽이라 이름이 다름: web/src/main.js steppedOver) (blender/landmarks.py stream, 고증 3.23.1)",
+  "weather": 0.45,
+  "tex": "concrete_floor_worn_001",
+  "tile": 2.4,
+  "tint": [
+   1.22,
+   1.2,
+   1.14
+  ],
+  "sat": 0.4,
+  "rough": 0.92
+ },
+ "culvert_stone": {
+  "_doc": "청송대 못 머리의 견치돌 벽: 밝은 크림색 돌을 마름모로 쌓음(돌 무늬를 45도 돌려 붙임) (2010년 12월 로드뷰, blender/landmarks.py stream, 고증 3.23.1)",
+  "weather": 0.12,
+  "tex": "old_stone_wall",
+  "tile": 2.2,
+  "tint": [
+   1.62,
+   1.55,
+   1.36
+  ],
+  "sat": 0.35,
+  "rough": 0.9
+ },
+ "rope_white": {
+  "_doc": "청송대 못 머리 길의 밧줄 난간: 흰 말뚝 사이의 흰 밧줄 (2010년 12월 로드뷰, blender/landmarks.py stream)",
+  "color": [
+   0.78,
+   0.77,
+   0.72
+  ],
+  "rough": 0.9
  }
 }
