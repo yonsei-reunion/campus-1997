@@ -7,6 +7,7 @@ description: 실제 기기(BrowserStack 의 실제 아이폰 · 안드로이드 
 
 - 헤드리스(Chromium · Playwright WebKit)로는 폰의 메모리 한도와 GPU 쪽 동작이 재현되지 않는다. 2026-12-16 의 두 원인(셰이더를 한꺼번에 컴파일, 로딩 뒤에 쌓이는 칸)은 모두 실제 아이폰에서만 드러났다
 - 기록: `TECH_NOTE.md` 「4 GB 아이폰」, 이슈 #327
+- 실제 기기를 열기 전에 `node tools/device_limits.mjs --only iphone`(또는 android · windows)으로 이미 아는 한도를 먼저 본다(`TECH_NOTE.md` 「기기의 한도 시험」)
 - 도구: `.claude/skills/device-test/bs.mjs`(Automate, CLI). 기본은 이것이다. Chrome 확장으로 Live 화면을 보는 길은 사용자가 그렇게 하라고 할 때만(끝의 「Live 를 Chrome 확장으로」)
 - `$S`: 스크래치 폴더
 

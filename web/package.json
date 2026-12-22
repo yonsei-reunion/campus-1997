@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test test/*.test.js ../tools/walk_mesh.test.mjs"
+    "test": "node --test test/*.test.js ../tools/walk_mesh.test.mjs",
+    "test:devices": "node ../tools/device_limits.mjs"
   },
   "dependencies": {
     "@fontsource/do-hyeon": "^5.1.1",
