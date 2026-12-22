@@ -1,5 +1,5 @@
 // 폰과 윈도우에서 게임이 멈추거나 닫혔던 까닭을 한도로 적은 것. 측정은 tools/device_limits.mjs 가 하고 여기서는 그 값만
-// 본다(web/test/device-limits.test.js 가 이 판정을 시험함). 한도마다 근거가 되는 일이 TECH_NOTE 「기기의 한도 시험」에 있다.
+// 본다(tools/device_limits.test.mjs 가 이 판정을 시험함). 한도마다 근거가 되는 일이 TECH_NOTE 「기기의 한도 시험」에 있다.
 // 한도를 올려야 통과한다면 그만큼 실제 기기에서 확인한 뒤에 올린다(/device-test).
 
 const PHONE = { hasTouch: true, isMobile: true };

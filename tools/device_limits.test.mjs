@@ -6,9 +6,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, openSync, readFileSync, readSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { DEVICES, LIMITS, judge, imagesWithoutKtx } from '../../tools/lib/device_rules.mjs';
+import { DEVICES, LIMITS, judge, imagesWithoutKtx } from './lib/device_rules.mjs';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = (f) => path.join(ROOT, 'web/public', f);
 const json = (f) => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
 const sha1 = (f) => createHash('sha1').update(readFileSync(f)).digest('hex');
