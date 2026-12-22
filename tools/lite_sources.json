@@ -7,6 +7,14 @@
   true,
   "e3a2edf46e4bc548513d1fe9e09a57fa7080f266"
  ],
+ "assets/textures/back97.png": [
+  "assets/textures/back97_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "ca88c1ddcd1981bba23ffa56438f0089b2fec5a6"
+ ],
  "assets/textures/banner_halls.png": [
   "assets/textures/banner_halls_lite.ktx2",
   512,
@@ -38,6 +46,14 @@
   false,
   false,
   "06270f994e716b141ba94c33a464249ca98583cb"
+ ],
+ "assets/textures/ground_leaves.png": [
+  "assets/textures/ground_leaves_lite.ktx2",
+  512,
+  "uastc",
+  false,
+  false,
+  "20159ed9edf08564c6f9119a42c56ccd0a9f0366"
  ],
  "assets/textures/ground_splat.png": [
   "assets/textures/ground_splat_lite.ktx2",
@@ -71,6 +87,14 @@
   false,
   "2590f7f5c142c0be827c561be7ccf6b91c903bef"
  ],
+ "assets/textures/hedge_azalea_autumn.jpg": [
+  "assets/textures/hedge_azalea_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "3fd6e649afb351efdc7df01632224bb9fe8d2cfe"
+ ],
  "assets/textures/hedge_azalea_red.jpg": [
   "assets/textures/hedge_azalea_red_lite.ktx2",
   512,
@@ -79,6 +103,14 @@
   false,
   "b4b67eed049bf9544f13f064d42f778d9a88ba01"
  ],
+ "assets/textures/hedge_azalea_spring.jpg": [
+  "assets/textures/hedge_azalea_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "9f3f73170a7a28453c888de0f204f44aac727b87"
+ ],
  "assets/textures/hedge_azalea_summer.jpg": [
   "assets/textures/hedge_azalea_summer_lite.ktx2",
   512,
@@ -86,6 +118,14 @@
   true,
   false,
   "ded49738b8411f819a8c02a21081cd54536440f1"
+ ],
+ "assets/textures/hedge_azalea_violet.jpg": [
+  "assets/textures/hedge_azalea_violet_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "1487e599e61f57c46f32b2c87f15ef118278a88e"
  ],
  "assets/textures/hedge_boxwood.jpg": [
   "assets/textures/hedge_boxwood_lite.ktx2",
@@ -135,6 +175,14 @@
   false,
   "4aafbb8ec7fa6219a8fd27adfcead4c4d7ac6acc"
  ],
+ "assets/textures/leaf_azalea_autumn.png": [
+  "assets/textures/leaf_azalea_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "0cef95a198ffbb75c222dfb2d3efec723cedca38"
+ ],
  "assets/textures/leaf_azalea_red.png": [
   "assets/textures/leaf_azalea_red_lite.ktx2",
   512,
@@ -143,6 +191,14 @@
   false,
   "9ec314e215ba06e4b2c9997858615accccc251a4"
  ],
+ "assets/textures/leaf_azalea_spring.png": [
+  "assets/textures/leaf_azalea_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "f53257c42fcedabaae67d569d30de08be989602d"
+ ],
  "assets/textures/leaf_azalea_summer.png": [
   "assets/textures/leaf_azalea_summer_lite.ktx2",
   512,
@@ -150,6 +206,14 @@
   true,
   false,
   "a1b53cbc5232ac28a081d0958222cd5b1f1ea823"
+ ],
+ "assets/textures/leaf_azalea_violet.png": [
+  "assets/textures/leaf_azalea_violet_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "67327e6683fd53d689c28df12345b8c3c097636b"
  ],
  "assets/textures/leaf_boxwood.png": [
   "assets/textures/leaf_boxwood_lite.ktx2",
@@ -167,6 +231,22 @@
   false,
   "8041330f4f79dd5666f80acdf60a318e7aa7e6e4"
  ],
+ "assets/textures/leaf_cherry_autumn.png": [
+  "assets/textures/leaf_cherry_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "44974ad3cdae0616c02339c16952935f2b58b873"
+ ],
+ "assets/textures/leaf_cherry_spring.png": [
+  "assets/textures/leaf_cherry_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "6f0586c6f9c911787ba9c53bd2a212117be5183e"
+ ],
  "assets/textures/leaf_ginkgo.png": [
   "assets/textures/leaf_ginkgo_lite.ktx2",
   512,
@@ -174,6 +254,22 @@
   true,
   false,
   "2f1f6930506905bc92c64c4deeb9ebb821c2a904"
+ ],
+ "assets/textures/leaf_ginkgo_autumn.png": [
+  "assets/textures/leaf_ginkgo_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "ed1c43798fbeb9781aba26d134cc914f424cc6eb"
+ ],
+ "assets/textures/leaf_ginkgo_spring.png": [
+  "assets/textures/leaf_ginkgo_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "870d9790a95bc9f6efe558a8f1c79d54a77a5544"
  ],
  "assets/textures/leaf_ivy.png": [
   "assets/textures/leaf_ivy_lite.ktx2",
@@ -183,6 +279,22 @@
   false,
   "7c08a917b1cd3e6f91da90acc039a3dfa7a0fd95"
  ],
+ "assets/textures/leaf_ivy_autumn.png": [
+  "assets/textures/leaf_ivy_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "f61e642953ac3ea8fd5b854f33f21d8d604825a3"
+ ],
+ "assets/textures/leaf_ivy_spring.png": [
+  "assets/textures/leaf_ivy_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "8f813d46884eb3f3422a90c0b1f7910a7bafae65"
+ ],
  "assets/textures/leaf_magnolia.png": [
   "assets/textures/leaf_magnolia_lite.ktx2",
   512,
@@ -190,6 +302,22 @@
   true,
   false,
   "de2310db03c1655ec64c3ee62b53f9e680ae7790"
+ ],
+ "assets/textures/leaf_magnolia_autumn.png": [
+  "assets/textures/leaf_magnolia_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "68f2c30fce5688b0ed707f336bd63312909589c3"
+ ],
+ "assets/textures/leaf_magnolia_spring.png": [
+  "assets/textures/leaf_magnolia_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "52ab2bb30a181f1bdee345f2095beeb118b1e2ed"
  ],
  "assets/textures/leaf_maple.png": [
   "assets/textures/leaf_maple_lite.ktx2",
@@ -199,6 +327,22 @@
   false,
   "bce9f831cfd729ca6b1d46bca3e8ce45e8871a77"
  ],
+ "assets/textures/leaf_maple_autumn.png": [
+  "assets/textures/leaf_maple_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "4be5659eed2b5f1bff3ee2176f392a8348b4123d"
+ ],
+ "assets/textures/leaf_maple_spring.png": [
+  "assets/textures/leaf_maple_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "f43ea53276f375353926a0da279242c89701ee12"
+ ],
  "assets/textures/leaf_oak.png": [
   "assets/textures/leaf_oak_lite.ktx2",
   512,
@@ -206,6 +350,22 @@
   true,
   false,
   "24b742333e6bbc86268f8a723203c701ce6c5f9b"
+ ],
+ "assets/textures/leaf_oak_autumn.png": [
+  "assets/textures/leaf_oak_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "96f4d7749673b6383c15f32801a3808fd83c6b7f"
+ ],
+ "assets/textures/leaf_oak_spring.png": [
+  "assets/textures/leaf_oak_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "d2028409f42ae0d3ff34e7ccdade1e603fac3072"
  ],
  "assets/textures/leaf_pansy.png": [
   "assets/textures/leaf_pansy_lite.ktx2",
@@ -223,6 +383,22 @@
   false,
   "7aa81d8341a0b2065ed49e0d81d94e690fe6d075"
  ],
+ "assets/textures/leaf_peach_autumn.png": [
+  "assets/textures/leaf_peach_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "b8e28d2f065cdebe4d018de0fa38b4a3045e8b46"
+ ],
+ "assets/textures/leaf_peach_spring.png": [
+  "assets/textures/leaf_peach_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "58887e4408e30f669ccd9a5ecd795c652c40aca0"
+ ],
  "assets/textures/leaf_pine.png": [
   "assets/textures/leaf_pine_lite.ktx2",
   512,
@@ -238,6 +414,22 @@
   true,
   false,
   "6c133e1e8d11be94f4ccf4bb91d403b9e17d2e0d"
+ ],
+ "assets/textures/leaf_poplar_autumn.png": [
+  "assets/textures/leaf_poplar_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "ac7c5ff60cd0faa0b7ddcf13a7ff099b91fe5cd5"
+ ],
+ "assets/textures/leaf_poplar_spring.png": [
+  "assets/textures/leaf_poplar_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "7c5deb293d25e6f1af06ba0913f832fc44088d8e"
  ],
  "assets/textures/leaf_summerbed.png": [
   "assets/textures/leaf_summerbed_lite.ktx2",
@@ -255,6 +447,22 @@
   false,
   "69001fc5218c753efd453285b73d74e1b07a751a"
  ],
+ "assets/textures/leaf_tulip_autumn.png": [
+  "assets/textures/leaf_tulip_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "145aba0ceeccd2e18c6904f4627ba2c3c67d9860"
+ ],
+ "assets/textures/leaf_tulip_spring.png": [
+  "assets/textures/leaf_tulip_spring_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "b6321530726580d873c535d72d03974461210dec"
+ ],
  "assets/textures/leaf_zelkova.png": [
   "assets/textures/leaf_zelkova_lite.ktx2",
   512,
@@ -263,6 +471,14 @@
   false,
   "062ed708e14381c60d831bde0d21775028b5a538"
  ],
+ "assets/textures/leaf_zelkova_autumn.png": [
+  "assets/textures/leaf_zelkova_autumn_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "c0adef7996d482f69139bedf65029d7a8ba8e650"
+ ],
  "assets/textures/leaf_zelkova_spring.png": [
   "assets/textures/leaf_zelkova_spring_lite.ktx2",
   512,
@@ -270,6 +486,22 @@
   true,
   false,
   "39d37e05ad68e4f28a16cc45bcdc0a23c5c652c8"
+ ],
+ "assets/textures/litter_ginkgo.png": [
+  "assets/textures/litter_ginkgo_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "733d5d12fd574c0180c2ff1ad6fad1c2a96d3b8d"
+ ],
+ "assets/textures/litter_petals.png": [
+  "assets/textures/litter_petals_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "3d60605e4511903351c9ae174ac7cb65101ba39c"
  ],
  "assets/textures/notice_posters.png": [
   "assets/textures/notice_posters_lite.ktx2",
