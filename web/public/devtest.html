@@ -5,12 +5,52 @@
 <meta name="robots" content="noindex">
 <title>기기 시험: 사이의 쪽</title>
 <p>기기 시험(web/src/devtest.js)이 게임에서 나왔다가 돌아가는 동안 여는 쪽입니다.</p>
+<pre id="out"></pre>
 <script>
 // ?back: 뒤로 가기. ?go=<게임 주소의 ? 뒤>: 그 주소의 게임으로(이 사이트의 play.html 만)
-addEventListener('pageshow', () => setTimeout(() => {
-  const go = new URLSearchParams(location.search).get('go');
-  if (go !== null) location.href = `play.html?${go.replace(/^\?/, '')}`;
-  else if (/[?&]back\b/.test(location.search)) history.back();
-}, 1500));
+// ?bf=<아래 WAYS 의 차례>: 떠난 페이지를 브라우저가 통째로 남기지 않게 하는 방법마다, 나갔다가 뒤로 와서 남아 있었는지
+const Q = new URLSearchParams(location.search), out = document.querySelector('#out');
+const frame = (set) => new Promise((r) => { const f = document.createElement('iframe'); f.hidden = true; f.onload = () => r(); set(f); document.body.append(f); setTimeout(r, 3000); });
+const WAYS = {
+  none: () => {},
+  channel: () => { window.c = new BroadcastChannel('zz'); window.c.onmessage = () => {}; },
+  blank: () => frame((f) => { f.src = 'about:blank'; }),
+  srcdoc: () => frame((f) => { f.srcdoc = '<p>x'; }),
+  nostore: async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; for (let i = 0; i < 30 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100)); await frame((f) => { f.src = 'nokeep.html'; }); return document.querySelector('iframe').contentDocument?.title === '.' ? '' : '(틀을 서비스 워커가 답하지 않음)'; },
+  rtc: async () => { window.p = new RTCPeerConnection(); window.p.createDataChannel('x'); await window.p.setLocalDescription(await window.p.createOffer()); },
+  idb: () => new Promise((r) => { const q = indexedDB.open('zz', 1); q.onupgradeneeded = () => q.result.createObjectStore('a'); q.onsuccess = () => { const o = q.result.transaction('a', 'readwrite').objectStore('a'); const k = () => { o.get(1).onsuccess = k; }; k(); r(); }; q.onerror = r; }),
+};
+const names = Object.keys(WAYS), KEY = 'y97-bf';
+const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? []; } catch { return []; } };
+const show = () => { out.textContent = [...read(), read().length === names.length ? '== 끝 ==' : ''].join('\n'); };
+let left = false;
+addEventListener('pageshow', async (e) => {
+  if (Q.has('bf')) {
+    const i = +Q.get('bf') || 0, k = names[i];
+    if (!i && !e.persisted && !sessionStorage.getItem('y97-bf-at')) sessionStorage.removeItem(KEY);
+    show();
+    if (sessionStorage.getItem('y97-bf-at') === k) {          // (back from the other page)
+      sessionStorage.removeItem('y97-bf-at');
+      sessionStorage.setItem(KEY, JSON.stringify([...read(), `${k}: ${e.persisted ? '남아 있었음' : '남지 않음'} ${sessionStorage.getItem('y97-bf-err') ?? ''}`]));
+      sessionStorage.removeItem('y97-bf-err');
+      show();
+      if (i + 1 < names.length) setTimeout(() => { location.href = `devtest.html?bf=${i + 1}`; }, 600);
+      return;
+    }
+    if (left || read().length > i) return;
+    left = true;
+    let err = '';
+    try { err = await WAYS[k]() ?? ''; } catch (x) { err = `(${x.message})`; }
+    if (err) sessionStorage.setItem('y97-bf-err', err);
+    sessionStorage.setItem('y97-bf-at', k);
+    setTimeout(() => { location.href = 'devtest.html?back'; }, 800);
+    return;
+  }
+  setTimeout(() => {
+    const go = Q.get('go');
+    if (go !== null) location.href = `play.html?${go.replace(/^\?/, '')}`;
+    else if (Q.has('back')) history.back();
+  }, 1200);
+});
 </script>
 </html>
