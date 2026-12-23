@@ -2,6 +2,7 @@
 // (BrowserStack Live: .claude/skills/device-test, live.mjs makes the address). Fetched only with &devtest=... in it.
 //   &devtest=again:10      the game opened again and again in one tab, each time by another address (so that the page
 //                          left stays in the browser's memory for the back button), as soon as it has loaded
+//                          again:10,20: twenty seconds on foot in each before the next, as a player would
 //   &devtest=via:10        the same with a light page (devtest.html) between two games
 //   &devtest=back:3        to the light page and back: the game as it was, or loaded anew; is it drawn
 //   &devtest=fps:x,y;x,y   on foot at each spot, the four ways round and the first way (north) once more: frames a second
@@ -77,10 +78,11 @@ async function settled() {
 
 const TRIALS = {
   async again(t, via = false) {
-    const n = +ARG || 10;
+    const [n = 10, rest = 0] = ARG.split(',').map(Number).filter(Boolean);
     st.i++;
     row(`${st.i}번째 ${secs(t)}초 · ${context()}${st.freed > 1 ? ` · 앞의 것 ${(st.freed / 1e6).toFixed(0)} MB 비움` : ''}`);
     await nap(500);
+    if (rest) { document.querySelector('#start').click(); await nap(rest * 1000); }
     if (st.i >= n) return end();
     const url = address(st.i);
     leave(via ? `${LIGHT}?go=${encodeURIComponent(url.slice(url.indexOf('?')))}` : url);

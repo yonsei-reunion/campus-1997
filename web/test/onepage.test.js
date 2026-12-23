@@ -74,8 +74,10 @@ test('떠나는 게임은 WebGL 컨텍스트를 놓고, 컴퓨터에서 뒤로 �
   assert.equal(lost, 0);
   assert.equal(letGo({ persisted: false }, renderer), true);
   assert.equal(lost, 1);
-  assert.equal(letGo({ persisted: true }, renderer, { phone: true }), true);      // (폰: 되살아나면 새로 부름)
+  let stopped = 0;
+  assert.equal(letGo({ persisted: true }, renderer, { phone: true, workers: new Set([{ terminate: () => { stopped++; } }]) }), true);      // (폰: 되살아나면 새로 부름)
   assert.equal(lost, 2);
+  assert.equal(stopped, 1);
 });
 
 test('폰에서 떠나는 게임은 모델의 배열을 그 자리에서 비운다', () => {

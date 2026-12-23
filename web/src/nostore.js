@@ -17,16 +17,17 @@ export async function askAgain({ nav = navigator, loc = location, store = () => 
   return true;
 }
 
-// A game lets go of what is big as it is left: its WebGL context and the arrays of its models. The browser throws the
+// A game lets go of what is big as it is left: its WebGL context, its workers and the arrays of its models. The browser throws the
 // page away late or in part: Chrome's next game runs in the same process, and a page dropped from the back button's
 // memory (onepage.js) still held its 220 MB of arrays there after a forced collection (headless Chromium). Ten games
 // opened one straight after another closed the tab at the tenth, on an iPhone 13 and a Galaxy S23. On a computer a page
 // that is kept (persisted: the back button brings it as it was) keeps its own; on a phone it goes too, and the page
 // loads itself anew if it does come back. Returns whether it did (the bytes given back, if it can say).
-export function letGo(e, renderer, { phone = false, scene, mats } = {}) {
+export function letGo(e, renderer, { phone = false, scene, mats, workers = [] } = {}) {
   if (!renderer || (e.persisted && !phone)) return false;
   renderer.setAnimationLoop?.(null);
   renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();
+  for (const w of [...workers]) w.terminate();
   return scene ? emptied(scene, mats) || true : true;
 }
 
@@ -44,6 +45,7 @@ export function emptied(scene, mats = []) {
     for (const m of t.mipmaps ?? []) take(m?.data);
     take(t.image?.data);
     if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
+    if (typeof HTMLCanvasElement !== 'undefined' && t.image instanceof HTMLCanvasElement) t.image.width = t.image.height = 0;
   };
   const material = (m) => {
     if (!m || seen.has(m)) return;

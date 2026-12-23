@@ -20,9 +20,17 @@ if (typeof BroadcastChannel === 'function') {
 }
 
 if (__BUILD__ !== 'dev') askAgain();
+// (the page's workers, the decoders' WebAssembly memory in them: known here because this module is the first to run)
+const workers = new Set();
+if (typeof Worker === 'function') {
+  window.Worker = class extends Worker {
+    constructor(...a) { super(...a); workers.add(this); }
+    terminate() { workers.delete(this); super.terminate(); }
+  };
+}
 let gone = false;
 addEventListener('pagehide', (e) => {
   const Y = window.__y97;
-  gone = window.__letgo = letGo(e, Y?.renderer, { phone: Y?.mobile, scene: Y?.scene, mats: Y?.lib?.mats?.values() });
+  gone = window.__letgo = letGo(e, Y?.renderer, { phone: Y?.mobile, scene: Y?.scene, mats: Y?.lib?.mats?.values(), workers });
 });
 addEventListener('pageshow', (e) => { if (e.persisted && gone) location.reload(); });
