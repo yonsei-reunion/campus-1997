@@ -26,7 +26,7 @@ import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, 
 import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { TouchControls } from './touch.js';
-import { AutoScale } from './autoscale.js';
+import { AutoScale, scaleRules } from './autoscale.js';
 import { Memos, siteBoards } from './memos.js';
 import { onulBoards } from './onulboards.js';
 import { WalkLabels } from './labels.js';
@@ -2752,14 +2752,13 @@ async function main() {
   crowd.view = crowdView;
   if (townCrowd) townCrowd.view = crowdView;
   // the render scale, down a step where the walk's frames are slow and a smaller picture is faster (autoscale.js):
-  // computers by 1.25, 1.0, 0.8 under 25 frames a second; phones once, to 1.0, under about 36 (TECH_NOTE.md)
-  const autoScale = new AutoScale(scale0, MOBILE ? 1 : 0.8, MOBILE ? 28 : 40, (r) => {
+  // computers by 1.25, 1.0, 0.75, phones once, to 1.0 (TECH_NOTE.md)
+  const autoScale = new AutoScale(scale0, scaleRules(MOBILE), (r) => {
     renderer.setPixelRatio(r);
     post.composer.setPixelRatio(r);
     renderer.setSize(innerWidth, innerHeight);
     post.setSize(innerWidth, innerHeight);
-  }, () => { if (!autoScale.said) ui.toast('화면이 느려서 해상도를 낮췄어요', 3500); autoScale.said = true; },      // (once)
-  MOBILE ? { steps: [1], beat: true } : {});
+  }, () => { if (!autoScale.said) ui.toast('화면이 느려서 해상도를 낮췄어요', 3500); autoScale.said = true; });      // (once)
   const frame = () => {
     if (!recording) autoScale.frame((started || bird.active) && !paused && !document.hidden);
     if (lateBags.length) wearBags(4);
