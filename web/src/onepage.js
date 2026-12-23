@@ -9,7 +9,7 @@
 // game in a tab was closed while it loaded). It does not keep a page whose own answer said no-store, and GitHub Pages
 // cannot say so: the service worker does (public/sw.js). The very first game on a phone was asked for before there was a
 // worker, so on Safari it is asked for once more as soon as the worker has the page, a moment after it opened.
-import { askAgain } from './nostore.js';
+import { askAgain, letGo } from './nostore.js';
 
 if (typeof BroadcastChannel === 'function') {
   const line = new BroadcastChannel('y97-game');
@@ -19,3 +19,4 @@ if (typeof BroadcastChannel === 'function') {
 }
 
 if (__BUILD__ !== 'dev') askAgain();
+addEventListener('pagehide', (e) => letGo(e, window.__y97?.renderer));

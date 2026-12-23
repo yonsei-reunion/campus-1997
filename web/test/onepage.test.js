@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { askAgain } from '../src/nostore.js';
+import { askAgain, letGo } from '../src/nostore.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME = IPHONE.replace('Version/17.5', 'CriOS/140.0.0.0');
@@ -64,4 +64,14 @@ test('이미 워커가 맡았거나, 아이폰이 아니거나, 늦었거나, �
 test('게임은 three 보다 먼저 이것을 부른다', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(main.indexOf("import './onepage.js'") >= 0 && main.indexOf("import './onepage.js'") < main.indexOf("from 'three'"));
+});
+
+test('되살아나지 않을 게임은 떠날 때 WebGL 컨텍스트를 놓고, 남는 게임은 그대로 둔다', () => {
+  let lost = 0;
+  const renderer = { getContext: () => ({ getExtension: (k) => (k === 'WEBGL_lose_context' ? { loseContext: () => { lost++; } } : null) }) };
+  assert.equal(letGo({ persisted: true }, renderer), false);
+  assert.equal(letGo({ persisted: false }, undefined), false);     // (만들기도 전에 떠남)
+  assert.equal(lost, 0);
+  assert.equal(letGo({ persisted: false }, renderer), true);
+  assert.equal(lost, 1);
 });

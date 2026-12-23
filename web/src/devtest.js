@@ -124,6 +124,8 @@ if (TRIALS[KIND] && !st.end) {
   if (st.open && !st.leaving) { st.closed++; st.rows.push(`!! ${st.i + 1}번째에서 페이지가 닫혔다 다시 열림`); }
   st.open = true; st.leaving = false;
   save(); show('불러오는 중');
+  // (gone by the page's own doing, a reload for a newer deploy or under the service worker: a page the phone closes says nothing)
+  addEventListener('pagehide', () => { if (!st.end) { st.leaving = true; save(); } });
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     st = JSON.parse(localStorage.getItem(KEY)) ?? st;
