@@ -56,9 +56,6 @@ export const MOBILE = matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.t
 // A phone's copy of a big texture (tools/mobile_textures.py), when there is one no larger than `max`, the size the phone
 // shrinks that texture to anyway: the phone then downloads only what it uploads.
 const PHONE = __PHONE__;
-// What the loading screen downloads in place of the baked sun map and the environment light (tools/first_textures.py;
-// bakedshadow.js, env.js)
-export const FIRST_COPIES = __FIRST_COPIES__;
 // one download for a file that several parts read (the ground maps: the terrain's textures and the CPU copies that
 // grass, falling leaves, footsteps and the map read from them). They asked at the same time and each fetched it whole
 // (about 1.6 MB twice). The blob stays 30 s after it came, for a reader that asks a little later.
@@ -129,7 +126,11 @@ export const LITE = liteMode();
 //                         at a time instead, each waited for (warmup.js compileInSlices)
 //              ktx        the GPU-compressed copies of the textures (materials.js ktxCopy): the images as before
 //              far        the cells' stand-ins made already (chunks.js liteFar): no hall past the cells' reach
+//              first      the small copies the loading screen takes first (FIRST_COPIES): the big files as before
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
+// What the loading screen downloads in place of the baked sun map and the environment light (tools/first_textures.py;
+// bakedshadow.js, env.js)
+export const FIRST_COPIES = SKIP.has('first') ? {} : __FIRST_COPIES__;
 // The shaders a few at a time, each waited for (warmup.js compileInSlices), where the browser could compile them all
 // at once in the background (three's compileAsync on KHR_parallel_shader_compile): on an iPhone and an iPad. An
 // iPhone 13 (4 GB, iOS 17.5, a real device, 2026-12-16) lost its WebGL context within seconds of every such compile

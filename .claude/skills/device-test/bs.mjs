@@ -18,6 +18,7 @@
 // (#loadnote), WebGL 컨텍스트를 잃은 창(#gl-lost), &gpulog 가 있으면 GPU 요청량(window.__gpu.line)과 화면의 진단
 // 줄(「닫히기 전」 · 「더미」 · 「지난번」), 끝에 브라우저가 알려 준 그래픽 카드 이름 · 폰의 길인지 · 작은 텍스처
 // 모드인지, GPU 요청량의 최대 · 마지막 로딩 표시의 시각 · 걷는 동안 마지막 20초의 초당 프레임 수.
+// 그 아래 로딩 단계마다 시작된 시각(초).
 // 페이지가 닫히면 폰의 브라우저가 저절로 다시 열고, 그 로딩의 안내와 「닫히기 전」 줄에 닫힌 자리가 나온다.
 import fs from 'fs';
 import path from 'path';
@@ -58,6 +59,7 @@ const STATE = `
     gpu: window.__gpu ? window.__gpu.line : null, peak: window.__gpu ? window.__gpu.peak : null,
     fps: window.__gpu ? window.__gpu.hist.slice(-20).map(function (h) { return h[8]; }).join(',') : null,
     mark: window.__y97 && window.__y97.loading && window.__y97.loading.state.marks.length ? window.__y97.loading.state.marks[window.__y97.loading.state.marks.length - 1][0] : null,
+    marks: window.__y97 && window.__y97.loading ? window.__y97.loading.state.marks : null,
     walking: !!(q('#intro') && q('#intro').hidden), rec: rec,
     diag: Array.prototype.filter.call(document.querySelectorAll('body > div'), function (d) { return /^(닫히기 전|더미|지난번)/.test(d.textContent); }).map(function (d) { return d.textContent; }).join(' / ') || null,
     title: document.title, href: location.href };`;
@@ -107,6 +109,7 @@ async function run({ device, os, windows = null, browser = null, size = null, ur
         if (st.diag && /닫히기 전|지난번/.test(st.diag) && !result.loads) result.loads = 1;     // (이 탭이 한 번 닫혔다 다시 열린 것)
         if (st.gpu) result.gpu = st.gpu;
         if (st.mark) result.mark = st.mark;
+        if (st.marks && st.marks.length) result.marks = st.marks;
         if (st.peak) result.peak = st.peak;
         if (st.fps && st.walking) result.fps = st.fps;
         if (st.lost) result.lost = st.lost;
@@ -141,6 +144,11 @@ async function run({ device, os, windows = null, browser = null, size = null, ur
     await wd(id, 'DELETE', '').catch(() => {});
   }
   console.log(T(), `결과: ${result.done ? '로딩 끝' : '로딩 못 끝냄'}${result.loads ? `, 다시 열림 ${result.loads}번` : ''}${result.lost ? ', 컨텍스트 잃음' : ''}${result.walked ? ', 걷기 시작' : ''}${result.gpu ? ` · ${result.gpu}` : ''}${result.peak ? ` · 최대 ${result.peak} MB` : ''}${result.mark ? ` · 마지막 로딩 표시 ${(result.mark / 1000).toFixed(1)}초` : ''}${result.fps ? ` · 마지막 20초의 초당 프레임 ${result.fps}` : ''}`);
+  if (result.marks) {              // (같은 글이 이어지면 처음 나온 때)
+    const at = new Map();
+    for (const [t, k] of result.marks) if (k && !at.has(k)) at.set(k, t);
+    console.log(T(), '단계가 시작된 시각:', [...at].map(([k, t]) => `${k} ${(t / 1000).toFixed(1)}`).join(' · '));
+  }
   console.log(T(), `녹화 · 콘솔: https://automate.browserstack.com/dashboard/v2/sessions/${id}`);
   return result;
 }
