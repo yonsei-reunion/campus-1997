@@ -3,11 +3,19 @@
 // the fifth load closed the tab (TECH_NOTE.md 「잇따라 열 때 닫히는 탭」). A kept page that is sent a message on a channel it
 // listens to is thrown away by Chrome, so a game that starts says so: the games left behind go, and until then one
 // step back still brings the last of them as it was. A game open in another tab hears it too and does nothing.
-// Letting the context alone go at pagehide was not enough (the sixth load closed the tab). Safari on iPhone keeps pages
-// too; what throws them away there is not known.
+// Letting the context alone go at pagehide was not enough (the sixth load closed the tab).
+//
+// Safari does not heed the channel (iPhone 13, iOS 17: nor a frame, WebRTC or an open database transaction; the second
+// game in a tab was closed while it loaded). It does not keep a page whose own answer said no-store, and GitHub Pages
+// cannot say so: the service worker does (public/sw.js). The very first game on a phone was asked for before there was a
+// worker, so on Safari it is asked for once more as soon as the worker has the page, a moment after it opened.
+import { askAgain } from './nostore.js';
+
 if (typeof BroadcastChannel === 'function') {
   const line = new BroadcastChannel('y97-game');
   line.onmessage = () => {};           // (a listener: without one the message is not delivered, and the page stays)
   line.postMessage('start');
   window.__onepage = line;             // (held: a channel nobody holds may be collected)
 }
+
+if (__BUILD__ !== 'dev') askAgain();

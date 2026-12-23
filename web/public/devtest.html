@@ -10,15 +10,9 @@
 // ?back: 뒤로 가기. ?go=<게임 주소의 ? 뒤>: 그 주소의 게임으로(이 사이트의 play.html 만)
 // ?bf=<아래 WAYS 의 차례>: 떠난 페이지를 브라우저가 통째로 남기지 않게 하는 방법마다, 나갔다가 뒤로 와서 남아 있었는지
 const Q = new URLSearchParams(location.search), out = document.querySelector('#out');
-const frame = (set) => new Promise((r) => { const f = document.createElement('iframe'); f.hidden = true; f.onload = () => r(); set(f); document.body.append(f); setTimeout(r, 3000); });
 const WAYS = {
   none: () => {},
-  channel: () => { window.c = new BroadcastChannel('zz'); window.c.onmessage = () => {}; },
-  blank: () => frame((f) => { f.src = 'about:blank'; }),
-  srcdoc: () => frame((f) => { f.srcdoc = '<p>x'; }),
-  nostore: async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; for (let i = 0; i < 30 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100)); await frame((f) => { f.src = 'nokeep.html'; }); return document.querySelector('iframe').contentDocument?.title === '.' ? '' : '(틀을 서비스 워커가 답하지 않음)'; },
-  rtc: async () => { window.p = new RTCPeerConnection(); window.p.createDataChannel('x'); await window.p.setLocalDescription(await window.p.createOffer()); },
-  idb: () => new Promise((r) => { const q = indexedDB.open('zz', 1); q.onupgradeneeded = () => q.result.createObjectStore('a'); q.onsuccess = () => { const o = q.result.transaction('a', 'readwrite').objectStore('a'); const k = () => { o.get(1).onsuccess = k; }; k(); r(); }; q.onerror = r; }),
+  nostore: () => (navigator.serviceWorker?.controller ? '' : '(서비스 워커가 맡지 않은 쪽)'),       // (sw.js 가 ?bf=1 을 no-store 로 답함)
 };
 const names = Object.keys(WAYS), KEY = 'y97-bf';
 const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? []; } catch { return []; } };
@@ -26,6 +20,10 @@ const show = () => { out.textContent = [...read(), read().length === names.lengt
 let left = false;
 addEventListener('pageshow', async (e) => {
   if (Q.has('bf')) {
+    if (!e.persisted && Q.get('bf') === '0' && !navigator.serviceWorker.controller) {       // (the first page of a new phone)
+      await navigator.serviceWorker.register('./sw.js');
+      for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100));
+    }
     const i = +Q.get('bf') || 0, k = names[i];
     if (!i && !e.persisted && !sessionStorage.getItem('y97-bf-at')) sessionStorage.removeItem(KEY);
     show();
