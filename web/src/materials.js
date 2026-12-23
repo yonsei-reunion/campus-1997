@@ -197,15 +197,15 @@ const BITMAPS = (() => {
 let decoder;                     // the worker (null: none)
 const decoding = new Map();      // id -> { res, again }
 let decodeId = 0;
-async function decodeHere(url, share, opts, max) {
+async function decodeHere(url, share, opts, max, size) {
   const b = await (share ? sharedBlob(url) : fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); }));
   let img = await createImageBitmap(b, opts);
-  if (Math.max(img.width, img.height) > max) {          // (shrunk off the main thread too)
+  if (size || Math.max(img.width, img.height) > max) {          // (made smaller, or drawn up to size, off the main thread too)
     const s = max / Math.max(img.width, img.height);
-    const small = await createImageBitmap(img, { resizeWidth: Math.max(1, Math.round(img.width * s)),
-      resizeHeight: Math.max(1, Math.round(img.height * s)), resizeQuality: 'high' });
+    const [w, h] = size ?? [Math.max(1, Math.round(img.width * s)), Math.max(1, Math.round(img.height * s))];
+    const to = await createImageBitmap(img, { resizeWidth: w, resizeHeight: h, resizeQuality: size ? 'medium' : 'high' });
     img.close();
-    img = small;
+    img = to;
   }
   return img;
 }
@@ -217,15 +217,15 @@ async function decodeHere(url, share, opts, max) {
 const TURNS = !MOBILE ? Infinity : LITE ? 2 : 4;
 let decodingNow = 0;
 const turns = [];                // the waiting decodes: () => void
-function decode(url, share, opts, max) {
-  if (decodingNow >= TURNS) return new Promise((res, rej) => turns.push(() => decode(url, share, opts, max).then(res, rej)));
+function decode(url, share, opts, max, size) {
+  if (decodingNow >= TURNS) return new Promise((res, rej) => turns.push(() => decode(url, share, opts, max, size).then(res, rej)));
   decodingNow++;
-  const p = decodeNow(url, share, opts, max);
+  const p = decodeNow(url, share, opts, max, size);
   const next = () => { decodingNow--; turns.shift()?.(); };
   p.then(next, next);
   return p;
 }
-function decodeNow(url, share, opts, max) {
+function decodeNow(url, share, opts, max, size) {
   if (decoder === undefined) {
     try {
       decoder = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' });
@@ -241,11 +241,11 @@ function decodeNow(url, share, opts, max) {
       };
     } catch { decoder = null; }
   }
-  if (share || !decoder) return decodeHere(url, share, opts, max);
+  if (share || !decoder) return decodeHere(url, share, opts, max, size);
   return new Promise((res, rej) => {
     const id = decodeId++;
-    decoding.set(id, { res, rej, again: () => decodeHere(url, share, opts, max).then(res, rej) });
-    decoder.postMessage({ id, url: new URL(url, location.href).href, opts, max });
+    decoding.set(id, { res, rej, again: () => decodeHere(url, share, opts, max, size).then(res, rej) });
+    decoder.postMessage({ id, url: new URL(url, location.href).href, opts, max, size });
   });
 }
 
@@ -291,7 +291,8 @@ function liteMax(url, max) {
 // An ImageBitmap carries its own orientation and colour handling (WebGL's unpack flags do not apply to it): flipped
 // and colour-managed here as three would have the <img> uploaded, the alpha never premultiplied.
 // keep: its image stays in the page after it is up (upload above: another WebGL context will take it too).
-export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false } = {}, onLoad, onError) {
+// size: [w, h] the image is drawn up to (canPaste browsers only: bakedshadow.js).
+export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false, size = null } = {}, onLoad, onError) {
   if (LITE) max = liteMax(url, max);
   if (GPULOG) (window.__texAsked ??= []).push({ url, srgb, flipY, max, share, keep });
   const [ktx, mean] = (!keep && ktxCopy(url, srgb, flipY)) || [];
@@ -312,7 +313,7 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   if (first) firstsLeft++;
   const wait = ordered && !share && !first && (modelsLeft || firstsLeft) ? new Promise((go) => heldBack.push(go)) : null;
   if (ktx) Object.assign(t.userData, { ktx, max, mean });
-  const plain = () => decode(url, share, opts, max);
+  const plain = () => decode(url, share, opts, max, size);
   // (no compressed one after all, its transcoder blocked or failing: the image)
   const get = !ktx ? plain : () => loadKtx(ktx).catch(() => {
     delete t.userData.ktx;
@@ -327,6 +328,21 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   }).catch((e) => { console.warn('texture not loaded:', e?.message ?? e); onError?.(e); })
     .finally(() => { if (first) { firstsLeft--; letGo(); } });
   return t;
+}
+
+// The image of src (a texture imageTexture made, itself never sent up) into t, which is up on the GPU, from texel x, y on:
+// t's storage and the texture stay as they are. rows: that many rows a frame, so that a big one does not hold a frame
+// (null: all at once); the smaller levels are made once, after the last.
+export const canPaste = BITMAPS;
+export async function paste(t, src, x = 0, y = 0, rows = null) {
+  const { width: w, height: h } = src.image, step = rows ?? h, mips = t.generateMipmaps;
+  for (let r = 0; r < h; r += step) {
+    if (r) await new Promise((ok) => requestAnimationFrame(ok));
+    const to = Math.min(h, r + step);
+    t.generateMipmaps = mips && to === h;
+    gpu.copyTextureToTexture(src, t, new THREE.Box2(new THREE.Vector2(0, r), new THREE.Vector2(w, to)), new THREE.Vector2(x, y + r));
+    t.generateMipmaps = mips;
+  }
 }
 
 // A phone short of memory (util.js LITE) takes a texture GPU-compressed where there is a KTX2 copy of its file

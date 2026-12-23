@@ -4,7 +4,7 @@ import '@fontsource/jua/400.css';
 import '@fontsource/hahmlet/800.css';
 import '@fontsource/do-hyeon/400.css';
 import * as THREE from 'three';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { loadEnv } from './env.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
@@ -294,7 +294,7 @@ async function main() {
   const halls = ['baekyangro.glb', 'campus_town_ground.glb'].map((f) => MODELS + f);
   prefetch(halls);
   prefetch([...PROPS.map((n) => `${MODELS}props/${n}.glb`), ...castFiles(Object.keys(PEOPLE))], 'low');
-  const envHdr = new RGBELoader().loadAsync(versioned('assets/hdri/env_1k_nosun.hdr'));
+  const envHdr = loadEnv();
   const [campus, matDefs, skyMeta, nearData, farData, entrances, southData, northData, cells] = await Promise.all([
     json('data/campus.json').then((c) => {
       prefetch(vegFiles(c).map((f) => MODELS + f), 'low');
@@ -3079,6 +3079,8 @@ async function main() {
     });
   }
   board.userData.pin().then(() => { boardIn = true; });
+  window.__y97.sunFull = false;
+  Promise.resolve(sunMap.full()).then(() => { window.__y97.sunFull = true; });      // (the baked shadows' full map: bakedshadow.js)
   // the rest of the halls and landmarks, the nearest to the view first (src/chunks.js); each set in once its
   // textures are in and its shaders compiled: then the walker's walls, the sun's shadows and the atmosphere take it
   chunks.renderer = renderer;

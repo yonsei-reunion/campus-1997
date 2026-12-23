@@ -82,6 +82,9 @@ fs.writeFileSync(OUT_GROUND, png(res.lw, res.lh, lift));
   const py = path.join(here, '../.venv/bin/python');
   const r = spawnSync(fs.existsSync(py) ? py : 'python3', [path.join(here, 'webp_textures.py'), OUT, OUT_GROUND], { stdio: 'inherit' });
   if (r.status !== 0) console.warn('no WebP copies of the sun maps: run python tools/webp_textures.py');
+  // (and what the loading screen takes first of it)
+  const f = spawnSync(fs.existsSync(py) ? py : 'python3', [path.join(here, 'first_textures.py')], { stdio: 'inherit' });
+  if (f.status !== 0) console.warn('no first copies of the sun map: run python tools/first_textures.py');
 }
 let lit = 0, raised = 0, top = 0, full = 0;
 for (const v of data) lit += v;

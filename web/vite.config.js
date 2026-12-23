@@ -97,6 +97,21 @@ function phoneKtx() {
   return out;
 }
 
+// The smaller files the loading screen takes first (tools/first_textures.py): source -> its copies and what the game
+// needs to read them, for the sources they were made from as they are now (src/util.js FIRST_COPIES)
+function firstCopies() {
+  const pub = new URL('./public/', import.meta.url).pathname;
+  let rec = {};
+  try { rec = JSON.parse(readFileSync(new URL('../tools/first_sources.json', import.meta.url), 'utf8')); } catch { /* none yet */ }
+  const out = {};
+  for (const [key, { sha, ...c }] of Object.entries(rec)) {
+    if (!existsSync(join(pub, key)) || createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') !== sha) continue;
+    if (Object.values(c).every((f) => typeof f !== 'string' || existsSync(join(pub, f)))) out[key] = c;
+  }
+  return out;
+}
+const FIRST_COPIES = firstCopies(), ENV = 'assets/hdri/env_1k_nosun.hdr';
+
 // The cells' stand-ins for a phone short of memory (tools/far_cells.mjs): offered only while the two GLBs the cells
 // are cut from are the ones they were made from (src/chunks.js liteFar)
 function farFresh() {
@@ -112,7 +127,7 @@ function farFresh() {
 const FIRST = ['data/campus.json', 'data/materials.json', 'data/sky.json', 'data/entrances.json', 'data/terrain_near.bin',
   'data/terrain_far.bin', 'data/terrain_south.bin', 'data/terrain_north.bin', 'assets/models/campus/chunks.json',
   'assets/models/campus/landmarks_base.glb', 'assets/models/campus/buildings_base.glb', 'assets/models/baekyangro.glb',
-  'assets/models/campus_town_ground.glb', 'assets/hdri/env_1k_nosun.hdr'];
+  'assets/models/campus_town_ground.glb', FIRST_COPIES[ENV]?.copy ?? ENV];
 
 // 추억 카드(campus.json 의 landmarks)에서 첫 페이지의 「추억 카드」 탭(src/home.js loadCards)이 쓰는 것만 뽑은 모듈:
 // 첫 페이지가 2 MB 인 campus.json 을 받지 않게. 사진 주소는 게임이 받는 주소 그대로(src/util.js versioned 와 같은 규칙)
@@ -186,6 +201,7 @@ export default defineConfig(({ command }) => {
     define: {
       __BUILD__: JSON.stringify(build),
       __ASSETS__: JSON.stringify(hashes),
+      __FIRST_COPIES__: JSON.stringify(FIRST_COPIES),
       __PHONE__: JSON.stringify(phoneCopies()),
       __LITE_KTX__: JSON.stringify(liteCopies()),
       __PHONE_KTX__: JSON.stringify(phoneKtx()),

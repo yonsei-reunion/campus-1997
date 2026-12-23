@@ -104,6 +104,15 @@ test('폰용 작은 텍스처가 지금 원본에서 만든 것(아니면 python
   for (const [src, [, size]] of rec) assert.ok(size <= LIMITS.phoneSide, src);
 });
 
+test('시작 전에 받는 작은 사본이 지금 원본에서 만든 것(아니면 python tools/first_textures.py)', () => {
+  const rec = json('tools/first_sources.json');
+  for (const [src, { sha, ...c }] of Object.entries(rec)) {
+    assert.equal(sha1(pub(src)), sha, src);
+    for (const f of Object.values(c).filter((v) => typeof v === 'string')) assert.ok(existsSync(pub(f)), f);
+  }
+  assert.equal(Object.keys(rec).length, 2);
+});
+
 test('아이폰의 먼 건물 대역이 지금 GLB 에서 만든 것(아니면 node tools/far_cells.mjs <포트>)', () => {
   const { src } = json('web/public/assets/models/far/index.json');
   for (const k of ['buildings', 'landmarks']) assert.equal(sha1(pub(`assets/models/campus_${k}.glb`)), src[k], k);

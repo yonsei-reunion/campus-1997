@@ -12,8 +12,8 @@
 // Higher up, the walls and roofs of the halls and landmarks carry their own sun shadow per corner (the alpha of the
 // attribute blender/bake.py writes): on phones that is their shadow there (SUN_WALL); the desktop has its map.
 import * as THREE from 'three';
-import { versioned, LITE } from './util.js';
-import { patchShaderOwn, upload, imageTexture } from './materials.js';
+import { versioned, LITE, FIRST_COPIES } from './util.js';
+import { patchShaderOwn, upload, imageTexture, paste, canPaste } from './materials.js';
 
 // the baked rectangle (campus x = east, y = north, metres; every building and tree, and their shadows to the
 // north-west) and its size in texels: 31 cm texels
@@ -188,6 +188,13 @@ function rectTexture(t) {
   return t;
 }
 
+const fits = (t) => {
+  if (t.image.width === MAP_SIZE[0] && t.image.height === MAP_SIZE[1]) return true;
+  console.warn(`no baked sun shadows: ${URL} is ${t.image.width} x ${t.image.height}, not ${MAP_SIZE.join(' x ')} (tools/bake_sun_shadows.mjs)`);
+  return false;
+};
+const STRIP = 500;               // rows of the full map sent up in one frame
+
 export class SunMap {
   // walls: the halls' and landmarks' own baked shadow on their walls and roofs too (the phones: no shadow map)
   constructor(hf, { walls = false } = {}) {
@@ -207,21 +214,48 @@ export class SunMap {
     this.patched = new WeakSet();
   }
 
+  // Before the start button come the ground round the gate as it is (near) and the whole map at a third of its size (far),
+  // drawn up to the map's own and the near ground set into it; the full map, 2.5 MB, once the button is on (full).
+  // (tools/first_textures.py. Without fresh copies the full map comes first.)
   load() {
     // (data: flipY stays off, rectTexture; keep: the people's materials read both maps, in the small views with their
     // own WebGL context too, materials.js upload)
-    const opts = { srgb: false, keep: true };
-    imageTexture(versioned(URL), opts, (t) => {
-      // (an old map: its shadows would be misplaced. A phone short of memory has it smaller, materials.js liteMax)
-      if (!LITE && (t.image.width !== MAP_SIZE[0] || t.image.height !== MAP_SIZE[1])) {
-        console.warn(`no baked sun shadows: ${URL} is ${t.image.width} x ${t.image.height}, not ${MAP_SIZE.join(' x ')} (tools/bake_sun_shadows.mjs)`);
-        return;
-      }
-      rectTexture(t).anisotropy = 8;
-      upload(t);
+    const opts = { srgb: false, keep: true }, c = FIRST_COPIES[URL];
+    const get = (url, o = opts) => new Promise((ok, no) => imageTexture(versioned(url), o, ok, no));
+    const show = (t) => {
       this.texture = t;
       if (this._on) this.uniforms.uSunMap.value = t;
-    }, () => console.warn('no baked sun shadows:', URL));
+    };
+    const whole = () => get(URL).then((t) => {
+      // (an old map: its shadows would be misplaced. A phone short of memory has it smaller, materials.js liteMax)
+      if (!LITE && !fits(t)) return;
+      rectTexture(t).anisotropy = 8;
+      upload(t);
+      show(t);
+    }).catch(() => console.warn('no baked sun shadows:', URL));
+    this._full = null;
+    if (LITE) {                    // (the one copy, at the size it is shown)
+      if (c) get(c.lite).then((t) => { rectTexture(t).anisotropy = 8; upload(t); show(t); }, whole);
+      else whole();
+    } else if (!c || !canPaste) whole();
+    else {
+      const first = Promise.all([get(c.far, { ...opts, size: MAP_SIZE }), get(c.near)]).then(async ([t, near]) => {
+        rectTexture(t).anisotropy = 8;
+        upload(t);
+        await paste(t, near, ...c.at);
+        near.image.close?.();
+        show(t);
+        return t;
+      });
+      first.catch(whole);
+      this._full = () => first.then(async (t) => {
+        const f = await get(URL);
+        if (!fits(f)) return;
+        await paste(t, f, 0, 0, STRIP);
+        t.image.close?.();
+        t.image = f.image;         // (for the small views' contexts; this one has it already)
+      }).catch(() => { /* (the first map stays) */ });
+    }
     imageTexture(versioned(GROUND_URL), opts, (t) => {
       rectTexture(t).generateMipmaps = false;  // heights: never averaged across a terrace's edge in the distance
       t.minFilter = THREE.LinearFilter;
@@ -229,6 +263,13 @@ export class SunMap {
       this.uniforms.uSunLift.value = t;
     }, () => console.warn('no baked walked surface (the shadows on the bare terrain):', GROUND_URL));
     return this;
+  }
+
+  // the full map in the first one's place (main.js, once the start button is on); a promise of it
+  full() {
+    const go = this._full;
+    this._full = null;
+    return go?.();
   }
 
   get on() { return this._on; }

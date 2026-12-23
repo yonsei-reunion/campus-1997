@@ -1,6 +1,7 @@
 """Tone-map the CC0 Poly Haven 8k pure-sky HDRI into an LDR sky texture for the web
 (upper hemisphere only) and locate the sun direction. Then bake the environment light without the sun
-(env_1k_nosun.hdr) and measure what the sun's disc threw (sky.json sun_E), for the game's DirectionalLight."""
+(env_1k_nosun.hdr) and measure what the sun's disc threw (sky.json sun_E), for the game's DirectionalLight.
+Then python tools/first_textures.py: the copy of env_1k_nosun.hdr the game downloads."""
 import bpy, os, sys, json
 import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))

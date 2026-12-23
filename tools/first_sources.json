@@ -1,0 +1,20 @@
+{
+ "assets/textures/sun_shadow.png": {
+  "near": "assets/textures/sun_shadow_near.webp",
+  "at": [
+   352,
+   2576
+  ],
+  "far": "assets/textures/sun_shadow_far.webp",
+  "lite": "assets/textures/sun_shadow_2k.webp",
+  "sha": "335176d6dd2e562101cfd86d82e12fc060a0eca7"
+ },
+ "assets/hdri/env_1k_nosun.hdr": {
+  "copy": "assets/hdri/env_1k_nosun.webp",
+  "exp": [
+   120,
+   16
+  ],
+  "sha": "2170abd5f6159bfe16ba1d84ab842e423c65e481"
+ }
+}
