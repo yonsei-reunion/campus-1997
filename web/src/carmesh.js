@@ -4,7 +4,7 @@
 // The glass is opaque dark grey, the wheels do not turn. Street lights the rear lenses when braking.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pcss, globalPatch } from './materials.js';
+import { hasPicture, pcss, globalPatch } from './materials.js';
 
 // The cars' bodies in plan, [length, width] in metres (blender/cars.py SPECS L and W, blender/town.py's bus): what a
 // walker cannot walk into. A model's own box is some 25 cm wider, by its two door mirrors, which are no wall.
@@ -27,7 +27,7 @@ export function oneMesh(src, keep = null) {
     const n = g.attributes.position.count, m = o.material, name = m.name || '';
     if (name === 'light_red') rear.push([offset, n]);
     offset += n;
-    const c = name.startsWith('glass') ? GLASS : LAMP[name] ?? (m.map ? new THREE.Color(0.75, 0.75, 0.72) : m.color);
+    const c = name.startsWith('glass') ? GLASS : LAMP[name] ?? (hasPicture(m) ? new THREE.Color(0.75, 0.75, 0.72) : m.color);
     const col = new Float32Array(n * 3), paint = new Float32Array(n).fill(name === 'car_paint' ? 1 : 0);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));

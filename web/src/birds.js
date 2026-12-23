@@ -253,14 +253,13 @@ export class Birds {
       const pose = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
       pose.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aPose', pose);
-      // (a material of its own per kind: the pigeons carry a colour per bird and the magpies none, and one material
-      // drawn both ways looks its program up again at every switch)
+      // (a material of its own per kind; the magpies carry a colour per bird too, white, so that both link one program)
       const mat = birdMaterial();
       sunMap?.patch(mat, 1);
       globalPatch(mat);
       const im = new THREE.InstancedMesh(geo, mat, n);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (kind === 'pigeon') im.setColorAt(0, _c.setRGB(1, 1, 1));
+      for (let i = 0; i < n; i++) im.setColorAt(i, _c.setRGB(1, 1, 1));
       im.frustumCulled = false;
       im.receiveShadow = true;
       im.name = `birds_${kind}`;
@@ -552,7 +551,7 @@ export class Birds {
       _m.compose(_p.set(b.x, b.h, -b.y), _q, _s.setScalar(b.scale));
       im.setMatrixAt(i, _m);
       im.userData.pose.setXYZW(i, b.open, b.flap, b.headF, b.headD);
-      if (im.instanceColor) im.setColorAt(i, _c.setRGB(b.tint[0], b.tint[1], b.tint[2]));
+      if (b.kind === 'pigeon') im.setColorAt(i, _c.setRGB(b.tint[0], b.tint[1], b.tint[2]));
       // its patch on the ground, fading as it rises
       const up = b.h - b.gh;
       if (d2 < BLOB_R * BLOB_R && up < 2.5) {

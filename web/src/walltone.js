@@ -64,11 +64,14 @@ function shuffle() {
   vec2 wvG = vMapUv * uWallGrid.xy - uWallGrid.zw;
   vec2 wvDx = dFdx(wvG), wvDy = dFdy(wvG);
   vec2 wvPar = mod(floor(gl_FragCoord.xy), 2.0);
-  vec2 wvCell = floor(wvG - wvDx * (dFdx(wvPar.x) > 0.0 ? wvPar.x : 1.0 - wvPar.x)
+  vec2 wvOff = vec2(0.0), wvCell = vec2(0.0);
+  if (uWallKind.x > 0.0) {
+  wvCell = floor(wvG - wvDx * (dFdx(wvPar.x) > 0.0 ? wvPar.x : 1.0 - wvPar.x)
                           - wvDy * (dFdy(wvPar.y) > 0.0 ? wvPar.y : 1.0 - wvPar.y));
   vec2 wvRand = vec2(wvHash(wvCell, 1u), wvHash(wvCell, 2u));
-  vec2 wvOff = floor(wvRand * uWallGrid.xy) / max(uWallGrid.xy, vec2(1.0));
+  wvOff = floor(wvRand * uWallGrid.xy) / max(uWallGrid.xy, vec2(1.0));
   if (uWallGrid.x == 0.0) wvOff.x = wvRand.x;  // courses spanning the whole width
+  }
   vec2 wvUv = vMapUv + wvOff;
   #define vMapUv wvUv
   #ifdef USE_NORMALMAP
@@ -94,7 +97,7 @@ const BROAD = /* glsl */`
 function panelTone(shuffled) {
   return /* glsl */`
 #ifdef USE_MAP
-{
+if (uWallKind.x > 0.0) {
   ${shuffled ? '' : `vec2 wvG = vMapUv * uWallGrid.xy - uWallGrid.zw;
   vec2 wvDx = dFdx(wvG), wvDy = dFdy(wvG), wvCell = floor(wvG);`}
   float wvF = 1.0 - smoothstep(0.3, 0.7, max(length(wvDx), length(wvDy)));
@@ -110,7 +113,7 @@ function panelTone(shuffled) {
 // blotches back that do not repeat.
 const FLATTEN = /* glsl */`
 #ifdef USE_MAP
-{
+if (uWallKind.y > 0.0) {
   vec2 wvSz = vec2(textureSize(map, 0));
   vec2 wvTx = vMapUv * wvSz;
   float wvLod = max(log2(wvSz.x) - 3.0, log2(max(length(dFdx(wvTx)), length(dFdy(wvTx)))));
@@ -125,29 +128,27 @@ const FLATTEN = /* glsl */`
 export function wallTone(name, d, noise) {
   if (!d || !d.tex || d.weather === undefined) return null;
   const grid = GRID[d.tex];
-  const tone = grid && TONE[d.tex];
-  const shuffled = !!grid && !MOBILE;
-  const flat = !grid && !MOBILE && FLAT.has(d.tex);
-  const key = `wall${grid ? 'G' : ''}${flat ? 'F' : ''}`;
+  const flat = !grid && FLAT.has(d.tex);
+  const shuffled = !MOBILE;
   const edit = (sh) => {
     sh.uniforms.uWallNoise = noise;
-    // The program is shared. Each material keeps its own panel layout and colours.
-    if (grid) {
-      sh.uniforms.uWallGrid = { value: grid };
-      sh.uniforms.uWallTone = { value: tone };
-    }
+    // One program for all of them: each material keeps its own panel layout and colours, and says which of the two
+    // (panels, blotches taken out) it has in uWallKind. Uniform for the whole draw: the pixel skips what it has not
+    sh.uniforms.uWallKind = { value: [grid ? 1 : 0, flat ? 1 : 0] };
+    sh.uniforms.uWallGrid = { value: grid || [1, 1, 0, 0] };
+    sh.uniforms.uWallTone = { value: TONE[d.tex] || [0, 0] };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>${COMMON}
-${grid ? 'uniform vec4 uWallGrid; uniform vec2 uWallTone;' : ''}`)
+uniform vec4 uWallGrid; uniform vec2 uWallTone, uWallKind;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         ${WORLD}
         ${shuffled ? shuffle() : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${BROAD}
-        ${grid ? panelTone(shuffled) : ''}
-        ${flat ? FLATTEN : ''}`);
+        ${panelTone(shuffled)}
+        ${MOBILE ? '' : FLATTEN}`);
   };
-  return { key, edit };
+  return { key: 'wall', edit };
 }
 
 // ---------------------------------------------------------------------------- 4. arrises

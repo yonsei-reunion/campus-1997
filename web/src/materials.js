@@ -564,7 +564,9 @@ export function patchShader(m, key, edit) {
   const list = PATCHES.get(m);
   // once per material: an instanced copy shares its original's list, a baked copy replays the original's edits (its
   // entry's key names them all)
-  if (list.some((p) => p.key.split('|').includes(key))) return;
+  // (but for the baked sun shadow's, which a copy takes again as its own, last: a copy made after its original had it
+  // would else carry it in the middle and link a second program for the same shader)
+  if (list.some((p) => p.key.split('|').includes(key) && !(p.replayed && key === 'sun1'))) return;
   list.push({ key, edit });
   m.onBeforeCompile = (sh) => { for (const p of list) p.edit(sh); };
   m.customProgramCacheKey = () => list.map((p) => p.key).join('|');
@@ -952,13 +954,14 @@ const BAKE_AO = /* glsl */`
 function replay(m, v) {
   const mine = () => PATCHES.get(v).slice(1).map((p) => p.key);
   const theirs = () => { const own = mine(); return (PATCHES.get(m) || []).filter((p) => !own.includes(p.key)); };
-  return { get key() { return theirs().map((p) => p.key).join('|'); }, edit: (sh) => { for (const p of theirs()) p.edit(sh); } };
+  return { replayed: true, get key() { return theirs().map((p) => p.key).join('|'); }, edit: (sh) => { for (const p of theirs()) p.edit(sh); } };
 }
 
 // a copy of a library material for meshes with the baked attribute (white where one has none), with the original's
 // shader edits looked up at compile time first: also those made later (the season's, the baked sun shadow's)
 function bakedCopy(m) {
   const v = m.clone();
+  if (v.map === WHITE_MAP) v.map = null;      // (oneProgram's, given to the original: not the copy's own programs)
   v.userData = { ...m.userData, baked: true };
   v.defaultAttributeValues = { bake: [1, 1, 1, 1] };
   // (one the copy was given itself as well, by whichever came first - the baked sun shadow's, from main.js - is not
@@ -1087,23 +1090,32 @@ export class MaterialLibrary {
   // The halls' and landmarks' copy of a library material, reading their baked attribute (see BAKE_VERT above);
   // age scales the material's weathering (a building's GLB extras). It keeps the original's name and its shader
   // edits, also those made later. The leaves (ivy) take no shade from it but their wind (wallLeaf).
-  baked(m, age = 1) {
+  baked(m, age = 1, worn = false) {
     if (this.mats.get(m.name) !== m || !m.isMeshStandardMaterial) return m;
     if (m.vertexColors) return this.leafMats.includes(m) ? this.wallLeaf(m) : m;
     const key = `${m.name}|${age}`;
     let v = this.bakedMats.get(key);
     if (!v) {
       v = bakedCopy(m);
-      const weather = (this.defs[m.name]?.weather ?? 0) * age;
+      const weather = (this.defs[m.name]?.weather ?? 0) * age;       // (worn: the weathering's program even at 0)
       const { uBakeAO, uTerrain, uTerrainGrid } = this.uniforms;
       v.userData.uWeather = { value: weather };
       const uStreak = { value: this.defs[m.name]?.streak ?? 1 };
-      bakeShade(v, { uBakeAO, uTerrain, uTerrainGrid, uWeather: v.userData.uWeather, uStreak }, weather > 0);
+      bakeShade(v, { uBakeAO, uTerrain, uTerrainGrid, uWeather: v.userData.uWeather, uStreak }, weather > 0 || worn);
       const edge = edgeWear(this.defs[m.name]);               // worn arrises (walltone.js)
       if (edge) { patchShader(v, edge.key, edge.edit); v.defaultAttributeValues.edge = edge.none; }
       this.bakedMats.set(key, v);
     }
     return v;
+  }
+
+  // A tiled material drawn by a mesh that is neither instanced nor baked (one kerb, a few steps): the baked copy's
+  // program with nothing to show for it (the attributes read open and unworn, no weathering), instead of one of its own.
+  // Only for the program: the picture is the same.
+  unbaked(m) {
+    const d = this.defs[m.name];
+    if (this.mats.get(m.name) !== m || !d?.tex || d.family || d.joints || LITTER_MATS.has(m.name) || m.name.startsWith('bark')) return m;
+    return this.baked(m, 0, d.weather > 0);
   }
 
   // The plain colours (frame_silver, metal, trim_black …: a colour, a roughness and a metalness, no texture) merged
@@ -1161,6 +1173,7 @@ export class MaterialLibrary {
     if (!this.defs[name]) {
       const d = { ...f.def, tint: [1, 1, 1] };
       delete d.sat; delete d.streak; delete d._doc;
+      d.family = true;
       this.defs[name] = d;
     }
     let m = this.mats.get(name);
@@ -1253,22 +1266,25 @@ export class MaterialLibrary {
         side: THREE.DoubleSide,
       });
       m.normalScale.set(d.nor ?? 0.9, d.nor ?? 0.9);
-      if (d.recolor) {
-        // grass: keep the texture's detail, but drive the hue from the seasonal colour
-        patchMap(m, 'recolor', { uGrass: this.uniforms.uGrass }, 'uniform vec3 uGrass;', `
-          float lum = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = uGrass * (0.45 + 1.6 * lum);`);
-      } else if (d.sat !== undefined) {
-        // grey down a warm photo texture (e.g. the 1997 granite / concrete of 공학관, 중앙도서관, 백주년기념관)
-        patchMap(m, 'sat', { uSat: { value: d.sat } }, 'uniform float uSat;', `
-          float lumS = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          sampledDiffuseColor.rgb = mix(vec3(lumS), sampledDiffuseColor.rgb, uSat);
-          diffuseColor *= sampledDiffuseColor;`);
-      } else if (d.contrast !== undefined) {
+      // The edits of the texture's colour: one shader for all that have any of them and for those that have none, told
+      // apart by uniforms, so they link one program (TECH_NOTE 「성능: 시작 전에 링크하는 프로그램」). Not for a family
+      // (toneEdit reads the map itself), the kerbs' joints or the bark, which are programs of their own anyway
+      if (LITTER_MATS.has(name)) {
         // tone a texture's detail down towards its own average colour (the 1997 roads' even asphalt)
-        patchMap(m, 'contrast', { uContrast: { value: d.contrast } }, 'uniform float uContrast;', `
-          sampledDiffuseColor.rgb = mix(texture2D( map, vMapUv, 9.0 ).rgb, sampledDiffuseColor.rgb, uContrast);
+        patchMap(m, 'contrast', { uContrast: { value: d.contrast ?? 1 } }, 'uniform float uContrast;', `
+          if (uContrast < 1.0) sampledDiffuseColor.rgb = mix(texture2D( map, vMapUv, 9.0 ).rgb, sampledDiffuseColor.rgb, uContrast);
           diffuseColor *= sampledDiffuseColor;`);
+      } else if (!d.family && !d.joints && !name.startsWith('bark')) {
+        // sat: grey down a warm photo texture (e.g. the 1997 granite / concrete of 공학관, 중앙도서관, 백주년기념관);
+        // recolor: the grass, which keeps the texture's detail and takes its hue from the seasonal colour
+        patchMap(m, 'sat', { uSat: { value: d.sat ?? 1 }, uRecolor: { value: d.recolor ? 1 : 0 }, uGrass: this.uniforms.uGrass },
+          'uniform float uSat, uRecolor; uniform vec3 uGrass;', `
+          float lumS = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          if (uRecolor > 0.0) diffuseColor.rgb = uGrass * (0.45 + 1.6 * lumS);
+          else {
+            sampledDiffuseColor.rgb = mix(vec3(lumS), sampledDiffuseColor.rgb, uSat);
+            diffuseColor *= sampledDiffuseColor;
+          }`);
       }
       if (name.startsWith('bark')) foliage(m, 0.0, 0);         // trunks and branches bend with the leaves, no flutter
       if (LITTER_MATS.has(name)) patchShader(m, 'litter', litterEdit(this.uniforms));
@@ -1373,6 +1389,36 @@ export class MaterialLibrary {
   }
 }
 
+// ---------------------------------------------------------------------------- fewer programs
+// Every program costs the loading screen its link (some 25 ms here, several times that on a phone), and many materials
+// had one of their own only for lacking something: a picture, the PCSS lookup, the baked sun shadow. What is lacking is
+// given here in a form that changes nothing (a white picture, the lookup and the shadow switched off by their
+// uniforms), so that they link the same program: TECH_NOTE 「성능: 시작 전에 링크하는 프로그램」.
+export const WHITE_MAP = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+WHITE_MAP.colorSpace = THREE.SRGBColorSpace;
+WHITE_MAP.name = 'white';
+WHITE_MAP.needsUpdate = true;
+export const hasPicture = (m) => !!m.map && m.map !== WHITE_MAP;
+const PLAIN_EDITS = ['pcss', 'atmos', 'sun1'];
+const PCSS_OFF = { value: new THREE.Vector4() };          // (x 0: three's own soft shadow, as these had)
+
+// a plain opaque material of the main scene, after the passes that give the scene's materials the baked sun shadow and
+// the atmosphere (one they passed by gets the shadow switched off): sunOff(m) adds it (bakedshadow.js SunMap.patchOff).
+export function oneProgram(m, sunOff) {
+  if (!m?.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.vertexColors || m.flatShading) return;
+  const list = PATCHES.get(m);
+  if (!list?.some((p) => p.key === 'atmos') || list.some((p) => !PLAIN_EDITS.includes(p.key))) return;
+  if (!m.map && !m.normalMap && !m.roughnessMap && !m.emissiveMap && !m.alphaMap && !m.bumpMap && !(m.alphaTest > 0)) {
+    m.map = WHITE_MAP;
+    m.needsUpdate = true;
+  }
+  if (list.length === PLAIN_EDITS.length) return;
+  pcss(m, PCSS_OFF);
+  sunOff(m);
+  list.sort((a, b) => PLAIN_EDITS.indexOf(a.key) - PLAIN_EDITS.indexOf(b.key));     // (one order, one key)
+  m.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------------------- contact-hardening sun shadows (PCSS)
 // The sun is a disc 0.53° across, so a shadow's penumbra widens with the gap between what casts it and what it falls
 // on: sharp at a walker's feet and the foot of a trunk, softer under a high canopy or off a roof edge. three's
@@ -1454,10 +1500,10 @@ const PCSS_CHUNK = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getS
 
 // give a material the PCSS shadow lookup (once; a hand-written onBeforeCompile, as terrain's and people's, is kept
 // as the first edit). Returns the material.
-export function pcss(m) {
+export function pcss(m, uniform = PCSS.uniform) {
   if (PATCHES.get(m)?.some((p) => p.key === 'pcss')) return m;
   patchShaderOwn(m, 'pcss', (sh) => {
-    sh.uniforms.uPcss = PCSS.uniform;
+    sh.uniforms.uPcss = uniform;
     sh.fragmentShader = sh.fragmentShader.replace('#include <shadowmap_pars_fragment>', PCSS_CHUNK);
   });
   return m;

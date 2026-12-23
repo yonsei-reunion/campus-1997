@@ -113,7 +113,7 @@ function curbEdit(sh) {
     .replace('#include <uv_vertex>', '#include <uv_vertex>\nvAlong = aAlong;');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying float vAlong;')
-    .replace('#include <map_fragment>', `#include <map_fragment>
+    .replace('#include <color_fragment>', `
       {
         float pc = vAlong / ${PIECE.toFixed(2)};
         float dj = (0.5 - abs(fract(pc) - 0.5)) * ${PIECE.toFixed(2)};          // metres to the nearest joint
@@ -122,7 +122,8 @@ function curbEdit(sh) {
         float id = floor(pc);
         float tone = 0.92 + 0.13 * fract(sin(id * 12.9898) * 43758.5453);
         diffuseColor.rgb *= tone * (1.0 - 0.5 * joint);
-      }`);
+      }
+      #include <color_fragment>`);
 }
 
 export class Curbs {

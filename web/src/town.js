@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindMaterials, mergeStatic } from './world.js';
 import { drapeTerrain } from './terrain.js';
 import { Path, CAR_COLORS } from './life.js';
-import { pcss, globalPatch } from './materials.js';
+import { WHITE_MAP, pcss, globalPatch } from './materials.js';
 import { oneMesh, painted, carMaterial, setBrakeLights, CAR_BODY } from './carmesh.js';
 import { MOBILE, mulberry } from './util.js';
 
@@ -450,7 +450,7 @@ class SignalHeads {
     this.heads = heads;
     const lampGeo = new THREE.CircleGeometry(0.13, 12);
     const m4 = new THREE.Matrix4();
-    const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), heads.length * LAMPS.length);
+    const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: WHITE_MAP }), heads.length * LAMPS.length);
     lamps.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(heads.length * LAMPS.length * 3), 3);
     const slot = (i, k) => i * LAMPS.length + LAMPS.indexOf(k);
     this.slot = slot;

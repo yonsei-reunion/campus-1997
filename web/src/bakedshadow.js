@@ -246,6 +246,14 @@ export class SunMap {
     m.needsUpdate = true;
   }
 
+  // the same edit with the map left white: a material this shadow is not for, so that it shares the others' program
+  // (materials.js oneProgram)
+  patchOff(m) {
+    if (this.patched.has(m)) return;
+    this.patched.add(m);
+    patchShaderOwn(m, 'sun1', (sh) => editShader(sh, this.offUniforms ??= { ...this.uniforms, uSunMap: { value: this.white } }, 1));
+  }
+
   // every lit material in the scene but the far scenery and the see-through ones (glass, water)
   patchScene(root, skip = () => false) {
     root.traverse((o) => {

@@ -8,6 +8,7 @@
 // The walker's walls, the notes' rays and the shadow cache's first pass keep reading the cell's own meshes (hidden
 // ones are hit alike); the stand-in casts the static shadow in their place while it is shown.
 import * as THREE from 'three';
+import { hasPicture } from './materials.js';
 
 export const FAR_IN = 420, FAR_OUT = 380;     // m from the camera to the cell's box: the stand-in in past FAR_IN, out again inside FAR_OUT
 const ERR = 0.4;                              // m: 400 m off at a phone's or a desktop's view, under a pixel
@@ -70,7 +71,7 @@ function plainOf(m, lib) {
   }
   if (m.transparent) return null;
   let c = [m.color.r, m.color.g, m.color.b];
-  if (m.map) {
+  if (hasPicture(m)) {
     const t = texMean(m.map);
     if (!t) return false;
     let s = [...t];

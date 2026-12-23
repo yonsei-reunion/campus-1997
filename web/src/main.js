@@ -9,7 +9,7 @@ import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, update
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
-import { ATMOS, globalPatch, setupAtmosphere, updateAtmosphere } from './materials.js';
+import { ATMOS, globalPatch, oneProgram, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
@@ -1215,6 +1215,18 @@ async function main() {
   const FAR_SCENERY = /^(sky|terrain_far|far_city|far_forest|ansan_tower)$/;
   const farScenery = (o) => { for (let p = o; p; p = p.parent) if (FAR_SCENERY.test(p.name)) return true; return false; };
   sunMap.patchScene(scene, farScenery);
+  // materials that differ only in lacking a picture, the PCSS or this shadow made to link one program (materials.js
+  // oneProgram), after these passes. sharePatch: for what is made later (the ball, the notes)
+  const sunOff = (m) => sunMap.patchOff(m);
+  const share = (root) => root.traverse((o) => {
+    if (!o.isMesh || (o.instanceColor && farScenery(o))) return;       // (the far hills' trees: a program that none shares)
+    if (!o.isInstancedMesh && !Array.isArray(o.material)) {
+      const m = lib.unbaked(o.material);
+      if (m !== o.material) { sunMap.patch(m); o.material = m; }
+    }
+    for (const m of [].concat(o.material)) oneProgram(m, sunOff);
+  });
+  const sharePatch = (m) => { globalPatch(m); if (m) oneProgram(m, sunOff); return m; };
   // phones: a soft dark patch under each person, moving car and the ball (src/blobs.js); the shadow map has them here
   const blobs = renderer.shadowMap.enabled ? null : new Blobs(scene, hfNear, sunMap);
   if (blobs) {
@@ -1961,7 +1973,7 @@ async function main() {
   };
   // (the ball is fetched also when the walker comes near the court: a failure there is quiet, startShoot tells it)
   const loadBall = () => (ballLoad ||= !S.court ? Promise.resolve(null) : import('./hoops.js').then(({ Basketball }) => {
-    ball = new Basketball({ scene, player, ui, court: S.court, hf: hfNear, shadows, mobile: MOBILE, patch: globalPatch });
+    ball = new Basketball({ scene, player, ui, court: S.court, hf: hfNear, shadows, mobile: MOBILE, patch: sharePatch });
     ball.onSound = (what, p, k) => sound.ball(what, p, k);
     if (blobs) blobs.ball = ball;
     return ball;
@@ -2551,7 +2563,7 @@ async function main() {
   };
   memos.attach({
     zone: stationZone,
-    scene, camera, player, canvas, walls: player.walls, patch: globalPatch,
+    scene, camera, player, canvas, walls: player.walls, patch: sharePatch,
     // (챔프2 오락실's board for notes and 오늘의 책's two: a note there is pinned on it)
     boards: [...siteBoards(campus.town?.sites), ...onulBoards(ONUL_DOOR)],
     season: () => season,                            // (kept with a new note: ./?memo=<id> goes back to it)
@@ -2725,6 +2737,7 @@ async function main() {
   // every material in the scene gets the drifting cloud shadows and the height fog: the library's (patched as they
   // are made) and the rest, made here and there (terrain, far hills, city, impostors, people, banners, the fountain)
   scene.traverse((o) => { for (const m of [].concat(o.material || [])) globalPatch(m); });
+  share(scene);
   verge.attach(terrain.material);          // (after these passes: its material replays the terrain's edits)
   const cloudK = ATMOS.uCloud.value.z;
   addEventListener('keydown', (e) => {        // C: cloud shadows off / on (no option for it in the settings card)
@@ -3074,6 +3087,7 @@ async function main() {
   chunks.onPrepare = (g) => {
     g.traverse((o) => { for (const m of [].concat(o.material || [])) globalPatch(m); });
     sunMap.patchScene(g, farScenery);
+    share(g);
   };
   chunks.onAdd = (meshes) => {
     for (const o of meshes) {
@@ -3125,6 +3139,7 @@ async function main() {
     const hold = new THREE.Group();
     addTown(hold, g, lib, terrain.material);
     for (const o of hold.children) sunMap.patchScene(o, farScenery);
+    share(hold);
     await texturesReady([hold]);
     await compileLate(renderer, hold, camera, scene);
     const parts = [...hold.children];
