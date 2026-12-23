@@ -13385,6 +13385,7 @@ if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, 
 # 걷기 막이: 2 m 넘게 떨어지거나 떨어져 갇히는 열린 가장자리의 보이지 않는 작은 막(tools/walkguard97.py; 심기가 끝난 뒤라
 # 난수와 상관없고, 2D 라 높이 기준과도 상관없음)
 out['colliders'] += walkguard97.colliders()
+out['colliders'] += union97.colliders()      # (학생회관: the low link to the annex, the step in the south wing's north face)
 out['colliders'] += kli97.guards()           # (한국어학당: the wall on to the yard's end, the rear flight's walls)
 out['colliders'] += alumni97.guards()        # (동문회관: the walls behind the block, before the hall behind, along the east ramp)
 # 동문회관's memory spot: on the drive before the porch's flight, on its axis (alumni97 TOWER, the drive's middle), its

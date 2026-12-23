@@ -150,6 +150,13 @@ SOUTH97 = dict(u=(1.0, 21.7), v=(0.9, 33.3), top=40.7, floor=33.2, storey=3.5)
 # 남쪽 동과 본동 사이 낮은 이음 동: 본동 남쪽 면 앞 4.8 m. 지붕은 짝이 맞지 않아(본동 그늘 · 기울기에 가림) 남쪽 동이 그 위에
 # 드리운 그림자의 폭(0.4 ~ 0.5 m)으로 어림한 38.7 m. 동쪽 찻길(36 ~ 36.5 m) 위 한 층
 LINK97 = dict(u=(21.7, 26.5), v=(7.45, 33.3), top=38.7)
+# 덱의 양끝(2026-12-24 에 같은 스캔 네 장으로 다시 측정, reference/고증/3.3.3 「덱 양끝의 재측정」)
+# 남쪽: 남쪽 동 북쪽 면은 v 9.3 의 서쪽이 1.3 m 북쪽(u 23.0)으로 나와 있고, 거기 줄무늬 차양 한 장. 흰 줄 넷이 남북으로 뻗음
+SOUTH_STEP97 = dict(u=23.0, v=9.3, top=40.4)
+AWNING97 = dict(v=(2.7, 7.5), out=1.2, z=(40.4, 39.6), white=((3.15, 3.8), (4.35, 5.0), (5.5, 6.17), (6.75, 7.45)))
+# 북쪽: 덱이 별관 벽까지 이어지고, 그 동쪽은 본동과 별관 사이를 별관 동쪽 끝까지 메운 낮은 이음 동(지붕 39.7 m, 갓 40.4 m).
+# v0: 그 서쪽 벽. 북쪽 가는 게임의 별관 남쪽 벽(OSM 자리)까지. 벽과 층수는 모름
+NLINK97 = dict(v0=8.3, top=40.35, annex=((25.68, -27.72), (55.93, -35.41)))
 # 옥탑: 본동 지붕(판 52.5 m) 위 큰 상자 둘과 그 북쪽 계단실. 네 장이 그 높이의 면에서 같은 자리(56.1 m), 남쪽 반은 53.7 ~ 55.9 m
 # 로 갈려 가운데 값
 PENT97 = [dict(u=(51.4, 69.6), v=(9.0, 33.5), top=56.1), dict(u=(39.4, 51.4), v=(9.0, 33.5), top=54.6),
@@ -292,6 +299,22 @@ def outline():
     return [[round(x, 2), round(y, 2)] for x, y in list(orient(p, 1.0).exterior.coords)[:-1]]
 
 
+def nlink_corners():
+    """북쪽 이음 동의 네 모서리: 본동 북쪽 면(0.2 m 안쪽)에서 별관 남쪽 벽(0.1 m 안쪽)까지"""
+    a, b = (np.array(p) for p in NLINK97['annex'])
+    ua, va = (float(c) for c in to_uv97(*a))
+    ub, vb = (float(c) for c in to_uv97(*b))
+    un = lambda v: ua + (ub - ua) * (v - va) / (vb - va) + 0.1
+    v0, v1, u0 = NLINK97['v0'], vb - 0.05, MAIN97['u'][1] - 0.2
+    return [list(uv97(u0, v0)), list(uv97(un(v0), v0)), list(uv97(un(v1), v1)), list(uv97(u0, v1))]
+
+
+def colliders():
+    """덱 양끝에 새로 선 벽(걷기 막이처럼 심기가 끝난 뒤 더함: 건물 외곽을 바꾸면 심기가 달라짐)"""
+    return [[[round(x, 2), round(y, 2)] for x, y in p] for p in
+            (nlink_corners(), box_corners((SOUTH97['u'][1], SOUTH_STEP97['u']), (SOUTH97['v'][0], SOUTH_STEP97['v'])))]
+
+
 def landmark():
     """blender/landmarks.py union 이 쓰는 것(campus.json buildings[] 'union97'): 높이는 바닥에서의 m, 자리는 캠퍼스 (x, y)"""
     hw = STAIR['w'] / 2
@@ -299,7 +322,12 @@ def landmark():
     return dict(storeys=STOREYS, parapet=DECK['parapet'], bay=BAY97,
                 main=box_corners(MAIN97['u'], MAIN97['v']),
                 south=dict(c=box_corners(SOUTH97['u'], SOUTH97['v']), top=rel(SOUTH97['top']), floor=rel(SOUTH97['floor']),
-                           storey=SOUTH97['storey']),
+                           storey=SOUTH97['storey'], step=round(SOUTH_STEP97['u'] - SOUTH97['u'][1], 2),
+                           step_v=round(SOUTH_STEP97['v'] - MAIN97['v'][0], 2), step_top=rel(SOUTH_STEP97['top']),
+                           awning=dict(v=[round(v - MAIN97['v'][0], 2) for v in AWNING97['v']], out=AWNING97['out'],
+                                       z=[rel(z) for z in AWNING97['z']],
+                                       white=[[round(v - MAIN97['v'][0], 2) for v in w] for w in AWNING97['white']])),
+                nlink=dict(c=nlink_corners(), top=rel(NLINK97['top']), v0=round(NLINK97['v0'] - MAIN97['v'][0], 2)),
                 link=dict(c=box_corners(LINK97['u'], LINK97['v']), top=rel(LINK97['top'])),
                 pent=[dict(c=box_corners(d['u'], d['v']), top=rel(d['top'])) for d in PENT97],
                 deck=[list(uv97(DECK['u0'], DECK['v'])), list(uv97(DECK['u1'], DECK['v']))],

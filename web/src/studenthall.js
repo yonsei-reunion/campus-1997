@@ -62,7 +62,7 @@ const CDOOR = [4.4, 7.6], CDOOR_H = 2.3;    // the way from the hall into 하얀
 const MENU = { low: ['설렁탕', '오뎅찌개'], up: ['불고기비빔밥', '비후까스'], pick: ['비엔나야채볶음', '마파두부', '참치까스'] };
 const MAT = [SN, SS, SW, 24.5];
 const MPASS = [3.0, 6.2], MPASS_H = 2.4;    // the way to the upper one through 하얀샘's south wall, west of the stalls (along v)
-const MDECK = [-5.4, -2.2], MWEST = [69.4, 71.8], MDOOR_H = 2.3;      // the upper one's door from the deck (along v), the lower one's from the forecourt (along u)
+const MDECK = [-4.7, -1.5], MWEST = [69.4, 71.8], MDOOR_H = 2.3;      // the upper one's door from the deck (along v), the lower one's from the forecourt (along u)
 const MCOLS = [[67.9, 0.15], [67.9, 8.25], [67.9, 16.35], [74.9, 0.15], [74.9, 8.25], [74.9, 16.35]];
 const MTU = [63.5, 66.4, 69.5, 72.4, 76.3]; // its tables' middles
 const MTV = [-3.9, -1.2, 1.5, 4.2, 6.9, 9.6, 12.3, 15.0, 17.7];      // (the rows: TV, on to the west glass)

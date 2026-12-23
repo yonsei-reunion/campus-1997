@@ -513,13 +513,18 @@ def union_deck(mb, b, L, W, u97, x_south=None, x_annex=None):
             continue                                         # (the south wing's wall; the bridge to the annex)
         mb.box((x_ + sg * t / 2, (yd + yb) / 2, zf + ph / 2), (t, yb - yd, ph), 'stone_white')
     if x_annex is not None:
-        # the bridge: a slab 0.35 m thick from the deck's end to the annex's wall, parapets on both sides (the east one
-        # on along the deck's own edge to the main block's plinth)
-        ye = yb + 0.3
-        mb.box(((x_annex + xn) / 2, (yd + ye) / 2, zf - 0.175), (xn - x_annex, ye - yd, 0.35), 'stone_white', mats={'top': 'pavers'})
+        # the deck goes on at its own level to the annex's wall, its parapet unbroken (the July 1997 scans: 36.4 - 37.1 m
+        # as far as the annex), from there east to the wall of the low link (union(): nlink). Whether one could pass
+        # under it is not known: closed like the rest of the deck's front
+        ye = yb + (u97['nlink']['v0'] if u97.get('nlink') else 0.3)
+        mb.quad((x_annex, yd, -7.0), (xn, yd, -7.0), (xn, yd, zf), (x_annex, yd, zf), 'stone_white')
+        # (the floor in a grid with its joints clear of the walls: the bake reads a quad this small at its corners only)
+        gx = (x_annex, x_annex + 0.5, xn)
+        gy = (yd + t, yd + t + 0.6, (yd + ye) / 2, ye - 0.6, ye)
+        for x0_, x1_ in zip(gx, gx[1:]):
+            for y0_, y1_ in zip(gy, gy[1:]):
+                mb.quad((x0_, y0_, zf), (x1_, y0_, zf), (x1_, y1_, zf), (x0_, y1_, zf), 'pavers')
         mb.box(((x_annex + xn) / 2, yd + t / 2, zf + ph / 2), (xn - x_annex, t, ph), 'stone_white')
-        xe = -L / 2 - 0.3
-        mb.box(((x_annex + xe) / 2, ye - t / 2, zf + ph / 2), (xe - x_annex, t, ph), 'stone_white')
     # the flight down to the yard (the 2009 photo: seventeen or eighteen low granite risers between white cheeks)
     stair_flight(mb, xc, yd, sw, zf, landing=u97['stair']['landing'], tread=u97['stair']['tread'], flare=0.0, cheek=cheek,
                  cheek_mat='stone_white', rail=False, gfn=gfn, risers=u97['stair']['risers'], mat='stone_step')
@@ -537,8 +542,8 @@ def union_deck(mb, b, L, W, u97, x_south=None, x_annex=None):
     WALK_FACES.append([W_(gap0 + cheek, yd - 0.2, zf), W_(gap1 - cheek, yd - 0.2, zf), W_(gap1 - cheek, yd + t + 0.2, zf),
                        W_(gap0 + cheek, yd + t + 0.2, zf)])
     if x_annex is not None:
-        WALK_FACES.append([W_(x_annex + 0.02, yd + t, zf), W_(xn + 0.1, yd + t, zf), W_(xn + 0.1, yb + 0.3 - t, zf),
-                           W_(x_annex + 0.02, yb + 0.3 - t, zf)])
+        WALK_FACES.append([W_(x_annex + 0.02, yd + t, zf), W_(xn + 0.1, yd + t, zf), W_(xn + 0.1, ye, zf),
+                           W_(x_annex + 0.02, ye, zf)])
 
 
 def union_door(mb, P, s0, s1, z0, h, leaves=2, d=0.05, wall=None, canopy=0.0):
@@ -660,7 +665,7 @@ def union():
     # the deck's ends: the south wing's north face, 학생회관 별관's south wall (both in the hall's frame; None without them)
     x_south = x_annex = annex = None
     if u97.get('south'):
-        x_south = min(p[0] for p in union_local(mb, u97['south']['c']))
+        x_south = min(p[0] for p in union_local(mb, u97['south']['c'])) - u97['south'].get('step', 0.0)
     try:
         annex = union_local(mb, bld(1444448646)['footprint'])
         # (its south wall: the edge nearest the hall, where the deck's middle line meets it)
@@ -795,15 +800,27 @@ def union():
         # four glass leaves west of the corner (the photo of the 2020s), under an awning of white bars (the 1997 scans'
         # four bright lines east to west before that face)
         yb_, y_of, x_of = -W / 2, lambda v_: -W / 2 + v_, lambda u_: u_ - L / 2
-        Pn, Ln, tn, _ = edge_P(q[e_n], q[(e_n + 1) % 4])
-        sn = lambda v_: (Vector((x_south, y_of(v_), 0)) - Vector((*q[e_n], 0))).dot(tn)
-        s0_, s1_ = sorted((sn(-5.4), sn(-2.2)))
+        # (the west part of that face stands 1.3 m further north than the rest: the scans' coping at u 23.0, v 0.9 - 9.3)
+        yw_, ye_ = min(p[1] for p in q), y_of(S['step_v'])
+        mb.prism([(x_south, yw_), (x_south + S['step'] + 0.05, yw_), (x_south + S['step'] + 0.05, ye_), (x_south, ye_)],
+                 -7.0, S['step_top'], 'plaster_white', 'roof_slate')
+        Pn, Ln, tn, _ = edge_P((x_south, ye_), (x_south, yw_))
+        sn = lambda v_: ye_ - y_of(v_)
+        s0_, s1_ = sorted((sn(-4.7), sn(-1.5)))
         union_door(mb, Pn, s0_, s1_, 0.3, 2.3, leaves=4)
-        a0_, a1_ = sorted((sn(-5.9), sn(-0.3)))
-        for k_ in range(4):
-            mb.box(Pn((a0_ + a1_) / 2, 0.3 + 2.72, 0.45 + k_ * 0.62), (a1_ - a0_, 0.14, 0.16), 'stone_white', rotz=math.atan2(tn.y, tn.x))
-        for s_ in (a0_ + 0.1, (a0_ + a1_) / 2, a1_ - 0.1):
-            mb.box(Pn(s_, 0.3 + 2.58, 1.25), (0.14, 2.5, 0.14), 'stone_white', rotz=math.atan2(tn.y, tn.x))
+        # the awning (the July 1997 scans, three frames within 0.1 m): one striped sheet sloping out from the wall, four
+        # white stripes 0.65 m wide every 1.2 m between darker ones (their colour is not known: the scans are grey)
+        A = S['awning']
+        cuts = [A['v'][0]] + [v_ for w_ in A['white'] for v_ in w_] + [A['v'][1]]
+        aw = lambda v_, f_, dz=0.0: (x_south - 0.02 - A['out'] * f_, y_of(v_), A['z'][0] + (A['z'][1] - A['z'][0]) * f_ + dz)
+        for k_, (va, vb) in enumerate(zip(cuts, cuts[1:])):
+            if vb - va < 0.02:
+                continue
+            m_ = 'stone_white' if k_ % 2 else 'metal'
+            mb.quad(aw(va, 1), aw(vb, 1), aw(vb, 0), aw(va, 0), m_)                                  # the sheet, from above
+            mb.quad(aw(va, 0, -0.04), aw(vb, 0, -0.04), aw(vb, 1, -0.04), aw(va, 1, -0.04), m_)      # and from below
+            mb.quad(aw(vb, 1), aw(va, 1), aw(va, 1, -0.22), aw(vb, 1, -0.22), m_)                    # the valance
+            mb.quad(aw(va, 1, 0), aw(vb, 1, 0), aw(vb, 1, -0.22), aw(va, 1, -0.22), m_)
         # 맛나샘 (the lower floor)'s in the middle of the west face, from the forecourt (where it stood is not known)
         Pw, Lw, tw, _ = edge_P(q[e_w], q[(e_w + 1) % 4])
         sw_ = lambda u_: (Vector((x_of(u_), q[e_w][1], 0)) - Vector((*q[e_w], 0))).dot(tw)
@@ -816,6 +833,12 @@ def union():
         for s0, s1 in ((0.2, 0.32), (0.42, 0.55), (0.7, 0.86)):
             c = Ps((s0 + s1) / 2 * Ls, S['top'] - 0.6 + 0.45, -3.5)
             mb.box(c, ((s1 - s0) * Ls, 1.0, 0.9), 'metal', rotz=math.atan2(ts.y, ts.x))
+    # the link between the main block and the annex, east of the deck (NLINK97: the scans' low roof as far as the annex's
+    # east end, the same in 1996, 1998 and 1999; its walls and storeys are not known: plain white ones)
+    if u97.get('nlink') and annex and x_annex is not None:
+        K = u97['nlink']
+        q = union_local(mb, K['c'])
+        union_low(mb, q, min(local_ground(mb)(*p) for p in q), K['top'], 'roof_flat', ribbon_edges=set())
     if u97.get('link'):
         K = u97['link']
         q = union_local(mb, K['c'])
@@ -830,7 +853,8 @@ def union():
         Pa, La, ta, _ = edge_P(annex[i_s], annex[(i_s + 1) % len(annex)])
         sa_ = lambda v_: (Vector((x_annex, -W / 2 + v_, 0)) - Vector((*annex[i_s], 0))).dot(ta)
         s0_, s1_ = sorted((sa_(-5.5), sa_(-2.7)))
-        union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='concrete', canopy=1.0)
+        # (no awning over it: striped in the winter of 1996, a white sheet in 1998 and 1999, none in the scans of July 1997)
+        union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='concrete')
     # (no banners on the front: the four long coloured ones hang in one photo alone, 1997_학생회관.jpg; the 1997 April
     # marathon's, the 2009 and 2025 photos and 학교연혁_학생회관.jpg show the screen bare, reference/고증 3.3)
     return [mb]

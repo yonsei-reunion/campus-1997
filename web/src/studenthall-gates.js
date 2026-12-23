@@ -17,7 +17,7 @@ export const SW = -6.3, SN = 61.1, SS = 79.5;       // 남쪽 낮은 동: its we
 export const UNION_GATES = [
   { gate: 'main', part: 'main', n: [0, -1], hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' },       // (at: the head of the flight, main.js)
   { gate: 'gorul', part: 'gorul', at: [-3.3, -4.1], n: [1, 0], hw: 1.4, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
-  { gate: 'matna1', part: 'main', at: [60.9, -3.8], n: [-1, 0], hw: 1.6, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
+  { gate: 'matna1', part: 'main', at: [59.6, -3.1], n: [-1, 0], hw: 1.6, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
   { gate: 'shops', part: 'shops', at: [-14.7, -8.15], n: [0, -1], hw: 1.5, low: true, ask: '슬기샘 · 알뜰샘 안으로 들어가시겠습니까?', name: '슬기샘 · 알뜰샘' },
   { gate: 'matna', part: 'matna', at: [70.6, -6.6], n: [0, -1], hw: 1.3, low: true, ask: '맛나샘 안으로 들어가시겠습니까?', name: '맛나샘' },
 ];
