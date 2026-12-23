@@ -4,7 +4,8 @@
 //                          left stays in the browser's memory for the back button), as soon as it has loaded
 //   &devtest=via:10        the same with a light page (devtest.html) between two games
 //   &devtest=back:3        to the light page and back: the game as it was, or loaded anew; is it drawn
-//   &devtest=fps:x,y;x,y   on foot at each spot, the four ways round: frames a second there
+//   &devtest=fps:x,y;x,y   on foot at each spot, the four ways round and the first way (north) once more: frames a second
+//                          there, and what one frame draws (a slow first row that is quick at the end was the arriving)
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
@@ -46,7 +47,18 @@ async function frames(ms) {
   const at = (q) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] || Infinity;
   return [1000 / at(0.5), 1000 / at(0.95), at(1)];
 }
-const said = ([mid, low, gap]) => `${mid.toFixed(0)} (느린 5% ${low.toFixed(0)}, 가장 긴 멈춤 ${gap.toFixed(0)} ms)`;
+const said = ([mid, low, gap]) => `${mid.toFixed(0)} (느린 5% ${low.toFixed(0)}, 멈춤 ${gap.toFixed(0)} ms)`;
+
+// what one frame draws, all its passes (the renderer sets its count back at each pass), and at how many pixels a point
+async function drawing() {
+  const R = window.__y97.renderer, tick = () => new Promise(requestAnimationFrame);
+  await tick();
+  R.info.autoReset = false; R.info.reset();
+  await tick();
+  const { calls, triangles } = R.info.render;
+  R.info.autoReset = true;
+  return `${calls}번 ${(triangles / 1e6).toFixed(2)}M ×${R.getPixelRatio().toFixed(2)}`;
+}
 
 const LIGHT = 'devtest.html';
 function address(i) { const q = new URLSearchParams(Q); q.set('n', i); return `play.html?${q}`; }
@@ -67,7 +79,7 @@ const TRIALS = {
   async again(t, via = false) {
     const n = +ARG || 10;
     st.i++;
-    row(`${st.i}번째 ${secs(t)}초 · ${context()}`);
+    row(`${st.i}번째 ${secs(t)}초 · ${context()}${st.freed > 1 ? ` · 앞의 것 ${(st.freed / 1e6).toFixed(0)} MB 비움` : ''}`);
     await nap(500);
     if (st.i >= n) return end();
     const url = address(st.i);
@@ -91,12 +103,12 @@ const TRIALS = {
       Y.player.teleport(x, y, 0);
       show(`${x}, ${y}: 실리기를 기다리는 중`);
       await nap(6000);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 5; k++) {
         Y.player.teleport(x, y, k * Math.PI / 2);
         await nap(800);
-        got.push(await frames(4000));
+        got.push(`${said(await frames(3500))} · ${await drawing()}`);
       }
-      row(`${x}, ${y}: ${got.map(said).map((s, k) => `${'북서남동'[k]} ${s}`).join('\n   ')}`);
+      row(`${x}, ${y}: ${got.map((s, k) => `${'북서남동북'[k]} ${s}`).join('\n   ')}`);
     }
     end();
   },
@@ -125,7 +137,7 @@ if (TRIALS[KIND] && !st.end) {
   st.open = true; st.leaving = false;
   save(); show('불러오는 중');
   // (gone by the page's own doing, a reload for a newer deploy or under the service worker: a page the phone closes says nothing)
-  addEventListener('pagehide', () => { if (!st.end) { st.leaving = true; save(); } });
+  addEventListener('pagehide', () => { if (!st.end) { st.leaving = true; st.freed = +window.__letgo || 0; save(); } });      // (onepage.js: heard before this)
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     st = JSON.parse(localStorage.getItem(KEY)) ?? st;
