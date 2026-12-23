@@ -6,7 +6,8 @@ description: GitHub 이슈 하나(또는 몇 개)의 할 일을 처음부터 끝
 # 이슈 진행
 
 - 이 스킬은 이슈를 읽고 일을 해서 push 하기까지를 맡는다. 댓글 · 닫기 · 라벨 · 「남은 한계」 이슈 칸은 `close-issue` 스킬이 맡는다.
-- 여러 이슈를 **에이전트로 나눠** 하자고 하면 `agent-round` 스킬을 쓴다. 그 말이 없으면 이 세션이 차례로 한다.
+- 이슈를 새로 적는 형식(「어디」 · 「무엇」 · 「끝난 때」)은 `file-issues` 스킬에 있다. 「끝난 때」가 있는 이슈는 그것이 목표다.
+- **에이전트에게 맡기자**고 하면 아래 「에이전트에게 맡길 때」대로 한다. 생성 파일을 함께 바꾸는 여러 구역을 **동시에** 하는 라운드는 `agent-round` 스킬. 그 말이 없으면 이 세션이 차례로 한다.
 - 규칙은 `CLAUDE.md`(고증 자료 · 생성 파일 · 여러 세션 · 커밋과 이슈)에 있다.
 - `$S`: 스크래치 폴더
 
@@ -17,7 +18,7 @@ python3 .claude/skills/issue/brief.py <번호> [<번호> …]    # 할 일 · �
 gh issue view <번호> --comments                            # 본문과 댓글 전체 (brief 는 요약일 뿐: 꼭 읽는다)
 ```
 
-- **할 일**은 셋을 합친 것이다.
+- **할 일**은 본문의 「끝난 때」다. 그것이 없는 옛 이슈는 다음 셋을 합친 것이다.
   - 마지막 댓글의 「남은 일 · 남은 것」
   - 본문 구역마다의 「지금」 줄과 체크하지 않은 줄
   - 사용자가 이번 말에 더한 것
@@ -26,11 +27,12 @@ gh issue view <번호> --comments                            # 본문과 댓글 
 - `next-session.md` 를 이어 하라고 하면, 그 파일의 줄마다 가리키는 이슈를 이 순서로 진행한다.
 - 이슈에 `blocked` 가 붙어 있으면, 남은 줄 가운데 가진 자료로 할 수 있는 줄이 있는지 먼저 본다. 하나도 없으면 무엇이 있어야 하는지 사용자에게 알리고 멈춘다.
 
-## 2. 다른 세션을 본다
+## 2. 다른 세션을 보고, 맡는다
 
 같은 작업 트리에서 여러 세션이 함께 일한다. 시작하기 전에:
 
 ```bash
+python3 .claude/skills/issue/open.py                 # 이슈마다 할 수 있음 · 맡음 · 기다림, 표시 없이 도는 일
 git -c core.quotepath=false status --short          # 다른 세션이 고치는 중인 파일
 git log origin/main --since="2 days ago" --oneline   # 같은 곳을 최근에 고친 커밋
 git worktree list; tools/vite.sh list; pgrep -fa "blender -b" | grep -v pgrep
@@ -38,6 +40,8 @@ git worktree list; tools/vite.sh list; pgrep -fa "blender -b" | grep -v pgrep
 
 - `ListAgents` 를 쓸 수 있으면 다른 세션의 이름 · 작업을 본다.
 - 같은 이슈나 같은 파일을 다른 세션이 하고 있으면 사용자에게 알리고, 겹치지 않는 줄만 한다.
+- 번호를 주지 않았으면 「할 수 있음」인 것을 `bug` → 다른 이슈가 기다리는 것 → 작은 것 순으로 한다. 「기다림」은 앞의 이슈가 닫힌 뒤에 한다.
+- **맡는다**: `.claude/skills/issue/claim.sh <번호>`. `issue-<번호>` 브랜치와 `.claude/worktrees/issue-<번호>` 를 만든다. 브랜치가 맡았다는 표시라 다른 세션이 같은 번호를 맡으려 하면 거절된다. 이미 맡았다고 나오면 하지 않는다.
 
 ## 3. 줄마다 할 일을 정한다
 
@@ -67,6 +71,25 @@ git worktree list; tools/vite.sh list; pgrep -fa "blender -b" | grep -v pgrep
 - 판정 자료(코스 · 시간표 · 박자표 · `places.json`) · 순위 서버를 고쳤으면 `cd web && npm test`. 그 뒤 Worker 배포가 필요하면 메모리 `worker-deploy` 를 본다.
 - 사람(캐릭터)을 고쳤으면 `people.html` 로 그 사람만 빌드해 본다(메모리 `people-page-fast-loop`).
 
+## 에이전트에게 맡길 때
+
+이슈마다 `issue-worker` 에이전트 하나(`.claude/agents/issue-worker.md`: 맡기 · 일 · 확인 · 커밋 · 보고가 거기 있음). Codex 에서는 `claim.sh <번호>` 로 worktree 를 만들고 그 파일의 지시를 준다.
+
+1. **몇 개를 함께.** 「하나씩」이라고 하면 앞의 것을 올린 뒤 다음 것을 띄운다. 게임을 헤드리스로 여는 일은 이 기계에서 한 번에 한 쪽이라 성능 · 화면 이슈는 함께 띄워도 빨라지지 않고 측정만 흔들린다. 같은 파일을 고치는 이슈도 차례로 한다.
+2. **줄 것**: 이슈 번호, 자기 스크래치 폴더(`$S/issue-<번호>`), 대화에서 정했지만 이슈에 없는 것, 함께 도는 이슈와 그 파일. 정의에 있는 말은 되풀이하지 않는다. 도는 동안 같은 일을 이 세션이 하지 않는다.
+3. **보고를 믿기 전에 읽는다.** `git diff origin/main...issue-<번호>` 를 「끝난 때」의 줄마다 대조하고, 비교 화면을 열어 본다. 모자라면 같은 에이전트에게 `SendMessage` 로 다시 시킨다.
+4. **하나씩 올린다.** 그 worktree 에서:
+   ```bash
+   W=.claude/worktrees/<폴더>
+   git -C $W fetch -q origin && git -C $W rebase origin/main
+   (cd $W/web && npm test)
+   python3 .claude/skills/shared-commit/check_msg.py -C $W origin/main..HEAD
+   git -C $W push origin HEAD:main              # 거절되면 다시 rebase · 시험. 강제로 밀지 않는다
+   ```
+   공유 트리는 깨끗하면 `git merge --ff-only origin/main`, 다른 세션의 변경이 있으면 `shared-commit` 스킬 5번. 배포(`gh run list --limit 2`)가 되는지 본다.
+5. **닫고 놓는다.** 새 소식(`news`)과 `close-issue` 를 한 뒤 `.claude/skills/issue/release.sh <번호>`. origin/main 에 없는 것이 있으면 거절하므로 일을 잃지 않는다. `--abandon` 은 사용자가 버리라고 했을 때만.
+6. **끝내지 못했으면** 브랜치에 커밋해 두고, 한 것과 남은 것을 이슈 댓글에 적고, 놓지 않은 채 사용자에게 알린다.
+
 ## 5. 마무리한다 (이 순서로)
 
 1. **고증 파일**: 근거 · 측정한 값 · 잔차, 고른 까닭. 결론이 안 난 줄은 「남은 한계」 표에. 표를 고쳤으면 `python tools/gojeung_index.py`.
@@ -77,10 +100,10 @@ git worktree list; tools/vite.sh list; pgrep -fa "blender -b" | grep -v pgrep
 6. **이슈 마무리**: `close-issue` 스킬. 댓글을 달고, 다 했으면 닫는다. 일부만 했으면 「남은 일」을 적는다. 「남은 한계」 이슈 칸과 `blocked` 라벨도 맞춘다.
 7. **범위 밖에서 찾은 문제**: 이번에 고치지 않은 것(다른 건물 · 다른 기능의 문제, 고치다 알게 된 옛 문제)은 새 이슈로 등록한다.
    - 먼저 `gh issue list --state open --search "<곳 이름>"` 으로 같은 일을 다루는 열린 이슈가 있는지 본다. 있으면 거기에 댓글로 더한다.
-   - 본문에는 무엇을 할지와 근거가 있는 고증 파일 · 「남은 한계」 줄만 적는다. 측정한 값은 적지 않는다.
+   - 형식은 `file-issues` 스킬. 근거는 고증 파일 · 「남은 한계」 줄을 가리키고 측정한 값은 길게 적지 않는다.
    - 라벨: 새 자료 없이는 못 하면 `blocked`, 현장 · 기록을 봐야 하면 `현장 조사`, 원본 스캔으로 다시 볼 만하면 `항공 사진`.
 8. **`next-session.md`**: 이어서 할 일이 남았으면 줄마다 이슈를 가리키게 고쳐 쓴다. 끝난 줄은 지운다.
-9. **정리**: 띄운 vite(`tools/vite.sh stop <포트>`)와 임시 worktree(`git worktree remove`)는 자기 것만 정리한다.
+9. **정리**: 띄운 vite(`tools/vite.sh stop <포트>`)와 임시 worktree(`git worktree remove`)는 자기 것만 정리한다. 맡은 이슈는 `release.sh <번호>` 로 놓는다.
 
 ## 보고
 
