@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { askAgain, letGo } from '../src/nostore.js';
+import { askAgain, emptied, letGo } from '../src/nostore.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME = IPHONE.replace('Version/17.5', 'CriOS/140.0.0.0');
@@ -66,7 +66,7 @@ test('게임은 three 보다 먼저 이것을 부른다', () => {
   assert.ok(main.indexOf("import './onepage.js'") >= 0 && main.indexOf("import './onepage.js'") < main.indexOf("from 'three'"));
 });
 
-test('되살아나지 않을 게임은 떠날 때 WebGL 컨텍스트를 놓고, 남는 게임은 그대로 둔다', () => {
+test('떠나는 게임은 WebGL 컨텍스트를 놓고, 컴퓨터에서 뒤로 가기용으로 남는 게임만 그대로 둔다', () => {
   let lost = 0;
   const renderer = { getContext: () => ({ getExtension: (k) => (k === 'WEBGL_lose_context' ? { loseContext: () => { lost++; } } : null) }) };
   assert.equal(letGo({ persisted: true }, renderer), false);
@@ -74,4 +74,18 @@ test('되살아나지 않을 게임은 떠날 때 WebGL 컨텍스트를 놓고, 
   assert.equal(lost, 0);
   assert.equal(letGo({ persisted: false }, renderer), true);
   assert.equal(lost, 1);
+  assert.equal(letGo({ persisted: true }, renderer, { phone: true }), true);      // (폰: 되살아나면 새로 부름)
+  assert.equal(lost, 2);
+});
+
+test('폰에서 떠나는 게임은 모델의 배열을 그 자리에서 비운다', () => {
+  const pos = new Float32Array(300), idx = new Uint16Array(90), at = new Float32Array(160), roots = new ArrayBuffer(64), px = new Uint8Array(400);
+  const geometry = { index: { array: idx }, attributes: { position: { array: pos }, uv: { data: { array: pos } } }, boundsTree: { _roots: [roots] } };
+  const map = { isTexture: true, mipmaps: [{ data: px }], image: {} };
+  const parts = [{ geometry, material: [{ map }, null] }, { geometry, instanceMatrix: { array: at } }, {}];
+  const scene = { traverse: (f) => parts.forEach(f) };
+  assert.equal(emptied(scene), 1200 + 180 + 640 + 64 + 400);
+  for (const a of [pos, idx, at, px]) assert.equal(a.length, 0);
+  assert.equal(roots.byteLength, 0);
+  assert.equal(emptied(scene), 0);          // (두 번 불려도 그만)
 });

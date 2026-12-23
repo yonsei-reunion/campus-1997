@@ -17,12 +17,51 @@ export async function askAgain({ nav = navigator, loc = location, store = () => 
   return true;
 }
 
-// A page that will not come back gives its WebGL context up as it goes: Safari takes its time over the memory of a page it
-// threw away, and ten games opened one straight after another closed the tab at the tenth (iPhone 13). A page that is
-// kept (persisted: the back button brings it as it was) keeps its own.
-export function letGo(e, renderer) {
-  if (e.persisted || !renderer) return false;
+// A game lets go of what is big as it is left: its WebGL context and the arrays of its models. The browser throws the
+// page away late or in part: Chrome's next game runs in the same process, and a page dropped from the back button's
+// memory (onepage.js) still held its 220 MB of arrays there after a forced collection (headless Chromium). Ten games
+// opened one straight after another closed the tab at the tenth, on an iPhone 13 and a Galaxy S23. On a computer a page
+// that is kept (persisted: the back button brings it as it was) keeps its own; on a phone it goes too, and the page
+// loads itself anew if it does come back. Returns whether it did (the bytes given back, if it can say).
+export function letGo(e, renderer, { phone = false, scene, mats } = {}) {
+  if (!renderer || (e.persisted && !phone)) return false;
   renderer.setAnimationLoop?.(null);
   renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();
-  return true;
+  return scene ? emptied(scene, mats) || true : true;
+}
+
+// The arrays of everything under `scene` and of the materials `mats` given back at once, without waiting for a collection: a buffer that is
+// transferred leaves its old arrays empty. Returns how many bytes. (Chrome 114, Safari 17.4; before them nothing)
+export function emptied(scene, mats = []) {
+  const bufs = new Set(), seen = new Set();
+  const take = (a) => { const b = a?.buffer ?? a; if (b instanceof ArrayBuffer) bufs.add(b); };
+  const texture = (t) => {
+    if (seen.has(t)) return;
+    seen.add(t);
+    for (const m of t.mipmaps ?? []) take(m?.data);
+    take(t.image?.data);
+    if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
+  };
+  const material = (m) => {
+    if (!m || seen.has(m)) return;
+    seen.add(m);
+    for (const v of Object.values(m)) if (v?.isTexture) texture(v);
+  };
+  scene.traverse((o) => {
+    take(o.instanceMatrix?.array); take(o.instanceColor?.array);
+    const g = o.geometry;
+    if (g && !seen.has(g)) {
+      seen.add(g);
+      for (const a of [g.index, ...Object.values(g.attributes ?? {}), ...Object.values(g.morphAttributes ?? {}).flat()]) take((a?.data ?? a)?.array);
+      for (const r of g.boundsTree?._roots ?? []) take(r);
+    }
+    for (const m of [o.material].flat()) material(m);
+  });
+  for (const m of mats) material(m);
+  let bytes = 0;
+  for (const b of bufs) {
+    const n = b.byteLength;
+    try { b.transfer(0); bytes += n; } catch { /* no transfer here, or WebAssembly's own memory */ }
+  }
+  return bytes;
 }
