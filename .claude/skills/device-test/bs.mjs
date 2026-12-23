@@ -12,6 +12,13 @@
 //   node .claude/skills/device-test/bs.mjs ladder --device "iPhone 13" --os 17 [--out <폴더>]
 //        진단 주소 넷(가장 많이 뺀 것부터)을 기기를 새로 잡아 하나씩 엶: 처음 닫히는 주소가 원인
 //
+//   node .claude/skills/device-test/bs.mjs again --device "Samsung Galaxy S23" --os 13.0 --url "<주소>" [--url2 "<주소>"] [--times 10] [--rest 0] [--walk] [--via js] [--back "<다른 주소>"]
+//        한 탭에서 같은 주소를 잇따라 엶(로딩이 끝나면 --rest 초 뒤 다음): 몇 번째에 닫히는지
+//        (--url2 이면 둘을 번갈아: 앞 페이지가 방문 기록에 남음. 같은 주소는 기록을 새로 만들지 않음)
+//        --via js: 둘째부터 WebDriver 대신 페이지 안에서 location 을 바꿔 감(링크를 누른 것과 같음)
+//        --js "<코드>": 새 페이지가 보이자마자 한 번 돌림(배포하기 전에 고칠 방법을 실제 기기에서 시험)
+//        --back 이면 둘째부터는 여는 대신 그 주소로 갔다가 뒤로 가기로 돌아와, 게임의 화면이 나오는지(컨텍스트가 살아 있는지) 봄
+//
 // 기기 이름이 iPhone · iPad 로 시작하면 Safari, 그 밖의 --device 는 안드로이드의 Chrome, --windows 는 데스크톱이다.
 // --walk 는 로딩이 끝나면 시작 단추를 누른다(?memo=<쪽지 id> 주소면 그 쪽지 자리에서 걷기 시작: 한 곳의 측정에 씀).
 // run 이 적는 것: 로딩 줄(#loadtext) · 퍼센트가 바뀔 때마다, 끝난 뒤 --secs 초 동안의 상태, 죽은 로딩의 안내
@@ -153,6 +160,66 @@ async function run({ device, os, windows = null, browser = null, size = null, ur
   return result;
 }
 
+// 한 탭에서 되풀이해 열기. 접속마다 한 줄: 로딩이 끝난 시각(페이지 시계), GPU 요청량, 그 접속이 앞 페이지와 다른
+// 페이지인지(performance.timeOrigin), 되살아난 페이지인지, 캔버스의 컨텍스트가 살아 있는지. 탭이 닫혔으면 드라이버의 오류나
+// 로딩 카드의 「닫고 다시 열었어요」로 안다.
+const LIVE = `
+  var c = document.querySelector('canvas'), gl = null; try { gl = c && (c.getContext('webgl2') || c.getContext('webgl')); } catch (x) {}
+  var n = performance.getEntriesByType('navigation')[0];
+  return { why: n && n.notRestoredReasons ? JSON.stringify((n.notRestoredReasons.reasons || []).map(function (r) { return r.reason; })) : null, born: Math.round(performance.timeOrigin), now: Math.round(performance.now()), nav: n && n.type, alive: !!gl && !gl.isContextLost(), hidden: document.hidden };`;
+async function again({ device, os, url, url2 = null, times = 10, rest = 0, walk = false, back = null, via = null, code = null, out = null }) {
+  if (!USER || !KEY) throw new Error('BROWSERSTACK_USERNAME / BROWSERSTACK_ACCESS_KEY 가 없음(.envrc)');
+  const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(0).padStart(4), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  const want = capsFor({ device, os, name: `again ${url.replace(/^.*\//, '').slice(0, 70)}` });
+  const id = (await call('POST', `${HUB}/session`, { capabilities: { alwaysMatch: want.caps } })).value.sessionId;
+  const js = (script) => wd(id, 'POST', '/execute/sync', { script, args: [] });
+  console.log(T(), `세션 ${id} · ${want.label}`);
+  let ok = 0, why = null;
+  // (로딩이 끝날 때까지: 끝난 상태를 돌려줌. 닫힌 자국이 있으면 던짐)
+  let ran = 0;
+  const loaded = async (bornBefore) => {
+    let said = Date.now();
+    for (const start = Date.now(); Date.now() - start < 120e3; await nap(1000)) {
+      const live = await js(LIVE);
+      if (Date.now() - said > 15e3) { said = Date.now(); console.log(T(), '기다리는 중:', JSON.stringify({ ...live, before: bornBefore }), ((await js(STATE)).text ?? '').slice(0, 60)); }
+      if (live.born === bornBefore) continue;                 // (아직 앞 페이지)
+      if (code && ran !== live.born) { ran = live.born; await js(code); }
+      const st = await js(STATE);
+      if (/닫고 다시 열었어요/.test(st.note ?? '') || /닫히기 전/.test(st.diag ?? '')) throw new Error(`닫힘: ${st.note ?? st.diag}`);
+      if (st.lost) throw new Error(`컨텍스트 잃음: ${st.lost}`);
+      if (st.done) return { ...st, ...live };
+    }
+    throw new Error('120초 안에 로딩이 끝나지 않음');
+  };
+  try {
+    let born = 0, was = 0;
+    for (let i = 1; i <= times; i++) {
+      if (via === 'js' && !back && i > 1) await js(`setTimeout(function () { location.href = ${JSON.stringify(url2 && i % 2 === 0 ? url2 : url)}; }, 50); return 1;`);
+      else if (!back || i === 1) await wd(id, 'POST', '/url', { url: url2 && i % 2 === 0 ? url2 : url });
+      else {
+        await wd(id, 'POST', '/url', { url: back });
+        await nap(3000);
+        await wd(id, 'POST', '/back', {});
+        await nap(2000);
+        born = 0;
+      }
+      const st = await loaded(born);
+      const same = was === st.born; born = was = st.born;
+      ok = i;
+      console.log(T(), `${i}번째: ${((st.marks?.at(-1)?.[0] ?? 0) / 1000).toFixed(1)}초 · ${st.nav}${same ? ' · 같은 페이지' : ''}${st.why ? ` · 되살리지 못한 까닭 ${st.why}` : ''} · 페이지 나이 ${(st.now / 1000).toFixed(0)}초 · 컨텍스트 ${st.alive ? '살아 있음' : '없음'} · ${st.gpu ?? ''}`);
+      if (walk) await js('var b = document.querySelector("#start"); if (b && !b.disabled) b.click(); return 1;');
+      if (rest) await nap(rest * 1000);
+      if (out && back) {
+        fs.mkdirSync(out, { recursive: true });
+        const png = await wd(id, 'GET', '/screenshot').catch(() => null);
+        if (png) { const f = path.join(out, `again_${want.label.replace(/\s+/g, '_')}_${i}.png`); fs.writeFileSync(f, Buffer.from(png, 'base64')); console.log(T(), '화면:', f); }
+      }
+    }
+  } catch (e) { why = e.message.slice(0, 300); } finally { await wd(id, 'DELETE', '').catch(() => {}); }
+  console.log(T(), `결과: ${ok}/${times}번 열림${why ? ` · ${ok + 1}번째에 ${why}` : ''}`);
+  return { ok, why };
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const a = args(rest);
 if (cmd === 'plan') {
@@ -177,6 +244,10 @@ if (cmd === 'plan') {
   if ((!a.device && !a.windows) || !a.url) throw new Error('run --device "iPhone 13" --os 17 --url <주소>   |   run --device "Samsung Galaxy S23" --os 13.0 --url <주소>   |   run --windows 11 --browser chrome --url <주소>');
   if (a.device && !a.os) throw new Error('--os <버전> (devices 로 확인)');
   await run({ device: a.device, os: a.os, windows: a.windows === true ? '11' : a.windows ?? null, browser: a.browser ?? null, size: a.size ?? null, url: a.url, secs: +(a.secs ?? 45), walk: !!a.walk, out: a.out ?? null });
+} else if (cmd === 'again') {
+  if (!a.device || !a.os || !a.url) throw new Error('again --device "Samsung Galaxy S23" --os 13.0 --url <주소> [--times 10] [--rest 0] [--walk] [--back <주소>]');
+  const r = await again({ device: a.device, os: a.os, url: a.url, url2: a.url2 ?? null, times: +(a.times ?? 10), rest: +(a.rest ?? 0), walk: !!a.walk, back: a.back ?? null, via: a.via ?? null, code: a.js ?? null, out: a.out ?? null });
+  process.exitCode = r.why ? 1 : 0;
 } else if (cmd === 'ladder') {
   if (!a.device || !a.os) throw new Error('ladder --device "iPhone 13" --os 17');
   const rows = [];

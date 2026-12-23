@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>기기 시험: 사이의 쪽</title>
+<p>기기 시험(web/src/devtest.js)이 게임에서 나왔다가 돌아가는 동안 여는 쪽입니다.</p>
+<script>
+// ?back: 뒤로 가기. ?go=<게임 주소의 ? 뒤>: 그 주소의 게임으로(이 사이트의 play.html 만)
+addEventListener('pageshow', () => setTimeout(() => {
+  const go = new URLSearchParams(location.search).get('go');
+  if (go !== null) location.href = `play.html?${go.replace(/^\?/, '')}`;
+  else if (/[?&]back\b/.test(location.search)) history.back();
+}, 1500));
+</script>
+</html>

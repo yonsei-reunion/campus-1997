@@ -3,6 +3,7 @@ import '@fontsource/noto-sans-kr/700.css';
 import '@fontsource/jua/400.css';
 import '@fontsource/hahmlet/800.css';
 import '@fontsource/do-hyeon/400.css';
+import './onepage.js';           // (first: the games left behind in the back button's memory go before this one asks for any)
 import * as THREE from 'three';
 import { loadEnv } from './env.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
@@ -55,7 +56,7 @@ import { BookTable } from './books.js';
 import { BOOKS, pickBooks } from './books97.js';
 import { ago } from './dolt.js';
 import { myRecords } from './myrecords.js';
-import { $, MOBILE, LITE, SKIP, GPULOG, HOG, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, SKIP, GPULOG, HOG, DEVTEST, versioned, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -312,6 +313,7 @@ async function main() {
   progress('지형 데이터를 펼치는 중…', 60);
 
   // ---------------------------------------------------------------- renderer / scene
+  if (DEVTEST) import('./devtest.js');
   if (GPULOG) tallyGpu(canvas);      // (a real phone's trial: what the context asks the GPU for, gpulog.js)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   watchContext(canvas);           // (the GPU lost: a reload, not a page that stays where it was)

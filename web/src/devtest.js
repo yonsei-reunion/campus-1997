@@ -1,0 +1,137 @@
+// Trials the page runs by itself on a real phone and writes on the screen, for a device that can only be looked at
+// (BrowserStack Live: .claude/skills/device-test, live.mjs makes the address). Fetched only with &devtest=... in it.
+//   &devtest=again:10      the game opened again and again in one tab, each time by another address (so that the page
+//                          left stays in the browser's memory for the back button), as soon as it has loaded
+//   &devtest=via:10        the same with a light page (devtest.html) between two games
+//   &devtest=back:3        to the light page and back: the game as it was, or loaded anew; is it drawn
+//   &devtest=fps:x,y;x,y   on foot at each spot, the four ways round: frames a second there
+//   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
+// &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
+// goes on where it was when it is opened again, and says so.
+const KEY = 'y97-devtest';
+const Q = new URLSearchParams(location.search);
+const PLAN = Q.get('devtest') ?? '', RUN = `${PLAN}/${Q.get('run') ?? ''}`;
+const [KIND, ARG = ''] = PLAN.split(/:(.*)/s);
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const secs = (ms) => (ms / 1000).toFixed(1);
+
+let st = null;
+try { st = JSON.parse(localStorage.getItem(KEY)); } catch { /* none, or blocked */ }
+if (st?.run !== RUN) st = { run: RUN, i: 0, rows: [], open: false, closed: 0, leaving: false };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
+
+const box = document.createElement('pre');
+box.id = 'devtest';
+box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;margin:0;padding:4px 6px;font:12px/1.3 monospace;white-space:pre-wrap;color:#fff;background:#000d;pointer-events:none';
+const show = (now = '') => { box.textContent = [`시험 ${PLAN}${st.closed ? ` · 닫힘 ${st.closed}번` : ''}`, ...st.rows.slice(-14), now].filter(Boolean).join('\n'); };
+const row = (text) => { st.rows.push(text); save(); show(); };
+const end = () => { st.end = true; save(); show(`== 끝: 닫힘 ${st.closed}번 ==`); };
+
+const context = () => { const Y = window.__y97; return Y.renderer.getContext().isContextLost() ? '컨텍스트 잃음' : '컨텍스트 살아 있음'; };
+async function drawn() {
+  const info = window.__y97.renderer.info.render, was = info.frame;
+  await nap(1000);
+  return info.frame > was ? `화면을 그림` : '그리지 않음';
+}
+
+// the frames of `ms`: [the median a second, the slowest twentieth's, the longest gap in ms]
+async function frames(ms) {
+  const gaps = [], end = performance.now() + ms;
+  let last = 0;
+  await new Promise((done) => {
+    const f = (t) => { if (last) gaps.push(t - last); last = t; if (performance.now() < end) requestAnimationFrame(f); else done(); };
+    requestAnimationFrame(f);
+  });
+  gaps.sort((a, b) => a - b);
+  const at = (q) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] || Infinity;
+  return [1000 / at(0.5), 1000 / at(0.95), at(1)];
+}
+const said = ([mid, low, gap]) => `${mid.toFixed(0)} (느린 5% ${low.toFixed(0)}, 가장 긴 멈춤 ${gap.toFixed(0)} ms)`;
+
+const LIGHT = 'devtest.html';
+function address(i) { const q = new URLSearchParams(Q); q.set('n', i); return `play.html?${q}`; }
+function leave(url) { st.leaving = true; save(); location.href = url; }
+
+async function loaded() {
+  while (!document.querySelector('#loadblock')?.classList.contains('done')) await nap(200);
+  return performance.now();
+}
+
+// everything in, or 40 s: the frames while the late cells and textures come are another matter
+async function settled() {
+  for (const t0 = performance.now(); !window.__y97.campusLoaded && performance.now() - t0 < 40e3;) { show('나머지가 실리기를 기다리는 중'); await nap(500); }
+  await nap(2000);
+}
+
+const TRIALS = {
+  async again(t, via = false) {
+    const n = +ARG || 10;
+    st.i++;
+    row(`${st.i}번째 ${secs(t)}초 · ${context()}`);
+    await nap(500);
+    if (st.i >= n) return end();
+    const url = address(st.i);
+    leave(via ? `${LIGHT}?go=${encodeURIComponent(url.slice(url.indexOf('?')))}` : url);
+  },
+  via(t) { return TRIALS.again(t, true); },
+  async back(t, kept = false) {
+    const n = +ARG || 3;
+    if (st.i++) row(`돌아옴 ${st.i - 1}: ${kept ? '그대로 되살아남' : `새로 불러옴 ${secs(t)}초`} · ${context()} · ${await drawn()}`);
+    else await nap(6000);                       // (the late textures in: a page still fetching is not kept)
+    if (st.i > n) return end();
+    leave(`${LIGHT}?back`);
+  },
+  async fps() {
+    const Y = window.__y97, spots = ARG.split(';').map((s) => s.split(',').map(Number)).filter((s) => s.length >= 2 && s.every(Number.isFinite));
+    document.querySelector('#start').click();
+    await nap(3000);
+    await settled();
+    for (; st.i < spots.length; st.i++) {
+      const [x, y] = spots[st.i], got = [];
+      Y.player.teleport(x, y, 0);
+      show(`${x}, ${y}: 실리기를 기다리는 중`);
+      await nap(6000);
+      for (let k = 0; k < 4; k++) {
+        Y.player.teleport(x, y, k * Math.PI / 2);
+        await nap(800);
+        got.push(await frames(4000));
+      }
+      row(`${x}, ${y}: ${got.map(said).map((s, k) => `${'북서남동'[k]} ${s}`).join('\n   ')}`);
+    }
+    end();
+  },
+  async jokgu() {
+    const Y = window.__y97;
+    document.querySelector('#start').click();
+    await nap(1500);
+    await settled();
+    const g = await Y.loadJokgu();
+    await g.start({ level: 'normal' });
+    g.auto = true;
+    await nap(3000);
+    for (let k = 0, n = Math.ceil((+ARG || 60) / 10); k < n; k++) row(`족구 ${k * 10} ~ ${k * 10 + 10}초: ${said(await frames(10000))}`);
+    g.auto = false;
+    end();
+    await nap(6000);
+    box.style.opacity = '0.55';
+    box.textContent = '이제 손으로: 스틱 · 버튼';
+  },
+};
+
+if (TRIALS[KIND] && !st.end) {
+  (document.body ?? document.documentElement).append(box);
+  // (a load that began and neither ended nor left: the browser closed the page under it)
+  if (st.open && !st.leaving) { st.closed++; st.rows.push(`!! ${st.i + 1}번째에서 페이지가 닫혔다 다시 열림`); }
+  st.open = true; st.leaving = false;
+  save(); show('불러오는 중');
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    st = JSON.parse(localStorage.getItem(KEY)) ?? st;
+    st.leaving = false; save();
+    if (KIND === 'back') TRIALS.back(0, true);
+  });
+  loaded().then((t) => TRIALS[KIND](t)).catch((e) => row(`오류: ${e.message}`));
+} else if (TRIALS[KIND]) {
+  document.body.append(box);
+  end();
+}

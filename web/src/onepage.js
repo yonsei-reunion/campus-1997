@@ -1,0 +1,13 @@
+// One game in the browser's memory at a time. A page left for another address is kept whole for the back button
+// (bfcache): its heap and its WebGL context, 440 MB asked of the GPU alone. On a Galaxy S23 four of them were kept and
+// the fifth load closed the tab (TECH_NOTE.md 「잇따라 열 때 닫히는 탭」). A kept page that is sent a message on a channel it
+// listens to is thrown away by Chrome, so a game that starts says so: the games left behind go, and until then one
+// step back still brings the last of them as it was. A game open in another tab hears it too and does nothing.
+// Letting the context alone go at pagehide was not enough (the sixth load closed the tab). Safari on iPhone keeps pages
+// too; what throws them away there is not known.
+if (typeof BroadcastChannel === 'function') {
+  const line = new BroadcastChannel('y97-game');
+  line.onmessage = () => {};           // (a listener: without one the message is not delivered, and the page stays)
+  line.postMessage('start');
+  window.__onepage = line;             // (held: a channel nobody holds may be collected)
+}

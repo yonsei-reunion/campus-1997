@@ -142,6 +142,8 @@ export const SERIAL = SKIP.has('parallel') || (APPLE_TOUCH && !/&parallel&/.test
 // ... and &gpulog counts what the game's WebGL context asks the GPU for (gpulog.js): on the note of a load that died
 // and on the card of a lost context (loading.js, warmup.js), and window.__gpu
 export const GPULOG = /&gpulog&/.test(ASKED);
+// ... and &devtest=<trial> has the page try itself and write what came of it on the screen (devtest.js)
+export const DEVTEST = /&devtest=/.test(ASKED);
 // ... and &hog=gpu | buf | cpu takes more memory step by step, to find where a phone gives up (gpulog.js hog)
 export const HOG = GPULOG ? /&hog=([^&]*)&/.exec(ASKED)?.[1] ?? '' : '';
 

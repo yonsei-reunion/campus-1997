@@ -8,14 +8,16 @@ description: 실제 기기(BrowserStack 의 실제 아이폰 · 안드로이드 
 - 헤드리스(Chromium · Playwright WebKit)로는 폰의 메모리 한도와 GPU 쪽 동작이 재현되지 않는다. 2026-12-16 의 두 원인(셰이더를 한꺼번에 컴파일, 로딩 뒤에 쌓이는 칸)은 모두 실제 아이폰에서만 드러났다
 - 기록: `TECH_NOTE.md` 「4 GB 아이폰」, 이슈 #327
 - 실제 기기를 열기 전에 `node tools/device_limits.mjs --only iphone`(또는 android · windows)으로 이미 아는 한도를 먼저 본다(`TECH_NOTE.md` 「기기의 한도 시험」)
-- 도구: `.claude/skills/device-test/bs.mjs`(Automate, CLI). 기본은 이것이다. Chrome 확장으로 Live 화면을 보는 길은 사용자가 그렇게 하라고 할 때만(끝의 「Live 를 Chrome 확장으로」)
+- 도구는 둘이다
+  - `bs.mjs`(Automate, CLI): 값을 바로 읽는다. 체험분이 남아 있으면 이것
+  - `live.mjs`(Live, Chrome 확장): 체험분이 떨어졌을 때(`Automate testing time expired`). 폰의 페이지가 스스로 시험하고 결과를 화면에 적는다. 끝의 「Live 로 시험하기」. 2026-12-24 에 체험분이 떨어져 사용자가 Live 로 하라고 했다
 - `$S`: 스크래치 폴더
 
 ## 계정과 비밀
 
 - 사용자 이름 · 접근 키는 `.envrc`(커밋하지 않음)의 `BROWSERSTACK_USERNAME` · `BROWSERSTACK_ACCESS_KEY`. 밑줄이 든 `BROWSER_STACK_…` 이름도 bs.mjs 가 받는다
 - 값은 채팅 · 커밋 · 이슈에 적지 않는다. 확인할 때는 길이와 응답 코드만 본다(접근 키는 영숫자 20자. 2026-12-20 까지 19자짜리 값이 들어 있어 401 이었다)
-- 요금제(2026-12-20): Live 「Desktop & Mobile」 월 결제, Automate 는 무료 체험분(`plan` 의 `automate_plan` 이 `Free`). 한 번 돌리면 2분 안팎을 쓴다. 체험분이 떨어져 세션이 열리지 않으면 사용자에게 알린다
+- 요금제(2026-12-20): Live 「Desktop & Mobile」 월 결제, Automate 는 무료 체험분(`plan` 의 `automate_plan` 이 `Free`). 한 번 돌리면 2분 안팎을 쓴다. 2026-12-24 에 다 썼다(모두 99분. 멈춘 아이폰 세션 하나가 시간 초과까지 4분 넘게 쓴다). 결제하면 다시 쓸 수 있다
 - 로그인 · 결제 · 약관 동의는 사용자가 한다
 
 ## 도구
@@ -28,6 +30,7 @@ node .claude/skills/device-test/bs.mjs run --device "iPhone 13" --os 17 --url "h
 node .claude/skills/device-test/bs.mjs run --device "Samsung Galaxy S23" --os 13.0 --url "<주소>" --secs 60 --walk --out $S/bs
 node .claude/skills/device-test/bs.mjs run --windows 11 --browser chrome --url "<주소>" --secs 60 --walk --out $S/bs      # edge · firefox, --size 1920x1080
 node .claude/skills/device-test/bs.mjs ladder --device "iPhone 13" --os 17    # 진단 주소 넷을 하나씩: 처음 닫히는 주소가 원인
+node .claude/skills/device-test/bs.mjs again --device "Samsung Galaxy S23" --os 13.0 --url "<주소>" --url2 "<다른 주소>"   # 한 탭에서 잇따라 열기: 몇 번째에 닫히나
 ```
 
 - 기기 이름이 iPhone · iPad 로 시작하면 Safari, 그 밖의 `--device` 는 안드로이드의 Chrome, `--windows` 는 데스크톱 브라우저의 가장 새 판이다
@@ -100,6 +103,7 @@ node .claude/skills/device-test/bs.mjs ladder --device "iPhone 13" --os 17    # 
 |---|---|
 | `gpulog` | GPU 에 요청한 텍스처 · 버퍼 · 렌더버퍼를 세고, 한 일을 시각과 함께 적음. 아래 진단 줄이 모두 이것으로 켜짐 |
 | `lite` · `lite=0` | 작은 텍스처 모드를 켬 · 끔(기본은 기기로 정함) |
+| `devtest=…` | 폰의 페이지가 스스로 시험하고 결과를 화면 위에 적음(`web/src/devtest.js`): 아래 「Live 로 시험하기」 |
 | `parallel` | 아이폰에서도 셰이더를 한꺼번에 컴파일(고치기 전의 방식: 대조용) |
 | `skip=a,b` | `portraits` 초상화, `post` 후처리, `bitmaps` 올린 텍스처의 원본, `stream` 로딩 뒤의 칸, `late` 늦은 텍스처, `parallel` 한꺼번에 컴파일, `ktx` 압축 텍스처(전처럼 그림으로), `far` 칸의 먼 대역 모델, `first` 시작 전에 받는 작은 사본(전처럼 큰 원본으로) |
 | `hog=gpu` · `buf` · `cpu`(`:64`) | 로딩 15초 뒤부터 6초마다 32 MB(또는 적은 수)씩 더미 텍스처 · 버퍼 · 배열을 잡음: 남은 여유를 측정 |
@@ -126,9 +130,32 @@ node .claude/skills/device-test/bs.mjs ladder --device "iPhone 13" --os 17    # 
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' })
   ```
 
-## Live 를 Chrome 확장으로
+## Live 로 시험하기
 
-사용자가 Live 로 보라고 할 때, Safari Web Inspector 의 콘솔이 필요할 때만 쓴다(2026-12-20 사용자: BrowserStack 은 Chrome 확장 대신 CLI 나 MCP 로). 2026-12-16 의 아이폰 조사는 이 길로 했다.
+폰을 손으로 누르고 화면을 여러 번 읽는 대신, 시험을 주소에 적어 보낸다. 페이지가 닫혀도 다시 열리면 이어서 하고 「닫힘 N번」을 센다.
+
+```bash
+node .claude/skills/device-test/live.mjs local via:3 --port 5300      # 먼저 이 기계에서 돌아가는지(vite 나 vite preview 의 포트)
+node .claude/skills/device-test/live.mjs s23 via:10 --tab <탭 번호>     # Live 주소와 browser_batch 의 actions
+```
+
+| 시험 | 하는 일 |
+|---|---|
+| `again:10` | 한 탭에서 게임을 매번 다른 주소로 잇따라 엶 |
+| `via:10` | 같은 것을 가벼운 쪽(`devtest.html`)을 거쳐서 |
+| `back:3` | 다른 쪽에 갔다가 뒤로 가기: 그대로 되살아나는지, 화면을 그리는지 |
+| `fps:x,y;x,y` | 자리마다 네 방향으로 서서 초당 프레임(중앙값 · 느린 5% · 가장 긴 멈춤) |
+| `lanes` | 연세로의 옆길 네 자리의 `fps` |
+| `jokgu:60` | 컴퓨터끼리 두는 족구의 초당 프레임. 끝나면 손으로 해 볼 수 있음 |
+
+1. 시험하려는 코드가 배포돼 있어야 한다(Live 도 배포 주소만 연다)
+2. Chrome 확장의 새 탭 번호로 `live.mjs` 를 돌리고, 나온 actions 를 `browser_batch` 에 그대로 넣는다
+3. 화면에 「== 끝」이 보일 때까지 `wait` · `screenshot` 을 되풀이한다. 작으면 폰 영역을 `zoom`
+4. 세션을 끝내고 탭을 닫는다
+
+기기를 더할 때는 `live.mjs` 의 `DEVICES`, 자주 하는 시험은 `NAMED` 에 넣는다. 아래는 손으로 할 때(콘솔이 필요할 때)와 함정이다.
+
+### 손으로 하기
 
 1. `claude-in-chrome` 도구를 한 번에 불러온다(`tabs_context_mcp`, `navigate`, `computer`, `browser_batch`, `javascript_tool`). 새 탭에서 한다
 2. 세션은 주소로 바로 시작한다. `r=` 는 매번 다른 수(같은 주소면 화면이 다시 열리지 않음), `url=` 은 통째로 인코딩한다
