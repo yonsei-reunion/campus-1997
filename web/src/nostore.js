@@ -30,8 +30,11 @@ export function letGo(e, renderer, { phone = false, scene, mats } = {}) {
   return scene ? emptied(scene, mats) || true : true;
 }
 
+// (before Chrome 114 and Safari 17.4: into a copy nobody holds, which any collection takes)
+const giveUp = (b) => { if (b.transfer) b.transfer(0); else structuredClone(b, { transfer: [b] }); };
+
 // The arrays of everything under `scene` and of the materials `mats` given back at once, without waiting for a collection: a buffer that is
-// transferred leaves its old arrays empty. Returns how many bytes. (Chrome 114, Safari 17.4; before them nothing)
+// transferred leaves its old arrays empty. Returns how many bytes.
 export function emptied(scene, mats = []) {
   const bufs = new Set(), seen = new Set();
   const take = (a) => { const b = a?.buffer ?? a; if (b instanceof ArrayBuffer) bufs.add(b); };
@@ -61,7 +64,7 @@ export function emptied(scene, mats = []) {
   let bytes = 0;
   for (const b of bufs) {
     const n = b.byteLength;
-    try { b.transfer(0); bytes += n; } catch { /* no transfer here, or WebAssembly's own memory */ }
+    try { giveUp(b); bytes += n; } catch { /* WebAssembly's own memory */ }
   }
   return bytes;
 }
