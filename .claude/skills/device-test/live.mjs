@@ -10,7 +10,7 @@
 //   node .claude/skills/device-test/live.mjs local via:3 --port 5300          Live 에 가기 전에 이 기계의 헤드리스로(bfcache 를 켬)
 //
 // 시험: kept(떠난 페이지가 메모리에 남는지: 아이폰에서 none 은 남고 nostore 는 남지 않아야 함) ·
-//       again:N · via:N · back:N · fps:x,y;x,y · jokgu:초 (뜻은 web/src/devtest.js 머리말)
+//       again:N · again:N,초(사이에 걷기) · via:N · back:N · fps:x,y;x,y · jokgu:초 (뜻은 web/src/devtest.js 머리말)
 export const DEVICES = {
   s23: { os: 'android', os_version: '13.0', device: 'Samsung Galaxy S23', device_browser: 'chrome' },
   iphone13: { os: 'iOS', os_version: '17.0', device: 'iPhone 13', device_browser: 'safari' },
@@ -34,8 +34,8 @@ export function liveAddress(device, url) {
 }
 // 끝날 때까지의 어림(초): 기기 켜기 25 + 시험
 export function seconds(plan) {
-  const [kind, arg = ''] = (NAMED[plan] ?? plan).split(/:(.*)/s);
-  return 25 + ({ again: 12 * (+arg || 10), via: 14 * (+arg || 10), back: 25 + 8 * (+arg || 3), fps: 45 + 26 * arg.split(';').length, jokgu: 65 + (+arg || 60), kept: 20 }[kind] ?? 60);
+  const [kind, arg = ''] = (NAMED[plan] ?? plan).split(/:(.*)/s), [n = 10, rest = 0] = arg.split(',').map(Number);
+  return 25 + ({ again: (12 + rest) * (n || 10), via: 14 * (+arg || 10), back: 25 + 8 * (+arg || 3), fps: 45 + 26 * arg.split(';').length, jokgu: 65 + (+arg || 60), kept: 20 }[kind] ?? 60);
 }
 
 async function local(plan, port) {
