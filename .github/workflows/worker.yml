@@ -48,6 +48,7 @@ jobs:
             web/package-lock.json
             web/src
             web/public/data
+            web/public/sw.js
             web/test
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
