@@ -77,7 +77,8 @@ export function phoneCopy(url, max) {
 }
 // what a desktop shows first while the full image still comes (null: the full image straight away): the largest copy
 // of a colour map or the sky (a source with only a 512 copy: none); of a normal or roughness map its smallest copy, as
-// a phone's (512: 3.3 MB less for the loading screen, 2026-12-04; the title card's view is too far off to tell)
+// a phone's (512: 3.3 MB less for the loading screen, 2026-12-04; the title card's view is too far off to tell).
+// Which of them the full image then replaces: materials.js lastUrl
 const RELIEF = /\/(nor|rough)\.jpg$/;
 export function smallCopy(url) {
   const cs = PHONE[url.replace(/^\.\//, '')];

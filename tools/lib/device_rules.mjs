@@ -29,8 +29,8 @@ export const LIMITS = {
   serialLinks: 16,       // 차례로 컴파일하는 길에서 한 프레임에 링크하는 프로그램
   // 가장 많았던 GPU 요청량, MB(텍스처 · 버퍼 · 렌더버퍼, gpulog.js 의 셈).
   //   iphone: iPhone 13 이 닫힌 순간이 383 ~ 413. 그 아래로 약 10 % 를 남김
-  //   android · windows: 한도를 확인한 기기가 없음. 2026-12-23 의 값(1,024 · 2,259)에서 크게 늘면 알아채려는 선
-  peak: { iphone: 345, android: 1150, windows: 2500 },
+  //   android · windows: 한도를 확인한 기기가 없음. 2026-12-23 의 값(1,024 · 2,090)에서 크게 늘면 알아채려는 선
+  peak: { iphone: 345, android: 1150, windows: 2330 },
 };
 
 // m: device_limits.mjs 의 run() 이 돌려준 것. lite: tools/lite_sources.json

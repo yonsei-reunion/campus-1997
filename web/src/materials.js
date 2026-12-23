@@ -50,10 +50,16 @@ export function laterFull(t, url, { srgb = true, flipY = false, max = Infinity }
   later.push(e);
   return e;
 }
+// The file a texture ends with: on a phone its copy; on a desktop the full image, but of a roughness map its 512 copy
+// for good (at 1920 x 1080 nobody tells it from the full one, close up and against the sun). Not two of them, of large
+// tiles, whose detail against the sun is in that map: the asphalt's stones (7 m a tile) went dull, the scratches of the
+// worn concrete (5 m) went (TECH_NOTE.md 「성능: 데스크톱의 거칠기 맵」).
+const SMALL_FOR_GOOD = /\/pbr\/(?!asphalt_02\/|concrete_floor_worn_001\/)\w+\/rough\.jpg$/;
+const lastUrl = (url, mobileMax) => (MOBILE ? phoneCopy(url, mobileMax) : (SMALL_FOR_GOOD.test(url) && smallCopy(url)) || url);
+// the file it shows first, and the one that takes its place later (null: none does)
 export function firstUrl(url, mobileMax) {
-  if (MOBILE) return { first: phoneCopy(url, mobileMax), full: null };
-  const c = smallCopy(url);
-  return { first: c ?? url, full: c ? url : null };
+  const last = lastUrl(url, mobileMax), first = (!MOBILE && smallCopy(url)) || last;
+  return { first, full: first === last ? null : last };
 }
 let upgraded = null, allFull = false;
 export const texturesFull = () => !later.length || allFull;
@@ -398,7 +404,7 @@ export function loadTex(url, { srgb = true, repeat = true, flipY = false, mobile
   const key = url + srgb + flipY;
   if ((late || lateDepth > 0) && !upgraded && !cache.has(key)) {
     const t = new THREE.Texture(standIn(url, srgb));
-    const full = versioned(MOBILE ? phoneCopy(url, mobileMax) : url);
+    const full = versioned(lastUrl(url, mobileMax));
     t.userData.url = full;
     lateKeys.set(key, { e: laterFull(t, full, { srgb, flipY, max: MOBILE ? mobileMax : Infinity }), share });
     t.flipY = false;
