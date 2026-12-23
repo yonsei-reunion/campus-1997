@@ -66,7 +66,7 @@ test('게임은 three 보다 먼저 이것을 부른다', () => {
   assert.ok(main.indexOf("import './onepage.js'") >= 0 && main.indexOf("import './onepage.js'") < main.indexOf("from 'three'"));
 });
 
-test('떠나는 게임은 WebGL 컨텍스트를 놓고, 컴퓨터에서 뒤로 가기용으로 남는 게임만 그대로 둔다', () => {
+test('되살아나지 않을 게임은 떠날 때 WebGL 컨텍스트를 놓고, 남는 게임은 그대로 둔다', () => {
   let lost = 0;
   const renderer = { getContext: () => ({ getExtension: (k) => (k === 'WEBGL_lose_context' ? { loseContext: () => { lost++; } } : null) }) };
   assert.equal(letGo({ persisted: true }, renderer), false);
@@ -74,6 +74,4 @@ test('떠나는 게임은 WebGL 컨텍스트를 놓고, 컴퓨터에서 뒤로 �
   assert.equal(lost, 0);
   assert.equal(letGo({ persisted: false }, renderer), true);
   assert.equal(lost, 1);
-  assert.equal(letGo({ persisted: true }, renderer, true), true);     // (폰: 되살아나면 새로 부름)
-  assert.equal(lost, 2);
 });
