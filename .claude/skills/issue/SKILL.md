@@ -73,7 +73,7 @@ git worktree list; tools/vite.sh list; pgrep -fa "blender -b" | grep -v pgrep
 
 ## 에이전트에게 맡길 때
 
-이슈마다 `issue-worker` 에이전트 하나(`.claude/agents/issue-worker.md`: 맡기 · 일 · 확인 · 커밋 · 보고가 거기 있음). Codex 에서는 `claim.sh <번호>` 로 worktree 를 만들고 그 파일의 지시를 준다.
+이슈마다 `issue-worker` 에이전트 하나(`.claude/agents/issue-worker.md`: 맡기 · 일 · 확인 · 커밋 · 보고가 거기 있음). Codex 에서는 `claim.sh <번호>` 로 worktree 를 만들고 그 파일의 지시를 준다. Claude Code 에서 `issue-worker` 가 목록에 없으면(정의가 생기기 전에 연 세션) `general-purpose` 에 `isolation: "worktree"` 로 띄우고 그 파일을 먼저 읽게 한다.
 
 1. **몇 개를 함께.** 「하나씩」이라고 하면 앞의 것을 올린 뒤 다음 것을 띄운다. 게임을 헤드리스로 여는 일은 이 기계에서 한 번에 한 쪽이라 성능 · 화면 이슈는 함께 띄워도 빨라지지 않고 측정만 흔들린다. 같은 파일을 고치는 이슈도 차례로 한다.
 2. **줄 것**: 이슈 번호, 자기 스크래치 폴더(`$S/issue-<번호>`), 대화에서 정했지만 이슈에 없는 것, 함께 도는 이슈와 그 파일. 정의에 있는 말은 되풀이하지 않는다. 도는 동안 같은 일을 이 세션이 하지 않는다.
