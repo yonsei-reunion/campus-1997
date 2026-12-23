@@ -130,7 +130,7 @@ if (TRIALS[KIND] && !st.end) {
     if (!e.persisted) return;
     st = JSON.parse(localStorage.getItem(KEY)) ?? st;
     st.leaving = false; save();
-    if (KIND === 'back') TRIALS.back(0, true);
+    if (KIND === 'back' && !window.__y97.renderer.getContext().isContextLost()) TRIALS.back(0, true);      // (lost: onepage.js loads it anew)
   });
   loaded().then((t) => TRIALS[KIND](t)).catch((e) => row(`오류: ${e.message}`));
 } else if (TRIALS[KIND]) {

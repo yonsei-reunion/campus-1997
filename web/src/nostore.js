@@ -17,11 +17,12 @@ export async function askAgain({ nav = navigator, loc = location, store = () => 
   return true;
 }
 
-// A page that will not come back gives its WebGL context up as it goes: Safari takes its time over the memory of a page it
-// threw away, and ten games opened one straight after another closed the tab at the tenth (iPhone 13). A page that is
-// kept (persisted: the back button brings it as it was) keeps its own.
-export function letGo(e, renderer) {
-  if (e.persisted || !renderer) return false;
+// A game gives its WebGL context up as it goes: a browser takes its time over the memory of a page it threw away. Opened
+// one straight after another, the tenth game closed the tab on an iPhone 13, and from the sixth on a Galaxy S23 took 15,
+// 29, 46 s to load instead of 7. On a computer a page kept for the back button (persisted) keeps its own; on a phone it
+// goes too, and the page asks for itself anew if it does come back.
+export function letGo(e, renderer, phone = false) {
+  if (!renderer || (e.persisted && !phone)) return false;
   renderer.setAnimationLoop?.(null);
   renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();
   return true;

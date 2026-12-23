@@ -19,4 +19,6 @@ if (typeof BroadcastChannel === 'function') {
 }
 
 if (__BUILD__ !== 'dev') askAgain();
-addEventListener('pagehide', (e) => letGo(e, window.__y97?.renderer));
+let gone = false;
+addEventListener('pagehide', (e) => { gone = letGo(e, window.__y97?.renderer, matchMedia('(pointer: coarse)').matches); });
+addEventListener('pageshow', (e) => { if (e.persisted && gone) location.reload(); });
