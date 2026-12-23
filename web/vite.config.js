@@ -68,7 +68,7 @@ function phoneCopies() {
 }
 
 // The GPU-compressed copies for a phone short of memory (tools/lite_textures.py): source -> [its KTX2, sRGB, flipped],
-// for the sources the copies were made from as they are now (src/materials.js liteKtx). A source served as its WebP
+// for the sources the copies were made from as they are now (src/materials.js ktxCopy). A source served as its WebP
 // (assetHashes) is named so too, as the game asks for it then.
 function liteCopies() {
   const pub = new URL('./public/', import.meta.url).pathname;
@@ -79,6 +79,20 @@ function liteCopies() {
     if (!existsSync(join(pub, key)) || !existsSync(join(pub, ktx))) continue;
     if (createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') !== sha) continue;
     out[key] = [ktx, srgb ? 1 : 0, flip ? 1 : 0];
+  }
+  return out;
+}
+
+// ... and those for the other phones (the same tool): its KTX2, sRGB, flipped, the image's mean colour
+function phoneKtx() {
+  const pub = new URL('./public/', import.meta.url).pathname;
+  let rec = {};
+  try { rec = JSON.parse(readFileSync(new URL('../tools/phone_ktx_sources.json', import.meta.url), 'utf8')); } catch { /* none yet */ }
+  const out = {};
+  for (const [key, [ktx, , , srgb, flip, sha, mean]] of Object.entries(rec)) {
+    if (!existsSync(join(pub, key)) || !existsSync(join(pub, ktx))) continue;
+    if (createHash('sha1').update(readFileSync(join(pub, key))).digest('hex') !== sha) continue;
+    out[key] = [ktx, srgb ? 1 : 0, flip ? 1 : 0, mean];
   }
   return out;
 }
@@ -174,6 +188,7 @@ export default defineConfig(({ command }) => {
       __ASSETS__: JSON.stringify(hashes),
       __PHONE__: JSON.stringify(phoneCopies()),
       __LITE_KTX__: JSON.stringify(liteCopies()),
+      __PHONE_KTX__: JSON.stringify(phoneKtx()),
       __FAR_CELLS__: JSON.stringify(farFresh()),
     },
   };

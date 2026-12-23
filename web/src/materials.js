@@ -21,7 +21,7 @@ const texIn = () => { texCount.done++; texCount.onChange?.(); };
 // come down, not all at the first frame (there decoding the campus's hundred images held the page for 2 s)
 let gpu = null, gpuIn;
 const gpuReady = new Promise((r) => (gpuIn = r));
-export function uploadEarly(renderer) { gpu = renderer; gpuIn(renderer); }
+export function uploadEarly(renderer) { gpu = renderer; gpuIn(renderer); transcoderEarly(); }
 // A phone short of memory (util.js LITE) lets a texture's image go once it is up on the GPU: the page kept 134 MB of
 // them there at the title card and 152 MB in a walk (headless, 2026-12-16), and an iPhone 13 has some 250 MB to spare
 // in all at that card (TECH_NOTE.md 「4 GB 아이폰」). Not all of them: a pack's sources are read again when the pack is
@@ -294,7 +294,7 @@ function liteMax(url, max) {
 export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, share = false, keep = false } = {}, onLoad, onError) {
   if (LITE) max = liteMax(url, max);
   if (GPULOG) (window.__texAsked ??= []).push({ url, srgb, flipY, max, share, keep });
-  const ktx = !keep && liteKtx(url, srgb, flipY);
+  const [ktx, mean] = (!keep && ktxCopy(url, srgb, flipY)) || [];
   if (!BITMAPS && !ktx) {
     return texLoader.load(url, (t) => {
       if (max < Infinity) { t.image = shrinkImage(t.image, max); t.needsUpdate = true; }
@@ -311,8 +311,13 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
   const first = ordered && !share && firstDepth > 0;
   if (first) firstsLeft++;
   const wait = ordered && !share && !first && (modelsLeft || firstsLeft) ? new Promise((go) => heldBack.push(go)) : null;
-  if (ktx) Object.assign(t.userData, { ktx, max });
-  const get = ktx ? () => loadKtx(ktx) : () => decode(url, share, opts, max);
+  if (ktx) Object.assign(t.userData, { ktx, max, mean });
+  const plain = () => decode(url, share, opts, max);
+  // (no compressed one after all, its transcoder blocked or failing: the image)
+  const get = !ktx ? plain : () => loadKtx(ktx).catch(() => {
+    delete t.userData.ktx;
+    return BITMAPS ? plain() : texLoader.loadAsync(url).then((p) => shrinkImage(p.image, max));
+  });
   const image = wait ? wait.then(get) : get();
   image.then((img) => {
     if (img.isCompressedTexture) compressedInto(t, img, max);
@@ -331,21 +336,43 @@ export function imageTexture(url, { srgb = true, flipY = false, max = Infinity, 
 // flipped and in the colour space it is asked for; asked for another way, the image comes as before. The texture
 // stays the same object (the materials, its tiled copies and the packs hold it): compressedInto makes it a compressed
 // one when the file is in.
-const LITE_KTX = LITE && !SKIP.has('ktx') ? __LITE_KTX__ : {};
-function liteKtx(url, srgb, flipY) {
-  let key = url.split('?')[0].replace(/^\.\//, '');
-  const e = LITE_KTX[key] ?? (key.endsWith('.webp') ? LITE_KTX[key.slice(0, -5) + '.jpg'] ?? LITE_KTX[key.slice(0, -5) + '.png'] : null);
-  return e && !!e[1] === srgb && !!e[2] === flipY ? versioned(e[0]) : null;
+// The other phones take some kinds so, at the size they had the image: the leaves and green shrubs, the roughness
+// maps, the statues' ORM, the town's signs (which and why: tools/lite_textures.py PHONE, TECH_NOTE.md 「성능: 폰의 압축
+// 텍스처」). They keep the levels in the page (upload lets go in LITE alone), so nothing is fetched twice there.
+const KTX = SKIP.has('ktx') ? {} : LITE ? __LITE_KTX__ : MOBILE ? __PHONE_KTX__ : {};
+// [the copy's URL, the image's mean colour (farlod.js texMean; not in LITE's)] or null
+function ktxCopy(url, srgb, flipY) {
+  const key = url.split('?')[0].replace(/^\.\//, '');
+  const e = KTX[key] ?? (key.endsWith('.webp') ? KTX[key.slice(0, -5) + '.jpg'] ?? KTX[key.slice(0, -5) + '.png'] : null);
+  return e && !!e[1] === srgb && !!e[2] === flipY ? [versioned(e[0]), e[3]] : null;
 }
 let ktxLoader = null;
-function loadKtx(url) {
-  ktxLoader ??= Promise.all([import('three/examples/jsm/loaders/KTX2Loader.js'), gpuReady]).then(([{ KTX2Loader }, renderer]) => {
-    // (one worker: a phone short of memory, and the files come one or two at a time)
-    const l = new KTX2Loader().setTranscoderPath('assets/basis/').setWorkerLimit(1);
+function ktxReady() {
+  return (ktxLoader ??= Promise.all([import('three/examples/jsm/loaders/KTX2Loader.js'), gpuReady]).then(([{ KTX2Loader }, renderer]) => {
+    // (one worker for a phone short of memory, where the files come one or two at a time)
+    const l = new KTX2Loader().setTranscoderPath('assets/basis/').setWorkerLimit(LITE ? 1 : TURNS);
     l.detectSupport(renderer);
     return l;
-  });
-  return ktxLoader.then((l) => l.loadAsync(url));
+  }));
+}
+// The other phones: the transcoder (0.3 MB) asked for with the first files, not once the first of them is in, and its
+// workers let go when they have had nothing to do for 3 s, as the models' decoders are (world.js restDecoders; a
+// texture that comes later starts one again)
+function transcoderEarly() {
+  if (!LITE && Object.keys(KTX).length) ktxReady().then((l) => l.init()).catch(() => { /* (imageTexture falls back) */ });
+}
+let ktxBusy = 0, ktxRest = 0;
+function loadKtx(url) {
+  const p = ktxReady().then((l) => l.loadAsync(url));
+  if (LITE) return p;
+  ktxBusy++;
+  clearTimeout(ktxRest);
+  const done = () => {
+    if (--ktxBusy) return;
+    ktxRest = setTimeout(() => ktxLoader.then((l) => { if (!ktxBusy) l.workerPool.dispose(); }), 3000);
+  };
+  p.then(done, done);
+  return p;
 }
 // t (a texture made for an image) as the compressed texture c, its larger levels left out past `max`; its tiled
 // copies, made before, take it the same way (loadTex)
@@ -360,14 +387,14 @@ function compressedInto(t, c, max = Infinity) {
   t.format = c.format;
   t.type = c.type;
   t.generateMipmaps = false;
-  t.flipY = false;                                                  // (flipped in the file when asked: liteKtx)
+  t.flipY = false;                                                  // (flipped in the file when asked: ktxCopy)
   t.minFilter = mips.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
 }
 // t takes the image (or the compressed levels) of nt, a texture imageTexture made for the same file
 function takeImage(t, nt) {
   if (!nt.isCompressedTexture) { t.image = nt.image; return; }
   compressedInto(t, nt);
-  Object.assign(t.userData, { ktx: nt.userData.ktx, max: nt.userData.max });
+  Object.assign(t.userData, { ktx: nt.userData.ktx, max: nt.userData.max, mean: nt.userData.mean });
 }
 // A compressed texture's levels let go once it is up (upload above), but for its smallest (8 px and less). Should
 // three send it up again (disposed: a pack's sources, a shop left; a copy with other settings), those make a whole
@@ -395,6 +422,7 @@ function sameAs(copy, t) {
   Object.setPrototypeOf(copy, THREE.CompressedTexture.prototype);
   copy.isCompressedTexture = true;
   for (const k of COMPRESSED) copy[k] = t[k];
+  if (t.userData.mean) copy.userData.mean = t.userData.mean;       // (made before a late one had its own)
 }
 
 // NOTE: flipY=false everywhere -> matches glTF UV convention (v=0 at the top of the image)

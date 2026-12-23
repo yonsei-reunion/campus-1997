@@ -40,6 +40,7 @@ const means = new WeakMap();
 let cv = null;
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 function texMean(t) {
+  if (t?.isCompressedTexture) return t.userData.mean ?? null;      // (nothing to draw from: its copy's record says)
   const img = t?.image;
   if (!img || !img.width) return null;
   if (means.has(t.source)) return means.get(t.source);

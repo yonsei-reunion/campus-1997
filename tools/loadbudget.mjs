@@ -134,10 +134,11 @@ async function run(mode) {
     await page.waitForTimeout(3000);
     if (log.length === n) break;
   }
-  // the textures the town's meshes show (materials.js imageTexture keeps each one's url in userData.url)
+  // the textures the town's meshes show (materials.js imageTexture keeps each one's url in userData.url,
+  // and in userData.ktx that of the compressed copy it took instead)
   const townTex = await page.evaluate(() => {
     const urls = new Set();
-    const take = (t) => { if (t?.isTexture && t.userData?.url) urls.add(t.userData.url); };
+    const take = (t) => { if (t?.isTexture && t.userData?.url) urls.add(t.userData.ktx ?? t.userData.url); };
     for (const o of window.__y97.scene.children) {
       if (!/^town/.test(o.name)) continue;
       o.traverse((m) => {

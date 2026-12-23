@@ -85,7 +85,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    - 걷기: 땅 · 계단 · 데크를 고쳤으면 `walk-probe` 스킬.
    - `tools/photofit/.cache/lm_verts.npz` 는 랜드마크 GLB 의 꼭짓점 사본인데 GLB 의 날짜를 보지 않는다. `-- landmarks` 를 돌렸으면 지운다(다음에 읽을 때 다시 만들어짐). 다른 에이전트가 사진 맞춤을 돌리는 중이면 지우지 말고 임시 파일에 새로 써서 `os.replace` 로 바꾼다.
    - 재질: `python3 -c "import json;a=json.load(open('blender/materials.json'));b=json.load(open('web/public/data/materials.json'));print(a==b, set(a)-set(b))"` 가 `True set()` 이어야 한다. 웹 사본에 없는 재질은 게임에서 자홍색이다. `blender/materials.json` 은 손으로 맞춘 형식이라 json.dump 로 다시 쓰지 않고 글로 덧붙인다.
-   - 텍스처: 잎 · 낙엽 PNG 를 손으로 고쳤으면 `python tools/webp_textures.py`, PBR 텍스처 · 하늘을 고쳤으면 `python tools/mobile_textures.py` 뒤에 `python tools/lite_textures.py`(작은 텍스처 모드의 KTX2 사본, 셋 다 인자 없이 돌리면 없거나 낡은 것만 다시 만든다. `git status` 로 `tools/webp_sources.json` · `tools/mobile_sources.json` · `tools/lite_sources.json` 이 함께 바뀌었는지 본다).
+   - 텍스처: 잎 · 낙엽 PNG 를 손으로 고쳤으면 `python tools/webp_textures.py`, PBR 텍스처 · 하늘을 고쳤으면 `python tools/mobile_textures.py` 뒤에 `python tools/lite_textures.py`(작은 텍스처 모드와 폰의 KTX2 사본, 셋 다 인자 없이 돌리면 없거나 낡은 것만 다시 만든다. `git status` 로 `tools/webp_sources.json` · `tools/mobile_sources.json` · `tools/lite_sources.json` · `tools/phone_ktx_sources.json` 이 함께 바뀌었는지 본다. 잎 · 간판도 폰의 사본이 있으니 고친 뒤 `lite_textures.py` 를 돌린다).
    - 땅 지도: `build_campus.py` 가 땅 지도(`ground_splat.png` 등 `ground_*`)를 다시 쓰면 그 KTX2 사본이 낡는다. 땅 칠 · 길 · 마당을 고친 뒤에는 `python tools/lite_textures.py` 를 돌리고 `git status` 에 `ground_*_lite.ktx2` 와 `tools/lite_sources.json` 이 함께 보이는지 본다. 빠뜨리면 4 GB 아이폰이 땅 지도를 압축 안 된 그림으로 올려 텍스처가 15 MB 는다(2026-12-20 실제 기기에서 측정: `device-test` 스킬).
    - README · 고증의 화면이 달라졌으면 `update-snapshots` 스킬.
 8. **커밋.** 생성 파일은 소스 커밋과 따로, 맨 끝에 한 번(`shared-commit` 스킬). 흔히 바뀌는 것:

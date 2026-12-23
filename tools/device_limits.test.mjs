@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, openSync, readFileSync, readSync, closeSync } from 'node:fs';
+import { existsSync, openSync, readdirSync, readFileSync, readSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DEVICES, LIMITS, judge, imagesWithoutKtx } from './lib/device_rules.mjs';
@@ -75,8 +75,19 @@ test('아이폰의 압축 텍스처(KTX2)가 지금 원본에서 만든 것(아�
   assert.deepEqual(stale(rec.map(([src, [ktx, , , , , sha]]) => [src, ktx, sha])), []);
 });
 
-test('아이폰의 압축 텍스처가 정한 크기를 넘지 않고, 변이 4의 배수이고, 밉맵이 있음', () => {
-  for (const [src, [ktx, size]] of Object.entries(json('tools/lite_sources.json'))) {
+test('보통 모드의 폰의 압축 텍스처가 지금 원본에서 만든 것이고 빠진 잎 · 거칠기가 없음(아니면 python tools/lite_textures.py)', () => {
+  const rec = json('tools/phone_ktx_sources.json'), tex = 'assets/textures/';
+  assert.deepEqual(stale(Object.entries(rec).map(([src, [ktx, , , , , sha]]) => [src, ktx, sha])), []);
+  const want = [...readdirSync(pub(tex)).filter((f) => /^leaf_.*\.png$/.test(f)).map((f) => tex + f),
+    ...readdirSync(pub(tex + 'pbr')).map((d) => `${tex}pbr/${d}/rough_512.jpg`).filter((f) => existsSync(pub(f)) && !/asphalt_02|grey_plaster/.test(f))];
+  assert.ok(want.length > 50);
+  assert.deepEqual(want.filter((f) => !rec[f]), []);
+  // (먼 건물 대역이 읽는 평균색: farlod.js texMean)
+  for (const [src, e] of Object.entries(rec)) assert.ok(e[6]?.length === 3 && e[6].every((v) => v >= 0 && v <= 1), src);
+});
+
+test('폰의 압축 텍스처가 정한 크기를 넘지 않고, 변이 4의 배수이고, 밉맵이 있음', () => {
+  for (const [src, [ktx, size]] of [...Object.entries(json('tools/lite_sources.json')), ...Object.entries(json('tools/phone_ktx_sources.json'))]) {
     const head = Buffer.alloc(48), fd = openSync(pub(ktx), 'r');
     readSync(fd, head, 0, 48, 0); closeSync(fd);
     assert.equal(head.toString('latin1', 1, 7), 'KTX 20', ktx);
