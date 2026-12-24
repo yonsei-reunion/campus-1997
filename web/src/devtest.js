@@ -97,6 +97,7 @@ const TRIALS = {
   },
   async fps() {
     const Y = window.__y97, spots = ARG.split(';').map((s) => s.split(',').map(Number)).filter((s) => s.length >= 2 && s.every(Number.isFinite));
+    Y.autoScale.done = true;                    // (the scale stays: a step down in one run and not in the next hid what a change gained)
     document.querySelector('#start').click();
     await nap(3000);
     await settled();
