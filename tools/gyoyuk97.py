@@ -133,6 +133,25 @@ def top_z(x, y):
     return (w * t[:, 2]).sum(1) / w.sum(1)
 
 
+# 대우관 테라스 찻길의 서쪽 어귀 (reference/고증/3.6.3 「테라스 찻길의 서쪽 어귀」): the terrace drive comes up from DRIVE
+# to the terrace's level over its first metres (the 1997 scans along its south side 65.2 · 65.5 · 66.0 - 66.3 · 66.4 m at
+# u -12 · -10 · -8 · -6 of the hall's frame, 66.5 m from there on).  Its deck starts on the grid line x = MOUTH_X[0]
+MOUTH_X = (80.0, 87.5)
+MOUTH_Y = (460.0, 465.0)                  # (the grid nodes at the deck's west edge)
+MOUTH_NODE = (80.0, 465.0, 66.1)          # (the north one, 해발: it kept the terrace's 66.6; the scans 65.9 - 66.3 m)
+
+
+def mouth_h(x, y, level, sample):
+    """(working datum) the terrace deck's level over the west mouth: from the ground at its west edge up to level (the
+    deck's own there) at MOUTH_X[1], one grade rounded off at its head"""
+    t = min(max((x - MOUTH_X[0]) / (MOUTH_X[1] - MOUTH_X[0]), 0.0), 1.0)
+    if t >= 1.0:
+        return level
+    w = 1.25 * t if t < 0.6 else 1.0 - 1.5625 * (1.0 - t) ** 2
+    z = float(sample(MOUTH_X[0], min(max(y, MOUTH_Y[0]), MOUTH_Y[1])))
+    return min(level, z + (level - z) * w)
+
+
 def grade(Hn, X, Y, FIXED, halls, fill, sample, keep, flight):
     """YARD, DRIVE, FOOTWAY and the two links on the scans' levels (over the nodes laid before them there: the old
     drive levelled across, widang97's ring, 교육관's north forecourt, 3.6's footway and west drive), eased round them;

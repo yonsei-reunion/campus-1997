@@ -7411,6 +7411,9 @@ _gy_took, GYOYUK97_GRADE = gyoyuk97.grade(Hn, X, Y, FIXED, _gy_halls, harmonic_f
                                           (DAEWOO['stair']['top'], DAEWOO['stair']['foot'], SANG_STAIR['width'] / 2 + 1.6))
 FIXED[_gy_took] = True
 print('교육관 북쪽 마당 · 연희관 서쪽 옆길:', GYOYUK97_GRADE)
+# (대우관 테라스 찻길의 서쪽 어귀: the node on the deck's north-west corner down from the terrace's level to the scans')
+_gm_x, _gm_y, _gm_z = gyoyuk97.MOUTH_NODE
+Hn[int(round((_gm_y + NEAR_HALF) / NEAR_STEP)), int(round((_gm_x + NEAR_HALF) / NEAR_STEP))] = datum.up(_gm_x, _gm_y, _gm_z)
 # 상대별관 앞 찻길 · 대우관 테라스 찻길의 동쪽 어귀 (tools/annex97.py, reference/고증/3.6.6 「1997년 7월 원본 스캔으로 측정한 찻길」,
 # 3.6.3 「테라스 찻길의 동쪽 어귀」; #189): the drive before the annex from the footway's east end to the terrace drive
 # on the 1997 scans' profiles (it ran 0.5 - 0.95 m over them north and south of the door, 0.4 - 0.8 m under them by the
@@ -8252,8 +8255,10 @@ def dwb_deck(cells=None, poly=None, hfun=None, sub=4):
 DAEWOO_BACK['deck'] = dwb_deck()
 # (its east end, past the terrace wall's end, over the drive's mouth: down with the ground annex97 laid there, from the
 # terrace's level at u 52 to the ground's at u 56)
-DAEWOO['deck'] = dwb_deck(DW_FDECK_CELLS, DW_FDECK_POLY, lambda x_, y_: annex97.deck_h(
-    dh_uv((x_, y_))[0], DAEWOO['terrace'], annex97.mouth_z(x_, y_, (_af_o, _af_t, _af_f), DAEWOO['terrace'])))
+# (and its west end up from the drive beside the 상뜰, whose nodes gyoyuk97 lowered: it stood a 1.7 m step there)
+DAEWOO['deck'] = dwb_deck(DW_FDECK_CELLS, DW_FDECK_POLY, lambda x_, y_: gyoyuk97.mouth_h(x_, y_, annex97.deck_h(
+    dh_uv((x_, y_))[0], DAEWOO['terrace'], annex97.mouth_z(x_, y_, (_af_o, _af_t, _af_f), DAEWOO['terrace'])),
+    lambda px_, py_: sample(Hn, NEAR_HALF, NEAR_STEP, px_, py_)))
 UW_STEPS['garden'] = []          # (the south-west flight is ST_FRONT's second: TERR)
 for _tk, _T in TERR.items():
     TERR_OUT[_tk]['deck'] = dwb_deck(_T['cells'], _T['poly'], lambda x_, y_, T_=_T: float(terrace_h(T_, x_, y_)))
