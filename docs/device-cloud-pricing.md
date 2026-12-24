@@ -6,6 +6,8 @@ BrowserStack 말고 명령줄에서 실제 폰을 자동으로 돌릴 수 있는
 
 ## 결론
 
+**2027-04-15 부터 TestingBot 선불을 쓰기로 했습니다**(2026-12-24 결정). 그때까지는 BrowserStack Live 를 씁니다. 해지할 날과 순서는 `device-test` 스킬 「계정과 비밀」에 있습니다.
+
 - **먼저 시험해 볼 곳은 TestingBot 선불입니다.** €60 에 1,000분이고 기한이 없습니다.
   - 한 번에 2분 안팎을 쓰는 지금의 `bs.mjs run` 이면 500번쯤입니다. BrowserStack Automate 의 폰 요금제는 연간 결제로도 월 $175 입니다.
   - 실제 아이폰의 Safari 와 실제 안드로이드 폰의 Chrome 을 WebDriver 로 여는 법이 문서에 있습니다. `bs.mjs` 도 WebDriver(HTTP)만 쓰므로 바꿀 곳이 적을 것으로 보입니다.
