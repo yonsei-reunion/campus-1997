@@ -172,7 +172,7 @@ PEOPLE = {
                              jaw=.90, chin=1.08, taper=.24, gonial=.55, chin_out=1.05, chin_wide=-.12,
                              brow=1.48, brow_tilt=.015, arch=.45, brow_len=1.01, brow_taper=1.5,
                              brow_soft=2.1, brow_up=-.0045, smile=.0019, mouth=1.38, mouth_line=.95,
-                             lip=1.98, nose=1.04, tip_up=.95, tip_round=1.02, bridge=.29, nose_w=1.12,
+                             lip=1.98, skull=dict(brow=30, ear=.022, back=.018), nose=1.04, tip_up=.95, tip_round=1.02, bridge=.29, nose_w=1.12,
                              aegyo=1.0, lip_up=.88, lip_ink=1.55, lip_tint=(.82, .38, .40), bow=.85,
                              nose_foot=.0058, mouth_up=.0050, oval=dict(n=2.1, m=2.0, least=.88, back=(.014, .038), cut=1.0))),
     # 성훈: a beige checked shirt (체크 남방) worn open over a white tee, its long sleeves down (the pack's short-sleeved
@@ -214,7 +214,7 @@ PEOPLE = {
                                lip=1.85, brow=1.85, arch=.55, brow_len=1.1, brow_peak=.6, brow_up=-.0056, brow_taper=1.5,
                                brow_soft=1.5, nose=1.18, tip_up=.72, tip_round=1.1, bridge=.35, nose_w=1.13,
                                socket=1.4, stubble=1.8, fold=.8, aegyo=.5, lip_up=.72, lip_ink=1.5, iris_tone=.9,
-                             nose_foot=.0052, mouth_up=.0055, iris=1.12, lip_tint=(.80, .44, .41), oval=dict(n=2.3, m=2.0, least=.88, back=(.014, .038), cut=1.0))),
+                             nose_foot=.0052, mouth_up=.0055, skull=dict(brow=17, ear=.023, back=.030), iris=1.12, lip_tint=(.80, .44, .41), oval=dict(n=2.3, m=2.0, least=.88, back=(.014, .038), cut=1.0))),
     'p05': man('curtain-64', 'Casual_2', 'Casual_2', 'Casual_2',
                     {'LightBrown': '#1f2f55', 'Stripe': '#1f8580', 'Stripe2': '#d8742c', 'Collar': '#ece8dc',
                      'LightBlue': JEANS['dark'], 'Red_Dark': '#3a2c24', 'Skin': SKIN['b'], 'Hair': HAIR['dyed'], 'Brow': '#1c1410'},
@@ -306,7 +306,7 @@ PEOPLE = {
                                    brow_taper=1.3, brow_soft=2.0, brow_up=-.0028, brow_ink=.98,
                                    smile=.0014, mouth=1.45, mouth_line=1.05, lip=2.3, lip_up=.83, lip_ink=1.14,
                                    nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.19, nose_w=1.26, nose_up=.0018, nose_foot=.0060,
-                                   crease=.48, aegyo=1.0, bow=.7, flush=2.2, lip_tint=(.79, .36, .35), iris_tone=.6, mouth_up=.0050)),
+                                   crease=.48, aegyo=1.0, bow=.7, flush=2.2, lip_tint=(.79, .36, .35), iris_tone=.6, mouth_up=.0050, skull=dict(brow=14, ear=.025, back=.028))),
     'p12': woman('shoulder', 'Formal', 'Casual', 'Casual',
                               {'LimeGreen': '#ece4cc', 'Rib': '#dcd2b4', 'Orange': JEANS['black'], 'Grey': '#1f1f24', 'Skin': SKIN['b'],
                                'Hair': HAIR['brown'], 'Bridge': '#9c6c3a', 'Brow': HAIR['dark']},
@@ -3216,7 +3216,10 @@ HAIR_STYLES = {
                        (100, .002), (106, .003), (118, .010), (180, .010)], behind='left',
                  part=(-16, .007, 7), hug=dict(az=(66, 78), ease=.018, jaw=-.115, t=.003, fall=1.0),
                  wisp=[(-180, .022), (-80, .022), (-66, .003), (97, .003), (111, .022), (180, .022)],
-                 fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left', locks=_SWEPT),
+                 fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left',
+                 # (more pieces, and their edges deeper: over the hollow where the hair comes off her shorter back of
+                 # the head on to the neck, a lock's straight pieces stood off the shell and the light came through)
+                 locks=dict(_SWEPT, parts=11, sink=.0018)),
     # hair to the shoulders with a straight fringe to just over the brows, no parting (일자 앞머리)
     'bang': dict(tip=[(-180, -.205), (-135, -.20), (-90, -.175), (-60, -.185), (-53, -.10), (-47, -.020), (-41, .007), (-20, .005),
                       (0, .006), (20, .005), (41, .007), (47, -.020), (53, -.10), (60, -.185), (90, -.175), (135, -.20), (180, -.205)],
@@ -3429,6 +3432,65 @@ def head_soften(ob, L):
     bm.free()
 
 
+# A person's own skull (a face's `skull`; without one the pack's stays, one for each sex: its forehead hangs out over
+# the brows, its ears stand 2 cm too near the eyes and the back of its head too far behind them).  Measured on
+# photographs from the side with tools/side_ratio.py (reference/고증 4.9.19).  Only points moved in depth: from the
+# front the face stays.  In it, lengths in m of the source:
+#   brow   how much further back the forehead leans from the brows up (degrees), evenly up to `tall` over them
+#   ear    how far back the ears stand, and with them the jaw's corners, the sideburns and what goes round the ear
+#   back   how much shorter the head is behind the crown: all of it over the ears' feet, none at the nape (`nape`:
+#          heights about the hair's centre)
+SKULL = dict(brow=0.0, ear=0.0, back=0.0, over=0.016, tall=0.050, nape=(-0.112, -0.035))
+
+
+def head_skull(ob, L, face):
+    """The forehead's lean, the ears' place and the back of the head of a person with a `skull` (see SKULL): the
+    front and the back half of the head each scaled in depth about the middle of the head, by an amount that goes by the height.
+    What is laid out about the ears from the front (the cheeks, the drawn face, the hair's front) keeps to
+    where they were: L['ears_was'], and the hair's middle: L['mid']."""
+    S = face.get('skull')
+    if S is None:
+        return
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    S = {**SKULL, **S}
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    cos = [mw @ v.co for v in bm.verts]
+    tree = BVHTree.FromPolygons(cos, [[v.index for v in f.verts] for f in bm.faces])
+    cz = L['top'] - 0.106
+    yf = tree.ray_cast(Vector((0, -0.5, cz + 0.03)), Vector((0, 1, 0)))[0].y        # (as HeadSurface finds its middle)
+    yb = tree.ray_cast(Vector((0, 0.5, cz + 0.03)), Vector((0, -1, 0)))[0].y
+    mid = (yf + yb) / 2
+    zg = eye_line(L, face) + S['over']
+    ears = set()
+    for comp in head_islands(bm):
+        vs = {v for f in comp for v in f.verts}
+        if abs(sum((mw @ v.co).x for v in vs) / len(vs)) >= 0.04:
+            ears |= vs
+    lean = math.tan(math.radians(S['brow']))
+    for v, p in zip(bm.verts, cos):
+        if v in ears:
+            v.co = inv @ Vector((p.x, p.y + S['ear'], p.z))
+            continue
+        if p.y < mid:
+            h = min(max(p.z - zg, 0.0), S['tall'] * 1.5)
+            # (up from the brows on a round of a centimetre, straight to `tall`, then no more)
+            h = h * h / 0.02 if h < 0.01 else h - 0.005
+            if h > S['tall'] / 2:
+                h = S['tall'] / 2 + (S['tall'] / 2) * math.tanh((h - S['tall'] / 2) / (S['tall'] / 2))
+            k = lean * h / (mid - yf)
+        else:
+            k = S['back'] / (yb - mid) * _smooth(S['nape'][0], S['nape'][1], p.z - cz)
+        v.co = inv @ Vector((p.x, mid + (p.y - mid) * (1 - k), p.z))
+    bm.to_mesh(ob.data)
+    bm.free()
+    L['mid'], L['ears_was'] = mid, L['ears']
+    L['ears'] = [tuple(q + Vector((0, S['ear'], 0)) for q in box) for box in L['ears']]
+
+
 def head_profile(ob, L, face, rig):
     """The face's own line from the side (see FACE_FWD): the face under the eyes brought forward, the more the lower,
     and all of it from the nose's foot to the chin; only in depth, so seen from the front nothing moves (the eyes,
@@ -3530,7 +3592,7 @@ def head_cheek(ob, L, face, rig):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     ez, nb = eye_line(L, face), L['nose'][0].z
-    yc = sum(b[0].y for b in L['ears']) / len(L['ears'])
+    yc = sum(b[0].y for b in L.get('ears_was', L['ears'])) / len(L['ears'])
     cos = [mw @ v.co for v in bm.verts]
     zc = _chin_foot(BVHTree.FromPolygons(cos, [[v.index for v in f.verts] for f in bm.faces]), nb)
 
@@ -4581,19 +4643,32 @@ class HeadSurface:
         cz = L['top'] - 0.106
         f = self.head.ray_cast(Vector((0, -0.5, cz + 0.03)), Vector((0, 1, 0)))[0]
         b = self.head.ray_cast(Vector((0, 0.5, cz + 0.03)), Vector((0, -1, 0)))[0]
-        self.C = Vector((0, (f.y + b.y) / 2, cz))
+        self.C = Vector((0, L.get('mid', (f.y + b.y) / 2), cz))
         HeadSurface._c = self.C
-        ear = max(L['ears'], key=lambda box: box[1].x)
-        self.a_ear = math.degrees(math.atan2((ear[0].x + ear[1].x) / 2, self.C.y - (ear[0].y + ear[1].y) / 2))
+
+        def way(ears):
+            ear = max(ears, key=lambda box: box[1].x)
+            return math.degrees(math.atan2((ear[0].x + ear[1].x) / 2, self.C.y - (ear[0].y + ear[1].y) / 2))
+        self.a_ear = way(L['ears'])
+        # (ears that were moved, head_skull: the hair's front keeps its directions, those between it and the ear stretch)
+        self.a_front = way(L['ears_was']) * self.FRONT / 90 if 'ears_was' in L else None
+
+    FRONT = 50
 
     def style_azimuth(self, a):
         """A direction (degrees, 0 = front, signed) as the styles count it: the ear at 90."""
         s, a = (1 if a >= 0 else -1), abs(a)
+        if self.a_front is not None and a <= self.a_ear:
+            F, f = self.FRONT, self.a_front
+            return s * (a * F / f if a <= f else F + (a - f) * (90 - F) / (self.a_ear - f))
         return s * (a * 90 / self.a_ear if a <= self.a_ear else 90 + (a - self.a_ear) * 90 / (180 - self.a_ear))
 
     def from_style(self, ap):
         """The direction (degrees) of a style's azimuth: the inverse of style_azimuth."""
         s, ap = (1 if ap >= 0 else -1), abs(ap)
+        if self.a_front is not None and ap <= 90:
+            F, f = self.FRONT, self.a_front
+            return s * (ap * f / F if ap <= F else f + (ap - F) * (self.a_ear - f) / (90 - F))
         return s * (ap * self.a_ear / 90 if ap <= 90 else self.a_ear + (ap - 90) * (180 - self.a_ear) / 90)
 
     def sph(self, d):
@@ -5105,7 +5180,7 @@ def face_map(head, surf, L, face, rig, cell):
     rot = mw.to_3x3()
     layer = atlas_layer(head)
     skin = {i for i, m in enumerate(me.materials) if m and m.name.split('.')[0] == 'Skin'}
-    front = min(b[0].y for b in L['ears']) - 0.004
+    front = min(b[0].y for b in L.get('ears_was', L['ears'])) - 0.004
     n = 0
     for poly in me.polygons:
         pts = [mw @ me.vertices[v].co for v in poly.vertices]
@@ -5407,6 +5482,7 @@ def head_1997(pid, head, body, arm, spec):
     face = spec.get('face', {})
     L = head_clean(head, st, face, rig)
     head_soften(head, L)
+    head_skull(head, L, face)
     head_profile(head, L, face, rig)
     head_jaw(head, L, face, rig)
     head_cheek(head, L, face, rig)
