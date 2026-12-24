@@ -9,7 +9,8 @@ BrowserStack 말고 명령줄에서 실제 폰을 자동으로 돌릴 수 있는
 - **먼저 시험해 볼 곳은 TestingBot 선불입니다.** €60 에 1,000분이고 기한이 없습니다.
   - 한 번에 2분 안팎을 쓰는 지금의 `bs.mjs run` 이면 500번쯤입니다. BrowserStack Automate 의 폰 요금제는 연간 결제로도 월 $175 입니다.
   - 실제 아이폰의 Safari 와 실제 안드로이드 폰의 Chrome 을 WebDriver 로 여는 법이 문서에 있습니다. `bs.mjs` 도 WebDriver(HTTP)만 쓰므로 바꿀 곳이 적을 것으로 보입니다.
-  - 무료 100분(카드 등록 없음)으로 먼저 확인할 수 있습니다.
+  - 무료 100분(카드 등록 없음, 28일)으로 먼저 확인할 수 있습니다. 다만 「모든 실제 기기」는 카드를 등록하는 7일 체험의 설명에만 있어, 무료 100분으로 아이폰이 열리는지는 해 봐야 압니다.
+  - 유럽 데이터 센터의 폰이라 로딩 시간은 BrowserStack 값과 바로 비교할 수 없습니다.
 - **날마다 오래 돌리면** TestingBot Automated Pro(시간 제한 없음, 연간 결제 월 €90)가 BrowserStack 의 절반쯤입니다.
 - **AWS Device Farm** 은 처음 1,000분이 무료지만, 폰의 Safari · Chrome 을 여는 법을 문서에서 찾지 못했습니다.
 
@@ -38,21 +39,22 @@ BrowserStack 말고 명령줄에서 실제 폰을 자동으로 돌릴 수 있는
 
 | 서비스 | 실제 폰 자동화 요금 | 시간 | 무료 |
 |---|---|---|---|
-| BrowserStack Automate 「Desktop & Mobile」 | 연간 결제 월 $175 (※) | 제한 없음 | 체험분 |
+| BrowserStack Automate 「Desktop & Mobile」 | 연간 결제 월 $175 | 제한 없음 | 체험분(2026-12-24 에 다 씀) |
+| BrowserStack Freelancer | 월 $19, 연간 결제 월 $12.50 | 월 100분. Live 전용이라 `bs.mjs` 로는 못 씀 | |
 | TestingBot 선불 | €60 | 1,000분, 기한 없음 | 100분 |
 | TestingBot Automated | 월 €70, 연간 결제 월 €50 | 월 1,000분 | 100분 |
 | TestingBot Automated Pro | 월 €120, 연간 결제 월 €90 | 제한 없음 | 100분 |
 | AWS Device Farm 종량제 | 분당 $0.17 (시간당 $10.2) | 쓴 만큼 | 처음 1,000분 (기간 한정, 평소 250분) |
 | AWS Device Farm 슬롯 | 월 $250 | 제한 없음 | |
 | Firebase Test Lab | 시간당 $5 | 쓴 만큼 | 하루 30분 (Blaze 요금제) |
-| TestMu AI 「Real Device Plus Automation Cloud」 | 월 $249, 연간 결제 월 $199 (※) | 확인 못 함 | 7일 체험 |
+| TestMu AI 「Real Device Plus Automation Cloud」 | 월 $249, 연간 결제 월 $199 (※) | 확인 못 함 | 웹 자동화 100분(실제 폰이 들어가는지는 확인 못 함) |
 | TestMu AI Embody Starter | 월 $9, 연간 결제 월 $7 | 월 1,000크레딧 = 실제 폰 125분 | 500크레딧 = 62분 |
 | TestMu AI Embody Builder | 월 $49, 연간 결제 월 $39 | 월 5,500크레딧 = 실제 폰 687분 | |
 | Sauce Labs 「Virtual & Real Devices」 | 월 $207 · $259, 연간 결제 월 $166 · $209 | 제한 없음 | 체험 |
 | Maestro Cloud | 기기당 월 $250 | 제한 없음 | 로컬 실행은 무료 |
 
-- (※) 요금 페이지의 원문이 아니라 도구가 요약한 글에서 읽은 값입니다. 결제하기 전에 다시 봅니다.
-- TestingBot 의 값은 부가세를 뺀 것입니다.
+- (※) 연간 결제 값은 요금 페이지의 원문이 아니라 도구가 요약한 글에서 읽은 값입니다. 결제하기 전에 다시 봅니다.
+- TestingBot 의 값은 부가세를 뺀 것입니다. 유럽 연합 밖의 고객에게는 부가세를 받지 않는다고 적혀 있습니다.
 - Sauce Labs 에는 이름이 같은 요금제가 둘 있고, 어느 쪽이 웹이고 어느 쪽이 앱인지 페이지의 글로는 알 수 없었습니다.
 - Embody 는 실제 폰에 1분에 8크레딧을 씁니다. 폰을 여럿이 나눠 써서 기다릴 수 있습니다.
 
@@ -88,7 +90,11 @@ BrowserStack 말고 명령줄에서 실제 폰을 자동으로 돌릴 수 있는
 1. `bs.mjs` 의 `HUB` 를 `https://hub.testingbot.com/wd/hub` 로, 계정을 TestingBot 의 것으로 바꿉니다.
 2. `bstack:options` 를 TestingBot 의 형식으로 바꿉니다. 문서의 예제는 `browserName: safari`, `deviceName: iPhone 17`, `tb:options` 의 `realDevice: true` 입니다.
 3. `plan` · `devices` 명령은 BrowserStack 의 API 를 부르므로 따로 고칩니다.
-4. iPhone 13(iOS 17) · iPhone 15 · Galaxy S23 이 실제 기기 목록에 있는지 봅니다.
+4. 쓰려는 기기가 비어 있는지 [기기 목록](https://api.testingbot.com/v1/devices)(로그인 없이 열림)의 `available` 로 봅니다. 2026-12-24 의 목록은 59줄이고 다음이 있습니다.
+   - 4 GB 아이폰: iPhone 11(iOS 14), 12(iOS 14.5), 13(iOS 18.5), SE 2022(iOS 17.5). 지금 측정하는 iPhone 13 의 iOS 17 은 없습니다.
+   - 6 GB 아이폰: iPhone 15(iOS 26.6 · 27.2)
+   - 안드로이드: Galaxy S23(Android 13). Galaxy M32 와 Moto G71 은 없습니다.
+   - 같은 기종이 한두 대뿐이고, 볼 때 iPhone 15 와 SE 2022 는 비어 있지 않았습니다.
 5. 같은 배포판을 두 서비스에서 번갈아 측정합니다. 기기와 망이 다르므로 지금까지의 BrowserStack 값과 바로 비교하지 않습니다.
 
 ## Firebase Test Lab 은 곧 끝남

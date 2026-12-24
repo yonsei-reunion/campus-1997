@@ -17,7 +17,7 @@ description: 실제 기기(BrowserStack 의 실제 아이폰 · 안드로이드 
 
 - 사용자 이름 · 접근 키는 `.envrc`(커밋하지 않음)의 `BROWSERSTACK_USERNAME` · `BROWSERSTACK_ACCESS_KEY`. 밑줄이 든 `BROWSER_STACK_…` 이름도 bs.mjs 가 받는다
 - 값은 채팅 · 커밋 · 이슈에 적지 않는다. 확인할 때는 길이와 응답 코드만 본다(접근 키는 영숫자 20자. 2026-12-20 까지 19자짜리 값이 들어 있어 401 이었다)
-- 요금제(2026-12-20): Live 「Desktop & Mobile」 월 결제, Automate 는 무료 체험분(`plan` 의 `automate_plan` 이 `Free`). 한 번 돌리면 2분 안팎을 쓴다. 2026-12-24 에 다 썼다(모두 99분. 멈춘 아이폰 세션 하나가 시간 초과까지 4분 넘게 쓴다). 결제하면 다시 쓸 수 있다
+- 요금제(2026-12-20): Live 「Desktop & Mobile」 월 결제, Automate 는 무료 체험분(`plan` 의 `automate_plan` 이 `Free`). 한 번 돌리면 2분 안팎을 쓴다. 2026-12-24 에 다 썼다(모두 99분. 멈춘 아이폰 세션 하나가 시간 초과까지 4분 넘게 쓴다). 결제하면 다시 쓸 수 있다. 더 싼 서비스(TestingBot 선불 €60 에 1,000분 등)의 비교와 옮기는 법은 `docs/device-cloud-pricing.md`
 - 로그인 · 결제 · 약관 동의는 사용자가 한다
 
 ## 도구
