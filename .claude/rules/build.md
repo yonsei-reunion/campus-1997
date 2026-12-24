@@ -31,6 +31,13 @@ paths:
   - 새 땅은 `PAV_PRE` / `ASPH_PRE` 뒤에 넣고, `rng` 를 뽑는 횟수를 지킨다.
   - 1997년에 없던 건물은 `GONE_1997` 로 뺀다. 그러면 `rnd_ghosts` 가 Blender 쪽 난수를 지킨다.
   - 다시 만든 뒤 나무 · 관목 · 소품 · 차를 자리로 비교해, 고친 곳에서 먼 변화가 없는지 본다.
+- `build_campus.py` 는 위에서 아래로 한 번 도는 파일이고 차례가 곧 심기다. 되풀이되는 셈은 `tools/campuskit.py` 의 것을 쓴다.
+  - 건물 · 마당의 틀은 `Frame(o, t, n)` · `Frame.turned(o, 각)`(`xy` · `uv` · `rect` · `poly`)
+  - 구역 안의 것을 빼려면 `outside(zone, 목록)`, 한 항목이 안에 있는지는 `in_zone(zone, 항목)`
+  - 심은 것 하나를 제자리에서 고치려면 `find_at(목록, x, y, 종류)`. 그 자리에 없으면 멈춘다. 목록 번호(`trees[3011]`)로 새로 적지 않는다.
+  - 새로 쓰는 파일은 `outputs.path(…)` · `outputs.rgb(…)` · `outputs.json(…)` 으로 낸다(직접 `open(…, 'w')` 하지 않음). 다 만든 데이터의 검사는 `tools/campus_out.py` 의 `check` 에 더한다.
+  - 두 모듈을 고치면 `.venv/bin/python tools/campuskit_test.py` 를 돌린다.
+- `blender/build.py` 에 새 부분을 더할 때는 `@part('이름')` 을 단 함수로 쓴다. 관목 · 차 · 소품의 새 종류는 `SHRUBS` · `CARS` · `PROPS` 에, 캠퍼스의 새 구조물은 `SITE_WORKS` 에 더한다.
 - 땅을 칠할 때는 `draw_line` / `draw_poly` 를 쓴다. 따로 그린 층은 `_ypaint` 로 칠하고 `_YN` 에 이름을 단 뒤 `splat_aa` 에 넣는다. 게임이 읽는 땅 지도는 이 기록을 8배로 다시 그린 것이다.
 - `blender/materials.json` 은 손으로 맞춘 형식이라 글로 덧붙인다. 웹 사본 `web/public/data/materials.json` 은 json.dump 로 다시 쓴다. 웹 사본에 없는 재질은 자홍색으로 나온다.
 - 나무와 잎 아틀라스(`vegetation.make_tree`, `make_textures.py`)는 씨앗이 `hash(str)` 라 프로세스마다 바뀐다. 전체를 다시 만들면 모든 나무가 바뀌니 새 이름만 만든다(`make_textures.py <이름>`).

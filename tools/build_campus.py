@@ -9,6 +9,14 @@ Outputs: data/campus.json                (used by Blender build + web)
 
 Local frame: x = east (m), y = north (m), origin lat 37.5640 / lon 126.9380.
 Run with the project venv:  .venv/bin/python tools/build_campus.py
+
+The file is one long run, top to bottom, on purpose: every step reads the ground and the lists (`trees`, `shrubs`,
+`props`, `cars`, later `out[...]`) as the steps above left them, and the one `rng` is drawn in that order.  A step moved
+is a campus replanted.  What the steps share has a name of its own:
+  campuskit.py   Frame (a hall's or a yard's own axes), in_zone / outside (the lists cleared of a zone), find_at (one
+                 planted thing by its place, to change it there; stops if it is not there), ring_of, unit
+  campus_out.py  Outputs (nothing in the repository changes until the whole run is through), check (what would only
+                 show in Blender or the browser)
 """
 import json, math, os, random
 import numpy as np
@@ -71,17 +79,25 @@ import alumni97
 import ssnorth97
 import stream97
 import datum
+import campus_out
+from campuskit import Frame, find_at, in_zone, outside, ring_of, unit
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LAT0, LON0 = 37.5640, 126.9380
 rng = random.Random(1997)
+outputs = campus_out.Outputs(ROOT)            # (every file written: put in place at the very end, outputs.publish)
+
+
+def load_json(name):
+    with open(os.path.join(ROOT, name), encoding='utf-8') as f_:
+        return json.load(f_)
 
 
 def xy(p):
     return ((p['lon'] - LON0) * 111320 * math.cos(math.radians(LAT0)), (p['lat'] - LAT0) * 110574)
 
 
-osm = json.load(open(os.path.join(ROOT, 'data/raw/osm_campus.json')))['elements']
+osm = load_json('data/raw/osm_campus.json')['elements']
 ways = {e['id']: e for e in osm if e.get('geometry')}
 
 # ---------------------------------------------------------------------------
@@ -241,7 +257,7 @@ _anw, _ane = np.array(ANNEX_1997['osm_nw']), np.array(ANNEX_1997['osm_ne'])
 _aw = np.array([25.68, -27.72]) - _anw
 _ae = np.array([55.93, -35.41]) - _ane
 LATE_FOOTPRINT_1997[ANNEX_1997['id']] = [(25.68, -27.72), (55.93, -35.41)] + [
-    tuple(round(float(v_), 2) for v_ in p_ + d_ / np.linalg.norm(d_) * ANNEX_1997['north_in'])
+    tuple(round(float(v_), 2) for v_ in p_ + unit(d_) * ANNEX_1997['north_in'])
     for p_, d_ in ((_ane, _ae), (_anw, _aw))]                        # (NE and NW moved down the east and west walls)
 # 연합신학대학원 (1964.12 - 2003.1; reference/고증/3.1 「3.1.1」): OSM's outline is the 신학관 of 2005, an L of 17 x 53 m
 # and a south wing.  The 1997-07-28 vertical aerial photos have one pale gabled roof where its west wing stands, on
@@ -328,8 +344,8 @@ GONE_NEW |= GONE_KEEP
 # ---------------------------------------------------------------------------
 # Terrain
 # ---------------------------------------------------------------------------
-tn = json.load(open(os.path.join(ROOT, 'data/terrain.json')))
-tf = json.load(open(os.path.join(ROOT, 'data/terrain_far.json')))
+tn = load_json('data/terrain.json')
+tf = load_json('data/terrain_far.json')
 # The game's heights are above sea level (reference/고증/2.8.1, tools/datum.py).  This script lays the ground
 # on the working datum, 해발 + tilt(x, y) = 0.052 + 0.522 x/100 + 0.248 y/100 m: the plane the 1997 photos' block and the
 # game's first roads stood on, on which every level, section and random draw below was settled; the tilt comes out
@@ -442,7 +458,7 @@ def _laid(west):
     _bl1 = LineString(pts_)
     _ds = float(np.median([s_ - _bl1.project(BLINE_RNG.interpolate(s_)) for s_ in np.arange(80.0, 600.0, 5.0)]))
     _b0, _b1 = np.array(pts_[0]), np.array(pts_[1])
-    pts_[0] = tuple(np.round(_b0 + (_b0 - _b1) / np.linalg.norm(_b0 - _b1) * _ds, 2))
+    pts_[0] = tuple(np.round(_b0 + unit(_b0 - _b1) * _ds, 2))
     return pts_
 
 
@@ -466,7 +482,7 @@ def _chaikin_len(pts_):
 _k = next(k_ for k_ in range(1, len(bys)) if all(a_ == b_ for a_, b_ in zip(bys[k_:], BYS_162[k_:])))
 _m = min(_k + 3, len(bys))
 _p0, _p1 = np.array(bys[0], float), np.array(bys[1], float)
-_d01 = (_p0 - _p1) / np.linalg.norm(_p0 - _p1)
+_d01 = unit(_p0 - _p1)
 
 
 def _ends(q_):
@@ -684,8 +700,7 @@ Hn = hline * (1 - w) + Hn * w
 # planter), easing in from 한경길 to the road before 연희관 (the garden takes the step, YEONHUI below) and out into the
 # woods west, east and north.
 GF_C, GF_E, GF_N = np.array([78.4, 318.3]), np.array([0.968, -0.250]), np.array([0.250, 0.968])
-GE = (X - GF_C[0]) * GF_E[0] + (Y - GF_C[1]) * GF_E[1]
-GN = (X - GF_C[0]) * GF_N[0] + (Y - GF_C[1]) * GF_N[1]
+GE, GN = Frame(GF_C, GF_E, GF_N).uv(X, Y)
 NORTH_DROP = 2.0
 
 
@@ -861,12 +876,7 @@ EAGLE_GROUPS = ((246, 4.9), (330, 4.6), (150, 4.3), (56, 4.6))
 EAGLE_EDGE = round(bline.distance(Point(*EAGLE['pos'])) - E_WALK, 2)     # the centre to the sidewalk's outer edge
 
 
-def eagle_xy(u, v):
-    """the statue's frame (u towards 백양로, v up its axis, the front at -v) -> campus xy"""
-    c_, s_ = math.cos(EAGLE_ROT), math.sin(EAGLE_ROT)
-    return (EAGLE['pos'][0] + u * c_ - v * s_, EAGLE['pos'][1] + u * s_ + v * c_)
-
-
+eagle_xy = Frame.turned(EAGLE['pos'], EAGLE_ROT).xy      # (u towards 백양로, v up the statue's axis, the front at -v)
 EAGLE_WALKS = unary_union([LineString([eagle_xy(0, 0), eagle_xy(EAGLE_EDGE + 0.3, 0)]).buffer(EAGLE_WALK_W / 2, cap_style=2)] +
                           [LineString([eagle_xy(0, 0), eagle_xy(*uv_)]).buffer(EAGLE_WALK_W / 2, cap_style=2)
                            for uv_ in ((0, -EAGLE_BEDS_R - 1.0), (-EAGLE_BEDS_R - 1.0, 0), (0, EAGLE_BEDS_R + 1.0))])
@@ -884,13 +894,12 @@ EAGLE_BEDS = Point(*EAGLE['pos']).buffer(EAGLE_BEDS_R, 64).difference(EAGLE_PAVE
 
 def court_poly(pad=0.0, C=None):
     C = C or COURT
-    c_, s_ = math.cos(C['rot']), math.sin(C['rot'])
     hl, hw = C['L'] / 2 + pad, C['W'] / 2 + pad
-    return Polygon([(C['pos'][0] + u * c_ - v * s_, C['pos'][1] + u * s_ + v * c_)
-                    for u, v in ((-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw))])
+    return Frame.turned(C['pos'], C['rot']).rect(-hl, hl, -hw, hw)
 
 
-_inside = np.array([court_poly(1.5, COURT_RNG).contains(Point(x, y)) for x, y in pts]).reshape(X.shape)
+_court_zone = court_poly(1.5, COURT_RNG)
+_inside = np.array([_court_zone.contains(Point(x, y)) for x, y in pts]).reshape(X.shape)
 if _inside.any():
     _soft = ndimage.gaussian_filter(ndimage.binary_dilation(_inside, iterations=1).astype(float), 1.0)
     Hn = Hn * (1 - _soft) + float(Hn[_inside].mean()) * _soft
@@ -911,13 +920,12 @@ Hn = Hn * (1 - _soft) + _lvl * _soft
 TENNIS = dict(o=[-222.0, -392.0], rot=math.radians(-13.0),
               pads=[dict(kind='clay', u=[-64.0, -14.0], v=[8.0, 44.0], courts=3),
                     dict(kind='hard', u=[-8.0, 43.0], v=[8.0, 44.0], courts=3)])
+TENNIS_FRAME = Frame.turned(TENNIS['o'], TENNIS['rot'])
 
 
 def tennis_poly(pd, pad=0.0):
-    c_, s_ = math.cos(TENNIS['rot']), math.sin(TENNIS['rot'])
     (u0, u1), (v0, v1) = pd['u'], pd['v']
-    return Polygon([(TENNIS['o'][0] + u * c_ - v * s_, TENNIS['o'][1] + u * s_ + v * c_)
-                    for u, v in ((u0 - pad, v0 - pad), (u1 + pad, v0 - pad), (u1 + pad, v1 + pad), (u0 - pad, v1 + pad))])
+    return TENNIS_FRAME.rect(u0 - pad, u1 + pad, v0 - pad, v1 + pad)
 
 
 for _pd in TENNIS['pads']:          # each block a level pad on the slope, banked into the ground round it
@@ -946,17 +954,8 @@ for wv in ways.values():
         amph_poly = Polygon([xy(p) for p in wv['geometry']]).buffer(0)
 
 
-def amph_uv(x, y):
-    dx, dy = x - AMPH['cx'], y - AMPH['cy']
-    c, s = math.cos(AMPH['rot']), math.sin(AMPH['rot'])
-    return dx * c + dy * s, -dx * s + dy * c
-
-
-def amph_xy(u, v):
-    c, s = math.cos(AMPH['rot']), math.sin(AMPH['rot'])
-    return AMPH['cx'] + u * c - v * s, AMPH['cy'] + u * s + v * c
-
-
+AMPH_FRAME = Frame.turned((AMPH['cx'], AMPH['cy']), AMPH['rot'])
+amph_xy, amph_uv = AMPH_FRAME.xy, AMPH_FRAME.uv
 # the stage is level with the ground behind it (the walk in from the west), the floor a stage lower
 AMPH['arena_h'] = round(sample(Hn, NEAR_HALF, NEAR_STEP, *amph_xy(AMPH['stage_u'] - AMPH['stage_d'], 0)) - AMPH['stage_h'], 2)
 AMPH_DEPTH = AMPH['rows'] * AMPH['row_d']           # the floor's edge to the rim
@@ -1058,7 +1057,7 @@ YH_HALL = dict(main=(-0.6, 41.6, 0.0, 14.8), west=(-11.0, -0.6, -3.4, 27.6), eas
 
 def _yh_hall_xy(u, v):
     t_ = np.array(YH_HALL_B) - np.array(YH_HALL_A)
-    t_ = t_ / np.linalg.norm(t_)
+    t_ = unit(t_)
     return tuple(float(c_) for c_ in np.array(YH_HALL_A) + t_ * u + np.array([-t_[1], t_[0]]) * v)
 
 
@@ -1097,7 +1096,7 @@ def footprint(wv, rng=False):
 # sidewalk here (5장).  Width 4.6 m between rubble side walls (the flight's width over the camera height, and the low
 # wall's 0.72 m beside the foot), the first riser 0.25 m behind the wall's face, square posts in line with it.
 _AF0, _AF1 = np.array([51.13, 28.26]), np.array([59.82, 61.16])     # 대강당's front (its OSM outline, south -> north)
-_afv = (_AF1 - _AF0) / np.linalg.norm(_AF1 - _AF0)
+_afv = unit(_AF1 - _AF0)
 _afu = np.array([-_afv[1], _afv[0]])                                 # out of the front (west, towards 백양로)
 
 
@@ -1157,7 +1156,7 @@ FORECOURTS = [  # OSM way, outward front direction (None: the recess edge footpr
 # across the front, burying the west half of the flight.  Level the 28 m of front round the door (19 m along it).
 _kbp = list(footprint(ways[468614722]).exterior.coords)
 _kb0, _kb1 = np.array(_kbp[1]), np.array(_kbp[2])
-_kbt = (_kb1 - _kb0) / np.linalg.norm(_kb1 - _kb0)
+_kbt = unit(_kb1 - _kb0)
 FORECOURTS.append((468614722, None, 12.0, dict(face=(tuple(_kb0 + _kbt * 5.0), tuple(_kb0 + _kbt * 33.0)), max_half=14.0,
                                                 blend=10.0, inside=1.0)))
 FIXED = np.zeros(X.shape, bool)       # grid nodes a later harmonic fill must keep: the level aprons themselves
@@ -1172,8 +1171,8 @@ FIXED = np.zeros(X.shape, bool)       # grid nodes a later harmonic fill must ke
 # The entrance spans 0.7 - 9.7 m from the corner (a door under a window band, then square piers).  blender/landmarks.py
 # builds it from this and cuts the podium round it.
 _cnw, _csw, _cse = (np.array(p_) + BLD_MOVE[324328422] for p_ in ((-11.05, -181.26), (-28.82, -256.68), (-12.33, -261.24)))
-_tw = (_cnw - _csw) / np.linalg.norm(_cnw - _csw)                 # the 백양로 face, south -> north
-_ts = (_cse - _csw) / np.linalg.norm(_cse - _csw)                 # the south face, west -> east
+_tw = unit(_cnw - _csw)                 # the 백양로 face, south -> north
+_ts = unit(_cse - _csw)                 # the south face, west -> east
 _nw = np.array([-_tw[1], _tw[0]])                                 # out of the 백양로 face (west)
 _c0_rv = _csw + _nw * 1.0 + _tw * 1.1                              # (the corner as first placed, moved with the hall)
 # The 1997 vertical aerial photos (reference/고증.md 3.4 「낮은 몸체의 윤곽」, tools/aerial97_cent.py; the 2008 · 2010
@@ -1422,10 +1421,10 @@ MUSIC_A_ROAD = round(MUSIC_B_YARD + 0.7, 2)
 MUSIC_A_FLOOR = round(MUSIC_A_ROAD + 0.8, 2)
 MUSIC_BASE = {MUSIC_A: MUSIC_A_FLOOR, MUSIC_B: MUSIC_B_FLOOR}
 MU_O = np.array([130.15, -8.06])                                      # 구관's south front, west -> east
-MU_T = (np.array([189.49, -23.68]) - MU_O) / np.linalg.norm(np.array([189.49, -23.68]) - MU_O)
+MU_T = unit(np.array([189.49, -23.68]) - MU_O)
 MU_N = np.array([MU_T[1], -MU_T[0]])                                  # out of it (south)
 MB_O = np.array([207.41, -12.61])                                     # 신관's south front
-MB_T = (np.array([261.16, -26.9]) - MB_O) / np.linalg.norm(np.array([261.16, -26.9]) - MB_O)
+MB_T = unit(np.array([261.16, -26.9]) - MB_O)
 
 
 MU_WEST = (np.array([124.2, -6.8]), np.array([125.5, 51.8]))         # the road round 구관's west end, north behind it (OSM)
@@ -1447,7 +1446,7 @@ def music_grade(s_end=61.4, s_yard=100.0):
                            np.zeros_like(S)])
     w = np.clip(1 - e, 0, 1) * np.clip((dist - (ROAD_HALF + 4)) / 8.0, 0, 1)
     ra, rb = MU_WEST
-    rt = (rb - ra) / np.linalg.norm(rb - ra)
+    rt = unit(rb - ra)
     z1 = sample(Hn, NEAR_HALF, NEAR_STEP, *(ra + rt * 72.0))
     Hn[:] = Hn * (1 - w) + z * w
     FIXED[w > 0.999] = True
@@ -1575,19 +1574,13 @@ def near_buildings(pad):
 _lib = footprint(ways[163525865])
 _lf0, _lf1 = np.array([-85.44, -71.08]), np.array([-65.91, 3.16])           # the 백양로 front, south -> north
 _lfn = np.array([(_lf1 - _lf0)[1], -(_lf1 - _lf0)[0]]) / np.linalg.norm(_lf1 - _lf0)   # out of it (east)
-_lfu = (_lf1 - _lf0) / np.linalg.norm(_lf1 - _lf0)
+_lfu = unit(_lf1 - _lf0)
 LIB_LEN = float(np.linalg.norm(_lf1 - _lf0))
 LIB_ROAD_O = float(bline.distance(Point(*(_lf0 + _lfu * LIB_LEN / 2))))      # 백양로's centre line: parallel to the front
 
 
-def LF(s, o):
-    return tuple(float(c) for c in _lf0 + _lfu * s + _lfn * o)
-
-
-def lf_rect(s0, s1, o0, o1):
-    return Polygon([LF(s0, o0), LF(s1, o0), LF(s1, o1), LF(s0, o1)])
-
-
+LIB_FRAME = Frame(_lf0, _lfu, _lfn)
+LF, lf_rect = LIB_FRAME.xy, LIB_FRAME.rect               # (s, o) -> campus; (s0, s1, o0, o1) -> its rectangle
 LIB97 = dict(
     depth=9.8, south=-8.6, north=LIB_LEN + 8.6,                # the terrace: out of the front, its two ends along it
     south_w=-44.5, north_w=-20.5,                             # how far west its end bands run (o)
@@ -1608,8 +1601,7 @@ LIB_FLOOR = round(LIB_FOOT + LIB97['rise'], 2)                             # the
 LIB_FOOT_SLOPE = 0.0075                                                    # the walk at its foot rises to the north
 LIBRARY_LEVEL = float(np.mean([sample(Hn, NEAR_HALF, NEAR_STEP, *(_lf0 + (_lf1 - _lf0) * f + _lfn * 3.0))
                                for f in np.linspace(0.05, 0.95, 9)]))      # (the forecourt on the 5 m grid: for the print)
-_LS = (X - _lf0[0]) * _lfu[0] + (Y - _lf0[1]) * _lfu[1]
-_LO = (X - _lf0[0]) * _lfn[0] + (Y - _lf0[1]) * _lfn[1]
+_LS, _LO = LIB_FRAME.uv(X, Y)
 _lzf = LIB_FOOT + LIB_FOOT_SLOPE * (np.clip(_LS, -15.0, 92.0) - LIB_LEN / 2)
 _loff = dist > ROAD_HALF + 4
 _lin = shapely.contains_xy(_lib.buffer(6.0, join_style=2), X, Y)
@@ -1673,8 +1665,7 @@ def ct_sidewalk(s, d=33.0):
     return prof_h(s_at(*ct_xy(s, d))) + 0.15
 
 
-CTS = (X - _ct0[0]) * CT_T[0] + (Y - _ct0[1]) * CT_T[1]
-CTD = (X - _ct0[0]) * CT_N[0] + (Y - _ct0[1]) * CT_N[1]
+CTS, CTD = Frame(_ct0, CT_T, CT_N).uv(X, Y)
 _ctr, _ctt = 0.147, 0.36
 _ctsouth = corner_level(324328422) + 2.6 - 10 * _ctr        # south wall and lawn keep their old level
 _ctp = corner_level(324328422) + 3.6                          # the porch floor (blender/landmarks.py museum_porch zf)
@@ -1764,12 +1755,7 @@ print('백주년기념관 앞 테라스: foot %.2f, landings %.2f / %.2f, porch 
 _wuo = np.array([62.0, 213.0])
 _wuu = np.array([0.970, -0.243]) / math.hypot(0.970, -0.243)
 _wuv = np.array([-_wuu[1], _wuu[0]])                         # (WU below: u across the garden, v up its axis)
-
-
-def wu_xy(u, v):
-    return tuple(float(c) for c in _wuo + _wuu * u + _wuv * v)
-
-
+wu_xy = Frame(_wuo, _wuu, _wuv).xy
 # 언더우드 동상과 정원 (reference/고증.md 4.2).  The statue stands at the hub of eight radial walks on the axis from
 # 언더우드관's tower: the 1994 aerial photo puts the parterre's centre on that axis (1.6 +- 1.5 m east of the normal to
 # the front) 59 +- 5 m out from the front, the 2010 roadview (three garden panoramas, headings free) at (50.4, 196.5)
@@ -1785,12 +1771,7 @@ def wu_xy(u, v):
 # u +-2.1, v 23.4, radius 12.8); gravel everywhere else, out to the banks along the side halls (ST_FRONT · AP_FRONT))
 UW_STATUE = (49.8, 198.2)
 _ugo = np.array(UW_STATUE)
-
-
-def uwg_xy(u, v):
-    return tuple(float(c) for c in _ugo + _wuu * u + _wuv * v)
-
-
+uwg_xy = Frame(_ugo, _wuu, _wuv).xy
 UW_GARDEN = Polygon([uwg_xy(-28.0, -28.5), uwg_xy(28.0, -28.5), uwg_xy(28.0, 46.0), uwg_xy(-28.0, 46.0)])
 UW_RING, UW_WALK_W = 6.3, 2.6           # the gravel ring round the platform (outer radius), the radial walks' width
 UW_PU, UW_PV = 15.25, (-21.4, 20.6)     # the parterre's half width and its ends
@@ -1822,14 +1803,9 @@ def underwood_beds():
 _sto = np.array([33.0, 134.8])                               # the middle of the foot, at the road's edge
 _stv = np.array([math.sin(math.radians(11.0)), math.cos(math.radians(11.0))])    # up the axis
 _stu = np.array([_stv[1], -_stv[0]])                         # across it, east
-
-
-def st_xy(u, v):
-    return tuple(float(c) for c in _sto + _stu * u + _stv * v)
-
-
-STU = (X - _sto[0]) * _stu[0] + (Y - _sto[1]) * _stu[1]
-STV = (X - _sto[0]) * _stv[0] + (Y - _sto[1]) * _stv[1]
+ST_FRAME = Frame(_sto, _stu, _stv)
+st_xy = ST_FRAME.xy
+STU, STV = ST_FRAME.uv(X, Y)
 _H0 = sample(Hn, NEAR_HALF, NEAR_STEP, *st_xy(0.0, -3.0))     # the 삼거리 before the foot (백양로's section)
 # tiers: (v of the foot, risers, half width of the lawn strip between the inner cheeks, width of each flight); the
 # flights rise onto landings 5.6 and 2.9 m deep and the head landing (treads 0.42, cheeks 0.35)
@@ -2108,7 +2084,7 @@ Hn[_gd] = yh_plane(GE[_gd], GN[_gd])
 FIXED[_gd] = True
 # the court between 연희관's wings: from the foot of its walls (the floor less the 1.2 m plinth) down to the road
 _ya, _yb = np.array(YH_HALL_A), np.array(YH_HALL_B)
-_yt = (_yb - _ya) / np.linalg.norm(_yb - _ya)
+_yt = unit(_yb - _ya)
 _yn = np.array([-_yt[1], _yt[0]])
 YH_U = (X - _ya[0]) * _yt[0] + (Y - _ya[1]) * _yt[1]
 YH_V = (X - _ya[0]) * _yn[0] + (Y - _ya[1]) * _yn[1]
@@ -2229,7 +2205,7 @@ for r_ in YH_WALL:
     _ln = LineString([p_[:2] for p_ in r_])
     _g = _yh_offset(_ln, 0.25).buffer(0.25, cap_style='flat').simplify(0.05)
     for g_ in (_g.geoms if hasattr(_g, 'geoms') else [_g]):
-        YH_WALL_COLL.append([[round(x_, 2), round(y_, 2)] for x_, y_ in list(g_.exterior.coords)[:-1]])
+        YH_WALL_COLL.append(ring_of(g_))
 # the lamp at the head of the south flight: in 2008 a single white globe on a dark post behind the boxwood east of
 # the flight's head (2381709 · 2381711: resected on the flight's four corners, both residuals under 0.6 deg, each
 # reading dropped in turn moves it 0.7 m at most); by 2026 a brown one stands at the west corner instead
@@ -2336,7 +2312,7 @@ print('성암관 west front: %d nodes held at the drive\'s edge, floor %.2f' % (
 # 11.5 m wide either side of it, 24.1 .. 35.6 m out, from v -10.4 back to 27.55.
 _fp = list(footprint(ways[242897922]).exterior.coords)
 _a, _b = np.array(_fp[3]), np.array(_fp[4])
-_t = (_b - _a) / np.linalg.norm(_b - _a)
+_t = unit(_b - _a)
 _nl = np.array([-_t[1], _t[0]])                                  # into the hall
 DW_U = (X - _a[0]) * _t[0] + (Y - _a[1]) * _t[1]                 # along OSM's recessed front, from its west end
 DW_V = (X - _a[0]) * _nl[0] + (Y - _a[1]) * _nl[1]              # towards the hall (OSM's front wall at v = 0)
@@ -2614,7 +2590,7 @@ for _k in range(13):
     DWB_KERB.append(((round(_q.x + _d[1] * 3.3, 2), round(_q.y - _d[0] * 3.3, 2)), math.atan2(_d[1], _d[0])))
 _uvp = lambda pts_: Polygon([dw_xy(*q_) for q_ in pts_])
 _st0, _st1, _stw = np.array(DAEWOO_BACK['stair'][0]), np.array(DAEWOO_BACK['stair'][1]), DAEWOO_BACK['stair'][2]
-_std = (_st1 - _st0) / np.linalg.norm(_st1 - _st0)
+_std = unit(_st1 - _st0)
 _stn = np.array([-_std[1], _std[0]])                              # (to the flight's left going up: north-east)
 DWB_STAIR_UV = [tuple(_st0 - _stn * _stw / 2), tuple(_st0 + _stn * _stw / 2), tuple(_st1 + _stn * _stw / 2), tuple(_st1 - _stn * _stw / 2)]
 # the low court: from the west wing's back end round the theatre's west rim (its planter outside r_walk) to the
@@ -2769,7 +2745,7 @@ def _fillet(pts, r):
             continue
         t_ = min(rr_[i_] / math.tan(ang_ / 2), 0.48 * lu_, 0.48 * lv_)
         r_ = t_ * math.tan(ang_ / 2)
-        b_ = (u_ + v_) / np.linalg.norm(u_ + v_)
+        b_ = unit(u_ + v_)
         o_ = P_[i_] + b_ * (r_ / math.sin(ang_ / 2))
         a0_, a1_ = (math.atan2(q_[1] - o_[1], q_[0] - o_[0]) for q_ in (P_[i_] + u_ * t_, P_[i_] + v_ * t_))
         da_ = (a1_ - a0_ + math.pi) % (2 * math.pi) - math.pi
@@ -3029,14 +3005,14 @@ TR_EKH_OSM = int(round(LineString([tuple(q_) for q_ in TR_E_OSM]).project(Point(
 # 1.2 - 3.4 m north of OSM's east leg, which bent 4.4 degrees south of it over the lawn island with the cooling tower
 # (reference/고증/3.6.2 「북쪽 길」).  So the bend now joins the approach (the last leg of the photos' east road, through
 # the crossing) to OSM's west leg carried straight on east: their meeting point, rounded with the same 5.5 m.
-RD97 = json.load(open(os.path.join(ROOT, 'tools/roadview/roads/adopted.json')))
+RD97 = load_json('tools/roadview/roads/adopted.json')
 
 
 def _e_bend(ej_, eh_, en_, er_=5.5):
     """the bend at the corner ej_ between the leg in (heading eh_) and the leg out (en_), rounded with radius er_"""
     ea_ = math.acos(float(np.clip(-eh_ @ en_, -1.0, 1.0)))                # (the angle between its two legs)
     et_ = er_ / math.tan(ea_ / 2)
-    eo_ = ej_ + (en_ - eh_) / np.linalg.norm(en_ - eh_) * (er_ / math.sin(ea_ / 2))
+    eo_ = ej_ + unit(en_ - eh_) * (er_ / math.sin(ea_ / 2))
     a0_, a1_ = (math.atan2(q_[1] - eo_[1], q_[0] - eo_[0]) for q_ in (ej_ - eh_ * et_, ej_ + en_ * et_))
     da_ = (a1_ - a0_ + math.pi) % (2 * math.pi) - math.pi
     return [tuple(eo_ + er_ * np.array([math.cos(a0_ + da_ * k_ / 16), math.sin(a0_ + da_ * k_ / 16)])) for k_ in range(17)]
@@ -3049,7 +3025,7 @@ _en_rng = np.array([147.1 - _ej[0], 547.2 - _ej[1]]) / math.dist(_ej, (147.1, 54
 _e_raw_rng = _e_raw[:3] + [tuple(q_[:2]) for q_ in RD97['E_rng']['centre']] + _e_bend(_ej + _en_rng * 3.6, _eh, _en_rng) + \
     [(147.1, 547.2), (128.6, 537.2)]
 _eh = np.array(RD97['E']['centre'][-1][:2]) - np.array(RD97['E']['centre'][-2][:2])
-_eh = _eh / np.linalg.norm(_eh)
+_eh = unit(_eh)
 _en = np.array([128.6 - 147.1, 537.2 - 547.2]) / math.dist((128.6, 537.2), (147.1, 547.2))
 _ej = np.array(RD97['E']['centre'][-1][:2]) + _eh * float(np.linalg.solve(np.array([_eh, _en]).T,
                                                                             np.array([147.1, 547.2]) - np.array(RD97['E']['centre'][-1][:2]))[0])
@@ -3163,7 +3139,7 @@ TR_WV = np.where(TR_WS < TR_SJC - 12.0, TR_V['by'], np.where(np.arange(len(TR_W)
                                                              TR_V['drive'], TR_V['back']))
 # its car park, south of the road beside 핀슨관: one row of stalls nose in off the road (PINSON_LOT, the row below)
 _pt = np.array([-101.0 + 70.0, 132.1 - 134.0])
-_pt = _pt / np.linalg.norm(_pt)                                          # along the road, westwards
+_pt = unit(_pt)                                          # along the road, westwards
 _pn = np.array([-_pt[1], _pt[0]])                                        # to the left of it: south
 PINSON = dict(o=np.array([-70.0, 134.0]) + _pt * 4.0, t=_pt, n=_pn, k=10, w=2.6, d=5.0, off=3.5)
 PINSON_LOT = Polygon([tuple(PINSON['o'] + _pt * a_ + _pn * b_) for a_, b_ in ((-1.5, 2.0), (PINSON['k'] * 2.6 + 1.5, 2.0),
@@ -3222,7 +3198,7 @@ for wid, (style, lv, label) in B.items():
     buildings.append(dict(id=wid, name=label, style=style, levels=lv,
                           height=round(lv * fh + (1.2 if not style.startswith('lm') else 0), 2),
                           base=round(min(hs), 2), top_ground=round(max(hs), 2),
-                          footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]]))
+                          footprint=ring_of(poly)))
 for b_ in buildings:                    # (음악관's floors: MUSIC_BASE, from before its fronts were levelled)
     b_['base'] = MUSIC_BASE.get(b_['id'], b_['base'])
     if b_['id'] == 163525865:           # (중앙도서관: the foot of its terrace's flight; the floor is LIB_FLOOR)
@@ -3259,16 +3235,11 @@ YONGJAE_RNG = dict(o=(67.2, 104.1), ang=math.radians(-15.0))
 
 
 def yongjae_poly(u0, u1, v0, v1, fr=None):
-    (ox, oy), a = (fr or YONGJAE)['o'], (fr or YONGJAE)['ang']
-    c, s_ = math.cos(a), math.sin(a)
-    return Polygon([(ox + u * c - v * s_, oy + u * s_ + v * c) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
+    fr = fr or YONGJAE
+    return Frame.turned(fr['o'], fr['ang']).rect(u0, u1, v0, v1)
 
 
-def yj_xy(u, v):
-    (ox, oy), a = YONGJAE['o'], YONGJAE['ang']
-    return (ox + u * math.cos(a) - v * math.sin(a), oy + u * math.sin(a) + v * math.cos(a))
-
-
+yj_xy = Frame.turned(YONGJAE['o'], YONGJAE['ang']).xy
 # its ground: level at the floor round the building (wider on the 백양로 and north sides, where the walk and the
 # porch flight are), the 진달래동산 bank a smooth fill from there to the ground around (not into the old amphitheater's
 # bowl, nor 백양로)
@@ -3298,7 +3269,7 @@ for pid, style, lv, uv in YONGJAE['parts']:
     hs = [ground_h(x, y) for x, y in poly.exterior.coords]
     YONGJAE_BUILDINGS.append(dict(id=pid, name='용재관', style=style, levels=lv, height=round(lv * YONGJAE['fh'], 2),
                                   base=YONGJAE['floor'], top_ground=round(max(hs), 2),
-                                  footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]],
+                                  footprint=ring_of(poly),
                                   frame=dict(o=YONGJAE['o'], ang=round(YONGJAE['ang'], 5), uv=uv)))
 # The campus's random planting, cars and pavement decals each draw from one stream, each draw depending on whether
 # the spots before were clear of the halls and their aprons: till they are placed, the halls list carries
@@ -3528,7 +3499,7 @@ for pid, nm, style, lv, poly in OLD_HALLS:
     hs = [ground_h(x, y) for x, y in poly.exterior.coords]
     buildings.append(dict(id=pid, name=nm, style=style, levels=lv, height=round(lv * FLOOR_H[style], 2),
                           base=round(min(hs), 2), top_ground=round(max(hs), 2),
-                          footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]]))
+                          footprint=ring_of(poly)))
 
 campus_zone = unary_union([p.buffer(60) for p in campus_polys]).buffer(-20)
 campus_zone_rng = unary_union([_cp_rng.get(i_, p).buffer(60) for i_, p in enumerate(campus_polys)]).buffer(-20)
@@ -3551,13 +3522,13 @@ for wv in ways.values():
         continue        # shops east of the gate / by the eagle: the 1997 aerial photo shows lawn and car parks there
     buildings.append(dict(id=wv['id'], name='', style='city', levels=lv, height=round(lv * 3.0 + 0.8, 2),
                           base=round(min(hs), 2), top_ground=round(max(hs), 2),
-                          footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]]))
+                          footprint=ring_of(poly)))
     n_city += 1
 print('buildings', len(buildings), 'city', n_city)
 bpolys = [Polygon(b['footprint']) for b in buildings]
 ball = unary_union(bpolys)
 # (the halls as the random planting first read them: BLD_MOVE)
-bpolys_rng = [Polygon([[round(x_, 2), round(y_, 2)] for x_, y_ in list(footprint(ways[b['id']], rng=True).exterior.coords)[:-1]])
+bpolys_rng = [Polygon(ring_of(footprint(ways[b['id']], rng=True)))
               if b['id'] in BLD_MOVE or b['id'] in BLD_SHAPE else bp_ for bp_, b in zip(bpolys, buildings)]
 ball_rng = unary_union(bpolys_rng)
 
@@ -3621,13 +3592,12 @@ AUD_RAMP['s_head'] = round(s_off(*AUD_RAMP['pts'][-1])[0], 2)
 AUD_RAMP['level_r'] = 14.0                                      # (the terrace level from this far off the head)
 
 
-def ramp_xy(t, o):
-    """t m up the drive from the middle bollard, o m across it (+ east)"""
-    return tuple(float(v_) for v_ in _rf + _ru * t + _rn * o)
+RAMP_FRAME = Frame(_rf, _ru, _rn)
+ramp_xy = RAMP_FRAME.xy                  # (t, o): t m up the drive from the middle bollard, o m across it (+ east)
 
 
 def ramp_strip(o0, o1, t0, t1):
-    return Polygon([ramp_xy(t0, o0), ramp_xy(t1, o0), ramp_xy(t1, o1), ramp_xy(t0, o1)])
+    return RAMP_FRAME.rect(t0, t1, o0, o1)
 
 
 def aud_ramp_z(x, y):
@@ -3676,7 +3646,7 @@ AUD_RAMP_POLY = unary_union([ramp_strip(-AUD_RAMP['w'] / 2, AUD_RAMP['w'] / 2 + 
 # annex.  The strip 4.5 - 14 m off the OSM north wall (6.8 - 16.3 m off the game's, ANNEX_1997), from the terrace's
 # level at the drive's head (37.42 m) to the ground past the annex's north-east corner; the ground by the wall as it was
 AUD_ANNEX_N = (np.array([31.91, -1.15]), np.array([63.48, -9.21]))   # (the annex's north wall, OSM 1444448646)
-_uu = (AUD_ANNEX_N[1] - AUD_ANNEX_N[0]) / np.linalg.norm(AUD_ANNEX_N[1] - AUD_ANNEX_N[0])
+_uu = unit(AUD_ANNEX_N[1] - AUD_ANNEX_N[0])
 _un = np.array([-_uu[1], _uu[0]])                                    # (north, away from the annex)
 AUD_UPPER = dict(u0=-6.0, u1=35.0, v0=4.5, v1=14.0, z0=AUD_RAMP['z1'])
 AUD_UPPER['z1'] = round(sample(Hn, NEAR_HALF, NEAR_STEP, *(AUD_ANNEX_N[0] + _uu * AUD_UPPER['u1'] + _un * 9.0)), 2)
@@ -4107,7 +4077,7 @@ BUMP_S =round(s_at(*photo_ground(1050, 1145)), 1)                   # the hatche
 def photo_line(p, q):
     """the ground line through two pixels of photo A: a point on it and its direction (towards 백양로)"""
     a_, b_ = np.array(photo_ground(*p)), np.array(photo_ground(*q))
-    return a_, (b_ - a_) / np.linalg.norm(b_ - a_)
+    return a_, unit(b_ - a_)
 
 
 # lane paint (photo A): a solid yellow line down the middle of the side road from the mouth west-north-west past the
@@ -4117,7 +4087,7 @@ _c0, _cd = photo_line((60, 1141), (470, 1170))
 _d0, _dd = photo_line((210, 1192), (445, 1211))
 _e0, _ed = photo_line((150, 1233), (420, 1253))
 _hed = [photo_ground(165, 1280), photo_ground(300, 1288)]          # the lawn hedge south of the apron
-_hd = (np.array(_hed[1]) - np.array(_hed[0])) / np.linalg.norm(np.array(_hed[1]) - np.array(_hed[0]))
+_hd = unit(np.array(_hed[1]) - np.array(_hed[0]))
 
 
 def _to_strip(p0, d, off):
@@ -4248,7 +4218,7 @@ LOT_E = [along_raw(s, -(ROAD_HALF + 8.5)) for s in np.arange(150, 196, 3.2)]
 # kept as pixels and placed through PHOTO_A (issue #83; first read through the camera of before #8), a car every 4.6 m
 # from the red one, along the row
 _lc0, _lc1 = np.array(photo_ground(1650, 931)), np.array(photo_ground(2030, 921))
-_lcd = (_lc1 - _lc0) / np.linalg.norm(_lc1 - _lc0)
+_lcd = unit(_lc1 - _lc0)
 LOT_C = [(round(float(q_[0]), 2), round(float(q_[1]), 2), round(math.atan2(_lcd[1], _lcd[0]), 3))
          for q_ in (_lc0 + _lcd * 4.6 * k for k in range(7))]
 draw_line('dirt', [(x, y) for x, y, _ in LOT_C], 7.0)          # (on the trodden dry lawn, no paving)
@@ -4261,7 +4231,7 @@ rng_line('pavers', BYS_RNG, 2 * ROAD_HALF)
 
 # 대강당: its forecourt is paved from the porch out to the drive (the 2009 photos: cars park in front of the porch)
 _af0, _af1 = np.array([51.13, 28.26]), np.array([59.82, 61.16])
-_av = (_af1 - _af0) / np.linalg.norm(_af1 - _af0)
+_av = unit(_af1 - _af0)
 _aw = np.array([-_av[1], _av[0]])                                   # out of the front (west)
 AUD_FORECOURT = Polygon([tuple(_af0 - _av * 14), tuple(_af1 + _av * 14), tuple(_af1 + _av * 14 + _aw * 12.5),
                          tuple(_af0 - _av * 14 + _aw * 12.5)])
@@ -4541,9 +4511,6 @@ spl[..., 1] = np.minimum(spl[..., 1], 255 - spl[..., 0])
 spl[..., 2] = np.minimum(spl[..., 2], 255 - spl[..., 0] - spl[..., 1])
 for ch in range(3):
     spl[..., ch] = ndimage.gaussian_filter(spl[..., ch], 0.7)
-os.makedirs(os.path.join(ROOT, 'web/public/assets/textures'), exist_ok=True)
-Image.fromarray(np.clip(spl, 0, 255).astype(np.uint8), 'RGB').save(
-    os.path.join(ROOT, 'web/public/assets/textures/ground_splat.png'), optimize=True)
 # 언더우드관 정원 (UWG): the layout drawn again over the one the game had, for the game's map only (splat_aa below):
 # spl above, which the random planting, the decals and the leaf map read, keeps the old one so their draws stay.
 # Paved: the walks along the side halls (the drive along 스팀슨관, 아펜젤러관's walk to its front) and before
@@ -4618,10 +4585,9 @@ ST_S0, AP_S0 = 0.95, -3.2
 _stm0, _stt, _stf, _sth = hall_front(246156118, (1.0, -0.27))
 _apm0, _apt, _apf, _aph = hall_front(246156116, (-1.0, 0.27))
 _stm, _apm = _stm0 + _stt * ST_S0, _apm0 + _apt * AP_S0
-ST_XY = lambda s, d: tuple(float(c_) for c_ in _stm + _stt * s + _stf * d)      # (s from the door, north; d out)
-AP_XY = lambda s, d: tuple(float(c_) for c_ in _apm + _apt * s + _apf * d)      # (s from the door, south; d out)
-_SF = lambda s0, s1, d0, d1: Polygon([ST_XY(s0, d0), ST_XY(s1, d0), ST_XY(s1, d1), ST_XY(s0, d1)])
-_AF = lambda s0, s1, d0, d1: Polygon([AP_XY(s0, d0), AP_XY(s1, d0), AP_XY(s1, d1), AP_XY(s0, d1)])
+_sfr, _afr = Frame(_stm, _stt, _stf), Frame(_apm, _apt, _apf)
+ST_XY, _SF = _sfr.xy, _sfr.rect                 # (스팀슨관: s from the door, north; d out)
+AP_XY, _AF = _afr.xy, _afr.rect                 # (아펜젤러관: s from the door, south; d out)
 # per hall: road (its near edge: the door's flight's foot), far ([(s, d)]: the top of the bank), bank ([(s, d)]: its
 # foot, the walk's edge), zr / zg ([(s, z)]: the road's and the walk's heights), walk (d of the parterre's edge, where
 # the walk's level gives back to the garden as it was), whole / ease (s: where the terrace is whole, eased out by),
@@ -4774,8 +4740,7 @@ _brick_ew = EAGLE_PAVED.intersection(_eband)
 _kind_g = _kind_cover([_sang_pave, _brick_ew], _DW, _DH)
 _kind_b = _kind_cover([EAGLE_PAVED], _DW, _DH)
 PAVE = dict(ang=[round(math.atan2(SG_E[1], SG_E[0]), 4), round(EAGLE_ROT, 4)])     # the kinds' long sides (G, B)
-Image.fromarray(np.clip(np.stack([_dry, _kind_g, _kind_b], -1), 0, 255).round().astype(np.uint8), 'RGB').save(
-    os.path.join(ROOT, 'web/public/assets/textures/ground_dry.png'), optimize=True)
+outputs.rgb('web/public/assets/textures/ground_dry.png', np.clip(np.stack([_dry, _kind_g, _kind_b], -1), 0, 255).round())
 
 # ---------------------------------------------------------------------------
 # Vegetation
@@ -4794,7 +4759,7 @@ def clear_trees(zone, zone_rng=None, old=None):
     gone_ = old or (lambda x_, y_: (zone if zone_rng is None else zone_rng).contains(Point(x_, y_)))
     trees[:] = [t_ for t_ in trees if not gone_(*rxy(t_))]
     for t_ in trees:
-        if zone.contains(Point(t_[1], t_[2])):
+        if in_zone(zone, t_):
             drop_tree(t_)
 
 
@@ -5207,12 +5172,12 @@ METASEQ = [(1930, 1000, 14.7), (2080, 1030, 19.9)]       # crown column, top row
 _mq, _mq_rng = [], []
 for _px, _pt, _o in METASEQ:
     _a, _b = np.array(along_raw(20.0, -_o)[:2]), np.array(along_raw(70.0, -_o)[:2])
-    _x, _y = photo_on_line(_px, _a, (_b - _a) / np.linalg.norm(_b - _a), 0.0, 100.0)
+    _x, _y = photo_on_line(_px, _a, unit(_b - _a), 0.0, 100.0)
     _h = photo_top(_x, _y, _pt, _px)
     print('metasequoia s %.1f, %.1f m east: %.1f m' % (s_at(_x, _y), _o, _h))
     _mq.append((_x, _y))
     _a, _b = np.array(along_rng(20.0, -_o)[:2]), np.array(along_rng(70.0, -_o)[:2])
-    _mq_rng.append(photo_on_line(_px, _a, (_b - _a) / np.linalg.norm(_b - _a), 0.0, 100.0, cam=PHOTO_A_RNG))
+    _mq_rng.append(photo_on_line(_px, _a, unit(_b - _a), 0.0, 100.0, cam=PHOTO_A_RNG))
     trees.append(['metasequoia', round(_x, 2), round(_y, 2), round(_h / SPECIES_H['metasequoia'], 2), round(rng2.uniform(0, 6.28), 2),
                   _mq_rng[-1]])
 trees[N_ROWS:] = [t_ for t_ in trees[N_ROWS:] if t_[0] == 'metasequoia' or min(math.hypot(rxy(t_)[0] - x_, rxy(t_)[1] - y_) for x_, y_ in _mq_rng) > 5.0]
@@ -5410,14 +5375,14 @@ for k in range(6):                                                  # the clippe
 shrubs.append(['topiary_round', YH_C[0], YH_C[1], 1.9, 0])
 for (a_, b_) in ((YH_DIAMOND[1], YH_DIAMOND[2]), (YH_DIAMOND[2], YH_DIAMOND[3])):
     a_, b_ = np.array(a_), np.array(b_)
-    d_ = (b_ - a_) / np.linalg.norm(b_ - a_)
+    d_ = unit(b_ - a_)
     o_ = np.array([-d_[1], d_[0]])                                   # (out of the diamond: north-west / north-east)
     _ax = 2.6 if a_[0] < YH_C[0] else 0.0                            # (clear of the north flight's walls)
     hedge_line([tuple(a_ + d_ * (1.0 + (0 if a_[0] < YH_C[0] else 3.6)) + o_ * 1.7),
                 tuple(b_ - d_ * (1.0 + _ax) + o_ * 1.7)], closed=False)
 for (p0, p1) in ((_FRONT_RD[0], _FRONT_RD[1]), (_FRONT_RD[1], _FRONT_RD[2])):
     p0, p1 = np.array(p0), np.array(p1)
-    d_ = (p1 - p0) / np.linalg.norm(p1 - p0)
+    d_ = unit(p1 - p0)
     s_ = np.array([d_[1], -d_[0]])                                   # (south, off the road)
     for k in range(int(np.linalg.norm(p1 - p0) / 3.4)):
         q_ = p0 + d_ * (1.7 + k * 3.4) + s_ * 4.6
@@ -5545,7 +5510,7 @@ _fx, _fy = FOUNTAIN['pos']
 _FOUNTAIN_LAWN = Point(_fx, _fy).buffer(FOUNTAIN_SCATTER_R)
 trees = [t_ for t_ in trees if not Point(*FOUNTAIN_RNG).buffer(FOUNTAIN_SCATTER_R).contains(Point(*rxy(t_)))]   # (as first cleared)
 for t_ in trees:
-    if _FOUNTAIN_LAWN.contains(Point(t_[1], t_[2])):
+    if in_zone(_FOUNTAIN_LAWN, t_):
         drop_tree(t_)
 for k, a_ in enumerate(np.radians([40, 105, 170, 235])):       # (none on the 2009 photo's side, south-east)
     rr_ = FOUNTAIN['pave'] + 2.6 + (k % 2) * 1.2
@@ -5673,7 +5638,7 @@ ENTRY_AT[990032] = (tuple(round(c_, 2) for c_ in med97.JH_DOOR), {})   # (의료
 # flat canopy; the 2003 photo has the same flight.  So the front's floor stands 2.1 m over the walk at the foot of the
 # flight (its sill, generic.porch: 0.12 m over the floor), over a half-sunk storey: the hall's second level.
 _bk_a, _bk_b = np.array([-20.74, 45.64]), np.array([-4.6, 105.49])
-BK_T = (_bk_b - _bk_a) / np.linalg.norm(_bk_b - _bk_a)
+BK_T = unit(_bk_b - _bk_a)
 BK_N = np.array([BK_T[1], -BK_T[0]])
 BK_DOOR = _bk_a + BK_T * 46.4
 BK_FOOT = _bk_a + BK_T * 45.66 + BK_N * 5.1                  # (landing 1.2 m, twelve treads of 0.3 m and the last)
@@ -5724,7 +5689,7 @@ n_entry = 0
 # 광복관's broad front flight (blender/landmarks.py kwangbok: three bays of glass 19 m along the south front)
 _kb = next(b_ for b_ in buildings if b_['id'] == 468614722)['footprint']
 _ka, _kb2 = np.array(_kb[1]), np.array(_kb[2])
-_kt = (_kb2 - _ka) / np.linalg.norm(_kb2 - _ka)
+_kt = unit(_kb2 - _ka)
 _kn = np.array([_kt[1], -_kt[0]])
 _kc = _ka + _kt * 19.0
 ENTRY_ZONES.append(Polygon([tuple(_kc - _kt * 10), tuple(_kc + _kt * 10), tuple(_kc + _kt * 10 + _kn * 16), tuple(_kc - _kt * 10 + _kn * 16)]))
@@ -5775,10 +5740,10 @@ _ez_rng = unary_union([shapely.affinity.translate(z_, *(-v_ for v_ in BLD_MOVE[3
 _nt = len(trees)
 trees[N_ROWS:] = [t_ for t_ in trees[N_ROWS:] if not _ez_rng.contains(Point(*rxy(t_)))]
 for t_ in trees[N_ROWS:]:
-    if _ez.contains(Point(t_[1], t_[2])):
+    if in_zone(_ez, t_):
         drop_tree(t_)
 _ns = len(shrubs)
-shrubs = [s_ for s_ in shrubs if not _ez.contains(Point(s_[1], s_[2]))]
+shrubs = outside(_ez, shrubs)
 print('hall doors', n_entry, '- trees moved off them', _nt - len(trees), 'shrubs', _ns - len(shrubs))
 # the clipped junipers on the banks either side of 과학관's flight (the 1996 photos: big dark rounded bushes, one or two
 # trained up into cones, close against the side walls)
@@ -5815,19 +5780,14 @@ _lsz = LIB_WALKS.intersection(_lib_road.buffer(ROAD['strip'] + 0.3)).buffer(0.4)
 _nt, _ns = len(trees), len(shrubs)
 trees = [t_ for t_ in trees if t_[0] == 'ginkgo' or not LIB_BEDS_RNG.buffer(0.3).contains(Point(*rxy(t_)))]   # (as first cleared)
 for t_ in trees:
-    if t_[0] != 'ginkgo' and _lbz.contains(Point(t_[1], t_[2])):
+    if t_[0] != 'ginkgo' and in_zone(_lbz, t_):
         drop_tree(t_)
-shrubs = [s_ for s_ in shrubs if not (_lbz.contains(Point(s_[1], s_[2])) or _lsz.contains(Point(s_[1], s_[2])))]
+shrubs = [s_ for s_ in shrubs if not (in_zone(_lbz, s_) or in_zone(_lsz, s_))]
 _lcleared = (_nt - len(trees), _ns - len(shrubs))
 _la, _lb = np.array(LIB_DIAG[0]), np.array(LIB_DIAG[1])
-_lda = (_lb - _la) / np.linalg.norm(_lb - _la)                         # down the walk (south-west)
+_lda = unit(_lb - _la)                         # down the walk (south-west)
 _ldr = np.array([_lda[1], -_lda[0]])                                   # its right (north-west, the hall's side)
-
-
-def LD(t, w):
-    return tuple(float(c) for c in _la + _lda * t + _ldr * w)
-
-
+LD = Frame(_la, _lda, _ldr).xy
 LIB_GROUPS = [Point(-46.0, -26.0), Point(-40.0, -45.0)]                # (web/src/main.js: people stand about here)
 _lok = LIB_BEDS.buffer(-0.4).difference(LIB_WALKS.buffer(0.8)).difference(unary_union([g_.buffer(4.5) for g_ in LIB_GROUPS]))
 _lok_rng = LIB_BEDS_RNG.buffer(-0.4).difference(LIB_WALKS_RNG.buffer(0.8)).difference(unary_union([g_.buffer(4.5) for g_ in LIB_GROUPS]))
@@ -5899,9 +5859,9 @@ _strip_rng = BLINE_RNG.buffer(ROAD_HALF + 0.3).difference(EAGLE_PAVED_RNG.buffer
 _nt, _ns = len(trees), len(shrubs)
 trees = [t_ for t_ in trees if not _ecz_rng.contains(Point(*rxy(t_))) or _strip_rng.contains(Point(*rxy(t_)))]
 for t_ in trees:
-    if _ecz.contains(Point(t_[1], t_[2])) and not _strip.contains(Point(t_[1], t_[2])):
+    if in_zone(_ecz, t_) and not in_zone(_strip, t_):
         drop_tree(t_)
-shrubs = [s_ for s_ in shrubs if not _ecz.contains(Point(s_[1], s_[2]))]
+shrubs = outside(_ecz, shrubs)
 print('eagle precinct, west cars: cleared (trees, shrubs)', (_nt - len(trees), _ns - len(shrubs)))
 # its four beds: clipped azaleas massed on a 1.1 m staggered grid, the outer rows a little lower (their own random
 # draws, so the rest of the campus keeps its own); clear of the strip's ginkgo trunks
@@ -6102,7 +6062,7 @@ def P(name, x, y, rot=0.0):
 _ub = next(b for b in buildings if b['name'] == '학생회관')
 _f = _ub['footprint']
 _a, _b = np.array(_f[2]), np.array(_f[0])           # the long west face: (18.46, -89.86) -> (34.0, -30.25)
-_u = (_b - _a) / np.linalg.norm(_b - _a)
+_u = unit(_b - _a)
 _n = np.array([-_u[1], _u[0]])
 if _n[0] > 0:
     _n = -_n                                         # outwards = towards 백양로 (west)
@@ -6154,7 +6114,7 @@ for v in (27.0, 34.0, 38.5):                       # 언더우드관: along the 
 # 연희관 앞 정원: along the two upper walks of the diamond at the foot of the banks, looking into the garden
 for (a_, b_) in ((YH_DIAMOND[1], YH_DIAMOND[2]), (YH_DIAMOND[2], YH_DIAMOND[3])):
     a_, b_ = np.array(a_), np.array(b_)
-    d_ = (b_ - a_) / np.linalg.norm(b_ - a_)
+    d_ = unit(b_ - a_)
     o_ = np.array([-d_[1], d_[0]])
     for t_ in (0.3, 0.55):
         q_ = a_ + (b_ - a_) * (t_ if a_[0] < YH_C[0] else 1 - t_) + o_ * 0.95
@@ -6163,7 +6123,7 @@ for (a_, b_) in ((YH_DIAMOND[1], YH_DIAMOND[2]), (YH_DIAMOND[2], YH_DIAMOND[3]))
 # the road (Kakao roadview 2008-08; reference/2003_가을_연희관_정면.jpg: a plank bench on the verge)
 for (p0, p1), ks in (((_FRONT_RD[0], _FRONT_RD[1]), (4, 6)), ((_FRONT_RD[1], _FRONT_RD[2]), (3, 5))):
     p0, p1 = np.array(p0), np.array(p1)
-    d_ = (p1 - p0) / np.linalg.norm(p1 - p0)
+    d_ = unit(p1 - p0)
     s_ = np.array([d_[1], -d_[0]])                                   # (south, off the road)
     for k in ks:
         q_ = p0 + d_ * (3.4 * k) + s_ * 4.1
@@ -6172,7 +6132,7 @@ for (p0, p1), ks in (((_FRONT_RD[0], _FRONT_RD[1]), (4, 6)), ((_FRONT_RD[1], _FR
 # walk and two on the far side facing back (the photos; a bench model faces its rot angle, see bench_along)
 for sg in (-1, 1):
     _w0, _w1 = np.array(SANG_NODES['E' if sg > 0 else 'W']), np.array(SANG_NODES['S'])
-    _d = (_w1 - _w0) / np.linalg.norm(_w1 - _w0)
+    _d = unit(_w1 - _w0)
     _in = np.array([-_d[1], _d[0]]) * (1 if sg < 0 else -1)          # into the triangle (towards the ring)
     for t_, side in ((0.5, 1), (0.78, 1), (0.25, -1), (0.65, -1)):
         e_, n_ = _w0 + (_w1 - _w0) * t_ + _in * 2.3 * side
@@ -6341,11 +6301,11 @@ def on_carriageway(x, y):
     return bline.distance(Point(x, y)) < E_CURB + 0.3 and bline.project(Point(x, y)) < L - 1
 n0 = (len(props), len(cars), len(trees), len(shrubs))
 # (bline runs on past the drawn end, over the steps: what stands along their head stays, as below)
-_uw_kept = lambda p: p[0] in ('bench', 'recycle_bin', 'haetae') and UW_HEAD_ROW.contains(Point(p[1], p[2]))
+_uw_kept = lambda p: p[0] in ('bench', 'recycle_bin', 'haetae') and in_zone(UW_HEAD_ROW, p)
 props = [p for p in props if not on_carriageway(p[1], p[2]) or _uw_kept(p)]
 # (nor on the halls' front steps: benches, bins and phone boxes stood beside the doors, not in them)
-props = [p for p in props if p[0] in ('lamp_arm', 'guard_booth') or not _ez.contains(Point(p[1], p[2]))]
-cars = [c for c in cars if not on_carriageway(c[1], c[2]) and not _ez.contains(Point(c[1], c[2]))]
+props = [p for p in props if p[0] in ('lamp_arm', 'guard_booth') or not in_zone(_ez, p)]
+cars = [c for c in cars if not on_carriageway(c[1], c[2]) and not in_zone(_ez, c)]
 trees = [t for t in trees if not (BLINE_RNG.distance(Point(*rxy(t))) < E_CURB + 0.3 and BLINE_RNG.project(Point(*rxy(t))) < L_RNG - 1)]
 for t in trees:                                     # (as first cleared, on the line as first laid; the moved one's at the end)
     if on_carriageway(t[1], t[2]):
@@ -6365,14 +6325,14 @@ _ext_z = _ext.buffer(ROAD_HALF + 1.0, cap_style='flat')
 _keep_sp = ('poplar', 'magnolia', 'fir')
 _gone = lambda x_, y_: _uwz.contains(Point(x_, y_)) or _ext_z.contains(Point(x_, y_))
 props = [p for p in props if not _gone(p[1], p[2]) or _uw_kept(p)]
-cars = [c for c in cars if not _gone(c[1], c[2]) and not UW_BANK.contains(Point(c[1], c[2]))]
+cars = [c for c in cars if not _gone(c[1], c[2]) and not in_zone(UW_BANK, c)]
 _photo_xy = {(round(float(x_), 2), round(float(y_), 2)) for _, x_, y_, _ in PHOTO03}
 trees = [t for t in trees if (t[1], t[2]) in _photo_xy or t[0] in _keep_sp
          or not (_gone(*rxy(t)) or UW_HEAD.contains(Point(*rxy(t))))]
 for t in trees:
-    if not ((t[1], t[2]) in _photo_xy or t[0] in _keep_sp) and (_gone(t[1], t[2]) or UW_HEAD.contains(Point(t[1], t[2]))):
+    if not ((t[1], t[2]) in _photo_xy or t[0] in _keep_sp) and (_gone(t[1], t[2]) or in_zone(UW_HEAD, t)):
         drop_tree(t)
-shrubs = [t for t in shrubs if not (_gone(t[1], t[2]) or UW_BANK.contains(Point(t[1], t[2])) or UW_HEAD.contains(Point(t[1], t[2])))]
+shrubs = [t for t in shrubs if not (_gone(t[1], t[2]) or in_zone(UW_BANK, t) or in_zone(UW_HEAD, t))]
 rng10 = random.Random(1997 + 2005)
 _along = math.atan2(_stu[1], _stu[0])
 for sg in (-1, 1):
@@ -6437,8 +6397,7 @@ _bd = np.full(_gx.shape, 1e9, np.float32)
 _bd[_in] = shp_distance(bline, shp_points(_gx[_in], _gy[_in]))
 _sweep *= np.where(_bd < E_CURB, 0.25 + 0.75 * _ss(E_CURB - 1.8, E_CURB - 0.4, _bd), 1.0)
 _lv = ndimage.gaussian_filter(_lv, (0.8, 0.8, 0)) * _sweep[..., None]
-Image.fromarray(np.clip(_lv * 255, 0, 255).astype(np.uint8), 'RGB').save(
-    os.path.join(ROOT, 'web/public/assets/textures/ground_leaves.png'), optimize=True)
+outputs.rgb('web/public/assets/textures/ground_leaves.png', _lv * 255)
 print('leaf mask: ginkgo %.0f, cherry %.0f, broadleaf %.0f m2' % tuple((_lv > 0.3).sum((0, 1)) * DRY_RES ** 2))
 
 LANDMARKS = [
@@ -6634,14 +6593,7 @@ GONGWON_SITE_RNG = shapely.geometry.polygon.orient(max(getattr(_gw, 'geoms', [_g
 _gc_, _gs_ = math.cos(TENNIS['rot']), math.sin(TENNIS['rot'])
 
 
-def site_xy(u, v):
-    return (TENNIS['o'][0] + u * _gc_ - v * _gs_, TENNIS['o'][1] + u * _gs_ + v * _gc_)
-
-
-def site_poly(pts):
-    return Polygon([site_xy(u_, v_) for u_, v_ in pts])
-
-
+site_xy, site_poly = TENNIS_FRAME.xy, TENNIS_FRAME.poly
 # (the 1997-07-28 scans, 2026-11-21, gongwon97: the south side east of its step stands at v -1.3, not 2.5 (the face of
 # the hoarding and the soldier piles under it read in both course-26 frames, the deck's edge at the same place in
 # both), its corner cut from u 36.7 to the east side at v 5; at the north side's west end the hoarding steps 4.5 m north
@@ -7070,7 +7022,7 @@ print('알렌관 둘레:', ALLEN97_GRADE)
 def late_frame(a_, b_, x_, y_):
     """(along a -> b, to its left) of (x, y)"""
     a_, b_ = np.asarray(a_, float), np.asarray(b_, float)
-    t_ = (b_ - a_) / np.linalg.norm(b_ - a_)
+    t_ = unit(b_ - a_)
     return (x_ - a_[0]) * t_[0] + (y_ - a_[1]) * t_[1], -(x_ - a_[0]) * t_[1] + (y_ - a_[1]) * t_[0]
 
 
@@ -7521,7 +7473,6 @@ print('특별병동 남동 주차장 · 앞 찻길:', TB97_GRADE, '- floors', {k
 # ---------------------------------------------------------------------------
 # Save
 # ---------------------------------------------------------------------------
-os.makedirs(os.path.join(ROOT, 'web/public/data'), exist_ok=True)
 # (2026-11-14) 낮은 마당의 북서쪽 칸 (the low court's row under w2, its first stall, u 17 - 19.5): the node at
 # (125, 530), 1.2 m outside the court's edge and 0.7 m outside the road's asphalt, was free and came out at the
 # road's height there, 1.14 m over the court, so the cell the stall lies in tipped up to it and the car leaned 7.9
@@ -7912,7 +7863,7 @@ for pid, nm, style, lv, poly in OLD_HALLS:
                            height=round(lv * FLOOR_H_AT.get(pid, FLOOR_H[style]) + 1.2, 2),
                            base=BK_FRONT_BASE if pid == 990022 else BASE_1997.get(pid, round(min(hs), 2)),
                            top_ground=round(max(hs), 2),
-                           footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]]))
+                           footprint=ring_of(poly)))
     if pid == 990032:      # (의료원 종합관: its floor on the south-east car park, med97.JH_BASE; six storeys of 3.85 m to its
         LATE_HALLS[-1].update(levels=6, fh=3.85, height=round(6 * 3.85 + 1.2, 2))  # roof, 55.4 m in the scans: four
                            # over the yard north-west of it, as its windows there, two more by the car park)
@@ -7945,7 +7896,7 @@ ENTRY_AT[990013] = ((21.0, 306.0), {})
 # a paved landing out to the walk's end
 BILL = 245623193
 _blo, _blt = np.array(BILL_FRONT[0]), np.array(BILL_FRONT[1]) - np.array(BILL_FRONT[0])
-_blt = _blt / np.linalg.norm(_blt)
+_blt = unit(_blt)
 _bln = np.array([-_blt[1], _blt[0]])
 
 
@@ -8043,7 +7994,7 @@ for b in buildings:
     poly = shapely.geometry.polygon.orient(poly if b['id'] in LATE_NO_SIMPLIFY else poly.simplify(0.35), 1.0)
     hs = [ground_h(x, y) for x, y in poly.exterior.coords]
     b.update(base=BASE_1997.get(b['id'], round(min(hs), 2)), top_ground=round(max(hs), 2),
-             footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]])
+             footprint=ring_of(poly))
     if b['id'] in LATE_LEVELS:
         b.update(levels=LATE_LEVELS[b['id']], height=round(LATE_LEVELS[b['id']] * FLOOR_H[b['style']] + 1.2, 2))
     if b['id'] == jk97.ID:             # (its flat roof 44.4 m, level with the terrace west of it, a parapet round it: jk97)
@@ -8148,7 +8099,7 @@ for b in buildings:
     poly = shapely.geometry.polygon.orient(Polygon([m_ + t_ * sa_, m_ + t_ * sb_, m_ + t_ * sb_ - f_ * W_, m_ + t_ * sa_ - f_ * W_]), 1.0)
     door_ = m_ + t_ * (ST_S0 if b['id'] == 246156118 else AP_S0)
     poly = shapely.affinity.rotate(poly, HALL_ROT.get(b['id'], 0.0), origin=tuple(float(v_) for v_ in door_))
-    b['footprint'] = [[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]]
+    b['footprint'] = ring_of(poly)
     print('hall outline', b['name'], 'length %.1f m, depth %.1f m' % (sb_ - sa_, W_))
 MARKER_NAME = {n: None for n in ('별동연구동', '영빈관', '영선실', '차량실', '행정동', '학생회관 별관', '광혜관')}
 EXTRA_MARKERS = [('청송대', 238.0, 284.0), ('농구장', COURT['pos'][0], COURT['pos'][1]), ('족구장', JOKGU['pos'][0], JOKGU['pos'][1])]          # the wooded park east of 연희관 (OSM leisure=park)
@@ -8376,7 +8327,7 @@ out = dict(
     centennial_block=CENT_BLOCK, sang=dict(c=list(SANG), r=SANG_LAWN), yeonhui=YEONHUI, underwood_steps=UW_STEPS,
     gyoyuk_floor=GYOYUK_FLOOR,
     seongam_floor=SEONGAM_FLOOR,
-    colliders=[CENT_BLOCK['poly']] + [[[round(x_, 2), round(y_, 2)] for x_, y_ in list(g_.exterior.coords)[:-1]]
+    colliders=[CENT_BLOCK['poly']] + [ring_of(g_)
                                       for g_ in [GONGWON_SITE] + GW_SHED_POLYS]
     + YH_WALL_COLL,
 )
@@ -8731,8 +8682,8 @@ out['decals'] = decal_spots()
 gw_cut(paths_out)                          # (공학원 공사장: above)
 gw_cut(out['paths'])
 if COURT.get('goals') != 'portable':        # (a court's slab: the hoops of 1997 stand on the terrace's own asphalt)
-    out['decals'] = [d_ for d_ in out['decals'] if not court_poly(1.0).contains(Point(d_[1], d_[2]))]
-out['decals'] = [d_ for d_ in out['decals'] if not _uwz.contains(Point(d_[1], d_[2]))]   # (the old garden's paving)
+    out['decals'] = outside(court_poly(1.0), out['decals'])
+out['decals'] = outside(_uwz, out['decals'])   # (the old garden's paving)
 print('decals', len(out['decals']), {k_: sum(1 for d_ in out['decals'] if d_[0] == k_) for k_ in sorted({d_[0] for d_ in out['decals']})})
 # 용재관's ground (YONGJAE above) now that the random draws are done.  The photo has the 진달래동산 right behind the
 # statue: the bank between the 삼거리's east fork and the hall's 백양로 side and north end, one sheet of azaleas with
@@ -8796,7 +8747,7 @@ _kept = unary_union([LineString(p_['pts']).buffer(p_['w'] / 2) for p_ in paths_o
                      if len(p_['pts']) > 1 and LineString(p_['pts']).distance(YJ_GARDEN) < 10.0])
 _yclear = YJ_PAD.union(unary_union([Polygon(b_['footprint']).buffer(4.0) for b_ in YONGJAE_SCATTER])).difference(YJ_DRIVE.buffer(3.6))
 _ydz = _yclear.union(YJ_GARDEN)
-out['decals'] = [d_ for d_ in out['decals'] if not _ydz.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_ydz, out['decals'])
 # (대우관 앞 · 상뜰: what the random planting and the first layout left on the hall as the photos have it, on the terrace
 # and its podium and on the 상뜰's walks goes; a tree as those under the moved 백양로 do, the last one taking its place)
 _fzt = unary_union([_dwp.buffer(1.2), DW_TERR, DW_TERR_DRIVE,
@@ -8805,12 +8756,12 @@ _fzt = unary_union([_dwp.buffer(1.2), DW_TERR, DW_TERR_DRIVE,
                     SANG_PAVE.difference(Point(*SANG).buffer(SANG_LAWN)).buffer(0.5)])
 _n0 = (len(DROP_TREES), len(shrubs), len(props), len(out['decals']))
 for t_ in trees:
-    if _fzt.contains(Point(t_[1], t_[2])):
+    if in_zone(_fzt, t_):
         drop_tree(t_)
         print('   대우관 앞: tree in the way', t_[:3])
-shrubs = [s_ for s_ in shrubs if not _fzt.contains(Point(s_[1], s_[2]))]
-props = [p_ for p_ in props if not _fzt.contains(Point(p_[1], p_[2]))]
-out['decals'] = [d_ for d_ in out['decals'] if not _fzt.union(DW_FRONT_ZONE).union(SANG_ZONE).contains(Point(d_[1], d_[2]))]
+shrubs = outside(_fzt, shrubs)
+props = outside(_fzt, props)
+out['decals'] = outside(_fzt.union(DW_FRONT_ZONE).union(SANG_ZONE), out['decals'])
 print('대우관 앞 · 상뜰: trees dropped, shrubs, props, decals gone', len(DROP_TREES) - _n0[0], _n0[1] - len(shrubs), _n0[2] - len(props),
       _n0[3] - len(out['decals']))
 # the planting (reference/용재관.jpg, April): the bank one sheet of violet 진달래, in flower before their leaves, either
@@ -8834,10 +8785,10 @@ _n0 = (len(trees), len(shrubs), len(props), len(cars))
 _yzr = YJ_PAD_RNG.buffer(1.0).union(YJ_BANK_RNG)
 trees[:] = [t_ for t_ in trees if not _yzr.contains(Point(*rxy(t_)))]
 # (those the hall's new place stands on are moved, in their places in the list, to the clump north of it: below)
-_YJ_MOVED = [t_ for t_ in trees if _yjz.contains(Point(t_[1], t_[2]))]
-shrubs = [s for s in shrubs if not _yjz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _yjz.contains(Point(p[1], p[2])) or _uw_kept(p)]   # (the row at the steps' head)
-cars = [c for c in cars if not _yjz.contains(Point(c[1], c[2]))]
+_YJ_MOVED = [t_ for t_ in trees if in_zone(_yjz, t_)]
+shrubs = outside(_yjz, shrubs)
+props = [p for p in props if not in_zone(_yjz, p) or _uw_kept(p)]   # (the row at the steps' head)
+cars = outside(_yjz, cars)
 _ybank = YJ_BANK.difference(_kept.buffer(0.7)).difference(LineString(YJ_WALK).buffer(2.0))
 rng11 = random.Random(1997 + 4)
 _yb0, _yb1 = _ybank.bounds[:2], _ybank.bounds[2:]
@@ -8911,7 +8862,7 @@ _gz = unary_union([p_.buffer(6.0) for _, p_ in GONE_SITES if not any(p_.equals(q
                   [p_.buffer(2.0) for p_ in LATE_SITES] +
                   [GONGWON_SITE.buffer(1.5), GW_CLEAR])
 _gwd = GONGWON_SITE.buffer(1.0).union(GW_YARD)
-out['decals'] = [d_ for d_ in out['decals'] if not _gwd.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_gwd, out['decals'])
 # (the halls left out or put back since the planting was laid, GONE_NEW · SITES_NEW_1997: off the list as first
 # cleared)
 _gone_new = [Polygon(g_['footprint']) for g_ in RND_GHOSTS if g_['id'] in GONE_NEW]
@@ -8927,7 +8878,7 @@ _gw_spots = [site_xy(u_, v_) for u_, v_ in ((93.0, 40.0), (99.5, 43.5), (94.0, 4
 _gw_moved = []
 _gw_new = GONGWON_SITE.buffer(1.5).union(GW_CLEAR)
 for t_ in trees:
-    if not _gw_new.contains(Point(t_[1], t_[2])) or _gz_rng.contains(Point(*rxy(t_))):
+    if not in_zone(_gw_new, t_) or _gz_rng.contains(Point(*rxy(t_))):
         continue
     q_ = next((q_ for q_ in _gw_spots if min(math.hypot(o_[1] - q_[0], o_[2] - q_[1]) for o_ in trees) > 4.5), None)
     if q_ is None:
@@ -8949,7 +8900,7 @@ _mzr = unary_union([p_.buffer(6.0) for _, p_ in GONE_SITES if not any(p_.equals(
 _msp = list(MED_TREE_SPOTS)
 _mn = 0
 for t_ in trees:
-    if _msp and _mz.contains(Point(t_[1], t_[2])) and not _mzr.contains(Point(*rxy(t_))):
+    if _msp and in_zone(_mz, t_) and not _mzr.contains(Point(*rxy(t_))):
         q_ = min(_msp, key=lambda q_: math.hypot(q_[0] - t_[1], q_[1] - t_[2]))
         _msp.remove(q_)
         if len(t_) < 6:
@@ -8965,7 +8916,7 @@ _gzn = unary_union([Polygon(b_['footprint']).buffer(2.0) for b_ in buildings
 _gzo = unary_union([g_.buffer(1.5).exterior for g_ in (_gzn.geoms if hasattr(_gzn, 'geoms') else [_gzn])])
 _n_aside = 0
 for t_ in trees:
-    if _gzn.contains(Point(t_[1], t_[2])) and not _gz_rng.contains(Point(*rxy(t_))):
+    if in_zone(_gzn, t_) and not _gz_rng.contains(Point(*rxy(t_))):
         q_ = shapely.ops.nearest_points(_gzo, Point(t_[1], t_[2]))[0]
         if len(t_) < 6:
             t_.append((t_[1], t_[2]))
@@ -8973,9 +8924,9 @@ for t_ in trees:
         _n_aside += 1
 # (the site of the hall left out since, GONE_NEW, keeps its trees: those on the halls of 1997 there have stepped aside)
 clear_trees(_gz.difference(unary_union([q_.buffer(6.0) for q_ in _gone_new])), _gz_rng)
-shrubs = [s for s in shrubs if not _gz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _gz.contains(Point(p[1], p[2]))]
-cars = [c for c in cars if not _gz.contains(Point(c[1], c[2]))]
+shrubs = outside(_gz, shrubs)
+props = outside(_gz, props)
+cars = outside(_gz, cars)
 print('1997 sites: cleared (trees, shrubs, props, cars)', _n0[0] - len(trees), _n0[1] - len(shrubs), _n0[2] - len(props),
       _n0[3] - len(cars), '- trees stepped aside', _n_aside)
 # 과학관 (SCI; the 1997-07-28 aerial photos, reference/고증/3.10): the courtyard a paved court (a chequered paving in the
@@ -8990,15 +8941,15 @@ _n0 = (len(DROP_TREES), len(shrubs), len(props))
 # (its trees go to the clump the photos have between the court's east end and the road, in their places in the list)
 _spots = [sci_xy(u_, v_) for u_, v_ in ((1.5, -24.0), (2.0, -31.0), (0.5, -38.0), (4.0, -43.0))]
 for t_ in trees:
-    if _scz.contains(Point(t_[1], t_[2])):
+    if in_zone(_scz, t_):
         if not _spots:
             drop_tree(t_)
             continue
         if len(t_) < 6:
             t_.append((t_[1], t_[2]))
         t_[1], t_[2] = _spots.pop(0)
-shrubs = [s_ for s_ in shrubs if not _scz.contains(Point(s_[1], s_[2])) or s_[0].startswith('topiary')]
-props = [p_ for p_ in props if not _scz.contains(Point(p_[1], p_[2])) or p_[0] == 'lamp5']
+shrubs = [s_ for s_ in shrubs if not in_zone(_scz, s_) or s_[0].startswith('topiary')]
+props = [p_ for p_ in props if not in_zone(_scz, p_) or p_[0] == 'lamp5']
 for u0_, u1_, v_ in ((-36.0, -31.0, -11.0), (-28.0, -23.0, -11.0), (-14.0, -6.0, -11.0), (-36.0, -22.0, -19.5)):
     hedge_line([sci_xy(u0_, v_), sci_xy(u1_, v_)], 'hedge_low', 1.1, step=1.4, closed=False)
 hedge_line([sci_xy(-121.0, -10.6), sci_xy(-87.0, 16.2)], 'hedge_low', 1.2, step=1.4, closed=False)   # (the yard's north-west edge)
@@ -9027,10 +8978,10 @@ print('과학관: off the court and the yard (trees, shrubs, props)', len(DROP_T
 # (FIELD_GONE)
 _fdz = unary_union([FIELD_POLY.buffer(-0.5)] + [p_.buffer(5.5) for p_ in FIELD_GONE_SITES])
 _n0 = (len(shrubs), len(props), len(out['decals']))
-_f_moved = [t_ for t_ in trees if _fdz.contains(Point(t_[1], t_[2]))]
-shrubs = [s for s in shrubs if not _fdz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _fdz.contains(Point(p[1], p[2]))]
-out['decals'] = [d_ for d_ in out['decals'] if not _fdz.contains(Point(d_[1], d_[2]))]
+_f_moved = [t_ for t_ in trees if in_zone(_fdz, t_)]
+shrubs = outside(_fdz, shrubs)
+props = outside(_fdz, props)
+out['decals'] = outside(_fdz, out['decals'])
 # The woods round it (the same photos: tree crowns edge to edge along the hillside north-west and north of the oval,
 # a band between it and the 야구장 (here one row, between the walk and the road OSM has there now), a band between it
 # and 성산로; the bank towards the road past its east end keeps what the planting gave it).  Not tree by tree: rows
@@ -9041,7 +8992,7 @@ _fex = shapely.geometry.polygon.orient(FIELD_POLY, 1.0).exterior
 _f_keep = unary_union([LineString(p_['pts']).buffer(p_['w'] / 2 + 1.5) for p_ in paths_out
                        if len(p_['pts']) > 1 and LineString(p_['pts']).distance(FIELD_POLY) < 40.0]
                       + [FIELD_PAD, FIELD_POLY.buffer(2.5)])
-_f_old = [(t_[1], t_[2]) for t_ in trees if FIELD_PATCH.buffer(6.0).contains(Point(t_[1], t_[2])) and not any(t_ is q_ for q_ in _f_moved)]
+_f_old = [(t_[1], t_[2]) for t_ in trees if in_zone(FIELD_PATCH.buffer(6.0), t_) and not any(t_ is q_ for q_ in _f_moved)]
 FIELD_NEW_TREES = []
 for d_ in np.arange(0.0, _fex.length, 6.5):
     p_, q_ = _fex.interpolate(d_), _fex.interpolate(d_ + 1.0)
@@ -9077,8 +9028,8 @@ print('대운동장: off the oval and the two sites (trees moved to the woods ro
 # open ground south of it and along its east wall), at the list's end
 _n0 = (len(shrubs), len(out['decals']))
 shrubs = [s for s in shrubs if not (s[0] == 'bush' and abs(UTS_OSM.exterior.distance(Point(s[1], s[2])) - 5.5) < 0.2
-                                    and not UTS_OSM.contains(Point(s[1], s[2])))]
-out['decals'] = [d_ for d_ in out['decals'] if not UTS_OSM.buffer(4.0).contains(Point(d_[1], d_[2]))]
+                                    and not in_zone(UTS_OSM, s))]
+out['decals'] = outside(UTS_OSM.buffer(4.0), out['decals'])
 UTS_WALK = _uw0 = None
 for p_ in paths_out:
     if len(p_['pts']) == 2 and p_['kind'] == 'footway' and UTS_OSM.buffer(1.0).contains(Point(p_['pts'][0])) \
@@ -9097,7 +9048,7 @@ _uzt = UTS_OSM.buffer(1.5).difference(UTS_FP.buffer(5.0)).difference(_uk.buffer(
 _bl_osm = footprint(ways[BILL])
 BILL_LAWN = _bl_osm.buffer(3.6, join_style=2).difference(unary_union(
     [LineString(p_['pts']).buffer(p_['w'] / 2 + 0.4) for p_ in paths_out if len(p_['pts']) > 1 and LineString(p_['pts']).distance(_bl_osm) < 10.0]))
-_tpts = [(t_[1], t_[2]) for t_ in trees if UTS_OSM.buffer(18.0).contains(Point(t_[1], t_[2]))]
+_tpts = [(t_[1], t_[2]) for t_ in trees if in_zone(UTS_OSM.buffer(18.0), t_)]
 UTS_NEW_TREES = []
 _rt = random.Random(1997 + 1964)
 _ub = _uzt.bounds
@@ -9116,9 +9067,9 @@ print('연합신학대학원: bushes %d, decals %d gone; walk to the door %s; ne
 # mound, the bank under the road to 북문 (rockery and shrubs in the 2010 street view)
 _dz = unary_union([DWB_COURT_ASPH, DWB_LOT_ASPH, _uvp(DWB_FLOOR_UV), _uvp(DWB_AREA_UV)]).buffer(0.3)
 _n0 = (len(DROP_TREES), len(shrubs), len(props))
-_dw_moved = [t_ for t_ in trees if _dz.contains(Point(t_[1], t_[2]))]
-shrubs = [s for s in shrubs if not _dz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _dz.contains(Point(p[1], p[2]))]
+_dw_moved = [t_ for t_ in trees if in_zone(_dz, t_)]
+shrubs = outside(_dz, shrubs)
+props = outside(_dz, props)
 _rd = random.Random(1997 + 158)
 _ds = lambda kind_, u_, v_, sc_: shrubs.append([kind_, *(round(c_, 2) for c_ in dw_xy(u_, v_)), round(sc_, 2), round(_rd.uniform(0, 6.28), 2)])
 for r_, a0_, a1_, st_ in ((16.1, 16.0, 94.0, 1.7), (17.6, 18.0, 92.0, 1.9), (16.0, 129.0, 186.0, 2.0)):
@@ -9153,7 +9104,7 @@ _n0 = len(shrubs)
 _hp = Polygon([along_raw(s_, AUD_BANK['side'] * (E_WALK - 0.1))[:2] for s_ in np.arange(AUD_BANK['s0'] - 3.2, AUD_BANK['s1'] + 3.3, 2.0)] +
                [along_raw(s_, AUD_BANK['side'] * (E_WALK + AUD_BANK['top'] + 0.1))[:2]
                 for s_ in np.arange(AUD_BANK['s1'] + 3.2, AUD_BANK['s0'] - 3.3, -2.0)])     # (and its ends' 3 m toes)
-shrubs = [s for s in shrubs if not (s[0] == 'hedge_low' and _hp.contains(Point(s[1], s[2])))]
+shrubs = [s for s in shrubs if not (s[0] == 'hedge_low' and in_zone(_hp, s))]
 _n0 -= len(shrubs)
 # the flight (AUD_FLIGHT) and a metre round it: no tree, shrub, prop or car (the ginkgo row stands either side of it)
 _fo = np.array(along_raw(AUD_FLIGHT['s'], -E_WALK)[:2])
@@ -9164,9 +9115,9 @@ AUD_FLIGHT_POLY = Polygon([tuple(_fo + _fu * u_ + _fv * v_) for u_, v_ in ((-_fh
 _fz = AUD_FLIGHT_POLY.buffer(1.0)
 _nf = (len(trees), len(shrubs), len(props), len(cars))
 clear_trees(_fz, old=lambda x_, y_: _fz.contains(Point(*to_new(x_, y_))))
-shrubs = [s for s in shrubs if not _fz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _fz.contains(Point(p[1], p[2]))]
-cars = [c for c in cars if not _fz.contains(Point(c[1], c[2]))]
+shrubs = outside(_fz, shrubs)
+props = outside(_fz, props)
+cars = outside(_fz, cars)
 print('대강당 앞 돌계단: cleared (trees, shrubs, props, cars)', _nf[0] - len(trees), _nf[1] - len(shrubs), _nf[2] - len(props),
       _nf[3] - len(cars))
 # the court on the terrace and the drive up to it, and its mouth before the bollards: no tree, shrub, prop or car
@@ -9184,9 +9135,9 @@ _cz, _cz_rng, _cz_car = (_cz.difference(bline.buffer(E_WALK + 0.3)), _cz_rng.dif
 _nf = (len(trees), len(shrubs), len(props), len(cars))
 clear_trees(_cz, _cz_rng)
 _cz_sp = _cz.union(_cz_car)                                           # (shrubs and props: off the old court too)
-shrubs = [s for s in shrubs if not _cz_sp.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _cz_sp.contains(Point(p[1], p[2]))]
-cars = [c for c in cars if not _cz_car.contains(Point(c[1], c[2]))]
+shrubs = outside(_cz_sp, shrubs)
+props = outside(_cz_sp, props)
+cars = outside(_cz_car, cars)
 print('대강당 앞 코트 · 진입로: cleared (trees, shrubs, props, cars)', _nf[0] - len(trees), _nf[1] - len(shrubs),
       _nf[2] - len(props), _nf[3] - len(cars))
 # the trees round the drive (reference/고증.md 4.5): Kakao roadview April 2011 1017220190 - 195, each trunk from
@@ -9225,9 +9176,9 @@ for _sp, _x, _y, _sc in AUD_TREES:
     AUD_NEW_TREES.append([_sp, _x, _y, _sc, round(_rt.uniform(0, 6.28), 2)])
 _nf = len(_old)
 _tz = unary_union([Point(t_[1], t_[2]).buffer(1.2) for t_ in AUD_TREES])
-shrubs = [s_ for s_ in shrubs if not _tz.contains(Point(s_[1], s_[2]))]
-props = [p_ for p_ in props if not _tz.contains(Point(p_[1], p_[2]))]
-cars = [c_ for c_ in cars if not _tz.contains(Point(c_[1], c_[2]))]
+shrubs = outside(_tz, shrubs)
+props = outside(_tz, props)
+cars = outside(_tz, cars)
 print('대강당 앞 진입로 나무: ginkgo row', _nf, '->', len(AUD_ROW_S), 'and', len(AUD_TREES), 'round the drive')
 # the strip east of the walk: three staggered rows of clipped mounds grown into one mass (green in April 2011), down
 # to the yard below the bollards; the bollards at the foot
@@ -9242,7 +9193,7 @@ for _t in np.arange(AUD_RAMP['band_t0'] + 0.6, AUD_RAMP['run'] - 1.4, 1.4):
 for _o in AUD_RAMP['bollards']:
     P('bollard', *ramp_xy(0.0, _o), 0.0)
 _rb = random.Random(84)
-_gk = [Point(t[1], t[2]) for t in trees + AUD_NEW_TREES if AUD_BANK_POLY.buffer(1.0).contains(Point(t[1], t[2]))]
+_gk = [Point(t[1], t[2]) for t in trees + AUD_NEW_TREES if in_zone(AUD_BANK_POLY.buffer(1.0), t)]
 _nb0 = len(shrubs)
 _in_flight = lambda s_, m_: AUD_BANK['gap'][0] - m_ < s_ < AUD_BANK['gap'][1] + m_
 for _s in np.arange(AUD_BANK['s0'] + 1.0, AUD_BANK['s1'] - 0.5, 1.7):
@@ -9295,9 +9246,9 @@ ANNEX_YARD = Polygon([(8.5, -21.0), (11.5, -21.0), (11.5, -56.7), (17.0, -59.5),
                                                                  -AUD_RAMP['mouth'] - 1.0, AUD_RAMP['run'])] + AUD_TREE_BEDS))
 _n0 = (len(shrubs), len(props), len(cars))
 _az = ANNEX_YARD.union(ANNEX_ISLAND).union(ANNEX_ISLAND_RNG)
-shrubs = [s_ for s_ in shrubs if not _az.contains(Point(s_[1], s_[2]))]
-props = [p_ for p_ in props if not _az.contains(Point(p_[1], p_[2]))]
-cars = [c_ for c_ in cars if not _az.contains(Point(c_[1], c_[2]))]
+shrubs = outside(_az, shrubs)
+props = outside(_az, props)
+cars = outside(_az, cars)
 print('학생회관 별관 앞마당: cleared (shrubs, props, cars)', _n0[0] - len(shrubs), _n0[1] - len(props), _n0[2] - len(cars),
       '- island %.0f m², yard %.0f m²' % (ANNEX_ISLAND.area, ANNEX_YARD.area))
 # (painted in two halves split down the island: _ypaint fills a polygon's outer ring only, and the yard rings the island)
@@ -9355,8 +9306,8 @@ ST_APRON = Polygon([(8.0, 185.6), (14.8, 185.6), (14.4, 178.2), (7.8, 178.6)])
 ST_MASATO = ST_MASATO.union(ST_APRON)
 _n0 = (len(trees), len(shrubs), len(props))
 clear_trees(_stz)
-shrubs = [s for s in shrubs if not _stz.contains(Point(s[1], s[2]))]
-props = [p for p in props if not _stz.contains(Point(p[1], p[2]))]
+shrubs = outside(_stz, shrubs)
+props = outside(_stz, props)
 rng97 = random.Random(1997 + 97)
 _be = ST_BED.exterior
 for f_ in np.arange(0.0, _be.length, 1.5):                               # the boxwood band
@@ -9538,11 +9489,11 @@ for _i in sorted((i_ for i_, t_ in enumerate(trees) if _ez.contains(Point(*to_ne
     trees[_i] = trees[-1]           # (as first cleared, along the line as first laid: to_new; the moved line's at the end)
     trees.pop()
 for t_ in trees:
-    if _ez.contains(Point(t_[1], t_[2])):
+    if in_zone(_ez, t_):
         drop_tree(t_)
-shrubs[:] = [s_ for s_ in shrubs if not _ez.buffer(0.5).contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _ez.contains(Point(p_[1], p_[2]))]
-cars[:] = [c_ for c_ in cars if not _ez.buffer(1.0).contains(Point(c_[1], c_[2]))]
+shrubs[:] = outside(_ez.buffer(0.5), shrubs)
+props[:] = outside(_ez, props)
+cars[:] = outside(_ez.buffer(1.0), cars)
 print('제1공학관 앞 진입로: cleared (trees, shrubs, props, cars)', _nf[0] - len(trees), _nf[1] - len(shrubs),
       _nf[2] - len(props), _nf[3] - len(cars))
 # (the 1997 openings, ENG_MOUTH97 · ENG_VERGE97, and the bed: what the planting put there and the clearing above left
@@ -9556,7 +9507,7 @@ _bed_spots = [(x_, y_) for x_, y_ in (_eb.exterior.interpolate(d_).coords[0] for
 _hedge_spots = [along_raw(s_, E_WALK + ROAD['strip'] * 0.5) for s_ in (161.9, 162.8)]
 _mv = [0, 0, 0]
 for s_ in shrubs:
-    if _ez97.contains(Point(s_[1], s_[2])) or ENG_BED97.contains(Point(s_[1], s_[2])):
+    if in_zone(_ez97, s_) or in_zone(ENG_BED97, s_):
         if s_[0] == 'hedge_low' and _hedge_spots:
             x_, y_, a_ = _hedge_spots.pop(0)
             s_[1], s_[2], s_[4] = round(x_, 2), round(y_, 2), round(a_, 3)
@@ -9569,7 +9520,7 @@ for s_ in shrubs:
 _eng_spots = []
 for lst_, k_ in ((trees, 0), (props, 2)):
     for t_ in lst_:
-        if _ez97.contains(Point(t_[1], t_[2])) or ENG_BED97.contains(Point(t_[1], t_[2])):
+        if in_zone(_ez97, t_) or in_zone(ENG_BED97, t_):
             s0_, o0_ = s_off(t_[1], t_[2])
             south_ = s0_ - ENG_MOUTH97[1] < ENG_MOUTH97[2] - s0_
             near_ = min(abs(s0_ - ENG_MOUTH97[1]), abs(s0_ - ENG_MOUTH97[2])) < 2.0
@@ -9610,7 +9561,7 @@ LIB97_OUTER = lf_rect(-17.4, _l9['beds'][1] + 0.5, *_l9['outer'])
 
 def _l9_slant(a_, b_, ext=1.2):
     a_, b_ = np.array(LF(*a_)), np.array(LF(*b_))
-    u_ = (b_ - a_) / np.linalg.norm(b_ - a_)
+    u_ = unit(b_ - a_)
     return LineString([tuple(a_ - u_ * ext), tuple(b_ + u_ * ext)]).buffer(_l9['slant_w'] / 2, cap_style=2)
 
 
@@ -9665,7 +9616,7 @@ for t_, (x0_, y0_), k_ in LIB_TREE_OBJS:                   # the photo's own tre
     if k_ < 4:
         t_[1], t_[2] = (round(c_, 2) for c_ in LD9(x0_, y0_))
 _l9hand = {id(t_) for t_, _, _ in LIB_TREE_OBJS}
-for t_ in sorted((t_ for t_ in trees if LIB97_ZONE.contains(Point(t_[1], t_[2])) or _l9mouth.contains(Point(t_[1], t_[2]))),
+for t_ in sorted((t_ for t_ in trees if in_zone(LIB97_ZONE, t_) or in_zone(_l9mouth, t_)),
                  key=lambda t_: id(t_) not in _l9hand):
     if any(t_ is d_ for d_ in DROP_TREES):
         continue
@@ -9675,8 +9626,8 @@ for t_ in sorted((t_ for t_ in trees if LIB97_ZONE.contains(Point(t_[1], t_[2]))
         t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
         _n9[3] += 1
     _l9kept.append(Point(t_[1], t_[2]))
-shrubs[:] = [s_ for s_ in shrubs if not (LIB97_ZONE.contains(Point(s_[1], s_[2])) or _l9mouth.contains(Point(s_[1], s_[2])))]
-props[:] = [p_ for p_ in props if not (p_[0] in ('lamp_quad', 'bench') and LIB97_ZONE.contains(Point(p_[1], p_[2])))]
+shrubs[:] = [s_ for s_ in shrubs if not (in_zone(LIB97_ZONE, s_) or in_zone(_l9mouth, s_))]
+props[:] = [p_ for p_ in props if not (p_[0] in ('lamp_quad', 'bench') and in_zone(LIB97_ZONE, p_))]
 rng97 = random.Random(1997 + 1631)
 # the photos' beds and the strip along 백양로 are one canopy: more trees there, the strip's in a row (they go at the very
 # end of the list, LIB97_NEW_TREES, so that no other tree changes its model)
@@ -9746,7 +9697,7 @@ out['paths'][:0] = [dict(kind='footway', w=round(_l9['walk'] - _l9['band'], 1), 
                  dict(kind='footway', w=8.0, pts=_lpt((_l9['plaza'][1] - 4.6, _l9['depth'] + 2.0), (_l9['plaza'][1] - 4.6, _l9st + 1.0))),
                  dict(kind='footway', w=8.0, pts=_lpt((_l9['south'] + 2.0, 5.0), (_l9['north'] - 2.0, 5.0)))]
 _nd9 = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not (LIB97_ZONE.contains(Point(d_[1], d_[2])) and not LIB97_PAVED.contains(Point(d_[1], d_[2])))]
+out['decals'] = [d_ for d_ in out['decals'] if not (in_zone(LIB97_ZONE, d_) and not in_zone(LIB97_PAVED, d_))]
 out['library_terrace'] = dict(
     o=[float(v_) for v_ in _lf0], t=[round(float(v_), 5) for v_ in _lfu], n=[round(float(v_), 5) for v_ in _lfn], len=round(LIB_LEN, 3),
     floor=LIB_FLOOR, foot=LIB_FOOT, depth=_l9['depth'], south=_l9['south'], north=round(_l9['north'], 3), south_w=_l9['south_w'],
@@ -9771,10 +9722,10 @@ for t_ in trees:
         q_ = _jout.interpolate(_jout.project(p_))          # (aside, in place: the list keeps its order)
         t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
         _nj[0] += 1
-shrubs[:] = [s_ for s_ in shrubs if not _jz.buffer(0.3).contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _jz.contains(Point(p_[1], p_[2]))]
+shrubs[:] = outside(_jz.buffer(0.3), shrubs)
+props[:] = outside(_jz, props)
 out['paths'].append(dict(kind='service', w=JUNC_W, pts=[[round(c_, 1) for c_ in q_] for q_ in JUNC]))
-out['decals'] = [d_ for d_ in out['decals'] if not (d_[0] in ('crack', 'stain') and _jz.contains(Point(d_[1], d_[2])))]
+out['decals'] = [d_ for d_ in out['decals'] if not (d_[0] in ('crack', 'stain') and in_zone(_jz, d_))]
 print('독수리상 서쪽 옆길 ~ 백양로: trees aside %d, shrubs -%d, props -%d' % (_nj[0], _nj[1] - len(shrubs), _nj[2] - len(props)))
 # ---------------------------------------------------------------------------------------------------------------------
 # 주차 칸 (park_…): every car park's stalls, in rows, and their painted lines where a photo or the roadview shows them
@@ -9840,7 +9791,7 @@ BK_COURT = Polygon([along_raw(s_, o_)[:2] for s_, o_ in ((BK_WALK[1], E_WALK - 0
                                                         (BK_WALK[2], _bk_off - 1.5), (BK_WALK[1], _bk_off - 1.5))])
 _bkq = np.array([-14.58, 108.14])                       # (the front block's north wall meets the wing's east face)
 _bkne = np.array([-13.1, 113.6])                        # (the wing's north-east corner, its north face going west)
-_bknf = (np.array([-59.0, 125.8]) - _bkne) / np.linalg.norm(np.array([-59.0, 125.8]) - _bkne)
+_bknf = unit(np.array([-59.0, 125.8]) - _bkne)
 BK_LOT = Polygon([tuple(_bkq), tuple(_bkne), tuple(_bkne + _bknf * 4.0), (-17.0, 132.0), (2.5, 132.0), (2.5, 109.0),
                   (-4.6, 105.49)])
 # (the drive from it to the mouth, over the lawn the OSM drive crossed)
@@ -9861,10 +9812,10 @@ _nf = (len(trees), len(shrubs), len(props), len(cars))
 # (the trees go once 신촌 로터리's are in, below: each gives its place to the very last one, so that only that one
 # tree, far off in the town, may change its model)
 LATE_GONE_TREES = {i_ for i_, t_ in enumerate(trees) if _bz.buffer(0.8).contains(Point(*to_new(*rxy(t_))))}   # (as first cleared)
-DROP_TREES += [t_ for i_, t_ in enumerate(trees) if i_ not in LATE_GONE_TREES and _bz.buffer(0.8).contains(Point(t_[1], t_[2]))]
-shrubs[:] = [s_ for s_ in shrubs if not _bz.buffer(0.5).contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _bz.contains(Point(p_[1], p_[2]))]
-cars[:] = [c_ for c_ in cars if not _bz.buffer(1.0).contains(Point(c_[1], c_[2]))]
+DROP_TREES += [t_ for i_, t_ in enumerate(trees) if i_ not in LATE_GONE_TREES and in_zone(_bz.buffer(0.8), t_)]
+shrubs[:] = outside(_bz.buffer(0.5), shrubs)
+props[:] = outside(_bz, props)
+cars[:] = outside(_bz.buffer(1.0), cars)
 _rbk = random.Random(1997 + 548)
 _n_bk = len(cars)
 _lot = park_lot('백양관 북쪽', 'white')
@@ -9900,7 +9851,7 @@ AUD_SIDE_POLY = unary_union([aud_mouth_poly(AUD_SIDE_MOUTH, ROAD_HALF + 3.0), au
 _sz = unary_union([AUD_SIDE_POLY] + [aud_mouth_poly(m_, ROAD_HALF + 0.6, 0.6, E_WALK) for m_ in (AUD_SIDE_MOUTH, AUD_YARD_STRIP)])
 _nf = (0, len(shrubs), len(props), len(cars))
 for t_ in trees:
-    if not _sz.buffer(0.8).contains(Point(t_[1], t_[2])):
+    if not in_zone(_sz.buffer(0.8), t_):
         continue
     _s, _o = s_off(t_[1], t_[2])
     _m = min((AUD_SIDE_MOUTH, AUD_YARD_STRIP), key=lambda m_: abs(_s - (m_[1] + m_[2]) / 2))
@@ -9908,9 +9859,9 @@ for t_ in trees:
     t_[1:3] = [round(v_, 2) for v_ in along_raw(_s, _o)[:2]]
     t_[5:] = [tuple(round(v_, 2) for v_ in along_rng(_s, _o)[:2])]          # (rxy: the same spot by the first line)
     _nf = (_nf[0] - 1, *_nf[1:])
-shrubs[:] = [s_ for s_ in shrubs if not _sz.buffer(0.5).contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _sz.contains(Point(p_[1], p_[2]))]
-cars[:] = [c_ for c_ in cars if not _sz.buffer(1.0).contains(Point(c_[1], c_[2]))]
+shrubs[:] = outside(_sz.buffer(0.5), shrubs)
+props[:] = outside(_sz, props)
+cars[:] = outside(_sz.buffer(1.0), cars)
 print('대강당 북쪽 곁길 · 별관 앞마당 어귀: cleared (trees moved, shrubs, props, cars)', -_nf[0],
       _nf[1] - len(shrubs), _nf[2] - len(props), _nf[3] - len(cars), '- s %.1f - %.1f, %.1f - %.1f' % (*AUD_SIDE_MOUTH[1:], *AUD_YARD_MOUTH[1:]))
 out['paths'].append(dict(kind='footway', w=round(BK_WALK[2] - BK_WALK[1], 1),
@@ -9931,7 +9882,7 @@ cars.append(['sedan', round(float(_q[0]), 2), round(float(_q[1]), 2), round(math
 CAR_GROUPS['정문 동쪽'].append(cars[-1])
 _lct = []
 for c_ in cars:
-    if not LOT_C_PAD.contains(Point(c_[1], c_[2])):
+    if not in_zone(LOT_C_PAD, c_):
         continue
     _ct_ = np.array([math.cos(c_[3]), math.sin(c_[3])])
     _cn_ = np.array([-_ct_[1], _ct_[0]])
@@ -9948,7 +9899,7 @@ for c_ in cars:
             _lct.append((t_[0], round(t_[1], 1), round(t_[2], 1)))
             t_[1], t_[2] = round(float(q_[0]), 2), round(float(q_[1]), 2)
             del t_[5:]
-park_lot('정문 동쪽 잔디', None)['stalls'] = [[c_[1], c_[2], c_[3]] for c_ in cars if LOT_C_PAD.contains(Point(c_[1], c_[2]))]
+park_lot('정문 동쪽 잔디', None)['stalls'] = [[c_[1], c_[2], c_[3]] for c_ in cars if in_zone(LOT_C_PAD, c_)]
 print('정문 동쪽 잔디 주차: trees moved out of the cars', _lct)
 # 교육관 북쪽 마당 (the 2003 autumn photo: asphalt, yellow lines, the cars nose in towards the hall): the yard paved
 # from the hall's apron out to the drive, between its east corner and the flight's paved foot; the game had a lawn
@@ -9957,7 +9908,7 @@ _gyt0, _gyn0 = np.array([-0.969, 0.248]), np.array([0.248, 0.969])
 GY_YARD = Polygon([tuple(np.array([44.15, 345.23]) + _gyt0 * u_ + _gyn0 * v_) for u_, v_ in ((-3.0, 3.3), (11.4, 3.3), (11.4, 15.5), (-3.0, 15.5))])
 _nf = (len(LATE_GONE_TREES), len(shrubs))
 LATE_GONE_TREES |= {i_ for i_, t_ in enumerate(trees) if GY_YARD.buffer(0.5).contains(Point(*rxy(t_)))}
-shrubs[:] = [s_ for s_ in shrubs if not GY_YARD.buffer(0.4).contains(Point(s_[1], s_[2]))]
+shrubs[:] = outside(GY_YARD.buffer(0.4), shrubs)
 print('교육관 북쪽 마당: cleared (trees, shrubs)', len(LATE_GONE_TREES) - _nf[0], _nf[1] - len(shrubs))
 
 
@@ -10023,7 +9974,7 @@ HK_PADS, _hk_lots = [], {}
 HK_SLOTS = []                                             # (row, place, its car or None for a free stall: cars97 below)
 for name_, a_, b_, k_, nose_ in HK_ROWS:
     a_, b_ = np.array(a_), np.array(b_)
-    t_ = (b_ - a_) / np.linalg.norm(b_ - a_) if k_ > 1 else np.array([0.975, -0.222])
+    t_ = unit(b_ - a_) if k_ > 1 else np.array([0.975, -0.222])
     n_ = np.array([-t_[1], t_[0]]) * nose_
     for _ in range(12):                                   # (clear of the hall's wall: the row a step back from it)
         if _hk_halls.distance(LineString([tuple(a_ + n_ * 2.6), tuple(b_ + n_ * 2.6 + t_ * 0.01)])) > 0.4:
@@ -10132,7 +10083,7 @@ for x_, y_, h_ in _bkf + _bkn:
     c97_stall(_l, x_, y_, h_)
 for row_, w_ in ((_bkf, 2.2), (_bkn, 2.3)):
     t_ = np.array(row_[-1][:2]) - np.array(row_[0][:2])
-    t_ = t_ / np.linalg.norm(t_)
+    t_ = unit(t_)
     a_ = np.array([math.cos(row_[0][2]), math.sin(row_[0][2])])
     ends_ = [np.array(row_[0][:2]) - t_ * w_ / 2] + [(np.array(p_[:2]) + np.array(q_[:2])) / 2 for p_, q_ in zip(row_[:-1], row_[1:])] + \
         [np.array(row_[-1][:2]) + t_ * w_ / 2]
@@ -10278,15 +10229,15 @@ _c97_zone = _c97_boxes.buffer(0.45)
 _c97_free = _c97_boxes.buffer(0.9)
 _c97_moved = []
 for t_ in trees:
-    if _c97_zone.contains(Point(t_[1], t_[2])):
+    if in_zone(_c97_zone, t_):
         q_ = nearest_points(_c97_free.exterior if hasattr(_c97_free, 'exterior') else _c97_free.boundary, Point(t_[1], t_[2]))[0]
         _c97_moved.append((t_[0], t_[1], t_[2], round(q_.x, 2), round(q_.y, 2)))
         t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
 _c97_ns = (len(shrubs), len(props))
-shrubs[:] = [s_ for s_ in shrubs if not _c97_boxes.buffer(0.3).contains(Point(s_[1], s_[2]))
-             and not music97.STALLS_DOOR_E.contains(Point(s_[1], s_[2]))]     # (신관 정문 동쪽 칸 줄: empty stalls, no shrub)
-_c97_props = [p_[:3] for p_ in props if _c97_boxes.buffer(0.2).contains(Point(p_[1], p_[2]))]
-props[:] = [p_ for p_ in props if not _c97_boxes.buffer(0.2).contains(Point(p_[1], p_[2]))]
+shrubs[:] = outside(music97.STALLS_DOOR_E, outside(_c97_boxes.buffer(0.3), shrubs))     # (신관 정문 동쪽 칸 줄: empty stalls, no shrub)
+_c97_pz = _c97_boxes.buffer(0.2)                       # (once: a union of some 1,500 boxes, minutes if made for every item)
+_c97_props = [p_[:3] for p_ in props if in_zone(_c97_pz, p_)]
+props[:] = outside(_c97_pz, props)
 _c97_halls = [(c_[1], c_[2]) for c_ in _c97 if any(Polygon(b_['footprint']).intersects(c97_box(c_, -0.3)) for b_ in buildings)]
 print('세운 차 (1997 스캔, cars97): moved or kept %d, gone %d, new %d; trees stepped aside %d, shrubs -%d, props -%d %s; in a hall %s' % (
     len(_c97) - len(CARS97_NEW), _c97_n0 - sum(1 for c_ in cars if len(c_) < 6) + len(CARS97_NEW), len(CARS97_NEW),
@@ -10361,17 +10312,17 @@ trees += UTS_NEW_TREES                      # (연합신학대학원: where OSM'
 _g97r = random.Random(1997 + 183)
 _g97_isl = ISL.buffer(0.6)
 _n0 = (len(out['shrubs']), len(out['props']), len(out['decals']))
-out['shrubs'][:] = [s_ for s_ in out['shrubs'] if not ((s_[0] in ('hedge_low', 'azalea_red') and _g97_isl.contains(Point(s_[1], s_[2])))
-                                      or GATE97_PAVE.buffer(0.3).contains(Point(s_[1], s_[2])))]
+out['shrubs'][:] = [s_ for s_ in out['shrubs'] if not ((s_[0] in ('hedge_low', 'azalea_red') and in_zone(_g97_isl, s_))
+                                      or in_zone(GATE97_PAVE.buffer(0.3), s_))]
 _g97_zone = unary_union([GATE_APRON, ISL, GATE97_LAWN]).buffer(2.5)
 out['props'][:] = [p_ for p_ in out['props'] if not (p_[0] in ('lamp_double', 'stone_marker', 'sign_board', 'planter', 'parking_booth')
-                                    and _g97_zone.contains(Point(p_[1], p_[2])))]
-out['decals'] = [d_ for d_ in out['decals'] if not GATE97_LAWN.contains(Point(d_[1], d_[2]))]
+                                    and in_zone(_g97_zone, p_))]
+out['decals'] = outside(GATE97_LAWN, out['decals'])
 _g97_moved = []
 _g97_off = GATE97_PAVE.buffer(1.0)
 _g97_ring = GATE97_PAVE.buffer(1.6).exterior
 for t_ in trees:
-    if _g97_off.contains(Point(t_[1], t_[2])):
+    if in_zone(_g97_off, t_):
         q_ = _g97_ring.interpolate(_g97_ring.project(Point(t_[1], t_[2])))
         _g97_moved.append((t_[0], t_[1], t_[2]))
         t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
@@ -10444,7 +10395,7 @@ out['colliders'] += ROT['colliders']
 out.setdefault('walk_open', []).extend(ROT['walk_open'])     # (where the web may set a walker down past town.limit,
 out.setdefault('walk_holes', []).extend(ROT['walk_holes'])   #  but in these: the carriageway between two crossings)
 out['paths'] += ROT['paths']
-sinchon_rotary.town_splat(ROT['paints'], os.path.join(ROOT, 'web/public/assets/textures/ground_splat_town.png'))
+sinchon_rotary.town_splat(ROT['paints'], outputs.path('web/public/assets/textures/ground_splat_town.png'))
 
 
 def _ypaint(geoms, img, width=None):
@@ -10725,7 +10676,7 @@ HANGEUL_TOWER = dict(pos=[-63.5, -111.0], h=7.2, rot=round(math.radians(-14.6), 
                                          drop=[None, 0.0, 0.0, 0.34, 0.42, 0.63, 0.64, None], flat=2.0, out=3.0)))
 out['hangeul_tower'] = HANGEUL_TOWER
 _ht_z = Point(*HANGEUL_TOWER['pos']).buffer(3.4)
-assert not any(_ht_z.contains(Point(c_[1], c_[2])) for c_ in cars), 'a car at 한글탑'
+assert not any(in_zone(_ht_z, c_) for c_ in cars), 'a car at 한글탑'
 # - the walks round that bed in the 1997 scans (LIB_BED97_LAWN above takes OSM's out; o and s in the library's front
 #   frame, LF): the south road on east of the side road, s -17.3 ~ -11.4 as on its west (LIB_S_BAND97), out to the
 #   outer walk; the outer walk o 42.1 ~ 45.2 (bright edges in 26/16 · 27/17 · 26/15 from s -22 to -46, within 0.3 m)
@@ -10779,10 +10730,11 @@ LIB_W97_ROAD = lf_rect(*LIB_W97['s'], *LIB_W97['road'])        # (the car road: 
 out['paths'].append(dict(kind='service', w=round(LIB_W97['road'][1] - LIB_W97['road'][0], 1),
                          pts=[[round(c_, 1) for c_ in LF(s_, sum(LIB_W97['road']) / 2)] for s_ in (-14.4, LIB_BED97['south'][0])]))
 _lb_nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not _lb_lawn.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_lb_lawn, out['decals'])
 print('도서관 남쪽 화단 1997: lawn %.0f m2, walks %.0f m2, OSM walks moved points %d, cut back %d - taken out %d, decals off %d' % (
     _lb_lawn.area, unary_union(LIB_BED97_WALKS).difference(_lb_drive).area, _lb_mv, _lb_n[0], _lb_n[1], _lb_nd - len(out['decals'])))
-assert not any(unary_union(LIB_BED97_WALKS).contains(Point(t_[1], t_[2])) for l_ in (trees, shrubs, props, cars) for t_ in l_), \
+_lb_walks = unary_union(LIB_BED97_WALKS)
+assert not any(in_zone(_lb_walks, t_) for l_ in (trees, shrubs, props, cars) for t_ in l_), \
     'something stands on the 1997 walks round the library south bed'
 # - 독수리상 서쪽 마당 (reference/고증/4.5.2): four portable hoops of the 대강당 terrace's make on the bare yard in the
 #   1997 scans.  Each frame where the four frames agree on the yard's plane; each board where its dark (or, from the
@@ -10819,7 +10771,7 @@ _e97_up = eng97.upper(lambda x_, y_: sample(ENG97['H0'], NEAR_HALF, NEAR_STEP, x
 assert not any(ENG1_HALL.buffer(-0.3).intersects(Polygon(b_['footprint'])) for b_ in buildings), 'ENG1_HALL'
 buildings.append(dict(id=eng97.HALL_ID, name='제1공학관', style='lm:eng_hall', levels=1, height=eng97.HALL_TOP,
                       base=round(min(_e97_hs), 2), top_ground=round(max(_e97_hs), 2),
-                      footprint=[[round(x_, 2), round(y_, 2)] for x_, y_ in list(ENG1_HALL.exterior.coords)[:-1]]))
+                      footprint=ring_of(ENG1_HALL)))
 out['eng1_yard'] = dict(o=list(eng97.O), ang=round(eng97.ANG, 6), hall=list(eng97.HALL_UV), base=buildings[-1]['base'],
                         top=eng97.HALL_TOP, roof=eng97.HALL_ROOF, monitor=list(eng97.MONITOR_UV), porch=list(eng97.PORCH_UV),
                         walls=eng97.walls(ground_h, _e97_up), deck=dwb_deck(_e97_cells, _e97_area, _e97_up),
@@ -10833,7 +10785,7 @@ print('체육관 지느러미 벽: cars stepped clear of the feet', gymnorth97.c
 print('제1공학관 안뜰: the hall\'s floor %.2f m, the deck behind the wall %.0f m2 (%d triangles), the wall %.0f m' % (
     buildings[-1]['base'], _e97_area.area, len(out['eng1_yard']['deck']['f']),
     sum(LineString([q_[:2] for q_ in r_[1]]).length for r_ in out['eng1_yard']['walls'])))
-assert not any(ENG1_HALL.buffer(0.3).contains(Point(c_[1], c_[2])) for c_ in cars), 'a car in ENG1_HALL'
+assert not any(in_zone(ENG1_HALL.buffer(0.3), c_) for c_ in cars), 'a car in ENG1_HALL'
 # 광복관 서쪽 찻길 둑의 발치 (tools/kwangbok97.py bank_deck, reference/고증/3.9 「서쪽 찻길 위 둑」; #189, we): behind the
 # cars parked along the road's west edge the cells under them kept the road's level and the bank started a node
 # farther west; a deck carries the bank from its foot over those cells (blender/landmarks.py kwangbok draws it)
@@ -11051,7 +11003,7 @@ for _nm, _dk, _dp, _dh, _dw in (('ssr_strip', MED_STRIP_DECK, MED_STRIP_POLY, me
         _pus, _pvs = ([round(float(v_), 3) for v_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.5, _st)],
                       [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.5, _st)]) if _st else \
             ([round(float(min(_pu)) - 0.5, 3), round(float(max(_pu)) + 0.5, 3)], [round(float(min(_pv)) - 0.5, 3), round(float(max(_pv)) + 0.5, 3)])
-        _mv['plates'].append(dict(name=_nm, poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]], holes=[],
+        _mv['plates'].append(dict(name=_nm, poly=ring_of(g_, 3), holes=[],
                                   us=_pus, vs=_pvs, z=[[round(float(_dh(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
     print('%s: deck %d triangles, wall quads %d, guards %d' % (_nm, len(_dk['f']), len(_ms_quads), len(_ms_guards)))
 # 찻길 (TRAFFIC, its middle line TR_CENTRE above): the two lanes, the car park's round, the loop the game reads
@@ -11132,7 +11084,7 @@ for x_, y_ in PINSON_FREE:
 def _hk_x(lane, a, b):
     """where a lane of the east road (points) crosses the line a -> b run on: its point's place in the list"""
     a, b = np.array(a), np.array(b)
-    d_ = (b - a) / np.linalg.norm(b - a)
+    d_ = unit(b - a)
     cand_ = [k_ for k_, q_ in enumerate(lane) if math.dist(q_[:2], (150.5, 266.0)) < 25.0 and (np.array(q_[:2]) - a) @ d_ > 0]
     return min(cand_, key=lambda k_: abs(float(d_[0] * (lane[k_][1] - a[1]) - d_[1] * (lane[k_][0] - a[0]))))
 
@@ -11210,9 +11162,9 @@ for g_, w_, walk_ in _rd_join:
 if RD_WALK:
     _ypaint([RD_WALK], _gp, width=2.6)
 _n0 = len(out['decals'])                      # (and the old asphalt's stains and lids with it)
-out['decals'][:] = [d_ for d_ in out['decals'] if not (_rd_clear.contains(Point(d_[1], d_[2])) and not RD_ROAD.contains(Point(d_[1], d_[2])))]
-out['decals'][:] = [d_ for d_ in out['decals'] if not DWN_LAWN.contains(Point(d_[1], d_[2]))]
-out['decals'][:] = [d_ for d_ in out['decals'] if not ST_WEST97_CLEAR.buffer(0.3).contains(Point(d_[1], d_[2]))]   # (스팀슨관 서쪽 찻길)
+out['decals'][:] = [d_ for d_ in out['decals'] if not (in_zone(_rd_clear, d_) and not in_zone(RD_ROAD, d_))]
+out['decals'][:] = outside(DWN_LAWN, out['decals'])
+out['decals'][:] = outside(ST_WEST97_CLEAR.buffer(0.3), out['decals'])   # (스팀슨관 서쪽 찻길)
 print('찻길 east: decals gone with the old asphalt', _n0 - len(out['decals']))
 _ypaint([[tuple(q_) for q_ in TR_E[TR_EKH - 42:TR_EKH + 24]]], _ga, width=8.6)
 _ypaint([DWN_ROAD], _ga)                                       # (대우관 북쪽 길: its east leg on the scans' line, above)
@@ -11237,8 +11189,8 @@ _troad = unary_union([LineString([tuple(q_) for q_ in TR_E[TR_EK0:]]).buffer(3.6
                       LineString(_lot).buffer(2.4), PINSON_LOT.buffer(0.5), RD_ROAD.buffer(0.3)] +
                      ([LineString(RD_WALK).buffer(1.3)] if RD_WALK else []))
 _n0 = (len(shrubs), len(props))
-shrubs[:] = [s_ for s_ in shrubs if not _troad.contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _troad.contains(Point(p_[1], p_[2]))]
+shrubs[:] = outside(_troad, shrubs)
+props[:] = outside(_troad, props)
 # (아펜젤러관 뒤 찻길 서쪽 가: the concrete posts of the 1996 winter scans, 0.45 m behind the kerb, past the cars' wheels;
 # tools/appen97.py)
 props += appen97.bollards()
@@ -11356,7 +11308,7 @@ for m_, k_ in _rd_marks:
         # end: the eastbound (south) lane at the mouth by the corner and at the car park's, the westbound (north) lane
         # at the island's west end and 66 m on.  The four lines' places along the road, as read: (x, y, lane side)
         _tn = TR_E[-1] - TR_E[-2]
-        _tn = _tn / np.linalg.norm(_tn)
+        _tn = unit(_tn)
 
         def _dwn_at(q_):
             s_ = _els.project(Point(*q_))
@@ -11527,12 +11479,12 @@ _hk_lane = unary_union([_hk_way.buffer(2.4)] + [LineString([(x_, y_), tuple(near
 _ypaint([_hk_lane], _ga)
 _hk = unary_union(HK_PADS + [_hk_lane])
 _n0 = (len(shrubs), len(props))
-shrubs[:] = [s_ for s_ in shrubs if not _hk.contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _hk.contains(Point(p_[1], p_[2]))]
+shrubs[:] = outside(_hk, shrubs)
+props[:] = outside(_hk, props)
 _hk_edge = unary_union([g_.exterior for g_ in (_hk.buffer(1.2).geoms if hasattr(_hk.buffer(1.2), 'geoms') else [_hk.buffer(1.2)])])
 _hk_moved = []
 for t_ in trees:                              # (a tree in a row moves aside in its place in the list)
-    if _hk.buffer(0.5).contains(Point(t_[1], t_[2])):
+    if in_zone(_hk.buffer(0.5), t_):
         q_ = nearest_points(_hk_edge, Point(t_[1], t_[2]))[0]
         _hk_moved.append((t_[0], t_[1], t_[2], round(q_.x, 2), round(q_.y, 2)))
         t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
@@ -11675,7 +11627,7 @@ _pav0 = (spl[..., 0] + spl[..., 1] > 127.5) | (np.array(_ga) > 127) | (np.array(
     | (np.array(_gw) > 127)
 _dirt0 = spl[..., 2] > 127.5
 try:
-    _ents = json.load(open(os.path.join(ROOT, 'web/public/data/entrances.json')))['entrances']
+    _ents = load_json('web/public/data/entrances.json')['entrances']
 except (OSError, ValueError, KeyError):
     _ents = []
 _halls = [Polygon(b_['footprint']) for b_ in out['buildings'] if b_['style'] != 'city']
@@ -12173,12 +12125,12 @@ print('의료원: walks cut back at the 1997 halls', _nm[0], '- taken out', _nm[
 # the decals on its pavements
 _wd_zone = unary_union([widang97.WORKS0, widang97.BANK]).buffer(1.0)
 _wd_nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not _wd_zone.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_wd_zone, out['decals'])
 print('제2인문관 공사장: walks (cut, gone, pieces added)', widang97.cut_paths(out['paths']), 'decals -%d' % (_wd_nd - len(out['decals'])))
 # 새천년관 공사장 (tools/east97.py SITE97): the same for the works yard north of 알렌관
 _st_zone = east97.SITE_BARE.buffer(1.0)
 _st_nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not _st_zone.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_st_zone, out['decals'])
 print('새천년관 공사장: walks (cut, gone, pieces added)', east97.site_cut_paths(out['paths']), 'decals -%d' % (_st_nd - len(out['decals'])))
 # 대강당 윗단 북쪽 끝 너머 (audnorth97.isle_paths): OSM's living street across the 1997 island cut back to the terrace's
 # north end, the 1997 drive, flight and walk in; a decal left on the island's lawn moves onto the drive beside it (in
@@ -12188,7 +12140,7 @@ ISLE_SHRUBS = audnorth97.isle_shrubs(shrubs, unary_union([ISLE_PAVE, ISLE_ROAD])
 _is_dm = 0
 _is_rin = ISLE_ROAD.buffer(-0.8)
 for d_ in out['decals']:
-    if ISLE_LAWN.buffer(0.3).contains(Point(d_[1], d_[2])):
+    if in_zone(ISLE_LAWN.buffer(0.3), d_):
         q_ = nearest_points(_is_rin, Point(d_[1], d_[2]))[0]
         d_[1], d_[2] = round(q_.x, 2), round(q_.y, 2)
         _is_dm += 1
@@ -12205,10 +12157,9 @@ out['decals'] = [d_ for d_ in out['decals'] if not shapely.contains_xy(_pg, d_[1
 print('섬처럼 놓인 포장: decals taken off with the paving', _nd - len(out['decals']))
 _gap_soft = unary_union(GONE_APRON['lawn'] + GONE_APRON['bare']).buffer(0.3)    # (1997년에 없던 건물의 둘레 포장, above)
 _nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not _gap_soft.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_gap_soft, out['decals'])
 print('1997년에 없던 건물의 둘레 포장: decals off the lawn and the bare ground', _nd - len(out['decals']))
-Image.fromarray(np.clip(np.round(spl_aa), 0, 255).astype(np.uint8), 'RGB').save(
-    os.path.join(ROOT, 'web/public/assets/textures/ground_splat.png'), optimize=True)
+outputs.rgb('web/public/assets/textures/ground_splat.png', np.round(spl_aa))
 
 
 def iso_chains(F, level):
@@ -12647,8 +12598,8 @@ print('제1공학관 안뜰: trees moved off the hall %d, shrubs taken out %d, p
 # closed crowns over it after every other tree; the map's way and walk on the new line
 _mk_c = MUAK_ROAD.union(MUAK_WALK).buffer(0.6)
 _n0 = (len(shrubs), len(props))
-shrubs[:] = [s_ for s_ in shrubs if not _mk_c.contains(Point(s_[1], s_[2]))]
-props[:] = [p_ for p_ in props if not _mk_c.contains(Point(p_[1], p_[2]))]
+shrubs[:] = outside(_mk_c, shrubs)
+props[:] = outside(_mk_c, props)
 _mk_e = _mk_c.buffer(1.0).exterior
 _mk_moved = 0
 # (the rows and the woods are decided on the line as it was before the 1996 winter scans moved it (muak.road_rng): its
@@ -12720,7 +12671,7 @@ for h_ in [h_ for h_ in MUAK_HOUSES if h_.get('gone97')]:
     del buildings[i_]
 MUAK_HOUSES97 = [h_ for h_ in MUAK_HOUSES if not h_.get('gone97')]
 _mk_gm = muak.ground_map(MUAK, MUAK_ROADS, [Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97])
-out['tsplat'] = dict(sinchon_rotary.TSPLAT, **muak.pack(os.path.join(ROOT, 'web/public/assets/textures/ground_splat_town.png'),
+out['tsplat'] = dict(sinchon_rotary.TSPLAT, **muak.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'),
                                                          muak.draw_map(north97.paint97(muak.ground_map(
     MUAK, MUAK_ROADS97, [Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97])))))
 # (2학사's yard and terrace paved, the west road round 1학사 and 1학사's yard on the 1997 frames' lines: drawn only)
@@ -12787,7 +12738,7 @@ _jhf = jonghap97.FLOORS[jonghap97.PODIUM]
 _jhb = dict(id=jonghap97.PODIUM, name='종합관', style='modern', levels=_jhf['levels'], fh=_jhf['fh'],
             height=round(_jhf['levels'] * _jhf['fh'] + 1.2, 2), base=_jhf['base'],
             top_ground=round(max(ground_tn(x_, y_) for x_, y_ in _jhp.exterior.coords), 2),
-            footprint=[[round(x_, 2), round(y_, 2)] for x_, y_ in list(_jhp.exterior.coords)[:-1]])
+            footprint=ring_of(_jhp))
 ENTRY_AT[jonghap97.PODIUM] = jonghap97.DOORS[jonghap97.PODIUM]
 _bp_all = [Polygon(b_['footprint']) for b_ in buildings if b_['id'] != jonghap97.JONGHAP] + [_jhp]
 _jhe = _entry(_jhb, _jhp)
@@ -12860,7 +12811,7 @@ for k_, g_ in enumerate(sorted([g_ for g_ in getattr(_e2p, 'geoms', [_e2p]) if g
                           height=round(eng97.PODIUM_TOP - eng97.PODIUM_BASE, 2),
                           base=round(float(datum.up(g_.centroid.x, g_.centroid.y, eng97.PODIUM_BASE)), 2),
                           top_ground=round(max(_e2h), 2),
-                          footprint=[[round(x_, 2), round(y_, 2)] for x_, y_ in list(g_.exterior.coords)[:-1]]))
+                          footprint=ring_of(g_)))
     print('제2공학관 남쪽의 낮은 동 %d: %.0f m2' % (k_, g_.area))
 # 총장공관의 남서쪽 곁채 (CJ97 above): the scans' wing roof u -4.2 - 0, v 1.5 - 7.0, 81.5 m (two low storeys and a hipped
 # roof), its walls 0.4 m inside and run 0.8 m into the hall; after the house above (nothing after it changes its looks)
@@ -12946,11 +12897,11 @@ _whh = [ground_tn(x_, y_) for x_, y_ in _wh.exterior.coords]
 _whz = datum.up(435.6, -19.95, 55.2 - 0.9)
 buildings.append(dict(id=990044, name='', style='white', levels=2, fh=round((_whz - min(_whh)) / 2, 3),
                       height=round(_whz - min(_whh) + 1.2, 2), base=round(min(_whh), 2), top_ground=round(max(_whh), 2),
-                      footprint=[[round(x_, 2), round(y_, 2)] for x_, y_ in list(_wh.exterior.coords)[:-1]]))
+                      footprint=ring_of(_wh)))
 _whr = _wh.buffer(2.0).exterior
 _wh_moved = 0
 for t_ in out['trees']:
-    if _wh.buffer(1.0).contains(Point(t_[1], t_[2])):
+    if in_zone(_wh.buffer(1.0), t_):
         q_ = _whr.interpolate(_whr.project(Point(t_[1], t_[2])))
         if len(t_) < 6:
             t_.append((t_[1], t_[2]))      # (later clearings ask where it first stood: rxy)
@@ -12964,7 +12915,7 @@ print('치과대학 동쪽의 흰 평지붕 동: trees aside', _wh_moved)
 DONGMUN_HALLS = dongmun.houses(ground_tn)
 buildings += DONGMUN_HALLS
 out['dongmun'] = dongmun.gate()
-out['tsplat'] = dongmun.pack(os.path.join(ROOT, 'web/public/assets/textures/ground_splat_town.png'), dongmun.draw_map(), out['tsplat'])
+out['tsplat'] = dongmun.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), dongmun.draw_map(), out['tsplat'])
 _dm_lines, _dm_humps = dongmun.paint()
 out['road_paint']['lines'] += _dm_lines
 out['road_paint']['humps'] += _dm_humps
@@ -12991,8 +12942,8 @@ _al_halls = [Polygon(b_['footprint']) for b_ in out['buildings'] if b_['name'] !
 print('알렌관 둘레: trees, shrubs, props aside', [len(allen97.trees_aside(out[k_], _al_halls, yard=k_ != 'trees'))
                                                 for k_ in ('trees', 'shrubs', 'props')])
 _nl_n = (len(out['shrubs']), len(out['props']))
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not med97.NL_LOT.contains(Point(s_[1], s_[2]))]
-out['props'] = [p_ for p_ in out['props'] if not med97.NL_LOT.contains(Point(p_[1], p_[2]))]
+out['shrubs'] = outside(med97.NL_LOT, out['shrubs'])
+out['props'] = outside(med97.NL_LOT, out['props'])
 print('   shrubs -%d, props -%d' % (_nl_n[0] - len(out['shrubs']), _nl_n[1] - len(out['props'])))
 # 의료원 서쪽 (tools/medwest97.py; md): the game's trees on what is paved or built again there go to the 1997 scans'
 # trees, each in its place in the list, the scans' trees still without one are planted at the trees' end; the shrubs,
@@ -13001,7 +12952,7 @@ _mw_moved, _mw_ns, _mw_np, _mw_left, _mw_new = medwest97.move_off(out['trees'], 
                                                                   [Polygon(b_['footprint']) for b_ in out['buildings']])
 _mw_clr = unary_union(medwest97.paint()[0])
 _mw_nd = len(out['decals'])
-out['decals'] = [d_ for d_ in out['decals'] if not _mw_clr.contains(Point(d_[1], d_[2]))]
+out['decals'] = outside(_mw_clr, out['decals'])
 print('의료원 서쪽: trees moved', _mw_moved, 'left on it', _mw_left, 'planted', len(_mw_new), 'shrubs -%d props -%d decals -%d' % (
     _mw_ns, _mw_np, _mw_nd - len(out['decals'])), 'walks (cut, gone, new)', medwest97.walks(out['paths']))
 # 의료원 들어오는 길 서쪽 주차장 (tools/medwest97.py wl_trees_aside; md): the game's trees on the car park, the yard and
@@ -13019,7 +12970,7 @@ _bh_ring = _bh_poly.buffer(3.2).exterior
 _bh_moved = []
 for k_ in ('trees', 'shrubs', 'props'):        # (백양관 가건물, BK_HUT: what stands on it to the nearest point 3.2 m out,
     for t_ in out[k_]:                         # each in its place in its list, past the walk 1.2 m off its west face)
-        if _bh_poly.buffer(0.8).contains(Point(t_[1], t_[2])):
+        if in_zone(_bh_poly.buffer(0.8), t_):
             q_ = _bh_ring.interpolate(_bh_ring.project(Point(t_[1], t_[2])))
             _bh_moved.append((t_[0], round(q_.x, 2), round(q_.y, 2)))
             t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
@@ -13055,7 +13006,7 @@ SANG_TREE_SPOTS = [(60.0, 474.0), (46.0, 496.0), (60.0, 466.0), (58.0, 440.0), (
 _st_spots = list(SANG_TREE_SPOTS)
 _st_moved = []
 for t_ in out['trees']:
-    if _st_spots and SANG_TREE_ZONE.contains(Point(t_[1], t_[2])):
+    if _st_spots and in_zone(SANG_TREE_ZONE, t_):
         q_ = _st_spots.pop(0)
         _st_moved.append((t_[0], t_[1], t_[2]))
         t_[1], t_[2] = q_
@@ -13070,10 +13021,10 @@ print('서쪽 능선 꼭대기: trees off the cleared top', ridge97.trees_aside(
 print('제2인문관 공사장: trees off the yard', widang97.trees_aside(out['trees'], [Polygon(b_['footprint']) for b_ in out['buildings']]))
 _wd_sc = widang97.site_clear()
 _wd_n = (len(out['shrubs']), len(out['props']))
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not _wd_sc.contains(Point(s_[1], s_[2]))]
-out['props'] = [p_ for p_ in out['props'] if not _wd_sc.contains(Point(p_[1], p_[2]))]
+out['shrubs'] = outside(_wd_sc, out['shrubs'])
+out['props'] = outside(_wd_sc, out['props'])
 print('   under the site\'s things: shrubs -%d, props -%d, trees on them %d' % (
-    _wd_n[0] - len(out['shrubs']), _wd_n[1] - len(out['props']), sum(1 for t_ in out['trees'] if _wd_sc.contains(Point(t_[1], t_[2])))))
+    _wd_n[0] - len(out['shrubs']), _wd_n[1] - len(out['props']), sum(1 for t_ in out['trees'] if in_zone(_wd_sc, t_))))
 # 새천년관 공사장 (tools/east97.py SITE97): the trees on the works yard, six into its two clumps, the rest out to its edge, in their places in the list
 print('새천년관 공사장: trees off the yard', len(east97.site_trees_aside(out['trees'], [Polygon(b_['footprint']) for b_ in out['buildings']])))
 # 무악학사 · 북문 (tools/muak.py): trees the planting left where the halls moved to the 1997 photos or added stand, each in
@@ -13130,12 +13081,12 @@ CENT_SW97_TIERS, _csw_beds = centsw97.tiers(ct_xy, ct_sd, CENT_SW_C, _cdr, _CTR)
 out['centennial_sw'] = dict(tiers=CENT_SW97_TIERS, strip=centsw97.strip(_csw_beds))
 CENT_BLOCK['portal'] = centsw97.PORTAL
 _csw_b = _csw_beds.buffer(0.3)
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not _csw_b.contains(Point(s_[1], s_[2]))]
+out['shrubs'] = outside(_csw_b, out['shrubs'])
 for t_ in out['trees']:
-    if t_[0] == 'zelkova_young' and _csw_b.contains(Point(t_[1], t_[2])):
+    if t_[0] == 'zelkova_young' and in_zone(_csw_b, t_):
         t_[1], t_[2] = -43.5, -233.5
 out['shrubs'] += centsw97.shrubs(CENT_SW97_TIERS)
-out['colliders'].append([[round(x_, 2), round(y_, 2)] for x_, y_ in list(_csw_beds.exterior.coords)[:-1]])
+out['colliders'].append(ring_of(_csw_beds))
 # (the hall's OSM outline runs on 2.3 m south of the corner block's front, which the 1996 - 1999 frames put further
 # north: as the walker's wall it shut the portal's top risers off.  Its collider leaves out the band before the front;
 # the block itself is CENT_BLOCK's own collider)
@@ -13144,7 +13095,7 @@ _hcol = Polygon([tuple(p_[:2]) for p_ in _hb['footprint']]).buffer(0).difference
     Polygon([tuple(np.array(CENT_BLOCK['corner']) + np.array(CENT_BLOCK['t_front']) * e_ - np.array(CENT_BLOCK['t_side']) * o_)
              for e_, o_ in ((-1.0, 0.0), (CENT_BLOCK['front'], 0.0), (CENT_BLOCK['front'], 6.0), (-1.0, 6.0))]))
 _hcol = max(getattr(_hcol, 'geoms', [_hcol]), key=lambda g_: g_.area)
-_hb['collider'] = [[round(x_, 2), round(y_, 2)] for x_, y_ in list(_hcol.exterior.coords)[:-1]]
+_hb['collider'] = ring_of(_hcol)
 print('백주년기념관 남서쪽 로비 앞: beds %d, shrubs %d' % (len(CENT_SW97_TIERS), len(centsw97.shrubs(CENT_SW97_TIERS))))
 # 장기원 기념관 남서쪽 원통 건물 (990015; its court: JK_SW97 below): the roof's disc on the 41.3 m plane in the July
 # 1997, 1998 and 1999 frames (centre (-177.7, -40.7), 9.2 - 9.7 m across), the floor at the court's low south-east
@@ -13160,12 +13111,12 @@ _jdb = datum.up(*JK_DRUM97['c'], JK_DRUM97['floor'])
 buildings.append(dict(id=JK_DRUM97['id'], name='', style='white', levels=1, fh=round(JK_DRUM97['roof'] - JK_DRUM97['floor'], 2),
                       height=round(JK_DRUM97['parapet'] - JK_DRUM97['floor'], 2), base=round(min(_jdb, min(_jdh)), 2),
                       top_ground=round(max(_jdh), 2),
-                      footprint=[[round(x_, 2), round(y_, 2)] for x_, y_ in list(_jd.exterior.coords)[:-1]]))
+                      footprint=ring_of(_jd)))
 _jdr = _jd.buffer(1.5).exterior
 _jd_moved = 0
 for k_ in ('trees', 'shrubs'):
     for t_ in out[k_]:
-        if _jd.buffer(1.0).contains(Point(t_[1], t_[2])):
+        if in_zone(_jd.buffer(1.0), t_):
             q_ = _jdr.interpolate(_jdr.project(Point(t_[1], t_[2])))
             if k_ == 'trees' and len(t_) < 6:
                 t_.append((t_[1], t_[2]))      # (later clearings ask where it first stood: rxy)
@@ -13222,7 +13173,7 @@ _hj_all = unary_union(_hj_new)
 _hj_moved = 0
 for k_ in ('trees', 'shrubs'):
     for t_ in out[k_]:
-        if _hj_all.buffer(1.0).contains(Point(t_[1], t_[2])):
+        if in_zone(_hj_all.buffer(1.0), t_):
             _r = min(_hj_new, key=lambda p_: p_.distance(Point(t_[1], t_[2]))).buffer(1.5).exterior
             q_ = _r.interpolate(_r.project(Point(t_[1], t_[2])))
             if _hj_all.buffer(1.0).contains(q_):
@@ -13358,9 +13309,7 @@ for u_, v_ in KB_BOLLARDS:
 ENG_STONE = dict(pos=[-96.7, -239.8], h=2.6, w=0.55, d=0.45, rot=165.0)
 out['eng_stone'] = ENG_STONE
 out['colliders'].append(_dz_box(ENG_STONE['pos'], math.radians(ENG_STONE['rot']), 0.36, 0.3))
-_es_i = min(range(len(out['trees'])), key=lambda i_: math.hypot(out['trees'][i_][1] + 97.37, out['trees'][i_][2] + 240.6))
-assert out['trees'][_es_i][0] == 'maple' and math.hypot(out['trees'][_es_i][1] + 97.37, out['trees'][_es_i][2] + 240.6) < 0.1, _es_i
-out['trees'][_es_i][:4] = ['fir', -99.0, -240.5, 0.31]
+find_at(out['trees'], -97.37, -240.6, 'maple')[:4] = ['fir', -99.0, -240.5, 0.31]
 # 청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook along the floor of the wood's valley (the
 # leafless scans of 1996: STREAM97_GRADE above) down to the pipes under the path and the pond by the east road; its
 # line, the path over the pipes and the pond for the mesh (blender/landmarks.py stream) and the brook's sound
@@ -13373,7 +13322,7 @@ out['stream'] = stream97.data(out['paths'])
 print('   fords (arc lengths)', out['stream']['fords'])
 if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, to compare two builds on it)
     os.makedirs(os.environ['Y97_WORK_DUMP'], exist_ok=True)
-    json.dump(out, open(os.path.join(os.environ['Y97_WORK_DUMP'], 'campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    campus_out.dump_json(os.path.join(os.environ['Y97_WORK_DUMP'], 'campus.json'), out)
     for k_, h_ in (('near', Hn), ('south', HS), ('north', HN), ('far', Hf)):
         np.save(os.path.join(os.environ['Y97_WORK_DUMP'], 'terrain_%s.npy' % k_), np.asarray(h_, np.float32))
     # (the lines along which the sources' profiles are written, for whoever needs a station's place)
@@ -13425,7 +13374,7 @@ _YJ_ON_ROAD = [(60.38, 127.19), (63.11, 126.8), (59.95, 124.68)]
 out['shrubs'] = [s_ for s_ in out['shrubs'] if not any(s_[0].startswith('azalea') and math.hypot(s_[1] - x_, s_[2] - y_) < 0.3
                                             for x_, y_ in _YJ_ON_ROAD)]
 # (and those of its north tip on the drive at the head of 백양로's end steps, UW_HEAD_ROAD97: open in 1997)
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not (s_[0].startswith('azalea') and UW_HEAD_ROAD97.buffer(0.3).contains(Point(s_[1], s_[2])))]
+out['shrubs'] = [s_ for s_ in out['shrubs'] if not (s_[0].startswith('azalea') and in_zone(UW_HEAD_ROAD97.buffer(0.3), s_))]
 # 언더우드관 앞길 (UW_FRONT97): the bank's eight round crowns (centres u in four frames, 4.3 - 4.7 m apart and about
 # 4.5 m across; the 2003 photo: low domes of clipped evergreen, about 2 m high, no trunk showing), flat clipped domes
 # at the shrubs' very end (the trees' list as it was).  The bollards across the road (the 2003 photo) moved onto its
@@ -13446,11 +13395,11 @@ print('언더우드관 앞길: crowns on the bank', len(UW_FRONT97_CROWNS))
 # place in the list)
 _er = EAGLE_RING97.buffer(0.8)
 for t_ in out['trees']:
-    if _er.contains(Point(t_[1], t_[2])):
+    if in_zone(_er, t_):
         _ed = math.hypot(t_[1] - EAGLE['pos'][0], t_[2] - EAGLE['pos'][1])
         t_[1], t_[2] = (round(EAGLE['pos'][k_] + (t_[1 + k_] - EAGLE['pos'][k_]) * 11.0 / _ed, 2) for k_ in (0, 1))
 # (and the shrubs on the walks of 1997 painted above: 활천대's diagonal walk, round 연희관 앞 정원)
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not unary_union([HW_DIAG97, YH_RIM97]).buffer(0.2).contains(Point(s_[1], s_[2]))]
+out['shrubs'] = outside(unary_union([HW_DIAG97, YH_RIM97]).buffer(0.2), out['shrubs'])
 # 백양로 주차 요금정산소, 1996 - 1999 (reference/고증/2.3.2 「정산소와 방지턱」): the booth photo A put at s 134 (its pixel
 # reprojected along a long line of sight) is not there in any scan of 1996-12, 1997-07, 1998-10 or 1999-05; they all
 # have a bright flat roof 3.0 x 1.5 m on the centre line at s 154.6, 0.3 m east (the 1997 and 1999 pairs agree on it
@@ -13551,7 +13500,7 @@ for g_ in getattr(_ab_poly, 'geoms', [_ab_poly]):
     _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
     _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.5, 1.0)]
     _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.5, 1.0)]
-    out['med_west']['plates'].append(dict(name='appen_bank', poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]],
+    out['med_west']['plates'].append(dict(name='appen_bank', poly=ring_of(g_, 3),
                                           holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
                                           us=_pus, vs=_pvs, z=[[round(float(_ab_h(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
 _ab_over = max(sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _ab_d['v'])
@@ -13611,7 +13560,7 @@ for _jp, _jh, _jn in ((JK97_POLY, JK97_H, 'jk_south'), (JK97_LOW, JK97_LH, 'jk_l
         _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
         _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 2.5, 2.0)]
         _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 2.5, 2.0)]
-        out['med_west']['plates'].append(dict(name=_jn, poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]],
+        out['med_west']['plates'].append(dict(name=_jn, poly=ring_of(g_, 3),
                                   holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
                                   us=_pus, vs=_pvs, z=[[round(float(_jh(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
 _jkb['top_ground'] = round(max(ground_tn(x_, y_) for x_, y_ in _jkb['footprint']), 2)
@@ -13634,13 +13583,12 @@ for g_ in getattr(ST_POND_DECK, 'geoms', [ST_POND_DECK]):
     _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
     _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.5, 1.0)]
     _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.5, 1.0)]
-    out['med_west']['plates'].append(dict(name='stream_pond', poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]],
+    out['med_west']['plates'].append(dict(name='stream_pond', poly=ring_of(g_, 3),
                                           holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
                                           us=_pus, vs=_pvs, z=[[round(float(ST_POND_H(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
 # (a third of a metre outside the water's edge: the deck's last triangles stop short of the edge by a sliver, and a walker
 # at the wall's end, where no rim stone stands, fell through it to the pond's floor: walk probe 2026-12-20)
-out['colliders'].append([[round(x_, 2), round(y_, 2)] for x_, y_ in
-                         list(stream97.pond_poly().buffer(0.35, join_style=2).simplify(0.05).exterior.coords)[:-1]])
+out['colliders'].append(ring_of(stream97.pond_poly().buffer(0.35, join_style=2).simplify(0.05)))
 print('청송대 못:', ST_POND_INFO, 'deck %d triangles; the ground over it by at most %.3f m' % (
     len(_sp_d['f']), max(sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _sp_d['v'])))
 # 빌링슬리관 잔디 남동 귀퉁이 (tools/bill97.py yard_grade · yard_walls; reference/고증/3.12 「남동 귀퉁이와 연희관 서쪽 옆길의
@@ -13666,7 +13614,7 @@ for g_ in getattr(BC97_POLY, 'geoms', [BC97_POLY]):
     _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
     _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 2.5, 2.0)]
     _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 2.5, 2.0)]
-    out['med_west']['plates'].append(dict(name='bill_corner', poly=[[round(x_, 3), round(y_, 3)] for x_, y_ in list(g_.exterior.coords)[:-1]],
+    out['med_west']['plates'].append(dict(name='bill_corner', poly=ring_of(g_, 3),
                                           holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
                                           us=_pus, vs=_pvs, z=[[round(float(BC97_H(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
 # (the 제2인문관 site's fence posts on the deck: its surface, not the ground they were stood on before)
@@ -13835,14 +13783,14 @@ for (a_, b_, _), (k_, w_, c_) in zip(YJ_FLIGHT97_OLD, YJ_FLIGHT97):
     _yk = next(i_ for i_, p_ in enumerate(out['paths']) if len(p_['pts']) == 2 and math.hypot(p_['pts'][0][0] - a_[0], p_['pts'][0][1] - a_[1]) < 0.2
                and math.hypot(p_['pts'][1][0] - b_[0], p_['pts'][1][1] - b_[1]) < 0.2)
     out['paths'][_yk] = dict(kind=k_, w=w_, pts=[list(q_) for q_ in c_])
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not _yf_new.buffer(0.4).contains(Point(s_[1], s_[2]))]
+out['shrubs'] = outside(_yf_new.buffer(0.4), out['shrubs'])
 # (음악관 서쪽 계단 moved above, MUSIC_STAIR97: OSM's three pieces keep their places in the list; the bushes on it go)
 for (a_, b_, _), (k_, w_, c_) in zip(MUSIC_STAIR97_OLD, MUSIC_STAIR97_NEW):
     _mk = next(i_ for i_, p_ in enumerate(out['paths']) if math.hypot(p_['pts'][0][0] - a_[0], p_['pts'][0][1] - a_[1]) < 0.2
                and math.hypot(p_['pts'][1][0] - b_[0], p_['pts'][1][1] - b_[1]) < 0.2)
     out['paths'][_mk] = dict(kind=k_, w=w_, pts=[list(q_) for q_ in c_])
 _n_mst = len(out['shrubs'])
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not _mst_new.buffer(0.4).contains(Point(s_[1], s_[2]))]
+out['shrubs'] = outside(_mst_new.buffer(0.4), out['shrubs'])
 # Its flights (2004 photos: one straight run, a short landing after every nine or ten risers; reference/고증/3.11 「서쪽
 # 계단」): from the yard's level at the head down to the game's ground at the foot, rises of about 0.165 m and treads of
 # 0.30 m; each flight starts as early as its treads still clear the bank as the game had it (the head stays at the
@@ -13907,7 +13855,7 @@ _ms_tgt = np.array([_ms_line(t_) for t_ in _ms_tt]) - 0.25                     #
 _ms_old = Hn[_msm].copy()
 Hn[_msm] = np.maximum(_ms_old, _ms_old * (1 - _ms_w) + _ms_tgt * _ms_w)
 print('음악관 서쪽 계단: shrubs off it', _n_mst - len(out['shrubs']),
-      'trees on it', sum(1 for t_ in out['trees'] if _mst_new.buffer(0.3).contains(Point(t_[1], t_[2]))),
+      'trees on it', sum(1 for t_ in out['trees'] if in_zone(_mst_new.buffer(0.3), t_)),
       '| %d risers of %.3f m in flights %s, landings %s m, the bank up %.2f m at most on %d nodes' % (
           _ms_n, _ms_r, _ms_fl, [round(_ms_st[k_ + 1] - _ms_st[k_] - (_ms_fl[k_] - 1) * _ms_tr, 2) for k_ in range(_ms_nf - 1)],
           float((Hn[_msm] - _ms_old).max()), int((Hn[_msm] - _ms_old > 0.01).sum())))
@@ -13986,7 +13934,7 @@ for _v in (10.30, 11.40):
 # (and the strip's hedge pieces on GATE_CORNER go, each slot given to the shrubs' last: late, no draws)
 _gcz = Polygon([along_raw(s_, o_)[:2] for s_, o_ in ((GATE_CORNER[1], E_WALK), (GATE_CORNER[2], E_WALK),
                                                     (GATE_CORNER[2], E_WALK + ROAD['strip']), (GATE_CORNER[1], E_WALK + ROAD['strip']))])
-for _i in sorted((i_ for i_, s_ in enumerate(out['shrubs']) if s_[0] == 'hedge_low' and _gcz.contains(Point(s_[1], s_[2]))), reverse=True):
+for _i in sorted((i_ for i_, s_ in enumerate(out['shrubs']) if s_[0] == 'hedge_low' and in_zone(_gcz, s_)), reverse=True):
     out['shrubs'][_i] = out['shrubs'][-1]
     out['shrubs'].pop()
 out['shrubs'] += north97.shrubs97_more()      # (무악학사 학사 사이 동 서쪽의 덩이, 2026-11-21: at the shrubs' very end)
@@ -14038,7 +13986,7 @@ for s0_, s1_, d0_, d1_ in _lt['seats']:
 #   lm_yongjae_stair): not walked, its footprint a collider (u0, u1, v0, v1 in 용재관's frame).  The car of the 1997
 #   scans that stood nose-in against its east pier steps 0.45 m east, in its place in the list
 YJ_STAIR97 = (28.7, 34.2, 43.0, 45.95)
-out['colliders'].append([[round(x_, 2), round(y_, 2)] for x_, y_ in list(yongjae_poly(*YJ_STAIR97).exterior.coords)[:-1]])
+out['colliders'].append(ring_of(yongjae_poly(*YJ_STAIR97)))
 _yj_car = [c_ for c_ in out['cars'] if math.hypot(c_[1] - 119.18, c_[2] - 135.05) < 0.05]
 assert len(_yj_car) == 1, _yj_car
 _yj_car[0][1] = round(_yj_car[0][1] + 0.45 * math.cos(YONGJAE['ang']), 2)
@@ -14069,16 +14017,14 @@ out['shrubs'] += _ng_s
 FOUNTAIN_RING97 = [('topiary_dome', -88.7, -205.4, 0.86), ('topiary_egg', -87.4, -210.3, 1.15), ('topiary_egg', -78.4, -214.2, 1.0),
                    ('topiary_dome', -74.1, -212.0, 1.05), ('topiary_dome', -70.8, -208.3, 0.95), ('topiary_dome', -70.5, -203.5, 1.1)]
 for (x0_, y0_), (x1_, y1_, s_) in (((-87.77, -203.56), (-88.0, -200.8, None)), ((-84.99, -212.93), (-83.3, -213.4, 0.33))):
-    t_ = min(out['trees'], key=lambda q_: math.hypot(q_[1] - x0_, q_[2] - y0_))
-    assert t_[0] == 'pine' and math.hypot(t_[1] - x0_, t_[2] - y0_) < 0.1, t_
+    t_ = find_at(out['trees'], x0_, y0_, 'pine')
     t_[1], t_[2] = x1_, y1_
     if s_:
         t_[3] = s_
 out['shrubs'] += [[k_, x_, y_, s_, round((1.1 + 2.399 * i_) % 6.283, 3)] for i_, (k_, x_, y_, s_) in enumerate(FOUNTAIN_RING97)]
 print('제1공학관 북쪽 정원: trees new', len(_ng_t), 'shrubs new', len(_ng_s), 'shrubs gone', _ng_gone, '활천대 고리', len(FOUNTAIN_RING97) + 2)
 out['shrubs'] += appen97.yard_shrubs()         # (아펜젤러관 남쪽 마당의 생울타리 · 둑의 관목: at the shrubs' very end)
-_t = min(out['trees'], key=lambda q_: math.hypot(q_[1] - appen97.TREE_MOVE[0][0], q_[2] - appen97.TREE_MOVE[0][1]))
-assert _t[0] == 'zelkova' and math.hypot(_t[1] - appen97.TREE_MOVE[0][0], _t[2] - appen97.TREE_MOVE[0][1]) < 0.1, _t
+_t = find_at(out['trees'], *appen97.TREE_MOVE[0], kind='zelkova')
 _t[1], _t[2] = appen97.TREE_MOVE[1]            # (잔디 터 남쪽 광장의 큰 나무: onto the 1996 winter frames' trunk, in its place)
 # 창천교회 앞마당의 나무 둘 (reference/고증/4.8.5 「앞마당」, #258): late, no draws, at the trees' very end.  The south-west
 # one by the lane: its first fork in three 1996 winter frames and its crown in three of 1997 within 0.6 m, top 7.6 m
@@ -14108,24 +14054,32 @@ LIB_BED97_ROWS = dict(
              (-71.53, -105.73), (-70.78, -102.80), (-69.75, -99.68), (-68.99, -97.13), (-68.68, -94.76)]),
     N=(2.2, [(-66.91, -95.34), (-63.63, -95.94), (-60.68, -96.77), (-57.82, -97.45), (-55.18, -98.34)]))
 _lbs_hard = [LineString(SIDE_W).buffer(SIDE_W_W / 2)] + [w_.difference(LineString(SIDE_W).buffer(SIDE_W_W / 2)) for w_ in LIB_BED97_WALKS]
-LIB_BED97_SHRUBS, _lbs_moved = [], []
-for r_, (w_, pts_) in LIB_BED97_ROWS.items():
-    for x_, y_ in pts_:
-        x0_, y0_ = x_, y_
-        # (off the side road's asphalt, away from its middle line: some centres lie on it; then off the walks, straight
-        # away from their edge)
-        for h_, r0_ in [(LineString(SIDE_W), SIDE_W_W / 2)] + [(g_, 0.0) for g_ in _lbs_hard[1:]]:
-            p_ = Point(x_, y_)
-            gap_ = r0_ + w_ / 2 + 0.1 - h_.distance(p_)
-            if gap_ > 0:
-                q_ = nearest_points(h_, p_)[0]
-                d_ = np.array([x_ - q_.x, y_ - q_.y]) / max(math.hypot(x_ - q_.x, y_ - q_.y), 1e-6)
-                x_, y_ = x_ + d_[0] * gap_, y_ + d_[1] * gap_
-        if math.hypot(x_ - x0_, y_ - y0_) > 0.01:
-            _lbs_moved.append(round(math.hypot(x_ - x0_, y_ - y0_), 2))
-        LIB_BED97_SHRUBS.append(['topiary_dome', round(x_, 2), round(y_, 2), round(w_ / 2.2, 2)])
+
+
+def bed_shrubs(rows, road, walks):
+    """the round clipped shrubs of the beds' edges, {edge: (width, [(x, y)])}, each set off the side road's asphalt, away
+    from its middle line (some centres lie on it), then off the walks, straight away from their edge -> (shrubs, how far
+    each one that moved went)"""
+    shrubs_, moved_ = [], []
+    for w_, pts_ in rows.values():
+        for x0_, y0_ in pts_:
+            x_, y_ = x0_, y0_
+            for h_, r0_ in [(road, SIDE_W_W / 2)] + [(g_, 0.0) for g_ in walks]:
+                p_ = Point(x_, y_)
+                gap_ = r0_ + w_ / 2 + 0.1 - h_.distance(p_)
+                if gap_ > 0:
+                    q_ = nearest_points(h_, p_)[0]
+                    d_ = np.array([x_ - q_.x, y_ - q_.y]) / max(math.hypot(x_ - q_.x, y_ - q_.y), 1e-6)
+                    x_, y_ = x_ + d_[0] * gap_, y_ + d_[1] * gap_
+            if math.hypot(x_ - x0_, y_ - y0_) > 0.01:
+                moved_.append(round(math.hypot(x_ - x0_, y_ - y0_), 2))
+            shrubs_.append(['topiary_dome', round(x_, 2), round(y_, 2), round(w_ / 2.2, 2)])
+    return shrubs_, moved_
+
+
+LIB_BED97_SHRUBS, _lbs_moved = bed_shrubs(LIB_BED97_ROWS, LineString(SIDE_W), _lbs_hard[1:])
 _lbc = np.array(HANGEUL_TOWER['base']['c'])
-_lbe = _lbc + (np.array([-68.9, -116.3]) - _lbc) / np.linalg.norm(np.array([-68.9, -116.3]) - _lbc) * (HANGEUL_TOWER['base']['r'] + 1.4)
+_lbe = _lbc + unit(np.array([-68.9, -116.3]) - _lbc) * (HANGEUL_TOWER['base']['r'] + 1.4)
 LIB_BED97_SHRUBS += [['topiary_egg', round(float(_lbe[0]), 2), round(float(_lbe[1]), 2), 1.2]] + \
     [['topiary_egg', round(-60.8 + 1.3 * math.cos(a_), 2), round(-123.1 + 1.3 * math.sin(a_), 2), 0.95]
      for a_ in np.radians([90.0, 210.0, 330.0])]
@@ -14193,20 +14147,7 @@ LIB_W97_ROWS = dict(
               (-124.49, -109.81), (-121.09, -111.06), (-118.04, -111.77)]),
     VW=(2.0, [(-139.19, -103.65), (-138.06, -101.77), (-136.53, -94.81), (-136.37, -91.81), (-134.30, -85.61)]))
 _lbs_hard += [LIB_W97_ROAD]
-LIB_W97_SHRUBS, _lws_moved = [], []
-for r_, (w_, pts_) in LIB_W97_ROWS.items():
-    for x_, y_ in pts_:
-        x0_, y0_ = x_, y_
-        for h_, r0_ in [(LineString(SIDE_W), SIDE_W_W / 2)] + [(g_, 0.0) for g_ in _lbs_hard[1:]]:
-            p_ = Point(x_, y_)
-            gap_ = r0_ + w_ / 2 + 0.1 - h_.distance(p_)
-            if gap_ > 0:
-                q_ = nearest_points(h_, p_)[0]
-                d_ = np.array([x_ - q_.x, y_ - q_.y]) / max(math.hypot(x_ - q_.x, y_ - q_.y), 1e-6)
-                x_, y_ = x_ + d_[0] * gap_, y_ + d_[1] * gap_
-        if math.hypot(x_ - x0_, y_ - y0_) > 0.01:
-            _lws_moved.append(round(math.hypot(x_ - x0_, y_ - y0_), 2))
-        LIB_W97_SHRUBS.append(['topiary_dome', round(x_, 2), round(y_, 2), round(w_ / 2.2, 2)])
+LIB_W97_SHRUBS, _lws_moved = bed_shrubs(LIB_W97_ROWS, LineString(SIDE_W), _lbs_hard[1:])
 LIB_W97_SHRUBS.append(['pine_cloud', -85.91, -103.53, 1.0])
 _lw_ev, _lw_dc = lambda r_: ('pine', round(r_ / 4.0, 2)), lambda r_: ('zelkova', round(r_ / 6.0, 2))
 LIB_W97_TREES = dict(                          # crown middle and radius (m): evergreen _lw_ev, leafless / undecided _lw_dc
@@ -14218,8 +14159,7 @@ _lw_place = [((-114.66, -84.42), 'B5'), ((-93.59, -116.93), 'A6'), ((-125.1, -10
              ((-96.79, -91.34), 'A1'), ((-106.12, -106.7), 'B6'), ((-108.95, -94.9), 'B4')]     # (the planting's: where first put)
 _lw_d = []
 for (x0_, y0_), k_ in _lw_place:
-    t_ = min(out['trees'], key=lambda q_: math.hypot(q_[1] - x0_, q_[2] - y0_))
-    assert math.hypot(t_[1] - x0_, t_[2] - y0_) < 3.0, (k_, t_)
+    t_ = find_at(out['trees'], x0_, y0_, within=3.0)
     x_, y_, (sp_, sc_) = LIB_W97_TREES[k_]
     _lw_d.append(round(math.hypot(t_[1] - x_, t_[2] - y_), 1))
     t_[0], t_[1], t_[2], t_[3] = sp_, x_, y_, sc_
@@ -14227,7 +14167,8 @@ out['trees'] += [[sp_, x_, y_, sc_, round((1.3 + 2.399 * i_) % 6.283, 3)]
                  for i_, (x_, y_, (sp_, sc_)) in enumerate(LIB_W97_TREES[k_] for k_ in ('A4', 'B1', 'B1b', 'B2'))]
 out['shrubs'] += [s_ + [round((0.7 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_BED97_SHRUBS)]
 out['shrubs'] += [s_ + [round((2.1 + 2.399 * i_) % 6.283, 3)] for i_, s_ in enumerate(LIB_W97_SHRUBS)]
-assert not any(unary_union(_lbs_hard).intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS + LIB_W97_SHRUBS), \
+_lbs_all = unary_union(_lbs_hard)
+assert not any(_lbs_all.intersects(Point(s_[1], s_[2]).buffer(0.5)) for s_ in LIB_BED97_SHRUBS + LIB_W97_SHRUBS), \
     'a shrub of the library south beds on their walks'
 print('도서관 남쪽 서쪽 두 화단 1997: shrubs %d (set off: %s m), trees moved in place %s m, new 4' % (
     len(LIB_W97_SHRUBS), _lws_moved, _lw_d))
@@ -14235,7 +14176,7 @@ print('도서관 남쪽 서쪽 두 화단 1997: shrubs %d (set off: %s m), trees
 # swapped out for the trees' last, as DROP_TREES)
 _lpz = unary_union([LIB_PLAZA97_ASPH] + LIB_PLAZA97_PAVE).buffer(0.3)
 _lp_n = len(out['shrubs'])
-out['shrubs'] = [s_ for s_ in out['shrubs'] if not _lpz.contains(Point(s_[1], s_[2]))]
+out['shrubs'] = outside(_lpz, out['shrubs'])
 _lpt = [i_ for i_, t_ in enumerate(out['trees']) if math.hypot(t_[1] + 50.17, t_[2] + 140.69) < 0.5]     # (s 293.9; the one
 assert len(_lpt) == 1 and out['trees'][_lpt[0]][0] == 'ginkgo', [out['trees'][i_] for i_ in _lpt]   # by 302.5 had a 1997 crown)
 out['trees'][_lpt[0]] = out['trees'][-1]
@@ -14302,23 +14243,26 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzelle
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
                 'seongam_floor', 'alumni_flights', 'annex_flight'}
-json.dump(out, open(os.path.join(ROOT, 'data/campus.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+outputs.json('data/campus.json', out)
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
 # (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)
 BLENDER_ONLY_TOWN = {'paint', 'kerbs', 'rail', 'zebra'}
+
+
 def web_copy(c):
     w = {k: v for k, v in c.items() if k not in BLENDER_ONLY}
     if 'town' in w:
         w['town'] = {k: v for k, v in w['town'].items() if k not in BLENDER_ONLY_TOWN}
     return w
-json.dump(web_copy(out), open(os.path.join(ROOT, 'web/public/data/campus.json'), 'w'), ensure_ascii=False,
-          separators=(',', ':'))
+
+
+outputs.json('web/public/data/campus.json', web_copy(out))
 _fx = -tf['half'] + np.arange(tf['n']) * tf['step']
 for k_, h_ in (('near', Hn - DATUM.D['near']), ('south', HS - DATUM.D['south']), ('north', HN - DATUM.D['north']),
                ('far', Hf - datum.tilt(*np.meshgrid(_fx, _fx)))):
-    h_.astype(np.float32).tofile(os.path.join(ROOT, 'web/public/data/terrain_%s.bin' % k_))
+    h_.astype(np.float32).tofile(outputs.path('web/public/data/terrain_%s.bin' % k_))
     if k_ != 'far':
-        np.save(os.path.join(ROOT, 'data/terrain_%s.npy' % k_), h_.astype(np.float32))
+        np.save(outputs.path('data/terrain_%s.npy' % k_), h_.astype(np.float32))
 print('해발로: tilt %.2f .. %+.2f m over the grid, %d halls in %d frames, %d more zones, %d heights in campus.json' % (
     DATUM.D['near'].min(), DATUM.D['near'].max(), len(_dz_fp), len(set(_dz_lab)), len(_dz_zones), len(datum.heights(out))))
 print('baekyangro length %.0f m, rise %.1f -> %.1f m' % (L, prof[0], prof[-1]))
@@ -14347,4 +14291,12 @@ for l in LANDMARKS:
     d.ellipse([x - 5, y - 5, x + 5, y + 5], outline=(255, 0, 255), width=2)
 for bn in banners:
     d.line([tp(*bn['a'][:2]), tp(*bn['b'][:2])], fill=(0, 0, 255), width=2)
-dbg.save(os.path.join(ROOT, 'data/debug_map.png'))
+dbg.save(outputs.path('data/debug_map.png'))
+
+# ---------------------------------------------------------------------------
+# Check, then put every file in its place
+# ---------------------------------------------------------------------------
+_bad = campus_out.check(out, ROOT, BLENDER_ONLY, BLENDER_ONLY_TOWN)
+if _bad:
+    raise SystemExit('campus.json is not fit to use, no file written:\n  ' + '\n  '.join(_bad))
+outputs.publish()

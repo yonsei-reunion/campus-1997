@@ -48,6 +48,8 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    Y97_WORK_DUMP=$S/dump_after .venv/bin/python tools/build_campus.py > $S/build.log 2>&1; tail -5 $S/build.log
    ```
    `data/campus.json` · `web/public/data/campus.json` · `terrain_*.bin` · `data/terrain_*.npy` · `ground_splat.png` 등 땅 지도 · `data/debug_map.png` 를 쓴다. 로그의 `traffic tilt` · `wheel tracks off the asphalt` 줄이 새로 늘지 않았는지 본다.
+   - 파일은 끝까지 간 뒤 한꺼번에 제자리로 옮겨진다(`tools/campus_out.py`). 가운데서 멈추면 저장소의 생성 파일은 그대로다. 옮기기 전에 겹친 건물 id · 모델이 없는 나무와 관목과 차의 종류 · 짓는 함수가 없는 건물 스타일 · NaN · `BLENDER_ONLY` 의 없는 키를 찾아 모두 알리고 멈춘다.
+   - `LookupError: no … within …` 은 `find_at` 이 고칠 나무를 그 자리에서 못 찾은 것이다. 앞의 심기가 달라졌거나 자리를 잘못 적었다.
 4. **심기가 흔들리지 않았는지 본다(Blender 를 돌리기 전에).**
    ```bash
    python3 .claude/skills/regen/diff_campus.py --old $S/campus_head.json --near <x>,<y>,<r>      # 해발 campus.json 끼리
@@ -58,7 +60,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    - 관목 · 소품 · 차는 웹이 순서로 고르지 않아, 같은 것이 한 칸씩 밀리기만 한 것은 화면이 같다(오토바이 색만 순서를 탄다). 그래도 고친 곳에서 먼 자리 · 종류가 달라졌으면 난수가 흔들린 것이다.
    - 덤프는 `build_campus.py` 의 `Y97_WORK_DUMP` 줄에서 쓰인다. 그 줄 뒤에 더해지는 것(걷기 막이 `walkguard97.colliders()` 등)은 덤프에 없으니 마지막 `campus.json` 끼리도 비교한다.
    - 흔들렸으면 Blender 로 넘어가지 말고 소스를 고친다. 길은 `.claude/rules/build.md` 의 규칙(`PAV_PRE` / `ASPH_PRE` 뒤, `GONE_1997`, 뽑는 횟수 지키기)과, 심기가 끝난 뒤 덧붙이는 「늦은 방식」(땅 칠 · `Hn` 을 `# Save` 직전에, 나무는 제자리에서)이다.
-5. **Blender.** 고친 것에 맞는 부분만, 로그를 남기고, `Traceback` 을 찾는다(Blender 는 파이썬 에러에도 0 으로 끝난다).
+5. **Blender.** 고친 것에 맞는 부분만, 로그를 남기고, `Traceback` 을 찾는다. `build.py` 는 에러가 나거나 모르는 인자(`landmark` 같은 오타)를 받으면 종료 코드 1 로 끝난다(다른 Blender 스크립트는 에러에도 0).
    ```bash
    blender -b --factory-startup --python blender/build.py -- landmarks > $S/bl_landmarks.log 2>&1
    blender -b --factory-startup --python blender/build.py -- buildings > $S/bl_buildings.log 2>&1
