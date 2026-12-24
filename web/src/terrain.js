@@ -212,6 +212,9 @@ export function tiled(mesh, cellOf, nx, ny, cells = 64) {
 }
 // (the near grid's: its vertices row by row, hf.n a side, then the skirt's)
 export const nearTiles = (mesh, hf) => tiled(mesh, (v) => (v < hf.n * hf.n ? [v % hf.n, (v / hf.n) | 0] : null), hf.n - 1, hf.n - 1);
+// (the far ring's, 3.2 km a side: a view holds a few of the 25; the patches', their skirt after the grid as the near one's)
+export const farTiles = (mesh, hf) => tiled(mesh, (v) => [v % hf.n, (v / hf.n) | 0], hf.n - 1, hf.n - 1, 32);
+export const patchTiles = (mesh, e) => tiled(mesh, (v) => (v < e.nx * e.ny ? [v % e.nx, (v / e.nx) | 0] : null), e.nx - 1, e.ny - 1, 32);
 
 // The patch south of the grid (Heightfield.setPatch): the same triangles (split along (i+1, j)-(i, j+1)) in the near
 // terrain's material, a skirt down its outer edges; its top row is the grid's bottom row, so no seam (the north patch:

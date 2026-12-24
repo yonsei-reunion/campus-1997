@@ -13,10 +13,12 @@ import * as THREE from 'three';
 
 const GROW = 0.5, SLACK = 0.4, SUB = 8;             // m; m; samples a metre while the map is made
 const RAYS = 1440, STEP = 0.5;
-const BANDS = [60, 120, 200];                      // m: a horizon of the houses within each (what is hidden stands past it)
+const BANDS = [60, 120, 200];                      // m: a horizon of the houses within each (what is hidden stands past it;
+                                                   // nearer, a shop front set back in its box showed a tree's edge)
 const REACH = BANDS.at(-1), MID = BANDS[0];
 const TILE = 64;
-const MAKE = 2;
+const MAKE = 2;                                    // ms a frame for the meshes' parts (hides)
+const STIR = 0.5;                                  // m: round a mesh's box, a tree's ball (what the wind stirs)
 // 연세로, its side streets and 신촌 로터리's north side, with the houses REACH can meet from them (campus x, y)
 export const AREA = [-330, -1000, 150, -430];
 const NONE = -32768;
@@ -132,6 +134,7 @@ export class TownCover {
   // a ball (three's frame) wholly behind the houses
   hidesBall(x, y, z, r) {
     if (!this.on) return false;
+    r += STIR;
     // (some thousands of trees a time: no Math.hypot, and the ends of its width only where its middle is hidden)
     const dx = x - this.x, dy = -z - this.y, d = Math.sqrt(dx * dx + dy * dy) - SLACK, up = y + r - this.z + SLACK;
     if (d - r < MID + 1) return false;
@@ -165,7 +168,7 @@ export class TownCover {
   hides(o, view) {
     if (!this.on) return false;
     let s = this.seen.get(o);
-    if (!s) this.seen.set(o, s = { box: new THREE.Box3().setFromObject(o), parts: null, stamp: 0, hidden: false });
+    if (!s) this.seen.set(o, s = { box: new THREE.Box3().setFromObject(o).expandByScalar(STIR), parts: null, stamp: 0, hidden: false });
     if (s.stamp === this.stamp) return s.hidden;
     if (!view.intersectsBox(s.box)) return false;
     s.hidden = this.hidesBox(s.box);
@@ -177,16 +180,21 @@ export class TownCover {
         s.parts = partBoxes(o);
         this.spent += performance.now() - t;
       }
-      s.hidden = s.parts.every((b) => this.hidesBox(b));
+      // (the part that showed is tried first the next time: it mostly shows still)
+      const k = s.parts.findIndex((b) => !this.hidesBox(b));
+      if (k > 0) [s.parts[0], s.parts[k]] = [s.parts[k], s.parts[0]];
+      s.hidden = k < 0;
     }
     s.stamp = this.stamp;
     return s.hidden;
   }
 }
 
-// The boxes of an object's triangles by the 32 m square of the ground their boxes meet, each as wide as its square
+// The boxes of an object's triangles by the square of the ground their boxes meet, each as wide as its square: 32 m, or a tenth
+// of the object (a far hill's tile is 3.2 km across)
 const PART = 32, PARTS_MAX = 60000;
 export function partBoxes(o) {
+  const box = new THREE.Box3().setFromObject(o), side = Math.max(PART, (box.max.x - box.min.x) / 10, (box.max.z - box.min.z) / 10);
   const cells = new Map(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let whole = false;
   o.traverse((m) => {
@@ -198,16 +206,16 @@ export function partBoxes(o) {
     for (let i = 0; i + 2 < n; i += 3) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I.array[i + k] : i + k).applyMatrix4(m.matrixWorld);
       const [a, b, c] = v, top = Math.max(a.y, b.y, c.y);
-      const i1 = Math.floor(Math.max(a.x, b.x, c.x) / PART), j1 = Math.floor(Math.max(a.z, b.z, c.z) / PART), j0 = Math.floor(Math.min(a.z, b.z, c.z) / PART);
-      for (let x = Math.floor(Math.min(a.x, b.x, c.x) / PART); x <= i1; x++) for (let z = j0; z <= j1; z++) {
+      const i1 = Math.floor(Math.max(a.x, b.x, c.x) / side), j1 = Math.floor(Math.max(a.z, b.z, c.z) / side), j0 = Math.floor(Math.min(a.z, b.z, c.z) / side);
+      for (let x = Math.floor(Math.min(a.x, b.x, c.x) / side); x <= i1; x++) for (let z = j0; z <= j1; z++) {
         const key = x * 4096 + z, h = cells.get(key);
         if (h === undefined || h < top) cells.set(key, top);
       }
     }
   });
-  if (whole) return [new THREE.Box3().setFromObject(o)];
+  if (whole) return [box];
   return [...cells].map(([key, top]) => {
     const z = ((key + 2048) % 4096 + 4096) % 4096 - 2048, x = (key - z) / 4096;
-    return new THREE.Box3(new THREE.Vector3(x * PART, -1e3, z * PART), new THREE.Vector3((x + 1) * PART, top, (z + 1) * PART));
+    return new THREE.Box3(new THREE.Vector3(x * side, -1e3, z * side), new THREE.Vector3((x + 1) * side, top + STIR, (z + 1) * side));
   });
 }

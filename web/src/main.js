@@ -11,7 +11,7 @@ import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
 import { ATMOS, globalPatch, oneProgram, setupAtmosphere, updateAtmosphere } from './materials.js';
-import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
+import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles, farTiles, patchTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { solidMap, TownCover } from './towncover.js';
@@ -430,9 +430,9 @@ async function main() {
   scene.add(terrainTiles);
   holdStill(terrainTiles);
   const terrainSouth = hfNear.ext ? makeSouthTerrain(hfNear, terrain.material) : null;   // (신촌 로터리)
-  if (terrainSouth) scene.add(terrainSouth);
   const terrainNorth = northPatch ? makeSouthTerrain(hfNear, terrain.material, northPatch) : null;   // (무악학사 · 북문)
-  if (terrainNorth) scene.add(terrainNorth);
+  const patchGround = [[terrainSouth, hfNear.ext], [terrainNorth, northPatch]].filter(([m]) => m).map(([m, e]) => patchTiles(m, e));
+  for (const t of patchGround) { scene.add(t); holdStill(t); }
   const groundBVH = bvhInWorker([terrain, terrainSouth, terrainNorth]);     // (the walker's ground rays: in by the Player)
   const grass = new Grass(renderer, scene, lib, hfNear, campus, sun);     // blades on the lawn round the camera
   // No airborne petals or leaves in summer or September. Start their mask request
@@ -444,8 +444,9 @@ async function main() {
   }
   setFall(season);
   const patches = [hfNear.ext && T.south, northPatch && T.north].filter(Boolean);
-  scene.add(makeFarTerrain(hfFar, T.near.half, patches));
-  scene.add(makeCity(hfFar, T.near.half, 1600, patches, hfFarRng));
+  const farTerrain = farTiles(makeFarTerrain(hfFar, T.near.half, patches), hfFar);
+  const city = makeCity(hfFar, T.near.half, 1600, patches, hfFarRng);
+  scene.add(farTerrain, city);
   // the kits placed for good, the forest and the far hills' trees, drawn only where in view (world.js); whole into
   // the shadow cache
   const kitCull = new KitCuller();
@@ -455,6 +456,7 @@ async function main() {
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
     { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [] },
     hfFarRng);
+  kitCull.add([city]);
   kitCull.add([farForest], { far: [farForest.userData.far], dist: FOREST_FAR });
   scene.add(farForest, farForest.userData.far);
   scene.add(makeSummitTower(hfFar));
@@ -652,7 +654,8 @@ async function main() {
       }
       kit.commit();
       kit.addTo(scene);
-      kitCull.add(kit.parts);
+      const set = kitCull.add(kit.parts);
+      if (kind === 'motorbike') carSets.push(set);        // (a car's: a phone draws none past CAR_MAX_MOBILE)
     }
     // parked cars
     const carKits = {};
@@ -3156,8 +3159,12 @@ async function main() {
       if (!townCover) {
         const { blocks, landmarks = [] } = campus.town;
         kitCull.cover = chunks.cover = townCover = new TownCover(solidMap(blocks, new Set(landmarks.map((d) => d.block))));
-        chunks.coverable = [...terrainTiles.children, ...roadMeshes, ...amph, ...(terrainNorth ? [terrainNorth] : [])];
+        chunks.movers = [...traffic.cars, ...(street?.cars ?? [])];
       }
+      const town = [];
+      for (const o of parts) o.traverse((m) => { if (m.isMesh) town.push(m); });
+      chunks.coverable = [...terrainTiles.children, ...patchGround.flatMap((t) => t.children), ...farTerrain.children, ...roadMeshes, ...amph,
+        ...banners.children, ...posters.children, board, ...town];
       townIn = true;
     }
     return parts;
@@ -3181,6 +3188,7 @@ async function main() {
         for (const g of town) { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
         town = null;
         townIn = false;
+        chunks.coverable = [];
         window.__y97.townReady = null;
         ev('동네 치움');
         return;

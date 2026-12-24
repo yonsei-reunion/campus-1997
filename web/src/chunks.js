@@ -53,7 +53,9 @@ export class CampusChunks {
     this.clip = new THREE.Matrix4();
     this.hidden = [];
     this.cover = null;            // what the town's houses hide besides (towncover.js), set by main.js on phones
-    this.coverable = [];          // the scene's other big meshes to try against it (the ground's tiles, 백양로)
+    this.coverable = [];          // the scene's other big meshes to try against it (the ground's tiles, 백양로,
+                                  // the banners, the town's own houses)
+    this.movers = [];             // the cars that go about: { root, len }
     for (const kind of ['buildings', 'landmarks']) {
       const g = this.groups[kind] = new THREE.Group();
       g.name = kind;
@@ -156,6 +158,10 @@ export class CampusChunks {
     if (!this.cover?.on) return;
     for (const list of [this.groups.buildings.children, this.groups.landmarks.children, this.coverable]) {
       for (const o of list) if (o.visible && this.cover.hides(o, this.view)) this._hide(o);
+    }
+    for (const { root, len } of this.movers) {
+      const p = root.position;
+      if (root.visible && root.parent && this.cover.hidesBall(p.x, p.y + 1.5, p.z, len / 2 + 2)) this._hide(root);
     }
   }
 
