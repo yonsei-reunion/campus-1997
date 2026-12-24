@@ -86,6 +86,8 @@ def check(out, root, blender_only, blender_only_town):
         for i, it in enumerate(out[key]):
             if len(it) < least or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in it[1:least]):
                 bad.append('%s[%d]: not [kind, x, y, ...] of %d finite values: %r' % (key, i, least, it))
+            elif key == 'trees' and len(it) > least:
+                bad.append('trees[%d]: more than %d values, the place it was first planted (rxy) left in: %r' % (i, least, it))
             elif key in kinds and it[0] not in kinds[key]:
                 bad.append('%s[%d]: no model for %r' % (key, i, it[0]))
     # 건물: 같은 id 가 둘이면 id 로 찾는 쪽(tilt · 이름표 · 구운 그림자)이 하나를 소리 없이 덮는다

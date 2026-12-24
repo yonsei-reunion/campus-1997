@@ -105,7 +105,9 @@ class CheckTest(unittest.TestCase):
         def species(c): c['trees'][0][0] = 'gingko'
         def nan(c): c['shrubs'][0][1] = float('nan')
         def short(c): c['cars'][0].pop()
-        for change, word in ((same_id, 'twice'), (style, 'libary'), (species, 'gingko'), (nan, 'finite'), (short, 'cars[0]')):
+        def first_place(c): c['trees'][0].append([1.0, 2.0])
+        for change, word in ((same_id, 'twice'), (style, 'libary'), (species, 'gingko'), (nan, 'finite'), (short, 'cars[0]'),
+                             (first_place, 'rxy')):
             bad = self.check(change)
             self.assertEqual(len(bad), 1, (change.__name__, bad))
             self.assertIn(word, bad[0])

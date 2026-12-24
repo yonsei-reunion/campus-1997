@@ -13118,8 +13118,6 @@ for k_ in ('trees', 'shrubs'):
     for t_ in out[k_]:
         if in_zone(_jd.buffer(1.0), t_):
             q_ = _jdr.interpolate(_jdr.project(Point(t_[1], t_[2])))
-            if k_ == 'trees' and len(t_) < 6:
-                t_.append((t_[1], t_[2]))      # (later clearings ask where it first stood: rxy)
             t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
             _jd_moved += 1
 print('장기원 기념관 남서쪽 원통 건물: base %.2f, aside %d' % (buildings[-1]['base'], _jd_moved))
@@ -13178,8 +13176,6 @@ for k_ in ('trees', 'shrubs'):
             q_ = _r.interpolate(_r.project(Point(t_[1], t_[2])))
             if _hj_all.buffer(1.0).contains(q_):
                 q_ = nearest_points(_hj_all.buffer(1.5).boundary, Point(t_[1], t_[2]))[0]
-            if k_ == 'trees' and len(t_) < 6:
-                t_.append((t_[1], t_[2]))      # (later clearings ask where it first stood: rxy)
             t_[1], t_[2] = round(q_.x, 2), round(q_.y, 2)
             _hj_moved += 1
 print('행정동 자리의 집들: %d, 영빈관 자리 곁채, aside %d' % (len(hangjeong97.HOUSES), _hj_moved))
