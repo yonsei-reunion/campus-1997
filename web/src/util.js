@@ -127,6 +127,7 @@ export const LITE = liteMode();
 //              ktx        the GPU-compressed copies of the textures (materials.js ktxCopy): the images as before
 //              far        the cells' stand-ins made already (chunks.js liteFar): no hall past the cells' reach
 //              first      the small copies the loading screen takes first (FIRST_COPIES): the big files as before
+//              cover      what 신촌's houses hide of the campus left out (towncover.js): all drawn as before
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
 // What the loading screen downloads in place of the baked sun map and the environment light (tools/first_textures.py;
 // bakedshadow.js, env.js)

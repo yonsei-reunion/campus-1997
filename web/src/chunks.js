@@ -52,6 +52,8 @@ export class CampusChunks {
     this.view = new THREE.Frustum();
     this.clip = new THREE.Matrix4();
     this.hidden = [];
+    this.cover = null;            // what the town's houses hide besides (towncover.js), set by main.js on phones
+    this.coverable = [];          // the scene's other big meshes to try against it (the ground's tiles, 백양로)
     for (const kind of ['buildings', 'landmarks']) {
       const g = this.groups[kind] = new THREE.Group();
       g.name = kind;
@@ -149,9 +151,17 @@ export class CampusChunks {
     this.view.setFromProjectionMatrix(this.clip.multiply(camera.matrixWorldInverse));
     for (const f of this.files) {
       if (!f.group?.visible || this.view.intersectsSphere(f.bounds)) continue;
-      f.group.visible = false;
-      this.hidden.push(f.group);
+      this._hide(f.group);
     }
+    if (!this.cover?.on) return;
+    for (const list of [this.groups.buildings.children, this.groups.landmarks.children, this.coverable]) {
+      for (const o of list) if (o.visible && this.cover.hides(o, this.view)) this._hide(o);
+    }
+  }
+
+  _hide(o) {
+    o.visible = false;
+    this.hidden.push(o);
   }
 
   // Static shadows include offscreen walls. Restore visibility after drawing so
@@ -277,6 +287,7 @@ export class CampusChunks {
       if (m.bake !== null) geo.setAttribute('bake', new THREE.BufferAttribute(new Uint8Array(buf, m.bake, m.n * 4), 4, true));
       geo.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf, m.idx, m.ni) : new Uint16Array(buf, m.idx, m.ni), 1));
       geo.computeBoundingSphere();
+      geo.computeBoundingBox();                  // (for the town's houses, towncover.js: none to be had from an array let go)
       for (const a of [pos, nrm, geo.attributes.solid, geo.attributes.bake, geo.index]) a?.onUpload(gone);
       const mesh = new THREE.Mesh(geo, this.lib.solid(m.kind === 'baked'));
       mesh.name = `far|${m.kind}|${f.file}`;

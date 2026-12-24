@@ -1,0 +1,213 @@
+// What 신촌's houses hide from a walker on its streets (TECH_NOTE.md 「신촌의 집에 가려진 캠퍼스」): the
+// campus beyond the gate was drawn whole behind them, a million triangles of an iPhone's 1.3 M a frame.
+//
+// The houses are boxes (campus.json town.blocks), so a height map says where they are solid. From the camera, each of
+// RAYS directions has a horizon: the steepest slope below which a line of sight ends in a house. What stands farther
+// off and below the horizon over its whole width is not drawn.
+//
+// It must never hide a thing that shows, so everything is taken against the houses: the map is shrunk by GROW all
+// round (a gap between two houses is that much wider for it, wide enough that the rays, 0.25° apart, cannot step over
+// one within REACH), the camera may move SLACK (< GROW) before the horizon is worked out again, and heights lose the
+// same. A block another mesh stands in for (a landmark, the church, one that went) hides nothing.
+import * as THREE from 'three';
+
+const GROW = 0.5, SLACK = 0.4, SUB = 8;             // m; m; samples a metre while the map is made
+const RAYS = 1440, STEP = 0.5;
+const BANDS = [60, 120, 200];                      // m: a horizon of the houses within each (what is hidden stands past it)
+const REACH = BANDS.at(-1), MID = BANDS[0];
+const TILE = 64;
+const MAKE = 2;
+// 연세로, its side streets and 신촌 로터리's north side, with the houses REACH can meet from them (campus x, y)
+export const AREA = [-330, -1000, 150, -430];
+const NONE = -32768;
+const ROW = 8;                                      // a block's wall from here up: 연세로's rows (blender/town.py YRO_WALL)
+
+// The rows' houses whose top storey stands back from their box (centres; tools/towncover_check.mjs names them: to be
+// run again whenever the town's houses change)
+const STEPPED = [[-108.5, -525.8], [-84.3, -899.6], [-76, -525.5], [-113.5, -853.1], [-109.5, -535.2]];
+
+// {x0, y0, nx, ny, top, most (the highest of top)}: top[j * nx + i], the height (cm above the sea) up to which the metre square at (x0 + i,
+// y0 + j) and GROW all round it are solid; NONE where they are not
+export function solidMap(blocks, skip = new Set(), [x0, y0, x1, y1] = AREA) {
+  const nx = x1 - x0, ny = y1 - y0, top = new Int16Array(nx * ny).fill(NONE);
+  const m = GROW * SUB, w = TILE * SUB + 2 * m, fine = new Int16Array(w * w);
+  const boxes = [];
+  blocks.forEach((b, i) => {
+    if (b[6] <= 0 || b[9] === 2 || skip.has(i)) return;
+    const [cx, cy, L, W, a, base, lv] = b, c = Math.cos(a), s = Math.sin(a);
+    const ex = (Math.abs(c) * L + Math.abs(s) * W) / 2, ey = (Math.abs(s) * L + Math.abs(c) * W) / 2;
+    // (the shop rows' fronts are drawn one by one, blender/yrofront.py: up to 0.9 m lower, five of them set back above)
+    const storey = b[12] ?? 3, less = b[7] < ROW ? 0 : STEPPED.some(([x, y]) => Math.abs(x - cx) < 1 && Math.abs(y - cy) < 1) ? storey + 0.2 : 1;
+    boxes.push({ cx, cy, c, s, l: L / 2, w: W / 2, ex, ey, h: Math.floor((base + 0.3 + storey * lv - less) * 100) - 25 });
+  });
+  for (let ty = 0; ty < ny; ty += TILE) for (let tx = 0; tx < nx; tx += TILE) {
+    const ox = x0 + tx - GROW, oy = y0 + ty - GROW, side = w / SUB;
+    let any = false;
+    fine.fill(NONE);
+    for (const b of boxes) {
+      if (b.cx + b.ex < ox || b.cx - b.ex > ox + side || b.cy + b.ey < oy || b.cy - b.ey > oy + side) continue;
+      any = true;
+      const i0 = Math.max(0, Math.floor((b.cx - b.ex - ox) * SUB)), i1 = Math.min(w - 1, Math.ceil((b.cx + b.ex - ox) * SUB));
+      const j0 = Math.max(0, Math.floor((b.cy - b.ey - oy) * SUB)), j1 = Math.min(w - 1, Math.ceil((b.cy + b.ey - oy) * SUB));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const dx = ox + (i + 0.5) / SUB - b.cx, dy = oy + (j + 0.5) / SUB - b.cy;
+        if (Math.abs(dx * b.c + dy * b.s) > b.l || Math.abs(dy * b.c - dx * b.s) > b.w) continue;
+        if (b.h > fine[j * w + i]) fine[j * w + i] = b.h;
+      }
+    }
+    if (!any) continue;
+    const n = SUB + 2 * m;
+    for (let y = 0; y < TILE && ty + y < ny; y++) for (let x = 0; x < TILE && tx + x < nx; x++) {
+      let h = 32767;
+      for (let j = 0; j < n && h > NONE; j++) for (let i = 0; i < n; i++) h = Math.min(h, fine[(y * SUB + j) * w + x * SUB + i]);
+      top[(ty + y) * nx + tx + x] = h;
+    }
+  }
+  return { x0, y0, nx, ny, top, most: top.reduce((a, h) => Math.max(a, h), NONE) };
+}
+
+export class TownCover {
+  constructor(map) {
+    this.map = map;
+    this.on = false;
+    this.x = this.y = this.z = Infinity;             // (campus x, y; z: the height)
+    this.stamp = 0;
+    this.spent = 0;                                  // ms of this frame hides() has made parts for
+    this.when = new Uint32Array(RAYS);               // the horizon a ray was last worked out for
+    this.slope = BANDS.map(() => new Float32Array(RAYS));       // its slope with the houses within each of BANDS
+    this.seen = new WeakMap();                       // hides()'s, of each mesh: { box, parts, stamp, hidden }
+  }
+
+  // the camera (three's frame) of the frame to come, use: whether to hide anything at all; true if what is hidden
+  // may have changed
+  look(pos, use = true) {
+    const x = pos.x, y = -pos.z, z = pos.y, was = this.on;
+    this.spent = 0;
+    if (use && was && Math.hypot(x - this.x, y - this.y, z - this.z) <= SLACK) return false;
+    // (in the air over the map's houses or inside one: nothing)
+    this.on = use && this._top(x, y) === NONE && x > this.map.x0 && y > this.map.y0
+      && x < this.map.x0 + this.map.nx && y < this.map.y0 + this.map.ny;
+    if (!this.on) return was;
+    this.x = x; this.y = y; this.z = z;
+    this.stamp++;
+    return true;
+  }
+
+  _top(x, y) {
+    const { x0, y0, nx, ny, top } = this.map, i = Math.floor(x - x0), j = Math.floor(y - y0);
+    return i < 0 || j < 0 || i >= nx || j >= ny ? NONE : top[j * nx + i];
+  }
+
+  _ray(k) {
+    const { x0, y0, nx, ny, top } = this.map, X = this.x - x0, Y = this.y - y0;
+    const a = k * 2 * Math.PI / RAYS, c = Math.cos(a), s = Math.sin(a), z = (this.z + SLACK) * 100, most = this.map.most - z;
+    let best = -Infinity, b = 0;                     // (cm a metre)
+    for (let t = STEP; t <= REACH; t += t < 40 ? STEP : 2 * STEP) {
+      while (t > BANDS[b]) this.slope[b++][k] = best / 100;
+      if (best * t > most) break;                    // (no house is high enough to raise it from here on)
+      const i = Math.floor(X + c * t), j = Math.floor(Y + s * t);
+      if (i < 0 || j < 0 || i >= nx || j >= ny) break;
+      const h = top[j * nx + i];
+      if (h !== NONE && h - z > best * t) best = (h - z) / t;
+    }
+    while (b < BANDS.length) this.slope[b++][k] = best / 100;
+    this.when[k] = this.stamp;
+  }
+
+  // below the horizon from azimuth a0 to a1 (radians, a1 >= a0), from `near` m on, up to the slope g
+  _under(a0, a1, near, g) {
+    if (near < MID + 1) return false;
+    let b = BANDS.length - 1;
+    while (near < BANDS[b] + 1) b--;
+    const list = this.slope[b], d = RAYS / (2 * Math.PI);
+    const k1 = Math.ceil(a1 * d);
+    for (let k = Math.floor(a0 * d); k <= k1; k++) {
+      const i = k < 0 ? k + RAYS : k >= RAYS ? k - RAYS : k;           // (a0, a1: within a turn of -π .. π)
+      if (this.when[i] !== this.stamp) this._ray(i);
+      if (list[i] <= g) return false;
+    }
+    return true;
+  }
+
+  // a ball (three's frame) wholly behind the houses
+  hidesBall(x, y, z, r) {
+    if (!this.on) return false;
+    // (some thousands of trees a time: no Math.hypot, and the ends of its width only where its middle is hidden)
+    const dx = x - this.x, dy = -z - this.y, d = Math.sqrt(dx * dx + dy * dy) - SLACK, up = y + r - this.z + SLACK;
+    if (d - r < MID + 1) return false;
+    const a = Math.atan2(dy, dx), g = up / (up > 0 ? d - r : d + r + 2 * SLACK);
+    if (!this._under(a, a, d - r, g)) return false;
+    const w = Math.asin(r / d);
+    return this._under(a - w, a + w, d - r, g);
+  }
+
+  // a box (THREE.Box3, three's frame) wholly behind them
+  hidesBox({ min, max }) {
+    if (!this.on || !(min.x <= max.x)) return false;         // (a box of nothing: unknown)
+    const { x, y } = this, y0 = -max.z, y1 = -min.z;
+    const nx = Math.max(min.x - x, 0, x - max.x), ny = Math.max(y0 - y, 0, y - y1), near = Math.sqrt(nx * nx + ny * ny) - SLACK;
+    if (near < MID + 1) return false;
+    const mid = Math.atan2((y0 + y1) / 2 - y, (min.x + max.x) / 2 - x);
+    let lo = 0, hi = 0, far = 0;
+    for (const px of [min.x, max.x]) for (const py of [y0, y1]) {
+      let a = Math.atan2(py - y, px - x) - mid;
+      if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI;
+      lo = Math.min(lo, a); hi = Math.max(hi, a);
+      far = Math.max(far, Math.sqrt((px - x) ** 2 + (py - y) ** 2));
+    }
+    const up = max.y - this.z + SLACK;
+    return this._under(mid + lo, mid + hi, near, up / (up > 0 ? near : far + SLACK));
+  }
+
+  // a mesh or a group that never moves: its box, or else each of its parts (one 32 m square of the ground each: a
+  // mesh right across the campus shows over a gap of the houses only where it is high enough just there)
+  // view: the camera's frustum (what is out of it is left to three)
+  hides(o, view) {
+    if (!this.on) return false;
+    let s = this.seen.get(o);
+    if (!s) this.seen.set(o, s = { box: new THREE.Box3().setFromObject(o), parts: null, stamp: 0, hidden: false });
+    if (s.stamp === this.stamp) return s.hidden;
+    if (!view.intersectsBox(s.box)) return false;
+    s.hidden = this.hidesBox(s.box);
+    if (!s.hidden) {
+      // (the parts made for MAKE ms a frame, a mesh at the least. Till then it is drawn)
+      if (!s.parts) {
+        if (this.spent > MAKE) return false;
+        const t = performance.now();
+        s.parts = partBoxes(o);
+        this.spent += performance.now() - t;
+      }
+      s.hidden = s.parts.every((b) => this.hidesBox(b));
+    }
+    s.stamp = this.stamp;
+    return s.hidden;
+  }
+}
+
+// The boxes of an object's triangles by the 32 m square of the ground their boxes meet, each as wide as its square
+const PART = 32, PARTS_MAX = 60000;
+export function partBoxes(o) {
+  const cells = new Map(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let whole = false;
+  o.traverse((m) => {
+    if (!m.isMesh || whole) return;
+    const P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count;
+    // (a stand-in's arrays are let go once on the GPU, chunks.js _liteStandIn: its box alone)
+    if (!P.count || (P.data ?? P).array.length === 0 || (I && !I.array.length) || n / 3 > PARTS_MAX) { whole = true; return; }
+    m.updateWorldMatrix(true, false);
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I.array[i + k] : i + k).applyMatrix4(m.matrixWorld);
+      const [a, b, c] = v, top = Math.max(a.y, b.y, c.y);
+      const i1 = Math.floor(Math.max(a.x, b.x, c.x) / PART), j1 = Math.floor(Math.max(a.z, b.z, c.z) / PART), j0 = Math.floor(Math.min(a.z, b.z, c.z) / PART);
+      for (let x = Math.floor(Math.min(a.x, b.x, c.x) / PART); x <= i1; x++) for (let z = j0; z <= j1; z++) {
+        const key = x * 4096 + z, h = cells.get(key);
+        if (h === undefined || h < top) cells.set(key, top);
+      }
+    }
+  });
+  if (whole) return [new THREE.Box3().setFromObject(o)];
+  return [...cells].map(([key, top]) => {
+    const z = ((key + 2048) % 4096 + 4096) % 4096 - 2048, x = (key - z) / 4096;
+    return new THREE.Box3(new THREE.Vector3(x * PART, -1e3, z * PART), new THREE.Vector3((x + 1) * PART, top, (z + 1) * PART));
+  });
+}

@@ -105,7 +105,7 @@ node .claude/skills/device-test/bs.mjs again --device "Samsung Galaxy S23" --os 
 | `lite` · `lite=0` | 작은 텍스처 모드를 켬 · 끔(기본은 기기로 정함) |
 | `devtest=…` | 폰의 페이지가 스스로 시험하고 결과를 화면 위에 적음(`web/src/devtest.js`): 아래 「Live 로 시험하기」 |
 | `parallel` | 아이폰에서도 셰이더를 한꺼번에 컴파일(고치기 전의 방식: 대조용) |
-| `skip=a,b` | `portraits` 초상화, `post` 후처리, `bitmaps` 올린 텍스처의 원본, `stream` 로딩 뒤의 칸, `late` 늦은 텍스처, `parallel` 한꺼번에 컴파일, `ktx` 압축 텍스처(전처럼 그림으로), `far` 칸의 먼 대역 모델, `first` 시작 전에 받는 작은 사본(전처럼 큰 원본으로) |
+| `skip=a,b` | `portraits` 초상화, `post` 후처리, `bitmaps` 올린 텍스처의 원본, `stream` 로딩 뒤의 칸, `late` 늦은 텍스처, `parallel` 한꺼번에 컴파일, `ktx` 압축 텍스처(전처럼 그림으로), `far` 칸의 먼 대역 모델, `first` 시작 전에 받는 작은 사본(전처럼 큰 원본으로), `cover` 신촌의 집에 가려진 캠퍼스 빼기(전처럼 다 그림) |
 | `hog=gpu` · `buf` · `cpu`(`:64`) | 로딩 15초 뒤부터 6초마다 32 MB(또는 적은 수)씩 더미 텍스처 · 버퍼 · 배열을 잡음: 남은 여유를 측정 |
 
 ## 화면에 뜨는 것 읽기

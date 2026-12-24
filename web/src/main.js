@@ -14,6 +14,7 @@ import { ATMOS, globalPatch, oneProgram, setupAtmosphere, updateAtmosphere } fro
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
+import { solidMap, TownCover } from './towncover.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
 import { Fall } from './fall.js';
@@ -448,6 +449,8 @@ async function main() {
   // the kits placed for good, the forest and the far hills' trees, drawn only where in view (world.js); whole into
   // the shadow cache
   const kitCull = new KitCuller();
+  // (phones: what 신촌's houses hide of the campus is not drawn from its streets, once the town is in: towncover.js)
+  let townCover = null, townIn = false;
   shadows.wholeSets = (on) => { kitCull.shadowPass(on); chunks.shadowPass(on); };
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
     { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [] },
@@ -2863,7 +2866,7 @@ async function main() {
     // the shadow frustum follows the view in texel-snapped steps; people and cars are redrawn into it every frame
     shadows.update(focus, bird.active ? focus.y : camera.position.y - 10, span);
     if (MOBILE) for (const s of carSets) s.m2 = bird.active ? 0 : CAR_MAX_MOBILE ** 2;   // (the tour shows them all)
-    kitCull.update(camera);
+    kitCull.update(camera, !!townCover?.look(camera.position, townIn && started && !bird.active));
     chunks.updateLod(camera.position);      // (the far cells' stand-ins: farlod.js)
     updatePcss(sun, post.hq);    // contact-hardening shadows on the desktop HQ path only
     if (bird.active) {
@@ -3021,7 +3024,7 @@ async function main() {
         if (townCrowd) townCrowd.view = crowdView;
       }
     },
-    kitCull, chunks, memos, autoScale,
+    kitCull, chunks, get townCover() { return townCover; }, memos, autoScale,
     // every cell of the halls and landmarks in (src/chunks.js), the textures at full size (materials.js laterFull),
     // the late bags, the heroes' portraits and the board's photos: the tools that shoot or bake wait for it
     get campusLoaded() { return chunks.loaded && chunks.farDone && texturesFull() && !lateBags.length && portraitsIn && boardIn; } };
@@ -3149,6 +3152,14 @@ async function main() {
     const parts = [...hold.children];
     for (const o of parts) scene.add(o);
     festivalBanner();
+    if (MOBILE && !SKIP.has('cover')) {
+      if (!townCover) {
+        const { blocks, landmarks = [] } = campus.town;
+        kitCull.cover = chunks.cover = townCover = new TownCover(solidMap(blocks, new Set(landmarks.map((d) => d.block))));
+        chunks.coverable = [...terrainTiles.children, ...roadMeshes, ...amph, ...(terrainNorth ? [terrainNorth] : [])];
+      }
+      townIn = true;
+    }
     return parts;
   }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; }));
   // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
@@ -3169,6 +3180,7 @@ async function main() {
       if (town && north > LITE_TOWN_KEEP) {
         for (const g of town) { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
         town = null;
+        townIn = false;
         window.__y97.townReady = null;
         ev('동네 치움');
         return;

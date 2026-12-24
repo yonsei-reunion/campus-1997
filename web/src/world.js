@@ -400,6 +400,7 @@ export class KitCuller {
     this.lens = '';
     this.full = true;            // every set drawn whole (until the first update)
     this.enabled = true;
+    this.cover = null;           // what the town's houses hide besides (towncover.js), set by main.js on phones
   }
 
   // parts: InstancedMeshes sharing one transform list (an InstancedKit's parts, or an impostor's mesh), the first
@@ -520,6 +521,7 @@ export class KitCuller {
   _cull(s) {
     const planes = this.frustum.planes, { sph, n, near, far, far2, far3, d2, d22, d32, m2 } = s;
     const ni = near.idx, fi = far?.idx, gi = far2?.idx, hi = far3?.idx, { x: cx, y: cy, z: cz } = this.at;
+    const cover = this.cover?.on ? this.cover : null;
     s.dirty = false;
     let k = 0, f = 0, g = 0, h = 0, same = s.valid;
     for (let i = 0; i < n; i++) {
@@ -529,7 +531,7 @@ export class KitCuller {
         const { normal: nn, constant } = planes[j];
         if (nn.x * x + nn.y * y + nn.z * z + constant < r) { inside = false; break; }
       }
-      if (!inside) continue;
+      if (!inside || (cover && cover.hidesBall(x, y, z, sph[i * 4 + 3]))) continue;
       const dd = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2;
       if (m2 && dd > m2) continue;
       if (far3 && dd > d32) {
