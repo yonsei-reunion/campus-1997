@@ -79,13 +79,18 @@ def cheer_of(face):
     return float(face.get('cheer', CHEER['rest']))
 
 
+def mouth_at(rig, face):
+    """The height of the line between the lips over the eye line: the heads' own, a person's `mouth_up` (m) higher."""
+    return FACE[rig]['mouth_dz'] + face.get('mouth_up', 0.0)
+
+
 def mouth_line(rig, face):
     """The line between the lips: (the mouth's half width, curve(t): its height over the eye line at t = -1 .. 1 across
     the mouth, (the middle's height, the rise to the corners by t squared, and by |t| cubed, the dip in the middle))."""
     f = FACE[rig]
     c = cheer_of(face)
     mw = f['mouth'][0] * face.get('mouth', 1.0) * (1 + CHEER['wide'] * c)
-    mz, s2, s3, dip = f['mouth_dz'], face.get('smile', 0.0024), CHEER['lift'] * c, 0.0004
+    mz, s2, s3, dip = mouth_at(rig, face), face.get('smile', 0.0024), CHEER['lift'] * c, 0.0004
     curve = lambda t: mz + s2 * np.abs(t) ** 2.0 + s3 * np.abs(t) ** 3.0 - dip * np.exp(-(np.asarray(t, float) / 0.2) ** 2)   # noqa: E731
     return mw, curve, (mz, s2, s3, dip)
 
@@ -373,7 +378,7 @@ def draw_face(rig, face, skin, brow):
     # the mouth: one line, its corners a little up, a dot's weight at each corner; under it the lower lip (a man's: a
     # light tint and a short shadow under it, a woman's: tinted)
     mt = f['mouth'][1]
-    mz = f['mouth_dz']
+    mz = mouth_at(rig, face)
     ts = np.linspace(-1.0, 1.0, 41)
     mw, curve, _ = mouth_line(rig, face)
     tint, strength = LIP[rig]
@@ -690,7 +695,7 @@ def skin_shade(rig, face, X, Z, px, window=False):
         # Cool half-tone below the inner lid, fading into the warmer cheek.
         tint(_gauss(T, v, -0.28, 0.006, 0.72, 0.005) * _smooth(0, 0.003, v),
              (.74, .70, .84), min(0.38, 0.23 * deep))
-    mz = f['mouth_dz']
+    mz = mouth_at(rig, face)
     nz = f['nose_dz'] + face.get('nose_foot', 0.0)
     mw, lip, _, _ = lip_edges(rig, face, [0.0])[4]
     corner = float(lip_edges(rig, face, [mw])[1][0])
@@ -861,7 +866,7 @@ def sheets(rig, face, floor=None):
     xs = [mw * t for t in MOUTH_COLS] + [mw + d for d in MOUTH_OUT]
     xs = [-x for x in reversed(xs[1:])] + xs
     _, cz, ue, le, (_, lip, _, _) = lip_edges(rig, face, np.array(xs))
-    zt, zb = f['nose_dz'] + face.get('nose_foot', 0.0) - FORMS_NOSE, f['mouth_dz'] - lip - FORMS[rig]['chin']
+    zt, zb = f['nose_dz'] + face.get('nose_foot', 0.0) - FORMS_NOSE, mouth_at(rig, face) - lip - FORMS[rig]['chin']
     cols = [(x, float(c), float(max(u, c + 0.0008)), float(min(l, c - 0.0008)), max(zb, floor(x)) if floor else zb)
             for x, c, u, l in zip(xs, cz, ue, le)]
     if any(l - e < 0.003 for _, _, _, l, e in cols):
@@ -1061,7 +1066,7 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
     # the mouth: the line between the lips as the far face draws it, thinner, in its shade; over it the upper lip with
     # its dip, under it the lower lip
     mt = f['mouth'][1] * face.get('mouth_line', 1.0)
-    mz = f['mouth_dz']
+    mz = mouth_at(rig, face)
     to, strength = LIP_NEAR[rig]
     to = face.get('lip_tint', to)
     strength = min(1.0, strength * face.get('lip_ink', 1.0))

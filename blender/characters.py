@@ -146,7 +146,8 @@ def canvas(upper, rubber):
 # who wears them as the model is (everybody has a pair: the game shows or hides it, web/src/characters.js).  prints:
 # lettering on a part (see 'what is printed' below).  Of the
 # brows also brow_len, brow_gap, brow_up, brow_peak, brow_corner, brow_drop, brow_taper, brow_soft (faces.py), of the
-# nose nose, bridge, nose_curve, tip_up, nose_up, tip_round, nose_w, wing (NOSE below); of the head's shape jaw (the lower face's width), chin
+# mouth mouth_up (higher, m: the packs' heads have one height for all), of the nose nose, bridge, nose_curve, tip_up,
+# nose_up, tip_round, nose_w, wing (NOSE below); of the head's shape jaw (the lower face's width), chin
 # (its length), cheek (the width at the cheeks), taper (the jaw narrower toward the chin).  paint: parts of the outfit in colours of their own
 # (see '1997 wardrobe').  fit: how the top hangs (FIT below: a kind by name, what differs from the outfit's, or False for the
 # pack's tight fit).  Of the face from near (faces.py draw_near: the picture of a person's own the game shows
@@ -166,13 +167,14 @@ PEOPLE = {
                    prints={'body': [dict(name='geuss', of=('LightBrown',), w=.28, z=1.33)]}, cut='wide',
                    fit=dict(start=.19, sleeve=(.008, .014)),
                    neck=.85, shoulders=dict(square=.8, broad=-.004),
-                   face=dict(malar=.93, hollow=.35, plump=.50, apple=.8, cheer=.63, eye_smile=.9,
-                             lid='inner', slant=.055, eye=.98, eye_open=.81, iris=1.08, iris_tone=.55,
-                             jaw=.93, chin=1.08, taper=.14, gonial=.55, chin_out=1.05, chin_wide=-.09,
+                   face=dict(malar=.93, hollow=.35, plump=.50, apple=.8, cheer=.45, eye_smile=.9,
+                             lid='inner', slant=.055, eye=.87, eye_open=.68, iris=1.20, iris_tone=.55,
+                             jaw=.90, chin=1.08, taper=.24, gonial=.55, chin_out=1.05, chin_wide=-.12,
                              brow=1.48, brow_tilt=.015, arch=.45, brow_len=1.01, brow_taper=1.5,
-                             brow_soft=2.1, brow_up=-.0030, smile=.0027, mouth=1.31, mouth_line=.95,
-                             lip=1.72, nose=1.04, tip_up=.95, tip_round=1.02, bridge=.29, nose_w=1.06,
-                             aegyo=1.0, lip_up=.77, lip_ink=1.55, lip_tint=(.82, .38, .40), bow=.85)),
+                             brow_soft=2.1, brow_up=-.0045, smile=.0019, mouth=1.38, mouth_line=.95,
+                             lip=1.98, nose=1.04, tip_up=.95, tip_round=1.02, bridge=.29, nose_w=1.12,
+                             aegyo=1.0, lip_up=.88, lip_ink=1.55, lip_tint=(.82, .38, .40), bow=.85,
+                             nose_foot=.0058, mouth_up=.0050, oval=dict(n=2.1, m=2.0, least=.88, back=(.014, .038), cut=1.0))),
     # 성훈: a beige checked shirt (체크 남방) worn open over a white tee, its long sleeves down (the pack's short-sleeved
     # shirt and the bare arms to the wrists).  The checks are not in the model: the game draws them on whatever is of
     # the material 'Check' (web/src/characters.js)
@@ -208,10 +210,11 @@ PEOPLE = {
                      paint={'body': [neckline(('Purple',), drop=.024, ring=.006, lobe=1.5)], 'feet': trainers('umc', 'Red_Dark')}, cut='wide',
                      prints={'body': [dict(name='yonsei', of=('Purple',), w=.27, z=1.36)]},
                      shoulders=dict(broad=.004), fit=dict(start=.16),
-                     face=dict(malar=1.2, hollow=1.2, cheer=.65, eye_smile=1.5, lid='double', slant=.03, jaw=1.0, chin=1.0207, cheek=1.02, gonial=.55, taper=.14, chin_out=1.25, chin_wide=-.05, eye=1.0, eye_open=.76, mouth=1.25, smile=.0040,
-                               lip=1.2, brow=1.7, arch=.55, brow_len=1.1, brow_peak=.6, brow_up=-.0022, brow_taper=1.5,
-                               brow_soft=1.5, nose=1.18, tip_up=.72, tip_round=1.1, bridge=.35, nose_w=1.06,
-                               socket=1.4, stubble=1.8, fold=.8, aegyo=.5, lip_up=.55, lip_ink=1.2, iris_tone=.9)),
+                     face=dict(malar=1.2, hollow=1.2, cheer=.45, eye_smile=1.5, lid='double', slant=.03, jaw=.97, chin=1.10, cheek=1.02, gonial=.55, taper=.24, chin_out=1.25, chin_wide=-.11, eye=.87, eye_open=.69, mouth=1.25, smile=.0030,
+                               lip=1.85, brow=1.85, arch=.55, brow_len=1.1, brow_peak=.6, brow_up=-.0056, brow_taper=1.5,
+                               brow_soft=1.5, nose=1.18, tip_up=.72, tip_round=1.1, bridge=.35, nose_w=1.13,
+                               socket=1.4, stubble=1.8, fold=.8, aegyo=.5, lip_up=.72, lip_ink=1.5, iris_tone=.9,
+                             nose_foot=.0052, mouth_up=.0055, iris=1.12, lip_tint=(.80, .44, .41), oval=dict(n=2.3, m=2.0, least=.88, back=(.014, .038), cut=1.0))),
     'p05': man('curtain-64', 'Casual_2', 'Casual_2', 'Casual_2',
                     {'LightBrown': '#1f2f55', 'Stripe': '#1f8580', 'Stripe2': '#d8742c', 'Collar': '#ece8dc',
                      'LightBlue': JEANS['dark'], 'Red_Dark': '#3a2c24', 'Skin': SKIN['b'], 'Hair': HAIR['dyed'], 'Brow': '#1c1410'},
@@ -295,15 +298,15 @@ PEOPLE = {
                          # broad and round, its lobe short; reference/고증 4.9.17)
                          ear=dict(out=33, long=.057, wide=1.04, crown=.10, lobe=.35, relief=1.15),
                          skirt='denim', shoulders=dict(square=1.1), neck=.6,
-                         face=dict(neck_side=1.0, cheer=.40, eye_smile=1.0, lid='double', slant=.055, eye=1.0, eyes_apart=.0014,
-                                   eye_open=.91, iris=1.10, lash=1.02, jaw=1.0, cheek=.99, chin=1.14, chin_out=.7,
-                                   oval=dict(n=1.9, m=2.0), underjaw=1.0, taper=.75, gonial=0.0, chin_wide=0.0,
-                                   malar=1.25, malar_dz=-.004, malar_full=1.35, hollow=0.0, plump=1.5, apple=1.0,
+                         face=dict(neck_side=1.0, cheer=.40, eye_smile=1.0, lid='double', slant=.055, eye=.97, eyes_apart=.0028,
+                                   eye_open=.86, iris=1.13, lash=1.02, jaw=.97, cheek=.99, chin=1.18, chin_out=.7,
+                                   oval=dict(n=1.75, m=2.0, least=.78, w=.965, back=(.014, .038)), underjaw=1.0, taper=.45, gonial=0.0, chin_wide=0.0,
+                                   malar=1.1, malar_dz=-.004, malar_full=1.0, hollow=0.0, plump=.9, apple=1.0,
                                    brow=1.32, arch=.66, brow_peak=.54, brow_tilt=.012, brow_len=.97, brow_gap=.0015,
                                    brow_taper=1.3, brow_soft=2.0, brow_up=-.0028, brow_ink=.98,
-                                   smile=.0014, mouth=1.32, mouth_line=1.05, lip=2.12, lip_up=.83, lip_ink=1.14,
-                                   nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.19, nose_w=1.2, nose_up=.0018, nose_foot=.0045,
-                                   crease=.48, aegyo=1.0, bow=.7, flush=2.2, lip_tint=(.79, .36, .35), iris_tone=.6)),
+                                   smile=.0014, mouth=1.45, mouth_line=1.05, lip=2.3, lip_up=.83, lip_ink=1.14,
+                                   nose=.86, tip_up=1.0, tip_round=1.15, wing=.9, bridge=.19, nose_w=1.26, nose_up=.0018, nose_foot=.0060,
+                                   crease=.48, aegyo=1.0, bow=.7, flush=2.2, lip_tint=(.79, .36, .35), iris_tone=.6, mouth_up=.0050)),
     'p12': woman('shoulder', 'Formal', 'Casual', 'Casual',
                               {'LimeGreen': '#ece4cc', 'Rib': '#dcd2b4', 'Orange': JEANS['black'], 'Grey': '#1f1f24', 'Skin': SKIN['b'],
                                'Hair': HAIR['brown'], 'Bridge': '#9c6c3a', 'Brow': HAIR['dark']},
@@ -3012,7 +3015,8 @@ UNDERJAW = dict(cut=0.007, turns=18, lam=0.55, mu=-0.58, throat_mu=-0.16, throat
 # the chin's foot is about wt (1 - u^n)^(1/m) (wt over the cheekbones; n 3, m 2 on the stills).  head_oval (a
 # person's own `oval`: a dict of what differs from OVAL) reads the outline as it is (by height, every `step`: the
 # widest of all the skin before the jaw's corner, the skin under the jaw and the neck with it, as the eye sees it)
-# and moves the skin sideways by the ratio of the two (never in, at most `most`).  That gain goes by a point's
+# and moves the skin sideways by the ratio of the two (at most `most`; in, where it is wider
+# than the round, no more than down to `least`: 1, never in).  That gain goes by a point's
 # height alone and changes slowly with it (eased `even` times: w0, the gain): the jaw, the skin under it and the
 # top of the neck move as one, so the round stays a round seen from any side.  (Going by the jaw's own edge, with
 # the skin under it carried along, it made a shelf under the jaw and a pouch beside the mouth.)  Under `low` over
@@ -3020,7 +3024,7 @@ UNDERJAW = dict(cut=0.007, turns=18, lam=0.55, mu=-0.58, throat_mu=-0.16, throat
 # outline and none within `mid` of the way out from the middle (the nose, the mouth, the chin's own ball), none
 # behind the jaw's corner (`back`) and none over the cheekbones (`fade`).  What moved is cut finer (`cut`) and eased
 # without shrinking (`turns`, `lam`, `mu`).
-OVAL = dict(w=1.0, n=2.4, m=2.0, top=-0.022, fade=0.016, step=0.002, most=1.5, even=(6, 30), low=0.010, under=0.040,
+OVAL = dict(w=1.0, n=2.4, m=2.0, top=-0.022, fade=0.016, step=0.002, least=1.0, most=1.5, even=(6, 30), low=0.010, under=0.040,
             back=(0.004, 0.024), mid=(0.25, 0.80), cut=0.0075, turns=10, lam=0.55, mu=-0.58)
 NOSE_RADIX = 0.4
 NOSE_TIP = faces.NOSE_TIP  # (the packs' wedges stood 0.0145, 0.0188 off the face; faces.py draws the nostrils by these)
@@ -3604,7 +3608,7 @@ def head_oval(ob, L, face, rig):
     def want(z):
         u = min(1.0, max(0.0, (zt - z) / (zt - zc)))
         return wt * (1 - u ** O['n']) ** (1 / O['m'])
-    gain = [min(O['most'], max(1.0, want(zc + i * step) / w0[i])) for i in range(n)]
+    gain = [min(O['most'], max(O['least'], want(zc + i * step) / w0[i])) for i in range(n)]
     for _ in range(O['even'][1]):
         gain = [gain[0]] + [(gain[i - 1] + 2 * gain[i] + gain[i + 1]) / 4 for i in range(1, n - 1)] + [gain[-1]]
     low = zc + O['low']
@@ -3846,7 +3850,7 @@ def head_chin(ob, L, face, rig):
     bm.to_mesh(ob.data)
     bm.free()
     ob['chin_front'] = (yp, zp)                               # (for head_throat)
-    ob['chin_band'] = (zc, eye_line(L, face) + FACE[rig]['mouth_dz'])     # (for head_chin_round: the chin's foot, the mouth's line)
+    ob['chin_band'] = (zc, eye_line(L, face) + faces_mod.mouth_at(rig, face))     # (for head_chin_round: the chin's foot, the mouth's line)
     if face.get('underjaw'):                                  # (for underjaw: the jaw's edge line seen from the side)
         bm = bmesh.new()
         bm.from_mesh(ob.data)
@@ -3877,7 +3881,8 @@ def head_throat(ob, rig):
     zlow = min(q.z for q in P.values())
     yp, zp = ob['chin_front']                                 # (head_chin's: the chin's foremost point)
     zu = zp - _mid_ray(tree, yp + 0.026, zp, 0, -1)
-    yn = yp + _mid_ray(tree, yp, zu - far, 1, 0)
+    # (a long lower face: `far` under the underside may lie under the neck's cut edge: read just over that)
+    yn = yp + _mid_ray(tree, yp, max(zu - far, zlow + 0.002), 1, 0)
     ty, tz = yn - far, zu - far                               # (the axis: in the air before the neck, under the chin)
     fy, fz = yn - rf, zu - rf                                 # (the round's middle)
     # finer faces where the corner will be
@@ -4505,8 +4510,8 @@ def head_face(ob, L, face, rig):
     def shape(fy, i):
         def floor(x):
             # down from the mouth: where the face leans back more than 45 degrees, or turns from the front by 58
-            z, step = ez + FACE[rig]['mouth_dz'], 0.001
-            while z > ez + FACE[rig]['mouth_dz'] - 0.04:
+            z, step = ez + faces_mod.mouth_at(rig, face), 0.001
+            while z > ez + faces_mod.mouth_at(rig, face) - 0.04:
                 try:
                     dz = (fy(x, z - step) - fy(x, z)) / step
                     dx = (fy(x + step, z) - fy(x - step, z)) / (2 * step)
