@@ -280,6 +280,126 @@ float pLipLine( float t ) { float a = min( abs( t ), 1.0 ); return uMouth.x - a 
 float pLipLow( float t ) { return max( uLip.x * pow( max( 1e-6, 1.0 - t * t / 0.6724 ), 0.7 ), 0.005333 ); }
 float pMouthGap( float t ) { return uFaceAct.x * pow( max( 1e-6, 1.0 - t * t / 0.64 ), 0.8 ) * step( abs( t ), 0.8 ); }
 `;
+// ---------------------------------------------------------------- the folds a pose makes (reference/고증 4.13.9)
+// Where a joint is bent the cloth inside the bend is pushed together: inside the elbow, behind the knee, across the
+// groin and the belly of somebody seated, out from the armpit of a raised arm. The creases lie at places of the rest
+// pose, as all folds here do (vRest: they stay on the cloth); only how high they stand comes from the pose, none of
+// it on a straight limb. How far a joint is bent the vertex shader reads off the bones: a bone's matrix turns the
+// model's own axes from the rest pose to now, so one column of it is where the arm (x) or the leg (y) points.
+// Desktop only, from near (a crease thinner than a few pixels is left out), and nothing on the skirt, which is one
+// tube moved by bones of its own (4.11.1).
+// What of it a vertex has to know rides in the attribute `leg`, which a top leaves empty (POSE_FOLDS.mark): the elbow
+// joint's x, the shoulder joint's height over 1 m, the cloth (CLOTH); a checked shirt has the shoulder's already. On
+// the skirt the fourth byte is skirtW. It goes to the fragment shader in vHairT, which only hair uses otherwise.
+const CLOTH = { knit: 0.1, tee: 0.4, shirt: 0.9 };         // 0: thick, few round folds .. 1: thin, many sharp ones
+const POSE_FOLDS = {
+  cloth: { p01: CLOTH.tee, p02: CLOTH.tee, p03: CLOTH.knit, p04: CLOTH.knit, p05: CLOTH.tee, p06: CLOTH.shirt, p07: CLOTH.shirt, p08: CLOTH.shirt,
+    p09: CLOTH.tee, p10: CLOTH.knit, p11: CLOTH.knit, p12: CLOTH.knit, p13: CLOTH.knit, p14: CLOTH.shirt, p15: CLOTH.tee, p16: CLOTH.shirt, p17: CLOTH.shirt },
+  bones: { Hips: 2, Chest: 5, UpperArmL: 10, LowerArmL: 12, UpperArmR: 35, LowerArmR: 37, UpperLegL: 58, LowerLegL: 60, UpperLegR: 61, LowerLegR: 63 },
+  skirtW: 204,
+  far: '22.0',                         // m (at a field of view of 90°): past this no crease is wide enough to show
+  // onto a model's one mesh (mergeParts); a model whose bones lie in another order goes without
+  mark(root, ranges, id) {
+    let mesh = null;
+    root.traverse((o) => { if (o.isSkinnedMesh) mesh ??= o; });
+    if (!mesh || !ranges) return;
+    // (the skirt's model has bones of the skirt where the legs' are: they turn with the thighs, which is all its top asks)
+    const bones = mesh.skeleton.bones, skirt = ranges.some((r) => /^Skirt/.test(r.name)), B = this.bones;
+    for (const k in B) if (bones[B[k]]?.name !== k && !(skirt && /Leg/.test(k))) { console.warn('no pose folds: bone', k, 'of', id); return; }
+    const at = (k) => new THREE.Vector3().setFromMatrixPosition(_hm.copy(mesh.skeleton.boneInverses[B[k]]).invert());
+    const byte = (v) => Math.max(1, Math.min(255, Math.round(v * 255)));
+    const top = [byte(Math.abs(at('LowerArmL').x)), byte(at('UpperArmL').y - 1), byte(this.cloth[id] ?? CLOTH.tee), 0];
+    const leg = mesh.geometry.attributes.leg.array;
+    for (const r of ranges) {
+      if (kindOfPart(r.name) !== KIND.cloth) continue;
+      for (let i = r.start * 4; i < (r.start + r.count) * 4; i += 4) {
+        if (/^Skirt/.test(r.name)) { if (leg[i + 3] === 255) leg[i + 3] = this.skirtW; } else if (!leg[i + 3]) leg.set(top, i);
+      }
+    }
+  },
+};
+POSE_FOLDS.vertexPars = `
+#ifdef USE_SKINNING
+  // where the model's axis c points now, as the bone i has turned it (a column of the bone's matrix, getBoneMatrix)
+  vec3 pBoneAxis( int i, int c ) {
+    int size = textureSize( boneTexture, 0 ).x, j = i * 4 + c;
+    return normalize( texelFetch( boneTexture, ivec2( j % size, j / size ), 0 ).xyz );
+  }
+#endif`;
+// vHairT on cloth: x the bend of the elbow or the knee, on its inner side; y the arm raised, or the groin; z the belly
+POSE_FOLDS.vertex = `
+#ifdef USE_SKINNING
+  if ( part.y < 0.5 && dot( leg, vec4( 1.0 ) ) > 0.0 && abs( leg.w - 0.8 ) > 0.01
+    && - ( modelViewMatrix * vec4( transformed, 1.0 ) ).z < ${POSE_FOLDS.far} * projectionMatrix[ 1 ][ 1 ] ) {
+    // (the bones are read only round the places that fold, with 14 cm to spare: as long as the edges of a coarse top)
+    bool pL = position.x > 0.0;
+    float pAx = abs( position.x );
+    if ( leg.w > 0.5 ) {
+      float pH = leg.z * ${LEG_TOP};
+      bool pKnee = abs( pH - 0.49 ) < 0.27, pGroin = abs( pH - 0.92 ) < 0.26;
+      if ( pKnee || pGroin ) {
+        vec3 pThigh = pBoneAxis( pL ? ${POSE_FOLDS.bones.UpperLegL} : ${POSE_FOLDS.bones.UpperLegR}, 1 );
+        if ( pKnee ) vHairT.x = smoothstep( 0.06, 0.8, 1.0 - dot( pThigh, pBoneAxis( pL ? ${POSE_FOLDS.bones.LowerLegL} : ${POSE_FOLDS.bones.LowerLegR}, 1 ) ) );
+        if ( pGroin ) vHairT.y = smoothstep( 0.12, 0.8, 1.0 - dot( pBoneAxis( ${POSE_FOLDS.bones.Hips}, 1 ), pThigh ) );
+      }
+    } else {
+      float pElbow = leg.x + ( leg.w > 0.2 ? 0.254 : 0.0 ), pY = position.y - 1.0 - leg.y;       // (from the shoulder)
+      bool pAtElbow = abs( pAx - pElbow ) < 0.29, pPit = length( vec2( pAx - 0.36 * pElbow, pY + 0.07 ) ) < 0.30;
+      if ( pAtElbow || pPit ) {
+        float pSide = pL ? 1.0 : - 1.0;
+        vec3 pArm = pSide * pBoneAxis( pL ? ${POSE_FOLDS.bones.UpperArmL} : ${POSE_FOLDS.bones.UpperArmR}, 0 );
+        if ( pAtElbow ) {
+          vec3 pFore = pSide * pBoneAxis( pL ? ${POSE_FOLDS.bones.LowerArmL} : ${POSE_FOLDS.bones.LowerArmR}, 0 );
+          // (the inside of the bend: the side that faces the way the forearm turns off from the upper arm)
+          vec3 pIn = ( bindMatrixInverse * vec4( pFore - pArm, 0.0 ) ).xyz;
+          float pInner = dot( normalize( objectNormal ), pIn / max( length( pIn ), 1e-3 ) );
+          vHairT.x = smoothstep( 0.05, 0.6, 1.0 - dot( pArm, pFore ) ) * smoothstep( - 0.7, 0.4, pInner );
+        }
+        if ( pPit ) vHairT.y = smoothstep( 0.25, 1.0, 1.0 + dot( pArm, pBoneAxis( ${POSE_FOLDS.bones.Chest}, 1 ) ) );
+      }
+      if ( abs( pY + 0.37 ) < 0.25 && pAx < 0.34 ) {
+        vec3 pHipY = pBoneAxis( ${POSE_FOLDS.bones.Hips}, 1 );
+        vec3 pLegs = pBoneAxis( ${POSE_FOLDS.bones.UpperLegL}, 1 ) + pBoneAxis( ${POSE_FOLDS.bones.UpperLegR}, 1 );
+        vHairT.z = max( smoothstep( 0.12, 0.8, 1.0 - 0.5 * dot( pHipY, pLegs ) ), smoothstep( 0.04, 0.4, 1.0 - dot( pHipY, pBoneAxis( ${POSE_FOLDS.bones.Chest}, 1 ) ) ) );
+      }
+    }
+  }
+#endif`;
+POSE_FOLDS.fragmentPars = `
+  float pCreased = 0.0;                // how deep in a crease of the pose a pixel lies (0 .. 1), for its shade
+  // the height (m) of the folds the pose makes at p of the rest pose; px: m to a pixel; n0: noise (pDyeA; it and pFolds'
+  // are there already: two of its own took 0.2 ms more for eight people)
+  float pPoseFolds( vec3 p, float trousers, float px, float n0 ) {
+    float ax = abs( p.x ), thin;
+    vec3 a = clamp( vHairT, 0.0, 1.0 ), x = vec3( 0.0 );       // how high each of the three; across its folds (m)
+    if ( trousers > 0.5 ) {
+      thin = floor( vGlass / 64.0 + 0.01 ) > 0.5 ? 0.35 : 0.8;                         // (denim is thick, slacks thin)
+      float h = vLeg.z * ${LEG_TOP};
+      a.x *= ( 1.0 - smoothstep( 0.02, 0.13, abs( h - 0.49 ) ) ) * ( 1.0 - smoothstep( 0.25, 0.62, vLeg.x ) );
+      a.y *= ( 1.0 - smoothstep( 0.03, 0.12, abs( h - 0.92 ) ) ) * smoothstep( 0.45, 0.8, vLeg.x );
+      x.xy = vec2( p.y + 0.25 * ( ax - 0.09 ), p.y - 0.55 * ax );
+    } else {
+      bool check = vLeg.w > 0.2;
+      thin = check ? ${CLOTH.shirt.toFixed(1)} : vLeg.z;
+      float elbow = check ? vLeg.x + 0.254 : vLeg.x, y0 = 1.0 + vLeg.y;
+      vec2 d = vec2( ax - 0.36 * elbow, p.y - y0 + 0.07 );
+      float r = length( d );
+      a.x *= 1.0 - smoothstep( 0.03, 0.15, abs( ax - elbow ) );
+      a.y *= smoothstep( 0.025, 0.07, r ) * ( 1.0 - smoothstep( 0.07, 0.16, r ) );
+      a.z *= ( 1.0 - smoothstep( 0.02, 0.11, abs( p.y - y0 + 0.37 ) ) ) * smoothstep( 0.0, 0.5, vRestN.z ) * step( ax, 0.2 );
+      // (from the armpit they run out like a fan, whose seam lies where there is no cloth; few and broad over the belly)
+      x = vec3( ax + 0.3 * ( p.y - y0 ), a.y > 0.0 ? 0.055 * atan( d.x + d.y, d.y - d.x ) : 0.0, ( p.y + 0.8 * p.x * p.x ) / 1.4 );
+    }
+    float wide = mix( 0.050, 0.030, thin );                                            // (m from fold to fold)
+    a *= 1.0 - smoothstep( 0.12, 0.34, px / wide );
+    if ( a.x + a.y + a.z <= 0.0 ) return 0.0;
+    vec3 s = sin( 3.14159265 * ( x / wide + 2.4 * n0 ) );
+    float e = mix( 0.5, 0.18, thin );                                                  // (how rounded the valleys are)
+    vec3 f = sqrt( s * s + e * e );
+    a *= smoothstep( - 0.35, 0.05, pFoldN );       // (no fold runs all the way across)
+    pCreased = clamp( dot( a, 1.0 - f ), 0.0, 1.0 );
+    return dot( a, f ) * mix( 0.0100, 0.0062, thin );
+  }`;
 PERSON_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uRims = RIMS_TEX;
   sh.uniforms.uBlinkT = windTime;
@@ -314,6 +434,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
   // the crown, in the plane through the head's axis; on a tied tail, which is no round of the head, simply down
   if (FINE) sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vHairT;')
+    .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>' + POSE_FOLDS.vertexPars)
     .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       vHairT = vec3( 0.0 );
       if ( part.y > 1.5 && part.y < 2.5 ) {
@@ -336,7 +457,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
           hT = ( skinMatrix * vec4( hT, 0.0 ) ).xyz;
         #endif
         vHairT = normalMatrix * hT;
-      }`);
+      }${POSE_FOLDS.vertex}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
       varying vec3 vPart, vRest, vRestN;
@@ -386,9 +507,11 @@ PERSON_MAT.onBeforeCompile = (sh) => {
                     mix( mix( pHash( i + vec3( 0, 0, 1 ) ), pHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( pHash( i + vec3( 0, 1, 1 ) ), pHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
       // Relief in metres on the rest pose. Use the cut's knee and hem heights, so a tall shoe or a
       // shorter leg doesn't leave a stack of folds floating above the cuff. The big ridges are in the mesh.
+      float pFoldN = 0.0;                                       // (its noise, for pPoseFolds)
       float pFolds( vec3 p, float trousers ) {
         float ax = abs( p.x );
         float n = pNoise( p * vec3( 12.0, 6.0, 11.0 ) ) - 0.5;
+        pFoldN = n;
         if ( trousers > 0.5 ) {
           float h = vLeg.z * ${LEG_TOP}, front = vLeg.x;
           float stack = ( 1.0 - smoothstep( 0.04, 0.23, h ) ) * smoothstep( 0.0, 0.04, h );
@@ -408,7 +531,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         float drape = pNoise( p * vec3( 22.0, 3.0, 19.0 ) ) - 0.5;
         float side = smoothstep( 0.0, 0.12, ax ) * ( 1.0 - smoothstep( 0.16, 0.20, ax ) );
         return 0.0032 * ( n + drape * waist * ( 1.0 - sleeve ) + tuck * ( 0.34 * waist * side + 0.48 * bunch ) );
-      }` : ''}`)
+      }${POSE_FOLDS.fragmentPars}` : ''}`)
     .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vPart.x;
       float pCloth = 1.0 - step( 0.5, vPart.y ), pSkin = step( 0.5, vPart.y ) * ( 1.0 - step( 1.5, vPart.y ) );
       float pHair = step( 1.5, vPart.y ) * ( 1.0 - step( 2.5, vPart.y ) );
@@ -417,7 +540,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       ${FINE ? `
       float pHairM = length( fwidth( vRest ) );                                          // (m to a pixel)
       float pNear = 1.0 - smoothstep( 0.006, 0.02, pHairM );
-      float pDye = pNoise( vRest * vec3( 9.0, 5.0, 9.0 ) ) * 0.6 + pNoise( vRest * vec3( 37.0, 23.0, 37.0 ) ) * 0.4;
+      float pDyeA = pNoise( vRest * vec3( 9.0, 5.0, 9.0 ) ), pDye = pDyeA * 0.6 + pNoise( vRest * vec3( 37.0, 23.0, 37.0 ) ) * 0.4;
       diffuseColor.rgb *= mix( 1.0, mix( 0.88 + 0.22 * pDye, 0.82 + 0.34 * pDye, pJean * pWash / 3.0 ), pCloth );
       // (skin is not of one colour either: a little redder and darker in patches, from near)
       diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.03, 1.035, 1.04 ) - vec3( 0.06, 0.10, 0.11 ) * pDye, pSkin * pNear );
@@ -699,7 +822,19 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         vec3 pDx = dFdx( - vViewPosition ), pDy = dFdy( - vViewPosition );
         vec3 pR1 = cross( pDy, normal ), pR2 = cross( normal, pDx );
         float pDet = dot( pDx, pR1 );
-        normal = normalize( abs( pDet ) * normal - sign( pDet ) * ( dFdx( pH ) * pR1 + dFdy( pH ) * pR2 ) );
+        // the folds of the pose. In the pit of a bend the model's own surface is squeezed together and turned against
+        // its normals: none on such a triangle; and nowhere steeper than cloth stands, about 40 degrees
+        // (the derivatives outside the branch, or dots run along its edge: within a pixel's quad it may go both ways)
+        float pPose = 0.0, pSound = 0.0;
+        if ( pCloth > 0.0 && vHairT.x + vHairT.y + vHairT.z > 0.0 ) {
+          pPose = pPoseFolds( vRest, pLegs, pHairM, pDyeA );
+          pSound = smoothstep( 0.25, 0.75, abs( pDet ) / max( length( cross( pDx, pDy ) ), 1e-20 ) )
+            * ( 1.0 - smoothstep( 1.3, 2.4, pHairM / max( length( abs( pDx ) + abs( pDy ) ), 1e-9 ) ) );
+          diffuseColor.rgb *= 1.0 - 0.45 * pCreased * pSound;        // (little light gets down into a crease)
+        }
+        vec3 pFoldG = ( dFdx( pPose ) * pR1 + dFdy( pPose ) * pR2 ) * pSound;
+        pFoldG *= min( 1.0, 0.9 * abs( pDet ) / max( length( pFoldG ), 1e-20 ) );
+        normal = normalize( abs( pDet ) * normal - sign( pDet ) * ( dFdx( pH ) * pR1 + dFdy( pH ) * pR2 + pFoldG ) );
       }`);
 };
 pcss(PERSON_MAT);
@@ -1399,6 +1534,7 @@ export class Cast {
         FRAMES[id] = { mouth: { value: new THREE.Vector4(y, w, s2, s3) }, lip: { value: new THREE.Vector2(lip, up) }, cell, warm: 0.6 + 0.8 * cheer, eyes };
       } catch { /* an older file */ }
       const ranges = mergeParts(g.scene, id === 'p11');
+      if (FINE) POSE_FOLDS.mark(g.scene, ranges, id);
       let far = null;
       if (await simplifier) g.scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index && !far) far = farIndexOf(o.geometry, ranges); });
       this.models[id] = { scene: g.scene, rig, ranges, glasses, far, lift };
