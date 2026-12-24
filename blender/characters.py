@@ -3042,7 +3042,11 @@ NOSE_WING = dict(x=0.0098, rx=0.0072, z=0.0058, up=0.0135, tall=0.52)   # a wing
 #                         over the underside, its half width, how far up the side it dies away, its height of the tip's
 NOSE_HOLE = dict(x=0.0055, rx=0.0032, h=0.42, rh=0.30, deep=0.0022)     # a nostril: its middle from the nose's, its
 #                         half width, its middle and half depth as heights off the face (of the tip's), how deep it is
-NOSE_GRID = (22, 7)        # rows down the nose, columns either side of the ridge
+# Seen from the front the foot of a nose is three rounds, not a level edge: the tip's own, narrowing down to the
+# columella (`col`, half its width at the foot), and a wing either side, whose foot is a little higher (`rise`).
+# (Till 2026-12-24 the ridge kept its full width down to the lip: a box with two corners.)
+NOSE_FOOT = dict(col=0.0040, tip=0.0108, rise=0.0010)
+NOSE_GRID = (24, 9)        # rows down the nose, columns either side of the ridge
 NOSE_APRON = 0.004         # the strip of the face round the nose that is made with it
 # what the locks of a person's hair are drawn from (hair_grow: how uneven the volume and the hem are from lock to
 # lock): a number of each person's own, kept when the ids became numbers so that nobody's hair changed
@@ -3067,8 +3071,16 @@ HEM_STEEP = 2.0           # (head_trim: a hem dropping faster than this between 
 WISP = dict(hang=0.022, cut=[(0, 0.006), (50, 0.006), (72, 0.004), (180, 0.004)], clip=0.004)
 WISP_RUN = 0.6
 HAIR_HEM = 0.003
-HAIR_ROW = (0.024, 0.045)  # rows of the shell: so far apart on the round of the head (corners in its outline), hanging
+HAIR_ROW = (0.016, 0.032)  # rows of the shell: so far apart on the round of the head (corners in its outline), hanging
 GLOSS_CLIP = 0.35
+DOME = dict(z=(-0.055, -0.005), turns=14, least=0.0035)      # (dome_ease)
+# (hair_locks) n: how many round the head, half: half a lock's width, lift: its arch, sink: its edges in the shell,
+# from: where down the head they begin (0 the crown .. 1 the hem), past: how far their ends reach past the hem
+# (short of it: under 0; over the forehead, of a cut's sides and nape, of hair that hangs),
+# drift: how far they stray sideways (radians), steep: none where the hem is
+# steeper, parts: pieces down a lock, not: [(azimuth from, to)] without any
+LOCKS = dict(n=46, half=0.0085, lift=0.0028, sink=0.0006, past=dict(front=(-0.007, 0.0015), side=(-0.020, -0.007), hang=(-0.022, 0.002)), drift=0.10, steep=0.7, parts=7, wisp=0.003,
+             **{'from': (0.30, 0.6), 'not': ()})
 
 
 # The ear as the hems see it (head_ears; men: by azimuth its top edge is at 78: -.045, 82: -.031, 86: -.025, 90: -.021,
@@ -3126,6 +3138,8 @@ _BEHIND_VOL = [(76, .006), (82, .003), (97, .003)]
 # hair drawn back and tied: over the forehead the shell's edge is where the hair grows from, not where strands end, so
 # it is a line and not a cut's raggedness (2 mm of it left: single hairs; from the temples back as any cut)
 _TIED = [(0, .002), (50, .002), (62, .004)]
+# (where hair is swept to a side or drawn back its strands do not run down the shell, and the locks would cross them)
+_SWEPT = {'not': ((-75, 75),)}
 HAIR_STYLES = {
     # tip: [(azimuth, dz)] the hem; azimuth in degrees, 0 = front, 90 = the ear, 180 = back (signed: + is the
     #      person's left; unsigned lists are mirrored).  vol: [(azimuth, m)] off the scalp, `top` at the crown,
@@ -3202,7 +3216,7 @@ HAIR_STYLES = {
                        (100, .002), (106, .003), (118, .010), (180, .010)], behind='left',
                  part=(-16, .007, 7), hug=dict(az=(66, 78), ease=.018, jaw=-.115, t=.003, fall=1.0),
                  wisp=[(-180, .022), (-80, .022), (-66, .003), (97, .003), (111, .022), (180, .022)],
-                 fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left'),
+                 fall=.10, sheet=.009, rows=12, rough=.08, ragged=.001, ears='left', locks=_SWEPT),
     # hair to the shoulders with a straight fringe to just over the brows, no parting (일자 앞머리)
     'bang': dict(tip=[(-180, -.205), (-135, -.20), (-90, -.175), (-60, -.185), (-53, -.10), (-47, -.020), (-41, .007), (-20, .005),
                       (0, .006), (20, .005), (41, .007), (47, -.020), (53, -.10), (60, -.185), (90, -.175), (135, -.20), (180, -.205)],
@@ -3242,7 +3256,7 @@ HAIR_STYLES = {
                  vol=_sides([(-20, .012), (20, .010)], [(60, .008)] + _BEHIND_VOL + [(104, .008), (180, .010)]),
                  top=.015, edge=[(0, .004), (60, .004), (80, .002), (98, .002), (104, .006), (180, .005)], behind=True,
                  part=(30, .004, 7), rows=8, rough=.08,
-                 ragged=.003, wisp=_TIED, tail=dict(dz=.012, length=.25, r=.034)),
+                 ragged=.003, wisp=_TIED, locks=_SWEPT, tail=dict(dz=.012, length=.25, r=.034)),
     'half': dict(tip=_both([(-47, .030), (-35, .042), (-18, .052), (0, .057), (10, .059), (24, .054), (37, .043), (47, .030)],
                            [(57, .016), (62, -.004)] + _BEHIND
                            + [(101, -.056), (104, -.09), (111, -.22), (135, -.31), (180, -.33)]),
@@ -3250,7 +3264,7 @@ HAIR_STYLES = {
                  top=.016, edge=[(0, .004), (60, .004), (80, .002), (98, .002), (104, .010), (180, .010)], behind=True,
                  part=(30, .004, 7), fall=.10, sheet=.014,
                  rows=12, rough=.08, ragged=.004, wisp=_TIED + [(104, .004), (111, WISP['hang']), (180, WISP['hang'])],
-                 tail=dict(dz=.0, length=.17, r=.022)),
+                 locks=_SWEPT, tail=dict(dz=.0, length=.17, r=.022)),
     'perm': dict(tip=[(-180, -.105), (-135, -.100), (-90, -.072), (-60, -.062), (-50, -.020), (-30, .008), (0, .024),
                       (15, .038), (26, .048), (34, .026), (42, -.008), (52, -.050), (60, -.062), (90, -.072), (135, -.100), (180, -.105)],
                  vol=[(-180, .021), (-90, .021), (-30, .019), (28, .013), (60, .020), (180, .021)], top=.023, edge=.013,
@@ -4179,7 +4193,7 @@ def nose_shape(fy, ez, nb, face, rig):
     wide = face.get('nose_w', 1.0)
     T = NOSE_TIP[rig] * tip
     z1 = ez + NOSE_ROOT
-    W, H = NOSE_WING, NOSE_HOLE
+    W, H, F = NOSE_WING, NOSE_HOLE, NOSE_FOOT
     # The profile, as how far forward the nose's line is at each height (u: the face's own is -fy):
     #   - the underside leaves the lip at the nose's foot rising only NOSE_TILT (more for a turned-up tip: tip_up),
     #   - the tip is a round of the radius NOSE_BALL (tip_round) lying on that line, its foremost point T before the
@@ -4228,7 +4242,7 @@ def nose_shape(fy, ez, nb, face, rig):
     # rows: closer together where the profile turns (the tip and the underside)
     arc = [0.0]
     for i in range(N):
-        arc.append(arc[-1] + math.hypot(zs[i + 1] - zs[i], M[i + 1] - M[i]) * (2.0 if zs[i] < zt + 0.008 else 1.0))
+        arc.append(arc[-1] + math.hypot(zs[i + 1] - zs[i], M[i + 1] - M[i]) * (3.0 if zs[i] < zt else 2.0 if zs[i] < zt + 0.008 else 1.0))
     NR, NC = NOSE_GRID
     za, xa, rx = nb + W['z'], W['x'] * wide, W['rx'] * wide ** 0.5
     rows, i = [], 0
@@ -4244,13 +4258,17 @@ def nose_shape(fy, ez, nb, face, rig):
         w = NOSE_RIDGE[rig][0] + (NOSE_RIDGE[rig][1] * (wide * blunt) ** 0.5 - NOSE_RIDGE[rig][0]) * g
         dz = (z - za) / (W['up'] if z > za else za - nb)
         X = max(w, xa + rx * math.sqrt(max(0.0, 1 - dz * dz)))
+        # (the ridge's own half width: the tip's, and under it in to the columella's)
+        low = 1 - math.sqrt(max(0.0, 1 - max(0.0, (zt - z) / (zt - nb)) ** 2))      # (a round: a quarter of an ellipse)
+        wr = w + (min(w, F['tip'] * (wide * blunt) ** 0.5) - w) * _smooth(zt + 0.012, zt, z)
+        wr += (F['col'] * wide ** 0.5 - wr) * low
         row = []
         for c in range(-NC, NC + 1):
             x = X * c / NC
-            ridge = m * max(0.0, 1 - (abs(x) / w) ** 2) ** (1.9 - 0.7 * g)      # (fuller at the tip)
-            d2 = ((abs(x) - xa) / rx) ** 2 + dz * dz
+            ridge = m * max(0.0, 1 - (abs(x) / wr) ** 2) ** (1.9 - 0.7 * g)      # (fuller at the tip)
+            d2 = ((abs(x) - xa) / rx) ** 2 + (dz if z > za else min(1.0, (za - z) / (za - nb - F['rise']))) ** 2
             wing = W['tall'] * full * T * max(0.0, 1 - d2) ** 1.1
-            h = 0.0 if abs(c) == NC or r in (0, NR) else (ridge ** 4 + wing ** 4) ** 0.25
+            h = 0.0 if abs(c) == NC or r in (0, NR) else (ridge ** 3 + wing ** 3) ** (1 / 3)
             # a nostril: the underside drawn up either side of the middle
             up = 0.0
             if z < zt and h > 0:
@@ -4793,7 +4811,11 @@ def hair_grow(pid, surf, st):
                 inner[j, i] = len(pts)
                 pts.append(Vector((C.x + ri * math.sin(a), C.y - ri * math.cos(a), z + (0.0 if i < NR - 1 else 0.0005))))
                 tips.append(mark)
-    pts[0] = Vector((C.x, C.y, max(z for _, z in top_r) + 0.0045))             # the crown: a little over the first ring
+    dome_ease(pts, grid, C, NA, NR, [surf.tucked(a) for a in cols])
+    # the crown, over the first ring by what the round of the head rises there
+    r1 = [pts[grid[j, 1]] for j in range(NA)]
+    rho1 = sum(math.hypot(p.x - C.x, p.y - C.y) for p in r1) / NA
+    pts[0] = Vector((C.x, C.y, sum(p.z for p in r1) / NA + rho1 ** 2 / (2 * HAIR_RN)))
 
     def split(a, b, c, d):
         """The quad a b c d as two triangles, creased along the diagonal that lies further out: a twisted quad (where
@@ -4837,7 +4859,123 @@ def hair_grow(pid, surf, st):
         faces += tf
         follow += [(0.6 * _smooth(C.z - 0.10, C.z - 0.30, p.z), 0.0) for p in tp]       # (tied to the head)
         tips += [(1.0, gloss, 1 / 255)] * len(tp)
-    return pts, faces, follow, (cols, ends), band, streak, tips
+    return pts, faces, follow, (cols, ends), band, streak, tips, (grid, NA, NR, aps)
+
+
+def dome_ease(pts, grid, C, NA, NR, tucked):
+    """The round of the head of hair eased (DOME): how far each point of the shell over the centre's level stands from
+    the centre, evened with its neighbours', never under the skin (it only loses `least` of its own distance).  The
+    skull under it is in flat faces a few centimetres wide, and the shell showed them as corners in its outline."""
+    R = {k: (pts[i] - C).length for k, i in grid.items()}
+    own = dict(R)
+    way = {k: (pts[i] - C).normalized() for k, i in grid.items()}
+
+    def free(k):                                             # (all of it over the ears' level, none near the hem,
+        #                                                      nor where the hair passes under an ear's rim)
+        if tucked[k[0]] and pts[grid[k]].z < C.z + 0.005:
+            return 0.0
+        return _smooth(DOME['z'][0], DOME['z'][1], pts[grid[k]].z - C.z) * _smooth(NR - 1, NR - 4, k[1])
+    W = {k: free(k) for k in grid}
+    for _ in range(DOME['turns']):
+        new = {}
+        for (j, i), r in R.items():
+            if W[j, i] <= 0:
+                continue
+            up = R[j, i - 1] if i > 1 else sum(R[q, 1] for q in range(NA)) / NA
+            m = (R[(j - 1) % NA, i] + R[(j + 1) % NA, i] + up + R[j, i + 1]) / 4
+            new[j, i] = max(own[j, i] - DOME['least'], r + (m - r) * 0.6 * W[j, i])
+        R.update(new)
+    for k, i in grid.items():
+        if W[k] > 0:
+            pts[i] = C + way[k] * R[k]
+
+
+def hair_locks(pid, C, st, pts, shell):
+    """Locks over the shell (LOCKS; a style's `locks`): tapering strips that run down it, a little arched across, their
+    edges in the shell and their ends lifting off it past the hem: (points, faces, neck weights, tips).  They break the
+    outline and part the light; the hem stays the style's."""
+    import random
+    L = {**LOCKS, **(st.get('locks') or {})}
+    if not L['n']:
+        return [], [], [], []
+    grid, NA, NR, aps = shell
+    rnd = random.Random(HAIR_SEED[pid] ^ 0x5f3759df)
+    gloss = st.get('gloss', 1.0)
+
+    def at(c, v):
+        """The shell at the column c and the row v (both with fractions)."""
+        j, i = int(math.floor(c)) % NA, min(int(v), NR - 2)
+        fc, fv = c - math.floor(c), v - i
+        a, b, d, e = (pts[grid[q % NA, r]] for q, r in ((j, i), (j + 1, i), (j, i + 1), (j + 1, i + 1)))
+        return (a * (1 - fc) + b * fc) * (1 - fv) + (d * (1 - fc) + e * fc) * fv
+
+    def column(ang):
+        """The column (with its fraction) at the angle ang round the shell's hem."""
+        ang %= 2 * math.pi
+        for j in range(NA):
+            a, b = turn[j], turn[j + 1]
+            if a <= ang <= b:
+                return j + (ang - a) / max(1e-6, b - a)
+        return 0.0
+    turn = []
+    for j in range(NA):
+        p = pts[grid[j, 4]]
+        turn.append(math.atan2(p.x - C.x, -(p.y - C.y)) % (2 * math.pi))
+    turn[0] = 0.0
+    turn.append(2 * math.pi)
+    out_p, out_f, out_t = [], [], []
+    M = L['parts']
+    for n in range(L['n']):
+        ang = 2 * math.pi * (n + rnd.uniform(-0.35, 0.35)) / L['n']
+        c0 = column(ang)
+        ap = aps[int(c0) % NA]
+        if any(abs(ap - az) < w + 8 for az, w in st.get('bridge', ())) or any(a < ap < b for a, b in L['not']):
+            continue
+        # (none where the hem runs along the strands - a swept fringe's edge, the temple of hair worn down: a lock's
+        # end is not its hem there, and stood off it as a barb)
+        ends = [pts[grid[(int(c0) + d) % NA, NR - 1]] for d in (-1, 0, 1, 2)]
+        if max(abs(a.z - b.z) / max(0.003, math.hypot(a.x - b.x, a.y - b.y)) for a, b in zip(ends, ends[1:])) > L['steep']:
+            continue
+        v0 = 1 + (NR - 3) * rnd.uniform(*L['from'])
+        lift = L['lift'] * rnd.uniform(0.6, 1.3)
+        half = L['half'] * rnd.uniform(0.7, 1.35)
+        drift = rnd.uniform(-1, 1) * L['drift']
+        hem = pts[grid[int(c0) % NA, NR - 1]].z - C.z
+        past = rnd.uniform(*L['past']['hang' if hem < -0.12 else 'front' if abs(ap) < 42 else 'side'])
+        mid = []
+        for k in range(M + 1):
+            t = k / M
+            v = v0 + (NR - 1 - v0) * t
+            mid.append(at(c0 + (column(ang + drift * t * t) - c0 + NA / 2) % NA - NA / 2, v))
+        # (past the hem: on the way it was going)
+        way = (mid[-1] - mid[-2]).normalized()
+        mid[-1] = mid[-1] + way * past
+        total = sum((mid[k + 1] - mid[k]).length for k in range(M))
+        run, base = 0.0, len(out_p)
+        for k, p in enumerate(mid):
+            t = k / M
+            if k:
+                run += (p - mid[k - 1]).length
+            along = (mid[min(k + 1, M)] - mid[max(k - 1, 0)]).normalized()
+            out = p - C if p.z > C.z else Vector((p.x - C.x, p.y - C.y, 0))
+            side = along.cross(out).normalized()
+            out = side.cross(along).normalized()
+            if out.dot(p - C) < 0:
+                out = -out
+            w = half * (0.25 + 0.75 * _smooth(0.0, 0.3, t)) * (1 - 0.94 * _smooth(0.5, 1.0, t))
+            h = lift * _smooth(0.0, 0.35, t) * (1 - 0.85 * _smooth(0.55, 1.0, t))
+            mark = (min(1.0, (total - run) / TIP_FAR), gloss, max(1 / 255, L['wisp'] / WISP_FAR))
+            for x, y in ((-1, -L['sink']), (0, h), (1, -L['sink'])):
+                out_p.append(p + side * (w * x) + out * (y if k else -L['sink']))
+                out_t.append(mark)
+        for k in range(M):
+            a, b = base + 3 * k, base + 3 * k + 3
+            out_f += [(a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1)]
+    fixed = []
+    for f in out_f:
+        a, b, c = (out_p[i] for i in f[:3])
+        fixed.append(f if (b - a).cross(c - a).dot(sum((out_p[i] for i in f), Vector()) / 4 - C) > 0 else tuple(reversed(f)))
+    return out_p, fixed, [hair_follow(C, p) for p in out_p], out_t
 
 
 def hair_band(C, pts, faces, B):
@@ -4848,7 +4986,7 @@ def hair_band(C, pts, faces, B):
     from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromPolygons(pts, [tuple(f) for f in faces])
     n = 2 * int(B['to'] / 5)
-    rings = []
+    rings, rs = [], []
     for k in range(n + 1):
         a = math.radians(-B['to'] + 2 * B['to'] * k / n)
         d = Vector((math.sin(a), 0.0, math.cos(a)))
@@ -4858,8 +4996,13 @@ def hair_band(C, pts, faces, B):
             hit = tree.ray_cast(o + d * 0.4, -d)[0]
             r = (hit - o).dot(d) if hit is not None else HAIR_RN
             ring += [(o, r - 0.004), (o, r + B['t'])]
-        r = max(ring[1][1], ring[3][1])                       # (level across its width)
-        rings.append([ring[0][0] + d * (r - B['t'] - 0.004), ring[1][0] + d * r, ring[3][0] + d * r, ring[2][0] + d * (r - B['t'] - 0.004)])
+        rs.append(max(ring[1][1], ring[3][1]))                # (level across its width)
+        rings.append((ring, d))
+    for _ in range(3):                                       # (a hoop: one even curve, never under the hair)
+        rs = [rs[0]] + [max(r, (rs[k] + r + rs[k + 2]) / 3) for k, r in enumerate(rs[1:-1])] + [rs[-1]]
+    for k, (ring, d) in enumerate(rings):
+        r = rs[k]
+        rings[k] = [ring[0][0] + d * (r - B['t'] - 0.004), ring[1][0] + d * r, ring[3][0] + d * r, ring[2][0] + d * (r - B['t'] - 0.004)]
     out, fs = [p for ring in rings for p in ring], []
     for k in range(n):
         a, b = 4 * k, 4 * k + 4
@@ -5280,10 +5423,10 @@ def head_1997(pid, head, body, arm, spec):
         st = dict(st, bridge=spec['bridge'])
     if spec.get('hairband'):
         st = dict(st, band=spec['hairband'])
-    pts, faces, follow, ends, band, streak, tips = hair_grow(pid, surf, st)
+    pts, faces, follow, ends, band, streak, tips, shell = hair_grow(pid, surf, st)
     under = None
     if st.get('under'):                                      # (the clipped hair under a two-block cut)
-        u_pts, u_faces, u_follow, u_ends, _, _, u_tips = hair_grow(pid, surf, st['under'])
+        u_pts, u_faces, u_follow, u_ends, _, _, u_tips, _ = hair_grow(pid, surf, st['under'])
         C, s_eq = surf.C, HAIR_RN * math.pi / 2
         cols = ends[0]
 
@@ -5329,6 +5472,11 @@ def head_1997(pid, head, body, arm, spec):
             pieces.append((name, [pts[i] * 1.0 for i in ring], [tuple(at[i] for i in faces[b]) for b in part]))
             weights += [follow[i] for i in ring]
             marks += [tips[i] for i in ring]
+    l_pts, l_faces, l_follow, l_tips = hair_locks(pid, surf.C, st, pts, shell)
+    if l_pts:
+        pieces.append(('Hair', l_pts, l_faces))
+        weights += l_follow
+        marks += l_tips
     col = spec['colors']
     hair = col.get('Hair', HAIR['black'])
     skin = col.get('Skin', SKIN['b'])
