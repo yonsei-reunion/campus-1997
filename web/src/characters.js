@@ -330,7 +330,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         vec3 hR = vec3( vRest.x, 0.0, vRest.z + 0.04 );
         hR /= max( length( hR ), 1e-4 );
         vec3 hT = cross( vec3( hR.z, slope * hR.z, - hR.x ), normal );
-        if ( dot( normal, hR ) < - 0.3 ) hT = - hT;              // (the inner side of hair that hangs)
+        if ( dot( normal, hR ) < - 0.3 && normal.y < 0.4 ) hT = - hT;   // (the inner side of hair that hangs, not the crown before the axis)
         if ( dot( hT, hT ) < 0.04 ) hT = cross( normal, cross( vec3( 0.0, - 1.0, 0.0 ), normal ) );
         #ifdef USE_SKINNING
           hT = ( skinMatrix * vec4( hT, 0.0 ) ).xyz;
