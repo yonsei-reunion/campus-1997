@@ -14,6 +14,8 @@ trailer/*.jpg
 .claude/settings.local.json
 data/raw/copernicus/
 tools/photofit/.cache/
+# tools/tapes.py · tapes_embed.mjs 가 받아 둔 곡 목록과 재생 확인 결과
+/.cache/
 .envrc
 web/public/assets/models/campus/
 # tools/vite.sh 가 쓰는 서버마다의 설정
