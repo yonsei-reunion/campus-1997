@@ -7,6 +7,8 @@
 //   &devtest=back:3        to the light page and back: the game as it was, or loaded anew; is it drawn
 //   &devtest=fps:x,y;x,y   on foot at each spot, the four ways round and the first way (north) once more: frames a second
 //                          there, and what one frame draws (a slow first row that is quick at the end was the arriving)
+//   &devtest=fill:x,y;x,y  facing north at each spot, at 1.5, 1.0 and 0.5 pixels a point, twice over: what filling the
+//                          screen costs apart from what is drawn
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
@@ -112,6 +114,28 @@ const TRIALS = {
         got.push(`${said(await frames(3500))} · ${await drawing()}`);
       }
       row(`${x}, ${y}: ${got.map((s, k) => `${'북서남동북'[k]} ${s}`).join('\n   ')}`);
+    }
+    end();
+  },
+  async fill() {
+    const Y = window.__y97, spots = ARG.split(';').map((s) => s.split(',').map(Number)).filter((s) => s.length >= 2 && s.every(Number.isFinite));
+    const was = Y.renderer.getPixelRatio(), at = (r) => Y.autoScale.apply(r);
+    Y.autoScale.done = true;
+    document.querySelector('#start').click();
+    await nap(3000);
+    await settled();
+    for (; st.i < spots.length; st.i++) {
+      const [x, y] = spots[st.i], got = [];
+      Y.player.teleport(x, y, 0);
+      show(`${x}, ${y}: 실리기를 기다리는 중`);
+      await nap(6000);
+      for (const k of [1.5, 1, 0.5, 1.5, 1, 0.5]) {
+        at(k);
+        await nap(800);
+        got.push(`${said(await frames(3000))} · ${await drawing()}`);
+      }
+      at(was);
+      row(`${x}, ${y} 북: ${got.join('\n   ')}`);
     }
     end();
   },
