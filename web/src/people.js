@@ -466,6 +466,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     el.addEventListener('pointercancel', up);
   }
 
+  const bar = $('.bar'), views = $('#zoom .views');
   const zoomEl = $('#zoom'), zoomStage = zoomEl.querySelector('.stage.one'), quarters = [...zoomEl.querySelectorAll('.stage.q')];
   function setFour(on) {
     four = on;
@@ -510,18 +511,22 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
   addEventListener('hashchange', () => { const id = idOf(); if (PEOPLE[id]) openZoom(id, false); else if (!zoomEl.hidden) closeZoom(location.hash.startsWith(prefix)); });
 
   // ---------------------------------------------------------------- drawing
+  // (the page's width, not innerWidth: a phone's browser widens that to whatever sticks out of the page, and a canvas
+  //  as wide as it would then hold it there)
   function fit() {
-    const w = innerWidth, h = innerHeight;
+    const w = document.documentElement.clientWidth, h = innerHeight;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     // (the canvas scrolls with the page between two frames, so the people do not lag behind their cards)
     canvas.style.transform = `translate(${scrollX}px, ${scrollY}px)`;
   }
-  function draw(slot, el = slot.el) {
-    const r = el.getBoundingClientRect(), H = innerHeight;
-    if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > innerWidth || r.width < 2) return;
+  // top, bottom: the part of the window people may be drawn in (the canvas lies over the page: under the bar of moves,
+  // or within the opened person's views)
+  function draw(slot, el, top0, bottom0) {
+    const r = el.getBoundingClientRect(), H = innerHeight, y0 = Math.max(r.top, top0), y1 = Math.min(r.bottom, bottom0);
+    if (y1 - y0 < 1 || r.right < 0 || r.left > document.documentElement.clientWidth || r.width < 2) return;
     renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
-    renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
+    renderer.setScissor(r.left, H - y1, r.width, y1 - y0);
     camera.aspect = r.width / r.height;
     // the whole person in view: 2.1 m of height at the person's place, or less of it across a narrow card; from near
     // (the opened person only) the head and the shoulders
@@ -558,7 +563,8 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);
-    const open = !zoomEl.hidden;
+    const open = !zoomEl.hidden, within = (open ? views : bar).getBoundingClientRect();
+    const y0 = Math.max(0, open ? within.top : within.bottom), y1 = open ? Math.min(innerHeight, within.bottom) : innerHeight;
     for (const s of slots) {
       if ((s === zoom) !== open) continue;
       if (HOOP.has(move[3]) && s.hp) hoopStep(s, dt * rate);
@@ -568,11 +574,11 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
         if (move[3]) ballStep(s, dt);
       }
       if (s === zoom && four) {
-        for (const q of quarters) { s.pivot.rotation.y = +q.dataset.yaw * Math.PI; draw(s, q); }
+        for (const q of quarters) { s.pivot.rotation.y = +q.dataset.yaw * Math.PI; draw(s, q, y0, y1); }
         continue;
       }
       s.pivot.rotation.y = yaw;
-      draw(s);
+      draw(s, s.el, y0, y1);
     }
   }
 
