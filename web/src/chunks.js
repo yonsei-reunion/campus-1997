@@ -52,6 +52,7 @@ export class CampusChunks {
     this.view = new THREE.Frustum();
     this.clip = new THREE.Matrix4();
     this.hidden = [];
+    this.parts = [];              // the meshes drawn in the place of some of them (towncover.js shows)
     this.cover = null;            // what the town's houses hide besides (towncover.js), set by main.js on phones
     this.coverable = [];          // the scene's other big meshes to try against it (the ground's tiles, 백양로,
                                   // the banners, the town's own houses)
@@ -156,8 +157,16 @@ export class CampusChunks {
       this._hide(f.group);
     }
     if (!this.cover?.on) return;
+    this.cover.aim(camera);
     for (const list of [this.groups.buildings.children, this.groups.landmarks.children, this.coverable]) {
-      for (const o of list) if (o.visible && this.cover.hides(o, this.view)) this._hide(o);
+      for (const o of [...list]) {                // (a copy: shows() adds meshes beside these)
+        if (!o.visible || o.userData.squares) continue;
+        if (this.cover.hides(o, this.view)) this._hide(o);
+        else {
+          const part = this.cover.shows(o, this.view);
+          if (part) { this._hide(o); part.visible = true; this.parts.push(part); }
+        }
+      }
     }
     for (const { root, len } of this.movers) {
       const p = root.position;
@@ -179,6 +188,8 @@ export class CampusChunks {
   restore() {
     this.shadowPass(true);
     this.hidden.length = 0;
+    for (const p of this.parts) p.visible = false;
+    this.parts.length = 0;
   }
 
   // the files within r of any of the points (campus x, y), the base ones with them

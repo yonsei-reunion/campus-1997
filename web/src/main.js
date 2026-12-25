@@ -3159,6 +3159,7 @@ async function main() {
       if (!townCover) {
         const { blocks, landmarks = [] } = campus.town;
         kitCull.cover = chunks.cover = townCover = new TownCover(solidMap(blocks, new Set(landmarks.map((d) => d.block))));
+        townCover.whole = SKIP.has('squares');
         chunks.movers = [...traffic.cars, ...(street?.cars ?? [])];
       }
       const town = [];

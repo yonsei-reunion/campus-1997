@@ -22,6 +22,8 @@ const STIR = 0.5;                                  // m: round a mesh's box, a t
 // 연세로, its side streets and 신촌 로터리's north side, with the houses REACH can meet from them (campus x, y)
 export const AREA = [-330, -1000, 150, -430];
 const NONE = -32768;
+const TURN = Math.cos(6 * Math.PI / 180), WIDER = 0.66;      // (a phone upright sees 15° to a side: 22°)
+const _dir = new THREE.Vector3(), _clip = new THREE.Matrix4();
 const ROW = 8;                                      // a block's wall from here up: 연세로's rows (blender/town.py YRO_WALL)
 
 // The rows' houses whose top storey stands back from their box (centres; tools/towncover_check.mjs names them: to be
@@ -78,6 +80,14 @@ export class TownCover {
     this.when = new Uint32Array(RAYS);               // the horizon a ray was last worked out for
     this.slope = BANDS.map(() => new Float32Array(RAYS));       // its slope with the houses within each of BANDS
     this.seen = new WeakMap();                       // hides()'s, of each mesh: { box, parts, stamp, hidden }
+    this.turn = 0;                                   // aim()'s
+    this.aimed = -1;
+    this.dir = new THREE.Vector3();
+    this.lens = [0, 0];
+    this.wide = new THREE.Frustum();
+    this.whole = false;                              // &skip=squares: no mesh cut for shows()
+    this.making = null;                              // { o, work }: the mesh being cut for shows()
+    this.split = new WeakMap();                      // shows()'s, of each mesh: squaresOf(), or null
   }
 
   // the camera (three's frame) of the frame to come, use: whether to hide anything at all; true if what is hidden
@@ -188,6 +198,126 @@ export class TownCover {
     s.stamp = this.stamp;
     return s.hidden;
   }
+
+  boxOf(o) { return this.seen.get(o).box; }          // (after hides())
+
+  // before shows(), each frame: whether the squares are to be picked anew, for a new horizon or a view turned TURN away.
+  // They are picked in a view that much wider, so that a head turned a little shows no gap
+  aim(camera) {
+    const e = camera.projectionMatrix.elements;
+    camera.getWorldDirection(_dir);
+    if (this.aimed === this.stamp && _dir.dot(this.dir) > TURN && e[0] === this.lens[0] && e[5] === this.lens[1]) return;
+    this.aimed = this.stamp;
+    this.dir.copy(_dir);
+    this.lens = [e[0], e[5]];
+    _clip.copy(camera.projectionMatrix);
+    _clip.elements[0] *= WIDER; _clip.elements[5] *= WIDER;
+    this.wide.setFromProjectionMatrix(_clip.multiply(camera.matrixWorldInverse));
+    this.turn++;
+  }
+
+  // of a big mesh that shows only here and there (hides() was false): the mesh that draws just the squares of it that
+  // show, or null for one drawn whole. It lies beside the big one, not drawn until then (chunks.js cull)
+  shows(o, view) {
+    if (!this.on || this.whole || !o.isMesh || !view.intersectsBox(this.seen.get(o).box)) return null;
+    let s = this.split.get(o);
+    if (s === undefined) {
+      // (one at a time, MAKE ms a frame: the campus' biggest take some tens of ms. Till then it is drawn whole)
+      this.making ??= { o, work: squaresOf(o) };
+      const at = this.making;                       // (perhaps another, begun before and out of the view since)
+      let got;
+      do {
+        if (this.spent > MAKE) return null;
+        const t = performance.now();
+        got = at.work.next();
+        this.spent += performance.now() - t;
+      } while (!got.done);
+      this.making = null;
+      this.split.set(at.o, got.value);
+      if (at.o !== o) return null;
+      s = got.value;
+    }
+    if (!s) return null;
+    if (s.stamp !== this.turn) {
+      s.stamp = this.turn;
+      let n = 0, same = true;
+      for (const q of s.squares) {
+        const on = this.wide.intersectsBox(q.box) && !this.hidesBox(q.box);
+        if (on !== q.on) { q.on = on; same = false; }
+        if (on) n++;
+      }
+      s.some = n < s.squares.length;
+      if (s.some && !same) s.fill();
+    }
+    return s.some ? s.mesh : null;
+  }
+}
+
+// A mesh cut by the 32 m squares its triangles' middles lie in: { squares: [{ box, on }], mesh, fill() }, where mesh has
+// the same vertices and an index of its own, which fill() sets to the triangles of the squares that are on, in the order
+// they had (of two at one depth the first drawn shows): one draw however many show. Null for one too small to be worth
+// it, in one square, or see-through. Stops after every STINT triangles or vertices, to go on in another frame
+const WHOLE_MAX = 2500, STINT = 2048;
+function* squaresOf(o) {
+  const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count;
+  if (n / 3 < WHOLE_MAX || n / 3 > PARTS_MAX || o.isInstancedMesh || o.isSkinnedMesh || !o.parent || Array.isArray(o.material)
+    || o.material.transparent || (P.data ?? P).array.length === 0 || (I && !I.array.length)) return null;
+  o.updateWorldMatrix(true, false);
+  const Index = P.count > 65535 ? Uint32Array : Uint16Array;
+  // (its own copy: the walker's BVH may put the mesh's index in another order meanwhile)
+  const all = I ? new Index(I.array) : new Index(n).map((_, i) => i);
+  const W = new Float32Array(P.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+    W[i * 3] = v.x; W[i * 3 + 1] = v.y; W[i * 3 + 2] = v.z;
+    if (i % STINT === STINT - 1) yield;
+  }
+  const of = new Map(), sq = new Uint16Array(n / 3), squares = [];
+  for (let t = 0; t < sq.length; t++) {
+    const a = all[t * 3] * 3, b = all[t * 3 + 1] * 3, c = all[t * 3 + 2] * 3;
+    const key = Math.floor((W[a] + W[b] + W[c]) / 3 / PART) * 4096 + Math.floor((W[a + 2] + W[b + 2] + W[c + 2]) / 3 / PART);
+    let k = of.get(key);
+    if (k === undefined) { of.set(key, k = squares.length); squares.push({ box: new THREE.Box3(), on: false }); }
+    sq[t] = k;
+    const { min, max } = squares[k].box;
+    for (const e of [a, b, c]) {
+      const x = W[e], y = W[e + 1], z = W[e + 2];
+      if (x < min.x) min.x = x; if (x > max.x) max.x = x;
+      if (y < min.y) min.y = y; if (y > max.y) max.y = y;
+      if (z < min.z) min.z = z; if (z > max.z) max.z = z;
+    }
+    if (t % STINT === STINT - 1) yield;
+  }
+  if (squares.length < 2) return null;
+  for (const q of squares) q.box.expandByScalar(STIR);
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(o.geometry.attributes)) g.setAttribute(k, a);
+  g.setIndex(new THREE.BufferAttribute(new Index(n), 1).setUsage(THREE.DynamicDrawUsage));
+  g.boundingBox = new THREE.Box3();
+  g.boundingSphere = new THREE.Sphere();
+  const mesh = new THREE.Mesh(g, o.material), back = new THREE.Matrix4().copy(o.matrixWorld).invert();
+  mesh.name = o.name;
+  mesh.renderOrder = o.renderOrder;
+  mesh.onBeforeRender = o.onBeforeRender;
+  mesh.receiveShadow = o.receiveShadow;
+  mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = mesh.visible = false;
+  mesh.matrix.copy(o.matrix); mesh.matrixWorld.copy(o.matrixWorld);
+  mesh.raycast = () => {};
+  mesh.userData.squares = true;
+  o.parent.add(mesh);
+  const fill = () => {
+    let k = 0;
+    g.boundingBox.makeEmpty();
+    for (const q of squares) if (q.on) g.boundingBox.union(q.box);
+    const to = g.index.array;
+    for (let t = 0; t < sq.length; t++) if (squares[sq[t]].on) { to[k++] = all[t * 3]; to[k++] = all[t * 3 + 1]; to[k++] = all[t * 3 + 2]; }
+    g.boundingBox.applyMatrix4(back).getBoundingSphere(g.boundingSphere);
+    g.setDrawRange(0, k);
+    g.index.clearUpdateRanges();
+    g.index.addUpdateRange(0, k);
+    g.index.needsUpdate = true;
+  };
+  return { squares, mesh, fill, stamp: 0, some: false };
 }
 
 // The boxes of an object's triangles by the square of the ground their boxes meet, each as wide as its square: 32 m, or a tenth

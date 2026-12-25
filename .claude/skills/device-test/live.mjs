@@ -7,6 +7,7 @@
 //   node .claude/skills/device-test/live.mjs iphone13 back:3 --tab 123        탭 번호를 채워 넣음
 //   node .claude/skills/device-test/live.mjs s23 lanes                        이름 붙은 시험(아래 NAMED)
 //   node .claude/skills/device-test/live.mjs s23 fps:-95,-700 --site https://…   다른 주소의 게임
+//   node .claude/skills/device-test/live.mjs iphone13 lanes --query 'gpulog&skip=squares'   진단 스위치를 붙여서
 //   node .claude/skills/device-test/live.mjs local via:3 --port 5300          Live 에 가기 전에 이 기계의 헤드리스로(bfcache 를 켬)
 //
 // 시험: kept(떠난 페이지가 메모리에 남는지: 아이폰에서 none 은 남고 nostore 는 남지 않아야 함) ·
@@ -36,7 +37,7 @@ export function liveAddress(device, url) {
 // 끝날 때까지의 어림(초): 기기 켜기 25 + 시험
 export function seconds(plan) {
   const [kind, arg = ''] = (NAMED[plan] ?? plan).split(/:(.*)/s), [n = 10, rest = 0] = arg.split(',').map(Number);
-  return 25 + ({ again: (12 + rest) * (n || 10), via: 14 * (+arg || 10), back: 25 + 8 * (+arg || 3), fps: 45 + 26 * arg.split(';').length, fill: 45 + 30 * arg.split(';').length, jokgu: 65 + (+arg || 60), kept: 20 }[kind] ?? 60);
+  return 25 + ({ again: (12 + rest) * (n || 10), via: 14 * (+arg || 10), back: 25 + 8 * (+arg || 3), fps: 45 + 26 * arg.split(';').length, fill: 60 + 35 * arg.split(';').length, jokgu: 65 + (+arg || 60), kept: 20 }[kind] ?? 60);
 }
 
 async function local(plan, port) {
@@ -64,7 +65,7 @@ if (!device || !plan) {
 } else if (device === 'local') {
   await local(plan, opt('port', '5300'));
 } else {
-  const tabId = +opt('tab', 0), url = liveAddress(device, gameAddress(plan, { site: opt('site', SITE) })), s = seconds(plan);
+  const tabId = +opt('tab', 0), url = liveAddress(device, gameAddress(plan, { site: opt('site', SITE), query: opt('query', 'gpulog') })), s = seconds(plan);
   console.log(url);
   console.log(`어림 ${s}초. 한 번의 browser_batch 는 80초까지: 아래를 넣고, 화면의 「== 끝」이 보일 때까지 wait · screenshot 을 되풀이`);
   const wait = (n) => Array.from({ length: Math.ceil(n / 10) }, () => ({ name: 'computer', input: { action: 'wait', duration: 10, tabId } }));

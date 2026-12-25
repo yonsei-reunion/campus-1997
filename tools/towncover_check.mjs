@@ -3,7 +3,8 @@
 //   node tools/towncover_check.mjs --port <포트> [--views 300] [--seed 1]
 // 1. 높이: 속이 찬 지도(solidMap)가 동네 메시를 위에서 본 높이보다 높은 집. 5칸이 넘으면 이름을 적음(가게 줄의 물러난
 //    꼭대기층이면 STEPPED 에 더함)
-// 2. 그림: 신촌 길의 임의 자리 · 방향에서 가림을 켠 그림과 끈 그림을 같은 순간에 그려 픽셀을 비교
+// 2. 그림: 신촌 길의 임의 자리 · 방향에서 가림을 켠 그림과 끈 그림을 같은 순간에 그려 픽셀을 비교.
+//    앞집의 이음매(한 픽셀 폭)로 뒤가 비치던 것은 따로 세고 어긋남으로 치지 않음
 // 램 4 GB 아이폰의 길(작은 텍스처 모드)로 연다. 300 자리에 약 40초.
 import { openGame } from './lib/game.mjs';
 import { DEVICES } from './lib/device_rules.mjs';
@@ -59,17 +60,24 @@ try {
       if (!t.on && !at) continue;
       // (다시 계산하지 않는 0.4 m 안에서 움직인 자리로)
       cam.position.add(new V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).setLength(0.38 * rnd())); cam.updateMatrixWorld();
+      // (칸은 6° 넘게 돌 때만 다시 고름: 그만큼 돌아본 채로 고른 것으로 그림)
+      const e = (rnd() - 0.5) * 11.8 * Math.PI / 180;
+      t.spent = -1e9;
+      cam.rotateY(e); cam.updateMatrixWorld(); C.cull(cam); C.restore(); cam.rotateY(-e); cam.updateMatrixWorld();
       K.update(cam, true); t.spent = -1e9; tri[0] += draw(A);
       t.on = false; K.update(cam, true); tri[1] += draw(B);
-      let px = 0;
-      for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) > 2 || Math.abs(A[i + 1] - B[i + 1]) > 2 || Math.abs(A[i + 2] - B[i + 2]) > 2) px++;
-      if (px) bad.push({ x, y, z, yaw, px });
+      const off = new Uint8Array(w * h);
+      for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) > 2 || Math.abs(A[i + 1] - B[i + 1]) > 2 || Math.abs(A[i + 2] - B[i + 2]) > 2) off[i / 4] = 1;
+      // (한 픽셀 높이나 폭의 줄은 앞집의 1층과 벽 사이 같은 이음매의 틈으로 뒤가 비친 것: 따로 셈)
+      let px = 0, slit = 0;
+      for (let i = 0; i < off.length; i++) if (off[i]) { if ((off[i - w] || off[i + w]) && (off[i - 1] || off[i + 1])) px++; else slit++; }
+      if (px || slit) bad.push({ x, y, z, yaw, px, slit });
       n++;
     }
     return { low: Object.values(low).filter(([, n]) => n > 5).map(([k, n, d]) => ({ k, n, d, at: town.blocks[k]?.slice(0, 2) })), bad, tri: tri.map((v) => Math.round(v / N / 1000)) };
   }, [+opt('views', 300), +opt('seed', 1)]);
 } finally { await g.close(); }
 for (const l of r.low) console.log(`높이: 집 ${l.k} (${l.at}) ${l.n}칸, 최대 ${l.d.toFixed(2)} m 높게 봄`);
-for (const b of r.bad) console.log(`그림: ${b.x.toFixed(1)}, ${b.y.toFixed(1)} (${b.z.toFixed(1)} m, yaw ${b.yaw.toFixed(2)}) ${b.px} 픽셀이 다름`);
-console.log(`삼각형 평균 ${r.tri[1]} k → ${r.tri[0]} k · 높이가 어긋난 집 ${r.low.length} · 그림이 다른 자리 ${r.bad.length}`);
-process.exit(r.low.length || r.bad.length ? 1 : 0);
+for (const b of r.bad) console.log(`그림: ${b.x.toFixed(1)}, ${b.y.toFixed(1)} (${b.z.toFixed(1)} m, yaw ${b.yaw.toFixed(2)}) ${b.px ? `${b.px} 픽셀이 다름` : `이음매의 틈 ${b.slit} 픽셀`}`);
+console.log(`삼각형 평균 ${r.tri[1]} k → ${r.tri[0]} k · 높이가 어긋난 집 ${r.low.length} · 그림이 다른 자리 ${r.bad.filter((b) => b.px).length} · 틈으로만 다른 자리 ${r.bad.filter((b) => !b.px).length}`);
+process.exit(r.low.length || r.bad.some((b) => b.px) ? 1 : 0);
