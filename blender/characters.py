@@ -5214,6 +5214,10 @@ def glasses_line(L):
     return (L['eyes'][0][0].z + L['eyes'][0][1].z) / 2 - 0.001
 
 
+TEMPLE = dict(n=6, off=(0.0025, 0.0))   # the glasses' arms: so many pieces, so far off the skin (m) by the rim and
+#                                       by the ear (there under the hair, which lies close where it is tied back)
+
+
 def face_glasses(surf, L, rig, face, sunk=0.0):
     """Round-cornered rims a centimetre off the eyes, a bridge, and temples back to the ears: (points, faces).  The
     frame and the rims' thickness are faces.py's, which draws the same glasses for the game to show from further off.
@@ -5237,14 +5241,34 @@ def face_glasses(surf, L, rig, face, sunk=0.0):
         for q in range(N):
             a, b = base + 2 * q, base + 2 * ((q + 1) % N)
             faces.append((a, b, b + 1, a + 1) if sx > 0 else (a, a + 1, b + 1, b))
-        # the temple, from the rim's outer top corner to over the ear
+        # the temple, from the rim's outer top corner to over the ear: in TEMPLE pieces, each point pushed out to
+        # `off` over the head's side where the straight line lies in the flesh (the temple of a head is wider than
+        # that line: the arm vanished a finger's width behind the rim)
         x0, x1 = ex + W * 1.02, ear[0].x + 0.006
-        y1 = (ear[0].y + ear[1].y) / 2
+        y0, y1 = y + 0.10 * W, (ear[0].y + ear[1].y) / 2
         z0 = ez + H * 0.45
+        line = []
+        for q in range(TEMPLE['n'] + 1):
+            t = q / TEMPLE['n']
+            line.append([x0 + (x1 + 0.004 - x0) * t, y0 + (y1 - y0) * t, z0 + 0.006 * t])
+        for q, p in enumerate(line[1:-1], 1):
+            off = TEMPLE['off'][0] + (TEMPLE['off'][1] - TEMPLE['off'][0]) * q / TEMPLE['n']
+            for z in (p[2], p[2] + T):
+                hit = surf.scalp.ray_cast(Vector((sx * 0.3, p[1], z)), Vector((-sx, 0, 0)), 0.3)
+                if hit[0] is not None:
+                    p[0] = max(p[0], sx * hit[0].x + off)
+        # (an arm bows out, never in: over every hollow it runs straight from one high place to the next)
+        for q in range(1, TEMPLE['n']):
+            for a in range(q):
+                for b in range(q + 1, TEMPLE['n'] + 1):
+                    p, u, v = line[q], line[a], line[b]
+                    p[0] = max(p[0], u[0] + (v[0] - u[0]) * (p[1] - u[1]) / (v[1] - u[1]))
         base = len(pts)
-        pts += [Vector((sx * x0, y + 0.10 * W, z0)), Vector((sx * x0, y + 0.10 * W, z0 + T)),
-                Vector((sx * (x1 + 0.004), y1, z0 + 0.006 + T)), Vector((sx * (x1 + 0.004), y1, z0 + 0.006))]
-        faces.append((base, base + 1, base + 2, base + 3) if sx < 0 else (base + 3, base + 2, base + 1, base))
+        for px, py, pz in line:
+            pts += [Vector((sx * px, py, pz)), Vector((sx * px, py, pz + T))]
+        for q in range(TEMPLE['n']):
+            a = base + 2 * q
+            faces.append((a, a + 1, a + 3, a + 2) if sx < 0 else (a + 2, a + 3, a + 1, a))
     # the bridge
     xi = ex - W
     y = surf.front(xi, ez)[0].y - 0.011
