@@ -12,6 +12,9 @@
 //   &devtest=parts:x,y;x,y facing north at each spot at 1.5 pixels a point, twice over: as it is, with the other way of
 //                          drawing the scene (post.js: the ambient occlusion, or 4x MSAA with or without a second MSAA
 //                          target for the film pass, or neither), and without the ground or the cut-out leaves
+//   &devtest=cheap:x,y;x,y the same with cheaper ways: the ambient occlusion with fewer samples, MSAA on a 32-bit target
+//                          or with two samples, and the ground's shader without its environment light, baked sun
+//                          shadow, haze and cloud shadows, or textures
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
@@ -142,7 +145,7 @@ const TRIALS = {
     }
     end();
   },
-  async parts() {
+  async parts(t, cheap = false) {
     const Y = window.__y97, P = Y.post, c = P.composer, rts = [c.renderTarget1, c.renderTarget2];
     const spots = ARG.split(';').map((s) => s.split(',').map(Number)).filter((s) => s.length >= 2 && s.every(Number.isFinite));
     const hq = P.hq, was = rts.map((t) => t.samples), hidden = [];
@@ -152,8 +155,36 @@ const TRIALS = {
       [one, two].forEach((n, i) => { if (rts[i].samples !== n) { rts[i].samples = n; rts[i].dispose(); } });
     };
     const hide = (test) => Y.scene.traverse((o) => { if (o.isMesh && o.layers.mask && [o.material].flat().some((m) => test(o, m))) { hidden.push([o, o.layers.mask]); o.layers.mask = 0; } });
-    const back = () => { for (const [o, m] of hidden) o.layers.mask = m; hidden.length = 0; way(hq, ...was); };
-    const WAYS = [
+    const format = rts[0].texture.format, ao = P.ao.configuration, mode = [ao.aoSamples, ao.denoiseSamples, ao.denoiseIterations];
+    const back = () => {
+      for (const [o, m] of hidden) o.layers.mask = m;
+      hidden.length = 0;
+      if (rts[0].texture.internalFormat) { rts[0].texture.internalFormat = null; rts[0].texture.format = format; rts[0].dispose(); }
+      [ao.aoSamples, ao.denoiseSamples, ao.denoiseIterations] = mode;
+      if (ground && ground.onBeforeCompile !== own[0]) { [ground.onBeforeCompile, ground.customProgramCacheKey] = own; ground.needsUpdate = true; }
+      way(hq, ...was);
+    };
+    let ground = null;
+    Y.scene.traverse((o) => { if (o.isMesh && /^terrain_south/.test(o.name)) ground ??= o.material; });
+    const own = ground && [ground.onBeforeCompile, ground.customProgramCacheKey];
+    // the ground's shader with a piece of it taken out: its text edited after every edit of the game's own
+    const without = (key, edit) => {
+      if (!ground) return;
+      ground.onBeforeCompile = (sh, r) => { own[0].call(ground, sh, r); const was = sh.fragmentShader; sh.fragmentShader = edit(was); if (sh.fragmentShader === was) row(`!! ${key}: 바뀐 것이 없음`); };
+      ground.customProgramCacheKey = () => `${own[1].call(ground)}|devtest-${key}`;
+      ground.needsUpdate = true;
+    };
+    const WAYS = cheap ? [
+      ['지금', () => {}],
+      ['AO 적게', () => { ao.aoSamples = 8; ao.denoiseSamples = 4; ao.denoiseIterations = 1; }],
+      ['MSAA 32비트', () => { way(false, 4, 0); rts[0].texture.internalFormat = 'R11F_G11F_B10F'; rts[0].texture.format = 1022; rts[0].dispose(); }],      // (RGB)
+      ['MSAA 2배', () => way(false, 2, 0)],
+      ['둘 다 없음', () => way(false, 0, 0)],
+      ['땅 환경광 없이', () => without('env', (f) => f.replace('#include <lights_fragment_maps>', ''))],
+      ['땅 해 그림자 없이', () => without('sun', (f) => f.replace('bakedSun = sunBaked();', 'bakedSun = 1.0;'))],
+      ['땅 안개 · 구름 없이', () => without('fog', (f) => f.replace('y97CloudPx = y97Cloud(vY97World);', 'y97CloudPx = 1.0;').replace(/gl_FragColor\.rgb = mix\(gl_FragColor\.rgb, y97FogColor[^;]*;/, ''))],
+      ['땅 텍스처 없이', () => without('tex', (f) => f.replace('#include <common>', '#include <common>\n#define textureGrad(a, b, c, d) vec4(0.5)'))],
+    ] : [
       ['지금', () => {}], ['AO', () => way(true, 0, 0)], ['MSAA 둘', () => way(false, 4, 4)], ['MSAA 하나', () => way(false, 4, 0)], ['둘 다 없음', () => way(false, 0, 0)],
       ['땅 없이', () => hide((o) => /^terrain_(near|south|north)/.test(o.name))], ['잎 없이', () => hide((o, m) => m.alphaTest > 0)],
     ];
@@ -170,15 +201,17 @@ const TRIALS = {
       for (let n = 0; n < 2; n++) for (const [k, [name, set]] of WAYS.entries()) {
         show(`${x}, ${y}: ${name}`);
         set();
-        await nap(800);
+        await nap(cheap ? 1500 : 800);           // (a shader to link)
         got[k].push((await frames(3000)).slice(0, 2).map((v) => v.toFixed(0)).join('/'));
         if (!k) draws = await drawing();
         back();
       }
+      if (cheap && !Y.renderer.getContext().getExtension('EXT_color_buffer_float')) row('32비트 대상에 그릴 수 없는 기기: 「MSAA 32비트」는 무시할 것');
       row(`${x}, ${y} 북(중앙값/느린 5%) ${draws}\n   ${WAYS.map(([name], k) => `${name} ${got[k].join(' · ')}`).join('\n   ')}`);
     }
     end();
   },
+  cheap(t) { return TRIALS.parts(t, true); },
   async jokgu() {
     const Y = window.__y97;
     document.querySelector('#start').click();
