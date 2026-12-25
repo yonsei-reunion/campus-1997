@@ -646,7 +646,10 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         // the upper teeth: under the upper lip, never the whole of the gap; more of them in a smile, hardly any while
         // the lips are only just apart; darker up under the lip and towards the corners
         float fTh = min( ${FACE_ACT.teeth[0].toFixed(4)} + ${FACE_ACT.teeth[1].toFixed(4)} * uFaceAct.y, 0.62 * fGap );
-        pTeeth = ( 1.0 - smoothstep( 0.75 * fTh, fTh, fA ) ) * ( 1.0 - smoothstep( 0.38, 0.72, abs( fT ) ) )
+        // (as much of them as a pixel can show: a band of teeth lower than a pixel came out as a row of bright dots, and
+        // is left dark. fPx: a pixel on the face, of the cell; by the place, not by fA, whose slope jumps at the strip's edge)
+        float fPx = min( length( dFdx( vViewPosition ) ), length( dFdy( vViewPosition ) ) ) / uFaceAct.w;
+        pTeeth = smoothstep( 0.8, 2.0, fTh / fPx ) * ( 1.0 - smoothstep( min( 0.75 * fTh, fTh - fPx ), fTh, fA ) ) * ( 1.0 - smoothstep( 0.38, 0.72, abs( fT ) ) )
           * min( 1.0, 0.75 * smoothstep( 0.012, 0.034, uFaceAct.x ) + 0.8 * uFaceAct.y ) * ( 0.55 + 0.45 * smoothstep( 0.0, fTh, fA ) );
         drawn = textureGrad( map, pFaceUv, dFdx( vMapUv ) * 0.5946, dFdy( vMapUv ) * 0.5946 );
       } else drawn = texture2D( map, ${FINE ? 'pFaceUv' : 'vMapUv'}, ${FACE_BIAS} );
