@@ -55,7 +55,9 @@ start)
 import base from './vite.config.js';
 export default async (env) => {
   const c = typeof base === 'function' ? await base(env) : base;
-  return { ...c, cacheDir: '$d/vitecache' };
+  // 심볼릭 링크로 건 node_modules 는 트리 밖이라, 허용하지 않으면 글꼴(@fontsource 의 woff2)이 403 으로 막힌다
+  const allow = [...(c.server?.fs?.allow || []), '$tree', '$(realpath "$tree/web/node_modules")'];
+  return { ...c, cacheDir: '$d/vitecache', server: { ...(c.server || {}), fs: { ...(c.server?.fs || {}), allow } } };
 };
 EOF
   echo "$tree" > "$d/tree"
