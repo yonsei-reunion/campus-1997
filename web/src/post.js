@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { N8AOPass } from 'n8ao';
-import { MOBILE } from './util.js';
+import { MOBILE, SKIP } from './util.js';
 import { DITHER } from './materials.js';
 
 const FilmShader = {
@@ -438,6 +438,12 @@ function skinAO(ao) {
   ao.configureEffectCompositer(ao.configuration.logarithmicDepthBuffer, ao.camera.isOrthographicCamera);
 }
 
+// Phones draw the scene and one full-screen pass: no ambient occlusion (the halls carry theirs baked, the people their
+// blob shadows) and no MSAA, and the film pass writes the screen itself, tone mapping and encoding with it. Every
+// full-screen pass and every sample counts there (iPhone 13: TECH_NOTE.md 「폰의 후처리」). &skip=lean: with the
+// ambient occlusion and the passes apart, as before
+const LEAN = MOBILE && !SKIP.has('lean');
+
 export class Post {
   constructor(renderer, scene, camera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -458,20 +464,24 @@ export class Post {
     skinAO(this.ao);
     this.render = new RenderPass(scene, camera);
     // The N8AO path has no MSAA (below), so it gets TAA (SMAA when set so: setAA('smaa'), made when first asked for),
-    // and the small bloom; not on phones, where every full-screen pass counts (the RenderPass path keeps its 4x MSAA
-    // and goes without bloom)
+    // and the small bloom; not on phones (the desktop's RenderPass path keeps its 4x MSAA and goes without bloom)
     this.smaa = null;
     this.taa = MOBILE ? null : new TAA();
     this.bloom = MOBILE ? null : new Bloom();
     this.eye = this.taa ? new EyeAdapt() : null;      // (with TAA only: it measures the TAA output)
     this.film = new ShaderPass(FilmShader);
+    if (LEAN) {
+      const m = this.film.material;
+      m.fragmentShader = m.fragmentShader.replace(/\}\s*$/, '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}');
+      m.userData.toScreen = true;               // (warmup.js: its program is the screen's)
+    }
     this.film.uniforms.tBloom.value = this.bloom?.texture ?? null;
     if (this.taa) this.taa.depth = () => this.ao.beautyRenderTarget.depthTexture;   // (N8AO draws the scene)
     if (this.taa) this.taa.onOutput = (t) => { this.film.uniforms.tDiffuse.value = t; if (this.bloom) this.bloom.src = t; this.eye.src = t; };
     if (this.eye) this.eye.onOutput = (t) => { this.film.uniforms.tEye.value = t; };
     this.output = new OutputPass();
     this.camera = camera;
-    this.hq = true;
+    this.hq = !LEAN;
     this.aa = 'taa';
     this._build();
   }
@@ -480,7 +490,7 @@ export class Post {
     // MSAA only where the scene itself is drawn into the composer's targets (RenderPass). N8AO draws the scene into
     // its own single-sample target and then fills these with full-screen passes only: 4 samples there would just be
     // 4x the memory (two half-float screens) and a resolve after every pass.
-    const samples = this.hq ? 0 : 4;
+    const samples = this.hq || LEAN ? 0 : 4;
     for (const rt of [c.renderTarget1, c.renderTarget2]) {
       if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
     }
@@ -497,7 +507,7 @@ export class Post {
     if (this.hq && this.bloom) { this.bloom.setSize(w, h); c.addPass(this.bloom); }
     if (this.bloom) this.bloom.src = null;            // (set by the TAA pass each frame)
     c.addPass(this.film);
-    c.addPass(this.output);
+    if (!LEAN) c.addPass(this.output);
     // with TAA the bloom and the film read its history target (no copy into the composer's buffers)
     this.film.textureID = taa ? 'tTaa' : 'tDiffuse';
     this.film.uniforms.uBloom.value = this.hq && this.bloom ? BLOOM : 0;

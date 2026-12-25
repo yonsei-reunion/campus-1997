@@ -12,9 +12,8 @@
 //   &devtest=parts:x,y;x,y facing north at each spot at 1.5 pixels a point, twice over: as it is, with the other way of
 //                          drawing the scene (post.js: the ambient occlusion, or 4x MSAA with or without a second MSAA
 //                          target for the film pass, or neither), and without the ground or the cut-out leaves
-//   &devtest=cheap:x,y;x,y the same with cheaper ways: the ambient occlusion with fewer samples, MSAA on a 32-bit target
-//                          or with two samples, and the ground's shader without its environment light, baked sun
-//                          shadow, haze and cloud shadows, or textures
+//   &devtest=cheap:x,y;x,y the same with cheaper ways: MSAA with two samples, the ground's textures with less anisotropy, and
+//                          the ground's shader without its environment light or its textures
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
@@ -44,7 +43,7 @@ async function drawn() {
   return info.frame > was ? `화면을 그림` : '그리지 않음';
 }
 
-// the frames of `ms`: [the median a second, the slowest twentieth's, the longest gap in ms]
+// the frames of `ms`: [the median a second, the slowest twentieth's, the longest gap in ms, the mean a second]
 async function frames(ms) {
   const gaps = [], end = performance.now() + ms;
   let last = 0;
@@ -54,9 +53,9 @@ async function frames(ms) {
   });
   gaps.sort((a, b) => a - b);
   const at = (q) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] || Infinity;
-  return [1000 / at(0.5), 1000 / at(0.95), at(1)];
+  return [1000 / at(0.5), 1000 / at(0.95), at(1), gaps.length * 1000 / gaps.reduce((a, b) => a + b, 0)];
 }
-const said = ([mid, low, gap]) => `${mid.toFixed(0)} (느린 5% ${low.toFixed(0)}, 멈춤 ${gap.toFixed(0)} ms)`;
+const said = ([mid, low, gap, mean]) => `${mid.toFixed(0)} (평균 ${mean.toFixed(0)}, 느린 5% ${low.toFixed(0)}, 멈춤 ${gap.toFixed(0)} ms)`;
 
 // what one frame draws, all its passes (the renderer sets its count back at each pass), and at how many pixels a point
 async function drawing() {
@@ -155,12 +154,10 @@ const TRIALS = {
       [one, two].forEach((n, i) => { if (rts[i].samples !== n) { rts[i].samples = n; rts[i].dispose(); } });
     };
     const hide = (test) => Y.scene.traverse((o) => { if (o.isMesh && o.layers.mask && [o.material].flat().some((m) => test(o, m))) { hidden.push([o, o.layers.mask]); o.layers.mask = 0; } });
-    const format = rts[0].texture.format, ao = P.ao.configuration, mode = [ao.aoSamples, ao.denoiseSamples, ao.denoiseIterations];
     const back = () => {
       for (const [o, m] of hidden) o.layers.mask = m;
       hidden.length = 0;
-      if (rts[0].texture.internalFormat) { rts[0].texture.internalFormat = null; rts[0].texture.format = format; rts[0].dispose(); }
-      [ao.aoSamples, ao.denoiseSamples, ao.denoiseIterations] = mode;
+      if (cheap) aniso(8);
       if (ground && ground.onBeforeCompile !== own[0]) { [ground.onBeforeCompile, ground.customProgramCacheKey] = own; ground.needsUpdate = true; }
       way(hq, ...was);
     };
@@ -174,15 +171,22 @@ const TRIALS = {
       ground.customProgramCacheKey = () => `${own[1].call(ground)}|devtest-${key}`;
       ground.needsUpdate = true;
     };
+    // (the ground's textures read with fewer steps along the view)
+    const aniso = (n) => {
+      const R = Y.renderer, gl = R.getContext(), ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (!ext || !ground) return;
+      for (const { value: v } of Object.values(R.properties.get(ground).uniforms)) {
+        const t = v?.isTexture && v.anisotropy > 1 && R.properties.get(v).__webglTexture;
+        if (t) { R.state.bindTexture(gl.TEXTURE_2D, t); gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, n); }
+      }
+    };
     const WAYS = cheap ? [
       ['지금', () => {}],
-      ['AO 적게', () => { ao.aoSamples = 8; ao.denoiseSamples = 4; ao.denoiseIterations = 1; }],
-      ['MSAA 32비트', () => { way(false, 4, 0); rts[0].texture.internalFormat = 'R11F_G11F_B10F'; rts[0].texture.format = 1022; rts[0].dispose(); }],      // (RGB)
+      ['AO', () => way(true, 0, 0)],
       ['MSAA 2배', () => way(false, 2, 0)],
-      ['둘 다 없음', () => way(false, 0, 0)],
+      ['땅 비등방 4', () => aniso(4)],
+      ['땅 비등방 2', () => aniso(2)],
       ['땅 환경광 없이', () => without('env', (f) => f.replace('#include <lights_fragment_maps>', ''))],
-      ['땅 해 그림자 없이', () => without('sun', (f) => f.replace('bakedSun = sunBaked();', 'bakedSun = 1.0;'))],
-      ['땅 안개 · 구름 없이', () => without('fog', (f) => f.replace('y97CloudPx = y97Cloud(vY97World);', 'y97CloudPx = 1.0;').replace(/gl_FragColor\.rgb = mix\(gl_FragColor\.rgb, y97FogColor[^;]*;/, ''))],
       ['땅 텍스처 없이', () => without('tex', (f) => f.replace('#include <common>', '#include <common>\n#define textureGrad(a, b, c, d) vec4(0.5)'))],
     ] : [
       ['지금', () => {}], ['AO', () => way(true, 0, 0)], ['MSAA 둘', () => way(false, 4, 4)], ['MSAA 하나', () => way(false, 4, 0)], ['둘 다 없음', () => way(false, 0, 0)],
@@ -202,12 +206,11 @@ const TRIALS = {
         show(`${x}, ${y}: ${name}`);
         set();
         await nap(cheap ? 1500 : 800);           // (a shader to link)
-        got[k].push((await frames(3000)).slice(0, 2).map((v) => v.toFixed(0)).join('/'));
+        got[k].push((await frames(3000)).slice(0, 4).filter((v, i) => i !== 2).map((v) => v.toFixed(0)).join('/'));
         if (!k) draws = await drawing();
         back();
       }
-      if (cheap && !Y.renderer.getContext().getExtension('EXT_color_buffer_float')) row('32비트 대상에 그릴 수 없는 기기: 「MSAA 32비트」는 무시할 것');
-      row(`${x}, ${y} 북(중앙값/느린 5%) ${draws}\n   ${WAYS.map(([name], k) => `${name} ${got[k].join(' · ')}`).join('\n   ')}`);
+      row(`${x}, ${y} 북(중앙값/느린 5%/평균) ${draws}\n   ${WAYS.map(([name], k) => `${name} ${got[k].join(' · ')}`).join('\n   ')}`);
     }
     end();
   },

@@ -167,7 +167,7 @@ export async function compilePasses(renderer, passes, target, { budget = 40, res
   for (const m of mats) {
     quad.material = m;
     const prev = renderer.getRenderTarget();   // (the game's frames may draw between two slices)
-    renderer.setRenderTarget(target);
+    renderer.setRenderTarget(m.userData.toScreen ? null : target);     // (tone-mapped and encoded where it draws to the screen)
     renderer.compile(quad, cam);
     renderer.setRenderTarget(prev);
     for (const p of renderer.info.programs) if (!linked.has(p)) { linked.add(p); p.getUniforms(); }
