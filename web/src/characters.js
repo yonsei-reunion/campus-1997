@@ -183,6 +183,9 @@ const NO_FACE = { value: null }, NO_NEAR = { value: 0 }, NO_GAZE = { value: new 
 // a warm band where the sun's light ends (of the sun's light, at its most); through: the sun behind thin skin (an
 // ear: the model's `thin`, in the attribute `leg` of skin) shines through it red; pore: the height of the skin's
 // grain from very near, m (desktop)
+// sky (desktop): how much of the colour of the light from all round (the blue of the sky, from which fair skin in the shade
+// went grey) gives way to `warm` of the same brightness
+const SKIN_SKY = { k: 0.6, warm: [1.07, 0.98, 0.95] };
 const SKIN_SUN = { scatter: 0.24, through: 0.32, pore: 0.000035 };
 // a near face's skin is not the same all over (desktop; pZone in the shader, by the place on the face's cell). deep: how
 // deep the coarse pores of the nose and the inner cheeks are, m; fine: the grain on the brow and the outer cheeks, of
@@ -855,7 +858,12 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         // the shut-in places: skin shades warm (the light that gets there has been through skin), the rest grey
         // (hair: a head of it is strands with light between them, its shut-in side is dark but no black hole)
         vec3 pShade = mix( vec3( 1.0 ), mix( vec3( ${HAIR.deep.toFixed(2)} * pHair ), vec3( 0.62, 0.40, 0.33 ), pSkin ), vPart.z * mix( 1.0, 0.75, pSkin ) );
-        reflectedLight.indirectDiffuse *= pShade;
+${FINE ? `        if ( pSkin > 0.0 ) {
+          vec3 kS = reflectedLight.indirectDiffuse / max( material.diffuseColor, vec3( 0.02 ) );      // (SKIN_SKY)
+          kS = mix( kS, dot( kS, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( ${SKIN_SKY.warm.map((v) => v.toFixed(3)).join(', ')} ), ${SKIN_SKY.k.toFixed(2)} * pSkin );
+          reflectedLight.indirectDiffuse = kS * max( material.diffuseColor, vec3( 0.02 ) );
+        }
+` : ''}        reflectedLight.indirectDiffuse *= pShade;
         reflectedLight.indirectSpecular *= 1.0 - vPart.z;
         reflectedLight.directDiffuse *= mix( vec3( 1.0 ), pShade, 0.4 );
         reflectedLight.directSpecular *= 1.0 - 0.6 * vPart.z;
@@ -883,6 +891,10 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         float nSc = nDet == 0.0 ? 0.0 : inversesqrt( nDet );
         normal = normalize( mix( normal, normalize( nT * nSc * pFaceN.x + nB * nSc * pFaceN.y + normal * pFaceN.z ), pNearF ) );
       }`);
+  // (SKIN_ALPHA: skin marks itself in the frame for post.js, which lays its ambient occlusion on it another way; on a
+  // canvas, which holds no more than 1, it is 1 as ever)
+  if (FINE) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      gl_FragColor.a += pSkin;`);
   if (FINE) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         float pH = ( pLock - 0.5 ) * 0.0022 * pHairN;

@@ -420,6 +420,24 @@ class EyeAdapt extends Pass {
   }
 }
 
+// The ambient occlusion on skin (reference/고증 4.9.5 「그늘진 얼굴의 회색 얼룩」). N8AO multiplies every colour by one grey
+// value worked out at half the screen's size: beside a nose and under an eye it came out as uneven grey patches, over
+// the shade those places have already (the model's own occlusion, the drawn face). A person's skin says so in the
+// frame's alpha (characters.js SKIN_ALPHA: 2, everything else 1 or less; what is blended over it brings that back to
+// 1), and there the AO counts only by these powers of it: less of it, and warm, as the skin's other shades are.
+const SKIN_AO = [0.22, 0.36, 0.42];
+function skinAO(ao) {
+  const make = ao.configureEffectCompositer.bind(ao);
+  ao.configureEffectCompositer = (...a) => {
+    make(...a);
+    const m = ao.effectCompositerQuad.material, was = 'gl_FragColor = vec4( mix(sceneTexel.rgb, aoApplied, 1.0 - finalAo), sceneTexel.a);';
+    if (!m.fragmentShader.includes(was)) { console.warn('N8AO has changed: no skin AO'); return; }
+    m.fragmentShader = m.fragmentShader.replace(was, `gl_FragColor = vec4( mix( mix(sceneTexel.rgb, aoApplied, 1.0 - finalAo),
+              sceneTexel.rgb * pow( vec3( max( finalAo, 1e-3 ) ), vec3( ${SKIN_AO.join(', ')} ) ), clamp( sceneTexel.a - 1.0, 0.0, 1.0 ) ), min( sceneTexel.a, 1.0 ) );`);
+  };
+  ao.configureEffectCompositer(ao.configuration.logarithmicDepthBuffer, ao.camera.isOrthographicCamera);
+}
+
 export class Post {
   constructor(renderer, scene, camera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -437,6 +455,7 @@ export class Post {
     // more (a third of a phone's frame time) only to lift the AO off those few see-through pixels
     this.ao.autoDetectTransparency = false;
     this.ao.configuration.transparencyAware = false;
+    skinAO(this.ao);
     this.render = new RenderPass(scene, camera);
     // The N8AO path has no MSAA (below), so it gets TAA (SMAA when set so: setAA('smaa'), made when first asked for),
     // and the small bloom; not on phones, where every full-screen pass counts (the RenderPass path keeps its 4x MSAA
