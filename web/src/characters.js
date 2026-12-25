@@ -128,6 +128,10 @@ export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? '교�
 // head_face), moved in the vertex shader by where they lie on the face's cell (the model says where its mouth is:
 // faces.py mouth_frame, the uniforms uMouth and uLip); the mouth's inside and the lids are drawn. Everybody else is
 // drawn with all of it at 0 (PERSON_MAT): one test of a uniform a vertex.
+// On desktop the two halves of a near face differ (FACE_SIDE, uFaceSide): one brow and one corner of the mouth a little
+// higher, by who it is, one corner first in a smile; and the brows go up as they speak, greet and listen (listens()).
+// A brow is moved as a lid is, by reading the picture from a little further down: nothing of the head's mesh moves
+// there, so nothing comes through the fringe or the glasses.
 const KIND = { cloth: 0, skin: 1, hair: 2, hard: 3 };
 const kindOfPart = (name) => (name === 'Skin' ? KIND.skin : /^(Hair|Bridge)/.test(name) ? KIND.hair : /Glasses|feet/.test(name) ? KIND.hard : KIND.cloth);
 const SKIN_ROUGH = 0.5;
@@ -205,6 +209,26 @@ const GAZE = { reach: [0.0028, 0.0008], turn: 0.42, out: [1.0, 1.35], eye: [0.07
 //  person), for so long, so much
 const FACE_ACT = { open: 0.046, up: 0.16, chin: 0.06, teeth: [0.012, 0.014], corner: [0.016, 0.017], round: 0.066, lid: 0.019,
   syll: 0.17, quick: 26, smile: [5, 2.2], beat: [10, 8, 2.6, 0.4] };
+// the halves of a near face (desktop; reference/고증 4.9.9 「좌우의 차이와 눈썹」).
+//  brow, corner: how much higher one side's brow and corner of the mouth lie than the other's, m, from .. to by who it
+//  is; like: the share of it for those whose faces follow photographs (4.9.19)
+//  lead: in a smile one corner goes so much further than the middle of the two, the other so much less; late: how fast
+//  the other one follows, of the first one's pace
+//  raise: how far the brows go up at most, m, and never more than `give` of the skin between brow and lid (BROW_AT); one: the higher brow's share more of it; up, down: how fast, 1/s
+//  hello, start, ask, stress: how much of `raise` for a greeting, a sentence's first word, the end of a question, a
+//  wide syllable now and then
+//  heard: of lines listened to, this share gets a move of the brows (so much) and this share a smile (so much)
+const FACE_SIDE = { brow: [0.0005, 0.0010], corner: [0.0004, 0.0009], like: 0.5, lead: 0.14, late: 0.55,
+  raise: 0.0030, give: 0.45, one: 0.10, up: 15, down: 5, hello: 1, start: 0.5, ask: 0.8, stress: 0.35, heard: [0.6, 0.55, 0.7, 0.5] };
+// where a brow's lower edge and the top of the upper lid (its fold) lie, down the face's cell: between them the skin
+// gives way as the brow goes up. Printed by tools/brow_frame.py from the numbers the faces are drawn by
+const BROW_AT = {
+  p01: [0.170, 0.223], p02: [0.136, 0.221], p03: [0.146, 0.220], p04: [0.181, 0.212], p05: [0.150, 0.200], p06: [0.112, 0.201],
+  p07: [0.121, 0.207], p08: [0.133, 0.222], p09: [0.128, 0.187], p10: [0.134, 0.191], p11: [0.153, 0.199], p12: [0.130, 0.176],
+  p13: [0.134, 0.193], p14: [0.112, 0.198], p15: [0.123, 0.187], p16: [0.129, 0.201], p17: [0.119, 0.173] };
+const LIKE = ['p01', 'p04', 'p11'];
+const NO_BROW = { value: new THREE.Vector2(0.135, 0.195) };
+const NO_SIDE = { value: new THREE.Vector4() };
 const NO_ACT = { value: new THREE.Vector4(0, 0, 0, 0.14) }, NO_MOUTH = { value: new THREE.Vector4(0.78, 0.15, 0, 0) }, NO_LIP = { value: new THREE.Vector2(0.05, 0.03) };
 const FRAMES = {};                     // model id -> { mouth: {value}, lip: {value}, cell, warm, eyes } (Cast.load: the model's `face`)
 const nearFaces = new Map();           // model id -> { state: 0 loading, 1 there, -1 none; col, nor, fade, seen, since }
@@ -243,7 +267,7 @@ function nearFace(id, now) {
 // the material of one person who is near (kept on their mesh): PERSON_MAT as it is (whatever was patched onto it: the
 // shadows, the atmosphere) with the model's two pictures `f` and the person's own gaze and face. The same shader
 // program for everybody; a material each, so that two people of one model look and speak each their own way
-const nearMats = new WeakMap();        // a person's mesh -> { f, mat, gaze, act }
+const nearMats = new WeakMap();        // a person's mesh -> { f, mat, gaze, act, side }
 function nearMat(mesh, f) {
   let n = nearMats.get(mesh);
   if (n && n.f === f) return n;
@@ -252,7 +276,7 @@ function nearMat(mesh, f) {
   m.name = PERSON_MAT.name;
   m.map = PERSON_MAT.map;
   m.userData.base = PERSON_MAT.version;
-  n = { f, mat: m, gaze: { value: new THREE.Vector2() }, act: { value: new THREE.Vector4(0, 0, 0, fr ? fr.cell : NO_ACT.value.w) } };
+  n = { f, mat: m, gaze: { value: new THREE.Vector2() }, act: { value: new THREE.Vector4(0, 0, 0, fr ? fr.cell : NO_ACT.value.w) }, side: { value: new THREE.Vector4() } };
   nearMats.set(mesh, n);
   m.onBeforeCompile = (sh, renderer) => {
     PERSON_MAT.onBeforeCompile(sh, renderer);
@@ -260,7 +284,7 @@ function nearMat(mesh, f) {
     sh.uniforms.uFaceN = { value: f.nor };
     sh.uniforms.uFaceIn = f.fade;
     sh.uniforms.uGaze = n.gaze;
-    if (fr) { sh.uniforms.uFaceAct = n.act; sh.uniforms.uMouth = fr.mouth; sh.uniforms.uLip = fr.lip; if (FINE) sh.uniforms.uNose = fr.nose; }
+    if (fr) { sh.uniforms.uFaceAct = n.act; sh.uniforms.uMouth = fr.mouth; sh.uniforms.uLip = fr.lip; if (FINE) { sh.uniforms.uNose = fr.nose; sh.uniforms.uFaceSide = n.side; sh.uniforms.uBrow = fr.brow; } }
   };
   m.customProgramCacheKey = () => PERSON_MAT.customProgramCacheKey();
   return n;
@@ -418,12 +442,12 @@ PERSON_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uFaceAct = NO_ACT;
   sh.uniforms.uMouth = NO_MOUTH;
   sh.uniforms.uLip = NO_LIP;
-  if (FINE) sh.uniforms.uNose = NO_NOSE;
+  if (FINE) { sh.uniforms.uNose = NO_NOSE; sh.uniforms.uFaceSide = NO_SIDE; sh.uniforms.uBrow = NO_BROW; }
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec3 part;\nattribute float glass;\nattribute vec4 leg;\nvarying vec3 vPart, vRest, vRestN;\nvarying float vGlass;\nvarying vec4 vLeg;' + MOUTH_GLSL)
+    .replace('#include <common>', '#include <common>\nattribute vec3 part;\nattribute float glass;\nattribute vec4 leg;\nvarying vec3 vPart, vRest, vRestN;\nvarying float vGlass;\nvarying vec4 vLeg;' + MOUTH_GLSL + (FINE ? 'uniform vec4 uFaceSide;' : ''))
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vPart = part; vGlass = glass; vLeg = leg; vRest = position; vRestN = normal;
-      if ( uFaceAct.x + uFaceAct.y > 0.0 && part.y > 0.5 && part.y < 1.5 && ( uv.x < 0.6 || uv.y < 0.8 ) ) {
+      if ( uFaceAct.x + uFaceAct.y${FINE ? ' + abs( uFaceSide.z ) + abs( uFaceSide.w )' : ''} > 0.0 && part.y > 0.5 && part.y < 1.5 && ( uv.x < 0.6 || uv.y < 0.8 ) ) {
         // a face that moves (FACE_ACT), by where a point of the skin lies on the face's cell
         vec2 fC = fract( uv * ${GRID_F} );
         float fT = ( fC.x - 0.5 ) / uMouth.y;
@@ -436,7 +460,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         float fY = pMouthGap( fT ) * ( ${FACE_ACT.up.toFixed(3)} * fUp - ${(1 - FACE_ACT.up).toFixed(3)} * fDown );
         // a smile: the corners of the mouth, and what lies round them, up and out
         vec2 fD = vec2( ( abs( fT ) - 1.0 ) * uMouth.y, fC.y - pLipLine( 1.0 ) );
-        float fS = uFaceAct.y * exp( - dot( fD, fD ) / ${(FACE_ACT.round ** 2).toFixed(6)} );
+        float fS = ${FINE ? '( uFaceAct.y + ( fT < 0.0 ? uFaceSide.z : uFaceSide.w ) )' : 'uFaceAct.y'} * exp( - dot( fD, fD ) / ${(FACE_ACT.round ** 2).toFixed(6)} );
         transformed.xy += vec2( sign( fT ) * ${FACE_ACT.corner[0].toFixed(4)} * fS, fY + ${FACE_ACT.corner[1].toFixed(4)} * fS ) * uFaceAct.w;
       }`);
   // which way a hair runs at a vertex (in the view's frame, moved with the head as the normal is): down the head from
@@ -494,6 +518,8 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       }
       ${FINE ? `
       varying vec3 vHairT;
+      uniform vec4 uFaceSide;              // (how far up each brow is, of the cell: x where u < 0.5, y the other; z, w: how much more or less than uFaceAct.y each corner of the mouth smiles)
+      uniform vec2 uBrow;                  // (BROW_AT)
       uniform vec2 uNose;                  // (the tip of the nose, down the face's cell; how strong this person's grain is)
       // the places of a near face (SKIN_ZONE): x how coarse the pores, y how much of the fine grain, z the wings of the
       // nose; and the gloss the place adds
@@ -595,7 +621,15 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       // the gap; of that strip the upper part is the mouth's inside, and under it the lip is read from where it was
       vec2 pFaceUv = vMapUv;
       float pMouthIn = 0.0, pTeeth = 0.0, pMouthLip = 0.0;
-      vec4 drawn;
+      vec4 drawn;${FINE ? `
+      if ( uFaceSide.x != 0.0 || uFaceSide.y != 0.0 ) {
+        // the brows up or down (FACE_SIDE): the skin from over the lids to the forehead is read from a little further
+        // down, all of a brow by the same length, less towards the lids, the temples and the cell's top
+        vec2 bC = fract( vMapUv * ${GRID_F} );
+        float bW = smoothstep( 0.0, 0.060, bC.y ) * ( 1.0 - smoothstep( uBrow.x, uBrow.y, bC.y ) ) * ( 1.0 - smoothstep( 0.30, 0.49, abs( bC.x - 0.5 ) ) )
+          * step( 0.5, vPart.y ) * step( vPart.y, 1.5 ) * ( 1.0 - step( 0.6, vMapUv.x ) * step( 0.8, vMapUv.y ) );
+        pFaceUv.y += bW * mix( uFaceSide.x, uFaceSide.y, smoothstep( 0.42, 0.58, bC.x ) ) / ${GRID_F};
+      }` : ''}
       if ( uFaceAct.x > 0.0 ) {
         vec2 fC = fract( vMapUv * ${GRID_F} );
         float fT = ( fC.x - 0.5 ) / uMouth.y;
@@ -612,7 +646,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         pTeeth = ( 1.0 - smoothstep( 0.75 * fTh, fTh, fA ) ) * ( 1.0 - smoothstep( 0.38, 0.72, abs( fT ) ) )
           * min( 1.0, 0.75 * smoothstep( 0.012, 0.034, uFaceAct.x ) + 0.8 * uFaceAct.y ) * ( 0.55 + 0.45 * smoothstep( 0.0, fTh, fA ) );
         drawn = textureGrad( map, pFaceUv, dFdx( vMapUv ) * 0.5946, dFdy( vMapUv ) * 0.5946 );
-      } else drawn = texture2D( map, vMapUv, ${FACE_BIAS} );
+      } else drawn = texture2D( map, ${FINE ? 'pFaceUv' : 'vMapUv'}, ${FACE_BIAS} );
       float pWash = floor( vGlass / 64.0 + 0.01 ), pBlink = floor( ( vGlass - 64.0 * pWash ) / 4.0 + 0.01 );
       float pGlass = vGlass - 64.0 * pWash - 4.0 * pBlink;
       float pLid = 0.0, pLash = 0.0;
@@ -919,6 +953,23 @@ export function speaks(holder, text, from, to) {
   list.push({ text, from, to, syl: null, glad: 0 });
   SPEECH.set(holder, list);
 }
+// somebody listens to a line meanwhile: a near face answers it now and then with a small smile or a move of the brows
+const HEARD = new WeakMap();
+export function listens(holder, text, from, to) {
+  const list = (HEARD.get(holder) || []).filter((q) => q.to + 1 > faceClock.t);
+  list.push({ from, to, glad: gladOf(text), ask: /\?/.test(text) });
+  HEARD.set(holder, list);
+}
+const gladOf = (text) => (/죄송|…|큰일|죽겠|안 된다/.test(text) ? 0.2 : /[!~]/.test(text) ? 0.7 : 0.45);
+// a person's own share 0 .. 1 of something, by their number (no draw: nobody else's look changes); k: of what
+const shareOf = (num, k) => { const v = Math.sin((num + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+// the two halves of a person's face (FACE_SIDE), by the model and the crowd's number: brow and corner are half the
+// difference, signed (+: the side of u > 0.5 is higher), of the cell and of a full smile; lead: the corner that leads
+function sidesOf(id, blink) {
+  const num = +id.slice(1) + 17 * blink, like = LIKE.includes(id) ? FACE_SIDE.like : 1;
+  const half = ([a, b], k) => (shareOf(num, k) < 0.5 ? -0.5 : 0.5) * like * (a + (b - a) * shareOf(num, k + 1));
+  return { num, brow: half(FACE_SIDE.brow, 0) / FACE_M, corner: half(FACE_SIDE.corner, 2) / (FACE_ACT.corner[1] * FACE_M), lead: shareOf(num, 4) < 0.5 ? -1 : 1 };
+}
 // how far the mouth opens for a syllable's vowel (ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ), of the widest; and the
 // consonants the lips shut for (ㅁ ㅂ ㅃ ㅍ)
 const VOWEL = [1, 0.85, 1, 0.85, 0.8, 0.7, 0.8, 0.7, 0.55, 0.9, 0.8, 0.6, 0.55, 0.4, 0.7, 0.65, 0.4, 0.4, 0.3, 0.35, 0.35];
@@ -927,32 +978,45 @@ const SHUT = [6, 7, 8, 17];
 // syllable, a short rest at a space and a longer one at a comma or a full stop; done a little before the line goes
 // (a long line is spoken faster). And how glad the line is (the smile that goes with it, 0 .. 1)
 function sayIt(sp) {
-  const out = [];
-  let t = 0;
+  const out = [], brow = [], F = FACE_SIDE;           // (brow: [from, to, how far up])
+  let t = 0, first = true, wide = 0;
+  if (/^[^,.!?~]{0,6}(안녕|반가|오랜만|어서)/.test(sp.text)) { brow.push([0, 2.6, F.hello]); first = false; }
   for (const ch of sp.text) {
     const c = ch.codePointAt(0);
     if (c >= 0xAC00 && c <= 0xD7A3) {
       const k = c - 0xAC00;
       out.push([t, t + 1, VOWEL[Math.floor((k % 588) / 28)], SHUT.includes(Math.floor(k / 588))]);
+      if (first) brow.push([t, t + 1.8, F.start]);
+      else if (out.at(-1)[2] === 1 && t - wide > 5) brow.push([t, t + 1, F.stress]);
+      if (first || out.at(-1)[2] === 1 && t - wide > 5) wide = t;
+      first = false;
       t += 1;
     } else if (/[A-Za-z0-9]/.test(ch)) { out.push([t, t + 0.6, 0.6, false]); t += 0.6; }
-    else if (/[,.!?…~]/.test(ch)) t += 1.1;
+    else if (/[,.!?…~]/.test(ch)) {
+      if (ch === '?') brow.push([Math.max(0, t - 2), t + 1.2, F.ask]);
+      if (ch !== ',') first = true;
+      t += 1.1;
+    }
     else if (ch === ' ') t += 0.3;
   }
   const unit = Math.min(FACE_ACT.syll, (sp.to - sp.from - 0.3) / Math.max(t, 1));
   for (const q of out) { q[0] = 0.12 + q[0] * unit; q[1] = 0.12 + q[1] * unit; }
+  for (const q of brow) { q[0] = 0.04 + q[0] * unit; q[1] = 0.04 + q[1] * unit; }
   sp.syl = out;
-  sp.glad = /죄송|…|큰일|죽겠|안 된다/.test(sp.text) ? 0.2 : /[!~]/.test(sp.text) ? 0.7 : 0.45;
+  sp.brow = brow;
+  sp.glad = gladOf(sp.text);
 }
 // a person's face just now (FACE_ACT), into out (the uniform uFaceAct: the lips parted, the smile, the lower lids up);
 // kept on the mesh and eased
-function actOf(mesh, now, out) {
+// side (uFaceSide, desktop): the halves of the face apart, the brows up
+function actOf(mesh, now, out, side, fade) {
   const u = mesh.userData, fr = FRAMES[u.person];
   if (!fr) return;
-  if (u.act === undefined) u.act = { open: 0, smile: 0, at: now, seed: Math.random() };
+  if (u.act === undefined) u.act = { open: 0, smile: 0, late: 0, brow: 0, at: now, seed: Math.random() };
   const a = u.act, dt = Math.min(0.1, (now - a.at) / 1000);
   a.at = now;
-  let open = 0, smile = 0;
+  let open = 0, smile = 0, brow = 0;
+  const own = u.sides ||= sidesOf(u.person, u.blink || 0);
   const t = faceClock.t, sp = SPEECH.get(HOLDER.get(mesh))?.find((q) => t >= q.from && t < q.to + 0.9);
   if (sp) {
     if (!sp.syl) sayIt(sp);
@@ -964,23 +1028,40 @@ function actOf(mesh, now, out) {
       // (between two syllables the lips stay a little apart, unless the next one begins with them shut)
       open = q[2] * (0.3 + 0.7 * Math.sin(Math.PI * w) ** 0.7) * (q[3] ? Math.min(1, w / 0.3) : 1);
     }
+    for (const q of sp.brow) if (x >= q[0] && x < q[1]) brow = Math.max(brow, q[2]);
     smile = sp.glad * fr.warm;
   } else {
     // (now and then a little smile of their own: each in their own time)
     const B = FACE_ACT.beat, per = B[0] + B[1] * a.seed;
     if ((now * 0.001 + a.seed * 97) % per < B[2]) smile = B[3] * fr.warm;
+    // (and to what they hear: at a place of the line of their own, not to every line)
+    const h = HEARD.get(HOLDER.get(mesh))?.find((q) => t >= q.from && t < q.to + 0.8);
+    if (h) {
+      const L = FACE_SIDE.heard, of = (k) => shareOf(own.num + h.from * 0.37, k), len = h.to - h.from, x = t - h.from;
+      if (of(5) < L[2] && x > len * (0.3 + 0.4 * of(6))) smile = Math.max(smile, L[3] * (0.4 + h.glad) * fr.warm);
+      const at = h.ask ? len - 0.2 : len * (0.25 + 0.5 * of(8));
+      if (of(7) < L[0] && x > at && x < at + 0.5) brow = L[1];
+    }
   }
-  if (TEST.act) { open = TEST.act.open ?? open; smile = TEST.act.smile ?? smile; }
+  if (TEST.act) { open = TEST.act.open ?? open; smile = TEST.act.smile ?? smile; brow = TEST.act.brow ?? brow; }
   a.open += (open - a.open) * (1 - Math.exp(-dt * FACE_ACT.quick));
   a.smile += (smile - a.smile) * (1 - Math.exp(-dt * FACE_ACT.smile[smile > a.smile ? 0 : 1]));
-  if (TEST.act) { a.open = open; a.smile = smile; }
+  a.late += (smile - a.late) * (1 - Math.exp(-dt * FACE_ACT.smile[smile > a.late ? 0 : 1] * FACE_SIDE.late));
+  a.brow += (brow - a.brow) * (1 - Math.exp(-dt * FACE_SIDE[brow > a.brow ? 'up' : 'down']));
+  if (TEST.act) { a.open = open; a.smile = a.late = smile; a.brow = brow; }
   // (in a smile the lips part a little, and the mouth opens wider as it speaks)
   out.x = FACE_ACT.open * Math.min(1, a.open * (1 + 0.25 * a.smile) + 0.10 * a.smile * a.smile);
   out.y = Math.min(1, a.smile);
   out.z = Math.min(1, a.smile * fr.eyes);
   if (TEST.act && TEST.act.squint !== undefined) out.z = TEST.act.squint;
+  if (!FINE) return;
+  // (one corner of the mouth first and further, the other after it; one brow a little more than the other)
+  const S = FACE_SIDE, up = a.brow * Math.min(S.raise / FACE_M, S.give * (fr.brow.value.y - fr.brow.value.x)), more = S.one * Math.sign(own.brow);
+  const first = S.lead * a.smile, last = Math.min(a.late, a.smile + 0.2) * (1 - S.lead) - a.smile, left = own.lead < 0;
+  side.set(up * (1 - more) - own.brow * fade, up * (1 + more) + own.brow * fade,
+    (left ? first : last) - own.corner * fade, (left ? last : first) + own.corner * fade);
 }
-// (for looking at a face held still: FACE_TEST.act = { open, smile, squint } of 0 .. 1, or null)
+// (for looking at a face held still: FACE_TEST.act = { open, smile, squint, brow } of 0 .. 1, or null)
 const TEST = { act: null };
 
 function faceLod(renderer, scene, camera, geometry) {
@@ -1002,7 +1083,7 @@ function faceLod(renderer, scene, camera, geometry) {
       want = n.mat;
       u.nearAt = now;
       gazeOf(this, camera, now, n.gaze.value);
-      actOf(this, now, n.act.value);
+      actOf(this, now, n.act.value, n.side.value, f.fade.value);
     }
   } else if (this.material !== PERSON_MAT && performance.now() - u.nearAt < NEAR.hold) return;
   if (this.material !== want) this.material = want;
@@ -1584,7 +1665,10 @@ export class Cast {
       try {
         const [y, w, s2, s3, lip, up, cell, cheer, eyes] = JSON.parse(face);
         FRAMES[id] = { mouth: { value: new THREE.Vector4(y, w, s2, s3) }, lip: { value: new THREE.Vector2(lip, up) }, cell, warm: 0.6 + 0.8 * cheer, eyes };
-        if (FINE) FRAMES[id].nose = { value: noseOf(g.scene, id, rig) };
+        if (FINE) {
+          FRAMES[id].nose = { value: noseOf(g.scene, id, rig) };
+          FRAMES[id].brow = { value: BROW_AT[id] ? new THREE.Vector2(...BROW_AT[id]) : NO_BROW.value };
+        }
       } catch { /* an older file */ }
       const ranges = mergeParts(g.scene, id === 'p11');
       if (FINE) POSE_FOLDS.mark(g.scene, ranges, id);
@@ -1612,6 +1696,7 @@ export class Cast {
       bare?.set(o, full);          // (the model's own geometry: wearBag fits the bag to it)
       o.geometry = dressed(full, src.ranges, look?.colors, look ? look.glasses : src.glasses, look?.blink, look ? look.print !== false : true);
       o.userData.person = id;
+      o.userData.blink = look?.blink || 0;      // (who of the crowd it is: sidesOf)
       HOLDER.set(o, holder);
       o.onBeforeRender = faceLod;
       if (src.far && full.index) withFar(o, full, src.far);

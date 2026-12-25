@@ -16,7 +16,7 @@
 // drawn (its shadow still is); the head bobs a little with the steps of the walk clip.
 import * as THREE from 'three';
 import { computeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
-import { locomotion, turnStep } from './characters.js';
+import { locomotion, turnStep, listens, faceClock } from './characters.js';
 import { HeadLook } from './headlook.js';
 import { FootPlant } from './footplant.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
@@ -692,7 +692,11 @@ export class Player {
   }
 
   // somebody speaks to the walker: the head turns to them for `secs` (life.js: a greeting, 「좀 지나갈게요」)
-  heed(holder, top, secs) { this.heeded = { holder, top, left: secs }; }
+  // (and the face answers a little: characters.js listens)
+  heed(holder, top, secs) {
+    this.heeded = { holder, top, left: secs };
+    listens(this.actor.holder, '', faceClock.t, faceClock.t + secs);
+  }
 
   // where the head turns (headlook.js): to whoever speaks to you; walking, into the turn; standing, where the view
   // looks (the mouse drags the view round the walker: the head follows it as far as a neck goes, and up to what the

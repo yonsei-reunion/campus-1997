@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mulberry, wrapAngle } from './util.js';
 import { patchShader, restShadow } from './materials.js';
-import { play, locomotion, turnStep, gesturing, crowdLook } from './characters.js';
+import { play, locomotion, turnStep, gesturing, crowdLook, listens } from './characters.js';
 import { HeadLook } from './headlook.js';
 import { crowdBag, carriesInHand } from './bags.js';
 import { kindOf, meeting, chatter, hello, excuse, lineTime } from './talk.js';
@@ -830,6 +830,8 @@ export class Crowd {
       this.bubbles?.add(p.a.holder, p.top, l.text, at, at + dur);
       if (l.wave) this.cues.push({ at, p });
       else this.says.push({ at, until: at + dur, p });
+      // (the others hear it: a smile or the brows now and then, where their faces are near)
+      for (const q of p.group?.people || speakers) if (q !== p) listens(q.a.holder, l.text, at, at + dur);
       at += dur + 0.15;
     }
     pair(at);
