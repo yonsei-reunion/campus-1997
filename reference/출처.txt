@@ -1372,3 +1372,7 @@ reference/ 사진 출처
   - 1:5000 수치지형도 「서울078」 2006 · 2024년 판의 하천 · 세류 · 못 층, OpenStreetMap 의 못(way 1052189091, © OpenStreetMap contributors, ODbL)
   - 연세대학교 발전기금 「청송대 푸른숲 가꾸기」(https://fund.yonsei.ac.kr/fro_end/html/dep_02/2300_6.php): 「연못과 물길 복원」의 공사 전 · 후 사진(before-pond.jpg · after-pond.jpg), 「청송대 스토리 공모전」 책자(Cheongsongdae_Story_Contest.pdf)의 글
   - 글만 읽음: 연세춘추 2024-05-12 「연세의 역사와 추억이 깃든 청송대」(https://chunchu.yonsei.ac.kr/news/articleView.html?idxno=31211), 한국일보 2003-10-06 「대학가 이곳은/연세대 "청송대"」(https://www.hankookilbo.com/news/article/200310060027156843), 백세시대 2025-11-06 「내 마음의 성지」(https://www.100ssd.co.kr/news/articleView.html?idxno=202621)
+- 막힌 이슈의 줄을 1997년 연세춘추 지면에서 다시 봄 (2026-12-25, reference/연세춘추/ 의 스캔. 연세대학교 도서관 디지털 컬렉션)
+  - 1997-09-22 제1324호 1면: 연고제 일정표, 「제2백양로의 파란물결」 사진의 먼 현수막 (고증 2.5, 4.10.9)
+  - 1997-09-29 제1325호 15면: 연고전 날짜와 출정식 (고증 2.5, 4.10.9), 「경영관 뒤 가건물」 (고증 3.9)
+  - 1997-10-13 제1327호 1면: 대강당 앞 우레탄 공사 (고증 4.5), 종합관 현장답사 (고증 3.1.1.1). 1997-05-19 제1318호 8면: 종합관 (고증 3.1.1.1)

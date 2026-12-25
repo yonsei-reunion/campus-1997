@@ -5987,10 +5987,10 @@ BANNERS = [
     (190, dict(text='비상하라! 연세', sub='연세대학교 응원단', only='september'), 'blue'),
     (220, dict(text='이 년 만에 오는 ’97 정기 연고제', sub='총학생회', only='september'), 'blue'),
     (250, dict(text='필승! 전승! 압승!', sub='연세대학교 응원단', only='september'), 'blue'),
-    # 9월의 다른 석 장: 길놀이 · 개막제(백양로)와 응원 연습(대강당)은 연세춘추 1998.9.14 · 9.21 의 이듬해 일정에서,
+    # 9월의 다른 석 장: 출정식(9월 24일, 본관 앞 삼거리)과 응원 연습(22 · 23일, 대강당)은 연세춘추 1997.9.22 의 일정표에서,
     # 다섯 종목은 1997년 전적에서
     (310, dict(text='’97 대동제  ·  5월, 백양로에서 만나요',
-               seasons=dict(september=dict(text='연고제 맞이 길놀이  ·  개막제  —  총학생회', color='blue'),
+               seasons=dict(september=dict(text='’97 연고전 출정식  ·  24일 낮 2시 삼거리  —  응원단 아카라카', color='blue'),
                             autumn=dict(text='’97 가을 학술제  ·  학과별 발표회와 초청강연', color='white'))), 'yellow'),
     (390, dict(text='신입생 여러분 환영합니다  —  총학생회',
                seasons=dict(september=dict(text='’97 정기 연고전 응원 연습  ·  대강당  —  연세대학교 응원단', color='blue'),
