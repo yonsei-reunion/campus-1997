@@ -9,6 +9,9 @@
 //                          there, and what one frame draws (a slow first row that is quick at the end was the arriving)
 //   &devtest=fill:x,y;x,y  facing north at each spot, at 1.5, 1.0 and 0.5 pixels a point, twice over: what filling the
 //                          screen costs apart from what is drawn
+//   &devtest=parts:x,y;x,y facing north at each spot at 1.5 pixels a point, twice over: as it is, with the other way of
+//                          drawing the scene (post.js: the ambient occlusion, or 4x MSAA with or without a second MSAA
+//                          target for the film pass, or neither), and without the ground or the cut-out leaves
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
@@ -136,6 +139,43 @@ const TRIALS = {
       }
       at(was);
       row(`${x}, ${y} 북: ${got.join('\n   ')}`);
+    }
+    end();
+  },
+  async parts() {
+    const Y = window.__y97, P = Y.post, c = P.composer, rts = [c.renderTarget1, c.renderTarget2];
+    const spots = ARG.split(';').map((s) => s.split(',').map(Number)).filter((s) => s.length >= 2 && s.every(Number.isFinite));
+    const hq = P.hq, was = rts.map((t) => t.samples), hidden = [];
+    const way = (on, one, two) => {
+      P.setHQ(on);
+      c.readBuffer = rts[0]; c.writeBuffer = rts[1];
+      [one, two].forEach((n, i) => { if (rts[i].samples !== n) { rts[i].samples = n; rts[i].dispose(); } });
+    };
+    const hide = (test) => Y.scene.traverse((o) => { if (o.isMesh && o.layers.mask && [o.material].flat().some((m) => test(o, m))) { hidden.push([o, o.layers.mask]); o.layers.mask = 0; } });
+    const back = () => { for (const [o, m] of hidden) o.layers.mask = m; hidden.length = 0; way(hq, ...was); };
+    const WAYS = [
+      ['지금', () => {}], ['AO', () => way(true, 0, 0)], ['MSAA 둘', () => way(false, 4, 4)], ['MSAA 하나', () => way(false, 4, 0)], ['둘 다 없음', () => way(false, 0, 0)],
+      ['땅 없이', () => hide((o) => /^terrain_(near|south|north)/.test(o.name))], ['잎 없이', () => hide((o, m) => m.alphaTest > 0)],
+    ];
+    Y.autoScale.done = true;
+    document.querySelector('#start').click();
+    await nap(3000);
+    await settled();
+    for (; st.i < spots.length; st.i++) {
+      const [x, y] = spots[st.i], got = WAYS.map(() => []);
+      Y.player.teleport(x, y, 0);
+      show(`${x}, ${y}: 실리기를 기다리는 중`);
+      await nap(6000);
+      let draws = '';
+      for (let n = 0; n < 2; n++) for (const [k, [name, set]] of WAYS.entries()) {
+        show(`${x}, ${y}: ${name}`);
+        set();
+        await nap(800);
+        got[k].push((await frames(3000)).slice(0, 2).map((v) => v.toFixed(0)).join('/'));
+        if (!k) draws = await drawing();
+        back();
+      }
+      row(`${x}, ${y} 북(중앙값/느린 5%) ${draws}\n   ${WAYS.map(([name], k) => `${name} ${got[k].join(' · ')}`).join('\n   ')}`);
     }
     end();
   },
