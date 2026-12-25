@@ -78,7 +78,8 @@ export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? 'êµìˆ
 //    at the ankle and crease at the knee and the crotch, tops drape. The folds are a height over the rest pose
 //    (bumped), so they stay on the cloth as it moves; they fade where a fold is smaller than a pixel
 //  - skin has a little sheen; in the sun, a warm band where the sun's light ends on it, and an ear with the sun behind
-//    it shines red (SKIN_SUN: the model says where skin is thin, in the attribute `leg`); from very near, its grain
+//    it shines red (SKIN_SUN: the model says where skin is thin, in the attribute `leg`); from very near, its
+//    grain, not the same all over a face (SKIN_ZONE)
 //  - hair, from near, is strands (HAIR): locks and threads running down from the crown, each a little darker or paler;
 //    its gloss two bands of light round the head where the strands lie across the light, from the sun and from the
 //    sky; and its hem the strands' own ends, each somewhere within the cut's raggedness of the shell's edge (the model
@@ -179,6 +180,13 @@ const NO_FACE = { value: null }, NO_NEAR = { value: 0 }, NO_GAZE = { value: new 
 // ear: the model's `thin`, in the attribute `leg` of skin) shines through it red; pore: the height of the skin's
 // grain from very near, m (desktop)
 const SKIN_SUN = { scatter: 0.24, through: 0.32, pore: 0.000035 };
+// a near face's skin is not the same all over (desktop; pZone in the shader, by the place on the face's cell). deep: how
+// deep the coarse pores of the nose and the inner cheeks are, m; fine: the grain on the brow and the outer cheeks, of
+// `pore` (none on lips and lids); oil: the brow's middle, the nose and the chin a little glossier, matt: the cheeks a
+// little less so; wing: how thin the wings of the nose count for the sun behind them (as the ears' `thin`). calm:
+// how strong the pits are (and by half as much the fine grain), by who it is
+const SKIN_ZONE = { deep: 0.00007, fine: 0.7, oil: 0.20, matt: 0.14, wing: 0.7, calm: { women: 0.5, men: 1, old: 1.2 } };
+const NO_NOSE = { value: new THREE.Vector2(0.55, 0) };
 // fair skin in full sun: from the light `at` (the brightest channel, linear) on, what is over it counts x / (1 + x / soft)
 const SKIN_KNEE = { at: 0.55, soft: 0.45 };
 // the eyes turn to whoever looks at the face from near (the near face only: its picture is read a little to the side
@@ -252,7 +260,7 @@ function nearMat(mesh, f) {
     sh.uniforms.uFaceN = { value: f.nor };
     sh.uniforms.uFaceIn = f.fade;
     sh.uniforms.uGaze = n.gaze;
-    if (fr) { sh.uniforms.uFaceAct = n.act; sh.uniforms.uMouth = fr.mouth; sh.uniforms.uLip = fr.lip; }
+    if (fr) { sh.uniforms.uFaceAct = n.act; sh.uniforms.uMouth = fr.mouth; sh.uniforms.uLip = fr.lip; if (FINE) sh.uniforms.uNose = fr.nose; }
   };
   m.customProgramCacheKey = () => PERSON_MAT.customProgramCacheKey();
   return n;
@@ -410,6 +418,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uFaceAct = NO_ACT;
   sh.uniforms.uMouth = NO_MOUTH;
   sh.uniforms.uLip = NO_LIP;
+  if (FINE) sh.uniforms.uNose = NO_NOSE;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec3 part;\nattribute float glass;\nattribute vec4 leg;\nvarying vec3 vPart, vRest, vRestN;\nvarying float vGlass;\nvarying vec4 vLeg;' + MOUTH_GLSL)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -485,6 +494,12 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       }
       ${FINE ? `
       varying vec3 vHairT;
+      uniform vec2 uNose;                  // (the tip of the nose, down the face's cell; how strong this person's grain is)
+      // the places of a near face (SKIN_ZONE): x how coarse the pores, y how much of the fine grain, z the wings of the
+      // nose; and the gloss the place adds
+      vec3 pZone = vec3( 0.0, 1.0, 0.0 );
+      float pOil = 0.0;
+      float pSpot( vec2 d, vec2 s ) { d /= s; return exp( - dot( d, d ) ); }
       float pHash2( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       // noise that comes round again after per cells of x (the round of a head)
       float pRing( vec2 p, float per ) {
@@ -536,7 +551,7 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       float pCloth = 1.0 - step( 0.5, vPart.y ), pSkin = step( 0.5, vPart.y ) * ( 1.0 - step( 1.5, vPart.y ) );
       float pHair = step( 1.5, vPart.y ) * ( 1.0 - step( 2.5, vPart.y ) );
       roughnessFactor = mix( roughnessFactor, ${SKIN_ROUGH.toFixed(2)}, pSkin );
-      roughnessFactor = mix( roughnessFactor, 0.14, pGloss );
+      roughnessFactor = mix( roughnessFactor, 0.14, pGloss${FINE ? ' + pOil' : ''} );
       ${FINE ? `
       float pHairM = length( fwidth( vRest ) );                                          // (m to a pixel)
       float pNear = 1.0 - smoothstep( 0.006, 0.02, pHairM );
@@ -652,7 +667,22 @@ PERSON_MAT.onBeforeCompile = (sh) => {
           diffuseColor.rgb = mix( diffuseColor.rgb, nearC * mix( pSkinLight, vec3( 1.0 ), nearEye ), pNearF );
           pFaceN.xy = ( nearN.xy * 2.0 - 1.0 ) * ( 1.0 - pLid );
           pFaceN.z = sqrt( max( 0.0, 1.0 - dot( pFaceN.xy, pFaceN.xy ) ) );
-          pGloss = nearN.z * ( 1.0 - pLid ) * pNearF;
+          pGloss = nearN.z * ( 1.0 - pLid ) * pNearF;${FINE ? `
+          {
+            vec2 zC = vec2( abs( nUv.x - 0.5 ), nUv.y ), zN = vec2( zC.x, zC.y - uNose.x );
+            vec2 zE = vec2( ( zC.x - ${EYE_U.toFixed(4)} ) / ${(EYE_A * 1.15).toFixed(4)}, ( zC.y - ${EYE_V.toFixed(4)} ) / ${(EYE_B * 1.8).toFixed(4)} );
+            float zT = ( nUv.x - 0.5 ) / uMouth.y, zB = nUv.y - pLipLine( zT );
+            float zLip = smoothstep( - uLip.y - 0.02, - uLip.y, zB ) * ( 1.0 - smoothstep( uLip.x, uLip.x + 0.02, zB ) ) * ( 1.0 - smoothstep( 0.9, 1.1, abs( zT ) ) );
+            float zBare = smoothstep( 0.75, 1.25, length( zE ) ) * ( 1.0 - zLip ) * pNearF;      // (neither lid nor lip)
+            float zIn = 1.0 - smoothstep( 0.36, 0.46, max( zC.x, abs( zC.y - 0.5 ) ) );          // (none at the cell's edge)
+            float zNose = pSpot( zN + vec2( 0.0, 0.03 ), vec2( 0.075, 0.12 ) );
+            pZone.x = min( 1.0, zNose + 0.75 * pSpot( zN - vec2( 0.16, - 0.01 ), vec2( 0.075, 0.10 ) ) ) * zBare * uNose.y;
+            pZone.y = mix( 1.0, zBare * ${SKIN_ZONE.fine.toFixed(2)} * ( 0.5 + 0.5 * uNose.y ), pNearF * zIn );
+            pZone.z = pSpot( zN - vec2( 0.070, 0.0 ), vec2( 0.042, 0.050 ) ) * pNearF;
+            pOil = ${SKIN_ZONE.oil.toFixed(2)} * max( pSpot( zC - vec2( 0.0, 0.10 ), vec2( 0.20, 0.07 ) ), max( pSpot( zN + vec2( 0.0, 0.06 ), vec2( 0.045, 0.16 ) ),
+              pSpot( zC - vec2( 0.0, uMouth.x + uLip.x + 0.09 ), vec2( 0.09, 0.045 ) ) ) ) - ${SKIN_ZONE.matt.toFixed(2)} * pSpot( zN - vec2( 0.25, 0.0 ), vec2( 0.09, 0.14 ) );
+            pOil *= zBare * zIn;
+          }` : ''}
         }
       }
       if ( pMouthIn > 0.0 ) {
@@ -772,7 +802,8 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         vec3 sSun = directLight.color * material.diffuseColor * RECIPROCAL_PI * pSkin;
         float sBand = smoothstep( - 0.40, 0.22, sN ) * ( 1.0 - smoothstep( 0.05, 0.60, sN ) );
         reflectedLight.directDiffuse += sSun * vec3( 1.0, 0.30, 0.17 ) * ( ${SKIN_SUN.scatter.toFixed(2)} * sBand );
-        float sThin = vLeg.z * step( vLeg.x + vLeg.y, 0.005 );
+        float sThin = vLeg.z * step( vLeg.x + vLeg.y, 0.005 );${FINE ? `
+        sThin = max( sThin, ${SKIN_ZONE.wing.toFixed(2)} * pZone.z );` : ''}
         if ( sThin > 0.0 ) {
           float sFace = dot( - directLight.direction, normalize( vViewPosition ) );          // (looking into the sun: 1)
           // (the thinnest of it only, the rim: sThin squared; and little of it unless one looks towards the sun)
@@ -818,7 +849,14 @@ PERSON_MAT.onBeforeCompile = (sh) => {
         if ( pCloth * pNear > 0.0 ) pH += pFolds( vRest, pLegs ) * pNear;
         // (the skin's grain, from very near: its shine is broken up, not a film's)
         float pPore = pSkin * ( 1.0 - smoothstep( 0.0003, 0.0010, pHairM ) );
-        if ( pPore > 0.0 ) pH += ( pNoise( vRest * 2600.0 ) + 0.6 * pNoise( vRest * 900.0 ) - 0.8 ) * ${SKIN_SUN.pore.toFixed(6)} * pPore;
+        if ( pPore > 0.0 ) pH += ( pNoise( vRest * 2600.0 ) + 0.6 * pNoise( vRest * 900.0 ) - 0.8 ) * ${SKIN_SUN.pore.toFixed(6)} * pPore * pZone.y;
+        // (and pits, coarse ones, on the nose and beside it: SKIN_ZONE)
+        float pPitK = pZone.x * ( 1.0 - smoothstep( 0.0005, 0.0013, pHairM ) );
+        if ( pPitK > 0.0 ) {
+          float pPit = pPitK * smoothstep( 0.48, 0.92, pNoise( mat3( 0.80, 0.36, - 0.48, 0.0, 0.80, 0.60, 0.60, - 0.48, 0.64 ) * vRest * 1300.0 ) );
+          pH -= ${SKIN_ZONE.deep.toFixed(6)} * pPit;
+          diffuseColor.rgb *= 1.0 - vec3( 0.08, 0.11, 0.12 ) * pPit;
+        }
         vec3 pDx = dFdx( - vViewPosition ), pDy = dFdy( - vViewPosition );
         vec3 pR1 = cross( pDy, normal ), pR2 = cross( normal, pDx );
         float pDet = dot( pDx, pR1 );
@@ -974,6 +1012,20 @@ function faceLod(renderer, scene, camera, geometry) {
 // strides, gestures and the seated pose.
 const POSE_SLACK = 1.35;
 
+// where the tip of a model's nose is, down its face's cell, and how strong its skin's grain is (SKIN_ZONE)
+const ELDERS = ['p07', 'p08'];         // the professor, the clerk (blender/characters.py `age`)
+function noseOf(root, id, rig) {
+  let z = -Infinity, v = NO_NOSE.value.x;
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || kindOfPart(o.material.name) !== KIND.skin || !o.geometry.attributes.uv) return;
+    const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      if (uv.getX(i) >= 0.8 && uv.getY(i) >= 0.8) continue;       // (the blank cell: not of the face)
+      if (p.getZ(i) > z) { z = p.getZ(i); v = uv.getY(i) * 5 % 1; }
+    }
+  });
+  return new THREE.Vector2(v, SKIN_ZONE.calm[ELDERS.includes(id) ? 'old' : rig === 'rig-women' ? 'women' : 'men']);
+}
 function mergeParts(root, sweptFringe) {
   const parts = [];
   root.traverse((o) => { if (o.isSkinnedMesh) parts.push(o); });
@@ -1532,6 +1584,7 @@ export class Cast {
       try {
         const [y, w, s2, s3, lip, up, cell, cheer, eyes] = JSON.parse(face);
         FRAMES[id] = { mouth: { value: new THREE.Vector4(y, w, s2, s3) }, lip: { value: new THREE.Vector2(lip, up) }, cell, warm: 0.6 + 0.8 * cheer, eyes };
+        if (FINE) FRAMES[id].nose = { value: noseOf(g.scene, id, rig) };
       } catch { /* an older file */ }
       const ranges = mergeParts(g.scene, id === 'p11');
       if (FINE) POSE_FOLDS.mark(g.scene, ranges, id);

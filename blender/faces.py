@@ -1126,6 +1126,23 @@ def draw_near(rig, face, skin, brow, seed=0, n=NEAR):
                     x0, z0 = ex + sx * hw * 1.12, top(1.0)
                     crow = [(x0 + sx * 0.0060 * q, z0 + 0.0060 * q * a - 0.0006 * q * q) for q in np.linspace(0.0, 1.0, 8)]
                     tint(ink, cv.stroke(crow, 0.00022, soft=3.0), LINE, 0.4)
+    # fine wrinkles at the outer corners of an older face's eyes (`crow`: how deep, 0 none), fanning out from the corner,
+    # and two short ones under the lid's outer half: hardly a colour, mostly relief, each fading out at both ends
+    # (reference/고증 4.9.5)
+    crow = face.get('crow', 0.0)
+    for sx in (1, -1) if crow else ():
+        ex, hw, top, bot = eye_curves(f, face, sx)
+        qs = np.linspace(0.0, 1.0, 16)
+        x0, z0 = ex + sx * hw * 1.08, top(1.0)
+        fine_lines = [([(x0 + sx * (0.0006 + ln * q), z0 + dz + ln * (a * q + b * q * q)) for q in qs], w) for ln, dz, a, b, w in (
+            (0.0075, 0.0022, 0.42, 0.10, 0.75), (0.0092, 0.0006, 0.16, 0.04, 1.0), (0.0086, -0.0012, -0.12, -0.08, 0.9),
+            (0.0070, -0.0030, -0.34, -0.16, 0.7))]
+        fine_lines += [([(ex + sx * hw * (0.30 + (0.95 - 0.10 * j) * q), bot(0.6) - 0.0030 - 0.0019 * j + 0.0014 * (2 * q - 1) ** 2 - 0.0008 * q) for q in qs], 0.5)
+                       for j in (0, 1)]
+        for pts, w in fine_lines:
+            half = 0.00026 * np.sin(np.pi * (0.06 + 0.88 * qs)) ** 0.7
+            h -= 0.00016 * crow * w * cv.stroke(pts, half * 1.6, soft=5.0)
+            tint(mul, cv.stroke(pts, half, soft=5.0), LINE, 0.20 * crow * w)
     # the lips' gloss
     # (the lips' rolls, the groove between them and the hollows are the mesh's: forms; here what is finer than it)
     form = forms(rig, face, X, Z)
