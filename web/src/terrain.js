@@ -307,19 +307,7 @@ function pitUniforms(ents) {
   return { uPitA: { value: A }, uPitB: { value: B }, uPitBox: { value: new THREE.Vector4(x0, y0, x1, y1) } };
 }
 
-// The sky's light on a phone's ground (env.js readEnv): three reads the environment's map three times a pixel or more for
-// it, most of what a rough ground costs in light (TECH_NOTE.md 「폰의 땅의 환경광」). At the ground's roughness (0.8 and
-// up) the reflection is about as blurred as the diffuse light, so the one value stands for both
-export const ENV_SH_GLSL = `
-        vec3 eN = inverseTransformDirection(geometryNormal, viewMatrix);
-        vec3 eL = uEnvSH[0] + uEnvSH[1] * eN.x + uEnvSH[2] * eN.y + uEnvSH[3] * eN.z + uEnvSH[4] * (eN.x * eN.y)
-          + uEnvSH[5] * (eN.y * eN.z) + uEnvSH[6] * (eN.z * eN.x) + uEnvSH[7] * (eN.x * eN.x - eN.z * eN.z) + uEnvSH[8] * (eN.y * eN.y);
-        eL = max(eL, vec3(0.0)) * envMapIntensity;
-        iblIrradiance += PI * eL;
-        radiance += eL;`;
-
-// envSH: the environment light as numbers, or null to read its map
-export function makeNearTerrain(hf, campus, lib, envSH = null) {
+export function makeNearTerrain(hf, campus, lib) {
   const g = gridGeometry(hf, { skirt: 40 });
   const S = campus.splat;
   const P = 'assets/textures/pbr/';
@@ -371,7 +359,6 @@ export function makeNearTerrain(hf, campus, lib, envSH = null) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; varying vec3 vWNrm;
-        ${envSH ? `uniform vec3 uEnvSH[${envSH.length}];` : ''}
         uniform sampler2D uSplat, aD, pD, dD, gdN, apN, gfD, uTSplat;
         uniform vec4 uRect, uTRect, uNRect, uERect, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
         uniform vec2 uIsland; uniform vec3 uBed;
@@ -529,10 +516,6 @@ export function makeNearTerrain(hf, campus, lib, envSH = null) {
         vec3 nW = normalize(vWNrm + vec3(gTN.x, 0.0, -gTN.y) * 0.9);
         normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
       `);
-    if (envSH) {
-      sh.uniforms.uEnvSH = { value: envSH };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', ENV_SH_GLSL);
-    }
   };
   pcss(m);
   const mesh = new THREE.Mesh(g, m);

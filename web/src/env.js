@@ -3,7 +3,6 @@
 // back on a canvas; the .hdr itself where there is no fresh copy or the browser fails at it.
 import * as THREE from 'three';
 import { versioned, FIRST_COPIES } from './util.js';
-import { fitEnv, TILE, LEVEL } from './envfit.js';
 
 const HDR = 'assets/hdri/env_1k_nosun.hdr';
 
@@ -57,17 +56,4 @@ export async function loadEnv() {
   }
   const { RGBELoader } = await import('three/addons/loaders/RGBELoader.js');
   return new RGBELoader().loadAsync(versioned(HDR));
-}
-
-// fitEnv's nine numbers (envfit.js) of the map PMREMGenerator made, or null where the browser does not give its texels back
-export function readEnv(renderer, rt) {
-  try {
-    const W = TILE * 3, H = TILE * 2, half = new Uint16Array(W * H * 4);
-    // (the level's place in the map, as bilinearCubeUV finds it: the map is four of its largest faces high, then the small ones')
-    renderer.readRenderTargetPixels(rt, LEVEL * W, rt.height - 4 * TILE, W, H, half);
-    const { sh, worst } = fitEnv(Float32Array.from(half, THREE.DataUtils.fromHalfFloat));
-    if (worst < 0.05 && sh[0].lengthSq() + sh[8].lengthSq() > 0) return sh;
-    console.warn('the environment light as nine numbers does not fit:', worst);
-  } catch (e) { console.warn('the environment light as nine numbers:', e?.message ?? e); }
-  return null;
 }

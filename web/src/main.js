@@ -5,7 +5,7 @@ import '@fontsource/hahmlet/800.css';
 import '@fontsource/do-hyeon/400.css';
 import './onepage.js';           // (first: the games left behind in the back button's memory go before this one asks for any)
 import * as THREE from 'three';
-import { loadEnv, readEnv } from './env.js';
+import { loadEnv } from './env.js';
 import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
@@ -361,9 +361,7 @@ async function main() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const hdr = await envHdr;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
-  const envMap = pmrem.fromEquirectangular(hdr);
-  scene.environment = envMap.texture;
-  const envSH = MOBILE && !SKIP.has('envsh') ? readEnv(renderer, envMap) : null;     // (a phone's ground: terrain.js)
+  scene.environment = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();               // (the HDR and the generator's blur target: 10 MB on the GPU, read only for this)
   pmrem.dispose();
   scene.environmentIntensity = 0.75;
@@ -425,7 +423,7 @@ async function main() {
   // desktop's beyond the shadow map; on the terrain here, on every other lit material once the scene is built.
   // Phones also take the halls' and landmarks' own baked shadow on their walls and roofs (blender/bake.py).
   const sunMap = new SunMap(hfNear, { walls: !renderer.shadowMap.enabled }).load();
-  const terrain = makeNearTerrain(hfNear, campus, lib, envSH);
+  const terrain = makeNearTerrain(hfNear, campus, lib);
   sunMap.patch(terrain.material, 0);
   // (drawn in tiles, the ones out of view left out; `terrain` itself is the walker's and the rays' mesh, not drawn)
   const terrainTiles = nearTiles(terrain, hfNear);

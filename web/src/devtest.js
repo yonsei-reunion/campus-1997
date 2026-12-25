@@ -13,12 +13,10 @@
 //                          drawing the scene (post.js: the ambient occlusion, or 4x MSAA with or without a second MSAA
 //                          target for the film pass, or neither), and without the ground or the cut-out leaves
 //   &devtest=cheap:x,y;x,y the same with cheaper ways: MSAA with two samples, the ground's textures with less anisotropy, and
-//                          the ground's shader with its environment light read from the map, without it, or without its textures
+//                          the ground's shader without its environment light or its textures
 //   &devtest=jokgu:60      a set of 족구 played by the computers for so many seconds, then the player's by hand
 // &run=<any word> tells one trial from the next. What is known so far is kept in localStorage: a page the phone closed
 // goes on where it was when it is opened again, and says so.
-import { ENV_SH_GLSL } from './terrain.js';
-
 const KEY = 'y97-devtest';
 const Q = new URLSearchParams(location.search);
 const PLAN = Q.get('devtest') ?? '', RUN = `${PLAN}/${Q.get('run') ?? ''}`;
@@ -188,8 +186,7 @@ const TRIALS = {
       ['MSAA 2배', () => way(false, 2, 0)],
       ['땅 비등방 4', () => aniso(4)],
       ['땅 비등방 2', () => aniso(2)],
-      ['땅 환경 맵을 읽음', () => without('envmap', (f) => f.replace(ENV_SH_GLSL, '#include <lights_fragment_maps>'))],
-      ['땅 환경광 없이', () => without('env', (f) => f.replace(ENV_SH_GLSL, ''))],
+      ['땅 환경광 없이', () => without('env', (f) => f.replace('#include <lights_fragment_maps>', ''))],
       ['땅 텍스처 없이', () => without('tex', (f) => f.replace('#include <common>', '#include <common>\n#define textureGrad(a, b, c, d) vec4(0.5)'))],
     ] : [
       ['지금', () => {}], ['AO', () => way(true, 0, 0)], ['MSAA 둘', () => way(false, 4, 4)], ['MSAA 하나', () => way(false, 4, 0)], ['둘 다 없음', () => way(false, 0, 0)],

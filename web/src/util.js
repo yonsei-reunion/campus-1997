@@ -128,7 +128,6 @@ export const LITE = liteMode();
 //              far        the cells' stand-ins made already (chunks.js liteFar): no hall past the cells' reach
 //              first      the small copies the loading screen takes first (FIRST_COPIES): the big files as before
 //              lean       a phone's one full-screen pass (post.js LEAN): the ambient occlusion and the passes as before
-//              envsh      the light of the sky on a phone's ground as nine numbers (env.js readEnv): read from its map as before
 //              cover      what 신촌's houses hide of the campus left out (towncover.js): all drawn as before
 export const SKIP = new Set((/&skip=([^&]*)&/.exec(ASKED)?.[1] ?? '').split(',').filter(Boolean));
 // What the loading screen downloads in place of the baked sun map and the environment light (tools/first_textures.py;
