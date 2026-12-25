@@ -625,8 +625,10 @@ PERSON_MAT.onBeforeCompile = (sh) => {
       if ( uFaceSide.x != 0.0 || uFaceSide.y != 0.0 ) {
         // the brows up or down (FACE_SIDE): the skin from over the lids to the forehead is read from a little further
         // down, all of a brow by the same length, less towards the lids, the temples and the cell's top
+        // (past the eye's outer corner, where the brow's tail comes down, from further down)
         vec2 bC = fract( vMapUv * ${GRID_F} );
-        float bW = smoothstep( 0.0, 0.060, bC.y ) * ( 1.0 - smoothstep( uBrow.x, uBrow.y, bC.y ) ) * ( 1.0 - smoothstep( 0.30, 0.49, abs( bC.x - 0.5 ) ) )
+        float bX = abs( bC.x - 0.5 ), bY = bC.y - 0.035 * smoothstep( 0.29, 0.40, bX );
+        float bW = smoothstep( 0.0, 0.060, bC.y ) * ( 1.0 - smoothstep( uBrow.x, uBrow.y, bY ) ) * ( 1.0 - smoothstep( 0.37, 0.50, bX ) )
           * step( 0.5, vPart.y ) * step( vPart.y, 1.5 ) * ( 1.0 - step( 0.6, vMapUv.x ) * step( 0.8, vMapUv.y ) );
         pFaceUv.y += bW * mix( uFaceSide.x, uFaceSide.y, smoothstep( 0.42, 0.58, bC.x ) ) / ${GRID_F};
       }` : ''}
