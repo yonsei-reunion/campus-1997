@@ -369,28 +369,40 @@ export function makeNearTerrain(hf, campus, lib) {
         ${LITTER_GLSL}`)
       .replace('#include <map_fragment>', `
         vec2 wp = vec2(vWPos.x, -vWPos.z);                 // campus x=east, y=north
+        // Only what covers the pixel is read: each map in its own rectangle, a ground's textures where there is any of
+        // it. The ground fills half a phone's screen, and with all of them read everywhere it was most of what the
+        // frame cost there (TECH_NOTE.md 「땅이 읽는 텍스처」). Derivatives are undefined in a branch, so they are taken here
+        vec2 dwx = dFdx(wp), dwy = dFdy(wp);
         vec2 suv = vec2((wp.x - uRect.x) / (uRect.z - uRect.x), (uRect.w - wp.y) / (uRect.w - uRect.y));
-        vec3 sp = texture2D(uSplat, suv).rgb;
         float inside = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
-        sp *= inside;
-        vec2 tuv = vec2((wp.x - uTRect.x) / (uTRect.z - uTRect.x), (uTRect.w - wp.y) / (uTRect.w - uTRect.y));
-        float insideT = (1.0 - inside) * step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
-        vec3 tsp = texture2D(uTSplat, tuv * uTAtlas.xy).rgb;
         if (wp.x > uPitBox.x && wp.x < uPitBox.z && wp.y > uPitBox.y && wp.y < uPitBox.w) {
           for (int i = 0; i < ${PITS}; i++) {              // (the subway's stairwells: no ground over the flights)
             vec2 pd = wp - uPitA[i].xy;
             if (abs(dot(pd, uPitA[i].zw)) < uPitB[i].x && abs(dot(pd, vec2(-uPitA[i].w, uPitA[i].z))) < uPitB[i].y) discard;
           }
         }
-        sp = mix(sp, vec3(tsp.rg, 0.0), insideT);
-        vec2 nuv = vec2((wp.x - uNRect.x) / (uNRect.z - uNRect.x), (uNRect.w - wp.y) / (uNRect.w - uNRect.y));
-        float insideN = (1.0 - inside) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
-        vec3 nsp = texture2D(uTSplat, vec2(uTAtlas.z + nuv.x * uTAtlas.w, nuv.y * uNAtlasH)).rgb;
-        sp = mix(sp, nsp, insideN);
-        vec2 euv = vec2((wp.x - uERect.x) / (uERect.z - uERect.x), (uERect.w - wp.y) / (uERect.w - uERect.y));
-        float insideE = (1.0 - inside) * step(0.0, euv.x) * step(euv.x, 1.0) * step(0.0, euv.y) * step(euv.y, 1.0);
-        vec3 esp = texture2D(uTSplat, vec2(uEAtlas.x + euv.x * uEAtlas.y, euv.y * uEAtlas.z)).rgb;
-        sp = mix(sp, esp, insideE);
+        vec3 sp = vec3(0.0);
+        float insideT = 0.0, insideN = 0.0, insideE = 0.0;
+        if (inside > 0.0) {
+          vec2 k = vec2(1.0, -1.0) / (uRect.zw - uRect.xy);
+          sp = textureGrad(uSplat, suv, dwx * k, dwy * k).rgb;
+        } else {
+          vec2 tuv = vec2((wp.x - uTRect.x) / (uTRect.z - uTRect.x), (uTRect.w - wp.y) / (uTRect.w - uTRect.y));
+          insideT = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
+          vec2 nuv = vec2((wp.x - uNRect.x) / (uNRect.z - uNRect.x), (uNRect.w - wp.y) / (uNRect.w - uNRect.y));
+          insideN = step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
+          vec2 euv = vec2((wp.x - uERect.x) / (uERect.z - uERect.x), (uERect.w - wp.y) / (uERect.w - uERect.y));
+          insideE = step(0.0, euv.x) * step(euv.x, 1.0) * step(0.0, euv.y) * step(euv.y, 1.0);
+          // (the three lie in one texture; where two overlap the east one is on top, then the north one)
+          vec2 at = tuv * uTAtlas.xy, k = uTAtlas.xy / (uTRect.zw - uTRect.xy);
+          if (insideN > 0.0) { at = vec2(uTAtlas.z + nuv.x * uTAtlas.w, nuv.y * uNAtlasH); k = vec2(uTAtlas.w, uNAtlasH) / (uNRect.zw - uNRect.xy); }
+          if (insideE > 0.0) { at = vec2(uEAtlas.x + euv.x * uEAtlas.y, euv.y * uEAtlas.z); k = uEAtlas.yz / (uERect.zw - uERect.xy); }
+          if (insideT + insideN + insideE > 0.0) {
+            k.y = -k.y;
+            sp = textureGrad(uTSplat, at, dwx * k, dwy * k).rgb;
+            if (insideN + insideE == 0.0) sp.b = 0.0;
+          }
+        }
         // the paving's edge: the map holds how much of each texel the asphalt and the paving cover (anti-aliased,
         // tools/build_campus.py splat_aa), so the edge is where that crosses one half: cut there as sharp as the
         // screen allows instead of blending grass into paving over a metre (the kerbs of curbs.js stand on it), and
@@ -410,18 +422,30 @@ export function makeNearTerrain(hf, campus, lib) {
         float wa = sp.r, wpv = sp.g, wd = sp.b;
         float wg = max(0.0, 1.0 - wa - wpv - wd);
         vec2 ug = wp / 4.0, ua = wp / 7.0, up = wp / 2.4, ud = wp / 4.0;
-        float lum = texture2D(gfD, ug).a;
+        float lum = wg > 0.0 ? textureGrad(gfD, ug, dwx / 4.0, dwy / 4.0).a : 0.0;
         vec3 grass = uGrass * (0.45 + 1.6 * lum) * mix(0.82, 1.15, macro) * mix(0.92, 1.06, n2);
         grass = mix(grass, grass * vec3(1.15, 1.05, 0.7), smoothstep(0.55, 0.75, macro) * 0.5);
         // asphalt: the 1997 photo's roads are even, so the texture's cracks and patches are toned down (issue #11:
         // the side road's apron next to 백양로's own asphalt mesh showed more of them)
-        vec3 aTex = texture2D(aD, ua).rgb;
-        vec3 asph = mix(texture2D(aD, ua, 9.0).rgb, aTex, 0.55) * 0.85;
-        vec3 pav = texture2D(pD, up).rgb * vec3(1.08, 0.94, 0.92);
-        vec3 pavN = vec3(texture2D(apN, up).zw * 2.0 - 1.0, 1.0);
+        vec3 asph = vec3(0.0), pav = vec3(0.0), pavN = vec3(0.0, 0.0, 1.0);
+        vec2 aN = vec2(0.0);
+        if (wa > 0.0) {
+          vec2 ax = dwx / 7.0, ay = dwy / 7.0;
+          asph = mix(textureGrad(aD, ua, ax * 512.0, ay * 512.0).rgb, textureGrad(aD, ua, ax, ay).rgb, 0.55) * 0.85;     // (512: nine mips up)
+          aN = textureGrad(apN, ua, ax, ay).xy * 2.0 - 1.0;
+        }
+        if (wpv > 0.0) {
+          vec2 px = dwx / 2.4, py = dwy / 2.4;
+          pav = textureGrad(pD, up, px, py).rgb * vec3(1.08, 0.94, 0.92);
+          pavN.xy = textureGrad(apN, up, px, py).zw * 2.0 - 1.0;
+        }
         // worn, dry lawn (the east lawn and the 화단섬 of the May 1997 photo): ground_dry.png in uLeaf's upper half (litter.js
         // MASK_GLSL), same rectangle, 1 m texels; R the dry lawn, G and B where the paving is of another kind (PAVE_GLSL)
-        vec3 dryK = texture2D(uLeaf, dryUV(suv)).rgb * inside;
+        vec3 dryK = vec3(0.0);
+        if (inside > 0.0) {
+          vec2 k = vec2(1.0, uPacked ? -0.5 : -1.0) / (uRect.zw - uRect.xy);
+          dryK = textureGrad(uLeaf, dryUV(suv), dwx * k, dwy * k).rgb;
+        }
         vec2 kfw = fwidth(dryK.gb);
         vec2 pfw2 = fwidth(wp);
         float pfw = max(pfw2.x, pfw2.y);
@@ -431,10 +455,12 @@ export function makeNearTerrain(hf, campus, lib) {
           pav = mix(pav, kc, kw);
           pavN = mix(pavN, kn, kw);
         }
-        vec3 dirt = texture2D(dD, ud).rgb;
-        vec3 forest = texture2D(gfD, wp / 5.0).rgb * 0.8;
         float forestMask = smoothstep(0.55, 0.7, sp.b) * (1.0 - smoothstep(0.85, 0.95, sp.b));
-        dirt = mix(dirt, forest, forestMask);
+        vec3 dirt = vec3(0.0);
+        if (wd > 0.0) {
+          dirt = textureGrad(dD, ud, dwx / 4.0, dwy / 4.0).rgb;
+          if (forestMask > 0.0) dirt = mix(dirt, textureGrad(gfD, wp / 5.0, dwx / 5.0, dwy / 5.0).rgb * 0.8, forestMask);
+        }
         // dry lawn: the grass goes to straw, with patches of bare trodden earth where the macro noise is high
         float dry = dryK.r;
         if (dry > 0.003) {
@@ -480,8 +506,8 @@ export function makeNearTerrain(hf, campus, lib) {
         albedo = mix(albedo, litCol, litCov);
         diffuseColor.rgb *= albedo;
         // (only the normals' x and y are read below; the lawn's and the dirt's lie at the same 4 m tiling: one read)
-        vec4 gdn = texture2D(gdN, ug) * 2.0 - 1.0;
-        gTN = vec3(gdn.xy * wg + (texture2D(apN, ua).xy * 2.0 - 1.0) * wa * 0.45 + gdn.zw * wd, 0.0) + pavN * wpv;
+        vec4 gdn = wg + wd > 0.0 ? textureGrad(gdN, ug, dwx / 4.0, dwy / 4.0) * 2.0 - 1.0 : vec4(0.0);
+        gTN = vec3(gdn.xy * wg + aN * wa * 0.45 + gdn.zw * wd, 0.0) + pavN * wpv;
         gTN *= 1.0 - 0.75 * litCov;
         gRough = mix(0.98 * wg + 0.92 * wa + 0.85 * wpv + 1.0 * wd, 0.8, litCov);
       `)
