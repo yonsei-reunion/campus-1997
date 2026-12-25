@@ -920,7 +920,10 @@ ${FINE ? `        if ( pSkin > 0.0 ) {
           pPose = pPoseFolds( vRest, pLegs, pHairM, pDyeA );
           pSound = smoothstep( 0.25, 0.75, abs( pDet ) / max( length( cross( pDx, pDy ) ), 1e-20 ) )
             * ( 1.0 - smoothstep( 1.3, 2.4, pHairM / max( length( abs( pDx ) + abs( pDy ) ), 1e-9 ) ) );
-          diffuseColor.rgb *= 1.0 - 0.45 * pCreased * pSound;        // (little light gets down into a crease)
+          // (little light gets down into a crease; on pale cloth, whose lit side is near the brightest the picture can
+          // show, that shade was lost: there it is deeper and reaches further up the crease's sides)
+          float pPale = smoothstep( 0.20, 0.55, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+          diffuseColor.rgb *= 1.0 - mix( 0.45 * pCreased, 0.80 * pow( pCreased, 0.7 ), pPale ) * pSound;
         }
         vec3 pFoldG = ( dFdx( pPose ) * pR1 + dFdy( pPose ) * pR2 ) * pSound;
         pFoldG *= min( 1.0, 0.9 * abs( pDet ) / max( length( pFoldG ), 1e-20 ) );
