@@ -97,7 +97,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `main.js` | 로딩, 렌더러 · 조명 · 장면 구성, 프레임 루프 |
 | `materials.js` | 재질 라이브러리, 셰이더 패치(바람 · 베이크 · PCSS · 대기), 계절 |
 | `terrain.js` | 근경 · 원경 지형, 원경 도시 · 숲, 하늘 돔 |
-| `env.js` | 환경광 그림(무손실 WebP 로 받은 RGBE)을 읽어 PMREM 에 넘김 |
+| `env.js` | 환경광 그림(무손실 WebP 로 받은 RGBE)을 읽어 PMREM 에 넘김. 폰의 땅에 쓸 계수를 구함(`envfit.js`) |
 | `world.js` | GLB 로딩, 재질 바인딩, 정적 메시 병합, 인스턴싱, 나무 LOD(임포스터) |
 | `grass.js` · `litter.js` | 카메라 주위의 풀, 계절별 떨어진 잎 |
 | `shadows.js` · `bakedshadow.js` · `blobs.js` | 실시간 그림자 캐시, 구운 땅 그림자, 폰용 블롭 그림자 |
