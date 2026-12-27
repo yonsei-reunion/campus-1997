@@ -35,6 +35,21 @@ const FADE_GLSL = /* glsl */`
   float impFade( vec2 o ) {
     return smoothstep( uImpLod.z - uImpLod.w, uImpLod.z, distance( o, uImpLod.xy ) );
   }`;
+// Each tree's own tone, from where it stands (the same for its full, its lighter model and its impostor, and for every
+// other tree when one is added): a little lighter or darker, a little yellower or bluer than its kind. x the range of
+// the brightness, y of the hue; wider in October, when neighbours turn on different days
+export const TREE_TONE = { value: new THREE.Vector2() };
+const TONES = { spring: [0.10, 0.10], summer: [0.13, 0.09], september: [0.13, 0.10], autumn: [0.15, 0.17] };
+export function treeSeason(season) { TREE_TONE.value.set(...(TONES[season] ?? TONES.summer)); }
+treeSeason('summer');
+const TONE_GLSL = /* glsl */`
+  uniform vec2 uTreeTone;
+  vec3 treeTone( vec2 o ) {
+    vec3 h = fract( vec3( floor( o * 8.0 ), floor( o.x * 8.0 ) ) * vec3( 0.1031, 0.1030, 0.0973 ) );
+    h += dot( h, h.yzx + 33.33 );
+    vec2 r = fract( ( h.xx + h.yz ) * h.zy ) * 2.0 - 1.0;
+    return ( 1.0 + uTreeTone.x * r.x ) * vec3( 1.0 + uTreeTone.y * r.y, 1.0, 1.0 - 0.8 * uTreeTone.y * r.y );
+  }`;
 const DITHER_GLSL = 'fract( dot( floor( gl_FragCoord.xy ), vec2( 0.0671, 0.00584 ) ) * 52.98 + uImpDither )';
 
 // ---------------------------------------------------------------------------- the near trees
@@ -53,20 +68,30 @@ export function nearTreeMaterial(lib, m) {
     patchShader(v, leaf ? 'forestLeaf' : 'forestNear', (sh) => {
       sh.uniforms.uImpLod = LOD;
       sh.uniforms.uImpDither = DITHER;
+      sh.uniforms.uTreeTone = TREE_TONE;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform vec4 uImpLod;\nvarying float vImpFade;\n${FADE_GLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform vec4 uImpLod;\nvarying float vImpFade;\n${FADE_GLSL}${leaf ? `\nvarying vec3 vTreeTone;${TONE_GLSL}` : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
           vImpFade = impFade( instanceMatrix[ 3 ].xz );
           #else
           vImpFade = 0.0;
-          #endif`);
+          #endif
+          ${leaf ? `
+          #ifdef USE_INSTANCING
+          vTreeTone = treeTone( instanceMatrix[ 3 ].xz );
+          #else
+          vTreeTone = vec3( 1.0 );
+          #endif` : ''}`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uImpDither;\nvarying float vImpFade;')
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if ( vImpFade > 0.0 && ${DITHER_GLSL} < vImpFade ) discard;`);
       if (leaf) {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vTreeTone;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vTreeTone;')
+          .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           #ifdef DOUBLE_SIDED
           normal *= faceDirection;
           #endif`);
@@ -87,13 +112,15 @@ const IMP_VERT = /* glsl */`
   varying vec2 vImpAB;      // the point on the quad from the crown centre (model units: right, up on screen)
   varying vec4 vImpV;       // the first of the two side views, the share of the second, the top's share, the fade
   varying vec4 vImpR;       // the model's x axis in world xz (the tree's turn), the screen's right in model xz
-  ${FADE_GLSL}`;
+  varying vec3 vTreeTone;
+  ${FADE_GLSL}${TONE_GLSL}`;
 // (an InstancedMesh at the origin: the instance matrix is the model -> world transform, a turn about y and a scale)
 const IMP_BILLBOARD = /* glsl */`
   vec3 impO = instanceMatrix[ 3 ].xyz;
   float impS = length( instanceMatrix[ 0 ].xyz );
   vec2 impX = instanceMatrix[ 0 ].xz / impS;
   #define IMP_TO_MODEL( v ) vec3( impX.x * ( v ).x + impX.y * ( v ).z, ( v ).y, impX.x * ( v ).z - impX.y * ( v ).x )
+  vTreeTone = treeTone( impO.xz );
   vec3 impC = impO + vec3( 0.0, uImpBox.w * impS, 0.0 );
   vec3 impToCam = cameraPosition - impC;
   vec3 impR = vec3( viewMatrix[ 0 ].x, viewMatrix[ 1 ].x, viewMatrix[ 2 ].x );   // the camera's right and up (world)
@@ -120,6 +147,7 @@ const IMP_FRAG = /* glsl */`
   varying vec2 vImpAB;
   varying vec4 vImpV;
   varying vec4 vImpR;
+  varying vec3 vTreeTone;
   // the atlas: side views in 4 columns x 2 rows (each 1/4 x 2/5 of it), the view from above over them (1/4 x 1/5)
   vec2 impSide( float k, vec2 uv ) { return ( vec2( mod( k, 4.0 ), floor( k / 4.0 ) ) + uv ) * vec2( 0.25, 0.4 ); }
   vec2 impTop( vec2 uv ) { return vec2( uv.x * 0.25, 0.8 + uv.y * 0.2 ); }
@@ -143,7 +171,7 @@ const IMP_SAMPLE = /* glsl */`
     vec4 alb = ( texture2D( uImpAlb, uv0 ) * ( 1.0 - t ) + texture2D( uImpAlb, uv1 ) * t ) * ws + texture2D( uImpAlb, uv2 ) * wt;
     vec4 nrm = ( texture2D( uImpNrm, uv0 ) * ( 1.0 - t ) + texture2D( uImpNrm, uv1 ) * t ) * ws + texture2D( uImpNrm, uv2 ) * wt;
     float cov = max( alb.a, 1e-4 );
-    diffuseColor.rgb *= alb.rgb / cov;
+    diffuseColor.rgb *= alb.rgb / cov * vTreeTone;
     // the coarser the mip level, the thinner its averaged coverage: a lower cut keeps a far crown as full as a near one
     // (the material's alpha test is at 0.5)
     float lod = log2( max( length( dFdx( ab ) ), length( dFdy( ab ) ) ) * ${CELL.toFixed(1)} / ( 2.0 * uImpBox.x ) );
@@ -170,7 +198,7 @@ function impostorMaterial(key, box, quad, crown, alb, nrm) {
     Object.assign(sh.uniforms, {
       uImpAlb: { value: alb }, uImpNrm: { value: nrm }, uImpBox: { value: box }, uImpQuad: { value: quad },
       uImpCrown: { value: crown }, uImpSun: ATMOS.uSunW, uImpLod: LOD, uImpEl: { value: new THREE.Vector2(...EL) },
-      uImpDither: DITHER,
+      uImpDither: DITHER, uTreeTone: TREE_TONE,
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${IMP_VERT}`)

@@ -18,6 +18,7 @@ import { solidMap, TownCover } from './towncover.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
 import { treeMidReady } from './treemid.js';
+import { treeSeason } from './impostors.js';
 import { Fall } from './fall.js';
 import { FALL } from './litter.js';
 import { Player, Colliders, pointInPoly, lazyBVH, bvhInWorker } from './player.js';
@@ -338,6 +339,7 @@ async function main() {
 
   const lib = new MaterialLibrary(matDefs);
   lib.setSeason(season);
+  treeSeason(season);
   lib.setLate(new Set(), campus.spawn.pos, LATE_R);       // (the statues' bronze by where it stands: materials.json at)
   // the halls' textures asked for as soon as their files are in, not once they are parsed and merged
   for (const u of halls) glbMaterials(u).then((names) => { for (const n of names) if (lib.defs[n]) lib.get(n); });
@@ -1295,6 +1297,7 @@ async function main() {
     if (townCrowd) townCrowd.season = v;
     safeSet('y97-season', v);
     lib.setSeason(v);
+    treeSeason(v);
     indoor?.setSeason?.(v);
     setFall(v);
     banners.userData.setSeason(v);
