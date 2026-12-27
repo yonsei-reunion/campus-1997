@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry, placeMatrix, countBy, versioned } from './util.js';
+import { treeMid, TREE_MID } from './treemid.js';
 import { Impostor, renderImpostors, nearTreeMaterial, LOD, FADE } from './impostors.js';
 import { fetchCounted } from './loading.js';
 import { ev } from './gpulog.js';
@@ -585,10 +586,12 @@ export class KitCuller {
 
 // ---------------------------------------------------------------------------- vegetation with impostor LOD
 // Trees within nearDist of the LOD centre (the camera, or the ground point below a bird's-eye view) are the full
-// models, the rest impostors lit by the scene (impostors.js), with a dithered cross-fade over the last FADE metres.
+// models (those farther than TREE_MID from the camera drawn at a lighter one: treemid.js), the rest impostors lit by the
+// scene (impostors.js), with a dithered cross-fade over the last FADE metres.
 // culler: the KitCuller that draws only the ones in view of each (refilled as the lists change)
 export class Forest {
-  constructor(scene, renderer, lib, kits, trees, groundAt, culler = null) {
+  // mid: whether the lighter models can be made (treeMidReady)
+  constructor(scene, renderer, lib, kits, trees, groundAt, culler = null, mid = false) {
     this.scene = scene;
     this.kits = kits;            // {species_variant: gltf.scene}
     this.lib = lib;
@@ -603,6 +606,7 @@ export class Forest {
     }
     // near meshes
     this.near = {};
+    this.mid = {};               // the same trees' lighter models (the culler shares the list out between the two)
     this.impostors = {};         // {key: Impostor} (its InstancedMesh: .im)
     this.culler = culler;
     this.culled = [];            // their sets in the culler
@@ -618,7 +622,11 @@ export class Forest {
       if (!culler) continue;
       // (the impostor's quad turns to the camera round the crown centre: R across, quad.x .. quad.y up)
       const { box, quad } = imp, up = Math.max(-quad.x, quad.y);
-      this.culled.push(culler.add(kit.parts), culler.add([imp.im], { bounds: new THREE.Sphere(new THREE.Vector3(0, box.w, 0), Math.hypot(box.x, up)) }));
+      if (mid) {
+        const far = this.mid[key] = new InstancedKit(treeMid(kits[key]), lib, counts[key], { shadows: false, mat: (m) => nearTreeMaterial(lib, m), name: `${key}_mid` });
+        far.addTo(scene);
+      }
+      this.culled.push(culler.add(kit.parts, this.mid[key] ? { far: this.mid[key].parts, dist: TREE_MID } : {}), culler.add([imp.im], { bounds: new THREE.Sphere(new THREE.Vector3(0, box.w, 0), Math.hypot(box.x, up)) }));
     }
     this.renderImpostors(renderer);
     this.lastUpdate = new THREE.Vector3(1e9, 0, 0);
@@ -649,6 +657,7 @@ export class Forest {
       const d2 = (it.x - camPos.x) ** 2 + (it.z - camPos.z) ** 2;
       if (d2 < nearIn) {
         const kit = this.near[it.key];
+        this.mid[it.key]?.set(kit.count, it.m4);
         kit.set(kit.count++, it.m4);
       }
       if (d2 > impOut) this.impostors[it.key].im.setMatrixAt(ic[it.key]++, it.m4);

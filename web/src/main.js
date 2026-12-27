@@ -17,6 +17,7 @@ import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { solidMap, TownCover } from './towncover.js';
 import { Grass } from './grass.js';
 import { shrubFar2, far2Ready } from './hedges.js';
+import { treeMidReady } from './treemid.js';
 import { Fall } from './fall.js';
 import { FALL } from './litter.js';
 import { Player, Colliders, pointInPoly, lazyBVH, bvhInWorker } from './player.js';
@@ -587,7 +588,7 @@ async function main() {
     }),
   ]);
   await texturesReady(Object.values(kits));     // the impostors are drawn from the tree models: their leaves and bark
-  const forest = new Forest(scene, renderer, lib, kits, campus.trees, groundAt, kitCull);
+  const forest = new Forest(scene, renderer, lib, kits, campus.trees, groundAt, kitCull, !SKIP.has('treemid') && await treeMidReady);
   // (and their lighter models farther than SHRUB_FAR from the camera)
   const shrubKits = {};
   const far2 = await far2Ready;
