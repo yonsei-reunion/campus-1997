@@ -1221,6 +1221,13 @@ export class MaterialLibrary {
       v.vertexColors = false;
       v.userData.wallLeaf = true;      // (its bake is wind, not shade: no SUN_WALL, bakedshadow.js)
       wallWind(v);
+      // (bake.b: the leaves nearer the wall in the shade of those in front of them)
+      patchShader(v, 'wallShade', (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vIvShade;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIvShade = bake.b;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIvShade;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vIvShade;');
+      });
       this.leafMats.push(v);
       this.bakedMats.set(key, v);
     }

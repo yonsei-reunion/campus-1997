@@ -1908,13 +1908,21 @@ def ivy_patch(iv, P, s0, s1, z0, z1, density, seedoff=0, holes=(), top=None, cov
     holes: (s0, s1, z0, z1) openings to keep clear; top(s): wall top for gables; cover: 0..1 how much of the
     wall the strands cover; mask(s, z): False where the wall stays bare (_stone_ivy_spec).
 
-    Every corner of a card carries its wind (corner colour, which blender/bake.py keeps for the leaves; read by
-    web/src/materials.js wallLeaf): R the card's phase, G 1 - how far the corner hangs below the card's stalk (m),
+    Two layers.  The mat: upright cards edge over edge flat on the stone, all with the wall's own normal, so a wall
+    is one even dark green whatever cards it is made of; cut straight at the openings and the wall's edges (UVs cut
+    with them).  Over it a thinner cover of smaller cards standing a little off the wall, their tops leaning in as
+    hanging leaves do, lighter the farther out; and a row of small ones along the edges of the openings and of the
+    cover, where a mat would end in a line.  Where the cover thins (between two strands, at their tips) the mat stops
+    and the small cards scatter on.
+
+    Every corner of a card carries its wind and shade (corner colour, which blender/bake.py keeps for the leaves; read
+    by web/src/materials.js wallLeaf): R the card's phase, G 1 - how far the corner hangs below the card's stalk (m),
     times how loose the card is: the stalk sits a quarter of the card above its middle, so the lower corners
     flutter and the upper ones stay on the vine; cards farther off the wall, at the loose tips of the strands and
-    higher up the wall move more."""
+    higher up the wall move more; the mat lies still.  B the card's shade under the leaves in front of it."""
+    if s1 - s0 < 0.05 or z1 - z0 < 0.05:
+        return
     r = random.Random(int(s0 * 13 + z0 * 7 + seedoff * 101))
-    rw = random.Random(int(s0 * 13 + z0 * 7 + seedoff * 101) + 7919)     # (the phases: r's sequence stays the same)
     H = z1 - z0
     ph = r.uniform(0, 6.283)
 
@@ -1922,44 +1930,85 @@ def ivy_patch(iv, P, s0, s1, z0, z1, density, seedoff=0, holes=(), top=None, cov
         return (0.62 + 0.55 * cover + 0.22 * math.sin(s * 0.23 + ph) + 0.12 * math.sin(s * 0.71 + 2 * ph)
                 + 0.08 * math.sin(s * 1.9 + ph))
 
-    def thick(s, z):   # gaps between strands, and thinner growth near the top of each strand
-        g = 0.5 + 0.5 * math.sin(s * 1.15 + ph + 0.6 * math.sin(z * 0.3 + s * 0.2))
-        return cover * (0.62 + 0.38 * g)
-
-    hl = [(a - 0.15, b + 0.15, c - 0.15, d + 0.1) for a, b, c, d in holes]
-    area = (s1 - s0) * H
-    for k in range(int(area * density)):
-        s = r.uniform(s0, s1)
-        z = z0 + H * (r.random() ** 0.85)                  # a little denser near the ground
-        zt = z1 if top is None else min(z1, top(s))
-        if z > zt:
-            continue
-        f = (z - z0) / H
-        rf = reach(s)
-        if f > rf:
-            continue
-        edge = 1.0 - max(0.0, (f - (rf - 0.18)) / 0.18)    # strand tips thin out
-        if r.random() > thick(s, z) * edge:
-            continue
-        if any(a < s < b and c < z < d for a, b, c, d in hl):
-            continue
+    def grown(s, z):   # how thick the leaves are at (s, z), 0 .. 1.2: strands with thinner growth between, thin tips
+        if z < z0 or z > (z1 if top is None else min(z1, top(s))) or s < s0 or s > s1:
+            return 0.0
         if mask is not None and not mask(s, z):
-            continue
-        sz = r.uniform(0.5, 0.95)
-        off = r.uniform(0.04, 0.2)
-        a = r.uniform(0, 6.283)
-        ca, sa = math.cos(a) * sz / 2, math.sin(a) * sz / 2
+            return 0.0
+        g = 0.5 + 0.5 * math.sin(s * 1.15 + ph + 0.6 * math.sin(z * 0.3 + s * 0.2))
+        f, rf = (z - z0) / H, reach(s)
+        if f > rf:
+            return 0.0
+        return cover * (0.62 + 0.38 * g) * (1.0 - max(0.0, (f - (rf - 0.18)) / 0.18))
+
+    LAP = 0.05         # m: how far the leaves lap over the edge of an opening
+    op = [(a + LAP, b_ - LAP, c + LAP, d - LAP) for a, b_, c, d in holes if b_ - a > 3 * LAP and d - c > 3 * LAP]
+
+    def cell_uv():
         cell = r.randrange(4)
-        u0, v0 = (cell % 2) * 0.5, (cell // 2) * 0.5
-        dz = r.uniform(-0.1, 0.1)
-        rise = [-sa - ca, sa - ca, sa + ca, -sa + ca]                 # corner heights over the card's middle
-        stalk = 0.5 * max(rise)
-        loose = (0.75 + 1.5 * (off - 0.04)) * (1.0 + 0.6 * (1.0 - edge)) * (0.6 + 0.4 * min(1.0, max(0.0, z / 10.0)))
-        phase = rw.random()
-        iv.face([P(s - ca + sa, z - sa - ca, off), P(s + ca + sa, z + sa - ca, off + dz),
-                 P(s + ca - sa, z + sa + ca, off), P(s - ca - sa, z - sa + ca, off - dz)], 'leaf_ivy',
-                uvs=[(u0, v0), (u0 + .5, v0), (u0 + .5, v0 + .5), (u0, v0 + .5)],
-                col=[(phase, 1.0 - min(1.0, max(0.0, stalk - h) * loose), 1.0, 1.0) for h in rise])
+        return (cell % 2) * 0.5, (cell // 2) * 0.5, r.random() < 0.5
+
+    # --- the mat
+    PITCH, SZ = 0.82, 1.12
+    ns, nz = max(1, int(math.ceil((s1 - s0) / PITCH))), max(1, int(math.ceil(H / PITCH)))
+    for i in range(ns):
+        for j in range(nz):
+            cs, cz = s0 + (i + 0.5) * (s1 - s0) / ns, z0 + (j + 0.5) * H / nz
+            js, jz, u = r.uniform(-0.07, 0.07), r.uniform(-0.07, 0.07), r.random()
+            u0, v0, flip = cell_uv()
+            if any(a < cs < b_ and c < cz < d for a, b_, c, d in op) or grown(cs, cz) < 0.40 + 0.22 * u:
+                continue
+            a0, a1, b0, b1 = cs + js - SZ / 2, cs + js + SZ / 2, cz + jz - SZ / 2, cz + jz + SZ / 2
+            x0, x1, y0, y1 = max(a0, s0), min(a1, s1), max(b0, z0), min(b1, z1)
+            if top is not None:
+                y1 = min(y1, top(x0), top(x1))
+            for a, b_, c, d in op:                         # cut back to the opening's edge, on the side it reaches least over
+                if x0 < b_ and x1 > a and y0 < d and y1 > c:
+                    k = min(((x1 - a, 0), (b_ - x0, 1), (y1 - c, 2), (d - y0, 3)))[1]
+                    x1, x0 = (a, x0) if k == 0 else (x1, b_) if k == 1 else (x1, x0)
+                    y1, y0 = (c, y0) if k == 2 else (y1, d) if k == 3 else (y1, y0)
+            if x1 - x0 < 0.12 or y1 - y0 < 0.12:
+                continue
+            fu = lambda x: u0 + 0.5 * ((a1 - x) if flip else (x - a0)) / SZ
+            fv = lambda y: v0 + 0.5 * (y - b0) / SZ
+            off = 0.03 + 0.012 * ((i + j) % 2) + 0.008 * u
+            iv.face([P(x0, y0, off), P(x1, y0, off), P(x1, y1, off), P(x0, y1, off)], 'leaf_ivy',
+                    uvs=[(fu(x0), fv(y0)), (fu(x1), fv(y0)), (fu(x1), fv(y1)), (fu(x0), fv(y1))],
+                    col=[(0.0, 1.0, 0.64 + 0.06 * u, 1.0)] * 4)
+
+    # --- the leaves in front
+    def card(s, z, sz, off, loose, shade):
+        t = r.uniform(-0.35, 0.35)
+        ca, sa = math.cos(t) * sz / 2, math.sin(t) * sz / 2
+        lean = 0.10 * sz                                   # the lower edge stands off, the upper lies on the vine
+        u0, v0, flip = cell_uv()
+        pts = [(-ca + sa, -sa - ca), (ca + sa, sa - ca), (ca - sa, sa + ca), (-ca - sa, -sa + ca)]
+        uv = [(u0, v0), (u0 + .5, v0), (u0 + .5, v0 + .5), (u0, v0 + .5)]
+        if flip:
+            uv = [uv[1], uv[0], uv[3], uv[2]]
+        loose *= (0.75 + 1.5 * max(0.0, off - 0.04)) * (0.6 + 0.4 * min(1.0, max(0.0, z / 10.0)))
+        stalk, phase = 0.25 * sz, r.random()
+        iv.face([P(s + x, z + y, max(0.025, off - lean * y / sz)) for x, y in pts], 'leaf_ivy', uvs=uv,
+                col=[(phase, 1.0 - min(1.0, max(0.0, stalk - y) * loose), shade, 1.0) for x, y in pts])
+
+    clear = lambda s, z, m: not any(a - m < s < b_ + m and c - m < z < d + m for a, b_, c, d in op)
+    for k in range(int((s1 - s0) * H * density * 0.30)):
+        s, z = r.uniform(s0, s1), z0 + H * r.random() ** 0.92
+        sz, off, u = r.uniform(0.34, 0.60), r.uniform(0.06, 0.18), r.random()
+        g = grown(s, z)
+        if u > g or not clear(s, z, 0.36 * sz):
+            continue
+        card(s, z, sz, off, 1.0 + 0.6 * (g < 0.45), 0.66 + 1.1 * (off - 0.06) + (0.05 if g < 0.45 else 0.0))
+    for a, b_, c, d in op:                                 # along the openings
+        for p0, p1, q0, q1, ds, dz in ((a, a, c, d, -1, 0), (b_, b_, c, d, 1, 0), (a, b_, d, d, 0, 1), (a, b_, c, c, 0, -1)):
+            L = (p1 - p0) + (q1 - q0)
+            m = int(L / 0.52)
+            for k in range(m):
+                t = (k + r.uniform(0.2, 0.8)) / m
+                sz = r.uniform(0.32, 0.50)
+                s, z = p0 + (p1 - p0) * t + ds * 0.36 * sz, q0 + (q1 - q0) * t + dz * 0.36 * sz
+                if grown(s, z) > 0.42 and clear(s, z, 0.2 * sz):
+                    card(s, z, sz, r.uniform(0.05, 0.10), 0.7, r.uniform(0.66, 0.78))
 
 
 WALK_FACES = []       # world-space quads (4 points each): the smoothed surface of every flight, exported as the invisible
