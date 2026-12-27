@@ -11,7 +11,7 @@ import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
 import { ATMOS, globalPatch, oneProgram, setupAtmosphere, updateAtmosphere } from './materials.js';
-import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, makeSky, drapeHeight, meshHeight, nearTiles, farTiles, patchTiles } from './terrain.js';
+import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, raiseHills, makeSky, drapeHeight, meshHeight, nearTiles, farTiles, patchTiles } from './terrain.js';
 import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
 import { solidMap, TownCover } from './towncover.js';
@@ -299,7 +299,7 @@ async function main() {
   prefetch(halls);
   prefetch([...PROPS.map((n) => `${MODELS}props/${n}.glb`), ...castFiles(Object.keys(PEOPLE))], 'low');
   const envHdr = loadEnv();
-  const [campus, matDefs, skyMeta, nearData, farData, entrances, southData, northData, cells] = await Promise.all([
+  const [campus, matDefs, skyMeta, nearData, farData, entrances, southData, northData, ridge, cells] = await Promise.all([
     json('data/campus.json').then((c) => {
       prefetch(vegFiles(c).map((f) => MODELS + f), 'low');
       quick?.found?.(c.landmarks.find((l) => l.id === quick.card));        // (./?card=<id>: the start card names the spot)
@@ -310,6 +310,7 @@ async function main() {
     json('data/entrances.json').catch(() => ({ entrances: [] })),
     bin('data/terrain_south.bin').catch(() => null),        // 신촌 로터리: the patch south of the grid
     bin('data/terrain_north.bin').catch(() => null),        // 무악학사 · 북문: the patch north of it
+    json('data/terrain_ridge.json').catch(() => null),       // 백운대 and its neighbours past the far ring's north edge
     // (the cells round the gate asked for as soon as the list is in: it names the gate too)
     chunkIndex(MODELS, json).then((ix) => { if (ix.spawn) prefetch(nearUrls(ix, ix.spawn)); return ix; }),
   ]);
@@ -335,7 +336,7 @@ async function main() {
   // switches fog on (USE_FOG) for every material; what they draw is the height fog of materials.js ATMOS (globalPatch)
   const fogColor = new THREE.Color(0xc4cfd8);
   scene.fog = new THREE.FogExp2(fogColor, 0.0003);
-  const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 12000);
+  const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 17000);
 
   const lib = new MaterialLibrary(matDefs);
   lib.setSeason(season);
@@ -422,6 +423,7 @@ async function main() {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) d[(j0 + j) * T.far.n + i0 + i] = h[j * nx + i];
     hfFarRng = new Heightfield(d, T.far.half, T.far.step, T.far.n);
   }
+  if (ridge) raiseHills(hfFar, ridge);           // (after the copy: the draws stay as they were)
   // the campus's static sun shadow baked into one texture (src/bakedshadow.js): the phones' only sun shadow, the
   // desktop's beyond the shadow map; on the terrain here, on every other lit material once the scene is built.
   // Phones also take the halls' and landmarks' own baked shadow on their walls and roofs (blender/bake.py).
@@ -447,7 +449,9 @@ async function main() {
   }
   setFall(season);
   const patches = [hfNear.ext && T.south, northPatch && T.north].filter(Boolean);
-  const farTerrain = farTiles(makeFarTerrain(hfFar, T.near.half, patches), hfFar);
+  const farMesh = makeFarTerrain(hfFar, T.near.half, patches, ridge);
+  const farTerrain = farTiles(farMesh, hfFar);
+  if (farMesh.userData.ridge) scene.add(farMesh.userData.ridge);
   const city = makeCity(hfFar, T.near.half, 1600, patches, hfFarRng);
   scene.add(farTerrain, city);
   // the kits placed for good, the forest and the far hills' trees, drawn only where in view (world.js); whole into

@@ -3,6 +3,8 @@ campus-local coordinates.  Local frame: origin lat0/lon0, x = east (m), y = nort
 
   .venv/bin/python tools/fetch_terrain.py near    # data/terrain.json      10 m grid, +-1400 m
   .venv/bin/python tools/fetch_terrain.py far     # data/terrain_far.json  100 m grid, +-8000 m
+  .venv/bin/python tools/fetch_terrain.py ridge   # web/public/data/terrain_ridge.json  안산 · 인왕산 · 북한산의 봉우리:
+                                                  # 100 m grid, on past the far ring to y 14 km, read by the game
 
 Copernicus GLO-30 (1 arc-second, TanDEM-X 2011-2015, heights over EGM2008) is a surface model: roofs are in it.
 The halls and town blocks are opened out of it on its own grid (a grey opening ~80 m across: whatever cannot hold
@@ -22,7 +24,9 @@ LAT0, LON0 = 37.5640, 126.9380
 KX = 111320.0 * math.cos(math.radians(LAT0))       # (tools/build_campus.py xy())
 KY = 110574.0
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'near'
-HALF, STEP, NAME = {'near': (1400, 10, 'terrain.json'), 'far': (8000, 100, 'terrain_far.json')}[MODE]
+HALF, STEP, NAME = {'near': (1400, 10, 'terrain.json'), 'far': (8000, 100, 'terrain_far.json'),
+                    'ridge': (14000, 100, None)}[MODE]
+RIDGE = dict(x0=-1000, y0=900, nx=91, ny=132, low=320)      # low: m, cells wholly under it are left out past the ring
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'data')
 RAW = os.path.join(OUT, 'raw', 'copernicus')
@@ -85,6 +89,28 @@ def elev(x, y):
     c = (lon - west) * 3600.0 - c0
     return ndimage.map_coordinates(G, [r, c], order=3, mode='nearest')
 
+
+if MODE == 'ridge':
+    # the hills north of the campus as high as they are: the opening above takes the rock off their tops (인왕산 60 m).
+    # The low ground stays the ring's own, on which the town and the woods stand; its edges too, so no seam
+    X, Y = np.meshgrid(RIDGE['x0'] + np.arange(RIDGE['nx']) * STEP, RIDGE['y0'] + np.arange(RIDGE['ny']) * STEP)
+    r = (top - (LAT0 + Y / KY)) * 3600.0 - r0
+    c = (LON0 + X / KX - west) * 3600.0 - c0
+    H = ndimage.map_coordinates(ndimage.maximum_filter(W, size=3), [r, c], order=1, mode='nearest')
+    game = np.fromfile(os.path.join(ROOT, 'web', 'public', 'data', 'terrain_far.bin'), np.float32).reshape(161, 161)
+    i0, j0 = (RIDGE['x0'] + 8000) // STEP, (RIDGE['y0'] + 8000) // STEP
+    G0 = game[j0:, i0:i0 + RIDGE['nx']]
+    t = np.clip((H - 120) / 80, 0, 1)
+    edge = np.minimum(np.minimum(X - X[0, 0], X[0, -1] - X), Y - Y[0, 0]) / 300.0
+    # (and off the patch of surveyed ground by 북문, campus.json terrain.north: x -100 .. 400, y 800 .. 1300)
+    off = np.hypot(np.maximum(np.maximum(-100 - X, X - 400), 0), np.maximum(Y - 1300, 0))
+    edge = np.minimum(edge, (off - 50) / 200.0)
+    k = (t * t * (3 - 2 * t) * np.clip(edge, 0, 1))[:len(G0)]
+    H[:len(G0)] = np.maximum(G0, G0 + (H[:len(G0)] - G0) * k)
+    json.dump(dict(RIDGE, step=STEP, h=[round(float(v), 1) for v in H.ravel()]),
+              open(os.path.join(ROOT, 'web', 'public', 'data', 'terrain_ridge.json'), 'w'), separators=(',', ':'))
+    print('ridge', H.shape, 'max %.0f m' % H.max())
+    sys.exit()
 
 n = 2 * HALF // STEP + 1
 g = -HALF + np.arange(n) * STEP

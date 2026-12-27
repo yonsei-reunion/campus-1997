@@ -2,7 +2,7 @@
 // and the sky dome.  World frame: X = east, Y = up, Z = -north.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTex, imageTexture, pcss, upload, packTextures, firstUrl, laterFull } from './materials.js';
+import { loadTex, imageTexture, pcss, upload, packTextures, patchShader, firstUrl, laterFull } from './materials.js';
 import { MOBILE, mulberry, placeMatrix, versioned } from './util.js';
 import { ATMOS, ATMOS_GLSL, SKY_DRIFT } from './materials.js';
 import { LITTER_GLSL, litterMagnolias } from './litter.js';
@@ -119,6 +119,49 @@ export function meshHeight(hf, x, y) {
   const a = d[j * n + i], b = d[j * n + i + 1], c = d[(j + 1) * n + i], dd = d[(j + 1) * n + i + 1];
   return ax + ay <= 1 ? a + (b - a) * ax + (c - a) * ay : dd + (c - dd) * (1 - ax) + (b - dd) * (1 - ay);
 }
+
+// What the far ring's vertex colours cannot hold, drawn by the pixel: the bare rock of 북한산 and 인왕산 and the roofs and
+// lanes of the town between the hills. cover: x how much of the ground is wood, y how rocky it is there.
+const TOWN_MEAN = 'vec3(0.2, 0.195, 0.19)';     // (roofs and streets seen from afar, linear)
+export const TOWN_GLSL = /* glsl */`
+float farHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float farNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(farHash(i), farHash(i + vec2(1.0, 0.0)), f.x), mix(farHash(i + vec2(0.0, 1.0)), farHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// low houses wall to wall at campus point p (m) and height y, px metres of ground to a pixel: blocks turned their own way between
+// streets, in each the roofs of single houses (grey slabs, a fifth of them red-brown tiles, a few green or blue) with
+// the lanes' shade between. No house of it is one that stood there. It averages to the plain colour it replaces.
+vec3 farTown(vec2 p, float px, float y) {
+  const vec3 MEAN = ${TOWN_MEAN};
+  // (from a walker's eye it stays plain: roofs painted on the ground are for the views from the air)
+  float up = smoothstep(12.0, 45.0, cameraPosition.y - y);
+  float fine = up * (1.0 - smoothstep(2.0, 9.0, px)), mid = up * (1.0 - smoothstep(20.0, 70.0, px));
+  if (mid <= 0.0) return MEAN;
+  vec2 w = p + 18.0 * vec2(farNoise(p / 90.0), farNoise(p / 90.0 + 40.0));       // (no street quite straight)
+  vec2 b = floor(w / vec2(96.0, 78.0)), q = w - (b + 0.5) * vec2(96.0, 78.0);
+  float a = (farHash(b) - 0.5) * 0.9, tone = farHash(b + 7.0);
+  vec2 e = vec2(48.0, 39.0) - abs(q);
+  float street = 1.0 - smoothstep(2.5, 4.5, min(e.x, e.y));
+  q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+  vec2 s = q / vec2(11.5, 9.5);
+  s.x += 0.5 * mod(floor(s.y), 2.0);
+  vec2 c = floor(s), f = (fract(s) - 0.5) * vec2(11.5, 9.5);
+  float h = farHash(c + b * 31.0), h2 = farHash(c + b * 31.0 + 11.0);
+  f += (vec2(h2, h) - 0.5) * 2.4;
+  vec2 g = vec2(4.9, 4.0) - vec2(h, h2) * 1.9 - abs(f);                          // inside the house's walls
+  float roof = smoothstep(-0.4, 0.4, min(g.x, g.y));
+  float gap = step(0.9, farHash(c * 1.7 + b * 13.0));                            // (a yard, a tree, a wider lane)
+  roof *= 1.0 - gap;
+  vec3 col = mix(vec3(0.16), vec3(0.46, 0.45, 0.42), h2 * h2);
+  if (h < 0.17 + 0.1 * tone) col = mix(vec3(0.17, 0.1, 0.08), vec3(0.27, 0.15, 0.115), h2);
+  else if (h < 0.3) col = vec3(0.13, 0.2, 0.155);
+  else if (h < 0.32) col = vec3(0.15, 0.2, 0.28);
+  col = mix(gap > 0.5 ? vec3(0.09, 0.13, 0.06) : vec3(0.1, 0.1, 0.105), col, roof);
+  col = mix(MEAN * (0.72 + 0.56 * tone), col, fine);
+  return mix(MEAN, mix(col, vec3(0.2, 0.2, 0.205), street * 0.9), mid);
+}`;
 
 // (the far ring's second hole: the patch's rectangle, x0 y0 x1 y1)
 const inRect = (r, x0, y0, x1, y1) => !!r && (Array.isArray(r[0]) ? r.some((q) => inRect(q, x0, y0, x1, y1)) : x0 >= r[0] && x1 <= r[2] && y0 >= r[1] && y1 <= r[3]);
@@ -367,6 +410,7 @@ export function makeNearTerrain(hf, campus, lib) {
         float gSky = 1.0;                                 // how much of the sky's light the ground here gets
         float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         ${PAVE_GLSL}
+        ${TOWN_GLSL}
         ${LITTER_GLSL}`)
       .replace('#include <map_fragment>', `
         vec2 wp = vec2(vWPos.x, -vWPos.z);                 // campus x=east, y=north
@@ -482,8 +526,9 @@ export function makeNearTerrain(hf, campus, lib) {
         // lawns and woods; none in the south, where the map ends in the town's own streets (tools/gate_town.py)
         vec2 outD = max(max(uRect.xy - wp, wp - uRect.zw), vec2(0.0));
         float town = max(smoothstep(0.0, 1.0, (max(outD.x, wp.y - uRect.w) + (macro - 0.5) * 30.0) / 40.0), step(wp.y, uRect.y))
-          * (1.0 - smoothstep(53.0, 83.0, vWPos.y + 0.052 + 0.00522 * wp.x + 0.00248 * wp.y + (macro - 0.5) * 30.0));   // (oldTilt)
-        albedo = mix(albedo, vec3(0.25, 0.245, 0.24) * mix(0.92, 1.1, n2), town * (1.0 - insideT - insideN - insideE));
+          * (1.0 - smoothstep(66.0, 84.0, vWPos.y + 0.052 + 0.00522 * wp.x + 0.00248 * wp.y + (macro - 0.5) * 30.0));   // (oldTilt)
+        town *= 1.0 - insideT - insideN - insideE;
+        if (town > 0.0) albedo = mix(albedo, farTown(wp, pfw, vWPos.y) * mix(0.92, 1.1, n2), town);
         // the island bed's dark band and white flowers (52158, May 1996; the pansies' yellow band is shrubs): rings
         // round its middle, their edges a touch uneven; dark leaves, then cream flowers over their leaves, speckled.
         // Only on the island (a branch the rest of the ground skips; its edge pixels weigh nothing)
@@ -612,16 +657,48 @@ function ringsDist(rings, x, y) {
   return Math.sqrt(d2);
 }
 
-export function makeFarTerrain(hf, nearHalf, south = null) {
+function farEdit(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 cover;\nvarying vec2 vCover;\nvarying vec3 vFarW;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCover = cover;\nvFarW = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying vec2 vCover;\nvarying vec3 vFarW;\n${TOWN_GLSL}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 p = vec2(vFarW.x, -vFarW.z);
+        vec2 fw = fwidth(p);
+        float px = sqrt(max(fw.x * fw.y, 1e-6));
+        if (vCover.x < 0.99 && vFarW.y > 4.0) diffuseColor.rgb += (farTown(p, px, vFarW.y) - ${TOWN_MEAN}) * (1.0 - vCover.x);
+        if (vCover.y > 0.01) {
+          // slabs and ribs of granite running down the slope between the trees: small, broken, greyer in the shade
+          vec2 r = vec2(p.x + p.y * 0.35, vFarW.y * 1.3 + p.y * 0.25);
+          float fine = 1.0 - smoothstep(10.0, 30.0, px);
+          float n = farNoise(r / vec2(170.0, 230.0)) * 0.34 + farNoise(r / vec2(48.0, 90.0) + 9.0) * 0.3
+            + mix(0.5, farNoise(r / vec2(19.0, 44.0)), fine) * 0.22 + mix(0.5, farNoise(r / vec2(8.0, 20.0)), fine) * 0.14;
+          float at = 0.7 - 0.25 * vCover.y;
+          float rock = smoothstep(at - 0.03, at + 0.05, n) * 0.85;
+          vec3 stone = vec3(0.36, 0.33, 0.29) * (0.6 + 0.8 * farNoise(r / vec2(13.0, 60.0) + 3.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.6 * farNoise(p / 40.0)), stone, rock);
+        }
+      }`);
+}
+
+// the hills north of the campus at their own heights (data/terrain_ridge.json, tools/fetch_terrain.py): what lies in the ring
+export function raiseHills(hf, { x0, y0, step, nx, ny, h }) {
+  const i0 = Math.round((x0 + hf.half) / step), j0 = Math.round((y0 + hf.half) / step);
+  for (let j = 0; j < ny && j0 + j < hf.n; j++) for (let i = 0; i < nx; i++) hf.data[(j0 + j) * hf.n + i0 + i] = h[j * nx + i];
+}
+// ridge: the same file, for what stands past the ring's north edge (백운대, 인수봉)
+export function makeFarTerrain(hf, nearHalf, south = null, ridge = null) {
   const wc = new THREE.Color();
   const col = (x, y, h) => {
     // forest on the hills (안산, 인왕산, 북한산 ...), dense grey city in the valleys
     const r = Math.hypot(x, y);
     h += oldTilt(x, y);
     const n = hillNoise(x, y);
-    const forest = THREE.MathUtils.smoothstep(h, 53 + n * 25, 93 + n * 30);
+    const forest = THREE.MathUtils.smoothstep(h, 60 + n * 30, 76 + n * 30);     // (the crowns stand from 68 + 30 n)
     // (linear albedo of roofs and streets seen from afar: brighter came out a white plain under the haze)
-    const city = [0.25 + n * 0.05, 0.245 + n * 0.045, 0.24 + n * 0.04];
+    const city = [0.2 + n * 0.04, 0.195 + n * 0.036, 0.19 + n * 0.032];
     // sRGB forest greens converted to linear (vertex colours are linear): dark, as in the 1997 photos
     wc.setRGB(0.2 + n * 0.06, 0.3 + n * 0.06, 0.15, THREE.SRGBColorSpace);
     const wood = [wc.r, wc.g, wc.b];
@@ -629,15 +706,71 @@ export function makeFarTerrain(hf, nearHalf, south = null) {
     const c = city.map((v, k) => v * (1 - forest) + wood[k] * forest);
     return river ? [0.32, 0.4, 0.45] : c;
   };
+  // how much wood, and how rocky: steep ground high up (안산 is wooded but for its top; 인왕산 and 비봉's ridge are bare
+  // in half of the 1994 photo)
+  const cover = (x, y, h, steep) => {
+    const n = hillNoise(x, y), s = THREE.MathUtils.smoothstep, k = h + oldTilt(x, y);
+    return [s(k, 60 + n * 30, 76 + n * 30), s(steep, 0.22, 0.6) * s(k, 130, 260) * (y < 2000 && x < 1300 ? 0.45 : 1)];
+  };
   const g = gridGeometry(hf, { hole: nearHalf, hole2: patchRects(south), colorFn: col });
+  const covers = (geo) => {
+    const p = geo.attributes.position, nr = geo.attributes.normal, a = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      const ny = Math.max(nr.getY(i), 0.05);
+      a.set(cover(p.getX(i), -p.getZ(i), p.getY(i), Math.sqrt(1 - Math.min(1, ny * ny)) / ny), i * 2);
+    }
+    geo.setAttribute('cover', new THREE.BufferAttribute(a, 2));
+  };
+  covers(g);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  patchShader(m, 'far', farEdit);
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'terrain_far';
   mesh.receiveShadow = false;
+  if (ridge) {
+    const { x0, y0, step, nx, ny, h } = ridge, pos = [], rgb = [], idx = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + i * step, y = y0 + j * step, z = h[j * nx + i];
+      pos.push(x, z, -y);
+      rgb.push(...col(x, y, z));
+    }
+    const j0 = Math.round((hf.half - y0) / step);                 // (the rows before are in the ring: raiseHills)
+    for (let j = j0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      if (Math.max(h[a], h[b], h[c], h[d]) > ridge.low) idx.push(a, b, c, b, d, c);     // (the plains behind: never seen)
+    }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    rg.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+    rg.setIndex(idx);
+    rg.computeVertexNormals();
+    covers(rg);
+    mesh.userData.ridge = new THREE.Mesh(rg, m);
+    mesh.userData.ridge.name = 'terrain_far';
+  }
   return mesh;
 }
 
 const FAR_CROWN = 1.12;        // (the far crowns' size: makeFarForest)
+const litterHash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+// a ball's corners in and out by up to `by` of the radius: the same crown turned its own way everywhere, never a dome
+function lumpy(geo, by) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 + by * (litterHash(p.getX(i) * 3.1 + p.getZ(i), p.getY(i) * 2.3) * 2 - 1);
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+  }
+  return geo;
+}
+// a crown is dark down among its neighbours and light on top; its leaves mottled where near enough to see
+function crownEdit(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vCrown;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = vec3(position.y, instanceMatrix[3].xz);');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vCrown;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.42, 1.22, smoothstep(-0.25, 0.95, vCrown.x));');
+}
 
 // Forest canopy on the far hills (안산, 인왕산 …): clumps of low-poly crowns so the slopes read as woodland
 // rather than a smooth green dome.
@@ -675,8 +808,9 @@ export function makeFarForest(hf, nearHalf, maxR = 3800, south = null, north = n
   // indexed: 42 corners a tree, not 240 (a sixth of the vertex work for the 6000; flat shaded, no uv read)
   const ico = new THREE.IcosahedronGeometry(1, 1);
   ico.deleteAttribute('uv');
-  const geo = mergeVertices(ico);
+  const geo = lumpy(mergeVertices(ico), 0.17);
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+  patchShader(mat, 'crowns', crownEdit);
   const im = new THREE.InstancedMesh(geo, mat, pts.length);
   const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), c = new THREE.Color();
   pts.forEach(([x, y], i) => {
@@ -689,8 +823,19 @@ export function makeFarForest(hf, nearHalf, maxR = 3800, south = null, north = n
       // by the road as plain domes; the patch's own trees are campus.json trees)
       if (ringsDist(north.clear, x, y) < (sc.z > sc.x ? sc.z : sc.x)) sc.setScalar(1e-4);
     }
-    im.setMatrixAt(i, placeMatrix(m4, x, (onN ? north.hf.height(x, y) : hf.height(x, y)) + rr * 0.25, y, rnd() * 6.28, sc));
+    // (a stand here and there taller and wider than its neighbours, and none on the bare rock: drawn, not seen)
+    else if (sc.x > 1e-3) {
+      const e = 40, dx = hf.height(x + e, y) - hf.height(x - e, y), dy = hf.height(x, y + e) - hf.height(x, y - e);
+      const bare = THREE.MathUtils.smoothstep(Math.hypot(dx, dy) / (2 * e), 0.4, 0.75) * THREE.MathUtils.smoothstep(hf.height(x, y), 180, 280);
+      if (litterHash(x, y) < bare * (y < 2000 && x < 1300 ? 0.3 : 0.85)) sc.setScalar(1e-4);
+      // (the trees near the tops are low: 안산's summit stands almost bare in the photo of 1997)
+      else sc.multiplyScalar((0.78 + 0.5 * litterHash(y, x)) * (1 - 0.45 * THREE.MathUtils.smoothstep(hf.height(x, y), 170, 270)));
+    }
+    im.setMatrixAt(i, placeMatrix(m4, x, (onN ? north.hf.height(x, y) + rr * 0.25 : hf.height(x, y) + sc.x * 0.25), y, rnd() * 6.28, sc));
     c.setRGB(0.16 + rnd() * 0.08, 0.26 + rnd() * 0.08, 0.11 + rnd() * 0.05, THREE.SRGBColorSpace);
+    // (stands of one kind of tree lie together: broad patches lighter and yellower, or darker, than the rest)
+    const st = Math.sin(x * 0.021 + Math.sin(y * 0.017) * 2.0) * Math.sin(y * 0.025 - x * 0.006);
+    c.r *= 1 + 0.28 * st; c.g *= 1 + 0.16 * st;
     im.setColorAt(i, c);
   });
   im.instanceMatrix.needsUpdate = true;
@@ -706,7 +851,8 @@ export function makeFarForest(hf, nearHalf, maxR = 3800, south = null, north = n
   ico0.setAttribute('normal', new THREE.BufferAttribute(ico0.attributes.position.array.map((v) => v / FAR_CROWN), 3));   // (three gives detail 0 its faces' normals)
   const farMat = mat.clone();
   farMat.flatShading = false;
-  const far = new THREE.InstancedMesh(mergeVertices(ico0), farMat, pts.length);
+  const far = new THREE.InstancedMesh(lumpy(mergeVertices(ico0), 0.2), farMat, pts.length);
+  patchShader(farMat, 'crowns', crownEdit);
   far.instanceMatrix.array.set(im.instanceMatrix.array);
   far.instanceColor = new THREE.InstancedBufferAttribute(im.instanceColor.array.slice(), 3);
   far.boundingSphere = im.boundingSphere;

@@ -241,6 +241,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 잎 · 꽃은 Poly Haven 「Periwinkle Plant」 스캔을 잘라 실제 크기로 다시 칠함(`tools/make_shrub_textures.py`)
   - 25 m 밖은 삼각형 수가 적은 모델 `<종류>_far.glb`(`shrubs.far_version`: 카드 셋에 하나, 몸통 40 %)
   - 폰 50 m · 데스크톱 80 m 밖은 그 모델에서 카드를 빼고 몸통을 meshopt 의 sloppy 단순화로 줄인 것(`hedges.js` `shrubFar2`, 불러올 때 만듦, 오차는 모델 크기의 8 % 안): 생울타리 토막 112 → 18 삼각형. 정문에서 폰이 그리는 관목 약 27만 → 12만 삼각형
+- 먼 땅의 바위와 시가지 무늬는 텍스처 없이 셰이더에서 그립니다(`terrain.js` `farEdit` · `farTown`). 가까운 땅에서 지도 밖의 시가지로 칠하는 곳도 같은 함수를 씁니다. 한 화소가 9 m 를 넘으면 지붕을, 70 m 를 넘으면 골목까지 고른 색으로 바꿔 멀리서 어른거리지 않습니다. 삼각형은 북쪽 끝의 백운대 쪽 땅(`terrain_ridge.json`, 68 KB)만 늘었습니다.
 - 먼 산 숲은 정이십면체 수관(80면)이고, 카메라에서 1.5 km 밖은 20면을 부드러운 음영 · 1.12배로 그립니다(`terrain.js` `makeFarForest`, `KitCuller` 의 먼 모델). 정문에서 폰이 그리는 숲 48만 → 16만 삼각형. 모두 20면으로 하면 뒷산이 각져 보였음(#13)
 
 ### 사람
