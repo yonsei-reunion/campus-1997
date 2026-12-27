@@ -3263,7 +3263,9 @@ def split_lights(g0, g1, n, mw=0.2, ratios=None):
 def light_group(mb, P, g0, g1, zs, zh, n, mw=0.2, ratios=None, depth=0.3, trim='stone_trim', frame='frame_dark'):
     """n tall lights side by side in one opening [g0, g1] x [zs, zh] of a wall P(s, z, d) (the wall round it is
     wall_holes'): stone mullions and reveals, a projecting sill under the group, a flat lintel over it and slim stone
-    jambs; dark double-hung sashes with small panes in the upper one.  One glass pane behind the whole group: one room
+    jambs; dark frames, a row of three small panes under the lintel and a double-hung sash below it, each half three
+    panes wide and two high (reference/언더우드관_정면_2016.jpg, 스팀슨관_정면_2016.jpg; the narrow vertical bars
+    are there in the 1990s too: 학교홈페이지/1-16.jpg).  One glass pane behind the whole group: one room
     seen through its lights (common.py pane_uv)."""
     lights = split_lights(g0, g1, n, mw, ratios)
     reveal(mb, P, g0, g1, zs, zh, depth, trim)
@@ -3271,19 +3273,21 @@ def light_group(mb, P, g0, g1, zs, zh, n, mw=0.2, ratios=None, depth=0.3, trim='
     for (_, b), (c, _) in zip(lights, lights[1:]):
         bar(mb, P, (b + c) / 2, zs, (b + c) / 2, zh, c - b, -depth, 0.0, trim)
     f0, f1 = -depth + 0.005, -depth + 0.06
-    zm = zs + (zh - zs) * 0.56                                    # the meeting rails of the sashes
+    H = zh - zs
+    zm, zt = zs + H * 0.38, zs + H * 0.77                         # the sashes' meeting rails; the transom bar
     for a, b in lights:
         fw = min(0.06, (b - a) * 0.12)
         for s in (a + fw / 2, b - fw / 2):
             bar(mb, P, s, zs, s, zh, fw, f0, f1, frame)
         for z in (zs + fw / 2, zh - fw / 2):
             bar(mb, P, a, z, b, z, fw, f0, f1, frame)
-        bar(mb, P, a, zm, b, zm, 0.07, f0, f1 + 0.02, frame)
-        for k in (1, 2):                                          # upper sash: 3 x 2 panes, lower: two tall ones
+        bar(mb, P, a, zm, b, zm, 0.06, f0, f1 + 0.02, frame)
+        bar(mb, P, a, zt, b, zt, 0.09, f0, f1 + 0.03, frame)
+        for k in (1, 2):
             s = a + (b - a) * k / 3
-            bar(mb, P, s, zm, s, zh, 0.03, f0, f1 - 0.015, frame)
-        bar(mb, P, a, (zm + zh) / 2, b, (zm + zh) / 2, 0.03, f0, f1 - 0.015, frame)
-        bar(mb, P, (a + b) / 2, zs, (a + b) / 2, zm, 0.03, f0, f1 - 0.015, frame)
+            bar(mb, P, s, zs, s, zh, 0.04, f0, f1 - 0.015, frame)
+        for z in ((zs + zm) / 2, (zm + zt) / 2):
+            bar(mb, P, a, z, b, z, 0.04, f0, f1 - 0.015, frame)
     bar(mb, P, g0 - 0.14, zs - 0.08, g1 + 0.14, zs - 0.08, 0.16, 0.0, 0.12, trim, ends=True)       # sill
     bar(mb, P, g0 - 0.12, zh + 0.14, g1 + 0.12, zh + 0.14, 0.28, 0.0, 0.035, trim, ends=True)      # lintel
     for s in (g0 - 0.06, g1 + 0.06):

@@ -5,7 +5,9 @@ One float colour attribute, exported as COLOR_0:
      Cycles bake).  Only buildings occlude: the open ground already lights the walls through the hemisphere light's
      ground colour (web/src/main.js), and counting the terrain would darken the lower storeys of every wall.  A face
      looking down (a soffit, the ceiling of a pilotis or a porch) does see the ground under it close by, in the
-     building's own shade: that share is added from its height over the terrain.
+     building's own shade: that share is added from its height over the terrain.  The trees' crowns within CROWN_DIST
+     hide the sky too (_crown_shade), each letting CROWN_PASS ** 2 of it through.  A window pane takes one value, from
+     points inside it: its corners all sit in the corners of the reveal, and a pane between them would go black.
   G  depth under the ledge above (a sill, a coping, a band) in fade lengths, / D_RANGE   } rain streaks running
   B  position along that ledge, -1..1 under it, (u + U_RANGE) / (2 U_RANGE)             } down from the ledge, over
                                                                                          } the faces below it to
@@ -28,13 +30,16 @@ quad (a 60 m band of glass behind the piers of 중앙도서관, the soffit of �
 about STEP for the bake and thinned back to the fewest grid lines that reproduce it and the sun's shadow on it (an open
 wall: its corners only).  A large flat n-gon (a roof inside its parapets) takes one value from points inside it.
 """
-import bpy, math, os, json, time
+import bpy, functools, math, os, json, time
 import numpy as np
 import common
 from common import MATS
 
 AO_DIST = 10.0         # m: occluders farther than this do not count
 AO_SAMPLES = 128       # rays per vertex
+CROWN_DIST = 25.0      # m: tree crowns whose middle is farther than this do not count
+PANE_PROBES = 4        # points inside a window pane
+PANE = 9.0             # m: a pane up to this long is one window behind its mullions; a longer one is a band of glass, split
 SPLIT = 4.0            # m: a flat quad longer than this is split for the bake (the halls' bays and storeys are not)
 STEP = 1.5             # m: into a grid this fine
 AO_TOL = 0.08          # thin a grid while its coarser cells stay this close to every node
@@ -55,6 +60,10 @@ def _front_only(name):
     """Materials the web app draws one-sided (glass, frames): their face is always the side that counts."""
     d = MATS.get(name.split('.')[0], {})
     return not ('tex' in d or 'leaf' in d or d.get('side') == 'double')
+
+
+def _is_pane(name):
+    return 'rooms' in MATS.get(name.split('.')[0], {})
 
 
 def _is_leaf(name):
@@ -150,8 +159,8 @@ def _newell(c):
     return n / ln if ln > 1e-12 else None
 
 
-def _probes(c, nrm):
-    """Up to 9 points inside the flat polygon c, 5 mm off its face, each as a tiny triangle facing as it does"""
+def _probes(c, nrm, most=9):
+    """Up to `most` points inside the flat polygon c, 5 mm off its face, each as a tiny triangle facing as it does"""
     ax = c[1] - c[0]
     ax /= max(np.linalg.norm(ax), 1e-9)
     ay = np.cross(nrm, ax)
@@ -164,16 +173,17 @@ def _probes(c, nrm):
         cross = (y0 > cand[:, 1]) != (y1 > cand[:, 1])
         xs = x0 + (cand[:, 1] - y0) * (x1 - x0) / np.where(y1 != y0, y1 - y0, 1e-12)
         inside ^= cross & (cand[:, 0] < xs)
-    pts = cand[inside][::2][:9] if inside.any() else q.mean(0)[None]
+    pts = cand[inside] if inside.any() else q.mean(0)[None]
+    pts = pts[::2][:9] if most == 9 else pts[np.linspace(0, len(pts) - 1, min(most, len(pts))).astype(int)]
     p = c[0] + pts[:, :1] * ax + pts[:, 1:] * ay + nrm * 0.005
     return np.stack((p, p + ax * 0.02, p + ay * 0.02), 1).reshape(-1, 3)
 
 
-def _densify(m, M):
+def _densify(m, M, pane=()):
     """-> (dense mesh, grids, probes).  A large flat quad becomes a grid of about STEP; every other face is copied
     with its own vertices, faces keeping their order (a grid's faces stand in its quad's place).  A large flat n-gon
     (a roof inside its parapets, whose corners all sit in the corners' shade) is sampled at a few points inside instead,
-    by tiny triangles after all the faces.
+    by tiny triangles after all the faces; so is a window pane too small for a grid (pane: which materials are glass).
     grid: dict(f, grid (nu, nv), v0 first node, k nodes, W (k, 4) node weights of the quad's corners -- linear in
     position, so they carry UVs and the streak fields exactly -- faces (local quads));  probes: {face: vertex ids}"""
     cow = m.co @ M[:3, :3].T + M[:3, 3]
@@ -192,7 +202,8 @@ def _densify(m, M):
                 lu = max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[2] - c[3]))
                 lv_ = max(np.linalg.norm(c[3] - c[0]), np.linalg.norm(c[2] - c[1]))
                 nu, nv = int(math.ceil(lu / STEP)), int(math.ceil(lv_ / STEP))
-                if max(lu, lv_) > SPLIT:
+                glass = m.mi[f] < len(pane) and pane[m.mi[f]]
+                if max(lu, lv_) > (PANE if glass else SPLIT):
                     s, t = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1))
                     s, t = s.ravel()[:, None], t.ravel()[:, None]
                     W = np.hstack(((1 - s) * (1 - t), s * (1 - t), s * t, (1 - s) * t))
@@ -201,6 +212,8 @@ def _densify(m, M):
                     F = np.stack((j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1,
                                   (j + 1) * (nu + 1) + i), 1)
                     pt = dict(grid=(nu, nv), W=W, faces=F)
+                elif glass:
+                    probe[f] = _probes(m.co[ids], _newell(m.co[ids]), PANE_PROBES)
             elif flat and (c.max(0) - c.min(0)).max() > SPLIT:
                 probe[f] = _probes(m.co[ids], _newell(m.co[ids]))
         if pt is None:
@@ -288,6 +301,47 @@ def _bake_both_sides(meshes, scene_objs):
     bpy.data.meshes.remove(me)
     return ([front[off[i]:off[i + 1]] for i in range(len(meshes))],
             [back[off[i]:off[i + 1]] for i in range(len(meshes))])
+
+
+@functools.lru_cache(maxsize=1)
+def _crown_balls():
+    """Every tree's crown as a ball of its volume: (centres, radii)"""
+    import vegetation
+    c, r = [], []
+    for sp, x, y, sc, *_ in common.CAMPUS['trees']:
+        s = vegetation.SPECIES.get(sp)
+        if s is not None:
+            c.append((x, y, common.ground_sea(x, y) - 0.05 + s['cz'] * sc))
+            r.append((s['rx'] ** 2 * s['rz']) ** (1 / 3) * sc)
+    return np.array(c).reshape(-1, 3), np.array(r)
+
+
+def _crown_shade(p, n):
+    """How much of the hemisphere's light (cosine-weighted) the trees' crowns leave to points p facing n.  A ball of
+    radius r seen from d m away takes (r / d)^2 cos of it, less where the surface's own plane cuts it; the balls
+    multiply, as crowns behind one another do."""
+    out = np.ones(len(p))
+    C, R = _crown_balls()
+    if not len(C) or not len(p):
+        return out
+    cell = np.floor(p[:, :2] / 8.0).astype(np.int64)
+    _, first, inv = np.unique(cell, axis=0, return_index=True, return_inverse=True)
+    order = np.argsort(inv.ravel(), kind='stable')
+    cut = np.searchsorted(inv.ravel()[order], np.arange(len(first) + 1))
+    for k in range(len(first)):
+        ix = order[cut[k]:cut[k + 1]]
+        mid = (cell[ix[0]] + 0.5) * 8.0
+        near = np.where(np.hypot(C[:, 0] - mid[0], C[:, 1] - mid[1]) < CROWN_DIST + 6)[0]
+        for t in near:
+            v = C[t] - p[ix]
+            d = np.linalg.norm(v, axis=1)
+            far = np.clip((CROWN_DIST - d) / 5.0, 0, 1)
+            s2 = (R[t] / np.maximum(d, R[t] * 1.05)) ** 2                # sin^2 of the ball's half angle
+            cs, sn = np.einsum('ij,ij->i', v, n[ix]) / np.maximum(d, 1e-6), np.sqrt(s2)
+            # wholly over the plane: s2 cos; cut by it: eased to nothing where the ball sinks under it
+            w = np.where(cs > sn, cs, np.where(cs > -sn, (cs + sn) ** 2 / np.maximum(4 * sn, 1e-6), 0.0))
+            out[ix] *= 1 - (1 - CROWN_PASS ** 2) * far * np.clip(s2 * w, 0, 1)
+    return out
 
 
 # ----------------------------------------------------------------------------- 3. ledges and rain streaks
@@ -678,7 +732,7 @@ def bake(objs, sun_glb=None):
     for ob in objs:
         m = _Mesh.read(ob.data)
         M = np.array(ob.matrix_world)
-        d, patches, probe = _densify(m, M)
+        d, patches, probe = _densify(m, M, [bool(x) and _is_pane(x.name) for x in ob.data.materials])
         orig[ob.name], dense[ob.name] = (m, M, list(ob.data.materials)), (d, patches, probe)
         w = _Mesh(d.co @ M[:3, :3].T + M[:3, 3], d.ls, d.lv, d.mi, d.sm, None)
         world.append(w)
@@ -714,6 +768,8 @@ def bake(objs, sun_glb=None):
         _, inv = np.unique(key, axis=0, return_inverse=True)
         inv = inv.ravel()
         ao = (np.bincount(inv, ao) / np.bincount(inv))[inv]
+        _, first = np.unique(inv, return_index=True)               # the trees, once per place and facing
+        ao *= _crown_shade(cod[d.lv][first], ne[first])[inv]
         # the sun, on the side of each face that faces it, the coinciding corners averaged the same way
         sun = suL                                                 # (per corner)
         ns = nd[d.lf] * np.where(nd[d.lf] @ sun_dir() > 0, 1.0, -1.0)[:, None]
@@ -743,6 +799,12 @@ def bake(objs, sun_glb=None):
             p['merge'] = len(p['sub'][0]) == 2 and len(p['sub'][1]) == 2
         # a probed n-gon: one value, from the more open of its probes (a roof half under 백주년기념관's drum)
         flat = {f: np.percentile((aoF if fwd[f] else aoB)[v], 70) for f, v in probe.items()}
+        if flat:
+            fs = list(flat)
+            fn = m.normals(com)[fs] * sign[fs][:, None]
+            fp = np.array([cod[probe[f]].mean(0) for f in fs])
+            for f, k in zip(fs, _crown_shade(fp, fn)):
+                flat[f] *= k
         # and the share of its probes in the sun
         pS = np.zeros(len(d.co))
         pS[d.lv] = suL                                            # (a probe's corners are its own)
