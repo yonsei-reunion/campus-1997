@@ -1,21 +1,26 @@
 """Procedural trees and shrubs: branch skeleton grown toward leaf clusters, alpha leaf
 cards from the painted atlases, canopy-spherical custom normals and baked
 vertex-colour ambient occlusion (exported as COLOR_0)."""
-import math, random
+import math, random, zlib
 from mathutils import Vector
 from common import MeshBuilder
 
 SPECIES = {
     #              height  trunk_h  crown_c  rx   rz   cards  card  groups  excurrent  bark
-    'ginkgo':  dict(h=9.8, th=2.6, cz=6.0, rx=2.05, rz=4.0, n=125, card=1.35, groups=11, exc=True, bark='bark', taper=0.8),
-    'zelkova': dict(h=13.0, th=3.0, cz=9.0, rx=6.0, rz=4.3, n=230, card=2.1, groups=9, exc=False, bark='bark', taper=0.15),
+    # clumps=(how many, radius m): a crown of separate masses of small cards, one at each bough's end (make_clumped)
+    'ginkgo':  dict(h=9.8, th=2.6, cz=6.0, rx=2.3, rz=4.0, n=450, card=0.76, groups=11, exc=True, bark='bark', taper=0.8,
+                    clumps=(36, 0.7)),
+    'zelkova': dict(h=13.0, th=3.0, cz=9.0, rx=6.0, rz=4.3, n=880, card=1.02, groups=6, exc=False, bark='bark', taper=0.15,
+                    clumps=(38, 1.5)),
     # 벚나무: many small cards (a twig's few clusters of blossom each, 2003_봄_언더우드관정원_남쪽계단_벚나무.jpg), not a
     # few big sheets; edge=(size, keep): toward the crown's rim the cards shrink to `size` and only `keep` of them stay
     # there (a soft, broken outline); twig: the share of cards a twig reaches out to
     'cherry':  dict(h=7.5, th=1.8, cz=5.0, rx=4.3, rz=2.7, n=600, card=0.85, groups=7, exc=False, bark='bark', taper=0.1,
                     edge=(0.6, 0.6), twig=0.16),
-    'maple':   dict(h=6.5, th=1.7, cz=4.3, rx=3.2, rz=2.5, n=120, card=1.45, groups=6, exc=False, bark='bark', taper=0.2),
-    'oak':     dict(h=12.5, th=3.5, cz=8.2, rx=5.0, rz=4.2, n=190, card=2.0, groups=8, exc=False, bark='bark', taper=0.2),
+    'maple':   dict(h=6.5, th=1.7, cz=4.3, rx=3.2, rz=2.5, n=400, card=0.78, groups=5, exc=False, bark='bark', taper=0.2,
+                    clumps=(24, 0.95)),
+    'oak':     dict(h=12.5, th=3.5, cz=8.2, rx=5.0, rz=4.2, n=660, card=1.06, groups=5, exc=False, bark='bark', taper=0.2,
+                clumps=(30, 1.45)),
     'pine':    dict(h=11.0, th=4.2, cz=8.2, rx=4.0, rz=2.9, n=800, card=1.0, groups=9, exc=True, bark='bark_pine', taper=0.35),   # (make_pine)
     # 1997's young lawn trees (issue #10; reference/1997_백양로_항공사진.jpg, May): thin, upright crowns you see the sky
     # through, a few branches reaching up from a low fork, in bright new leaves (leaf_zelkova_young keeps the light
@@ -136,7 +141,7 @@ def make_pine(seed=0):
         az = pa + k * 2.39996 + rnd.uniform(-0.35, 0.35)
         d = Vector((math.cos(az), math.sin(az), 0))
         side = Vector((-d.y, d.x, 0))
-        reach = rx * (0.98 - 0.62 * u ** 1.7) * rnd.uniform(0.82, 1.02)
+        reach = rx * (1.07 - 0.66 * u ** 1.7) * rnd.uniform(0.82, 1.02)
         base, tr = stem_at(z - 0.25)
         rise = rnd.uniform(0.35, 0.85) * (0.6 + 0.5 * u)
         end = base + d * reach * 0.86 + Vector((0, 0, rise))
@@ -198,9 +203,131 @@ def make_pine(seed=0):
     return mb
 
 
+def make_clumped(species, seed=0):
+    """느티나무 · 참나무 · 은행나무 · 단풍나무: the crown is no even ball of leaves but some thirty masses, one at each
+    bough's end, with sky and wood between them; each is lit on top and dark below. Small cards (a leaf of the atlas
+    comes out at about its real size) laid over each mass's outside. The envelope is the species' own (its height and
+    width are what build_campus.py scales to the photographs)."""
+    sp = SPECIES[species]
+    rnd = random.Random(zlib.crc32(f'{species} {seed}'.encode()))        # (the same tree in every process)
+    s = rnd.uniform(0.94, 1.06)
+    sp = dict(sp, h=sp['h'] * s, cz=sp['cz'] * s, rz=sp['rz'] * s, th=sp['th'] * s)
+    exc, th, cz, rx, rz = sp['exc'], sp['th'], sp['cz'], sp['rx'], sp['rz']
+    mb = MeshBuilder(f'tree_{species}_{seed}')
+    C = Vector((0, 0, cz))
+    NC, R0 = sp['clumps']
+    # --- the masses: round the envelope by the golden angle from the bottom up, evenly over its surface
+    clumps = []
+    a0 = rnd.uniform(0, 6.283)
+    lo, hi = max(cz - rz, th - 0.2), cz + rz
+    for k in range(NC):
+        u = (k + 0.5) / NC
+        z = lo + (hi - lo) * (u if exc else 1 - (1 - u) ** 0.86) + rnd.uniform(-0.04, 0.04) * (hi - lo)
+        R = R0 * rnd.uniform(0.78, 1.2) * ((1.12 - 0.5 * u) if exc else 1.0)
+        env = envelope(sp, min(z, hi - 0.35 * R))
+        inner = k % 5 == 4                                  # (every fifth deep in the crown: no see-through heart)
+        rr = max(0.0, env - 0.72 * R) * (rnd.uniform(0.3, 0.55) if inner else rnd.uniform(0.86, 1.08))
+        a = a0 + k * 2.39996 + rnd.uniform(-0.25, 0.25)
+        clumps.append((Vector((math.cos(a) * rr, math.sin(a) * rr, min(z, hi - 0.62 * R))), R))
+    # --- the trunk
+    lean = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)) * (0.02 if exc else 0.05)
+    top = sp['h'] * 0.92 if exc else th + 0.9
+    n = 7 if exc else 5
+    ph = rnd.uniform(0, 6.283)
+    trunk = [Vector((0, 0, top * i / n)) + lean * (top * i / n) + Vector((math.sin(ph + i * 0.9), math.cos(ph + i * 0.8), 0)) * 0.05 * (i / n) * (i > 0)
+             for i in range(n + 1)]
+    r0 = 0.11 * sp['h'] ** 0.85 / 3.0 * (1.15 if species in ('zelkova', 'oak') else 1)
+    rad = [r0 * (1.3 if i == 0 else 1.0) * (1 - (0.86 if exc else 0.25) * i / n) for i in range(n + 1)]
+    tube(mb, trunk, rad, sp['bark'], 8, rnd, col=(0.75, 0.75, 0.75, 1))
+    tube(mb, [Vector((0, 0, -0.3)), Vector((0, 0, 0.35))], [r0 * 1.9, r0 * 1.2], sp['bark'], 8, rnd, col=(0.6, 0.6, 0.6, 1))
+
+    def trunk_at(z):
+        f = max(0.0, min(top, z)) / top * n
+        i = min(int(f), n - 1)
+        return trunk[i].lerp(trunk[i + 1], f - i), rad[i] + (rad[i + 1] - rad[i]) * (f - i)
+    if exc:                                                 # short boughs up the stem, each to its mass
+        for c, R in clumps:
+            r = math.hypot(c.x, c.y)
+            b, tr = trunk_at(max(th * 0.8, c.z - 0.25 - 0.62 * r))
+            tube(mb, bezier(b, b.lerp(c, 0.5) + Vector((0, 0, 0.06 * r)), c, 2), [max(0.022, tr * 0.42), max(0.016, tr * 0.28), 0.012], sp['bark'], 4, rnd,
+                 col=(0.7, 0.7, 0.7, 1))
+    else:                                                   # a few great limbs from the fork, the boughs off them
+        G = sp['groups']
+        limbs = []
+        for g in range(G):
+            a = a0 + (g + rnd.uniform(-0.2, 0.2)) * 2 * math.pi / G
+            b, tr = trunk_at(top - rnd.uniform(0.05, 0.6))
+            rr = rx * rnd.uniform(0.42, 0.58)
+            end = Vector((math.cos(a) * rr, math.sin(a) * rr, cz + rz * rnd.uniform(0.25, 0.6)))
+            mid = b.lerp(end, 0.45) + Vector((math.cos(a), math.sin(a), 0)) * rx * 0.06 + Vector((0, 0, 0.1 * rz))
+            pts = bezier(b, mid, end, 4)
+            br = tr * rnd.uniform(0.52, 0.66)
+            tube(mb, pts, [br * (1 - 0.7 * i / 4) for i in range(5)], sp['bark'], 6, rnd, col=(0.74, 0.74, 0.74, 1))
+            limbs.append((pts, br))
+        for c, R in clumps:
+            best = None
+            for pts, br in limbs:
+                for i in range(1, 5):
+                    q = pts[i]
+                    d = (q - c).length + 1.2 * max(0.0, q.z - c.z + 0.2)       # (from below, seldom down)
+                    if best is None or d < best[0]:
+                        best = (d, q, br * (1 - 0.7 * i / 4))
+            _, q, br = best
+            tube(mb, bezier(q, q.lerp(c, 0.5) + Vector((0, 0, 0.12 * (c - q).length)), c, 2), [br * 0.6, br * 0.36, 0.014], sp['bark'], 4, rnd,
+                 col=(0.7, 0.7, 0.7, 1))
+    # --- the cards over each mass
+    mb.leaf_domes = {}
+    leaf_mat = sp.get('leaf') or f'leaf_{species}'
+    area = sum(R * R for _, R in clumps)
+    for c, R in clumps:
+        m = max(8, int(round(sp['n'] * R * R / area)))
+        o = Vector((c.x / rx, c.y / rx, (c.z - cz) / rz))
+        depth = min(1.0, o.length)
+        face = (o * 0.55 + Vector((0, 0, 0.3)))             # the side that shows: outwards and up
+        for j in range(m):
+            z = 1 - 2 * (j + 0.5) / m
+            a = j * 2.39996 + rnd.uniform(-0.4, 0.4)
+            q = math.sqrt(max(0.0, 1 - z * z))
+            d = (Vector((q * math.cos(a), q * math.sin(a), z)) + face).normalized()
+            p = c + Vector((d.x, d.y, d.z * 0.78)) * R * (rnd.uniform(1.0, 1.28) if j % 7 == 3 else rnd.uniform(0.55, 1.0))
+            if exc:                                         # 은행나무: the leaves sit along the bough, a tapering plume
+                t = (j + rnd.random()) / m
+                ax = Vector((c.x, c.y, 0.42 * math.hypot(c.x, c.y) + 0.12))
+                L = ax.length
+                ax.normalize()
+                off = Vector((math.cos(a), math.sin(a), rnd.uniform(-0.7, 0.8)))
+                p = c + ax * ((t - 0.66) * min(1.5, 0.75 * L + 0.8) + 0.06) + off * R * 0.62 * (1.12 - 0.85 * t) * rnd.uniform(0.6, 1.1)
+                d = (off * 0.7 + ax * 0.6).normalized()
+            p.z = max(p.z, th + (0.45 if exc else 0.1))              # (what walks under it keeps its headroom)
+            nrm = (d * 0.75 + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))) * 0.6).normalized()
+            t1 = nrm.cross(Vector((0, 0, 1)))
+            t1 = t1.normalized() if t1.length > 1e-3 else Vector((1, 0, 0))
+            t2 = t1.cross(nrm).normalized()
+            g = rnd.uniform(-0.8, 0.8)
+            e1, e2 = t1 * math.cos(g) + t2 * math.sin(g), t2 * math.cos(g) - t1 * math.sin(g)
+            hs = sp['card'] * rnd.uniform(0.8, 1.2) / 2
+            qd = [p - e1 * hs - e2 * hs, p + e1 * hs - e2 * hs, p + e1 * hs + e2 * hs, p - e1 * hs + e2 * hs]
+            cell = rnd.randrange(4)
+            u0, v0 = (cell % 2) * 0.5, (cell // 2) * 0.5
+            cols = []
+            for v in qd:
+                w = v - c
+                up = max(-1.0, min(1.0, w.z / (0.78 * R)))
+                ao = (0.66 + 0.34 * up) * (0.5 + 0.5 * depth) * (0.72 + 0.28 * min(1.0, w.length / R))
+                ao = max(0.24, min(1.0, ao * 1.12))
+                cols.append((ao, ao, ao, 1))
+            mb.leaf_domes[len(mb.faces)] = (c - Vector((0, 0, 0.4 * R)), 0.45 if exc else 0.62)
+            mb.face(qd, leaf_mat, uvs=[(u0, v0), (u0 + .5, v0), (u0 + .5, v0 + .5), (u0, v0 + .5)], col=cols)
+    mb.leaf_center = C
+    mb.leaf_radii = (rx, rz)
+    return mb
+
+
 def make_tree(species, seed=0, leaf_mat=None):
     if species == 'pine':
         return make_pine(seed)
+    if SPECIES[species].get('clumps'):
+        return make_clumped(species, seed)
     sp = SPECIES[species]
     rnd = random.Random(hash((species, seed)) & 0xffffff)
     s = rnd.uniform(0.92, 1.08)
