@@ -227,14 +227,19 @@ export function litterEdit(uniforms) {
           vLitW = (modelMatrix * lw).xyz;
         }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vLitW;\nfloat litCov = 0.0;\n${LITTER_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLitW;\nfloat litCov = 0.0, litSky = 1.0;\n${LITTER_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 litCol;
           float up = smoothstep(0.55, 0.85, dot(viewMatrix[1].xyz, normalize(vNormal)));
           litCov = litter(vec2(vLitW.x, -vLitW.z), 0.0, litCol) * up;
           diffuseColor.rgb = mix(diffuseColor.rgb, litCol, litCov);
+          // how open the sky is over the road, as over the ground beside it (terrain.js gSky)
+          vec2 suv = vec2((vLitW.x - uLeafRect.x) / (uLeafRect.z - uLeafRect.x), (uLeafRect.w + vLitW.z) / (uLeafRect.w - uLeafRect.y));
+          float sky = texture2D(uLeaf, dryUV(suv)).a;
+          if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) litSky = sky;
         }`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= litSky;\nreflectedLight.indirectSpecular *= litSky;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.8, litCov);`)
       .replace('#include <normal_fragment_maps>',

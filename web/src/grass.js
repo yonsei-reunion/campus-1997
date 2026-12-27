@@ -362,7 +362,8 @@ export class Grass {
             vec3 g = uGrass * (0.45 + 1.6 * lum) * mix(0.82, 1.15, macro) * mix(0.92, 1.06, n2);
             g = mix(g, g * vec3(1.15, 1.05, 0.7), smoothstep(0.55, 0.75, macro) * 0.5);
             float onVerge = step(1.5, aInst.y), tone = aInst.y - 2.0 * onVerge;
-            float dry = textureLod(uLeaf, dryUV(suv), 0.0).r * (1.0 - onVerge);
+            vec4 dk = textureLod(uLeaf, dryUV(suv), 0.0);
+            float dry = dk.r * (1.0 - onVerge);
             float tall = 1.0;
             if (dry > 0.003) {
               dry = clamp(dry * 1.5 - 0.25 + (macro - 0.5) * 0.9 + (n2 - 0.5) * 0.3, 0.0, 1.0);
@@ -402,7 +403,7 @@ export class Grass {
               }
             }
             // lit as the lawn beside it; dark at the foot, light at the tip
-            vGCol = g * tone * aBlade.x * mix(0.7, 1.2, aBlade.y) * (uAmb + uSun * vis);
+            vGCol = g * tone * aBlade.x * mix(0.7, 1.2, aBlade.y) * (uAmb * dk.a + uSun * vis);
           }
         }`);
     sh.fragmentShader = sh.fragmentShader

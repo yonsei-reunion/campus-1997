@@ -46,6 +46,7 @@ import yeonhui97
 import east97
 import walkguard97
 import kwangbok97
+import ground_sky
 import hangjeong97
 import westisle97
 import medwest97
@@ -14267,6 +14268,9 @@ for k_, h_ in (('near', Hn - DATUM.D['near']), ('south', HS - DATUM.D['south']),
 print('해발로: tilt %.2f .. %+.2f m over the grid, %d halls in %d frames, %d more zones, %d heights in campus.json' % (
     DATUM.D['near'].min(), DATUM.D['near'].max(), len(_dz_fp), len(set(_dz_lab)), len(_dz_zones), len(datum.heights(out))))
 print('baekyangro length %.0f m, rise %.1f -> %.1f m' % (L, prof[0], prof[-1]))
+
+# the sky over the ground (ground_dry.png's alpha), once the halls and the trees are where the game reads them
+ground_sky.write(out, Hn - DATUM.D['near'], outputs.path('web/public/assets/textures/ground_dry.png'))
 
 # ---------------------------------------------------------------------------
 # Debug map

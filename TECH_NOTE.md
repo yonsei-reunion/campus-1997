@@ -679,6 +679,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 
 - three.js PBR, HDRI 하늘과 환경광. 환경 이미지의 해 원반은 지우고 그 빛은 그림자가 드는 `DirectionalLight` 로 옮겼습니다(`blender/sky_bake.py`, `main.js`).
 - 지형 스플랫 셰이더: 잔디 · 아스팔트 · 보도블록 · 흙과 마른 잔디 층(`ground_dry.png`).
+- 땅의 하늘 가림: 나무 밑 · 건물 사이의 땅은 하늘빛을 덜 받습니다. `tools/ground_sky.py` 가 `campus.json` 의 건물과 나무로 1 m 지도를 구해 `ground_dry.png` 의 알파에 넣습니다. 땅(`terrain.js` `gSky`) · 백양로의 포장(`litter.js`) · 풀잎(`grass.js`)이 같은 값을 하늘빛에만 곱합니다. 텍스처 수는 그대로입니다. 받는 양은 245 KB 늘었습니다(`ground_dry.png` 10 → 255 KB, 작은 텍스처 모드의 사본 4 → 133 KB).
 - 그림자
   - 4096² 섀도 맵. 해는 고정이므로 정적인 것은 캐시하고 매 프레임엔 가까운 사람 · 차만 그립니다(`shadows.js`).
   - 캠퍼스 전체의 땅 그림자를 한 장으로 구워 둡니다(`bakedshadow.js`, `tools/bake_sun_shadows.mjs`). 섀도 맵 밖과 폰에서 씁니다.

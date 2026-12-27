@@ -364,6 +364,7 @@ export function makeNearTerrain(hf, campus, lib) {
         uniform vec2 uIsland; uniform vec3 uBed;
         uniform vec4 uPitA[${PITS}]; uniform vec2 uPitB[${PITS}]; uniform vec4 uPitBox;
         vec3 gTN; float gRough;
+        float gSky = 1.0;                                 // how much of the sky's light the ground here gets
         float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         ${PAVE_GLSL}
         ${LITTER_GLSL}`)
@@ -440,11 +441,14 @@ export function makeNearTerrain(hf, campus, lib) {
           pavN.xy = textureGrad(apN, up, px, py).zw * 2.0 - 1.0;
         }
         // worn, dry lawn (the east lawn and the 화단섬 of the May 1997 photo): ground_dry.png in uLeaf's upper half (litter.js
-        // MASK_GLSL), same rectangle, 1 m texels; R the dry lawn, G and B where the paving is of another kind (PAVE_GLSL)
+        // MASK_GLSL), same rectangle, 1 m texels; R the dry lawn, G and B where the paving is of another kind (PAVE_GLSL),
+        // A how open the sky is over it (tools/ground_sky.py: halls and crowns)
         vec3 dryK = vec3(0.0);
         if (inside > 0.0) {
           vec2 k = vec2(1.0, uPacked ? -0.5 : -1.0) / (uRect.zw - uRect.xy);
-          dryK = textureGrad(uLeaf, dryUV(suv), dwx * k, dwy * k).rgb;
+          vec4 dk = textureGrad(uLeaf, dryUV(suv), dwx * k, dwy * k);
+          dryK = dk.rgb;
+          gSky = dk.a;
         }
         vec2 kfw = fwidth(dryK.gb);
         vec2 pfw2 = fwidth(wp);
@@ -512,6 +516,8 @@ export function makeNearTerrain(hf, campus, lib) {
         gRough = mix(0.98 * wg + 0.92 * wa + 0.85 * wpv + 1.0 * wd, 0.8, litCov);
       `)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      // (the sky's light only: the sun has its shadow map)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gSky;\nreflectedLight.indirectSpecular *= gSky;')
       .replace('#include <normal_fragment_maps>', `
         vec3 nW = normalize(vWNrm + vec3(gTN.x, 0.0, -gTN.y) * 0.9);
         normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
