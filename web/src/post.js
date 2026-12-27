@@ -11,15 +11,19 @@ import { N8AOPass } from 'n8ao';
 import { MOBILE, SKIP } from './util.js';
 import { DITHER } from './materials.js';
 
+// the photo's tone, before AgX (which is flat by itself): x contrast about middle grey, y saturation, z the floor the
+// darkest stay at (no hole black)
+const TONE = new THREE.Vector3(1.2, 1.08, 0.002);
+
 const FilmShader = {
   uniforms: {
     tDiffuse: { value: null }, tBloom: { value: null }, uBloom: { value: 0 }, uSharp: { value: 0 },
     uTime: { value: 0 }, uFilm: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
-    tEye: { value: null }, uEye: { value: 0 },
+    tEye: { value: null }, uEye: { value: 0 }, uTone: { value: TONE },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse, tBloom, tEye; uniform float uTime, uFilm, uBloom, uSharp, uEye; uniform vec2 uRes; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tBloom, tEye; uniform float uTime, uFilm, uBloom, uSharp, uEye; uniform vec2 uRes; uniform vec3 uTone; varying vec2 vUv;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
@@ -38,6 +42,13 @@ const FilmShader = {
       c.rgb = (c.rgb + bl) * ex;
       // gentle spring haze for everyone
       c.rgb = mix(c.rgb, c.rgb * vec3(1.02, 1.0, 0.97), 0.6);
+      {
+        // contrast on the luminance alone: the colours keep their hue
+        float l = max(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
+        c.rgb *= pow(l / 0.18, uTone.x - 1.0);
+        l *= pow(l / 0.18, uTone.x - 1.0);
+        c.rgb = max(mix(vec3(l), c.rgb, uTone.y), 0.0) + uTone.z;
+      }
       if (uFilm > 0.0) {
         vec2 d = (vUv - 0.5);
         // slight lens softness + warm 35mm print look
@@ -50,7 +61,7 @@ const FilmShader = {
         g = pow(g, vec3(0.95));
         float vig = smoothstep(0.85, 0.25, length(d * vec2(1.25, 1.0)));
         g *= mix(0.62, 1.0, vig);
-        g += (rnd(vUv * uRes) - 0.5) * 0.06;                       // grain
+        g += (rnd(vUv * uRes) - 0.5) * 0.06 * mix(0.3, 1.0, smoothstep(0.0, 0.09, l));   // grain (less in the shade: no salt on black)
         c.rgb = mix(c.rgb, g, uFilm);
       }
       gl_FragColor = c;

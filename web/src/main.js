@@ -325,7 +325,7 @@ async function main() {
   renderer.setPixelRatio(scale0);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.15;        // (with post.js TONE: middle grey about where 1.05 had it, the whites higher)
   // Phones: no shadow maps. On a Pixel 10 (PowerVR DXT) the shadow pass crashes Chrome's GPU process
   // (SIGSEGV in the driver's LoadTextureState -> WebGL context lost -> white screen) at any map size.
   renderer.shadowMap.enabled = !MOBILE;

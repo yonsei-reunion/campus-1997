@@ -285,7 +285,7 @@ AO(R), 처마 아래 비 자국(G · B), 햇빛(A)을 읽는다(`blender/bake.py
 **휘도(luminance)**. 색의 밝기를 나타내는 숫자 하나. 선형 공간에서는 $Y = 0.2126R + 0.7152G + 0.0722B$(Rec. 709, HDTV 색 표준)이고,
 sRGB로 인코딩된 값에는 관습적으로 $0.299, 0.587, 0.114$ 를 쓴다. 코드에 두 계수가 다 보이는 이유다.
 
-**이 게임에서**: `renderer.toneMapping = AgXToneMapping`, 노출 1.05다(`main.js`). 후처리 체인은 전부 선형 HDR(half float)에서 돌고, 마지막의 `OutputPass` 가 톤 매핑과 sRGB 인코딩을 한다(`post.js`).
+**이 게임에서**: `renderer.toneMapping = AgXToneMapping`, 노출 1.15다(`main.js`). AgX 만으로는 명암이 옅어, 그 앞에서 중간 회색을 기준으로 명암을 1.2배로 벌린다(`post.js` `TONE`). 후처리 체인은 전부 선형 HDR(half float)에서 돌고, 마지막의 `OutputPass` 가 톤 매핑과 sRGB 인코딩을 한다(`post.js`).
 HDRI 하늘은 Blender에서 ACES와 비슷한 곡선으로 눌러 JPG로 만들고 배경에만 쓴다(`blender/sky_bake.py`).
 SMAA(10장)는 선형 값에서 가장자리를 찾지 못하므로, $\sqrt{c/(1+c)}$ 로 임시 인코딩한 값에서 찾는다(`post.js` `hdrSMAA`).
 

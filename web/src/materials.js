@@ -737,6 +737,10 @@ function foliage(m, glow = 0.09, flutter = 0.03) {
 // uBacklight: x diffuse share, y forward share, z exponent of the forward lobe, w falloff round the crown (no map);
 // uBacklightIn: x share scattered on through the crown, y its falloff (m).
 const LEAF_GLOW = 0.05, LEAF_GLOW_FLAT = 0.09;
+// how dark the leaves are against a white wall, by season: [leaf cards, clipped hedges]. Between the film photos of the
+// 1990s (darker) and the digital ones of 2016 (lighter): TECH_NOTE.md 「잎과 명암의 기준」. April's new leaves stay light
+const LEAF_TONE = { spring: [0.9, 0.88], summer: [0.75, 0.85], september: [0.72, 0.82], autumn: [0.88, 0.88] };
+const leafTone = (c, season, hedge) => c.multiplyScalar(LEAF_TONE[season][hedge ? 1 : 0]);
 export const BACKLIGHT = { lobe: { value: new THREE.Vector4(0.3, 1.2, 4, 3) }, through: { value: new THREE.Vector2(0.8, 3) } };
 function backlight(m) {
   patchShader(m, 'backlight', (sh) => {
@@ -1337,7 +1341,7 @@ export class MaterialLibrary {
         side: THREE.DoubleSide,
         roughness: 0.82,
         vertexColors: true,
-        color: new THREE.Color(...(d.tint || [1, 1, 1])),
+        color: leafTone(new THREE.Color(...(d.tint || [1, 1, 1])), this.season ?? 'summer', d.opaque),
       });
       m.userData.species = species;
       m.userData.opaque = !!d.opaque;
@@ -1405,7 +1409,7 @@ export class MaterialLibrary {
         m.map = loadTex(h.map);
         if (m.normalMap) m.normalMap = loadTex(h.normal, { srgb: false, late: true });
       } else m.map = loadTex(leafUrl(m.userData.species, season, m.userData.young), { repeat: m.userData.opaque });
-      m.color.setRGB(...(season === 'autumn' ? m.userData.tintAutumn : m.userData.tint));
+      leafTone(m.color.setRGB(...(season === 'autumn' ? m.userData.tintAutumn : m.userData.tint)), season, m.userData.opaque);
       if (season === 'september' && LEAF_VARIANTS[m.userData.species]?.includes('autumn')) m.color.multiply(_late);
       m.needsUpdate = true;
     }
