@@ -676,6 +676,9 @@
  "leaf_pine": {
   "leaf": "pine"
  },
+ "leaf_redpine": {
+  "leaf": "redpine"
+ },
  "leaf_zelkova_young": {
   "leaf": "zelkova",
   "young": true

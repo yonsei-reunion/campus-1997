@@ -190,6 +190,8 @@ def cluster_cell(kind, palette, rnd, flowers=None):
         return twig_cell(kind, palette, rnd)
     if kind == 'cherry_bloom':
         return blossom_cell(palette, rnd, flowers)
+    if kind == 'redpine':
+        return redpine_cell(palette, rnd)
     if kind == 'pine':
         for (x0, y0, x1, y1) in tips * 3:
             for t in np.linspace(0.3, 1.0, 9):
@@ -422,10 +424,44 @@ def blossom_cell(palette, rnd, flowers):
     return finish(img)
 
 
-def atlas(name, kind, palette, flowers=None, seed=0):
+def redpine_cell(palette, rnd):
+    """소나무: a flat spray of needle bursts, seen from over it. Each shoot ends in a burst of straight needles all round
+    (9 cm long on the 1 m card of blender/vegetation.py make_pine), darker at its heart; gaps between the bursts let
+    the sky through (reference/1997_학생회관.jpg, 1997_중앙도서관.jpg: dark, close tufts, never one broad blade)"""
+    S = CELL * SS
+    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = S / 2
+    spots = []
+    for _ in range(4000):                                   # bursts over an uneven disc, a least distance apart
+        a, r = rnd.uniform(0, 2 * math.pi), 0.40 * math.sqrt(rnd.random())
+        x, y = c + math.cos(a) * r * S, c + math.sin(a) * r * S
+        if all((x - u) ** 2 + (y - v) ** 2 > (0.088 * S) ** 2 for u, v in spots):
+            spots.append((x, y))
+        if len(spots) >= 34:
+            break
+    for x, y in spots:                                      # the shoots, from the spray's middle
+        mx, my = c + (x - c) * 0.45 + rnd.uniform(-0.03, 0.03) * S, c + (y - c) * 0.45 + rnd.uniform(-0.03, 0.03) * S
+        d.line([(c, c), (mx, my), (x, y)], fill=(74, 58, 42, 255), width=int(S * 0.006))
+    rnd.shuffle(spots)
+    for x, y in spots:
+        tone = rnd.uniform(0.82, 1.18)
+        base = palette[rnd.randrange(len(palette))]
+        n = 76
+        for k in range(n):                                  # long ones first, the short bright ones of the heart last
+            f = k / n
+            a = rnd.uniform(0, 2 * math.pi)
+            L = (0.095 - 0.055 * f) * S * rnd.uniform(0.85, 1.1)
+            col = jitter(tuple(min(255, int(v * tone * (0.72 + 0.5 * f))) for v in base), rnd, 0.06)
+            d.line([(x, y), (x + math.cos(a) * L, y + math.sin(a) * L)], fill=col + (255,), width=max(2, int(S * 0.0055)))
+    return finish(img)
+
+
+def atlas(name, kind, palette, flowers=None, seed=0, fixed=None):
+    """fixed: a seed that makes the same picture in every process (hash() of a string is another each time)"""
     if ONLY and name not in ONLY:
         return
-    rnd = random.Random(hash(name) & 0xffff ^ seed)
+    rnd = random.Random(hash(name) & 0xffff ^ seed if fixed is None else fixed)
     out = Image.new('RGBA', (CELL * 2, CELL * 2))
     for i in range(4):
         # (flowers as a list of four: each cell its own, the tree choosing among them, blender/vegetation.py `cells`)
@@ -455,6 +491,8 @@ atlas('oak', 'oak', [(70, 105, 38), (82, 118, 42), (60, 92, 32)])
 atlas('oak_autumn', 'oak', [(150, 110, 50), (130, 90, 40), (165, 125, 55)])
 atlas('oak_spring', 'oak', [(105, 150, 55), (95, 140, 50)])
 atlas('pine', 'pine', [(40, 75, 35), (50, 88, 40), (34, 64, 30), (60, 95, 45)])
+# 소나무 (the pines of the lawns and gardens; leaf_pine above stays for the fir and the metasequoia)
+atlas('redpine', 'redpine', [(43, 78, 31), (51, 88, 35), (37, 68, 29), (59, 96, 39)], fixed=11)
 # 목련 (2003_봄_교육관에서_본_연희관앞정원과_성암관.jpg, 2024_봄_성암관_목련.jpg): ivory cups on the bare wood in
 # April, big obovate mid-green leaves in May, dull yellow-brown in late October
 atlas('magnolia', 'magnolia', [(82, 128, 46), (95, 140, 52), (70, 112, 40), (104, 146, 58)])

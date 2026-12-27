@@ -16,7 +16,7 @@ SPECIES = {
                     edge=(0.6, 0.6), twig=0.16),
     'maple':   dict(h=6.5, th=1.7, cz=4.3, rx=3.2, rz=2.5, n=120, card=1.45, groups=6, exc=False, bark='bark', taper=0.2),
     'oak':     dict(h=12.5, th=3.5, cz=8.2, rx=5.0, rz=4.2, n=190, card=2.0, groups=8, exc=False, bark='bark', taper=0.2),
-    'pine':    dict(h=11.0, th=4.2, cz=8.2, rx=4.0, rz=2.9, n=250, card=2.1, groups=9, exc=True, bark='bark_pine', taper=0.35),
+    'pine':    dict(h=11.0, th=4.2, cz=8.2, rx=4.0, rz=2.9, n=800, card=1.0, groups=9, exc=True, bark='bark_pine', taper=0.35),   # (make_pine)
     # 1997's young lawn trees (issue #10; reference/1997_백양로_항공사진.jpg, May): thin, upright crowns you see the sky
     # through, a few branches reaching up from a low fork, in bright new leaves (leaf_zelkova_young keeps the light
     # April atlas into May; the young cherries keep their summer leaves, April's cherry atlas being the blossom).  Natural heights as measured in the photo (zelkova ~9 m, cherry ~5 m).
@@ -97,7 +97,110 @@ def envelope(sp, z):
     return r
 
 
+def make_pine(seed=0):
+    """소나무 (reference/1997_학생회관.jpg, 1997_중앙도서관.jpg, 1995_백양로와_중앙도서관.jpg): a leaning, winding stem and
+    limbs that reach out level, each carrying a few flat, close pads of needles one over another; between the pads the
+    sky and the wood show, each pad light on top and dark below. The pads are domes of small cards (leaf_redpine), some
+    laid flat, some standing, so that they have a thickness from the side too."""
+    sp = SPECIES['pine']
+    rnd = random.Random(1997 + seed * 31)                   # (the same tree in every process)
+    s = rnd.uniform(0.96, 1.06)
+    h, th, cz, rx, rz = sp['h'] * s, sp['th'] * 0.86 * s, sp['cz'] * s, sp['rx'], sp['rz'] * s
+    mb = MeshBuilder(f'tree_pine_{seed}')
+    C = Vector((0, 0, cz))
+    top = h - 0.55
+    # --- the stem: two slow bends
+    pa, pb = rnd.uniform(0, 6.283), rnd.uniform(0, 6.283)
+    lean = Vector((math.cos(pa), math.sin(pa), 0)) * 0.55
+    n = 8
+    stem = []
+    for i in range(n + 1):
+        t = i / n
+        w = Vector((math.cos(pb), math.sin(pb), 0)) * 0.42 * math.sin(t * 5.2) * t ** 0.4
+        stem.append(Vector((0, 0, top * t)) + lean * math.sin(t * 2.6) + w)
+    r0 = 0.165
+    rad = [r0 * (1.25 if i == 0 else 1.0) * (1 - 0.8 * (i / n) ** 1.15) for i in range(n + 1)]
+    tube(mb, stem, rad, sp['bark'], 7, rnd, col=(0.78, 0.78, 0.78, 1))
+    tube(mb, [Vector((0, 0, -0.3)), Vector((0, 0, 0.3))], [r0 * 1.8, r0 * 1.2], sp['bark'], 7, rnd, col=(0.6, 0.6, 0.6, 1))
+
+    def stem_at(z):
+        f = max(0.0, min(top, z)) / top * n
+        i = min(int(f), n - 1)
+        return stem[i].lerp(stem[i + 1], f - i), rad[i] + (rad[i + 1] - rad[i]) * (f - i)
+    # --- limbs, turning by the golden angle up the stem, and their pads (centre, radius, thickness)
+    pads = []
+    NL = 11
+    for k in range(NL):
+        u = k / (NL - 1)
+        z = th + 0.15 + (top - 0.5 - th) * u ** 0.9
+        az = pa + k * 2.39996 + rnd.uniform(-0.35, 0.35)
+        d = Vector((math.cos(az), math.sin(az), 0))
+        side = Vector((-d.y, d.x, 0))
+        reach = rx * (0.98 - 0.62 * u ** 1.7) * rnd.uniform(0.82, 1.02)
+        base, tr = stem_at(z - 0.25)
+        rise = rnd.uniform(0.35, 0.85) * (0.6 + 0.5 * u)
+        end = base + d * reach * 0.86 + Vector((0, 0, rise))
+        mid = base.lerp(end, 0.45) + side * rnd.uniform(-0.35, 0.35) + Vector((0, 0, rnd.uniform(0.25, 0.5)))
+        pts = bezier(base, mid, end, 4)
+        br = max(0.035, tr * 0.55)
+        tube(mb, pts, [br * (1 - 0.72 * i / 4) for i in range(5)], sp['bark'], 5, rnd, col=(0.72, 0.72, 0.72, 1))
+        spots = [(1.0, 0.0, 1.0), (0.74, 0.62, 0.86), (0.62, -0.66, 0.86)]
+        if reach > 2.6:
+            spots.append((0.36, rnd.choice((-0.5, 0.5)), 0.72))
+        for t, o, q in spots:
+            at = pts[0].lerp(pts[-1], t) if t < 1 else pts[-1]
+            hub = pts[min(3, int(t * 4))]
+            R = q * (0.92 + 0.32 * reach / rx) * rnd.uniform(0.92, 1.12)
+            c = at + side * o * (0.75 + 0.35 * reach) + Vector((0, 0, rnd.uniform(0.05, 0.4)))
+            pads.append((c, R, 0.40 * R))
+            if o:
+                tube(mb, [hub, hub.lerp(c, 0.6) + Vector((0, 0, -0.06)), c], [br * 0.42, br * 0.28, 0.014], sp['bark'], 3, rnd,
+                     col=(0.68, 0.68, 0.68, 1))
+    for k in range(4):                                      # the head: a low cluster over the stem's end
+        a = pb + k * 1.7
+        o = 0.0 if k == 0 else 0.75
+        pads.append((stem[-1] + Vector((math.cos(a) * o, math.sin(a) * o, 0.22 - 0.3 * (k > 0))), 1.1 if k == 0 else 0.95, 0.42))
+    # --- the pads' cards
+    mb.leaf_domes = {}
+    area = sum(R * R for _, R, _ in pads)
+    for c, R, H in pads:
+        m = max(7, int(round(sp['n'] * R * R / area)))
+        crown = Vector(((c.x) / rx, (c.y) / rx, (c.z - cz) / rz)).length
+        for j in range(m):
+            a = j * 2.39996 + rnd.uniform(-0.4, 0.4)
+            q = math.sqrt((j + 0.5) / m)
+            r = q * R * rnd.uniform(0.86, 1.0)
+            out = Vector((math.cos(a), math.sin(a), 0))
+            p = c + out * r + Vector((0, 0, H * (1 - q * q) + rnd.uniform(-0.08, 0.08)))
+            stands = j % 5 in (1, 3)
+            nrm = (out * (1.0 if stands else 0.42 * q) + Vector((0, 0, 0.45 if stands else 1.0))
+                   + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.4, 0.4))) * 0.32).normalized()
+            t1 = nrm.cross(Vector((0, 0, 1)))
+            t1 = t1.normalized() if t1.length > 1e-3 else Vector((1, 0, 0))
+            t2 = t1.cross(nrm).normalized()
+            g = rnd.uniform(0, 6.283)
+            e1, e2 = t1 * math.cos(g) + t2 * math.sin(g), t2 * math.cos(g) - t1 * math.sin(g)
+            hs = sp['card'] * rnd.uniform(0.85, 1.15) / 2
+            qd = [p - e1 * hs - e2 * hs, p + e1 * hs - e2 * hs, p + e1 * hs + e2 * hs, p - e1 * hs + e2 * hs]
+            cell = rnd.randrange(4)
+            u0, v0 = (cell % 2) * 0.5, (cell // 2) * 0.5
+            cols = []
+            for v in qd:
+                # light on the dome, dark under it and in the crown's inside
+                hz = (v.z - c.z) / (H + 0.25)
+                ao = (0.60 + 0.40 * max(-1.0, min(1.0, hz))) * (0.70 + 0.30 * min(1.0, crown))
+                ao = max(0.26, min(1.0, ao))
+                cols.append((ao, ao, ao, 1))
+            mb.leaf_domes[len(mb.faces)] = (c - Vector((0, 0, 0.55 * R)), 1.0)
+            mb.face(qd, 'leaf_redpine', uvs=[(u0, v0), (u0 + .5, v0), (u0 + .5, v0 + .5), (u0, v0 + .5)], col=cols)
+    mb.leaf_center = C
+    mb.leaf_radii = (rx, rz)
+    return mb
+
+
 def make_tree(species, seed=0, leaf_mat=None):
+    if species == 'pine':
+        return make_pine(seed)
     sp = SPECIES[species]
     rnd = random.Random(hash((species, seed)) & 0xffffff)
     s = rnd.uniform(0.92, 1.08)
@@ -245,8 +348,10 @@ def make_tree(species, seed=0, leaf_mat=None):
     return mb
 
 
-def apply_canopy_normals(ob, center, radii, leaf_mat_prefix='leaf_'):
-    """Bend leaf-card normals toward the crown's spherical normal (soft foliage lighting)."""
+def apply_canopy_normals(ob, center, radii, leaf_mat_prefix='leaf_', domes=None):
+    """Bend leaf-card normals toward the crown's spherical normal (soft foliage lighting).
+    domes: {face: (centre, share)}: cards of a crown made of separate pads (make_pine) take that share from the sphere
+    round their own pad's centre, so each pad is lit on top and shaded below."""
     me = ob.data
     leaf_ids = {i for i, m in enumerate(me.materials) if m and m.name.startswith(leaf_mat_prefix)}
     normals = []
@@ -255,7 +360,11 @@ def apply_canopy_normals(ob, center, radii, leaf_mat_prefix='leaf_'):
             v = me.vertices[me.loops[li].vertex_index].co
             if poly.material_index in leaf_ids:
                 d = Vector(((v.x - center.x) / radii[0], (v.y - center.y) / radii[0], (v.z - center.z) / radii[1]))
-                n = (d.normalized() * 0.85 + Vector(poly.normal) * 0.15).normalized()
+                n = d.normalized()
+                if domes and poly.index in domes:
+                    c, w = domes[poly.index]
+                    n = (n * 0.35 + (v - c).normalized() * w).normalized()
+                n = (n * 0.85 + Vector(poly.normal) * 0.15).normalized()
             else:
                 n = None
             normals.append(n)

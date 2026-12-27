@@ -431,6 +431,14 @@
   false,
   "7c5deb293d25e6f1af06ba0913f832fc44088d8e"
  ],
+ "assets/textures/leaf_redpine.png": [
+  "assets/textures/leaf_redpine_lite.ktx2",
+  512,
+  "etc1s",
+  true,
+  false,
+  "db3474436f8f4891529baa4394a87d47792ee139"
+ ],
  "assets/textures/leaf_summerbed.png": [
   "assets/textures/leaf_summerbed_lite.ktx2",
   512,

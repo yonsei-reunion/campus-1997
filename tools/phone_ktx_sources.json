@@ -519,6 +519,19 @@
    0.0656
   ]
  ],
+ "assets/textures/leaf_redpine.png": [
+  "assets/textures/leaf_redpine_phone.ktx2",
+  1024,
+  "etc1s",
+  true,
+  false,
+  "db3474436f8f4891529baa4394a87d47792ee139",
+  [
+   0.0231,
+   0.0629,
+   0.0119
+  ]
+ ],
  "assets/textures/leaf_summerbed.png": [
   "assets/textures/leaf_summerbed_phone.ktx2",
   1024,

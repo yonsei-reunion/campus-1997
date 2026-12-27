@@ -272,7 +272,7 @@ def build_trees(args):
             reset_scene()
             mb = vegetation.make_tree(sp, v)
             ob = mb.build()
-            vegetation.apply_canopy_normals(ob, mb.leaf_center, mb.leaf_radii)
+            vegetation.apply_canopy_normals(ob, mb.leaf_center, mb.leaf_radii, domes=getattr(mb, 'leaf_domes', None))
             export([ob], f'veg/{sp}_{v}.glb', f'{sp}_{v}', colors=True)
 
 
