@@ -22,7 +22,7 @@ import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const DB = 'https://www.dolthub.com/api/v1alpha1/benelog/yonsei-1997/main';
-const WRITE = /WRITE = [^']*'([^']+)'/.exec(fs.readFileSync(path.join(root, 'web/src/memos.js'), 'utf8'))[1];
+const WRITE = /WRITE = .*?'(https:[^']+)'/.exec(fs.readFileSync(path.join(root, 'web/src/memos.js'), 'utf8'))[1];
 const ORIGIN = 'https://yonsei-1997.benelog.net';
 const UA = 'Mozilla/5.0 (y97 tools/notes.mjs)';        // (Cloudflare 가 node 의 기본 UA 를 막음: 1010)
 const OWNER = '아키텍트', OWNER_COLOR = 'pink';
