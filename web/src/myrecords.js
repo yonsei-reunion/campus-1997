@@ -71,9 +71,9 @@ const pickup = () => winLose('y97-pickup-records');
 // 족구: [{ us, them, at, level, hero }] (순위 없이 전적만: src/jokgu.js)
 const jokgu = () => winLose('y97-jokgu-records');
 // 스쿠터 태워주기: { course id: [{ points, grade, name, … }] } (순위 없이: src/scooter.js): 점수가 가장 높은 판의 코스와 학점
-// (코스의 선까지 든 src/scooterrules.js 는 게임을 열 때만 받으니 여기서는 읽지 않는다: 이름은 기록에 있음)
+// (코스의 선까지 든 src/scooterrules.js 는 게임을 열 때만 받으니 여기서는 읽지 않는다: 이름은 기록에 있음. muak · both: 2026-12-31 에 없앤 코스)
 function scooter() {
-  const top = Object.values(byId('y97-scooter-records')).flatMap((l) => ok(l, 'points')).sort((a, b) => b.points - a.points)[0];
+  const top = Object.entries(byId('y97-scooter-records')).filter(([k]) => k !== 'muak' && k !== 'both').map(([, l]) => l).flatMap((l) => ok(l, 'points')).sort((a, b) => b.points - a.points)[0];
   return top?.grade ? `「${top.name}」 ${mine(top.grade)}` : '';
 }
 function winLose(key) {

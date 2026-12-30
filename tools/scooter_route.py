@@ -2,10 +2,12 @@
 
     .venv/bin/python tools/scooter_route.py
 
-두 구간뿐이고 코스 셋은 그것을 잇는다(web/src/scooterrules.js COURSES).
+세 구간뿐이고 코스 넷은 그것을 잇는다(web/src/scooterrules.js COURSES).
+  sinchon  신촌 로터리의 북쪽 어귀 → 신촌 거리 → 굴다리 → 성산로를 건너 → 정문 안
   sangdae  정문 안 → 백양로 → 용재관 · 아펜젤러관 옆 찻길 → 한경길 → 연희관 동쪽 길 → 상대신관 앞
   muak     상대신관 앞 → 상대신관 서쪽 · 뒤 찻길 → 고개 → 헤어핀 → 북문 갈림 → 서쪽 학사길 → 무악학사 앞
-선은 찻길 가운데에서 오른쪽으로 비킨 우측통행 차로다. 백양로와 그 갈림은 차가 도는 고리(campus.json traffic), 북문 길은
+선은 찻길 가운데에서 오른쪽으로 비킨 우측통행 차로다. 신촌 거리만은 북쪽으로 가는 두 차로(campus.json town.lanes)의 사이다:
+신호에 선 차 사이로 지나간다. 백양로와 그 갈림은 차가 도는 고리(campus.json traffic), 북문 길은
 tools/muak.py 의 1997년 선, 나머지는 campus.json paths 의 찻길 선을 쓴다. 길을 옮겨 다시 만들었으면 이것도 다시 돌린다.
 """
 import json, os, sys
@@ -71,6 +73,24 @@ def near(p, q):
     return int(np.hypot(p[:, 0] - q[0], p[:, 1] - q[1]).argmin())
 
 
+def sinchon(to):
+    """신촌 로터리의 북쪽 어귀에서 to(정문 안, sangdae 의 첫 점)까지"""
+    # (북쪽으로 가는 차로 둘: 굴다리 밑 y -488 에서 끝나는 신호 1 의 차로. 동쪽 것이 바깥 차로)
+    ends = [np.array(l['pts']) for l in C['town']['lanes'] if l.get('stops') and not l.get('ss') and abs(l['pts'][-1][1] + 488) < 1]
+    ys = np.arange(-918.0, -488.0, 4.0)
+    lane = {}
+    for p in ends:
+        q = p[near(p, (-93.0, -925.0)):]
+        lane.setdefault(round(q[-1][0], 1), np.interp(ys, q[:, 1], q[:, 0]))
+    assert len(lane) == 2, lane.keys()
+    mid = np.c_[np.mean(list(lane.values()), axis=0), ys]
+    # 굴다리를 나와 성산로를 비스듬히 건너 정문의 오른쪽 찻길로
+    R = C['baekyangro']
+    gate = right(R['pts'], R['median'] + R['lane'] * 0.5)
+    i = near(gate, to)
+    return np.r_[mid, [(-90.8, -470.0), (-91.2, -455.0)], gate[near(gate, (-103.0, -400.0)):i]]
+
+
 def sangdae():
     R, by = C['baekyangro'], resample(C['baekyangro']['pts'])
     loop = np.array(next(L for L in C['traffic']['loops'] if L['name'] == 'hangyeong')['pts'])
@@ -104,10 +124,13 @@ def to_muak(start):
 
 
 def main():
-    a = smooth(sangdae())
-    b = smooth(to_muak(a[-1]))
-    legs = {'sangdae': a, 'muak': b}
-    out = ['// 스쿠터 태워주기의 두 구간: 1997년 찻길의 오른쪽 차로(캠퍼스 좌표 [x, y], m). tools/scooter_route.py 가 쓴다: 손으로 고치지 않는다.',
+    up = sangdae()
+    muak_ = to_muak(up[-1])
+    # (한 선으로 이어 둥글린 뒤 정문 안과 상대 앞에서 자른다: 멈추지 않고 지나가는 이음매가 꺾이지 않게)
+    full = smooth(np.r_[sinchon(up[0]), up, muak_])
+    i, j = near(full, up[0]), near(full, up[-1])
+    legs = {'sinchon': full[:i + 1], 'sangdae': full[i:j + 1], 'muak': full[j:]}
+    out = ['// 스쿠터 태워주기의 세 구간: 1997년 찻길의 오른쪽 차로(캠퍼스 좌표 [x, y], m). tools/scooter_route.py 가 쓴다: 손으로 고치지 않는다.',
            'export const LEGS = {']
     for k, p in legs.items():
         q = thin(p)

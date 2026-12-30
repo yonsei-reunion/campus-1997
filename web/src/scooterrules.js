@@ -1,6 +1,7 @@
-// 스쿠터 태워주기(scooter.js)의 자료와 셈: 운전하는 친구와 스쿠터, 타는 친구, 코스, 스쿠터의 움직임, 승차감, 학점. three.js 를 읽지
+// 스쿠터 태워주기(scooter.js)의 자료와 셈: 운전하는 친구와 스쿠터, 타는 사람, 코스, 스쿠터의 움직임, 승차감, 학점. three.js 를 읽지
 // 않는다(npm test: web/test/scooter.test.js). 화면 · 자세는 scooter.js · scooterpose.js.
 import { LEGS } from './scooterroutes.js';
+import { isWoman } from './who.js';
 
 // ---------------------------------------------------------------- 운전하는 친구: 저마다 자기 스쿠터
 // 스쿠터의 성능:
@@ -11,6 +12,7 @@ import { LEGS } from './scooterroutes.js';
 //   mass   스쿠터와 운전하는 친구의 무게(kg)
 // 자리(모델의 틀: x 앞, z 위, m. blender/bikes.py · blender/scooters.py 와 함께 고친다):
 //   seat · back  앞 · 뒤에 앉는 곳  grip  왼손 손잡이 [x, y, z]  foot · peg  앞 · 뒤 사람의 발  axles 앞 · 뒤 바퀴 축
+//   spare  꼬리에 예비 바퀴가 섰나(내릴 때 다리를 그 앞으로 넘김)
 export const RIDERS = [
   { id: 'p01', bike: { name: '빨간 50 cc 스쿠터', note: '가볍고 작아서 좁은 길에 강해요. 둘이 타면 오르막에서 힘이 달려요.', model: 'scooter', color: '#b3262b',
     vmax: 47, pull: 2.7, brake: 6.2, grip: 6.3, turn: 2.0, agile: 7.5, climb: 0.62, soft: 0.35, mass: 135, buzz: 1.0,
@@ -18,7 +20,7 @@ export const RIDERS = [
   { id: 'p04', bike: { name: '파란 100 cc 스쿠터', note: '가속이 가장 빠르고 굽은 길에서 잘 버텨요. 서스펜션이 딱딱해서 턱을 넘으면 많이 튀어요.', model: 'scooter_sport', color: '#1f3f8f',
     vmax: 61, pull: 3.7, brake: 7.0, grip: 7.0, turn: 2.6, agile: 6.0, climb: 0.85, soft: 0.1, mass: 175, buzz: 0.82,
     seat: [-0.22, 0.758], back: [-0.63, 0.828], grip3: [0.17, 0.30, 1.0], foot: [0.21, 0.13, 0.323], peg: [-0.30, 0.225, 0.352], axles: [0.63, -0.61] } },
-  { id: 'p09', bike: { name: '민트색 125 cc 스쿠터', note: '최고 속도가 가장 높고 승차감이 부드러워요. 무거워서 천천히 가속하고 크게 돌아요.', model: 'scooter_classic', color: '#7fc4b0',
+  { id: 'p09', bike: { name: '민트색 125 cc 스쿠터', note: '최고 속도가 가장 높고 승차감이 부드러워요. 무거워서 천천히 가속하고 크게 돌아요.', model: 'scooter_classic', color: '#7fc4b0', spare: true,
     vmax: 68, pull: 2.4, brake: 5.2, grip: 5.4, turn: 3.2, agile: 4.2, climb: 0.95, soft: 0.6, mass: 195, buzz: 0.6,
     seat: [-0.22, 0.772], back: [-0.61, 0.785], grip3: [0.16, 0.30, 0.995], foot: [0.21, 0.15, 0.302], peg: [-0.30, 0.225, 0.347], axles: [0.62, -0.60] } },
 ];
@@ -37,23 +39,20 @@ export const FRIENDS = [
 ];
 export const riderOf = (id) => RIDERS.find((r) => r.id === id);
 export const friendOf = (id) => FRIENDS.find((f) => f.id === id);
+// 산책하던 사람이 얻어 탈 때: 고르는 셋에 없는 사람은 몸무게만 다르고 놀라는 정도는 보통이다
+export const palOf = (id) => friendOf(id) ?? { id, mass: isWoman(id) ? 52 : 68, fear: 1 };
+// 얻어 탈 수 있는 스쿠터: 자기 것은 뺀다(운전할 사람이 없다)
+export const ridersFor = (me) => RIDERS.filter((r) => r.id !== me);
 
 // ---------------------------------------------------------------- 코스
-// legs: 구간(scooterroutes.js)과 그 끝에서 내려 줄 곳. par: 학점의 기준 시간(s)
+// legs: 이어 달리는 구간(scooterroutes.js). to: 내려 줄 곳. par: 학점의 기준 시간(s)
 export const COURSES = [
-  { id: 'sangdae', name: '정문에서 상대 앞', desc: '백양로를 올라 한경길을 지나 상대신관 앞까지. 수업에 늦은 친구를 태워요.',
-    legs: [{ key: 'sangdae', to: '상대 앞' }], par: 92 },
-  { id: 'muak', name: '상대 앞에서 무악학사', desc: '상대 뒤로 고개를 넘고 헤어핀을 돌아 북문 갈림길에서 학사까지. 오르막과 급커브가 있어요.',
-    legs: [{ key: 'muak', to: '무악학사' }], par: 98 },
-  { id: 'both', name: '정문에서 상대 앞, 그리고 무악학사', desc: '첫 친구를 상대 앞에 내려 주고, 기다리던 친구를 태워 무악학사까지. 가장 긴 코스예요.',
-    legs: [{ key: 'sangdae', to: '상대 앞' }, { key: 'muak', to: '무악학사' }], par: 190 },
+  { id: 'sangdae', name: '정문에서 상대', desc: '백양로를 올라 한경길을 지나 상대신관 앞까지. 가장 짧은 코스예요.', legs: ['sangdae'], to: '상대', par: 92 },
+  { id: 'sinchon-sangdae', name: '신촌 로터리에서 상대', desc: '차가 많은 신촌 거리를 지나 굴다리 밑으로 성산로를 건너고, 백양로를 올라요.', legs: ['sinchon', 'sangdae'], to: '상대', par: 138 },
+  { id: 'gate-muak', name: '정문에서 무악학사', desc: '상대를 지나 고개를 넘고 헤어핀을 돌아 학사까지. 오르막과 급커브가 있어요.', legs: ['sangdae', 'muak'], to: '무악학사', par: 184 },
+  { id: 'sinchon-muak', name: '신촌 로터리에서 무악학사', desc: '신촌 거리부터 캠퍼스 북쪽 끝까지. 가장 긴 코스예요.', legs: ['sinchon', 'sangdae', 'muak'], to: '무악학사', par: 230 },
 ];
 export const courseOf = (id) => COURSES.find((c) => c.id === id);
-// 태우는 차례: 고른 친구가 첫 구간, 다음 구간은 목록의 다음 친구
-export const friendsFor = (course, first) => {
-  const i = Math.max(0, FRIENDS.findIndex((f) => f.id === first));
-  return course.legs.map((_, k) => FRIENDS[(i + k) % FRIENDS.length]);
-};
 
 // 구간의 선: 점, 그 점까지의 길이
 export class Line {
@@ -85,8 +84,8 @@ export class Line {
     return best;
   }
 }
-export const lineOf = (key) => new Line(LEGS[key]);
-export const lengthOf = (course) => course.legs.reduce((s, l) => s + lineOf(l.key).length, 0);
+// 코스의 선: 구간을 이은 하나(앞 구간의 끝과 다음 구간의 처음은 같은 점)
+export const lineOf = (course) => new Line(course.legs.flatMap((k, i) => (i ? LEGS[k].slice(1) : LEGS[k])));
 
 // ---------------------------------------------------------------- 스쿠터의 움직임
 const G = 9.8;

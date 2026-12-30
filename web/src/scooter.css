@@ -4,7 +4,7 @@ html.touch body.scooter #minimap { display: none !important; }
 
 #scooterhud { position: fixed; inset: 0; z-index: 11; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding-top: calc(12px + var(--st, 0px)); color: var(--hud-ink, #f4f1e8); font-family: var(--title, sans-serif); }
-:is(#scooterhud, #scootercall, #scootertouch, #scooterpick, #scooterresult)[hidden], :is(#scooterhud, #scootertouch) [hidden] { display: none; }
+:is(#scooterhud, #scootercall, #scootertouch, #scooterpick, #scooterresult)[hidden], :is(#scooterhud, #scootertouch, #scooterpick) [hidden] { display: none; }
 #scooterhud .bar { display: flex; align-items: stretch; gap: 6px; }
 #scooterhud .bar > div { background: var(--hud-bg, rgba(14, 22, 34, .66)); border-radius: 12px; padding: 5px 14px 7px; min-width: 88px; text-align: center; backdrop-filter: blur(6px); }
 #scooterhud small { display: block; font: 700 11px var(--font, sans-serif); opacity: .85; white-space: nowrap; }
@@ -58,7 +58,7 @@ html.touch #scooterhud .how { display: none; }
 :is(#scooterpick, #scooterresult) button { font: 700 14px var(--font, sans-serif); cursor: pointer; color: var(--ink, #16202e); }
 #scooterpick .lead { margin: 0 0 4px; font-size: 14px; line-height: 1.55; color: #34404f; }
 #scooterpick h3 { margin: 7px 0 4px; font: 800 14px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); }
-#scooterpick :is(.riders, .friends, .courses) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#scooterpick :is(.riders, .friends, .courses) { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 #scooterpick section button { border: 2px solid #d8d0bb; border-radius: 10px; background: #fff; padding: 6px 10px; text-align: left; min-width: 0; }
 #scooterpick section button.on { border-color: var(--blue, #143c8c); background: #e7eefc; box-shadow: 0 0 0 1px var(--blue, #143c8c); }
 #scooterpick canvas { border-radius: 8px; background: #e9e3d2; }

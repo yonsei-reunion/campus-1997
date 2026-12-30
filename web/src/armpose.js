@@ -437,9 +437,11 @@ export class Hands {
 
   // G: per hand { h: the way the hand points, n: the way the palm faces } (world, unit, at right angles); w: 0..1;
   // c: how far the fingers close (w: round a wrist or an ankle; less to lie spread on a ball). After ArmPose.apply
-  grip(G, w, c = w) {
+  // each: a weight of its own for either hand, in place of w (one hand let go before the other)
+  grip(G, w0, c = w0, each = null) {
     if (!this.ok) return;
     this.sides.forEach((sd, i) => {
+      const w = each ? each[i] : w0;
       this.curl(i, c);
       if (w <= 0.001 || !G) return;
       const { h, n } = G[i];

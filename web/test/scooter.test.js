@@ -2,8 +2,12 @@
 // (Worker 배포의 시험은 web/public/assets 를 받지 않음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RIDERS, FRIENDS, COURSES, BARS, RIDE, Line, lineOf, lengthOf, friendsFor, step, drive, Comfort, score, readRecords, addRecord } from '../src/scooterrules.js';
+import { readFileSync } from 'node:fs';
+import { RIDERS, FRIENDS, COURSES, BARS, RIDE, Line, lineOf, palOf, ridersFor, step, drive, Comfort, score, readRecords, addRecord } from '../src/scooterrules.js';
 import { GAME_LIST, NO_RANK } from '../src/games.js';
+
+// 걸어 다닐 수 있는 사람(characters.js HEROES: three.js 를 읽는 파일이라 글로 읽는다)
+const HEROES = readFileSync(new URL('../src/characters.js', import.meta.url), 'utf8').match(/export const HEROES = \[([^\]]*)\]/)[1].match(/p\d\d/g);
 
 const bikeOf = (id) => RIDERS.find((r) => r.id === id).bike;
 // 평지에서 똑바로: secs 초 동안 inp 로 달린 상태
@@ -41,29 +45,33 @@ test('스쿠터: 운전하는 친구와 타는 친구는 겹치지 않고, 스�
   }
 });
 
-test('스쿠터: 코스는 둘에서 셋, 구간이 이어지고 급히 꺾이지 않음', () => {
-  assert.ok(COURSES.length >= 2 && COURSES.length <= 3);
+test('스쿠터: 코스는 넷(신촌 로터리 · 정문에서 상대 · 무악학사), 이음매까지 급히 꺾이지 않음', () => {
+  assert.deepEqual(COURSES.map((c) => c.name).sort(), ['신촌 로터리에서 무악학사', '신촌 로터리에서 상대', '정문에서 무악학사', '정문에서 상대']);
+  const ends = {};
   for (const c of COURSES) {
-    assert.ok(lengthOf(c) > 800, c.id);
-    let end = null;
-    for (const l of c.legs) {
-      const line = lineOf(l.key), a = line.at(0);
-      if (end) assert.ok(Math.hypot(a.x - end.x, a.y - end.y) < 1, `${c.id}: 구간 사이`);
-      end = line.at(line.length);
-      for (let s = 2; s < line.length - 2; s++) {
-        const p = line.at(s - 2), q = line.at(s + 2);
-        assert.ok(p.dx * q.dx + p.dy * q.dy > 0.3, `${c.id} ${l.key} ${s} m`);
-      }
+    const line = lineOf(c), a = line.at(0), b = line.at(line.length);
+    assert.ok(line.length > 800, c.id);
+    assert.ok(line.cum.every((v, i, l) => !i || v > l[i - 1]), `${c.id}: 겹친 점`);
+    for (let s = 2; s < line.length - 2; s++) {
+      const p = line.at(s - 2), q = line.at(s + 2);
+      assert.ok(p.dx * q.dx + p.dy * q.dy > 0.3, `${c.id} ${s} m`);
+    }
+    // 같은 곳에서 떠나는 코스는 같은 자리에서, 같은 곳에 가는 코스는 같은 자리에서 끝난다
+    for (const [k, p] of [[c.name.split('에서')[0], a], [c.to, b]]) {
+      ends[k] ||= p;
+      assert.ok(Math.hypot(ends[k].x - p.x, ends[k].y - p.y) < 0.01, `${c.id} ${k}`);
     }
   }
+  assert.equal(Object.keys(ends).length, 4);
 });
 
-test('스쿠터: 태우는 차례', () => {
-  const both = COURSES.find((c) => c.legs.length === 2);
-  for (const f of FRIENDS) {
-    const l = friendsFor(both, f.id);
-    assert.equal(l[0].id, f.id);
-    assert.notEqual(l[1].id, f.id);
+test('스쿠터: 산책하던 사람은 자기 스쿠터를 뺀 것만 얻어 탐', () => {
+  for (const id of HEROES) {
+    const l = ridersFor(id);
+    assert.equal(l.length, RIDERS.length - RIDERS.some((r) => r.id === id));
+    assert.ok(l.length >= 2 && l.every((r) => r.id !== id), id);
+    const p = palOf(id);
+    assert.ok(p.id === id && p.mass > 40 && p.mass < 90 && p.fear > 0, id);
   }
 });
 
@@ -121,8 +129,9 @@ test('학점: 기준 시간 안에 얌전히 가면 A+, 늦거나 놀라게 하�
 
 test('세 스쿠터 모두 어느 코스든 자동 운전으로 차로를 지키며 A 를 받을 수 있음', () => {
   for (const c of COURSES) for (const { bike } of RIDERS) {
-    let t = 0, k = 0;
-    for (const l of c.legs) { const r = ride(bike, lineOf(l.key), FRIENDS[1], 0.7); assert.ok(r.off < 1.2, `${c.id} ${bike.name} ${r.off}`); t += r.t; k += r.k / c.legs.length; }
+    const { t, k, off } = ride(bike, lineOf(c), FRIENDS[1], 0.7);
+    if (process.env.PAR) console.log(c.id, bike.name, t.toFixed(0), k.toFixed(0), score(c, t, k).points);
+    assert.ok(off < 1.2, `${c.id} ${bike.name} ${off}`);
     assert.ok(score(c, t, k).points >= 90, `${c.id} ${bike.name} ${t.toFixed(0)} s ${k.toFixed(0)}`);
   }
 });

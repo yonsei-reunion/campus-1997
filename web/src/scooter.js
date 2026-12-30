@@ -1,5 +1,6 @@
-// 스쿠터 태워주기 (?game=scooter): 친구를 스쿠터 뒤에 태워 상대 앞과 무악학사까지 데려다준다. 운전하는 친구 셋이 저마다 다른
-// 스쿠터를 타고(성능: scooterrules.js RIDERS), 타는 친구도 셋이다. 이 여섯 명만 스쿠터에 앉는다(자세: scooterpose.js).
+// 스쿠터 태워주기 (?game=scooter): 친구를 스쿠터 뒤에 태워 신촌 로터리나 정문에서 상대와 무악학사까지 데려다준다. 운전하는 친구
+// 셋이 저마다 다른 스쿠터를 탄다(성능: scooterrules.js RIDERS). 첫 화면에서 열면 태울 친구도 고르고, 산책하다가 열면 걷던 사람이
+// 얻어 탄다: 누구의 스쿠터를 탈지만 고르고(자기 것은 없음), 내린 자리에서 이어 걷는다. 두 사람의 자세: scooterpose.js.
 //
 // 캠퍼스는 평소 그대로다: 차가 돌고 사람이 걷는다. 스쿠터를 Traffic 의 차 목록에 손님(guest)으로 넣어, 길을 건너려던 사람은
 // 기다리고 뒤의 차는 서고 초소의 차단기는 올라간다. 부딪히면 스쿠터가 서고 친구가 놀란다(승차감이 깎임). 다치는 사람은 없다.
@@ -10,8 +11,8 @@
 // 게임을 열 때만 받는다(main.js loadScooter): 이 파일과 규칙 · 코스 · 자세 · CSS, 스쿠터 모델 둘(props/scooter_*.glb).
 import * as THREE from 'three';
 import { nameOf, heroScale, play } from './characters.js';
-import { Sitter } from './scooterpose.js';
-import { RIDERS, FRIENDS, COURSES, BARS, KMH, RECORDS, riderOf, friendOf, courseOf, friendsFor, lineOf, lengthOf, step, drive, bendSpeed, Comfort, score, readRecords, addRecord } from './scooterrules.js';
+import { Sitter, ALIGHT } from './scooterpose.js';
+import { RIDERS, FRIENDS, COURSES, BARS, KMH, RECORDS, riderOf, friendOf, palOf, ridersFor, courseOf, lineOf, step, drive, bendSpeed, Comfort, score, readRecords, addRecord } from './scooterrules.js';
 import { loadGLB } from './world.js';
 import { lapTime } from './clock.js';
 import { clamp, safeGet, safeSet, wrapAngle } from './util.js';
@@ -106,11 +107,12 @@ function arrowGeometry() {
 }
 
 export class Scooter {
-  // o: main.js courtOpts 의 것 + { traffic, groundAt(x, y), base(늘 있는 50 cc 모델의 scene), dress(scene): 재질을 게임의 것으로 }
+  // o: main.js courtOpts 의 것 + { traffic, street(town.js: 신촌 거리 · 성산로의 차), groundAt(x, y), base(늘 있는 50 cc 모델의 scene), dress(scene): 재질을 게임의 것으로 }
   constructor(o) {
     this.o = o;
-    this.state = 'off';               // off | loading | count | ride | drop | over
+    this.state = 'off';               // off | loading | count | ride | over
     this.pickOpen = this.resultsOpen = false;
+    this.walking = false;             // 산책하다가 열었나: 걷던 사람이 얻어 탐
     this.auto = 0;                    // (헤드리스 확인: 0 이 아니면 그만큼의 힘으로 스스로 달림)
     this.view = null;                 // (헤드리스 확인: { back, side, up, look } 스쿠터를 보는 자리)
     this.models = {};
@@ -144,9 +146,9 @@ export class Scooter {
       this.rider = riderOf(this.sel.rider);
       this.bike = this.rider.bike;
       this.course = courseOf(this.sel.course);
-      this.friends = friendsFor(this.course, this.sel.friend);
-      this.lines = this.course.legs.map((l) => lineOf(l.key));
-      const a = this.lines[0].at(0);
+      this.friend = palOf(this.walking ? o.hero() : this.sel.friend);
+      this.line = lineOf(this.course);
+      const a = this.line.at(0);
       const [root] = await Promise.all([this.model(this.bike), o.ensure?.(a.x, a.y), fading]);
       await o.onStart?.();
       this.root = root;
@@ -177,15 +179,14 @@ export class Scooter {
     await new Promise((r) => requestAnimationFrame(r));
     await o.fade(false);
   }
-  start(cfg = {}) { Object.assign(this.sel, cfg); return this.begin(); }         // (헤드리스 확인)
+  // (헤드리스 확인: { rider, friend, course, walking })
+  start({ walking = false, ...cfg } = {}) { this.walking = walking; Object.assign(this.sel, cfg); return this.begin(); }
 
   // 앞길의 건물을 미리 세운다(스쿠터는 걷기보다 빨리 닿는다). 코스 전체를 한꺼번에 부르지 않고 AHEAD m 앞의 칸만 하나씩:
   // 메모리가 적은 폰은 먼 칸을 도로 내린다(chunks.js)
   ahead() {
     if (this.coming || !this.o.ensure) return;
-    let s = this.s + AHEAD, L = this.line;
-    if (s > L.length && this.lines[this.leg + 1]) { s -= L.length; L = this.lines[this.leg + 1]; }
-    const p = L.at(s), w = this.o.ensure(p.x, p.y);
+    const p = this.line.at(this.s + AHEAD), w = this.o.ensure(p.x, p.y);
     if (w) this.coming = w.catch(() => null).finally(() => { this.coming = null; });
   }
 
@@ -255,46 +256,24 @@ export class Scooter {
     this.things.add(this.arrows, this.ring);
     // 셈
     this.st = { v: 0, steer: 0, w: 0 };
-    this.time = 0;
-    this.comfortSum = [];
+    this.time = this.s = 0;
+    this.heights = new Map();
+    this.comfort = new Comfort(this.bike, this.friend);
     this.log = [];                    // (헤드리스 확인: 부딪힘 · 턱 · 돌려놓기 { what, x, y, v, t })
     this.stats = { hits: 0, kerbs: 0, resets: 0, vmax: 0 };
     this.cam = { a: null, pos: new THREE.Vector3(), look: new THREE.Vector3(), d: 4.6, shake: 0 };
     this.bump = this.bumpV = this.pitch = this.roll = 0;
     this.sayT = this.msgT = this.calm = 0;
-    this.openLeg(0);
-    this.put(0);
-  }
-
-  // 구간 k 를 연다: 태울 친구, 내려 줄 곳, 다음 구간의 친구는 그곳에서 기다린다
-  openLeg(k) {
-    const o = this.o;
-    this.leg = k;
-    this.line = this.lines[k];
-    this.s = 0;
-    this.heights = new Map();
-    this.comfort = new Comfort(this.bike, this.friends[k]);
-    this.pal = this.person(this.friends[k].id);
+    this.pal = this.person(this.friend.id);
     this.pal.sit(o.scene, this.root, this.bike, true);
-    const e = this.line.at(this.line.length), h = o.groundAt(e.x, e.y);
+    this.gone = false;
+    const e = this.line.at(this.line.length), h = o.groundAt(e.x, e.y), { t, w } = signTexture(this.course.to);
     this.end = { ...e, h };
     this.ring.position.set(e.x, h, -e.y);
-    this.ring.visible = true;
-    this.sign.material.map?.dispose();
-    const { t, w } = signTexture(this.course.legs[k].to);
     this.sign.material.map = t;
-    this.sign.material.needsUpdate = true;
     this.sign.scale.set(1.15 * w, 1.15, 1);
-    const next = this.friends[k + 1];
-    this.waiting = next ? this.person(next.id) : null;
-    if (this.waiting) this.placeBy(this.waiting, 1.3, 2.3, 0);
-  }
-  // 내려 줄 곳 길가(오른쪽)에 세운다. fwd: 그 자리에서 앞으로, side: 오른쪽으로(m)
-  placeBy(p, fwd, side, fade, clip = 'idle', from = this.end) {
-    const { x, y, dx, dy } = from;
-    let qx = x + dx * fwd + dy * side, qy = y + dy * fwd - dx * side;
-    [qx, qy] = this.o.player.col.resolve(qx, qy, 0.35);
-    p.stand(this.o.scene, qx, this.o.groundAt(qx, qy), -qy, Math.atan2(x - qx, qy - y), clip, fade);
+    this.put(0);
+    this.signals(true);
   }
 
   // 선의 s m 자리에 세워 둔다(출발, 길로 돌아오기)
@@ -317,7 +296,33 @@ export class Scooter {
     this.ax = this.ay = 0;
     // (그 자리에 있던 차는 잠시 뒤 정문에서 다시 들어온다: life.js Traffic 의 away)
     for (const c of o.traffic.cars) if (!c.guest && !(c.away > 0) && Math.hypot(c.x - this.x, c.y - this.y) < 6) { c.away = 4; c.root.visible = false; c.parkT = 0; c.parked = false; if (c.lane.user === c) c.lane.user = null; c.inDet = false; }
+    this.clearStreet();
     this.pose(0);
+  }
+
+  // 신촌 거리 · 성산로에서 그 자리에 있던 차는 제 차로의 빈 곳으로 옮긴다
+  clearStreet() {
+    const cars = this.o.street?.cars ?? [];
+    for (const c of cars) {
+      if (Math.hypot(c.x - this.x, c.y - this.y) > c.len / 2 + 5) continue;
+      for (let s = c.lane.length - 1; s > 0; s -= 9) {
+        const p = c.lane.at(s);
+        if (Math.hypot(p.x - this.x, p.y - this.y) < 40 || cars.some((q) => q !== c && Math.hypot(q.x - p.x, q.y - p.y) < (q.len + c.len) / 2 + 3)) continue;
+        Object.assign(c, { s, x: p.x, y: p.y, v: 0 });
+        break;
+      }
+    }
+  }
+  // 신호는 스쿠터에 맞춘다: 신촌 거리를 달리는 동안 그 거리의 신호(1)는 푸른 불, 성산로(2)는 스쿠터가 다가오면 붉은 불. 신호에 걸리고
+  // 안 걸리고로 기록이 갈리지 않는다
+  signals(first = false) {
+    const S = this.o.street, G = S?.groups;
+    if (!G?.[2] || this.y > -390) return;
+    if (this.y < -500) { if (S.light(1, 0) !== 2 || G[1].t % G[1].cyc > G[1].green[0] - 1) { if (first || S.light(1, 0) === 0) G[1].t = 0; else G[1].t = G[1].green[0] - 1; } }
+    if (this.y > -540) {
+      const g = G[2], t = g.t % g.cyc, amber = g.green[0], cross = amber + S.amber + S.red;      // (성산로의 푸른 불 → 노란 불 → 모두 붉은 불 → 건너는 때)
+      if (t < amber) g.t = amber; else if (t > cross + 2) g.t = cross + 2;
+    }
   }
 
   stop() {
@@ -338,6 +343,7 @@ export class Scooter {
   teardown() {
     const o = this.o, pl = o.player;
     this.engine.stop();
+    const h = this.gone && this.pal?.a.holder, got = h && { x: h.position.x, z: h.position.z, yaw: h.rotation.y };
     const i = o.traffic.cars.indexOf(this.car);
     if (i >= 0) o.traffic.cars.splice(i, 1);
     this.root?.parent?.remove(this.root);
@@ -349,8 +355,9 @@ export class Scooter {
     }
     if (this.hero) this.hero.holder.visible = true;
     this.hero = null;
-    // (스쿠터를 세운 자리에서 이어 걷는다)
-    if (this.x !== undefined) { const [x, y] = pl.col.walkOut(this.x, this.y); pl.teleport(x, y, Math.PI / 2 * -1 + this.a); }
+    // (내린 자리에서, 내리기 전이면 스쿠터를 세운 자리에서 이어 걷는다)
+    if (this.walking && got) pl.teleport(got.x, -got.z, got.yaw - Math.PI);
+    else if (this.x !== undefined) { const [x, y] = pl.col.walkOut(this.x, this.y); pl.teleport(x, y, Math.PI / 2 * -1 + this.a); }
     Object.assign(pl, { scripted: false, hideBody: false, camOverride: null });
     this.root = null;
   }
@@ -386,6 +393,7 @@ export class Scooter {
     if (this.state === 'ride') {
       this.time += dt;
       const inp = this.input();
+      this.signals();
       this.ride(inp, dt);
       this.engine.set(inp.gas, Math.abs(this.st.v) / (this.bike.vmax / KMH));
       this.judge(inp, dt);
@@ -393,16 +401,20 @@ export class Scooter {
       // (내리는 동안 · 끝난 뒤: 서 있는다)
       if (!this.resultsOpen) this.engine.set(0, 0);
       this.settle(dt);
-      this.dropT -= dt;
-      if (this.state === 'drop' && this.dropT <= 0 && !this.swapping) this.swap();
-      if (this.state === 'over' && this.dropT <= 0 && !this.resultsOpen) this.openResults();
+      this.overT += dt;
+      if (this.state === 'over' && !this.thanked && this.overT > ALIGHT.end + 0.1) {
+        this.thanked = true;
+        this.talk(this.comfort.k < 35 ? 'sick' : 'bye', true);
+        if (this.comfort.k >= 35 && this.pal.a.actions['emote-yes']) play(this.pal.a, 'emote-yes', { once: true });
+      }
+      if (this.state === 'over' && this.overT > ALIGHT.end + 2 && !this.resultsOpen) this.openResults();
     }
   }
   settle(dt) { this.ax = this.ay = 0; this.st.v = 0; this.st.steer *= Math.exp(-dt * 6); this.springs(dt); this.pose(dt); }
 
   // 한 프레임을 0.3 m 보다 짧은 걸음으로 나눠 간다
   ride(inp, dt) {
-    const o = this.o, pl = o.player, b = this.bike, st = this.st, load = this.friends[this.leg].mass;
+    const o = this.o, pl = o.player, b = this.bike, st = this.st, load = this.friend.mass;
     const n = clamp(Math.ceil(Math.abs(st.v) * dt / 0.3), 1, 5), d = dt / n, [af, ar] = b.axles;
     const off = this.near?.off ?? 0;
     let ground = 'hard';
@@ -460,9 +472,9 @@ export class Scooter {
   }
   // (x, y) 에 닿은 차가 (c, s) 쪽으로 가는 빠르기(차가 아니면 0)
   carSpeed(x, y, c, s) {
-    for (const o of this.o.traffic.cars) {
+    for (const l of [this.o.traffic.cars, this.o.street?.cars ?? []]) for (const o of l) {
       if (o.guest || o.away > 0 || (o.x - x) ** 2 + (o.y - y) ** 2 > (o.len / 2 + 1.4) ** 2) continue;
-      return Math.max(0, o.v * (o.back ? -1 : 1) * (o.hx * c + o.hy * s));
+      return Math.max(0, o.v * (o.back ? -1 : 1) * ((o.hx ?? o.dx) * c + (o.hy ?? o.dy) * s));      // (dx · dy: town.js)
     }
     return 0;
   }
@@ -505,11 +517,10 @@ export class Scooter {
     for (const w of U.wheels) w.rotation.z -= st.v * dt / U.radius;
     if (U.front) U.front.rotation.y = st.steer * clamp(0.5 - Math.abs(st.v) * 0.03, 0.06, 0.5);
     for (const m of U.brake) m.emissiveIntensity = this.ax < -1.2 || Math.abs(st.v) < 0.1 ? 3 : 0.35;
-    const S = { steer: st.steer, ay: this.ay, ax: this.ax, bump: this.bump };
+    const S = { steer: st.steer, ay: this.ay, ax: this.ax, bump: this.bump, still: Math.abs(st.v) < 0.6 };
+    if (this.gone) S.look = this.overT > 0.9 ? -0.95 : -0.35;      // (운전하는 친구가 내리는 사람을 돌아봄)
     this.driver.update(dt, S);
     this.pal.update(dt, S);
-    this.waiting?.update(dt, S);
-    this.gone?.update(dt, S);
     const c = this.car;
     c.x = this.x; c.y = this.y; c.hx = Math.cos(this.a); c.hy = Math.sin(this.a); c.v = Math.max(0, st.v);
     pl.pos.set(this.x, this.feet, -this.y);
@@ -546,42 +557,22 @@ export class Scooter {
   }
 
   arrive() {
-    const last = this.leg === this.course.legs.length - 1;
+    const o = this.o;
     this.st.v = 0;
-    this.comfortSum.push({ k: this.comfort.k, d: this.line.length });
     this.release();
-    this.o.sound?.cue(last ? 'buzzer' : 'go');
-    this.big(last ? '도착!' : `${this.course.legs[this.leg].to} 도착!`);
-    // 친구가 길가로 내려선다
-    const p = this.pal, from = { x: this.x, y: this.y, dx: Math.cos(this.a), dy: Math.sin(this.a) };
-    this.placeBy(p, -0.35, 1.05, 0.35, 'idle', from);
-    this.gone = p;
-    this.talk(this.comfort.k < 35 ? 'sick' : 'bye', true);
-    setTimeout(() => { if (this.on && this.gone === p && p.a.actions['emote-yes'] && !p.root) play(p.a, 'emote-yes', { once: true }); }, 500);
-    this.ring.visible = false;
-    this.state = last ? 'over' : 'drop';
-    this.dropT = last ? 2.6 : 1.9;
-    this.pal = { update() {}, a: p.a };
-    if (last) this.arrows.visible = false;
-  }
-  // 다음 친구를 태우고 다시 출발
-  async swap() {
-    this.swapping = true;
-    const o = this.o, run = this.runId;
-    await o.fade(true);
-    if (this.runId === run && this.state === 'drop') {
-      const g = this.gone, next = this.leg + 1, was = this.end;
-      this.waiting = this.gone = null;
-      this.openLeg(next);
-      const n = this.line.near(this.x, this.y, 0, 5, 20);
-      this.put(Math.max(0.1, n.s));
-      if (g) { this.gone = g; this.placeBy(g, -1.2, 2.2, 0, 'idle', was); }
-      this.state = 'ride';
-      this.draw(0);
-    }
-    await o.fade(false);
-    this.swapping = false;
-    if (this.state === 'ride') { this.big('출발!'); this.talk('go', true); }
+    o.sound?.cue('buzzer');
+    this.big('도착!');
+    // 길가(오른쪽)로 내려선다: 뒷자리 옆 한 걸음 떨어진 곳
+    const c = Math.cos(this.a), s = Math.sin(this.a), fwd = this.bike.back[0] + 0.1, side = 1.02;
+    let x = this.x + c * fwd + s * side, y = this.y + s * fwd - c * side;
+    [x, y] = o.player.col.resolve(x, y, 0.32);
+    const g = (gx, gz) => o.player.groundAt(gx, gz, null, this.feet + 0.1) ?? this.feet;
+    this.pal.alight(_v.set(x, g(x, -y), -y).clone(), Math.atan2(this.x + c * 0.1 - x, y - this.y - s * 0.1), this.driver, g);
+    this.gone = true;
+    this.thanked = false;
+    this.overT = 0;
+    this.state = 'over';
+    this.ring.visible = this.arrows.visible = false;
   }
 
   // ---------------------------------------------------------------- 보이는 것
@@ -591,13 +582,14 @@ export class Scooter {
     this.drawHud(dt);
   }
   camera(dt) {
-    const o = this.o, C = o.camera, K = this.cam, pl = o.player, v = Math.abs(this.st.v), u = clamp(v / 18, 0, 1);
-    if (K.a === null) { K.a = this.a; K.d = 4.5; K.fast = true; K.feet = this.feet; }
+    const o = this.o, C = o.camera, K = this.cam, over = this.gone ? 1 : 0, pl = o.player, v = Math.abs(this.st.v), u = clamp(v / 18, 0, 1);
+    if (K.a === null) { K.a = this.a; K.side = 0; K.d = 4.5; K.fast = true; K.feet = this.feet; }
     K.a = wrapAngle(K.a + wrapAngle(this.a - K.a) * (1 - Math.exp(-dt * (2.6 + 2.6 * u))));
-    K.d += (4.3 + 1.5 * u - K.d) * (1 - Math.exp(-dt * 2.5));
+    K.d += (4.3 + 1.5 * u - 0.5 * over - K.d) * (1 - Math.exp(-dt * 2.5));
+    K.side += (0.75 * over - K.side) * (1 - Math.exp(-dt * 1.6));      // (내릴 때는 왼쪽 뒤로 돌아 두 사람을 봄)
     K.feet += (this.feet - K.feet) * (1 - Math.exp(-dt * 10));
     K.shake = Math.max(0, K.shake - dt * 0.6);
-    const c = Math.cos(K.a), s = Math.sin(K.a), sh = K.shake * 0.35, up = 2.15 + 0.25 * u;
+    const c = Math.cos(K.a - K.side), s = Math.sin(K.a - K.side), sh = K.shake * 0.35, up = 2.15 + 0.25 * u;
     const pos = K.pos.set(this.x - c * K.d + (Math.random() - 0.5) * sh, K.feet + up + (Math.random() - 0.5) * sh, -(this.y - s * K.d));
     // (건물 안으로 들어가지 않게 당기고, 땅 위로)
     for (let i = 1; i <= 8; i++) {
@@ -606,7 +598,7 @@ export class Scooter {
     }
     const g = pl.hf.height(pos.x, -pos.z) + 0.7;
     if (pos.y < g) pos.y = g;
-    const look = K.look.set(this.x + c * 3.2, K.feet + 1.15 + 3.2 * Math.tan(this.pitch) * 0.6, -(this.y + s * 3.2));
+    const ld = 3.2 * (1 - K.side), look = K.look.set(this.x + c * ld, K.feet + 1.15 + ld * Math.tan(this.pitch) * 0.6, -(this.y + s * ld));
     let fov = this.cam0 + 9 * u * u;
     if (C.aspect < 1) fov = Math.max(fov, 62);
     if (this.view) {
@@ -659,7 +651,7 @@ export class Scooter {
     if (!now && t < (this.sayNext || 0)) return;
     this.sayNext = t + (what === 'hit' ? 2 : 4.5);
     this.call.textContent = pick(SAY[what]);
-    this.callA = (this.gone && (what === 'bye' || what === 'sick') ? this.gone : this.pal).a;
+    this.callA = this.pal.a;
     this.callT = t + 1.7;
   }
   big(text) {
@@ -683,8 +675,8 @@ export class Scooter {
     set(E.ride, `${k}`);
     E.bar.style.width = `${k}%`;
     E.bar.className = k > 66 ? '' : k > 33 ? 'mid' : 'low';
-    set(E.who, `${nameOf(this.friends[this.leg].id)}의 승차감`);
-    set(E.to, this.course.legs[this.leg].to);
+    set(E.who, `${nameOf(this.friend.id)}의 승차감`);
+    set(E.to, this.course.to);
     set(E.left, `${Math.max(0, Math.round(this.line.length - this.s))} m`);
     if (E.big.textContent && now > this.bigT) E.big.textContent = '';
     if (!E.msg.hidden && now > this.msgT) E.msg.hidden = true;
@@ -746,7 +738,7 @@ export class Scooter {
     this.hud = mk('scooterhud', `<div class="bar"><div class="time"><small>시간</small><b>0:00.0</b></div>
       <div class="speed"><small>속도</small><b>0</b><i>km/h</i></div>
       <div class="ride"><small class="who">승차감</small><b>100</b><u><i></i></u></div>
-      <div class="to"><small>상대 앞</small><b>0 m</b></div></div>
+      <div class="to"><small>상대</small><b>0 m</b></div></div>
       <p class="msg" hidden></p><div class="big"></div>
       <p class="how"><kbd>↑</kbd>가속 <kbd>↓</kbd>브레이크 <kbd>← →</kbd>방향 <kbd>H</kbd>경적 <kbd>R</kbd>길로 돌아오기 <kbd>Esc</kbd>메뉴</p>`);
     const q = (s) => this.hud.querySelector(s);
@@ -756,9 +748,9 @@ export class Scooter {
       <button type="button" class="b-back">길로</button><button type="button" class="b-horn">빵빵</button><button type="button" class="b-brake">브레이크</button><button type="button" class="b-gas">가속</button>`);
     this.knob = this.touchEl.querySelector('.knob');
     this.pickEl = mk('scooterpick', `<div class="card" role="dialog" aria-label="스쿠터 태워주기"><h2>스쿠터 태워주기</h2>
-      <p class="lead">친구를 뒤에 태우고 데려다줘요. 급하게 서거나 부딪히면 친구가 놀라요. 시간과 승차감으로 학점이 나와요.</p>
-      <section><h3>운전하는 친구와 스쿠터</h3><div class="riders"></div></section>
-      <section><h3>태울 친구</h3><div class="friends"></div></section>
+      <p class="lead"></p>
+      <section><h3 class="whose"></h3><div class="riders"></div></section>
+      <section class="who"><h3>태울 친구</h3><div class="friends"></div></section>
       <section><h3>코스</h3><div class="courses"></div></section>
       <div class="btns"><button type="button" class="go">출발하기</button><button type="button" class="close">닫기</button></div></div>`);
     this.pickEl.addEventListener('click', (e) => {
@@ -774,18 +766,26 @@ export class Scooter {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.classList.contains('quit')) this.stop();
-      else { const again = b.classList.contains('again'); this.stop(); if (again) this.begin(); else { this.o.player.enabled = false; this.openPicker(); } }
+      else { const again = b.classList.contains('again'); this.stop(); if (again) this.begin(); else { this.o.player.enabled = false; this.openPicker({ walking: this.walking }); } }
     });
   }
-  openPicker() {
+  // walking: 산책하다가 열었나(main.js openCourt)
+  openPicker({ walking = false } = {}) {
     if (this.on || this.pickOpen) return;
     this.pickOpen = true;
+    this.walking = walking;
+    const riders = walking ? ridersFor(this.o.hero()) : RIDERS;
+    if (!riders.some((r) => r.id === this.sel.rider)) this.sel.rider = riders[0].id;
     const P = this.pickEl, best = readRecords(safeGet(RECORDS));
     const face = (id) => `<canvas width="96" height="96" data-face="${id}"></canvas>`;
-    P.querySelector('.riders').innerHTML = RIDERS.map((r) => `<button type="button" data-rider="${r.id}">${face(r.id)}<b>${nameOf(r.id)}</b><strong style="--c:${r.bike.color}">${r.bike.name}</strong>
+    P.querySelector('.who').hidden = walking;
+    P.querySelector('.lead').textContent = walking ? '친구의 스쿠터 뒤에 얻어 타고 가요. 급하게 서거나 부딪히면 깜짝 놀라요. 시간과 승차감으로 학점이 나와요.'
+      : '친구를 뒤에 태우고 데려다줘요. 급하게 서거나 부딪히면 친구가 놀라요. 시간과 승차감으로 학점이 나와요.';
+    P.querySelector('.whose').textContent = walking ? '누구의 스쿠터를 얻어 탈까요?' : '운전하는 친구와 스쿠터';
+    P.querySelector('.riders').innerHTML = riders.map((r) => `<button type="button" data-rider="${r.id}">${face(r.id)}<b>${nameOf(r.id)}</b><strong style="--c:${r.bike.color}">${r.bike.name}</strong>
       <span class="stats">${BARS.map(([n, f]) => `<span>${n}<i><u style="width:${Math.round(100 * clamp(f(r.bike), 0.05, 1))}%"></u></i></span>`).join('')}</span><small>${r.bike.note}</small></button>`).join('');
     P.querySelector('.friends').innerHTML = FRIENDS.map((f) => `<button type="button" data-friend="${f.id}">${face(f.id)}<span><b>${nameOf(f.id)}</b><small>${f.note}</small></span></button>`).join('');
-    P.querySelector('.courses').innerHTML = COURSES.map((c) => { const r = best[c.id][0]; return `<button type="button" data-course="${c.id}"><b>${c.name}</b><small>${c.desc}</small><em>약 ${(lengthOf(c) / 1000).toFixed(1)} km${r ? ` · 내 최고 ${r.grade} (${lapTime(r.time, 1)})` : ''}</em></button>`; }).join('');
+    P.querySelector('.courses').innerHTML = COURSES.map((c) => { const r = best[c.id][0]; return `<button type="button" data-course="${c.id}"><b>${c.name}</b><small>${c.desc}</small><em>약 ${(lineOf(c).length / 1000).toFixed(1)} km${r ? ` · 내 최고 ${r.grade} (${lapTime(r.time, 1)})` : ''}</em></button>`; }).join('');
     P.querySelectorAll('canvas[data-face]').forEach((c) => {
       const src = this.o.portrait?.(c.dataset.face);
       try { if (src?.width) { const w = src.width; c.getContext('2d').drawImage(src, w * 0.22, 0, w * 0.56, w * 0.56, 0, 0, 96, 96); } } catch { /* 빈 얼굴 */ }
@@ -804,9 +804,9 @@ export class Scooter {
     if (!keep) this.o.onPickClosed?.();
   }
   openResults() {
-    const tot = this.comfortSum.reduce((s, c) => s + c.d, 0), comfort = Math.round(this.comfortSum.reduce((s, c) => s + c.k * c.d, 0) / tot), time = Math.round(this.time * 10) / 10;
+    const comfort = Math.round(this.comfort.k), time = Math.round(this.time * 10) / 10;
     const { points, grade } = score(this.course, time, comfort);
-    const rec = { at: Date.now(), name: this.course.name, time, comfort, points, grade, rider: this.rider.id, friend: this.friends[0].id };
+    const rec = { at: Date.now(), name: this.course.name, time, comfort, points, grade, rider: this.rider.id, friend: this.friend.id };
     const { all, rank, total } = addRecord(readRecords(safeGet(RECORDS)), this.course.id, rec);
     safeSet(RECORDS, JSON.stringify(all));
     this.result = { ...rec, rank, hits: this.stats.hits };

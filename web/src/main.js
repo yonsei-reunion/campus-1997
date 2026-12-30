@@ -2258,8 +2258,9 @@ async function main() {
     e?.stopPropagation(); e?.currentTarget?.blur();
     const g = await load();
     if (!g || g.on) return;
+    const walking = started;           // (스쿠터: the walker is the one given the ride)
     if (started) { paused = false; $('#pause').hidden = true; player.enabled = false; }
-    g.openPicker();
+    g.openPicker({ walking });
   };
   const loadPickup = () => (pickupLoad ||= import('./pickup.js').then(({ Pickup, IDS }) => (benchFaces(IDS), pickup = new Pickup({ ...courtOpts('pickup', pickupGame, '농구장'), court: S.court })))
     .catch((err) => { pickupLoad = null; return gameFailed('pickup', err); }));
@@ -2280,13 +2281,13 @@ async function main() {
   $('#jokgu-start').addEventListener('click', (e) => { sound.start(); openJokgu(e); });
   $('#jokgu-go').addEventListener('click', openJokgu);
   $('#jokgu-quit').addEventListener('click', (e) => { e.stopPropagation(); jokgu?.stop(); });
-  // 스쿠터 태워주기 (src/scooter.js): a friend on the back of a scooter to 상대 앞 and 무악학사, among the campus's own cars and
+  // 스쿠터 태워주기 (src/scooter.js): a friend on the back of a scooter from 신촌 로터리 or 정문 to 상대 or 무악학사, among the campus's own cars and
   // walkers; its scripts, styles and the two scooters nobody else rides are fetched when it is opened
   let scooter = null, scooterLoad = null;
   const scooterGame = { on: () => !!scooter?.on, busy: () => !!scooter?.busy, stop: () => scooter?.stop(), update: (dt, t, p) => scooter?.update(dt, t, p),
     pauseButtons: (game) => { $('#scooter-go').hidden = game; $('#scooter-quit').hidden = !scooter?.on; } };
   games.push(scooterGame);
-  const loadScooter = () => (scooterLoad ||= import('./scooter.js').then(({ Scooter }) => (scooter = new Scooter({ ...courtOpts('scooter', scooterGame, '스쿠터를 세운 곳'), traffic, groundAt,
+  const loadScooter = () => (scooterLoad ||= import('./scooter.js').then(({ Scooter }) => (scooter = new Scooter({ ...courtOpts('scooter', scooterGame, '내린 곳'), traffic, street, groundAt,
     base: P.scooter?.scene, dress: (root) => { bindMaterials(root, lib, true); root.traverse((o) => { for (const m of [].concat(o.material || [])) sharePatch(m); }); } })))
     .catch((err) => { scooterLoad = null; return gameFailed('scooter', err); }));
   const openScooter = openCourt(loadScooter);
