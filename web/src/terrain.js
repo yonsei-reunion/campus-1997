@@ -350,6 +350,27 @@ function pitUniforms(ents) {
   return { uPitA: { value: A }, uPitB: { value: B }, uPitBox: { value: new THREE.Vector4(x0, y0, x1, y1) } };
 }
 
+// Where houses stood in 1997 on the near ground inside the ground map (campus.json houses97, tools/yeonhui97.py: read off
+// the July 1997 air photos): a small map of the box round the rings, a texel every 5 m (the grid's own step), full
+// inside the rings and outside their holes. The vertex shader reads it, so the ground's fragment shader has no texture
+// more; not a vertex attribute, as the patches, the drapes and the kerbs' lawn draw in this material too, and a mesh
+// without the attribute reads whatever value the last program left there (a grey patch on the bank by 광복관)
+const HOUSE_STEP = 5;
+function townShare(H) {
+  if (!H) return { uHouses: { value: new THREE.Vector4(1, 1, 0, 0) }, uHouseMap: { value: null } };
+  const xs = H.rings.flat().map((q) => q[0]), ys = H.rings.flat().map((q) => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+  const w = Math.ceil((x1 - x0) / HOUSE_STEP) + 1, h = Math.ceil((y1 - y0) / HOUSE_STEP) + 1, a = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + i * HOUSE_STEP, y = y0 + j * HOUSE_STEP;
+    if (inRings(H.rings, x, y) && !inRings(H.holes, x, y)) a[j * w + i] = 255;
+  }
+  const t = new THREE.DataTexture(a, w, h, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return { uHouses: { value: new THREE.Vector4(x0, y0, x1, y1) }, uHouseMap: { value: t } };
+}
+
 export function makeNearTerrain(hf, campus, lib) {
   const g = gridGeometry(hf, { skirt: 40 });
   const S = campus.splat;
@@ -360,6 +381,7 @@ export function makeNearTerrain(hf, campus, lib) {
     uSplat: { value: loadTex('assets/textures/ground_splat.png', { srgb: false, repeat: false, mobileMax: 2048 , share: true }) },
     uPaveAng: { value: new THREE.Vector2(...(campus.pave?.ang ?? [0, 0])) },
     uRect: { value: new THREE.Vector4(S.x0, S.y0, S.x1, S.y1) },
+    ...townShare(campus.houses97),
     // 신촌 로터리's own map past the campus's (tools/sinchon_rotary.py town_splat): R asphalt, G paving (B: the subway's
     // stairwells, not read: uPit below cuts them out), the rest of its rectangle the ground's own (the round island's lawn)
     uTSplat: { value: campus.tsplat ? loadTex('assets/textures/ground_splat_town.png', { srgb: false, repeat: false , share: true }) : null },
@@ -395,13 +417,20 @@ export function makeNearTerrain(hf, campus, lib) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uHouses;\nuniform sampler2D uHouseMap;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nvarying float vTown;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vWNrm = normalize(mat3(modelMatrix) * objectNormal);`);
+        vWNrm = normalize(mat3(modelMatrix) * objectNormal);
+        vec2 hp = vec2(vWPos.x, -vWPos.z);
+        vTown = 0.0;
+        #ifndef NO_HOUSES                                  // (백양로's lawn, far from them: verge.js)
+        if (all(greaterThan(hp, uHouses.xy)) && all(lessThan(hp, uHouses.zw)))
+          vTown = textureLod(uHouseMap, ((hp - uHouses.xy) / ${HOUSE_STEP.toFixed(1)} + 0.5) / vec2(textureSize(uHouseMap, 0)), 0.0).r;
+        #endif
+        `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWPos; varying vec3 vWNrm;
+        varying vec3 vWPos; varying vec3 vWNrm; varying float vTown;
         uniform sampler2D uSplat, aD, pD, dD, gdN, apN, gfD, uTSplat;
         uniform vec4 uRect, uTRect, uNRect, uERect, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
         uniform vec2 uIsland; uniform vec3 uBed;
@@ -528,6 +557,9 @@ export function makeNearTerrain(hf, campus, lib) {
         float town = max(smoothstep(0.0, 1.0, (max(outD.x, wp.y - uRect.w) + (macro - 0.5) * 30.0) / 40.0), step(wp.y, uRect.y))
           * (1.0 - smoothstep(66.0, 84.0, vWPos.y + 0.052 + 0.00522 * wp.x + 0.00248 * wp.y + (macro - 0.5) * 30.0));   // (oldTilt)
         town *= 1.0 - insideT - insideN - insideE;
+        // inside the map: where the houses of 1997 stood (townShare), over the lawn only, so the lanes the map has stay;
+        // from a walker's eye it stays the lawn it was (farTown's own rule, the same heights)
+        if (vTown > 0.0) town = max(town, wg * smoothstep(0.3, 0.7, vTown + (macro - 0.5) * 0.6) * smoothstep(12.0, 45.0, cameraPosition.y - vWPos.y));
         if (town > 0.0) albedo = mix(albedo, farTown(wp, pfw, vWPos.y) * mix(0.92, 1.1, n2), town);
         // the island bed's dark band and white flowers (52158, May 1996; the pansies' yellow band is shrubs): rings
         // round its middle, their edges a touch uneven; dark leaves, then cream flowers over their leaves, speckled.

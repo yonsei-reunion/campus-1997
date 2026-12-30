@@ -8323,6 +8323,7 @@ out = dict(
                  far=dict(half=tf['half'], step=tf['step'], n=tf['n'], file='data/terrain_far.bin')),
     splat=SPLAT,
     tsplat=sinchon_rotary.TSPLAT,
+    houses97=dict(rings=yeonhui97.HOUSES97, holes=yeonhui97.HOUSES_OUT),       # (연희동's houses of 1997, drawn as the town from the air)
     baekyangro=dict(pts=[[round(x, 2), round(y, 2)] for x, y in bys], profile_s=[round(v, 1) for v in ss[::2]],
                     profile_h=[round(float(v), 3) for v in prof[::2]], crossings=CROSS_PAINT, cross_len=CROSS_LEN,
                     cross_lens=[[c_, l_] for c_, l_ in CROSS_LENS.items() if c_ in CROSS_PAINT], bump=BUMP97,

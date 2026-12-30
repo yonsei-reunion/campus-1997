@@ -31,6 +31,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 function vergeEdit(uniforms) {
   return (sh) => {
     Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = '#define NO_HOUSES\n' + sh.vertexShader;      // (terrain.js townShare's map: a texture fewer)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D uVergeBare; uniform vec4 uVergeF, uVergeR;')
       // (the ground maps, all zeroed below, not read at all: a sampler fewer each, under a phone's 13)

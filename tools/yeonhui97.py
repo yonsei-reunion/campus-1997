@@ -61,6 +61,24 @@ SIDE = [(-600.0, -185.0), (-560.0, -200.0), (-548.0, -170.0), (-545.0, -145.0), 
         (-295.0, 205.0), (-295.0, 262.0), (-205.0, 270.0), (-205.0, 400.0), (-150.0, 400.0), (-150.0, 425.0),
         (-160.0, 425.0), (-160.0, 805.0)]
 REGION = Polygon(SIDE + [(-805.0, 805.0), (-805.0, -185.0)])
+# Where the houses stood in 1997 (reference/고증/2.8.2 「캠퍼스 서쪽의 집 범위」): read off the 1997-07-28 scans (26/15 north of
+# y 0, 26/16 south of it) laid on this ground, campus side south to north; what is inside is houses and lanes wall to
+# wall.  The first ring is 연희동 north of 성산로 (its campus side: the wood of 학군단's spur, 서문's houses, the ridge, the wood
+# north-west of the halls, 서울외국인학교's drive), the second the south side of 성산로's west end.  Their west, north and south
+# ends lie past the ground map, where the web's town goes on by itself (web/src/terrain.js makeNearTerrain, which
+# draws the town over the lawn inside them, seen from the air).  HOUSES_OUT: the school yard of 연희동 (bare ground)
+HOUSES97 = [
+    [(-640, -67), (-629, -81), (-600, -95), (-581, -115), (-564, -109), (-554, -99), (-518, -82), (-515, -94), (-485, -97),
+     (-455, -99), (-445, -79), (-445, -62), (-432, -62), (-429, -51), (-403, -51), (-393, -63), (-379, -51), (-373, -33),
+     (-366, -16), (-358, 0), (-358, 46), (-364, 51), (-387, 49), (-394, 69), (-391, 82), (-387, 102), (-371, 97),
+     (-364, 150), (-354, 175), (-361, 201), (-364, 217), (-387, 221), (-392, 244), (-371, 241), (-358, 236), (-331, 239),
+     (-305, 250), (-290, 257), (-272, 264), (-255, 283), (-255, 309), (-235, 322), (-220, 349), (-232, 362), (-215, 360),
+     (-192, 395), (-209, 418), (-222, 433), (-250, 433), (-278, 438), (-295, 448), (-285, 474), (-242, 481), (-209, 486),
+     (-189, 501), (-169, 524), (-189, 553), (-206, 616), (-242, 629), (-265, 659), (-275, 698), (-275, 718), (-288, 741),
+     (-255, 741), (-250, 771), (-250, 840), (-640, 840)],
+    [(-640, -110), (-624, -130), (-551, -213), (-485, -288), (-454, -331), (-420, -371), (-420, -420), (-640, -420)],
+]
+HOUSES_OUT = [[(-432, 560), (-405, 527), (-362, 540), (-352, 560), (-365, 592), (-362, 602), (-420, 622)]]
 # the far terrain's nodes (100 m) on the near grid's edges along REGION: the west edge and the north edge
 OUTER = [(-800.0, float(y)) for y in range(-100, 801, 100)] + [(float(x), 800.0) for x in range(-700, -199, 100)]
 GRID = None
