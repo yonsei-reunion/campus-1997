@@ -79,6 +79,13 @@ HOUSES97 = [
     [(-640, -110), (-624, -130), (-551, -213), (-485, -288), (-454, -331), (-420, -371), (-420, -420), (-640, -420)],
 ]
 HOUSES_OUT = [[(-432, 560), (-405, 527), (-362, 540), (-352, 560), (-365, 592), (-362, 602), (-420, 622)]]
+# The wood on the hill west of 서울외국인학교, inside the bend of its drive (reference/고증/2.8.2 「서울외국인학교 서쪽 언덕의
+# 숲」): the crowns' outline on the 1997-07-28 scans 26/15 and 26/14, closed all over but for the houses along its
+# north edge.  Which trees stand in it is not read
+WOOD97 = Polygon([(-230, 637), (-245, 648), (-255, 668), (-261, 692), (-268, 716), (-269, 731), (-263, 740), (-249, 744),
+                  (-233, 734), (-233, 744), (-221, 770), (-206, 773), (-200, 755), (-188, 756), (-194, 785), (-176, 786),
+                  (-168, 770), (-168, 728), (-188, 728), (-191, 716), (-197, 710), (-188, 696), (-188, 680), (-200, 653),
+                  (-204, 650), (-216, 653), (-219, 638)])
 # the far terrain's nodes (100 m) on the near grid's edges along REGION: the west edge and the north edge
 OUTER = [(-800.0, float(y)) for y in range(-100, 801, 100)] + [(float(x), 800.0) for x in range(-700, -199, 100)]
 GRID = None
@@ -239,6 +246,19 @@ def lay(Hn, X, Y, far, keep, fill):
     return core | free, dict(nodes=int(core.sum()), eased=int(free.sum()), median=round(float(np.median(d[full])), 2),
                              p16=round(float(np.percentile(d[full], 16)), 2), p84=round(float(np.percentile(d[full], 84)), 2),
                              low=round(float(d.min()), 1), high=round(float(d.max()), 1))
+
+
+def wood(halls, paths):
+    """WOOD97 clear of the halls (outlines) and the ways ([(points, width)]): where its floor is painted, a polygon each"""
+    off = [Polygon(h).buffer(3.0) for h in halls] + [LineString(p).buffer(w / 2 + 1.0) for p, w in paths]
+    g = WOOD97.difference(shapely.union_all([o for o in off if o.intersects(WOOD97)]))
+    return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 20.0]
+
+
+def wood_trees(polys, trees_, fill):
+    """the wood's trees (fill: tools/muak.py woods_fill, a random stream of its own): crowns edge to edge as in the
+    scans, the trunks 2 m in from the edge"""
+    return fill(shapely.union_all(polys).buffer(-2.0), trees_, seed=19972, spacing=8.0)
 
 
 def rebase(buildings, ground):

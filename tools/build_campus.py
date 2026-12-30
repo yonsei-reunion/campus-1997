@@ -11528,6 +11528,8 @@ _ypaint([g_ for g_ in (_mk_floor.geoms if hasattr(_mk_floor, 'geoms') else [_mk_
 FIELDHILL_WOODS = fieldhill97.woods(FIELD_POLY, _fh_halls)      # (대운동장 북쪽 언덕: the woods' floor; its track and paths bare)
 _ypaint(FIELDHILL_WOODS, _gf)
 _ypaint(fieldhill97.bare(), _gd)
+SFS_WOOD = yeonhui97.wood([b_['footprint'] for b_ in buildings], [(p_['pts'], p_['w']) for p_ in paths_out if len(p_['pts']) > 1])
+_ypaint(SFS_WOOD, _gf)                       # (서울외국인학교 서쪽 언덕: the wood's floor; yeonhui97)
 DONGMUN_WOODS, DONGMUN_WALK = dongmun.splat_paint()       # (동문 둘레, x < 641: the knoll's woods, the walk south of 청송길)
 _ypaint([g_ for g_ in getattr(DONGMUN_WOODS, 'geoms', [DONGMUN_WOODS]) if g_.geom_type == 'Polygon'], _gf)
 _ypaint([DONGMUN_WALK], _gp)
@@ -14187,6 +14189,10 @@ assert len(_lpt) == 1 and out['trees'][_lpt[0]][0] == 'ginkgo', [out['trees'][i_
 out['trees'][_lpt[0]] = out['trees'][-1]
 out['trees'].pop()
 print('화단 앞 마당 1997: shrubs off %d, ginkgo dropped 1' % (_lp_n - len(out['shrubs'])))
+# 서울외국인학교 서쪽 언덕의 숲 (tools/yeonhui97.py WOOD97): at the trees' very end, on its floor painted above
+SFS_WOOD_TREES = yeonhui97.wood_trees(SFS_WOOD, out['trees'], muak.woods_fill)
+out['trees'] += SFS_WOOD_TREES
+print('서울외국인학교 서쪽 언덕: trees in the wood', len(SFS_WOOD_TREES))
 print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
     len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 
