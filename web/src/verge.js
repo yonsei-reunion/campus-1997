@@ -12,7 +12,7 @@
 // The map is a texture over a rectangle turned to 백양로's direction (RES m texels): a few hundred kB.
 import * as THREE from 'three';
 import { MOBILE, mulberry } from './util.js';
-import { derivedCopy, patchShader, upload } from './materials.js';
+import { derivedCopy, patchShader, swapGlsl, upload } from './materials.js';
 
 const BIN = 2;                         // point lookups: the lawn's triangles by squares of this size, m
 const RES = MOBILE ? 0.5 : 0.25;       // the bare-earth map's texel, m
@@ -31,17 +31,11 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 function vergeEdit(uniforms) {
   return (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = '#define NO_HOUSES\n' + sh.vertexShader;      // (terrain.js townShare's map: a texture fewer)
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uVergeBare; uniform vec4 uVergeF, uVergeR;')
-      // (the ground maps, all zeroed below, not read at all: a sampler fewer each, under a phone's 13)
-      .replace('vec3 sp = texture2D(uSplat, suv).rgb;', 'vec3 sp = vec3(0.0);')
-      .replace('vec3 tsp = texture2D(uTSplat, tuv * uTAtlas.xy).rgb;', 'vec3 tsp = vec3(0.0);')
-      .replace('vec3 nsp = texture2D(uTSplat, vec2(uTAtlas.z + nuv.x * uTAtlas.w, nuv.y * uNAtlasH)).rgb;', 'vec3 nsp = vec3(0.0);')
-      .replace('vec3 esp = texture2D(uTSplat, vec2(uEAtlas.x + euv.x * uEAtlas.y, euv.y * uEAtlas.z)).rgb;', 'vec3 esp = vec3(0.0);')
-      .replace('sp.g = pvS * (1.0 - raS);', 'sp.g = pvS * (1.0 - raS);\n        sp = vec3(0.0); pvS = 0.0;')
-      .replace('vec3 dryK = texture2D(uLeaf, dryUV(suv)).rgb * inside;', 'vec3 dryK = vec3(0.0);')
-      .replace('float wg = max(0.0, 1.0 - wa - wpv - wd);', `float wg;
+    // (the ground maps not read at all, two textures fewer, nor the houses' map: terrain.js)
+    sh.vertexShader = '#define VERGE_LAWN\n' + sh.vertexShader;
+    sh.fragmentShader = '#define VERGE_LAWN\n' + swapGlsl(sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uVergeBare; uniform vec4 uVergeF, uVergeR;'),
+      'float wg = max(0.0, 1.0 - wa - wpv - wd);', `float wg;
         {
           vec2 vd = wp - uVergeF.zw;
           vec2 vq = vec2(dot(vd, vec2(-uVergeF.y, uVergeF.x)), dot(vd, uVergeF.xy));

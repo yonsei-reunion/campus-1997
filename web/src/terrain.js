@@ -2,7 +2,7 @@
 // and the sky dome.  World frame: X = east, Y = up, Z = -north.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTex, imageTexture, pcss, upload, packTextures, patchShader, firstUrl, laterFull } from './materials.js';
+import { loadTex, imageTexture, pcss, upload, packTextures, patchShader, swapGlsl, firstUrl, laterFull } from './materials.js';
 import { MOBILE, mulberry, placeMatrix, versioned } from './util.js';
 import { ATMOS, ATMOS_GLSL, SKY_DRIFT } from './materials.js';
 import { LITTER_GLSL, litterMagnolias } from './litter.js';
@@ -423,7 +423,7 @@ export function makeNearTerrain(hf, campus, lib) {
         vWNrm = normalize(mat3(modelMatrix) * objectNormal);
         vec2 hp = vec2(vWPos.x, -vWPos.z);
         vTown = 0.0;
-        #ifndef NO_HOUSES                                  // (백양로's lawn, far from them: verge.js)
+        #ifndef VERGE_LAWN                                 // (백양로's lawn, far from them: verge.js)
         if (all(greaterThan(hp, uHouses.xy)) && all(lessThan(hp, uHouses.zw)))
           vTown = textureLod(uHouseMap, ((hp - uHouses.xy) / ${HOUSE_STEP.toFixed(1)} + 0.5) / vec2(textureSize(uHouseMap, 0)), 0.0).r;
         #endif
@@ -457,6 +457,7 @@ export function makeNearTerrain(hf, campus, lib) {
         }
         vec3 sp = vec3(0.0);
         float insideT = 0.0, insideN = 0.0, insideE = 0.0;
+        #ifndef VERGE_LAWN                                // (백양로's lawn is all lawn, no map read: verge.js)
         if (inside > 0.0) {
           vec2 k = vec2(1.0, -1.0) / (uRect.zw - uRect.xy);
           sp = textureGrad(uSplat, suv, dwx * k, dwy * k).rgb;
@@ -477,6 +478,7 @@ export function makeNearTerrain(hf, campus, lib) {
             if (insideN + insideE == 0.0) sp.b = 0.0;
           }
         }
+        #endif
         // the paving's edge: the map holds how much of each texel the asphalt and the paving cover (anti-aliased,
         // tools/build_campus.py splat_aa), so the edge is where that crosses one half: cut there as sharp as the
         // screen allows instead of blending grass into paving over a metre (the kerbs of curbs.js stand on it), and
@@ -520,7 +522,9 @@ export function makeNearTerrain(hf, campus, lib) {
         if (inside > 0.0) {
           vec2 k = vec2(1.0, uPacked ? -0.5 : -1.0) / (uRect.zw - uRect.xy);
           vec4 dk = textureGrad(uLeaf, dryUV(suv), dwx * k, dwy * k);
+          #ifndef VERGE_LAWN
           dryK = dk.rgb;
+          #endif
           gSky = dk.a;
         }
         vec2 kfw = fwidth(dryK.gb);
@@ -650,9 +654,8 @@ export function groundLipCut(sh) {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute float aPave;\nvarying float vPave;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPave = aPave;');
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vPave;')
-    .replace('sp.g = pvS * (1.0 - raS);', 'sp.g = pvS * (1.0 - raS);\n if (vPave > 0.5 ? (pvS < 0.5 || raS > 0.5) : (pvS > 0.5)) discard;');
+  sh.fragmentShader = swapGlsl(sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPave;'),
+    'sp.g = pvS * (1.0 - raS);', 'sp.g = pvS * (1.0 - raS);\n if (vPave > 0.5 ? (pvS < 0.5 || raS > 0.5) : (pvS > 0.5)) discard;');
 }
 
 // low-frequency 0..1 noise over the far ring: where the woods start on the hills (terrain colour and canopy clumps)

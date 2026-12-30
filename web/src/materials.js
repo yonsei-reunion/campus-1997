@@ -588,6 +588,14 @@ export function patchShader(m, key, edit) {
   m.customProgramCacheKey = () => list.map((p) => p.key).join('|');
 }
 
+// one of our own shader lines for another, in an edit laid over another edit (three's '#include' chunks stay put, ours
+// get rewritten): a plain replace() that no longer finds its line does nothing and says nothing (백양로's lawn read the
+// ground maps it was to leave out for a week). An error in the console, which `npm run test:devices` counts
+export function swapGlsl(src, from, to) {
+  if (!src.includes(from)) console.error('shader edit: line not found:', from);
+  return src.replace(from, to);
+}
+
 // the same, for a material that may carry a hand-written onBeforeCompile (terrain's, people's): that one becomes the
 // first edit of the stack instead of being replaced
 export function patchShaderOwn(m, key, edit) {
