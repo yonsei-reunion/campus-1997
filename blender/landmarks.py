@@ -10863,6 +10863,21 @@ def alumni():
     return out_
 
 
+def rope(mb, line, r, mat, seg=6):
+    """a round rope along a line of points: rings square to it, so that it runs in one piece however it slopes"""
+    tag = 'rope%d' % len(mb.faces)
+    rings, up = [], Vector((0.0, 0.0, 1.0))
+    for i, p in enumerate(line):
+        d = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()
+        a = d.cross(up).normalized()
+        b = a.cross(d)
+        rings.append([tuple(p + (a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * r) for k in range(seg)])
+    for A, B in zip(rings, rings[1:]):
+        for k in range(seg):
+            j = (k + 1) % seg
+            mb.face([A[j], A[k], B[k], B[j]], mat, smooth=tag)
+
+
 def stream():
     """청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook along the floor of the wood's valley
     (the ground: stream97.grade) from a pool at its head down to the path by the east road, under the path through two
@@ -10871,7 +10886,7 @@ def stream():
     along both edges and in the water.  At the head a level pool ringed with stones, held by a weir of stones;
     stepping stones where the game's walks cross (S['fords']).  At the foot (S['culvert'], S['pond']; roadview
     2008 - 2010 and the campus office's photo of before the 2021 works): the path over the pipes with a rope rail on
-    white posts along its upstream edge, under its other edge a wall of dressed stones laid on the diagonal with the
+    white posts along both edges, under its west edge a wall of dressed stones laid on the diagonal with the
     two pipes' mouths, and from the wall's foot the pond: sunk under the yard (build_campus pulls its floor's nodes
     down and decks the yard round it: stream97.pond_grade), its rim natural stones in courses, the water level.
     Its own random stream."""
@@ -10925,10 +10940,13 @@ def stream():
     K = int(round((LEN + R0) / 0.5))
     U = [-R0 + (LEN + R0) * k / K for k in range(K + 1)]
     zs = []
+    C_ = S.get('culvert')
+    before = lambda q: not C_ or (q - Vector(C_['at'])).dot(Vector(C_['flow'])) < -(C_['path'] / 2 + 0.12)
     for u in U:
         p, _, n = frame(u)
         h = half(u)
-        zs.append(max(gd(*(p + n * o)) for o in (-h, -h / 2, 0.0, h / 2, h)) + 0.06)
+        # (the last section stands askew to the pipes' headwall: only its points before the wall, not the path behind it)
+        zs.append(max(gd(*q) for q in [p + n * o for o in (-h, -h / 2, 0.0, h / 2, h)] if before(q)) + 0.06)
     zp = max(z for u, z in zip(U, zs) if u <= U_POOL)
     zw = [zp if u <= U_POOL else z for u, z in zip(U, zs)]
     for k in range(K - 1, -1, -1):
@@ -11104,7 +11122,6 @@ def stream():
         wlv = floor + PD['depth']                                # the water
         face = at + fl * (C['path'] / 2 + 0.15)                  # the wall's face, on the pond
         back = at - fl * (C['path'] / 2 + 0.15)                  # the pipes' upper mouths
-        top = yard(at)                                           # the path over the pipes
         hw, t = C['w'] / 2, C['t']
         inv = wlv + 0.15                                         # the pipes' floor on the pond: just over the water
         inv_up = max(inv, zw[K] - 0.12 - tilt(back))             # and up the brook: just under its water there
@@ -11141,7 +11158,7 @@ def stream():
                 ln = rr.uniform(0.55, 1.1)
                 zy = yard(a_ + o * 0.3)
                 nc = max(1, int(math.ceil((zy + 0.1 - (wlv - 0.25)) / 0.4)))      # the courses here
-                by_wall = abs((a_ - face).dot(ac)) < hw + 0.7 and abs((a_ - face).dot(fl)) < 1.5   # (the wall's face stays clear)
+                by_wall = abs((a_ - face).dot(ac)) < hw - 0.3 and abs((a_ - face).dot(fl)) < 1.5   # (the wall's face stays clear)
                 if course < nc and not on_wall(a_) and not (by_wall and course < nc - 1):
                     z0 = wlv - 0.25 + course * 0.4
                     z1 = min(z0 + rr.uniform(0.45, 0.62), zy + rr.uniform(0.08, 0.3)) if course < nc - 1 else zy + rr.uniform(0.08, 0.3)
@@ -11151,22 +11168,34 @@ def stream():
                 k += max(1, int(round(ln * 0.92 / 0.7)))
         # the wall of dressed stones across the pond's upper end, laid on the diagonal (the stone's sheet turned 45
         # deg), a concrete coping on it; its back in the path's fill
-        z0, z1 = floor - 0.3, top + 0.02
+        z0 = floor - 0.3
         r2 = math.sqrt(0.5)
         duv = lambda a, z: ((a + z) * r2, (z - a) * r2)
-        fa, fb = face - ac * hw, face + ac * hw
-        cf.face([W(fb, z0), W(fa, z0), W(fa, z1), W(fb, z1)], 'culvert_stone', uvs=[duv(hw, z0), duv(-hw, z0), duv(-hw, z1), duv(hw, z1)])
-        for sg_ in (-1.0, 1.0):                                  # its two ends
-            e0, e1 = face + ac * (sg_ * hw), face - fl * t + ac * (sg_ * hw)
-            q, uv = [W(e0, z0), W(e1, z0), W(e1, z1), W(e0, z1)], [duv(0.0, z0), duv(t, z0), duv(t, z1), duv(0.0, z1)]
-            cf.face(q if sg_ > 0 else q[::-1], 'culvert_stone', uvs=uv if sg_ > 0 else uv[::-1])
-        c0 = face - fl * (t / 2)
-        wl.box((c0.x, c0.y, z1 + 0.06 + tilt(c0)), (C['w'] + 0.16, t + 0.16, 0.12), 'concrete', rotz=math.atan2(ac.y, ac.x))
-        # the upper mouths' headwall: low, of the same stones
-        zb1 = min(top, inv_up + 2 * C['pipe'] + 0.45)
-        ba, bb = back - ac * hw, back + ac * hw
-        cf.face([W(ba, z0), W(bb, z0), W(bb, zb1), W(ba, zb1)], 'culvert_stone', uvs=[duv(-hw, z0), duv(hw, z0), duv(hw, zb1), duv(-hw, zb1)])
-        wl.face([W(ba, zb1), W(bb, zb1), W(bb + fl * 0.5, zb1), W(ba + fl * 0.5, zb1)], 'concrete')
+        # (the path's level beside a point on its edge, read 0.6 m in from the edge: over the edge itself the deck's plate
+        # mixes in the trench, or ends at the pond)
+        inner = lambda q: q - fl * ((q - at).dot(fl) - math.copysign(C['path'] / 2 - 0.6, (q - at).dot(fl)))
+        lip = lambda q: yard(inner(q)) + 0.03                    # (the walls' tops: just over the path, running with it)
+
+        def headwall(c, o, w, t_):
+            """a wall of the dressed stones across the brook, its face's middle c, looking along o, its top as the path
+            runs behind it (roadview 2010-12: the stones' own top, no coping)"""
+            e = Vector((-o.y, o.x))
+            m = 6
+            P = [c + e * (w * (i / m - 0.5)) for i in range(m + 1)]
+            ztop = [lip(q) for q in P]
+            for i in range(m):
+                a0, a1 = w * (i / m - 0.5), w * ((i + 1) / m - 0.5)
+                cf.face([W(P[i], z0), W(P[i + 1], z0), W(P[i + 1], ztop[i + 1]), W(P[i], ztop[i])], 'culvert_stone',
+                        uvs=[duv(a0, z0), duv(a1, z0), duv(a1, ztop[i + 1]), duv(a0, ztop[i])])
+                cf.face([W(P[i], ztop[i]), W(P[i + 1], ztop[i + 1]), W(P[i + 1] - o * t_, ztop[i + 1]), W(P[i] - o * t_, ztop[i])],
+                        'culvert_stone', uvs=[duv(a0, 0.0), duv(a1, 0.0), duv(a1, t_), duv(a0, t_)])
+                cf.face([W(P[i + 1] - o * t_, z0), W(P[i] - o * t_, z0), W(P[i] - o * t_, ztop[i]), W(P[i + 1] - o * t_, ztop[i + 1])],
+                        'culvert_stone', uvs=[duv(a1, z0), duv(a0, z0), duv(a0, ztop[i]), duv(a1, ztop[i + 1])])
+            for q, zt, first in ((P[0], ztop[0], True), (P[-1], ztop[-1], False)):          # (its two ends)
+                r, uv = [W(q - o * t_, z0), W(q, z0), W(q, zt), W(q - o * t_, zt)], [duv(0.0, z0), duv(t_, z0), duv(t_, zt), duv(0.0, zt)]
+                cf.face(r if first else r[::-1], 'culvert_stone', uvs=uv if first else uv[::-1])
+        headwall(face, fl, C['w'], t * 0.6)
+        headwall(back, -fl, C.get('w_up', C['w']), 0.3)          # (the upper mouths', over the deck's break: stream97.pond_grade)
         # the two pipes' mouths: on the pond, and up the brook
         ri, ro, seg = C['pipe'], C['pipe'] + 0.07, 16
         for sg_ in (-1, 1):
@@ -11186,6 +11215,21 @@ def stream():
             w_ = ri * 0.62
             sp.face([W(c - ac * w_ + fl * 0.12, inv + 0.03), W(c + ac * w_ + fl * 0.12, inv + 0.03),
                      W(c + ac * w_ * 1.15 + fl * 0.3, wlv), W(c - ac * w_ * 1.15 + fl * 0.3, wlv)], 'water_spray')
+        # the banks of the brook's last metres down to the upper mouths: natural stones in courses up to the ground, each
+        # course further back (the ground there falls over a metre to the pipes)
+        for sg in (1, -1):
+            for course in range(4):
+                u = LEN - 3.4 + 0.25 * course
+                while u < LEN + 0.1:
+                    ln = rr.uniform(0.5, 0.85)
+                    p, d, n = frame(min(u + ln / 2, LEN - 0.05))
+                    c = p + n * (sg * (half(min(u + ln / 2, LEN)) + 0.18 + 0.36 * course))
+                    u += ln * 0.9
+                    z0, g = level(LEN - 0.1) - 0.2 + 0.32 * course, gd(c.x, c.y)
+                    if not before(c + fl * 0.25) or z0 > gd(*(c + n * (sg * 0.5))) + 0.05:
+                        continue
+                    rock(st, c, n * sg, ln, ln * rr.uniform(0.65, 0.9), min(z0, g - 0.1), max(z0 + rr.uniform(0.38, 0.5), g + 0.08), 'mb%d' % n_st)
+                    n_st += 1
         # the low wall of natural stones behind the yard south of the pond: two courses
         bw = [Vector(q) for q in S.get('back_wall', [])]
         for a_, b_ in zip(bw, bw[1:]):
@@ -11203,25 +11247,20 @@ def stream():
                     rock(pr, q2, -o, ln * 0.85, ln * 0.6, g + 0.3, g + rr.uniform(0.7, 0.95), 'bw%d' % n_st, mat='pond_stone')
                     n_st += 1
                 u += ln * rr.uniform(0.9, 1.05)
-        # the rope rail along the path's upstream edge: white posts 2 m apart, two ropes hanging a little between them
+        # the rope rails along both edges of the path: white posts, two ropes hanging a little between them (roadview
+        # 2010-12 and 2010-09: four posts a side; the ropes run with the path, one smooth line from post to post)
         rl = C.get('rail', 1.0)
-        e0, e1 = back + fl * 0.3 - ac * (hw + 3.0), back + fl * 0.3 + ac * (hw + 3.0)
-        m = max(2, int(round((e1 - e0).length / 2.0)))
-        posts = [e0 + (e1 - e0) * (i / m) for i in range(m + 1)]
-        gz = lambda q: ground(q.x, q.y)
-        for q in posts:
-            wl.cylinder((q.x, q.y), 0.045, gz(q) - 0.1, gz(q) + rl, 'paint_white', seg=8)
-        for a_, b_ in zip(posts, posts[1:]):
-            for hgt in (rl - 0.08, rl * 0.52):
-                prev = None
-                for i in range(7):
-                    f = i / 6.0
-                    q = a_ + (b_ - a_) * f
-                    cur = Vector((q.x, q.y, gz(a_) * (1 - f) + gz(b_) * f + hgt - 0.09 * 4 * f * (1 - f)))
-                    if prev is not None:
-                        d_, mid = cur - prev, (cur + prev) / 2
-                        wl.box((mid.x, mid.y, mid.z), (d_.length + 0.01, 0.03, 0.03), 'rope_white', rotz=math.atan2(d_.y, d_.x))
-                    prev = cur
+        gz = lambda q: yard(inner(q)) + tilt(q)
+        for side, off in (('pond', 1.0), ('brook', -1.0)):
+            posts = [at + fl * (off * (C['path'] / 2 - 0.05)) + ac * a for a in C['rails'][side]]
+            for q in posts:
+                wl.cylinder((q.x, q.y), 0.05, gz(q) - 0.15, gz(q) + rl, 'paint_white', seg=10)
+            for a_, b_ in zip(posts, posts[1:]):
+                for hgt in (rl - 0.1, rl * 0.5):
+                    n_ = 10
+                    line = [Vector((*(a_ + (b_ - a_) * (i / n_)), gz(a_) * (1 - i / n_) + gz(b_) * (i / n_) + hgt - 0.1 * 4 * (i / n_) * (1 - i / n_)))
+                            for i in range(n_ + 1)]
+                    rope(wl, line, 0.018, 'rope_white')
     print('청송대 개울: %.1f m, water %.2f -> %.2f m (work), %d stones, %d bank faces, fords %s' % (LEN, zp, zw[K], n_st, nf, fords))
     return [bd, bk, st, pr, wl, cf, wt, sp]
 

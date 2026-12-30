@@ -13583,8 +13583,8 @@ out['med_west']['top']['v'] += _sp_d['v']
 out['med_west']['top']['f'] += [[i_ + _sp_n0 for i_ in f_] for f_ in _sp_d['f']]
 for g_ in getattr(ST_POND_DECK, 'geoms', [ST_POND_DECK]):
     _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
-    _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.5, 1.0)]
-    _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.5, 1.0)]
+    _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.0, 0.5)]
+    _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 1.0, 0.5)]
     out['med_west']['plates'].append(dict(name='stream_pond', poly=ring_of(g_, 3),
                                           holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
                                           us=_pus, vs=_pvs, z=[[round(float(ST_POND_H(*medwest97.xy(u_, v_))) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))

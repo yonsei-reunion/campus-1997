@@ -66,9 +66,19 @@ CLEAR = 1.7                  # trees stand this far off the middle at least (HAL
 # the yard north of it (51.8 - 52.0 m: no bank of its own).  `at`: where it crosses the brook; the water's way under it,
 # square to the path; the wall of dressed stones under its west edge (roadview 2010-12: 3 - 4 m wide, 1.8 m over the
 # pipes' floors, the pipes 0.9 m across outside and a metre apart)
-CULVERT = dict(at=(184.2, 285.6), flow=(-0.853, -0.522), path=3.0, w=4.2, pipe=0.38, gap=1.0, rail=1.0, t=0.4)
+# (rails: a rope rail along both edges, its posts' places along the path from `at`, + towards the steps: roadview 2010-12,
+# four posts a side about 2 m apart, the pond side's from the yard before the wall to the wall's far end)
+CULVERT = dict(at=(184.2, 285.6), flow=(-0.853, -0.522), path=3.0, w=4.2, pipe=0.38, gap=1.0, rail=1.0, t=0.4, w_up=5.4,
+               rails=dict(pond=(-4.2, -2.1, 0.0, 2.1), brook=(-4.2, -2.1, 0.0, 2.1)))
 PATH97 = [(181.2, 290.5), (186.6, 281.7)]         # the path over the pipes, from the yard north of the pond to the steps
 STEPS97 = [(186.6, 281.7), (191.0, 280.2)]        # the stone steps up to the terrace (roadview: a dozen; the scans: 1 - 1.5 m)
+# the path's own level over the pipes (해발, along PATH97: the scans 51.95 - 52.0 m over the wall, the yard's ground at its
+# north end), and how far the brook's bed goes down under its ground before the upper mouths, so that the pipes lie under it
+PATH_Z = [(0.0, 51.7), (2.8, 51.95), (10.3, 52.05)]
+MOUTH_DROP, MOUTH_RUN = 0.35, 3.5
+# the walks here are bare earth like the yard (roadview 2010-12: 마사토 from the yard over the wall to the steps and along
+# the terrace behind it, no blocks), from one paved walk to the other
+EARTH97 = [((186.3, 309.1), (181.1, 298.9), (181.2, 290.5), (186.6, 281.7), (191.0, 280.2), (199.5, 279.8), (206.7, 275.8))]
 # (OSM's walks there: the walk down from the north joined the steps 6 - 8 m east of the scans' and the pictures' path)
 FOOT_OLD = [[(181.1, 298.9), (184.9, 290.5), (192.3, 286.4), (194.0, 279.1)], [(194.0, 279.1), (199.5, 279.8)]]
 FOOT_NEW = [('footway', 2.6, [(181.1, 298.9)] + PATH97), ('steps', 3.0, STEPS97), ('footway', 2.6, [STEPS97[1], (199.5, 279.8)])]
@@ -226,6 +236,9 @@ def pond_grade(Hn, X, Y, step=5.0, half=800.0):
     cells = set()
     for j, i in down:
         cells |= {(j - 1, i - 1), (j - 1, i), (j, i - 1), (j, i)}
+    # (one ring of cells more, away from the road: the terrain's normals at the first ring's outer nodes lean towards the
+    # nodes pulled down, and the cells beyond them were drawn darker, a straight seam across the ground)
+    cells |= {(j + a, i + b) for j, i in cells for a in (-1, 0, 1) for b in (-1, 0, 1) if X[0, i + b] >= 165.0}
     for j, i in down:
         Hn[j, i] = POND_Z - POND_DEPTH + float(datum.tilt(X[j, i], Y[j, i]))
     poly = unary_union([shapely.geometry.box(X[j, i], Y[j, i], X[j, i] + step, Y[j, i] + step) for j, i in cells]).difference(pond)
@@ -234,18 +247,31 @@ def pond_grade(Hn, X, Y, step=5.0, half=800.0):
     # trench in the deck along LINE's end (the profile within TRENCH m of it, a slope beyond), up to the path's edge
     ls = LineString(LINE)
     fl = np.array(CULVERT['flow'])
-    back = np.array(CULVERT['at']) - fl * (CULVERT['path'] / 2 + 0.15)
+    at = np.array(CULVERT['at'])
+    ac = np.array((-fl[1], fl[0]))
+    cut = CULVERT['path'] / 2 + 0.09                     # (the deck breaks here, under the upper headwall's top)
+    # a slit along the break: no triangle of the deck runs from the path's edge down into the trench
+    a_ = CULVERT['w_up'] / 2 - 0.05
+    poly = poly.difference(Polygon([tuple(at - fl * (cut + o_) + ac * s_) for o_, s_ in ((-0.04, -a_), (0.04, -a_), (0.04, a_), (-0.04, a_))]))
+    path = LineString(PATH97)
+    ps, pz = zip(*PATH_Z)
 
     def hfun(x, y):
         fx, fy = (x + half) / step, (y + half) / step
         i, j = min(int(fx), H0.shape[1] - 2), min(int(fy), H0.shape[0] - 2)
         a, b = fx - i, fy - j
         z = float(H0[j, i] * (1 - a) * (1 - b) + H0[j, i + 1] * a * (1 - b) + H0[j + 1, i] * (1 - a) * b + H0[j + 1, i + 1] * a * b)
-        if (x - back[0]) * fl[0] + (y - back[1]) * fl[1] < 0.0:
-            q = Point(x, y)
+        q = Point(x, y)
+        d = path.distance(q)
+        if d < 2.4:                                      # (the path over the pipes: level across)
+            w = min(1.0, (2.4 - d) / 0.8)
+            z += (float(np.interp(path.project(q), ps, pz)) + float(datum.tilt(x, y)) - z) * w * w * (3 - 2 * w)
+        if (x - at[0]) * fl[0] + (y - at[1]) * fl[1] < -cut:
             d = ls.distance(q)
             if d < TRENCH + 2.5:
-                z = min(z, profile(ls.project(q)) + max(0.0, d - TRENCH) * 0.9 + float(datum.tilt(x, y)))
+                s = ls.project(q)
+                t = min(1.0, max(0.0, (s - ls.length + MOUTH_RUN) / (MOUTH_RUN - 0.8)))
+                z = min(z, profile(s) - MOUTH_DROP * t * t * (3 - 2 * t) + max(0.0, d - TRENCH) * 1.7 + float(datum.tilt(x, y)))
         return z
     rim = [hfun(x, y) - float(datum.tilt(x, y)) for x, y in POND]
     return down, cells, poly, hfun, dict(nodes=len(down), cells=len(cells), deck=round(poly.area, 1), pond=round(pond.area, 1),
@@ -253,11 +279,15 @@ def pond_grade(Hn, X, Y, step=5.0, half=800.0):
 
 
 def yard_poly(walks=()):
-    """the bare yard round the pond (the pond itself and the walks' lines out of it: walks, [(points, width)])"""
-    y = Polygon(YARD).buffer(0).difference(pond_poly().buffer(0.3))
+    """the bare yard round the pond and the earth walks out of it, in one (the pond itself and the paved walks' lines out
+    of it: walks, [(points, width)])"""
+    earth = [LineString(l) for l in EARTH97]
+    y = Polygon(YARD).buffer(0)
     for pts, w in walks:
-        y = y.difference(LineString(pts).buffer(w / 2 + 0.6))
-    return y
+        if not any(l.buffer(0.2).contains(LineString(pts)) for l in earth):
+            y = y.difference(LineString(pts).buffer(w / 2 + 0.6))
+    cut = [shapely.ops.substring(l, WALK_W / 2, l.length - WALK_W / 2) for l in earth]       # (short of the paved walks they meet)
+    return unary_union([y] + [l.buffer(WALK_W / 2 + 0.1, cap_style='flat') for l in cut]).difference(pond_poly().buffer(0.05))
 
 
 def walk_repath(paths):
@@ -351,7 +381,8 @@ def data(paths):
                 if SPRING_LEN + 1.0 < s < ls.length - 4.0 and all(abs(s - f) > 4.0 for f in fords):
                     fords.append(round(s, 1))
     return dict(pts=[list(q) for q in LINE], half=HALF, pool=SPRING, pool_len=SPRING_LEN, fords=sorted(fords),
-                culvert=dict(CULVERT, at=list(CULVERT['at']), flow=list(CULVERT['flow'])),
+                culvert=dict(CULVERT, at=list(CULVERT['at']), flow=list(CULVERT['flow']),
+                             rails={k: list(v) for k, v in CULVERT['rails'].items()}),
                 pond=dict(poly=[list(q) for q in POND], depth=POND_DEPTH), back_wall=[list(q) for q in BACK_WALL])
 
 
