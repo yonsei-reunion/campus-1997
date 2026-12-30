@@ -2280,6 +2280,19 @@ async function main() {
   $('#jokgu-start').addEventListener('click', (e) => { sound.start(); openJokgu(e); });
   $('#jokgu-go').addEventListener('click', openJokgu);
   $('#jokgu-quit').addEventListener('click', (e) => { e.stopPropagation(); jokgu?.stop(); });
+  // 스쿠터 태워주기 (src/scooter.js): a friend on the back of a scooter to 상대 앞 and 무악학사, among the campus's own cars and
+  // walkers; its scripts, styles and the two scooters nobody else rides are fetched when it is opened
+  let scooter = null, scooterLoad = null;
+  const scooterGame = { on: () => !!scooter?.on, busy: () => !!scooter?.busy, stop: () => scooter?.stop(), update: (dt, t, p) => scooter?.update(dt, t, p),
+    pauseButtons: (game) => { $('#scooter-go').hidden = game; $('#scooter-quit').hidden = !scooter?.on; } };
+  games.push(scooterGame);
+  const loadScooter = () => (scooterLoad ||= import('./scooter.js').then(({ Scooter }) => (scooter = new Scooter({ ...courtOpts('scooter', scooterGame, '스쿠터를 세운 곳'), traffic, groundAt,
+    base: P.scooter?.scene, dress: (root) => { bindMaterials(root, lib, true); root.traverse((o) => { for (const m of [].concat(o.material || [])) sharePatch(m); }); } })))
+    .catch((err) => { scooterLoad = null; return gameFailed('scooter', err); }));
+  const openScooter = openCourt(loadScooter);
+  $('#scooter-start').addEventListener('click', (e) => { sound.start(); openScooter(e); });
+  $('#scooter-go').addEventListener('click', openScooter);
+  $('#scooter-quit').addEventListener('click', (e) => { e.stopPropagation(); scooter?.stop(); });
   // 강의실 찾기 (src/timetable.js): a timetable picked from the title card or the settings card, its halls' doors in turn
   let lecture = null, lectureLoad = null;
   const lectureGame = {
@@ -2354,7 +2367,7 @@ async function main() {
   // a mini game under way has its address (./?game=<key>) as a history entry (src/nav.js): the browser's back lets go
   // of it, to the title card when it was started from there, else to the walk. Each game marks the body while it is
   // on (the class names below); the click that started it says from where
-  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday', pickup: 'pickup', jokgu: 'jokgu' };
+  const GAME_CLASS = { shootout: 'shoot', racing: 'run', photoquiz: 'photo', paging: 'pager', cheering: 'cheer', classing: 'class', bdaygame: 'bday', pickup: 'pickup', jokgu: 'jokgu', scooter: 'scooter' };
   let gameOn = null, gameFromTitle = false, clickOnTitle = false;
   addEventListener('click', () => { clickOnTitle = !started; }, true);
   new MutationObserver(() => {
@@ -2706,8 +2719,8 @@ async function main() {
     if (indoor?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (race?.resultsOpen || race?.pickOpen || gameBusy()) return;           // (their Escape: race.js and the games' own)
-    // (농구 시합 and 족구 have their own keys: here only the settings card)
-    if (pickup?.active || jokgu?.active) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
+    // (농구 시합, 족구 and the scooter have their own keys: here only the settings card)
+    if (pickup?.active || jokgu?.active || scooter?.active) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
     // (the settings card is open: Enter is its focused button's, and no card opens behind it)
     if (paused && (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')) return;
     if (e.code === 'KeyB' && !ui.memoryOpen) { enterBird(); return; }
@@ -3016,7 +3029,7 @@ async function main() {
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater, brookWater,
     startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
-    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; }, loadJokgu, get jokgu() { return jokgu; },
+    get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; }, loadJokgu, get jokgu() { return jokgu; }, loadScooter, get scooter() { return scooter; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
     // (the kits whole for it: it draws them from above, tile by tile)
     bakeSunMap: async () => {
@@ -3060,6 +3073,7 @@ async function main() {
   $('#bday-start').disabled = false;
   $('#pickup-start').disabled = false;
   $('#jokgu-start').disabled = false;
+  $('#scooter-start').disabled = false;
   $('#billiards-start').disabled = false;
   document.querySelectorAll('#panel-indoor button').forEach((b) => { b.disabled = false; });
   // the start card's button (quick, at the top): the season it says, the parameter dropped, then the note's spot or the game

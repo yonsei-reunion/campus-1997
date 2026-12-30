@@ -112,6 +112,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `pickup.js` · `pickuprules.js` · `hoopspose.js` | 농구 시합: 대강당 앞 농구장의 3 : 3 ~ 6 : 6 경기(선수 · 공 · 규칙 · 상대 AI · 옆에서 보는 카메라), three.js 없는 자료(선수 열둘의 포지션 · 능력치 · 슛을 놓는 때, 팀 짜기, 슛 확률), 시합에만 쓰는 클립과 그 위의 팔 IK(드리블 · 레이업 · 덩크 · 점프 · 뺏기 · 수비: 캐릭터 페이지도 씀). 게임을 열 때 받음 |
 | `courtgame.js` · `courtgame.css` | 대강당 앞마당의 두 경기(농구 시합 · 족구)가 함께 쓰는 것: 팀 이름 · 색과 윗옷, 소리, 코트 좌표, 화면 글(외침 · 알림), 가상 스틱, 고르는 창 · 점수판 · 버튼의 모양 |
 | `jokgu.js` · `jokgurules.js` · `jokgupose.js` · `jokgu.css` | 족구: 진행 · 입력 · 카메라, three.js 없는 규칙과 셈(공의 바운드 · 네트 · 판정 · 점수 · 컴퓨터의 선택: `npm test`), 발 · 머리의 동작(다리 IK)과 축구공 |
+| `scooter.js` · `scooterrules.js` · `scooterroutes.js` · `scooterpose.js` · `scooter.css` | 스쿠터 태워주기: 진행 · 충돌 · 카메라 · 소리, three.js 없는 자료와 셈(스쿠터 셋의 성능 · 움직임 · 승차감 · 학점: `npm test`), 코스의 선(`tools/scooter_route.py` 가 씀), 두 사람이 앉는 자세. 게임을 열 때 받음 |
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 청송대 개울 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
@@ -613,6 +614,22 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 걷는 사람: 경기하는 동안 `Crowd.keepOff({ x, y, r })`(`life.js`)가 코트 둘레를 비웁니다. 그 안을 걷던 사람은 길을 따라 밖으로 옮기고, 오던 사람은 길 끝에서처럼 돌아섭니다. 농구 시합도 이것을 씁니다(전에는 0.25 s 마다 감춘 사람을 `crowd.view` 가 다음 프레임에 다시 보이게 했음).
 - 전적은 이 브라우저의 `localStorage` `y97-jokgu-records` 에만 남습니다(`NO_RANK`).
 - 헤드리스 확인: `__y97.loadJokgu()` 뒤 `__y97.jokgu.start({ hero, level, teams })`, `auto = true` 면 내 선수도 스스로 뜁니다. `manual = true` 뒤 `frame(1/30)` 을 돌리면 한 세트를 몇 초에 끝내고 `log`(점수마다 이긴 팀 · 까닭 · 찬 횟수) · `counts` 에 쌓입니다. `view = { p, dx, dy, dz, fov }` 로 한 사람을 가까이 봅니다.
+
+### 스쿠터 태워주기
+
+친구를 스쿠터 뒤에 태우고 상대 앞과 무악학사까지 가는 게임입니다(`scooter.js`, `?game=scooter`). 첫 화면 · 메뉴에서 열 때 `import()` 합니다.
+
+- 게임을 열 때만 받는 것: 스크립트와 CSS(gzip 약 21 KB), 출발할 때 그 스쿠터의 모델(`props/scooter_sport.glb` 55 KB · `props/scooter_classic.glb` 79 KB). 50 cc 는 캠퍼스에 늘 있는 `props/scooter.glb` 를 복제해 씁니다. 메뉴의 기록 한 줄(`myrecords.js`)은 코스 자료를 읽지 않고 기록에 적힌 코스 이름을 씁니다.
+- 사람은 여섯으로 고정합니다(`scooterrules.js` `RIDERS` · `FRIENDS`). 리그에 클립을 더하지 않고, 벤치의 `sit` 클립 위에 두 팔 · 두 다리를 IK 로 옮깁니다(`scooterpose.js` `Sitter`). 앞 사람은 손잡이와 발판, 뒷사람은 앞 사람의 허리와 발걸이입니다. 자리의 값(`seat` · `back` · `grip3` · `foot` · `peg`)은 모델의 틀이라 `blender/bikes.py` · `blender/scooters.py` 와 함께 고칩니다. 바꾼 뼈는 다음 프레임에 클립의 값으로 되돌린 뒤 다시 풉니다.
+- 새 모델: `blender -b --factory-startup --python blender/build.py -- scooters`.
+- 움직임(`step`): 가속은 최고 속도에 가까울수록 줄고, 오르막 · 탄 사람의 무게 · 잔디(최고 속도의 33 %) · 흙(60 %)에 느려집니다. 도는 빠르기는 느릴 때 가장 작은 반지름, 빠를 때 버티는 옆 가속도(`grip`)로 정합니다. 오르막의 힘은 기울기 22 % 까지만 셈합니다(게임 땅에 50 % 가까운 비탈이 있는 북문 길 어귀에서 멈춘 채 갇히지 않게).
+- 충돌과 땅은 걷기의 것(`Colliders.resolve` · `pushFromWalls` · `groundHit`)을 씁니다. 앞 · 뒤 0.5 m 의 두 원을 밀어내고, 두 바퀴 축 밑의 땅으로 높이와 앞뒤 기울기를 정합니다. 한 프레임을 0.3 m 보다 짧은 걸음으로 나눕니다(다섯까지). 데스크톱 헤드리스에서 `update` 가 0.9 ms(느린 5 % 는 1.1 ms).
+  - 턱은 땅의 기울기로 설명되지 않는 높이만 봅니다. 높이 차이만 보면 가파른 비탈을 턱으로 세었습니다. 8.5 cm 를 넘으면 덜컹하고, 24 cm 를 넘으면 오르지 못합니다.
+  - 바퀴의 광선은 그 바퀴가 딛고 있던 높이에서 쏩니다. 가운데 높이에서 쏘면 비탈의 발치에서 앞바퀴 자리가 땅속이라 길이 막혔습니다.
+- 차와 사람은 평소대로 둡니다. 스쿠터를 `traffic.cars` 에 `guest` 로 넣어, 뒤의 차는 서고 길을 건너려던 사람은 기다리고 초소의 차단기는 올라갑니다. `Traffic` 과 차 소리는 `guest` 를 건너뜁니다. 앞차에 닿으면 그 차와의 속도 차이만큼만 부딪힌 것으로 봅니다.
+- 코스의 선은 `tools/scooter_route.py` 가 1997년 찻길(`campus.json` 의 `traffic` · `paths`, `tools/muak.py` 의 북문 길 · 서쪽 학사길)에서 오른쪽 차로로 뽑아 `scooterroutes.js` 에 씁니다. 세워 둔 차 · 건물 모서리 · 비탈의 발치에 가까운 몇 곳은 그 파일에서 비켜 두었습니다. 길이나 세워 둔 차를 옮겨 다시 만들었으면 이것을 다시 돌리고 아래 자동 운전으로 확인합니다.
+- 학점은 시간 60(코스의 `par` 안이면 만점), 승차감 40 입니다. 기록은 `localStorage` `y97-scooter-records`(코스마다 30번까지)에만 남습니다(`NO_RANK`).
+- 헤드리스 확인: `(await __y97.loadScooter()).start({ rider, friend, course })`. `auto = 0.62` 처럼 두면 버티는 힘의 그만큼을 써서 스스로 달립니다(앞차를 피하지는 않으니 `traffic.hidden = crowd.hidden = true`). `log` 에 부딪힘 · 턱의 자리와 빠르기가 쌓이고, `put(s)` 는 그 구간의 s m 자리로 옮기고, `view = { back, side, up, look, fov }` 는 가까이 봅니다.
 
 ### 달리기
 
@@ -1631,7 +1648,7 @@ blender -b --factory-startup --python blender/characters.py -- hoops   # 농구 
 blender -b --factory-startup --python blender/build.py -- statues   # 청동 조각상의 원형 → 메시 · 텍스처 (assets_src/blender-human-base-meshes/ 필요, 출처.txt)
 ```
 
-- `blender/build.py` 에 `buildings statues landmarks road town veg shrubs props cars polyhaven` 을 인자로 주면 그 부분만 다시 빌드합니다(`statues`: 청동 조각상의 원형을 빚어 메시와 텍스처로 구움, 하나에 2 ~ 4분, `statues oesol` 처럼 이름을 주면 그것만. `landmarks` 는 구운 메시를 읽기만 하니 원형을 고쳤으면 `statues` → `landmarks`, `town`: 정문 밖 `campus_town_ground.glb`(걷는 둑 · 섬) · `campus_town.glb`(집 · 큰 건물 · 간판 · 굴다리)와 시내버스 `props/bus.glb`, `shrubs`: 나무를 빼고 관목만, `cars`: 다른 소품을 빼고 차만). `noao` 를 더하면 베이크를 건너뜁니다.
+- `blender/build.py` 에 `buildings statues landmarks road town veg shrubs props cars scooters polyhaven` 을 인자로 주면 그 부분만 다시 빌드합니다(`statues`: 청동 조각상의 원형을 빚어 메시와 텍스처로 구움, 하나에 2 ~ 4분, `statues oesol` 처럼 이름을 주면 그것만. `landmarks` 는 구운 메시를 읽기만 하니 원형을 고쳤으면 `statues` → `landmarks`, `town`: 정문 밖 `campus_town_ground.glb`(걷는 둑 · 섬) · `campus_town.glb`(집 · 큰 건물 · 간판 · 굴다리)와 시내버스 `props/bus.glb`, `shrubs`: 나무를 빼고 관목만, `cars`: 다른 소품을 빼고 차만). `noao` 를 더하면 베이크를 건너뜁니다.
 - 순서가 있습니다: 일반 건물과 랜드마크는 서로의 그림자를 상대의 마지막 GLB 에서 읽어 굽습니다. 한쪽을 크게 바꿨으면 `landmarks` → `buildings` → `landmarks` 로 돕니다. 그림자를 지거나 걷는 면이 바뀌면 마지막에 `bake_sun_shadows.mjs`.
 - `bake_sun_shadows.mjs` 는 Playwright 의 Chromium 이 필요합니다(`npx playwright install chromium`).
 - GLB 의 Draco 압축은 Blender 가 아니라 `tools/draco_glb.mjs`(glTF-Transform)가 합니다. `blender/common.py` 의 `export_glb` 가 압축 없이 쓰고 이 도구를 부르니, 빌드 전에 `cd web && npm install` 이 필요합니다. 같은 양자화에서 gzip 뒤 크기가 Blender 의 것보다 약 5분의 1 작고, 양자화 비트와 그 까닭은 도구 머리말에 있습니다.

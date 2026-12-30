@@ -1144,9 +1144,11 @@ export class Traffic {
   // walkers: the crowd's people who walk (life.js Crowd, {x, y}): a car waits for one crossing just ahead of it
   // (the west sidewalk crosses the drive's mouth at the 삼거리, walks cross the drives), a few seconds at most
   // hidden: no car about (the running game, race.js): all out of the scene, standing still where they were
+  // (guest: the scooter you ride, scooter.js: in the list so that the cars, the walkers and the gates see it; it goes by itself)
   set hidden(on) {
     this._hidden = on;
     for (const c of this.cars) {
+      if (c.guest) continue;
       if (on && c.root.parent) this.scene.remove(c.root);
       else if (!on && !c.root.parent) this.scene.add(c.root);
     }
@@ -1159,6 +1161,7 @@ export class Traffic {
     const p = this.p ||= new THREE.Vector2(), d = this.d ||= new THREE.Vector2(), q = this.q ||= new THREE.Vector2();
     const grid = walkers ? walkerGrid(this._wg ||= new Map(), walkers) : null;
     for (const c of this.cars) {
+      if (c.guest) continue;
       const L = c.lane;
       if (c.looks) this._look(c, view);
       // out of the gate and away for a while (a loop's two ends are one spot, side by side: the car that left would
@@ -1340,6 +1343,7 @@ export class Traffic {
   movers(px, py, out) {
     if (this._hidden) return;
     for (const c of this.cars) {
+      if (c.guest) continue;                   // (nobody walks while it is ridden)
       const x = c.root.position.x, y = -c.root.position.z;
       if (Math.abs(x - px) > 12 || Math.abs(y - py) > 12 || c.away > 0) continue;
       const fx = Math.cos(c.root.rotation.y), fy = Math.sin(c.root.rotation.y);

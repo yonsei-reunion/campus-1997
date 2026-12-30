@@ -1,0 +1,115 @@
+/* 스쿠터 태워주기 (scooter.js): 게임과 함께 실림. 색 · 글꼴은 다른 게임의 창(courtgame.css)과 같다 */
+body.scooter :is(#place, #stamps, #birdbtn, #mapbtn, #blabels, #prompt, #touch, #viewbtn, #memobtn, #memolistbtn, #camerabtn, #bubbles, #datestamp, #toast) { display: none !important; }
+html.touch body.scooter #minimap { display: none !important; }
+
+#scooterhud { position: fixed; inset: 0; z-index: 11; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding-top: calc(12px + var(--st, 0px)); color: var(--hud-ink, #f4f1e8); font-family: var(--title, sans-serif); }
+:is(#scooterhud, #scootercall, #scootertouch, #scooterpick, #scooterresult)[hidden], :is(#scooterhud, #scootertouch) [hidden] { display: none; }
+#scooterhud .bar { display: flex; align-items: stretch; gap: 6px; }
+#scooterhud .bar > div { background: var(--hud-bg, rgba(14, 22, 34, .66)); border-radius: 12px; padding: 5px 14px 7px; min-width: 88px; text-align: center; backdrop-filter: blur(6px); }
+#scooterhud small { display: block; font: 700 11px var(--font, sans-serif); opacity: .85; white-space: nowrap; }
+#scooterhud b { font-weight: 400; font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#scooterhud .time b { color: var(--yellow, #ffe76a); display: inline-block; min-width: 3.4em; }
+#scooterhud .speed b { display: inline-block; min-width: 1.3em; text-align: right; }
+#scooterhud .speed i { font: 700 11px var(--font, sans-serif); margin-left: 4px; opacity: .85; }
+#scooterhud .ride { min-width: 116px; }
+#scooterhud .ride b { font-size: 21px; }
+#scooterhud .ride u { display: block; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+#scooterhud .ride u i { display: block; height: 100%; background: #58d68d; transition: width .2s; }
+#scooterhud .ride u i.mid { background: #ffc83a; }
+#scooterhud .ride u i.low { background: #ff6b57; }
+#scooterhud .msg { margin: 0; padding: 7px 18px 9px; border-radius: 999px; background: var(--yellow, #ffe76a); color: var(--ink, #16202e); font-size: 21px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+#scooterhud .big { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); font-size: clamp(64px, 14vw, 120px); line-height: 1; color: #fff; white-space: nowrap;
+  text-shadow: 0 5px 0 rgba(14, 22, 34, .5), 0 0 24px rgba(14, 22, 34, .45); }
+#scooterhud .big.small { font-size: clamp(34px, 8vw, 62px); }
+#scooterhud .big.pop { animation: scooterpop .5s ease-out; }
+@keyframes scooterpop { 0% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { #scooterhud .big.pop { animation: none; } }
+#scooterhud .how { position: fixed; left: 50%; bottom: calc(14px + var(--sb, 0px)); transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 10px;
+  background: rgba(14, 22, 34, .6); font: 600 13px/1.5 var(--font, sans-serif); white-space: nowrap; }
+#scooterhud .how kbd { margin: 0 3px 0 8px; padding: 0 7px; border-radius: 5px; background: #f4f1e8; color: #16202e; font: 700 12px/1.6 var(--font, sans-serif); }
+html.touch #scooterhud .how { display: none; }
+
+/* 타는 친구의 말 */
+#scootercall { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; padding: 3px 11px 4px; border-radius: 12px; background: #fff; color: #16202e;
+  font: 800 14px/1.4 var(--font, sans-serif); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); will-change: transform; }
+#scootercall::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
+
+/* 손가락: 왼쪽 절반은 방향, 오른쪽은 버튼 */
+#scootertouch { position: fixed; inset: 0; z-index: 12; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#scootertouch .pad { position: absolute; left: 0; bottom: 0; width: 50%; height: 68%; pointer-events: auto; touch-action: none; }
+#scootertouch .pad span { position: absolute; left: calc(26px + var(--sl, 0px)); bottom: calc(46px + var(--sb, 0px)); padding: 12px 20px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .5);
+  background: rgba(14, 22, 34, .35); color: rgba(255, 255, 255, .85); font: 700 14px var(--font, sans-serif); pointer-events: none; }
+#scootertouch .knob { position: fixed; left: -34px; top: -34px; width: 68px; height: 68px; border-radius: 50%; background: rgba(255, 255, 255, .4); border: 2px solid rgba(255, 255, 255, .8); pointer-events: none; }
+#scootertouch button { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); color: #fff; font: 700 15px/1.15 var(--font, sans-serif); padding: 0; }
+#scootertouch .b-gas { right: calc(20px + var(--sr, 0px)); bottom: calc(34px + var(--sb, 0px)); width: 96px; height: 96px; font-size: 19px; background: rgba(28, 110, 72, .72); }
+#scootertouch .b-brake { right: calc(128px + var(--sr, 0px)); bottom: calc(26px + var(--sb, 0px)); width: 80px; height: 80px; background: rgba(192, 57, 43, .72); }
+#scootertouch :is(.b-back, .b-horn) { width: 56px; height: 56px; font-size: 13px; background: rgba(14, 22, 34, .5); }
+#scootertouch .b-back { right: calc(24px + var(--sr, 0px)); bottom: calc(146px + var(--sb, 0px)); }
+#scootertouch .b-horn { right: calc(92px + var(--sr, 0px)); bottom: calc(136px + var(--sb, 0px)); }
+#scootertouch button.on { background: rgba(255, 210, 58, .9); color: #16202e; }
+
+/* 고르는 창, 결과 창 */
+#scooterpick, #scooterresult { position: fixed; inset: 0; z-index: 26; display: grid; place-items: center; background: rgba(10, 18, 28, .5); padding: 12px; }
+#scooterpick { z-index: 35; }        /* (첫 화면 위에도) */
+:is(#scooterpick, #scooterresult) .card { background: var(--paper, #fffdf6); color: var(--ink, #16202e); padding: 18px 20px; border-radius: 8px; width: min(760px, 100%);
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); font-family: var(--font, sans-serif); }
+:is(#scooterpick, #scooterresult) h2 { font: 800 23px var(--head, var(--title, sans-serif)); margin: 0 0 4px; color: var(--blue, #143c8c); }
+:is(#scooterpick, #scooterresult) button { font: 700 14px var(--font, sans-serif); cursor: pointer; color: var(--ink, #16202e); }
+#scooterpick .lead { margin: 0 0 4px; font-size: 14px; line-height: 1.55; color: #34404f; }
+#scooterpick h3 { margin: 7px 0 4px; font: 800 14px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); }
+#scooterpick :is(.riders, .friends, .courses) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#scooterpick section button { border: 2px solid #d8d0bb; border-radius: 10px; background: #fff; padding: 6px 10px; text-align: left; min-width: 0; }
+#scooterpick section button.on { border-color: var(--blue, #143c8c); background: #e7eefc; box-shadow: 0 0 0 1px var(--blue, #143c8c); }
+#scooterpick canvas { border-radius: 8px; background: #e9e3d2; }
+#scooterpick small { display: block; font-size: 12px; font-weight: 500; line-height: 1.4; color: #4a5563; word-break: keep-all; }
+#scooterpick .riders button { display: grid; grid-template-columns: 52px 1fr; column-gap: 9px; align-content: start; }
+#scooterpick .riders canvas { width: 52px; height: 52px; grid-row: span 2; }
+#scooterpick .riders b { font-size: 15px; align-self: end; }
+#scooterpick .riders strong { font-size: 12.5px; line-height: 1.35; word-break: keep-all; }
+#scooterpick .riders strong::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+#scooterpick .riders :is(.stats, small) { grid-column: 1 / -1; margin-top: 4px; }
+#scooterpick .stats > span { display: grid; grid-template-columns: 5em 1fr; align-items: center; font-size: 12px; font-weight: 600; line-height: 1.4; }
+#scooterpick .stats i { height: 7px; border-radius: 4px; background: #dcd4bd; overflow: hidden; }
+#scooterpick .stats u { display: block; height: 100%; background: var(--blue, #143c8c); }
+#scooterpick .friends button { display: flex; gap: 9px; align-items: center; }
+#scooterpick .friends canvas { width: 44px; height: 44px; flex: none; }
+#scooterpick .courses button { display: flex; flex-direction: column; gap: 3px; }
+#scooterpick .courses b { font-size: 14px; word-break: keep-all; }
+#scooterpick .courses em { margin-top: auto; font: 700 12px var(--font, sans-serif); color: var(--mint-ink, #0e6f6b); }
+:is(#scooterpick, #scooterresult) .btns { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -18px; margin: 12px 0 -18px; padding: 8px 0 18px; background: var(--paper, #fffdf6); }
+:is(#scooterpick, #scooterresult) .btns button { flex: 1; border-radius: 8px; padding: 12px 8px; font-size: 15px; background: #fff; border: 2px solid var(--ink, #16202e); }
+:is(#scooterpick, #scooterresult) .btns :is(.go, .again) { flex: 2; background: var(--blue, #143c8c); color: #fff; border-color: var(--blue, #143c8c); }
+#scooterresult .card { width: min(480px, 100%); text-align: center; }
+#scooterresult .grade { margin: 4px 0; font: 400 84px/1 var(--title, sans-serif); color: #c0392b; }
+#scooterresult .sub { margin: 0 0 2px; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+#scooterresult .sub.small { font-size: 13px; font-weight: 500; color: #4a5563; }
+#scooterresult .rec { margin: 10px 0 6px; font-weight: 800; color: var(--blue, #143c8c); }
+#scooterresult ol { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+#scooterresult li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 8px; padding: 4px 8px; border-bottom: 1px dashed #d8d0bb; text-align: left; font-variant-numeric: tabular-nums; }
+#scooterresult li.me { background: #fff3b0; }
+
+@media (max-width: 700px) {
+  :is(#scooterpick, #scooterresult) .card { padding: 14px 13px; }
+  #scooterpick :is(.riders, .friends, .courses) { grid-template-columns: 1fr; gap: 6px; }
+  #scooterpick .stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  #scooterhud b { font-size: 22px; }
+  #scooterhud .ride b { font-size: 16px; }
+  #scooterhud .bar > div { min-width: 56px; padding: 4px 8px 6px; }
+  #scooterhud .ride { min-width: 84px; }
+  #scooterhud .msg { font-size: 16px; }
+}
+@media (max-width: 520px) and (orientation: portrait) { #scooterhud .bar { align-self: flex-start; margin-left: 8px; gap: 4px; } #scooterhud .msg { margin-top: 34px; } }
+@media (max-height: 480px) { #scooterhud { padding-top: calc(6px + var(--st, 0px)); } #scooterhud b { font-size: 21px; } #scooterhud .bar > div { padding: 2px 10px 4px; } #scooterhud .ride b { font-size: 15px; } }
+/* 눕힌 폰: 낮은 화면에 세 줄이 더 들어오게 설명을 접고 막대를 두 줄로 */
+@media (max-height: 480px) {
+  #scooterpick :is(.lead, .riders small) { display: none; }
+  #scooterpick .stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  #scooterpick .stats > span { grid-template-columns: 4.6em 1fr; font-size: 11px; }
+  #scooterpick .riders canvas { width: 40px; height: 40px; }
+  #scooterpick .riders button { grid-template-columns: 40px 1fr; }
+  :is(#scooterpick, #scooterresult) .card { padding: 10px 14px; }
+  :is(#scooterpick, #scooterresult) .btns { bottom: -10px; margin: 6px 0 -10px; padding: 6px 0 10px; }
+  :is(#scooterpick, #scooterresult) .btns button { padding: 8px; }
+  #scooterresult .grade { font-size: 54px; }
+}

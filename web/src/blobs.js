@@ -115,7 +115,7 @@ export class Blobs {
     const near = (p) => (p.x - view.x) ** 2 + (p.z - view.z) ** 2 < far2;
     const person = (a, feet) => {
       const hp = a.holder.position;
-      if (!a.holder.parent || !a.holder.visible || !near(hp)) return;
+      if (!a.holder.parent || !a.holder.visible || a.seated || !near(hp)) return;      // (seated: on a scooter, over its own blob)
       let x = hp.x, z = hp.z, up = 0;
       const [l, r] = feet;
       if (l && r) {

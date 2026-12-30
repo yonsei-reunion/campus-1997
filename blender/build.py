@@ -10,6 +10,7 @@ parts (in the order they run; no part = every one of them):
                                   from hash(str) and change from one run to the next, so `veg` alone (and no part at
                                   all) makes every tree of the campus a new one
   props cars polyhaven            the props and the cars / the cars and the scooter alone / the phone booth
+  scooters                        the two scooters of 스쿠터 태워주기 (blender/scooters.py), fetched only by that game
 flags:
   noao                            skip the occlusion / weathering bake of the halls and landmarks (blender/bake.py)
   blend                           also save the campus as one editable scene, assets_src/yonsei1997_campus.blend
@@ -332,6 +333,23 @@ def build_scooter(args):
     st = stand_.build()
     objs = with_wheels(body, wheels)
     export(objs[:1] + [st] + objs[1:], 'props/scooter.glb', 'scooter')
+
+
+@part('scooters')
+def build_scooters(args):
+    """스쿠터 태워주기's other two scooters (blender/scooters.py): web/src/scooter.js fetches them when a ride begins"""
+    import scooters
+    for name, make in scooters.MODELS.items():
+        reset_scene()
+        # (the tan seat is worn by nothing else on the campus: its colour rides in the GLB, not in materials.json)
+        tan = bpy.data.materials.new('seat_tan')
+        tan.use_nodes = True
+        b = next(n for n in tan.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        b.inputs['Base Color'].default_value = (0.23, 0.115, 0.055, 1)
+        b.inputs['Roughness'].default_value = 0.55
+        common._matcache['seat_tan'] = tan
+        mb, wheels = make()
+        export(with_wheels(sharp_body(mb, 40), wheels), f'props/scooter_{name}.glb', f'scooter_{name}')
 
 
 @part('polyhaven')
