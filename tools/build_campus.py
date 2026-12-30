@@ -13580,7 +13580,9 @@ _sp_down, _sp_cells, ST_POND_DECK, ST_POND_H, ST_POND_INFO = stream97.pond_grade
 _sp_d = dwb_deck(_sp_cells, ST_POND_DECK, ST_POND_H, sub=8)      # (a 0.6 m lattice: the trench down to the pipes)
 _sp_n0 = len(out['med_west']['top']['v'])
 out['med_west']['top']['v'] += _sp_d['v']
+_sp_f0 = len(out['med_west']['top']['f'])
 out['med_west']['top']['f'] += [[i_ + _sp_n0 for i_ in f_] for f_ in _sp_d['f']]
+out['med_west']['top']['smooth'] = [_sp_f0, len(out['med_west']['top']['f'])]      # (its banks are steep: lit smooth, or each triangle showed)
 for g_ in getattr(ST_POND_DECK, 'geoms', [ST_POND_DECK]):
     _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
     _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 1.0, 0.5)]

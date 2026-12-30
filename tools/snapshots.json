@@ -481,6 +481,9 @@
     {"name": "screenshots/cheongsong_pond", "doc": "고증 3.23.1: 동쪽 찻길에서 본 청송대 못과 견치돌 벽 · 관 둘(2008 ~ 2010년 로드뷰의 모습, 못 면은 1996년 11월 원본 스캔)",
      "season": "autumn", "cam": {"x": 154, "y": 272, "dh": 2.6, "tx": 176, "ty": 283, "tdh": 0, "fov": 60}, "size": [1280, 800],
      "out": [{"path": "docs/screenshots/cheongsong_pond.jpg", "width": 900}]},
+    {"name": "screenshots/cheongsong_steps", "doc": "고증 3.23.1: 난간 길 끝에서 본 돌계단과 마당 뒤 돌담(2010년 12월 카카오 로드뷰 1016786092 ~ 1016786094, 돌담의 자리와 땅 높이는 1996년 원본 스캔)",
+     "season": "autumn", "cam": {"x": 183.6, "y": 283.2, "h": 53.7, "tx": 191.5, "ty": 279.9, "th": 53.2, "fov": 62}, "size": [1280, 800],
+     "out": [{"path": "docs/screenshots/cheongsong_steps.jpg", "width": 900}]},
 
     {"name": "anthology/underwood", "doc": "문집 「언더우드관 전경」: 언더우드 동상 뒤에서 정원 축을 따라",
      "cam": {"x": 48.4, "y": 192.7, "dh": 9, "tx": 60.25, "ty": 239.9, "tdh": 0, "fov": 55}, "size": [1388, 747],

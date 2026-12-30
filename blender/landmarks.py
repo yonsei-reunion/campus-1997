@@ -6614,9 +6614,10 @@ def med_west():
     if not G:
         return []
     tk, mb = MeshBuilder('lm_med_west_top'), MeshBuilder('lm_med_west')
-    for f in G['top']['f']:
+    s0_, s1_ = G['top'].get('smooth', (0, 0))            # (the faces lit smooth: 청송대 못 둘레)
+    for k_, f in enumerate(G['top']['f']):
         q = [tuple(G['top']['v'][i]) for i in f]
-        tk.face(q, 'terrain_drape')
+        tk.face(q, 'terrain_drape', smooth='drape' if s0_ <= k_ < s1_ else False)
         WALK_FACES.append(q)
     for q in G['walk']:
         WALK_FACES.append([tuple(c) for c in q])
@@ -11230,23 +11231,106 @@ def stream():
                         continue
                     rock(st, c, n * sg, ln, ln * rr.uniform(0.65, 0.9), min(z0, g - 0.1), max(z0 + rr.uniform(0.38, 0.5), g + 0.08), 'mb%d' % n_st)
                     n_st += 1
-        # the low wall of natural stones behind the yard south of the pond: two courses
-        bw = [Vector(q) for q in S.get('back_wall', [])]
-        for a_, b_ in zip(bw, bw[1:]):
-            e = (b_ - a_).normalized()
-            o = Vector((e.y, -e.x))                              # (towards the terrace behind it)
-            u = 0.0
-            while u < (b_ - a_).length - 0.3:
-                ln = rr.uniform(0.6, 1.15)
-                q = a_ + e * (u + ln / 2)
-                g = ground(q.x, q.y)
-                rock(pr, q + o * rr.uniform(-0.08, 0.08), -o, ln, ln * rr.uniform(0.6, 0.85), g - 0.15, g + rr.uniform(0.38, 0.55), 'bw%d' % n_st, mat='pond_stone')
-                n_st += 1
-                if rr.random() < 0.75:
-                    q2 = q + o * 0.3 + e * rr.uniform(-0.2, 0.2)
-                    rock(pr, q2, -o, ln * 0.85, ln * 0.6, g + 0.3, g + rr.uniform(0.7, 0.95), 'bw%d' % n_st, mat='pond_stone')
+        # beside the mouths: stones in courses up the trench's two slopes, against their wall (stream97.pond_grade: square to it)
+        for sg in (1, -1):
+            for course in range(5):
+                for row in range(2):
+                    ln = rr.uniform(0.5, 0.72)
+                    c = back - fl * (0.24 + 0.5 * row + rr.uniform(-0.04, 0.06)) + ac * (sg * (1.22 + 0.27 * course + rr.uniform(-0.04, 0.04)))
+                    z0, g = level(LEN - 0.1) - 0.2 + 0.31 * course, gd(c.x, c.y)
+                    if z0 > g - 0.12:
+                        continue
+                    rock(st, c, ac * -sg, ln, ln * rr.uniform(0.7, 0.9), min(z0, g) - 0.12, max(z0 + rr.uniform(0.34, 0.44), g + 0.06), 'mw%d' % n_st)
                     n_st += 1
-                u += ln * rr.uniform(0.9, 1.05)
+        # the low wall of natural stones behind the yard south of the pond and on along the steps' right edge (S['rim']: its
+        # foot's and its top's ground, over the water): courses of 0.4 m, each a little further back than the one under it,
+        # before a face of earth that closes the deck's break
+        rim = [(Vector(r[:2]), wlv + r[2], wlv + r[3]) for r in S.get('rim', [])]
+        rl = [0.0]
+        for (a_, _, _), (b_, _, _) in zip(rim, rim[1:]):
+            rl.append(rl[-1] + (b_ - a_).length)
+            q = [W(a_, rim[len(rl) - 2][1] - 0.35), W(b_, rim[len(rl) - 1][1] - 0.35), W(b_, rim[len(rl) - 1][2] + 0.03), W(a_, rim[len(rl) - 2][2] + 0.03)]
+            wl.face(q, 'stream_bed')
+            wl.face(q[::-1], 'stream_bed')
+            # (walked on across the deck's break: who came over the wall's top fell through it to the ground under the deck)
+            e = (b_ - a_).normalized() * 0.03
+            o = Vector((e.y, -e.x)) * (0.12 / 0.03)
+            WALK_FACES.append([W(p, rim[k][2] + 0.02) for p, k in ((a_ - e - o, len(rl) - 2), (b_ + e - o, len(rl) - 1), (b_ + e + o, len(rl) - 1), (a_ - e + o, len(rl) - 2))])
+
+        def on_rim(u):
+            k = min(max(1, sum(1 for l in rl if l < u)), len(rl) - 1)
+            f = (u - rl[k - 1]) / max(rl[k] - rl[k - 1], 1e-9)
+            (a_, a0, a1), (b_, b0, b1) = rim[k - 1], rim[k]
+            e = (b_ - a_).normalized()
+            return a_ + (b_ - a_) * f, a0 + (b0 - a0) * f, a1 + (b1 - a1) * f, Vector((e.y, -e.x))       # (its right: the higher side)
+        by_steps = next((l - 0.3 for l, r in zip(rl, S.get('rim', [])) if (Vector(r[:2]) - Vector(S['steps']['pts'][0])).length < 1.4), 1e9)
+        for course in range(4):
+            u = 0.7 + 0.2 * (course % 2)
+            while rim and u < rl[-1] - 0.5:
+                ln = rr.uniform(0.6, 1.1)
+                q, lo, hi, o = on_rim(u + ln / 2)
+                u += ln * rr.uniform(0.88, 0.98)
+                nc = max(1, int(math.ceil((hi - lo - 0.12) / 0.4)))
+                if hi - lo < 0.2 or course >= nc:
+                    continue
+                ln *= min(1.0, 0.45 + 0.8 * (hi - lo))         # (smaller where the wall runs out)
+                dp = ln * rr.uniform(0.6, 0.8)
+                z0 = lo - 0.15 + 0.4 * course
+                z1 = z0 + rr.uniform(0.5, 0.62) if course < nc - 1 else hi + rr.uniform(0.06, 0.2)
+                # (beside the steps a little further back: clear of who walks at their edge)
+                back_ = 0.1 if u > by_steps else 0.0
+                rock(pr, q + o * (0.1 * course - dp * (0.3 - 2 * back_) + back_ + rr.uniform(-0.03, 0.05)), -o, ln, dp, z0 + tilt(q), max(z1, z0 + 0.3) + tilt(q), 'bw%d' % n_st, mat='pond_stone')
+                n_st += 1
+        # the stone steps from the path's end up to the terrace (S['steps']; roadview 2010-12): long blocks of pale stone, a
+        # little uneven, bending with the bank; walked on as the slope through their nosings
+        sp_ = S.get('steps')
+        if sp_:
+            mid, at_, hw_ = [Vector(q) for q in sp_['pts']], sp_['at'], sp_['w'] / 2
+            sl = [0.0]
+            for a_, b_ in zip(mid, mid[1:]):
+                sl.append(sl[-1] + (b_ - a_).length)
+
+            def on_steps(u):
+                k = min(max(1, sum(1 for l in sl if l < u)), len(sl) - 1)
+                p = mid[k - 1] + (mid[k] - mid[k - 1]) * ((u - sl[k - 1]) / (sl[k] - sl[k - 1]))
+                # (its direction eased over a metre, so that the treads fan round the bends)
+                f = lambda v: mid[0] + (mid[1] - mid[0]) * (v / sl[1]) if v < 0 else mid[-1] + (mid[-1] - mid[-2]) * ((v - sl[-1]) / (sl[-1] - sl[-2])) if v > sl[-1] else \
+                    next(mid[i] + (mid[i + 1] - mid[i]) * ((v - sl[i]) / (sl[i + 1] - sl[i])) for i in range(len(sl) - 1) if v <= sl[i + 1] + 1e-9)
+                e = (f(u + 0.7) - f(u - 0.7)).normalized()
+                return p, Vector((-e.y, e.x))
+            zs_ = [sp_['foot'] + (sp_['head'] - sp_['foot']) * (i + 1) / len(at_) for i in range(len(at_))]
+            ends = at_[1:] + [at_[-1] + 0.55]
+            sm = MeshBuilder('lm_stream_steps')
+            for i, (u0, u1, z) in enumerate(zip(at_, ends, zs_)):
+                (p0, n0_), (p1, n1_) = on_steps(u0), on_steps(u1 + 0.06)
+                wl_, wr_ = hw_ + rr.uniform(-0.1, 0.06), hw_ + rr.uniform(-0.02, 0.06)
+                nb = 2 if rr.random() < 0.75 else 1          # (one long block or two side by side)
+                cut_ = rr.uniform(-0.35, 0.35)
+                for k in range(nb):
+                    oa, ob = (wl_ if k == 0 else cut_ - 0.008), (-wr_ if k == nb - 1 else cut_ + 0.008)
+                    zt = wlv + z + (rr.uniform(-0.012, 0.012) if nb > 1 else 0.0)
+                    f0 = rr.uniform(-0.02, 0.03)
+                    d0_ = Vector((n0_.y, -n0_.x))
+                    T_ = [p0 + n0_ * oa - d0_ * f0, p0 + n0_ * ob - d0_ * f0, p1 + n1_ * ob, p1 + n1_ * oa]
+                    top = [W(q, zt) for q in T_]
+                    bot = [W(q, zt - 0.42) for q in T_]
+                    ctr = sum((Vector(v) for v in top), Vector((0.0, 0.0, 0.0))) / 4
+                    e_ = Vector((n0_.x, n0_.y))
+                    uv_ = lambda v: (Vector(v[:2]).dot(e_) + 0.37 * i, Vector(v[:2]).dot(d0_) + v[2])
+                    sm.face(top, 'brook_step', uvs=[uv_(v) for v in top])
+                    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+                        q = [bot[a], bot[b], top[b], top[a]]
+                        nr_ = (Vector(q[1]) - Vector(q[0])).cross(Vector(q[2]) - Vector(q[0]))
+                        q = q if nr_.dot(Vector(q[0]) - ctr) > 0 else q[::-1]
+                        sm.face(q, 'brook_step', uvs=[uv_(v) for v in q])
+            # the slope through the nosings, from the ground before the first to the head
+            us, hz = [at_[0] - 0.4] + at_ + [at_[-1] + 0.7], [sp_['foot']] + zs_ + [zs_[-1]]
+            F_ = []
+            for u, z in zip(us, hz):
+                p, n = on_steps(max(u, 0.0)) if u >= 0.0 else (mid[0] + (mid[0] - mid[1]).normalized() * -u, on_steps(0.0)[1])
+                F_.append((W(p + n * (hw_ + 0.08), wlv + z), W(p - n * (hw_ + 0.08), wlv + z)))
+            for (a, b), (c, d) in zip(F_, F_[1:]):
+                WALK_FACES.append([a, b, d, c])
         # the rope rails along both edges of the path: white posts, two ropes hanging a little between them (roadview
         # 2010-12 and 2010-09: four posts a side; the ropes run with the path, one smooth line from post to post)
         rl = C.get('rail', 1.0)
@@ -11262,7 +11346,7 @@ def stream():
                             for i in range(n_ + 1)]
                     rope(wl, line, 0.018, 'rope_white')
     print('청송대 개울: %.1f m, water %.2f -> %.2f m (work), %d stones, %d bank faces, fords %s' % (LEN, zp, zw[K], n_st, nf, fords))
-    return [bd, bk, st, pr, wl, cf, wt, sp]
+    return [bd, bk, st, pr, wl, cf, wt, sp] + ([sm] if C and PD and S.get('steps') else [])
 
 
 BUILDERS = {'library': library, 'union': union, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,

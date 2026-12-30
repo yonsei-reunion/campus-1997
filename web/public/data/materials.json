@@ -2067,6 +2067,19 @@
   "sat": 0.35,
   "rough": 0.9
  },
+ "brook_step": {
+  "_doc": "청송대 못 곁 돌계단: 밝은 화강석 덩이. stone_step 과 같은 돌이되 굽지 않음(blender/bake.py: 돌담 곁이라 챌판이 검게 구워짐) (2010년 12월 로드뷰, blender/landmarks.py stream, 고증 3.23.1)",
+  "weather": 0.15,
+  "tex": "granite_tile",
+  "tile": 1.1,
+  "tint": [
+   1.9,
+   1.83,
+   1.7
+  ],
+  "sat": 0.4,
+  "rough": 0.78
+ },
  "rope_white": {
   "_doc": "청송대 못 머리 길의 밧줄 난간: 흰 말뚝 사이의 흰 밧줄 (2010년 12월 로드뷰, blender/landmarks.py stream)",
   "color": [
