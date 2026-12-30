@@ -13221,7 +13221,8 @@ for k_ in ('trees', 'shrubs'):
 print('행정동 자리의 집들: %d, 영빈관 자리 곁채, aside %d' % (len(hangjeong97.HOUSES), _hj_moved))
 # 서울외국인학교 as the 1997-07-28 scans have it (tools/sfs97.py, reference/고증/2.8.2 「서울외국인학교의 건물」): at the halls'
 # very end; what the planting put on their ground steps aside, each in its place in the list
-SFS_HALLS = sfs97.halls(ground_tn) + sfsround97.halls(ground_out)       # (and the houses round the school: tools/sfsround97.py)
+sfsround97.swap(buildings, RND_GHOSTS)          # (four of 연희동's, drawn again from the photos at the end: sfsround97.court)
+SFS_HALLS = sfs97.halls(ground_tn) + sfsround97.halls(ground_out) + sfsround97.court(ground_out)     # (and round the school: tools/sfsround97.py)
 buildings += SFS_HALLS
 _sfs_all = unary_union(sfs97.outlines() + sfsround97.outlines())
 _sfs_rim = unary_union([_sfs_all.buffer(1.6), *[p_.buffer(0.5) for p_ in sfs97.lots() + sfsround97.roads()]])

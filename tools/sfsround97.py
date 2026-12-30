@@ -2,7 +2,8 @@
 tools/build_campus.py 가 부른다.
 
     took, info = sfsround97.lay(Hn, X, Y, far, keep, fill)      # 심기가 끝난 뒤(sfs97.lay 다음): 북쪽 언덕과 동쪽 집들의 땅
-    buildings += sfsround97.halls(ground)                       # 건물 목록의 맨 끝에(sfs97.halls 다음)
+    sfsround97.swap(buildings, ghosts)                          # 북쪽 땅 조각의 네 집을 목록에서 뺌(#378)
+    buildings += sfsround97.halls(ground) + sfsround97.court(ground)     # 건물 목록의 맨 끝에(sfs97.halls 다음)
     sfsround97.roads() · old_roads(paths) · floors(clear)       # 땅 칠: 찻길 · 없앤 길 · 숲 바닥
     sfsround97.repath(paths)                                    # 지도의 길
     sfsround97.trees(trees, clear, fill)                        # 나무 목록의 맨 끝에: 숲과 나무 줄
@@ -250,8 +251,63 @@ def halls(ground):
     return out
 
 
+# The big flat-roofed house and the tiled court house north-west of it, in the north patch (#378): OSM's outlines there had
+# been drawn flat, a storey or more under the photos' roofs (tools/muak.py houses(), 992000 · 992005 - 992007: TAKEN, out of
+# the list with a ghost each).  Corners from 26/14 and 27/15 of December 1996 and July 1997, the outlines laid back over
+# eight photos.  BIG: (id, outline, the roof's height, the parapet)
+TAKEN = (992000, 992005, 992006, 992007)
+BIG = (991392, [(-68.9, 816.9), (-67.3, 815.5), (-64.9, 817.6), (-59.65, 812.2), (-62.2, 810.05), (-58.05, 805.75), (-60.25, 803.6), (-58.8, 801.95),
+                (-67.7, 793.05), (-74.7, 800.0), (-72.4, 802.4), (-77.8, 808.0)], 78.3, 0.3)
+# its four wings: (id, the ridge's west or north end, its way (deg), its length, the eaves' way out right and left of it,
+# the eaves' height, the ridge's, the windows' sill).  The south one's two slopes are not alike.  The east one stands under
+# trees: +-0.4 m
+WINGS = [(991393, (-95.2, 820.0), 22.1, 9.2, 3.9, 4.95, 62.3, 65.2, 2.2),
+         (991394, (-102.75, 838.1), 20.1, 8.75, 2.5, 2.4, 60.9, 62.0, 0.9),
+         (991395, (-91.35, 841.6), -68.4, 12.3, 2.15, 2.15, 60.1, 61.1, 0.8),
+         (991396, (-102.2, 830.8), -66.6, 6.25, 2.1, 2.3, 60.5, 61.5, 0.9)]
+# their paved yard, 57.5 m in the photos (three places 57.4 - 57.7, its west edge 58.7).  The game's ground there is the north patch's edge,
+# 52 - 57 m, so the yard is a terrace on it: the wall under its rim is a guess
+COURT = (991397, [(-104.0, 840.4), (-95.3, 843.5), (-89.3, 842.4), (-84.8, 830.9), (-85.0, 819.9), (-93.9, 816.2), (-97.1, 824.6), (-101.6, 824.1),
+                  (-104.2, 830.0)], 57.5)
+
+
+def court(ground):
+    """BIG, WINGS and COURT, for the halls' very end (after halls(), whose looks are drawn in their order)"""
+    i, p, z, par = BIG
+    h, c = [ground(x, y) for x, y in p], Polygon(p).centroid
+    zt = datum.up(c.x, c.y, z)
+    out = [sfs97._hall(i, p, _storeys(zt, h), min(h), max(h), zt, parapet=par, roof_mat='plaster_white', bare=True)]     # ('white': no water tank on it)
+    i, p, floor = COURT
+    q = Polygon(p).buffer(-0.45, join_style=2)
+    c, ring = q.centroid, sfs97._ring(list(q.exterior.coords))
+    h, zt = [ground(x, y) for x, y in ring], datum.up(c.x, c.y, floor)
+    out.append(sfs97._hall(i, ring, 1, min(min(h), zt - 1.0), max(h), zt, parapet=0.1, roof_mat='concrete', bare=True, wall='concrete', plain=True,
+                           blank=[[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] for a, b in zip(ring, ring[1:] + ring[:1])]))
+    for i, o, deg, L, wr, wl, z, ridge, sill in WINGS:
+        f, k, up = sfs97._frame(o, deg), 0.35, ridge - z
+        eave = [f(0.0, -wr), f(L, -wr), f(L, wl), f(0.0, wl)]
+        wall = list(Polygon(eave).buffer(-k, join_style=2).exterior.coords)[:-1]
+        roof = [[(*f(0.0, -wr), 0.0), (*f(L, -wr), 0.0), (*f(L, 0.0), up), (*f(0.0, 0.0), up)],
+                [(*f(L, wl), 0.0), (*f(0.0, wl), 0.0), (*f(0.0, 0.0), up), (*f(L, 0.0), up)]]
+        ends = [[(*f(u, k - wr), 0.0), (*f(u, wl - k), 0.0), (*f(u, 0.0), up - 0.05)][::d] for u, d in ((L - k, 1), (k, -1))]
+        out.append(dict(sfs97._hall(i, wall, 1, datum.up(c.x, c.y, floor), max(ground(x, y) for x, y in wall), datum.up(*f(L / 2, 0.0), z), pitched=True,
+                                    eave=sfs97._ring(eave), slopes=sfs97._rnd(roof, 'roof_giwa') + sfs97._rnd(ends, 'plaster_white')),
+                        style='city', home=True, wall='plaster_white', win=dict(sill=sill, head=0.5)))
+    return out
+
+
+def swap(halls_, ghosts):
+    """TAKEN out of the halls' list, a ghost making each one's draws at its place (blender/build.py generic_halls)"""
+    for i in TAKEN:
+        k = next(k for k, b in enumerate(halls_) if b['id'] == i)
+        assert all(g['at'] != k + 1 for g in ghosts), i           # (it would draw before this one)
+        for g in ghosts:
+            g['at'] -= g['at'] > k
+        ghosts.append({**halls_.pop(k), 'at': k})
+
+
 def outlines():
-    return [Polygon(h.get('eave', h['footprint'])) for h in halls(lambda x, y: 40.0)]
+    return [Polygon(h.get('eave', h['footprint'])) for f in (halls, court) for h in f(lambda x, y: 40.0)]
 
 
 # the carriageways of July 1997 (26/14 north, 27/15 east): (middle line, width)

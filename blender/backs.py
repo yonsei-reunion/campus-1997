@@ -109,7 +109,8 @@ def back_plan(b, poly, st, fh, z0, zt, nf, door, shop, tops, ups, pitched=False)
     back_door) and gather what back_finish needs.  poly: the walls' outline (CCW); door: generic.entry_edge's
     (edge, s) or None; tops: each edge's roof level."""
     plan = BackPlan()
-    plan.on = 'at' not in b                    # (a ghost of build.py: drawn only for the random stream)
+    # (a ghost of build.py: drawn only for the random stream; plain: a yard's terrace, no door or pipe: tools/sfsround97.py)
+    plan.on = 'at' not in b and not b.get('plain')
     if not plan.on:
         return plan
     style = st['name']
