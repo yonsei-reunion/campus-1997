@@ -194,6 +194,7 @@ FLATS = [
     (991333, [(-143.7, 484.0), (-142.0, 470.2), (-137.9, 470.6), (-139.3, 484.5)], 80.2, 3, 0.4, 'roof_flat'),
     (991334, [(-111.6, 477.0), (-111.0, 471.3), (-94.2, 473.4), (-95.0, 481.6), (-103.2, 480.4), (-107.7, 478.5)], 82.0, 2, 0.4, 'roof_flat'),
     (991335, [(-104.6, 490.3), (-103.0, 478.6), (-92.4, 481.7), (-94.1, 494.6)], 85.9, 4, 0.2, 'white'),
+    (991325, [(94.6, 664.2), (96.1, 654.0), (114.7, 656.4), (113.4, 666.2)], 87.8, 3, 0.5, 'white'),
 ]
 # (their own penthouses: [x, y, length, width, turned (deg), height over the roof])
 PENTS = {991310: [(-158.7, 702.6, 5.6, 6.0, 3.0, 3.0)], 991317: [(2.6, 654.6, 7.4, 8.0, 6.5, 2.6)], 991322: [(-19.3, 546.3, 8.4, 8.4, 6.0, 3.7)],
@@ -201,10 +202,7 @@ PENTS = {991310: [(-158.7, 702.6, 5.6, 6.0, 3.0, 3.0)], 991317: [(2.6, 654.6, 7.
 # walls with no windows, by the outline's edge: the end walls of the five-storey hall (white and bare in 26/15 and 27/15);
 # the gyms' long sides (a guess: 26/15 of December 1996 shows five tall fins on the west one's south wall only)
 BLANK = {991317: (0, 2), 991311: (1, 3), 991313: (1, 3)}
-# the game's ground is 2.6 - 4.5 m lower than the photos' round these two: their roofs over it as high as they stood over the
-# ground (reference/고증/2.8.2 「남은 한계」): (id, outline, the roof over the ground, storeys, the parapet, the roof's material)
-OVER = [(991325, [(94.6, 664.2), (96.1, 654.0), (114.7, 656.4), (113.4, 666.2)], 5.8, 2, 0.5, 'white')]
-ROW = dict(id=991336, o=(83.3, 614.2), deg=6.4, L=36.1, W=11.0, eaves=5.7, pitch=0.31, levels=2)     # (a gabled row of three houses)
+ROW = dict(id=991336, o=(83.3, 614.2), deg=6.4, L=36.1, W=11.0, eaves=84.3, pitch=0.31, levels=2)    # (a gabled row of three houses)
 HUT = dict(id=991304, o=(-206.1, 644.3), deg=159.6, L=13.9, W=8.8, eaves=65.6, pitch=0.54, levels=2)     # (a gabled house in the wood)
 TILED = dict(id=991305, o=(-54.0, 502.0), deg=96.3, L=10.8, W=9.2, eaves=75.6, pitch=0.48, levels=2)    # (a gabled tiled roof by the long hall)
 
@@ -221,6 +219,22 @@ def _hall(i, p, levels, base, top, zt, **k):
                 **(dict(win=dict(sill=0.9, head=0.4)) if (zt - base) / levels < 3.15 else {}), **k)
 
 
+def _rnd(faces, mat):
+    return [[mat, [[round(x, 2), round(y, 2), round(z, 3)] for x, y, z in q]] for q in faces]
+
+
+def gabled(g, mat, ground, ends='plaster_white'):
+    """A gabled hall (HUT: its eaves' corner o, its ridge along deg, L x W, the eaves' height, the slopes' pitch, storeys):
+    the walls 0.35 m in from the eaves, the gables' ends closed"""
+    f, L, W, k = _frame(g['o'], g['deg']), g['L'], g['W'], 0.35
+    eave = _rect(g['o'], g['deg'], 0.0, L, 0.0, W)
+    p = list(Polygon(eave).buffer(-k, join_style=2).exterior.coords)[:-1]
+    h = [ground(x, y) for x, y in p]
+    tri = [[(*f(u, k), 0.0), (*f(u, W - k), 0.0), (*f(u, W / 2), g['pitch'] * (W / 2) - 0.05)][::d] for u, d in ((L - k, 1), (k, -1))]
+    return _hall(g['id'], p, g['levels'], min(h), max(h), datum.up(*g['o'], g['eaves']), pitched=True, eave=_ring(eave),
+                 slopes=_rnd(_gable(g['o'], g['deg'], L, W, g['pitch']), mat) + _rnd(tri, ends))
+
+
 def halls(ground):
     """The buildings, on ground(x, y) (the working datum): a floor at the outline's lowest ground, the roofs where the photos
     have them.  `slopes`: [material, [[x, y, height over the wall's top], ...]] (blender/generic.py)"""
@@ -229,15 +243,12 @@ def halls(ground):
     def low_high(p):
         h = [ground(x, y) for x, y in p]
         return min(h), max(h)
-
-    def rnd(faces, mat):
-        return [[mat, [[round(x, 2), round(y, 2), round(z, 3)] for x, y, z in q]] for q in faces]
     for h in HOUSES:
         eave, faces = _hips(h['rects'], h['o'], h['deg'], h['pitch'])
         p = list(Polygon(eave).buffer(-0.5, join_style=2).exterior.coords)[:-1]
         a, b = low_high(p)
         zt = datum.up(*h['o'], h['eaves'])
-        out.append(_hall(h['id'], p, h['levels'], min(a, zt - 2.6), b, zt, pitched=True, eave=_ring(eave), slopes=rnd(faces, 'roof_slate')))
+        out.append(_hall(h['id'], p, h['levels'], min(a, zt - 2.6), b, zt, pitched=True, eave=_ring(eave), slopes=_rnd(faces, 'roof_slate')))
         out[-1]['win'] = dict(sill=round(out[-1]['fh'] - 2.0, 2), head=0.6)          # (1.4 m high, under the eaves)
     for i, p, z, n, par, mat in FLATS:
         a, b = low_high(p)
@@ -245,15 +256,12 @@ def halls(ground):
         out.append(_hall(i, p, n, a, b, datum.up(c.x, c.y, z), parapet=par))
         if mat == 'white':
             out[-1]['roof_mat'] = 'plaster_white'
-    for i, p, over, n, par, mat in OVER:
-        a, b = low_high(p)
-        out.append(_hall(i, p, n, a, b, float(np.mean([ground(x, y) for x, y in p])) + over, parapet=par, roof_mat='plaster_white'))
     by = {q['id']: q for q in out}
     for i, o, deg, L, W, lift, inset, pitch in ((991311, GYM_W, GYM_W_DEG, 31.9, 44.0, 0.4, 3.0, 0.03), (991313, GYM_E, GYM_E_DEG, 34.4, 40.6, 0.15, 0.6, 0.03)):
         f = _frame(o, deg)                       # (their white sheet roofs, ridged north - south)
-        by[i]['slopes'] = rnd(_gable(f(L, 0.0), deg + 90.0, W, L, pitch, lift, inset), 'plaster_white')
+        by[i]['slopes'] = _rnd(_gable(f(L, 0.0), deg + 90.0, W, L, pitch, lift, inset), 'plaster_white')
         r = Polygon(_rect(o, deg, inset, L - inset, inset, W - inset))
-        by[i]['slopes'] += rnd([[(*q[0], 0.0), (*q[1], 0.0), (*q[1], lift), (*q[0], lift)] for q in zip(
+        by[i]['slopes'] += _rnd([[(*q[0], 0.0), (*q[1], 0.0), (*q[1], lift), (*q[0], lift)] for q in zip(
             list(r.exterior.coords)[:-1], list(r.exterior.coords)[1:])], 'plaster_white')
     for i, q in PENTS.items():
         by[i]['pents'] = [[x, y, L, W, round(math.radians(d), 4), h] for x, y, L, W, d, h in q]
@@ -264,14 +272,7 @@ def halls(ground):
         if i not in PENTS and not q.get('pitched'):
             q['bare'] = True
     for g, mat in ((HUT, 'roof_slate'), (TILED, 'roof_giwa'), (ROW, 'roof_slate')):
-        p = _rect(g['o'], g['deg'], 0.0, g['L'], 0.0, g['W'])
-        p = list(Polygon(p).buffer(-0.35, join_style=2).exterior.coords)[:-1]
-        a, b = low_high(p)
-        zt = float(np.mean([ground(x, y) for x, y in p])) + g['eaves'] if g is ROW else datum.up(*g['o'], g['eaves'])
-        f, L, W, k = _frame(g['o'], g['deg']), g['L'], g['W'], 0.35
-        ends = [[(*f(u, k), 0.0), (*f(u, W - k), 0.0), (*f(u, W / 2), g['pitch'] * (W / 2) - 0.05)][::d] for u, d in ((L - k, 1), (k, -1))]
-        out.append(_hall(g['id'], p, g['levels'], a, b, zt, pitched=True, eave=_ring(_rect(g['o'], g['deg'], 0.0, L, 0.0, W)),
-                         slopes=rnd(_gable(g['o'], g['deg'], L, W, g['pitch']), mat) + rnd(ends, 'plaster_white')))
+        out.append(gabled(g, mat, ground))
         if g is HUT:
             out[-1]['win'] = dict(sill=round(out[-1]['fh'] - 2.0, 2), head=0.6)
     return out

@@ -1010,6 +1010,7 @@ def build_generic(b, rnd):
         st['wall'] = 'plaster_cream'
     if b['id'] in WALL:
         st['wall'] = WALL[b['id']]
+    st['wall'] = b.get('wall', st['wall'])      # (... or the hall's own, a house of two bodies: tools/sfsround97.py)
     if b['id'] in FRAME:
         st['frame'] = FRAME[b['id']]
     pitched = style in ('stone', 'house', 'stone_pale')
@@ -1023,7 +1024,7 @@ def build_generic(b, rnd):
     zt = z0 + nf * fh
     if style == 'gym':
         nf, fh = 1, nf * fh
-    shop = style == 'city' and rnd.random() < 0.45
+    shop = style == 'city' and rnd.random() < 0.45 and not b.get('home')     # (home: a house, no shop front)
     door = entry_edge(poly, b.get('entry')) if style in ENTRY else None
     wing = WING_UP[b['id']](b, poly) if b['id'] in WING_UP else None
     ups = [1 if wing and frozenset((poly[i], poly[(i + 1) % len(poly)])) in wing[0] else 0 for i in range(len(poly))]

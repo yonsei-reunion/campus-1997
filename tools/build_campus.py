@@ -44,6 +44,7 @@ import eng97
 import town97
 import yeonhui97
 import sfs97
+import sfsround97
 import east97
 import walkguard97
 import kwangbok97
@@ -339,7 +340,7 @@ GONE_NEW = {472512292}              # (left out since the planting was laid: the
 # corner, GUEST97 below; small houses on 행정동's, tools/hangjeong97.py; reference/고증/3.1 「3.1.1」 「그 밖의 건물의 1997년」).  They go after
 # the planting with every list as it was (GONE_KEEP: nothing round them is cleared), their sites lawn
 # (서울외국인학교: OSM's halls are the school of today, tools/sfs97.py: the same way)
-GONE_KEEP = {472534641, 722550503} | sfs97.GONE
+GONE_KEEP = {472534641, 722550503} | sfs97.GONE | sfsround97.GONE
 GONE_1997.update({k_: None for k_ in GONE_KEEP})
 GONE_LAWN |= GONE_KEEP
 GONE_NEW |= GONE_KEEP
@@ -7820,6 +7821,11 @@ print('연희동 집:', yeonhui97.rebase(buildings, ground_h))
 # 서울외국인학교's west half: the hill its yards stood on in 1997, dug since (tools/sfs97.py HILL, reference/고증/2.8.2)
 _sfs_took, SFS97_NEAR = sfs97.lay(Hn, X, Y, FIXED, harmonic_fill)
 print('서울외국인학교 서쪽 반의 언덕:', SFS97_NEAR)
+# ... and round the school: the hill north of it, the houses' ground east of it, the road's bend west (tools/sfsround97.py)
+_far_z = lambda x_, y_: ndimage.map_coordinates(Hf, [(np.atleast_1d(y_) + tf['half']) / tf['step'], (np.atleast_1d(x_) + tf['half']) / tf['step']],
+                                                order=1, mode='nearest')
+_sfr_took, SFSROUND_NEAR = sfsround97.lay(Hn, X, Y, lambda x_: _far_z(x_, np.full(np.shape(x_), NEAR_HALF)), FIXED, harmonic_fill)
+print('서울외국인학교 둘레의 땅:', SFSROUND_NEAR)
 # 무악학사 · 북문 (tools/muak.py NORTH): the patch north of the grid (x -60 .. 340, y 800 .. 1280), from the grid's last
 # change; the 1997 roads' beds on it and the courts' pads
 _mk_far = ndimage.gaussian_filter(np.array(tf['rows_south_to_north'], np.float64), 0.7)     # (the far ring as the web draws it)
@@ -7840,6 +7846,11 @@ print('무악학사 · 북문 땅: %.1f .. %.1f m, roads %s, courts %s' % (HN.mi
 def ground_tn(x, y):
     """the ground as saved, both patches too"""
     return muak.sample_n(HN, x, y) if muak.in_patch(x, y) else ground_t(x, y)
+
+
+def ground_out(x, y):
+    """... and past the grid and its patches, the far terrain (its 100 m cells)"""
+    return float(_far_z(x, y)[0]) if y > NEAR_HALF and not muak.in_patch(x, y) else ground_tn(x, y)
 # (Hf, the far ring: above, 동네 땅)
 # ---------------------------------------------------------------------------
 # Building name markers (bird's-eye pins, walk-mode labels, big map).  One per name, over its largest footprint.
@@ -7852,7 +7863,7 @@ GONE_SITES = [(GONE_1997[b['id']], Polygon(b['footprint'])) for b in buildings i
 FIELD_GONE_SITES = [Polygon(b['footprint']) for b in buildings if b['id'] in FIELD_GONE]
 GONE_KEEP_SITES = [Polygon(b['footprint']) for b in buildings if b['id'] in GONE_KEEP]
 HILL_GONE_SITES = [Polygon(b['footprint']) for b in buildings if b['id'] in HILL_GONE]
-SFS_GONE_SITES = [Polygon(b['footprint']) for b in buildings if b['id'] in sfs97.GONE]
+SFS_GONE_SITES = [Polygon(b['footprint']) for b in buildings if b['id'] in sfs97.GONE | sfsround97.GONE]
 # (blender/build.py draws each hall's colours and roof clutter from one stream in this list's order: it still draws
 # for these at their old place, `at`, so that the halls after them keep their looks)
 RND_GHOSTS = [{**{k_: v_ for k_, v_ in b.items() if k_ != 'entry'}, 'at': i_ - j_}
@@ -10499,6 +10510,10 @@ _ypaint([_old_aprons.difference(unary_union(LATE_SITES).buffer(3.5))], _yg)
 _sfs_rims = unary_union([p_.buffer(5.4) for p_ in SFS_GONE_SITES]).difference(unary_union(
     [LineString(p_['pts']).buffer(p_['w'] / 2 + 0.5) for p_ in paths_out if len(p_['pts']) > 1]))
 _ypaint([g_ for g_ in getattr(_sfs_rims, 'geoms', [_sfs_rims]) if g_.area > 1.0], _yg)
+# (... and today's ways round it that 1997 does not have: tools/sfsround97.py)
+_sfr_keep = unary_union([LineString(q_).buffer(p_['w'] / 2) for p_ in sfsround97.repath(paths_out) for q_ in [p_['pts']] if len(q_) > 1])
+_sfr_old = sfsround97.old_roads(paths_out).difference(_sfr_keep)
+_ypaint([g_ for g_ in getattr(_sfr_old, 'geoms', [_sfr_old]) if g_.area > 1.0], _yg)
 _ypaint([SCI_COURT97.union(flight_zone(SCI_DOOR, SCI_N, 8.8, 7.0))], _yp)
 _ypaint([SCI_BANK97.difference(SCI_COURT97)], _yg)   # (과학관 마당 둘레: the bank planted; its drive asphalt, _ga below)
 _ypaint([sci_poly([(-121.0, -12.0), (-86.0, 15.5), (-88.5, 18.6), (-123.5, -8.9)])], _yg)   # (the hedge's bed: SCI_YARD)
@@ -11539,9 +11554,13 @@ _ypaint([g_ for g_ in (_mk_floor.geoms if hasattr(_mk_floor, 'geoms') else [_mk_
 FIELDHILL_WOODS = fieldhill97.woods(FIELD_POLY, _fh_halls)      # (대운동장 북쪽 언덕: the woods' floor; its track and paths bare)
 _ypaint(FIELDHILL_WOODS, _gf)
 _ypaint(fieldhill97.bare(), _gd)
-SFS_WOOD = yeonhui97.wood([b_['footprint'] for b_ in buildings] + [list(p_.exterior.coords) for p_ in sfs97.outlines()], [(p_['pts'], p_['w']) for p_ in paths_out if len(p_['pts']) > 1])
+SFS_WOOD = yeonhui97.wood([b_['footprint'] for b_ in buildings] + [list(p_.exterior.coords) for p_ in sfs97.outlines() + sfsround97.outlines()], [(p_['pts'], p_['w']) for p_ in paths_out if len(p_['pts']) > 1])
 _ypaint(SFS_WOOD, _gf)                       # (서울외국인학교 서쪽 언덕: the wood's floor; yeonhui97)
 _ypaint(sfs97.lots(), _ga)                    # (서울외국인학교: the buses' car park and the north-east lot of 1997; sfs97)
+# (round the school: the woods' floor, the rubble, the lanes and yards of 1997; today's ways went to lawn above; sfsround97)
+_ypaint(sfsround97.floors(_sfr_keep), _gf)
+_ypaint([sfsround97.LOT], _gd)
+_ypaint(sfsround97.roads(), _ga)
 DONGMUN_WOODS, DONGMUN_WALK = dongmun.splat_paint()       # (동문 둘레, x < 641: the knoll's woods, the walk south of 청송길)
 _ypaint([g_ for g_ in getattr(DONGMUN_WOODS, 'geoms', [DONGMUN_WOODS]) if g_.geom_type == 'Polygon'], _gf)
 _ypaint([DONGMUN_WALK], _gp)
@@ -13202,10 +13221,11 @@ for k_ in ('trees', 'shrubs'):
 print('행정동 자리의 집들: %d, 영빈관 자리 곁채, aside %d' % (len(hangjeong97.HOUSES), _hj_moved))
 # 서울외국인학교 as the 1997-07-28 scans have it (tools/sfs97.py, reference/고증/2.8.2 「서울외국인학교의 건물」): at the halls'
 # very end; what the planting put on their ground steps aside, each in its place in the list
-SFS_HALLS = sfs97.halls(ground_tn)
+SFS_HALLS = sfs97.halls(ground_tn) + sfsround97.halls(ground_out)       # (and the houses round the school: tools/sfsround97.py)
 buildings += SFS_HALLS
-_sfs_all = unary_union(sfs97.outlines())
-_sfs_rim = unary_union([_sfs_all.buffer(1.6), *[p_.buffer(0.5) for p_ in sfs97.lots()]])
+_sfs_all = unary_union(sfs97.outlines() + sfsround97.outlines())
+_sfs_rim = unary_union([_sfs_all.buffer(1.6), *[p_.buffer(0.5) for p_ in sfs97.lots() + sfsround97.roads()]])
+out['paths'] = sfsround97.repath(out['paths'])
 _sfs_n = {}
 for k_ in ('trees', 'shrubs'):
     for t_ in out[k_]:
@@ -14223,6 +14243,9 @@ print('화단 앞 마당 1997: shrubs off %d, ginkgo dropped 1' % (_lp_n - len(o
 SFS_WOOD_TREES = yeonhui97.wood_trees(SFS_WOOD, out['trees'], muak.woods_fill)
 out['trees'] += SFS_WOOD_TREES
 print('서울외국인학교 서쪽 언덕: trees in the wood', len(SFS_WOOD_TREES))
+SFS_ROUND_TREES = sfsround97.trees(out['trees'], _sfr_keep, muak.woods_fill)
+out['trees'] += SFS_ROUND_TREES
+print('서울외국인학교 둘레: trees in the woods and the row', len(SFS_ROUND_TREES))
 print('도서관 남쪽 가운데 화단 1997 식재: shrubs %d (set off the asphalt and walks: %s m), trees %d' % (
     len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 
