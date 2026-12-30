@@ -999,6 +999,7 @@ def build_generic(b, rnd):
         poly.reverse()
     fh = b.get('fh', FH_AT.get(b['id'], FH[style]))      # (fh: build_campus.py's own storey height, tools/muak.py)
     st.update(SILL_AT.get(b['id'], {}))
+    st.update(b.get('win', {}))        # (window sill and head of its own: tools/sfs97.py's low storeys)
     z0 = b['base']
     nf = b['levels']
     mb = MeshBuilder('bld_%s' % b['id'])
@@ -1034,7 +1035,7 @@ def build_generic(b, rnd):
     for i in range(len(poly)):
         up = ups[i]
         mid_ = ((poly[i][0] + poly[(i + 1) % len(poly)][0]) / 2, (poly[i][1] + poly[(i + 1) % len(poly)][1]) / 2)
-        wall_edge(mb, poly[i], poly[(i + 1) % len(poly)], z0, (zt if pitched or hip else zt + par) + up * fh, nf + up, fh,
+        wall_edge(mb, poly[i], poly[(i + 1) % len(poly)], z0, (zt if pitched or hip or b.get('pitched') else zt + par) + up * fh, nf + up, fh,
                   st, rnd, ground_floor_shop=shop, door=(door[1], style, b['entry']) if door and door[0] == i else None,
                   back=back.edges[i].back if back.on else None,
                   skip_windows=any(math.dist(mid_, q_) < 1.0 for q_ in blank))
@@ -1042,7 +1043,14 @@ def build_generic(b, rnd):
         for a_, b_ in wing[2]:          # the wing's storey over the lower roof
             wall_edge(mb, a_, b_, zt, zt + fh + 0.9, 1, fh, st, rnd, found=False)
         parapet_and_roof(mb, wing[1], zt + fh, st, rnd, clutter=False)
-    if plan:
+    for mat_, q_ in b.get('slopes', ()):     # (a roof's faces worked out by build_campus.py: tools/sfs97.py)
+        mb.face([(x_, y_, zt + dz_) for x_, y_, dz_ in q_], mat_)
+    if b.get('pitched'):               # (... with no flat roof under them: the soffit and the fascia round the eaves)
+        ev = [tuple(p_) for p_ in b['eave']]
+        mb.face([(x_, y_, zt - 0.02) for x_, y_ in ev[::-1]], 'plaster_white')
+        for p_, q_ in zip(ev, ev[1:] + ev[:1]):
+            mb.quad((*p_, zt - 0.2), (*q_, zt - 0.2), (*q_, zt), (*p_, zt), 'frame_white')
+    elif plan:
         PLAN_ROOF[b['id']](mb, b, zt, st)
     elif pitched and b['id'] in ROOF_AT:
         ra = ROOF_AT[b['id']]
@@ -1068,13 +1076,14 @@ def build_generic(b, rnd):
             barrel_roof(mb, cx, cy, L, W, ang, zt, rise=b.get('rise', 0.22))
     else:
         roof = 'roof_green' if (style == 'city' and rnd.random() < 0.6) else 'roof_flat'
+        roof = b.get('roof_mat', roof)
         at = None
         if 'roof' in b and 'clutter' in b['roof']:      # (과학관: on the south-west wing, south of the penthouse)
             r_ = b['roof']
             at = (r_['o'][0] + r_['t'][0] * r_['clutter'][0] - r_['t'][1] * r_['clutter'][1],
                   r_['o'][1] + r_['t'][1] * r_['clutter'][0] + r_['t'][0] * r_['clutter'][1],
                   60.0, 8.0, math.atan2(r_['t'][1], r_['t'][0]))
-        parapet_and_roof(mb, poly, zt, st, rnd, roof_mat=roof, clutter=style != 'city', at=at, par=par, pents=b.get('pents'))
+        parapet_and_roof(mb, poly, zt, st, rnd, roof_mat=roof, clutter=style != 'city' and not b.get('bare'), at=at, par=par, pents=b.get('pents'))
         if b['id'] in ROOF_EXTRAS:
             b['fh_up'] = fh if wing else 0.0
             ROOF_EXTRAS[b['id']](mb, b, zt + (fh if wing else 0.0), st)
