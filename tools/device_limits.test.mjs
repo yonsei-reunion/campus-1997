@@ -7,6 +7,7 @@ import { existsSync, openSync, readdirSync, readFileSync, readSync, closeSync } 
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DEVICES, LIMITS, judge, imagesWithoutKtx } from './lib/device_rules.mjs';
+import { RIDERS } from '../web/src/scooterrules.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = (f) => path.join(ROOT, 'web/public', f);
@@ -116,4 +117,8 @@ test('시작 전에 받는 작은 사본이 지금 원본에서 만든 것(아�
 test('아이폰의 먼 건물 대역이 지금 GLB 에서 만든 것(아니면 node tools/far_cells.mjs <포트>)', () => {
   const { src } = json('web/public/assets/models/far/index.json');
   for (const k of ['buildings', 'landmarks']) assert.equal(sha1(pub(`assets/models/campus_${k}.glb`)), src[k], k);
+});
+
+test('스쿠터 태워주기: 운전하는 친구마다의 스쿠터 모델이 있음', () => {
+  for (const { bike } of RIDERS) assert.ok(existsSync(pub(`assets/models/props/${bike.model}.glb`)), `${bike.model}: blender/build.py -- scooters`);
 });

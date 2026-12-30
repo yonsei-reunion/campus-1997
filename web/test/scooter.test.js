@@ -1,7 +1,7 @@
-// 스쿠터 태워주기: 자료(scooterrules.js · scooterroutes.js)와 셈
+// 스쿠터 태워주기: 자료(scooterrules.js · scooterroutes.js)와 셈. 모델 파일이 있는지는 tools/device_limits.test.mjs
+// (Worker 배포의 시험은 web/public/assets 를 받지 않음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { RIDERS, FRIENDS, COURSES, BARS, RIDE, Line, lineOf, lengthOf, friendsFor, step, drive, Comfort, score, readRecords, addRecord } from '../src/scooterrules.js';
 import { GAME_LIST, NO_RANK } from '../src/games.js';
 
@@ -37,7 +37,6 @@ test('스쿠터: 운전하는 친구와 타는 친구는 겹치지 않고, 스�
   assert.equal(new Set(ids).size, ids.length);
   for (const k of ['model', 'vmax', 'pull', 'brake', 'grip', 'turn', 'climb', 'soft']) assert.equal(new Set(RIDERS.map((r) => r.bike[k])).size, RIDERS.length, k);
   for (const { bike } of RIDERS) {
-    assert.ok(fs.existsSync(new URL(`../public/assets/models/props/${bike.model}.glb`, import.meta.url)), bike.model);
     for (const [name, f] of BARS) assert.ok(f(bike) > 0 && f(bike) <= 1, `${bike.name} ${name}`);
   }
 });
