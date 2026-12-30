@@ -7531,6 +7531,12 @@ print('북쪽 땅 (격자 안):', NORTH97_GRADE)
 MUAK = muak.road()
 _mk_took, _mk_n, _mk_dz = muak.grade(Hn, X, Y, FIXED, MUAK)
 FIXED[_mk_took] = True
+_mk_mouth, _mk_mouth_dz = muak.mouth(Hn, X, Y)        # (the mouth at the bend: one slope, as the frames have it)
+FIXED[_mk_mouth] = True
+print('무악학사 길 어귀: %d nodes on the plane, most %.2f m' % (int(_mk_mouth.sum()), _mk_mouth_dz))
+_er_took, _er_dz = gyoyuk97.east_road(Hn, X, Y)       # (연희관 동쪽 길: level by the hall, then one grade up)
+FIXED[_er_took] = True
+print('연희관 동쪽 길: %d nodes, most %.2f m' % (int(_er_took.sum()), _er_dz))
 # 서문으로 나가는 길 (tools/seomun.py, reference/고증/3.22_서문.md): the ground round the gate, the road west of 과학관 down to
 # the 대운동장's north-east and 연희로10길 out of the gate on the 1997 photos' heights (2 - 7 m under the grid's), late: the
 # planting has read the ground as it was; the 대운동장's bank round the oval smoothed again to it

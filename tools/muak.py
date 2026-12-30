@@ -215,6 +215,27 @@ def grade(Hn, X, Y, FIXED, line, s1=S_GRID + 12.0, ramp=(0.0, 18.0)):
     return took, int((w > 0).sum()), float(np.abs(Hn[m] - h0).max())
 
 
+# the mouth at the bend north-east of 대우관 (reference/고증/3.21.1 「모퉁이 어귀의 면」): one plane rising 13 % to the
+# north-east, 333 pairs' heights on a 2 m grid within 0.19 m (1996 - 1999 frames), (above sea level at (198, 568), per m x, per m y).
+# The bend's nodes, set level for the east road (77.3 m), had held it flat, and the north road rose 3 m in the next 6 m
+MOUTH97 = (78.80, 0.098, 0.085)
+MOUTH97_AT = Polygon([(188.0, 560.0), (199.0, 560.0), (207.0, 571.0), (210.0, 578.0), (206.0, 581.0), (198.0, 581.0), (186.0, 571.0)])
+
+
+def mouth(Hn, X, Y, ease=7.0):
+    """the mouth's nodes onto MOUTH97 (after grade(), over the bend's own), eased out over `ease` m.  Returns (the nodes
+    it took, the most one moved)"""
+    d = shapely.distance(MOUTH97_AT, shapely.points(X, Y))
+    w = np.clip(1.0 - d / ease, 0, 1)
+    w = w * w * (3 - 2 * w)
+    z0, kx, ky = MOUTH97
+    m = w > 0
+    zs = np.array([datum.up(x, y, z0 + kx * (x - 198.0) + ky * (y - 568.0)) for x, y in zip(X[m], Y[m])])
+    h0 = Hn[m]
+    Hn[m] = h0 * (1 - w[m]) + zs * w[m]
+    return w > 0.999, float(np.abs(Hn[m] - h0).max())
+
+
 def takeup(paths_out):
     """OSM's road north of the corner and its walk west of it: (their lines, the polygons their paving covered)"""
     old = []

@@ -106,6 +106,37 @@ DRIVE_BANK = (4.0, 8.5)                   # (m off the drive's middle, east, fro
 SHOULDER_S = 92.0
 
 
+# 연희관 동쪽 길 (campus.json's drive (118.8, 335.6) - (132.1, 379.3) and on up EAST_LINK; reference/고증/3.5.1.2 「연희관
+# 동쪽 길」): level by the hall's east wall at 55.2 m, then 18 % up from (131, 376) (1996 - 1999 frames, within 0.11 m;
+# under the trees y 350 - 380 only the leafless pair 27/15 x 27/16 of 1996, 49 windows along the wall 55.17 +- 0.19 m).
+# The hill's slope had come down to the wall and bulged the road to 57.8 m at (131, 373), 1.5 m over the junction north
+EAST_ROAD = LineString([(118.8, 335.6), (132.1, 379.3), (137.7, 396.5)])
+EAST_ROAD_PROF = [(0.0, 54.95), (9.5, 55.2), (42.4, 55.2), (45.68, 55.75), (63.77, 59.06)]      # (s along it, 해발)
+EAST_ROAD_HALF = 4.0
+EAST_ROAD_Y = (340.0, 391.0)              # (south of it the forecourt's, north of it annex97's)
+EAST_ROAD_EASE = ((375.0, 387.0), (12.0, 3.0))     # (the hill's foot east of it: eased over 12 m, by the junction 3 m)
+EAST_ROAD_WEST = 5.0
+# the road behind 연희관 where it comes in (seven to ten pairs a place): the nodes, 해발
+BACK_NODES = [(120.0, 385.0, 55.2), (125.0, 385.0, 55.5), (130.0, 385.0, 56.3), (125.0, 380.0, 55.45), (130.0, 380.0, 55.65)]
+
+
+def east_road(Hn, X, Y, up=datum.up):
+    """연희관 동쪽 길's bed (after grade(), annex97 and the woods), late.  Returns (the nodes on the road, the most moved)"""
+    pts = shapely.points(X, Y)
+    s, d = shapely.line_locate_point(EAST_ROAD, pts), shapely.distance(EAST_ROAD, pts)
+    ease = np.where(_cross(EAST_ROAD, s, X, Y) > 0, EAST_ROAD_WEST, np.interp(Y, *EAST_ROAD_EASE))
+    w = np.clip(1.0 - (d - EAST_ROAD_HALF) / ease, 0.0, 1.0) * ((Y >= EAST_ROAD_Y[0]) & (Y <= EAST_ROAD_Y[1]))
+    H0 = Hn.copy()
+    for j, i in zip(*np.nonzero(w)):
+        z = up(X[j, i], Y[j, i], float(np.interp(s[j, i], *zip(*EAST_ROAD_PROF))))
+        Hn[j, i] += (z - Hn[j, i]) * w[j, i]
+    for x, y, z in BACK_NODES:
+        j, i = np.unravel_index(np.argmin((X - x) ** 2 + (Y - y) ** 2), X.shape)
+        assert X[j, i] == x and Y[j, i] == y, (x, y)
+        Hn[j, i], w[j, i] = up(x, y, z), 1.0
+    return w > 0.999, float(np.abs(Hn - H0).max())
+
+
 def _cross(ls, s, X, Y):
     """(the line's direction at s) x (the node - its foot): > 0 left of the line"""
     a = shapely.line_interpolate_point(ls, np.clip(s - 0.5, 0.0, ls.length))
