@@ -21,6 +21,13 @@ const OUT = path.join(MODELS, 'campus');
 const CELL = 160, BIG = 200;
 const KINDS = { buildings: 'campus_buildings.glb', landmarks: 'campus_landmarks.glb' };
 const BASE = /walk_stairs|amphitheater/;
+// the small houses outside 서문 (tools/seomunway97.py: ids from 993200, the lane's 34, then those south of 성산로) in cells
+// of their own, BLOCK m: past `near` m they are drawn as the cell's stand-in, one plain mesh within `err` m
+// (web/src/farlod.js).  In the 160 m cells each of seven drew its own twenty materials (TECH_NOTE 「성능: 서문 밖의 집」)
+const BLOCK = 50, HOUSES = [993200, 993400], NEAR = { near: 60, err: 0.12 }, houseCell = (names, x, z) => {
+  const id = +(/bld_(\d+)/.exec(names)?.[1] ?? 0);
+  return id < HOUSES[0] || id >= HOUSES[1] ? null : `${900 + Math.floor(x / BLOCK)}_${Math.floor(z / BLOCK)}`;
+};
 const CAMPUS = path.join(here, '../web/public/data/campus.json');
 
 function readGLB(file) {
@@ -110,7 +117,7 @@ function split(kind, file, codec) {
     const drape = json.meshes[n.mesh].primitives.some((p) => json.materials?.[p.material]?.name === 'terrain_drape');
     const [x0, z0, x1, z1] = it.box;
     const key = BASE.test(names) || drape || x1 - x0 > BIG || z1 - z0 > BIG ? 'base'
-      : `${Math.floor((x0 + x1) / 2 / CELL)}_${Math.floor((z0 + z1) / 2 / CELL)}`;
+      : houseCell(names, (x0 + x1) / 2, (z0 + z1) / 2) ?? `${Math.floor((x0 + x1) / 2 / CELL)}_${Math.floor((z0 + z1) / 2 / CELL)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(it);
   }
@@ -173,7 +180,7 @@ function split(kind, file, codec) {
     if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(glb)) fs.writeFileSync(dst, glb);
     const box = list.reduce((b, it) => [Math.min(b[0], it.box[0]), Math.min(b[1], it.box[1]), Math.max(b[2], it.box[2]), Math.max(b[3], it.box[3])],
       [Infinity, Infinity, -Infinity, -Infinity]).map((v) => Math.round(v * 10) / 10);
-    out.push({ file: name, kind, cell: key === 'base' ? null : key.split('_').map(Number), box, bytes: glb.length,
+    out.push({ file: name, kind, cell: key === 'base' ? null : key.split('_').map(Number), box, bytes: glb.length, ...(+key.split('_')[0] > 500 ? NEAR : {}),
       materials: [...new Set(materials.map((m) => m.name))].sort() });
   }
   return out;

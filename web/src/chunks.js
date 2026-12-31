@@ -110,7 +110,7 @@ export class CampusChunks {
       for (let tries = 0; tries < 20; tries++) {
         await texturesReady(f.meshes);
         try {
-          const r = await cellStandIn(f.meshes, this.lib, f.file, this.pause);
+          const r = await cellStandIn(f.meshes, this.lib, f.file, this.pause, f.err);
           if (r) {
             this.onPrepare?.(r.group);
             this.groups[f.kind].add(r.group);
@@ -127,14 +127,14 @@ export class CampusChunks {
   }
 
   // each cell drawn whole, or as its stand-in past FAR_IN m from the camera (pos: three's frame); the height over the
-  // halls' roofs counts too (the bird's-eye view)
+  // halls' roofs counts too (the bird's-eye view); a cell with its own `near` past that many (tools/split_glb.mjs)
   updateLod(pos) {
     const x = pos.x, y = -pos.z, up = Math.max(0, pos.y - 80);
     for (const f of this.files) {
       const st = f.far;
       if (!st) continue;
       const d = Math.hypot(away(f, x, y), up);
-      const on = !this.lodOff && (st.on ? d > FAR_OUT : d > FAR_IN);
+      const on = !this.lodOff && (f.near ? d > (st.on ? f.near - 4 : f.near) : st.on ? d > FAR_OUT : d > FAR_IN);
       if (on === st.on) continue;
       st.on = on;
       st.group.visible = on;

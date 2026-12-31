@@ -3,8 +3,8 @@
 // than one (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Each cell's file gets a stand-in for that distance:
 // its opaque meshes (some forty, one a material) as one or two of the plain-colour material (materials.js solid),
 // each corner coloured by its material's colour and the mean of its colour texture (roughness and metalness alike),
-// made lighter by meshoptimizer within ERR metres (farlod.worker.js). The baked shade, the atmosphere and the baked
-// sun shadow come with that material. The transparent and the cut-out ones (ivy, glass doors) stay as they are.
+// made lighter by meshoptimizer within ERR metres (farlod.worker.js; a cell's own `err`: the houses outside 서문,
+// tools/split_glb.mjs). The baked shade, the atmosphere and the baked sun shadow come with that material. The transparent and the cut-out ones (ivy, glass doors) stay as they are.
 // The walker's walls, the notes' rays and the shadow cache's first pass keep reading the cell's own meshes (hidden
 // ones are hit alike); the stand-in casts the static shadow in their place while it is shown.
 import * as THREE from 'three';
@@ -88,7 +88,7 @@ function plainOf(m, lib) {
 
 // The stand-in of a cell's meshes: { group, shown: the meshes it stands for } or null (nothing to stand for);
 // throws 'later' while a texture is still coming
-export async function cellStandIn(meshes, lib, name, pause) {
+export async function cellStandIn(meshes, lib, name, pause, err = ERR) {
   const sets = { plain: [], baked: [] };
   const shown = [];
   for (const o of meshes) {
@@ -140,7 +140,7 @@ export async function cellStandIn(meshes, lib, name, pause) {
       else { for (let i = 0; i < n; i++) idx[i0 + i] = v0 + i; i0 += n; }
       v0 += n;
     }
-    const r = await simplify({ pos, nrm, solid, bake, idx, err: ERR });
+    const r = await simplify({ pos, nrm, solid, bake, idx, err });
     if (!r.idx.length) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
