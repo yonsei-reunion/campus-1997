@@ -92,6 +92,8 @@ def build():
     # value: the boxwood verge stops that much short of the north end, with a round end, the sidewalk paved out to
     # the carriageway's kerb in front of it (the gate's side road, 1997 photo)
     mouths = [tuple(m) + (0.0,) * (6 - len(m)) for m in R.get('mouths', [])]
+    # [side, s0, s1, o]: there a mouth's asphalt ends at offset o (default: past the planting strip)
+    outers = R.get('mouth_outer', [])
     # the openings in the verge on each side, [s0, s1, turn] (turn: a side road's, the yellow line turns in round the
     # verge's end); those closer than two round ends merged
     vbreaks = {}
@@ -331,22 +333,24 @@ def build():
                     quad([P(u, off, 0), P(v, off, 0), P(v, off, WZ), P(u, off, WZ)])
         # in a strip opening the sidewalk's edge goes down to the terrain, and the strip's ends face it (as below, the
         # plain cross-section)
+        lo_w, hi_w = cut(m, e_walk)                     # (none where the mouth itself has taken the sidewalk away)
         for w0, w1 in brk:
-            u, v = max(sa, w0), min(sb, w1)
-            if v - u > 1e-3:
-                q_mat[0] = KERB
-                f = [P(u, e_walk, -0.8), P(v, e_walk, -0.8), P(v, e_walk, WZ), P(u, e_walk, WZ)]
-                quad([f[1], f[0], f[3], f[2]])
+            for u, v in ((max(sa, w0), min(sb, w1, lo_w)), (max(sa, w0, hi_w), min(sb, w1))):
+                if v - u > 1e-3:
+                    q_mat[0] = KERB
+                    f = [P(u, e_walk, -0.8), P(v, e_walk, -0.8), P(v, e_walk, WZ), P(u, e_walk, WZ)]
+                    quad([f[1], f[0], f[3], f[2]])
             for w in (w0, w1):
-                if sa < w < sb and not at_wall(side, w):
+                if sa < w < sb and not lo_w < w < hi_w and not at_wall(side, w):
                     q_mat[0] = KERB
                     q = [P(w, e_walk, -0.8), P(w, e_strip, -0.8), P(w, e_strip, WZ), P(w, e_walk, WZ)]
                     quad(q)
                     quad([q[1], q[0], q[3], q[2]])
         # the flush asphalt of the mouth, out past the strip onto the terrain's own asphalt, with a skirt beneath
-        k = int(math.ceil((e_strip + 0.6 - e_lane) / 0.4))
+        e_out = next((o for sd, w0, w1, o in outers if sd == side and w0 <= (sa + sb) / 2 <= w1), e_strip + 0.6)
+        k = int(math.ceil((e_out - e_lane) / 0.4))
         for i in range(k):
-            p0, p1 = e_lane + (e_strip + 0.6 - e_lane) * i / k, e_lane + (e_strip + 0.6 - e_lane) * (i + 1) / k
+            p0, p1 = e_lane + (e_out - e_lane) * i / k, e_lane + (e_out - e_lane) * (i + 1) / k
             (l0, h0), (l1, h1) = cut(m, p0), cut(m, p1)
             u0, v0, u1, v1 = max(sa, l0), min(sb, h0), max(sa, l1), min(sb, h1)
             if v0 - u0 < 1e-4 and v1 - u1 < 1e-4:
@@ -354,11 +358,11 @@ def build():
             v0, v1 = max(u0, v0), max(u1, v1)
             q_mat[0] = 'asphalt'
             quad([P(u0, p0, 0), P(v0, p0, 0), P(v1, p1, 0), P(u1, p1, 0)])
-        lo, hi = cut(m, e_strip + 0.6)
+        lo, hi = cut(m, e_out)
         u, v = max(sa, lo), min(sb, hi)
         if v - u > 1e-3:
             q_mat[0] = 'asphalt'
-            f = [P(u, e_strip + 0.6, -0.8), P(v, e_strip + 0.6, -0.8), P(v, e_strip + 0.6, 0), P(u, e_strip + 0.6, 0)]
+            f = [P(u, e_out, -0.8), P(v, e_out, -0.8), P(v, e_out, 0), P(u, e_out, 0)]
             quad([f[1], f[0], f[3], f[2]])
 
     def at_wall(side, w):
@@ -486,8 +490,10 @@ def build():
     def blank(s, pad):
         return in_cross(s, pad) or (bump is not None and abs(s - bump) < 2.5 + pad)
     # white dashed centre line, solid yellow edge lines along both curbs
+    # (none over a junction open to the road's end on both sides: the 삼거리 in the July 1997 scans)
+    open_ = [min((m[1] for m in mouths if m[0] == side and m[2] > L), default=L) for side in (-1, 1)]
     s = 6.0
-    while s < L - 6:
+    while s < min(L - 6, max(open_) - 3.0):
         if not blank(s, 2) and not blank(s + 3, 2):
             strip_(s, s + 3.0, 0.0, 0.15, 'paint_white')
         s += 8.0
@@ -512,7 +518,8 @@ def build():
     # and in, to the sidewalk's edge (2008 roadview 2381296, s 344 m)
     for side in (-1, 1):
         cutl = [(c - stop_of(c), c + stop_of(c)) for c in crossings] + ([(bump - 4.0, bump + 4.0)] if bump is not None else []) \
-            + [(b0 - RV, b1 + RV) for b0, b1, turn in vbreaks[side] if turn]
+            + [(b0 - RV, b1 + RV) for b0, b1, turn in vbreaks[side] if turn] \
+            + [(m[1], L) for m in mouths if m[0] == side and m[2] > L]          # (a mouth to the road's end: the 삼거리)
         runs = [(4.0, L - 2.0)]
         for c0, c1 in cutl:
             runs = [r for u, v in runs for r in ((u, min(v, c0)), (max(u, c1), v)) if r[1] - r[0] > 0.05]
@@ -544,7 +551,9 @@ def build():
             quad_at(f, o, o + 0.5, -cl_of(c) / 2, cl_of(c) / 2, 'paint_white')
             o += 1.0
         for side in (-1, 1):
-            fb = at(c - side * stop_of(c))
+            # (each before the zebra for its own lane, traffic on the right: the west lane's to the north, as the July
+            # 1997 scans have them at s 551.3 and 541.9; they lay behind it)
+            fb = at(c + side * stop_of(c))
             o0, o1 = (0.0, e_gut) if side > 0 else (-e_gut, 0.0)
             quad_at(fb, o0, o1, -0.2, 0.2, 'paint_white')
     def hump(f, o0, o1, mat, half=0.9, flat=0.5, rise=0.09):

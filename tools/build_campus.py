@@ -10468,6 +10468,13 @@ _ypaint([l_.buffer(w_ / 2 + 0.3, cap_style=c_) for l_, w_, c_ in SEOMUN_OLD if n
 _ypaint([_yclear], _yz)
 _ypaint([YJ_GARDEN.difference(_kept)], _yg)
 _ypaint([YJ_EAST_LAWN], _yg)                   # (용재관 북동쪽: the 2015 forecourt's paving out; YJ_LOT, YJ_BRANCH below)
+# 삼거리 남쪽, 1997 (JN97_* below, reference/고증/2.3.1.1): two pieces of lawn on what was paved there
+# (the bed's north tip, between the walk and the asphalt up to 대강당's terrace: its east kerb in the 1997 and 1999 frames
+# (41.8, 104.1) · (40.5, 107.5) · (39.1, 109.2); its west side under the crown, ± 1.5 m)
+JN97_TIP = Polygon([(33.6, 102.6), (41.2, 102.6), (41.0, 105.6), (40.3, 107.6), (39.3, 109.0), (38.4, 109.3), (37.6, 108.9), (36.2, 106.8)])
+# (and the lawn east of the end steps' foot, its kerb at (40.2, 130.7) · (44.9, 129.9) in the same frames)
+JN97_LAWN = Polygon([(38.2, 131.1), (40.2, 130.7), (42.5, 130.3), (42.5, 134.5), (38.2, 134.5)])
+_ypaint([JN97_TIP, JN97_LAWN], _yg)
 _ypaint([BK_ISLAND], _yg)                   # (백양관 북쪽 주차장 앞 섬: lawn over the strip's place)
 _ypaint([ANNEX_ISLAND], _yg)                 # (학생회관 별관 앞 섬: lawn, the later walks across it cleared)
 # (대강당 진입로 동쪽 관목 띠: lawn under its clipped shrubs, kerbed, from its lower end in the yard up to the head.  Nothing
@@ -11188,6 +11195,45 @@ _n0 = len(shrubs)
 shrubs[:] = [s_ for s_ in shrubs if not (TR_MOUTH_E[1] + 0.5 < s_at(s_[1], s_[2]) < TR_MOUTH_E[2] + 0.3
                                          and E_CURB0 - 0.5 < s_off(s_[1], s_[2])[1] * TR_MOUTH_E[0] < ROAD_HALF + 0.8)]
 print('traffic: the east mouth', TR_MOUTH_E, 'shrubs taken out', _n0 - len(shrubs))
+# 삼거리 남쪽, 1997 (reference/고증/2.3.1.1): both verges end at s 543.9 in the July 1997 scans
+# (26/15 · 26/16 · 27/16; 1996, 1998 and 1999 the same), and from there to the kerb at the end steps' foot all is one
+# sheet of asphalt, west to 백양관 북쪽 주차장's hedge island (the two cars of cars97 stand along it) and east to the bed
+# before 대강당's terrace.  The game had the verge begin again at s 552.8 and the paved walks run on to the mouths above:
+# the cars stood on a sidewalk (2026-12-31 note).  The mouths open from the verges' end to the road's; the zebra is at
+# s 544.9 - 549.0 there, not at the 2008 skyview's 566.5 (CROSS keeps that for the planting).  Late, nothing drawn
+JN97_S = 545.5                      # (the verges' round ends: 543.9 in the scans, 545.5 the kerb's with the roadview's)
+JN97_ZEBRA = (547.0, 4.1)
+_jb = out['baekyangro']
+for m_ in (TR_MOUTH, TR_MOUTH_E):
+    _jb['mouths'][_jb['mouths'].index(m_)] = [m_[0], JN97_S, 582.0, 1.7, 0.0]
+_jb['mouth_outer'] = [[1, JN97_S - 2.0, 566.0, E_WALK], [-1, JN97_S - 2.0, 560.0, E_WALK], [-1, 577.5, 582.0, E_WALK]]     # (the asphalt no farther out here)
+_jb['crossings'] = sorted([c_ for c_ in _jb['crossings'] if c_ < 560.0] + [JN97_ZEBRA[0]])
+_jb['cross_lens'] = _jb['cross_lens'] + [list(JN97_ZEBRA)]
+_jband = lambda sd_, s0_, s1_, o0_, o1_: Polygon([along_raw(s_, sd_ * o0_)[:2] for s_ in np.arange(s0_, s1_ + 0.01, 1.0)] +
+                                                 [along_raw(s_, sd_ * o1_)[:2] for s_ in np.arange(s1_, s0_ - 0.01, -1.0)])
+JN97_ASPH = unary_union([_jband(1, JN97_S, 580.5, 2.0, E_WALK + 0.15), _jband(-1, JN97_S, 580.5, 2.0, E_WALK + 0.15),
+                         _jband(-1, 556.5, 578.5, 2.0, ROAD_HALF), _jband(1, 567.5, 579.5, 2.0, ROAD_HALF)])
+_ypaint([JN97_ASPH], _ga)
+for g_ in (JN97_TIP, JN97_LAWN):
+    ImageDraw.Draw(_ga).polygon([to_px(x_, y_) for x_, y_ in g_.exterior.coords], fill=0)
+    SPLAT_OPS.append(('poly', '_ga', list(g_.exterior.coords), 0))
+_n0 = len(shrubs)
+_jclear = unary_union([_jband(1, JN97_S - 2.0, 580.5, E_CURB0 - 0.5, E_WALK), _jband(-1, JN97_S - 2.0, 580.5, E_CURB0 - 0.5, E_WALK),
+                       _jband(-1, 556.5, 580.5, E_CURB0 - 0.5, ROAD_HALF)])
+shrubs[:] = outside(_jclear, shrubs)
+# (the ginkgo of the old east row on the asphalt: to the crown the 1997 frames have on the bed's tip, (37.5, 105) ± 1.5; the
+# cherry at the island's kerb, no crown there in any frame: to the crown in the island's north, (12.7, 123) ± 1)
+for at_, to_ in (((37.32, 114.79, 'ginkgo'), (37.6, 105.0)), ((18.01, 121.37, 'cherry'), (12.7, 123.0, 0.8))):
+    t_ = find_at(trees, *at_)
+    t_[1:3] = to_[:2]
+    if len(to_) > 2:
+        t_[3] = to_[2]
+_jl = find_at(props, 28.54, 104.44, 'lamp_arm')     # (the lamp of the east verge: at its last shrubs in the scans)
+_jl[1:3] = [round(v_, 2) for v_ in along_raw(543.0, -(E_VERGE - 0.45))[:2]]
+_jw = [d_ for d_ in out['decals'] if d_[0] in ('wear', 'wear_lt') and abs(s_at(d_[1], d_[2]) - 565.7) < 1.5 and s_off(d_[1], d_[2])[1] < E_CURB]
+for d_ in _jw:                                       # (the tyres' wear before the zebra, with it)
+    d_[1:3] = [round(v_, 2) for v_ in along_raw(s_at(d_[1], d_[2]) - 566.5 + JN97_ZEBRA[0], s_off(d_[1], d_[2])[1])[:2]]
+print('삼거리 남쪽 1997: shrubs taken out %d, wear moved %d' % (_n0 - len(shrubs), len(_jw)))
 # the asphalt under the two loops where the roads' own did not reach: the forks' first metres, the turn round the
 # island, the bend north-east of 대우관 (the wedge between the two roads there), the car park's mouths, 핀슨관's stalls
 _ypaint([[tuple(q_) for q_ in TR_E[:int(_esj) + 26]]], _ga, width=7.4)
@@ -12182,7 +12228,7 @@ print('새천년관 공사장: walks (cut, gone, pieces added)', east97.site_cut
 # north end, the 1997 drive, flight and walk in; a decal left on the island's lawn moves onto the drive beside it (in
 # its place in the list)
 _is_np = audnorth97.isle_paths(out['paths'], ISLE97['flight']['n'])
-ISLE_SHRUBS = audnorth97.isle_shrubs(shrubs, unary_union([ISLE_PAVE, ISLE_ROAD]))      # (진달래동산's, planted above)
+ISLE_SHRUBS = audnorth97.isle_shrubs(shrubs, unary_union([ISLE_PAVE, ISLE_ROAD]), _troad)      # (진달래동산's, planted above)
 _is_dm = 0
 _is_rin = ISLE_ROAD.buffer(-0.8)
 for d_ in out['decals']:

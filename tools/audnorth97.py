@@ -49,6 +49,7 @@ PAVE = Polygon([(48.0, 57.5), (48.0, 93.5), (54.0, 93.5), (57.5, 87.5), (62.5, 8
 JN_S0 = 559.0                       # 삼거리: 이 호 길이부터 찻길 끝까지
 JN_HALF = 10.5                      # 중심선에서 이만큼(찻길 메시와 그 어귀)
 JN_OVER = 0.0                       # 찻길 띠의 격자는 찻길 메시와 같은 높이(백양로의 hline 처럼: 높으면 노면 표시 0.012 m 를 덮음)
+JN_DOWN = (528.0, 559.5)            # 이 호 길이에서는 찻길 띠의 격자를 단면까지 내린다(0.02 ~ 0.12 m 솟아 측구 · 노란선을 덮었음)
 JN_FLAT_S = 576.0                   # 여기서 찻길 끝까지 단면을 끝 계단 발치 높이로 고르게
 FOOT_U, FOOT_V = 9.0, (-2.5, 1.0)   # 끝 계단 발치 앞(UW_STEPS 틀: u 가로, v 계단 위쪽)
 
@@ -81,8 +82,10 @@ def junction(Hn, X, Y, s, d, prof_h, end_s, stu, stv, foot_z):
     up = want > Hn + 1e-6
     h0 = Hn.copy()
     Hn[up] = want[up]
+    down = (d <= JN_HALF) & (s >= JN_DOWN[0]) & (s <= JN_DOWN[1])
+    Hn[down] = np.minimum(Hn[down], np.array([prof_h(v) for v in s[down]]) + JN_OVER)
     dz = (Hn - h0)[up]
-    return up, dict(nodes=int(up.sum()), lo=round(float(dz.min()), 2) if up.any() else 0.0,
+    return up | down, dict(nodes=int(up.sum()), down=int(down.sum()), down_most=round(float((Hn - h0)[down].min()), 2), lo=round(float(dz.min()), 2) if up.any() else 0.0,
                     hi=round(float(dz.max()), 2) if up.any() else 0.0,
                     at=[(float(x_), float(y_), round(float(v_), 2)) for x_, y_, v_ in zip(X[up], Y[up], dz)])
 
@@ -194,17 +197,21 @@ def isle_grade(Hn, X, Y, FIXED, fill, z_terrace, n_flight, z_flight_foot):
                             at=[(float(x_), float(y_), round(float(v_), 2)) for x_, y_, v_ in zip(X[zone | ring], Y[zone | ring], d[zone | ring])])
 
 
-def isle_shrubs(shrubs, paved):
+def isle_shrubs(shrubs, paved, road):
     """새 포장(보도 · 계단 · 길) 위에 놓인 관목을 목록의 제자리에서 포장 밖 0.7 m 로(가장 가까운 쪽: 섬이나 보도 동쪽 비탈).
+    road: 곁의 찻길. 그 위로는 옮기지 않는다(동쪽 갈림길 한가운데에 철쭉 하나가 놓였음: 2026-12-31 쪽지).
     돌려주는 것: [(차례, 전 x, 전 y, 새 x, 새 y)]"""
     zone = paved.buffer(0.4)
     edge = paved.buffer(0.9)
+    off_road = unary_union([paved, road]).buffer(0.9).boundary
     moved = []
     for i_, s_ in enumerate(shrubs):
         p_ = Point(s_[1], s_[2])
         if not zone.contains(p_):
             continue
         q_ = nearest_points(edge.exterior if edge.geom_type == 'Polygon' else edge.boundary, p_)[0]
+        if road.contains(q_):
+            q_ = nearest_points(off_road, p_)[0]
         moved.append((i_, s_[1], s_[2], round(q_.x, 2), round(q_.y, 2)))
         s_[1], s_[2] = round(q_.x, 2), round(q_.y, 2)
     return moved
