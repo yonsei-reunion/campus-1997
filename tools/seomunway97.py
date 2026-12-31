@@ -15,7 +15,7 @@ Frame: campus metres, x east, y north.  Nothing here draws from build_campus.py'
 - Heights along the lane: both years' pairs every 8 m, three points across (within 1.5 m of each other for the most
   part), smoothed: 33.2 m at the junction, 43.6 m at the top, 31 m where it meets 성산로.
 - 성산로 west of the game's end: s along west_ground.NW_LINE (smoothed), o north of it, read off both years' scans
-  straightened along it: 28 - 30 m from kerb to kerb and four lanes a way where the game's road before the gate is 35 m.
+  straightened along it: 28 - 30 m from kerb to kerb and four lanes a way, going on from tools/seongsan97.py's.
 - The walls', gates' and poles' make: the Kakao roadviews of May 2009 along the lane (4611112 - 4611134) and August
   2008 along 성산로 (206906 - 206930), seen for their kind only: which wall stood where in 1997 is not known.
 """
@@ -108,9 +108,11 @@ def _clip(g):
 
 
 HOUSES = [(nm, z, roof, _clip(g)) for nm, z, roof, g in HOUSES]
-# the houses south of 성산로, x -640 .. -470 (OSM 2026's outlines off the south walk; the roofs' heights of the 1997 scans,
-# a roof they do not give: two storeys): the row on the road and those behind it that a walker sees over it
-SOUTH = [(str(i), z, None, tuple(map(tuple, g))) for i, z, g in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seomunway97_south.json')))]
+# the houses south of 성산로, x -690 .. -470, as far back as 65 m from its south kerb: the roofs of 1997-07-28 read on 26/16, each
+# carried to its own height (26/15 x 26/16) and laid on both frames, to 1 m; a lower roof steps back from a higher one it
+# touches.  (name: the OSM way of 2026 that stands there, or N: none does; the roof's height 해발, a pitched roof's cover,
+# the outline.)  1498580022 was a yard of building stuff, 1497280577 and 1497280578 one house
+SOUTH = [(i, z, cover, tuple(map(tuple, g))) for i, z, cover, g in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seomunway97_south.json')))]
 
 # ----------------------------------------------------------------------------- 성산로 west of the game's end
 _V = np.array([(-420.0, -343.0), (-440.6, -321.6), (-461.7, -297.6), (-516.0, -235.0), (-575.0, -170.0), (-640.0, -100.0)])
@@ -129,7 +131,7 @@ KERB_S = [(0, -16.2), (40, -16.0), (80, -15.0), (120, -14.3), (160, -13.4), (200
 MIDDLE = [(0, -2.2), (60, -1.2), (130, -0.3), (204, 1.8), (250, 4.0), (330, 5.5)]
 WALK_N = [(0, 5.0), (214, 5.0), (224, 2.3), (276, 2.3), (288, 4.0), (330, 4.0)]
 WALK_S = 3.6
-TAPER = 45.0                        # the game's 35 m road drawn in to the 1997 one
+TAPER = 15.0                        # from the readings along gate_town's road (tools/seongsan97.py) into this line's
 ZEBRA_S = (313.0, 325.0)            # the crossing to 서대문우체국's side, kerb to kerb; the stop line before it
 DIAMOND = (246.0, 1.9, 0.95)        # the diamonds before it on the westbound lanes: s, half long, half across
 
@@ -223,15 +225,18 @@ def layout(town, extra, road, HW, MID, LANE_W, LANES, R2):
     s0 = float(so(*road.P[0])[0])
     ss = np.append(np.arange(s0, S_END, 3.0), S_END)
     f = _sm((ss - s0) / TAPER)
-    game = lambda o: float(so(*road.offn(o)[0])[1])              # (an offset of the game's section, on this line)
-    mix = lambda o, T: game(o) + (T - game(o)) * f
-    kn, ks, mid = mix(HW, kerb_n(ss)), mix(-HW, kerb_s(ss)), _tab(MIDDLE, ss)
+    # (the section it goes on from, tools/seongsan97.py west_in: the kerbs and the lane lines at s0, on this line)
+    W = extra['west_in']
+    here = lambda q: float(so(*map(float, q))[1])
+    mix = lambda q, T: here(q) + (T - here(q)) * f
+    kn, ks, mid = mix(W['kn'], kerb_n(ss)), mix(W['ks'], kerb_s(ss)), mix(W['lines']['D'], _tab(MIDDLE, ss))
     line = lambda o, m=None: R2(np.stack(at(ss, o), 1)[slice(None) if m is None else m])
+    # (one dashed line between the two ways, as the scans have it)
+    town['paint'].append(dict(kind='yellow_dash', w=0.15, pts=line(mid, ss <= ZEBRA_S[0] - 5)))
     for sg in (1, -1):
-        town['paint'].append(dict(kind='yellow', w=0.15, pts=line(mix(sg * (MID / 2 - 0.08), mid + sg * 0.14), ss <= ZEBRA_S[0] - 5)))
         kerb = kn if sg > 0 else ks
-        for k in range(1, LANES):
-            o = mix(sg * (MID / 2 + LANE_W * k), mid + sg * 3.05 * k)
+        for k in (1, 2, 3):
+            o = mix(W['lines'][('CBA' if sg > 0 else 'EFG')[k - 1]], mid + sg * 3.05 * k)
             ok = (sg * (kerb - o) > 2.7) & (ss <= ZEBRA_S[0] - 5)
             if ok.sum() > 2:
                 town['paint'].append(dict(kind='white_dash', w=0.12, pts=line(o, ok)))
@@ -248,20 +253,27 @@ def layout(town, extra, road, HW, MID, LANE_W, LANES, R2):
             i = 0.7
             town['zebra'].append(R2([at(sa, oa), at(sb, ob), at(s_ + (sb - s_) * i, c + (ob - c) * i), at(s_ + (sa - s_) * i, c + (oa - c) * i)]))
     town['kerbs'] += [line(kn), line(ks)]
-    # the lanes on from where they start or end now, the game's five drawn in evenly to each way's width
+    # (the town's OSM houses where the 1997 roofs stand: out, their draws kept)
+    from gate_town import _rect
+    roofs = unary_union([Polygon(h[3]).buffer(0.2) for h in SOUTH])
+    for b in town['blocks']:
+        if b[6] > 0 and _rect(b).intersects(roofs):
+            b[6] = -b[6]
+            town['moved'] += 1
+    # the lanes on from where they start or end now, four a way: the kerb's lane 1.9 m outside its line (the innermost of
+    # the game's five a way turns round at the islands before the gate: seongsan97.uturn)
     for sg in (1, -1):
-        width = (kn - mid if sg > 0 else mid - ks) - 0.6
         k = 0
         for ln in town['lanes']:
             P = ln['pts']
             west_first = P[0][0] < P[-1][0]
             if ln['kind'] not in ('car', 'bus') or ln.get('stops') or west_first != (sg < 0):
                 continue
-            end = np.array(P[0] if west_first else P[-1], float)
-            o0 = float(so(*end)[1])
-            w = np.minimum(3.0, width / LANES)
-            run = R2(np.stack(at(ss, o0 + (mid + sg * (0.3 + w * (k % LANES + 0.5)) - o0) * f), 1)[1:])
-            ln['pts'] = run[::-1] + P if west_first else P + run
+            if k % LANES:
+                end = np.array(P[0] if west_first else P[-1], float)
+                o0 = float(so(*end)[1])
+                run = R2(np.stack(at(ss, o0 + (mid + sg * (1.525, 4.575, 7.625, 11.05)[k % LANES - 1] - o0) * f), 1)[1:])
+                ln['pts'] = run[::-1] + P if west_first else P + run
             k += 1
     road_poly = Polygon([tuple(p) for p in np.stack(at(ss, kn), 1)] + [tuple(p) for p in np.stack(at(ss, ks), 1)[::-1]]).buffer(0)
     wn = _tab(WALK_N, ss)
@@ -357,8 +369,9 @@ def houses(ground):
         # (the floor: no lower than 7 m under the eaves' three storeys on the steep side)
         top = datum.up(c.x, c.y, zr) - (1.2 if roof else 0.5)
         base = min(hs)
-        lv = int(np.clip(round((top - max(hs)) / 3.0), 1, 4)) + int(max(hs) - base > 2.4)
-        b = dict(id=HOUSE_ID0 + k, name='', style='city', levels=lv, height=round(max(top - base, 2.8), 2), base=round(base, 2), home=k < len(HOUSES),
+        lane = k < len(HOUSES)
+        lv = int(np.clip(round((top - max(hs)) / 3.0), 1, 4 if lane else 6)) + int(max(hs) - base > 2.4)
+        b = dict(id=HOUSE_ID0 + k, name='', style='city', levels=lv, height=round(max(top - base, 2.8), 2), base=round(base, 2), home=lane or roof is not None,
                  fh=round(max(top - base, 2.8) / lv, 3), top_ground=round(max(hs), 2), footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]])
         if roof:
             b['hip'] = dict(mat='roof_tile_red' if roof == 'tile' else 'roof_metal', pitch=0.4, over=0.5)
@@ -483,9 +496,16 @@ def trees(have, off):
     rd = random.Random(19974)
     tk = cKDTree(np.array([(t[1], t[2]) for t in have]))
     out, mine = [], []
+    # (the game's road before the gate was wider till 2027-01 and eased to this one over 45 m: what fell on it then keeps its
+    # draw and is planted at the end, so that the trees after it stay as they were)
+    late, wide = [], lambda s, k: k + (17.6 - k) * (1 - _sm((s - 61.7) / 45.0))
+    was = _band(61.7, 107.0, lambda s: np.where(s < 107, wide(s, kerb_n(s)), 0) - 0.6, lambda s: -wide(s, -kerb_s(s)) + 0.6, 1.0)
     shapely.prepare(off)
 
     def put(sp, x, y, sc, r):
+        if was.contains(Point(x, y)):
+            late.append((sp, x, y, sc, r))
+            return
         if tk.query((x, y))[0] < r or any(math.hypot(x - a, y - b) < r for a, b in mine) or shapely.contains_xy(off, x, y):
             return
         mine.append((x, y))
@@ -516,6 +536,9 @@ def trees(have, off):
             x, y = rd.uniform(x0, x1), rd.uniform(y0, y1)
             if L.distance(Point(x, y)) > HALF + 2.0 and LineString(DRIVE).distance(Point(x, y)) > 1.9:
                 put(rd.choice(['oak', 'zelkova', 'oak', 'maple']), x, y, rd.uniform(0.6, 0.9), 4.5 if n > 10 else 3.0)
+    was, again = Polygon(), late
+    for q in again:
+        put(*q)
     return out
 
 
