@@ -672,6 +672,17 @@ CROSS_KEEP_ROWS = (270.9, 332.2, 418.5, 507.9, 381.2, 62.8, 300.8)
 # stripes in any photo (the roadview has none either): an opening people walk through, kept a crossing for the
 # planting and the decals, painted none (CROSS_PAINT; its verge openings VERGE_BREAKS below)
 CROSS_UNPAINTED = (227.4,)
+# the six narrow ones are no zebras but bands of slanting stripes, white 0.67 m wide every 1.62 m on yellow, leaning 0.31 m
+# west per metre north, as the bump inside the gate (reference/고증/2.3.1.2): the July 1997 scans of both courses unrolled
+# along the road, a model of the two paints fitted to each.  The gaps between the white stripes are brighter than the
+# asphalt by as much as the bump's yellow, which photo A has in colour.  {crossing: (south and north end of the band,
+# their turn: m along per m west, a white stripe's middle on the band's middle line)}; the last in the middle of the
+# carriageway as the scan has it, 0.45 m east of the game's middle line
+CROSS_SLANT = {62.8: (61.87, 63.85, -0.025, 0.0), 270.9: (269.80, 271.85, -0.020, -0.07), 332.2: (331.18, 333.28, -0.024, 0.08),
+               381.2: (380.21, 382.25, -0.018, 0.08), 418.5: (417.70, 419.68, 0.0, 0.19), 507.9: (507.25, 508.83, 0.050, 0.20)}
+SLANT = dict(period=1.62, white=0.67, lean=0.31, bump=0.33)
+# a thin stop line, on the west lane alone, in nine frames of 1996, 1997 and 1999: [s, from, to (m west), width]
+CROSS_STOPS = [[385.0, 0.8, 3.35, 0.2]]
 CROSS_LEN = 2.0                     # (the zebras' depth along the road: 1.6 - 2.1 m in the scans; road.py drew 4 m)
 
 X, Y = grid_pts()
@@ -8350,6 +8361,7 @@ out = dict(
     baekyangro=dict(pts=[[round(x, 2), round(y, 2)] for x, y in bys], profile_s=[round(v, 1) for v in ss[::2]],
                     profile_h=[round(float(v), 3) for v in prof[::2]], crossings=CROSS_PAINT, cross_len=CROSS_LEN,
                     cross_lens=[[c_, l_] for c_, l_ in CROSS_LENS.items() if c_ in CROSS_PAINT], bump=BUMP97,
+                    cross_slant=[[c_, *v_] for c_, v_ in CROSS_SLANT.items()], slant=SLANT, cross_stops=CROSS_STOPS,
                     gaps=[list(g) for g in GAPS], mouths=[list(MOUTH97)], apron_paint=[], **ROAD),   # (1997: no lane paint, GATE97)
     amphitheater={k: (round(v, 3) if isinstance(v, float) else v) for k, v in AMPH.items()},
     buildings=buildings, trees=trees, shrubs=shrubs, props=props, cars=cars, banners=banners,
@@ -8541,6 +8553,13 @@ def decal_spots():
         sc_ = 2.0 * round(c_ / 2.0)
         vis = [t_ for t_ in np.arange(-CROSS_LEN / 2, CROSS_LEN / 2 + 0.001, 0.05) if hroad(sc_ + t_) < hroad(sc_) + 0.012 - 0.003]
         if len(vis) < 10:
+            continue
+        if c_ in CROSS_SLANT:                   # (seven stripes, white and yellow, along their lean: they lie on the road's slope)
+            s0_, s1_, _, c0_ = CROSS_SLANT[c_]
+            for k_ in range(-3, 4):
+                o = c0_ + k_ * SLANT['period'] / 2
+                x, y, h = fr((s0_ + s1_) / 2, o)
+                add('wear' if min(abs(o - w_) for w_ in wheels) < 0.4 else 'wear_lt', x, y, h + math.atan(SLANT['lean']), (s1_ - s0_ - 0.1) / 4.0)
             continue
         t0, t1 = min(vis), max(vis)
         o = -e_lane + 0.5

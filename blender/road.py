@@ -489,6 +489,9 @@ def build():
 
     def blank(s, pad):
         return in_cross(s, pad) or (bump is not None and abs(s - bump) < 2.5 + pad)
+    # the crossings painted as the gate's bump: [s, the band's south and north ends, their turn, a white stripe's place]
+    SL = R.get('slant') or {}
+    slanted = {round(float(q[0]), 1): q[1:] for q in R.get('cross_slant', [])}
     # white dashed centre line, solid yellow edge lines along both curbs
     # (none over a junction open to the road's end on both sides: the 삼거리 in the July 1997 scans)
     open_ = [min((m[1] for m in mouths if m[0] == side and m[2] > L), default=L) for side in (-1, 1)]
@@ -517,7 +520,8 @@ def build():
     # the openings people walk through (the roadview); at a side road's gap it follows the kerb round the verge's end
     # and in, to the sidewalk's edge (2008 roadview 2381296, s 344 m)
     for side in (-1, 1):
-        cutl = [(c - stop_of(c), c + stop_of(c)) for c in crossings] + ([(bump - 4.0, bump + 4.0)] if bump is not None else []) \
+        # (up to the band itself at a slanted crossing, as the scans have the line)
+        cutl = [slanted[round(float(c), 1)][:2] if round(float(c), 1) in slanted else (c - stop_of(c), c + stop_of(c)) for c in crossings] + ([(bump - 4.0, bump + 4.0)] if bump is not None else []) \
             + [(b0 - RV, b1 + RV) for b0, b1, turn in vbreaks[side] if turn] \
             + [(m[1], L) for m in mouths if m[0] == side and m[2] > L]          # (a mouth to the road's end: the 삼거리)
         runs = [(4.0, L - 2.0)]
@@ -543,8 +547,27 @@ def build():
         q3 = p + n * o0 + t * t1
         marks.face([(q0.x, q0.y, h + 0.012), (q3.x, q3.y, h + 0.012), (q2.x, q2.y, h + 0.012), (q1.x, q1.y, h + 0.012)], mat)
 
+    # the six crossings painted as the gate's bump is: a band of white stripes on yellow, slanting (campus.json baekyangro
+    # cross_slant: tools/build_campus.py CROSS_SLANT), no stop lines but those the scans have (cross_stops)
+    def slant_band(ds, c0, put, o_max):
+        # its stripes, row by row along the road: put(two rows of (d, from, to), material); ds from the band's middle, a
+        # white stripe's middle at c0 there
+        P, W, K = SL['period'], SL['white'], SL['lean']
+        for i in range(-6, 7):
+            for a, b, mat in ((-W / 2, W / 2, 'paint_white'), (W / 2, P - W / 2, 'paint_yellow')):
+                rows = [(d, *(min(max(c0 + i * P + e + K * d, -o_max), o_max) for e in (a, b))) for d in ds]
+                for r0, r1 in zip(rows[:-1], rows[1:]):
+                    if max(r0[2] - r0[1], r1[2] - r1[1]) > 0.02:
+                        put(r0, r1, mat)
+
     # zebra crossings + stop lines
     for c in crossings:
+        if round(float(c), 1) in slanted:
+            s0, s1, rot, c0 = slanted[round(float(c), 1)]
+            sm_, n_ = (s0 + s1) / 2, 8                     # (its ends turned by rot, m along per m across)
+            q_ = lambda d, o: at_so(sm_ + d + rot * o, o, 0.012)
+            slant_band([(s1 - s0) * (i / n_ - 0.5) for i in range(n_ + 1)], c0, lambda a, b, mat: marks.face([q_(a[0], a[1]), q_(b[0], b[1]), q_(b[0], b[2]), q_(a[0], a[2])], mat), e_gut)
+            continue
         f = at(c)
         o = -e_lane + 0.5
         while o < e_lane - 0.4:
@@ -556,6 +579,9 @@ def build():
             fb = at(c + side * stop_of(c))
             o0, o1 = (0.0, e_gut) if side > 0 else (-e_gut, 0.0)
             quad_at(fb, o0, o1, -0.2, 0.2, 'paint_white')
+    for s_, o0, o1, w_ in R.get('cross_stops', []):
+        marks.face([at_so(s_ - w_ / 2, o0, 0.012), at_so(s_ + w_ / 2, o0, 0.012), at_so(s_ + w_ / 2, o1, 0.012), at_so(s_ - w_ / 2, o1, 0.012)], 'paint_white')
+
     def hump(f, o0, o1, mat, half=0.9, flat=0.5, rise=0.09):
         # a real raised bump: flat top with sloping sides (a 9 cm rise over 1.8 m), stripes painted on it
         s, p, t, n, h = f
@@ -567,7 +593,12 @@ def build():
     if bump is not None:
         f = at(bump)
         o, k = -e_lane, 0
-        while o < e_lane - 0.01:
+        if SL:                                      # (slanting stripes, white and yellow: photo A and the 1997 scans)
+            zp = lambda d: 0.012 if abs(d) > 0.899 else 0.09
+            q_ = lambda d, o: (lambda v: (v[0], v[1], hat(bump + d) + zp(d)))(at_so(bump + d, o))
+            slant_band([-0.9, -0.5, 0.5, 0.9], SL['bump'],
+                       lambda a, b, mat: marks.face([q_(a[0], a[1]), q_(b[0], b[1]), q_(b[0], b[2]), q_(a[0], a[2])], mat), e_lane)
+        while o < e_lane - 0.01 and not SL:
             hump(f, o, min(e_lane, o + 0.9), 'paint_yellow' if k % 2 else 'paint_white')
             o += 0.9
             k += 1
