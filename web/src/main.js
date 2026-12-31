@@ -461,7 +461,7 @@ async function main() {
   let townCover = null, townIn = false;
   shadows.wholeSets = (on) => { kitCull.shadowPass(on); chunks.shadowPass(on); };
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
-    { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [] },
+    { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [], xRng: T.north.x_rng },
     hfFarRng);
   kitCull.add([city]);
   kitCull.add([farForest], { far: [farForest.userData.far], dist: FOREST_FAR });

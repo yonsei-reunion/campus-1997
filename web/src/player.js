@@ -557,7 +557,7 @@ export class Player {
   // One step of the walk, from three (x, y, z) (y: the feet) to (nx, nz): round the colliders (col.resolve: halls,
   // trees, props, and `movers`), off the wall meshes (pushFromWalls), then the ground under it from STEP over the feet
   // (groundAt; the terrain's heightfield where nothing walked is under it). push false: straight there (standing still).
-  // At the edge of the walked world (past the near, south and north terrains: beyond x -100 or y 1,300 in the north,
+  // At the edge of the walked world (past the near, south and north terrains: beyond x -300 or y 1,300 in the north,
   // where only the far terrain is drawn) nothing walked is under the step even from high up, so it is not taken and
   // edge is true (the heightfield's clamped edge there stood up to 44 m off the ground drawn).
   // Returns { x, z, g (the ground's height), edge }, one object used again. update() walks by it, and so do the walk

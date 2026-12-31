@@ -7841,13 +7841,13 @@ print('서울외국인학교 서쪽 반의 언덕:', SFS97_NEAR)
 # ... and round the school: the hill north of it, the houses' ground east of it, the road's bend west (tools/sfsround97.py)
 _far_z = lambda x_, y_: ndimage.map_coordinates(Hf, [(np.atleast_1d(y_) + tf['half']) / tf['step'], (np.atleast_1d(x_) + tf['half']) / tf['step']],
                                                 order=1, mode='nearest')
-_sfr_took, SFSROUND_NEAR = sfsround97.lay(Hn, X, Y, lambda x_: _far_z(x_, np.full(np.shape(x_), NEAR_HALF)), FIXED, harmonic_fill)
+_sfr_took, SFSROUND_NEAR = sfsround97.lay(Hn, X, Y, lambda x_: north97.grid_z(x_, np.full(np.shape(x_), NEAR_HALF)), FIXED, harmonic_fill)
 print('서울외국인학교 둘레의 땅:', SFSROUND_NEAR)
-# 무악학사 · 북문 (tools/muak.py NORTH): the patch north of the grid (x -60 .. 340, y 800 .. 1280), from the grid's last
+# 무악학사 · 북문 (tools/muak.py NORTH): the patch north of the grid (x -300 .. 400, y 800 .. 1300), from the grid's last
 # change; the 1997 roads' beds on it and the courts' pads
-_mk_far = ndimage.gaussian_filter(np.array(tf['rows_south_to_north'], np.float64), 0.7)     # (the far ring as the web draws it)
+# (Hf: the far ring as the web draws it, 연희동's on the survey since tools/town97.py far_ring: the patch's west edge meets it)
 HN = muak.patch(raw_grid, Hn, NEAR_HALF, NEAR_STEP, lambda x_, y_: ndimage.map_coordinates(
-    _mk_far, [(np.asarray(y_) + tf['half']) / tf['step'], (np.asarray(x_) + tf['half']) / tf['step']], order=1, mode='nearest'),
+    Hf.astype(np.float64), [(np.asarray(y_) + tf['half']) / tf['step'], (np.asarray(x_) + tf['half']) / tf['step']], order=1, mode='nearest'),
     ground=north97.grid_z)                    # (the survey's surface + T and the 1997 photos: tools/north97.py)
 MUAK_ROADS = muak.lanes()
 # (the west road round 1학사 as the 1997 frames have it, tools/north97.py WEST97_*: its bed here and the drawn map below;
@@ -7856,6 +7856,7 @@ MUAK_ROADS97 = muak.lanes97()
 MUAK_PROF, _mk_fixed = muak.level(HN, MUAK, MUAK_ROADS97)
 MUAK_PADS = muak.pads(HN, [Polygon(muak.osm()[i_][1]).buffer(0) for i_ in muak.COURTS] + north97.PADS,
                       _mk_fixed, north97.pad_levels(muak.COURTS))
+muak.pads(HN, [sfsround97.yard_pad()[0]], _mk_fixed, [sfsround97.yard_pad()[1]], ease=4.0)      # (서울외국인학교 북쪽 기와집 마당)
 print('무악학사 · 북문 땅: %.1f .. %.1f m, roads %s, courts %s' % (HN.min(), HN.max(),
       {k_: (round(float(v_[1][0]), 1), round(float(v_[1][-1]), 1)) for k_, v_ in MUAK_PROF.items()}, MUAK_PADS))
 

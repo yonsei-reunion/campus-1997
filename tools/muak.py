@@ -393,12 +393,14 @@ def aside(trees_, line, s0=0.0, s1=S_GRID + 6.0, lo=-HALF - 1.5, hi=WALK[1] + 1.
 
 
 # ----------------------------------------------------------------------------- the patch north of the grid
-# The near terrain's 5 m patch north of the grid (as tools/sinchon_rotary.py's SOUTH): x -100 .. 400, y 800 .. 1300, its
+# The near terrain's 5 m patch north of the grid (as tools/sinchon_rotary.py's SOUTH): x -300 .. 400, y 800 .. 1300, its
 # bottom row the grid's top row.  Its heights are tools/north97.py's GRID (the 1:5000 survey's surface + T, nudged to
 # the 1997 frames where they see the ground; past the survey sheet's north edge, y 1215, the elevation model): the
 # model alone stood 3 - 5 m high round 북문 and 2.4 - 4.4 m low round 무악학사 (reference/고증/3.21 「땅의 높이」).  The
 # roads' beds and the courts' pads are levelled on it.
-NORTH = dict(x0=-100.0, y0=800.0, step=5.0, nx=101, ny=101)      # (on the far ring's 100 m cells: its hole)
+# x_rng: where the patch began until 2026-12-31 (#379): the web's far woods and blocks are still drawn from there, so
+# that their draws stay as they were (web/src/terrain.js makeFarForest, makeCity)
+NORTH = dict(x0=-300.0, y0=800.0, step=5.0, nx=141, ny=101, x_rng=-100.0)      # (on the far ring's 100 m cells: its hole)
 NSPLAT = dict(x0=-60.0, y0=800.0, x1=340.0, y1=1280.0, res=0.5)     # its ground map (packed beside the town's)
 _OSM = None
 
@@ -469,6 +471,12 @@ def sample_n(Hs, x, y):
 def in_patch(x, y):
     S = NORTH
     return S['y0'] < y <= S['y0'] + (S['ny'] - 1) * S['step'] and S['x0'] <= x <= S['x0'] + (S['nx'] - 1) * S['step']
+
+
+def in_core(x, y):
+    """in the patch as it was before it grew west (x_rng): OSM's houses and lanes, and the rows, are taken there only
+    (west of it the 1997 houses and lanes are tools/sfsround97.py's)"""
+    return in_patch(x, y) and x >= NORTH['x_rng']
 
 
 def _line_of(pts, step=1.0):
@@ -579,9 +587,9 @@ def level(Hs, line, roads):
     return out, fixed
 
 
-def pads(Hs, polys, fixed, levels=None):
+def pads(Hs, polys, fixed, levels=None, ease=8.0):
     """level pads (the courts, the car park): each at its level (levels: a height, or a plane as a function of x, y:
-    tools/north97.py pad_levels; without one the ground's mean along its edge), eased out over 8 m"""
+    tools/north97.py pad_levels; without one the ground's mean along its edge), eased out over 8 m (ease)"""
     X, Y = grid_xy()
     pts = shapely.points(np.stack([X.ravel(), Y.ravel()], 1))
     zs = []
@@ -589,7 +597,7 @@ def pads(Hs, polys, fixed, levels=None):
         z = levels[k] if levels else float(np.mean([sample_n(Hs, *q) for q in poly.exterior.coords]))
         zz = z(X, Y) if callable(z) else z
         d = shapely.distance(poly, pts).reshape(X.shape)
-        w = np.clip(1.0 - (d - 1.0) / 8.0, 0, 1)
+        w = np.clip(1.0 - (d - 1.0) / ease, 0, 1)
         w = w * w * (3 - 2 * w)
         w[fixed] = 0.0
         Hs[:] = Hs * (1 - w) + zz * w
@@ -840,7 +848,7 @@ def houses(ground, taken, rd, osm_=None):
             continue
         p = Polygon(g).buffer(0)
         c = p.centroid
-        if not in_patch(c.x, c.y) or c.x > 45.0 or c.y > 1270 or p.area < 30 or p.intersects(taken):
+        if not in_core(c.x, c.y) or c.x > 45.0 or c.y > 1270 or p.area < 30 or p.intersects(taken):
             continue
         poly = shapely.geometry.polygon.orient(p.simplify(0.3), 1.0)
         hs = [ground(x, y) for x, y in poly.exterior.coords]
@@ -867,7 +875,7 @@ def ground_map(line, roads, hall_polys):
     rd = [strip(line, S_GRID - 6.0, line['s'][-1] - 0.5, lambda s: -half(s), half), strip(line, S_GRID - 6.0, 300.0, WALK[0], WALK[1])]
     asph = [rd[0], APRON] + [ln['poly'] if 'poly' in ln else ln['ls'].buffer(hw, cap_style='flat') for _, ln, hw, _ in roads]
     asph += LOTS
-    asph += [LineString(g).buffer(2.5) for t, g in O.values() if t.get('highway') == 'residential' and any(in_patch(*q) for q in g)]
+    asph += [LineString(g).buffer(2.5) for t, g in O.values() if t.get('highway') == 'residential' and any(in_core(*q) for q in g)]
     courts = [Polygon(O[i][1]).buffer(0) for i in COURTS]
     asph_u = unary_union(asph)
     pav = unary_union([rd[1]]).difference(asph_u)
@@ -989,7 +997,7 @@ def trees_n(line, roads, taken, trees_, seed=15992, place=None, dec=None):
                 q = ln['p'][k] + ln['n'][k] * (o + rd.uniform(-0.4, 0.4))
                 sc, rot = round(rd.uniform(0.85, 1.15), 2), round(rd.uniform(0, 6.28), 2)
                 s += rd.uniform(6.0, 8.0) if sp == 'metasequoia' else rd.uniform(7.5, 10.0)
-                if not in_patch(*q) or taken.contains(Point(*q)) or any(math.dist(q, p) < 3.0 for p in pts0):
+                if not in_core(*q) or taken.contains(Point(*q)) or any(math.dist(q, p) < 3.0 for p in pts0):
                     continue
                 out.append([sp, round(float(q[0]), 2), round(float(q[1]), 2), sc, rot])
                 pts0.append(tuple(q))

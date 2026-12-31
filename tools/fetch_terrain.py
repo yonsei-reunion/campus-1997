@@ -102,7 +102,8 @@ if MODE == 'ridge':
     G0 = game[j0:, i0:i0 + RIDGE['nx']]
     t = np.clip((H - 120) / 80, 0, 1)
     edge = np.minimum(np.minimum(X - X[0, 0], X[0, -1] - X), Y - Y[0, 0]) / 300.0
-    # (and off the patch of surveyed ground by 북문, campus.json terrain.north: x -100 .. 400, y 800 .. 1300)
+    # (and off the patch of surveyed ground by 북문, campus.json terrain.north: x -100 .. 400, y 800 .. 1300;
+    # its low ground on to x -300 since 2026-12-31 holds no hill)
     off = np.hypot(np.maximum(np.maximum(-100 - X, X - 400), 0), np.maximum(Y - 1300, 0))
     edge = np.minimum(edge, (off - 50) / 200.0)
     k = (t * t * (3 - 2 * t) * np.clip(edge, 0, 1))[:len(G0)]

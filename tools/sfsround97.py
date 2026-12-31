@@ -1,7 +1,7 @@
 """서울외국인학교 둘레의 1997년 집 · 찻길 · 땅 (#377; reference/고증/2.8.2 「서울외국인학교 둘레의 집과 길」).
 tools/build_campus.py 가 부른다.
 
-    took, info = sfsround97.lay(Hn, X, Y, far, keep, fill)      # 심기가 끝난 뒤(sfs97.lay 다음): 북쪽 언덕과 동쪽 집들의 땅
+    took, info = sfsround97.lay(Hn, X, Y, edge_z, keep, fill)     # 심기가 끝난 뒤(sfs97.lay 다음): 북쪽 언덕과 동쪽 집들의 땅
     sfsround97.swap(buildings, ghosts)                          # 북쪽 땅 조각의 네 집을 목록에서 뺌(#378)
     buildings += sfsround97.halls(ground) + sfsround97.court(ground)     # 건물 목록의 맨 끝에(sfs97.halls 다음)
     sfsround97.roads() · old_roads(paths) · floors(clear)       # 땅 칠: 찻길 · 없앤 길 · 숲 바닥
@@ -100,10 +100,10 @@ def _tables():
     return out
 
 
-def lay(Hn, X, Y, far, keep, fill):
+def lay(Hn, X, Y, edge_z, keep, fill):
     """TABLE's nodes inside REGION set (not keep, nor sfs97.HILL's measured ones), a ring round each smoothed between them
-    and the ground outside; the grid's north edge between x -200 and -100 meets the far terrain's (far(x): it is drawn in
-    100 m cells there), eased in over 10 m"""
+    and the ground outside; the grid's north edge between x -300 and -100 meets the north patch's own ground (edge(x):
+    tools/north97.py grid_z on y 800), eased in over 10 m"""
     H0 = Hn.copy()
     hill = np.zeros(X.shape, bool)
     for y, row in sfs97.HILL.items():
@@ -123,13 +123,13 @@ def lay(Hn, X, Y, far, keep, fill):
         Hn[j, i] = z + datum.tilt(q.x, q.y)
         at[j, i] = True
     ring = unary_union([p.buffer(RING) for p in REGION.values()] + [ln.union(SHEDS[0]).buffer(5.5 + BEND_RING, cap_style='flat')])
-    # (the grid's edge row holds: the far terrain or the north patch meets it)
+    # (the grid's edge row holds: the north patch meets it)
     free = shapely.contains_xy(ring, X, Y) & ~at & ~keep & ~hill & (Y < 799.0)
     fill(free)
     edge = np.zeros(X.shape, bool)
     for dy, w in ((0.0, 1.0), (5.0, 0.4)):
-        m = (np.abs(Y - (800.0 - dy)) < 0.01) & (X > -200.5) & (X < -100.5) & ~keep
-        Hn[m] = Hn[m] * (1 - w) + far(X[m]) * w
+        m = (np.abs(Y - (800.0 - dy)) < 0.01) & (X > -299.5) & (X < -100.5) & ~keep
+        Hn[m] = Hn[m] * (1 - w) + edge_z(X[m]) * w
         edge |= m
     all_ = at | free | edge
     d = (Hn - H0)[all_]
@@ -265,10 +265,17 @@ WINGS = [(991393, (-95.2, 820.0), 22.1, 9.2, 3.9, 4.95, 62.3, 65.2, 2.2),
          (991394, (-102.75, 838.1), 20.1, 8.75, 2.5, 2.4, 60.9, 62.0, 0.9),
          (991395, (-91.35, 841.6), -68.4, 12.3, 2.15, 2.15, 60.1, 61.1, 0.8),
          (991396, (-102.2, 830.8), -66.6, 6.25, 2.1, 2.3, 60.5, 61.5, 0.9)]
-# their paved yard, 57.5 m in the photos (three places 57.4 - 57.7, its west edge 58.7).  The game's ground there is the north patch's edge,
-# 52 - 57 m, so the yard is a terrace on it: the wall under its rim is a guess
+# their paved yard, 57.5 m in the photos (three places 57.4 - 57.7, its west edge 58.7): a slab on the ground, which is
+# levelled under it (yard_pad) and eased into the slope round it over 4 m
 COURT = (991397, [(-104.0, 840.4), (-95.3, 843.5), (-89.3, 842.4), (-84.8, 830.9), (-85.0, 819.9), (-93.9, 816.2), (-97.1, 824.6), (-101.6, 824.1),
                   (-104.2, 830.0)], 57.5)
+
+
+def yard_pad():
+    """(the yard's outline and 2 m round it, the ground's height under the slab) for muak.pads"""
+    _, p, floor = COURT
+    q = Polygon(p)
+    return q.buffer(2.0, join_style=2), datum.up(q.centroid.x, q.centroid.y, floor - 0.05)
 
 
 def court(ground):
@@ -276,13 +283,16 @@ def court(ground):
     i, p, z, par = BIG
     h, c = [ground(x, y) for x, y in p], Polygon(p).centroid
     zt = datum.up(c.x, c.y, z)
-    out = [sfs97._hall(i, p, _storeys(zt, h), min(h), max(h), zt, parapet=par, roof_mat='plaster_white', bare=True)]     # ('white': no water tank on it)
+    # (three storeys: 9.8 m over its low side, whatever the slope's middle)
+    out = [sfs97._hall(i, p, 3, min(h), max(h), zt, parapet=par, roof_mat='plaster_white', bare=True)]     # ('white': no water tank on it)
     i, p, floor = COURT
     q = Polygon(p).buffer(-0.45, join_style=2)
     c, ring = q.centroid, sfs97._ring(list(q.exterior.coords))
     h, zt = [ground(x, y) for x, y in ring], datum.up(c.x, c.y, floor)
-    out.append(sfs97._hall(i, ring, 1, min(min(h), zt - 1.0), max(h), zt, parapet=0.1, roof_mat='concrete', bare=True, wall='concrete', plain=True,
-                           blank=[[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] for a, b in zip(ring, ring[1:] + ring[:1])]))
+    out.append(sfs97._hall(i, ring, 1, min(min(h), zt - 1.0), max(h), zt, parapet=0.02, roof_mat='concrete', bare=True, wall='concrete', plain=True,
+                           blank=[[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] for a, b in zip(ring, ring[1:] + ring[:1])],
+                           # (walked on: its rim under the walker's lowest wall ray, 0.1 m over the ground, and its wall to the walker shrunk away inside the south wing's)
+                           collider=[[-90.6, 821.0], [-90.3, 821.0], [-90.3, 821.3]]))
     for i, o, deg, L, wr, wl, z, ridge, sill in WINGS:
         f, k, up = sfs97._frame(o, deg), 0.35, ridge - z
         eave = [f(0.0, -wr), f(L, -wr), f(L, wl), f(0.0, wl)]

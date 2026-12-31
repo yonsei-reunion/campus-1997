@@ -32,6 +32,13 @@ to the working datum (해발 + tilt: tools/datum.py) where it is read, each at i
     from the survey's of 2006 (the 3 · 4학사 site, the terraces the contours smooth over)
   - the table against the survey's spots: 2006 34 spots rms 0.33 m, 2024 23 spots rms 0.72 m; against the photo
     points rms 0.46 m
+- WEST (the same file's `west`): x -300 .. -100, y 800 .. 1300, made the same way on 2026-12-31 (#379: the patch had begun
+  at x -100, its west 40 m eased down to the far terrain, 3 - 4 m under the tiled house's yard): the contours and spots of
+  2006 (서울078), nudged by 53 open spots of July 1997 and the leaf-off December 1996 where three
+  pairs or more agree (median +0.73 m over the survey), its east 20 m eased onto GRID's first column;
+  round the flats of 2001 - 2005 (tools/yeonhui97.py KEEP, 100 m round it) the far terrain's ground as it was, since the
+  survey of 2006 is not 1997's there
+  (reference/고증/2.8.2 「북쪽 언덕의 땅」).
 - REGION: where GRID is laid inside the game's 5 m grid: the wooded ridge and the road's sides from y 600 (east of
   the road's first leg) and y 690 (west of it: 서울외국인학교's halls and yards south of that stay) to the grid's north edge,
   eased out round it (harmonic) into the ground as it stays; the halls' feet kept.  North of the grid GRID is the patch.
@@ -72,6 +79,11 @@ GRID = np.array([[int(v) for v in r.split()] for r in _G['rows_south_to_north']]
 # (up to the working datum, to the decimetre it was first written in: tools/datum.py)
 GRID = np.round(GRID + datum.tilt(*np.meshgrid(GRID_X0 + GRID_D * np.arange(GRID.shape[1]),
                                                GRID_Y0 + GRID_D * np.arange(GRID.shape[0]))), 1)
+# (west of it, x -300 .. -100 and y 800 .. 1300: the hill of 연희동 behind 서울외국인학교, its east column GRID's own)
+_W = _G['west']
+WEST_X0, WEST_Y0 = _W['x0'], _W['y0']
+WEST = np.array([[int(v) for v in r.split()] for r in _W['rows_south_to_north']], float) / 100.0
+WEST = np.round(WEST + datum.tilt(*np.meshgrid(WEST_X0 + GRID_D * np.arange(WEST.shape[1]), WEST_Y0 + GRID_D * np.arange(WEST.shape[0]))), 1)
 # where GRID is laid inside the grid (the patch north of y 800 takes all of it)
 REGION = Polygon([(-100.0, 800.0), (-100.0, 745.0), (-30.0, 745.0), (-30.0, 690.0), (195.0, 690.0), (195.0, 600.0),
                   (400.0, 600.0), (400.0, 800.0)])
@@ -266,10 +278,13 @@ def shrubs97_more():
 
 
 def grid_z(x, y):
-    """GRID, bilinear (on the working datum); arrays or numbers"""
+    """GRID (west of it WEST), bilinear (on the working datum); arrays or numbers"""
     from scipy.ndimage import map_coordinates
     xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
     z = map_coordinates(GRID, [(ya.ravel() - GRID_Y0) / GRID_D, (xa.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
+    w = (xa.ravel() < GRID_X0) & (ya.ravel() >= WEST_Y0)
+    if w.any():
+        z[w] = map_coordinates(WEST, [(ya.ravel()[w] - WEST_Y0) / GRID_D, (xa.ravel()[w] - WEST_X0) / GRID_D], order=1, mode='nearest')
     return z.reshape(xa.shape) if xa.ndim else float(z[0])
 
 

@@ -830,9 +830,10 @@ export function makeFarForest(hf, nearHalf, maxR = 3800, south = null, north = n
     }
   }
   // the north patch's woods (campus.json terrain.north.woods: OSM's woods round 무악학사 off the roads and halls) where
-  // the hills' threshold left none, from a stream of their own (the crowns above keep their draws)
+  // the hills' threshold left none, from a stream of their own (the crowns above keep their draws; from the west edge
+  // the patch had when they were first drawn, terrain.north.x_rng: no woods past it)
   if (north && north.woods) {
-    const rn = mulberry(78), [x0, y0, x1, y1] = north.rect;
+    const rn = mulberry(78), [, y0, x1, y1] = north.rect, x0 = north.xRng ?? north.rect[0];
     for (let y = y0 + 10; y < y1; y += 20) {
       for (let x = x0 + 10; x < x1; x += 20) {
         const q = [x + (rn() - 0.5) * 16, y + (rn() - 0.5) * 16];
@@ -928,6 +929,7 @@ export function makeSummitTower(hf, near = [710, 1400]) {
 // Distant 1990s Seoul: instanced apartment blocks scattered on the low ground of the far ring.
 export function makeCity(hf, nearHalf, count = 1600, south = null, hfRng = hf) {
   const pr = patchRects(south);
+  const core = (Array.isArray(south) ? south : [south]).filter(Boolean).map((S) => [S.x_rng ?? S.x0, ...patchRect(S).slice(1)]);
   const c = document.createElement('canvas');
   c.width = 64; c.height = 128;
   const x = c.getContext('2d');
@@ -956,7 +958,9 @@ export function makeCity(hf, nearHalf, count = 1600, south = null, hfRng = hf) {
     if (hr > 58 || hr < 6) continue;
     const apt = rnd() < 0.45;
     s.set(apt ? 14 : 10 + rnd() * 20, apt ? 25 + rnd() * 20 : 6 + rnd() * 12, apt ? 60 + rnd() * 40 : 10 + rnd() * 20);
-    if (nearAny(pr, X, Y, 150)) s.setScalar(1e-4);    // (over the patches past the grid: drawn, not seen, so the rest stay)
+    // (over the patches past the grid: drawn, not seen, so the rest stay; the ground west of terrain.north.x_rng came in
+    // later, and the blocks beside it stay)
+    if (nearAny(core, X, Y, 150) || nearAny(pr, X, Y, 30)) s.setScalar(1e-4);
     im.setMatrixAt(k++, placeMatrix(m4, X, h - 1, Y, rnd() < 0.7 ? 0.25 : rnd() * 3, s));
   }
   im.count = k;
