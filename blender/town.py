@@ -1099,6 +1099,8 @@ def back97():
     d = T.get('back97')
     if d:
         _lane_poles(mb, d)
+    if T.get('seomunway'):                                     # (서문 밖 골목's poles and wires: tools/seomunway97.py)
+        _lane_poles(mb, T['seomunway'])
         _lane_boards(mb, d.get('boards', []), 'back97_sign', 1024)
     return mb
 

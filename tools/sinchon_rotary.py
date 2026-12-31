@@ -32,6 +32,7 @@ from shapely.ops import unary_union
 import shapely
 from PIL import Image, ImageDraw
 import gate_town as gt
+import seomunway97
 import ssr97
 import yro97
 import back97
@@ -1773,6 +1774,8 @@ def layout(geo, town, extras, ground, taken_z):
     # both walks, open along the north kerb (the campus's side) as west of x 340, walled at its east end and along the
     # south walk's back (the footbridges' flights stay walls)
     W_parts.append(extras['ext_poly'])
+    # and west of the game's end to the crossing at x -633 (tools/seomunway97.py; 고증 3.22.1): the same
+    W_parts.append(extras['west_open'])
     # before a rows' house that stands behind its row's front (yro97.SETBACK; 2026-12-13, 태림레코드's): from the walk in
     # to its wall, as the walk's back is the other houses' fronts
     W_parts += yro_forecourts(blocks, 0.3, 0.0, 0.0)
@@ -1784,6 +1787,8 @@ def layout(geo, town, extras, ground, taken_z):
     ext_kn = lambda s_: float(np.interp(s_, *zip(*ssr97.KERB_N)))
     def campus_side(q_):
         if -480.5 < q_[0] < 340.5 and q_[1] > float(np.interp(q_[0], kn_[:, 0], kn_[:, 1])) - 0.4:
+            return True
+        if q_[0] < -461.0 and seomunway97.campus_side(q_):
             return True
         s_, o_ = ssr97.ext_so(*q_)                    # (past the game's end: north of 1997's north kerb, the campus's side)
         return q_[0] >= 330.0 and ssr97.EXT_S0 - 1.0 < s_ < ssr97.EXT_S1 - 0.5 and o_ > ext_kn(s_) - 0.4

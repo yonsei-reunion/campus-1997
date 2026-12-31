@@ -8109,6 +8109,80 @@ def seomun():
     return [mb] + seomun_shop(G.get('shop'))
 
 
+def seomunway():
+    """서문 밖 골목 (tools/seomunway97.py, reference/고증/3.22.1): the garden walls along the lane from 연희로10길 down to
+    성산로, each lot's gate, the retaining wall over 성산로's sidewalk, the hoarding round July 1997's building site.  The
+    kinds are those of the May 2009 roadview along the lane (white rendered walls with brick panels, brick, bare concrete
+    block, a stone foot; dark iron leaves between two piers, a slab or a red-tiled pent over them); which lot had which
+    is made up (its own random stream, in the data)"""
+    D = CAMPUS.get('seomunway')
+    if not D:
+        return []
+    mb = MeshBuilder('lm_seomunway')
+    look = {'white': ('plaster_white', 'stone_trim', None), 'brick': ('yro_brick_brown', 'concrete', (0.3, 'concrete')),
+            'block': ('concrete_warm', 'concrete', None), 'stone': ('plaster_cream', 'stone_trim', (0.75, 'stone_rubble_gray')),
+            'retain': ('concrete', 'concrete', None)}
+    for w in D['walls']:
+        P = w['pts']
+        if w['kind'] == 'hoard':                           # (ribbed steel sheets on pipes)
+            for (x0, y0, f0, g0), (x1, y1, f1, g1) in zip(P, P[1:]):
+                L, a = math.dist((x0, y0), (x1, y1)), math.atan2(y1 - y0, x1 - x0)
+                f, z = min(f0, f1), max(g0, g1) + w['h']
+                mb.box(((x0 + x1) / 2, (y0 + y1) / 2, (f + z) / 2), (L + 0.02, 0.05, z - f), 'roof_metal', rotz=a, skip=('bottom',))
+                mb.box((x0, y0, (f + z) / 2 + 0.05), (0.07, 0.12, z - f + 0.1), 'metal_dark', rotz=a, skip=('bottom',))
+            continue
+        mat, cap, base = look[w['kind']]
+        _wall_run(mb, P, 0.2 if w['kind'] != 'retain' else 0.3, w['h'], mat, cap, cap_t=0.07, base=base)
+        if w['kind'] == 'white':                           # (every other metre a panel of brick, both faces)
+            for k in range(0, len(P) - 1, 2):
+                (x0, y0, _, g0), (x1, y1, _, g1) = P[k], P[k + 1]
+                L, a = math.dist((x0, y0), (x1, y1)), math.atan2(y1 - y0, x1 - x0)
+                zt = max(g0, g1) + w['h']
+                mb.box(((x0 + x1) / 2, (y0 + y1) / 2, zt - 0.62), (L * 0.78, 0.23, 0.85), 'yro_brick_red', rotz=a)
+        if w['kind'] == 'retain':                          # (a pipe rail on the retaining wall)
+            for (x0, y0, _, g0), (x1, y1, _, g1) in zip(P, P[1:]):
+                L, a = math.dist((x0, y0), (x1, y1)), math.atan2(y1 - y0, x1 - x0)
+                zt = max(g0, g1) + w['h'] + 0.07
+                for h in (0.3, 0.6):
+                    mb.box(((x0 + x1) / 2, (y0 + y1) / 2, zt + h), (L + 0.02, 0.05, 0.05), 'metal_green', rotz=a)
+                mb.box((x0, y0, zt + 0.3), (0.05, 0.05, 0.6), 'metal_green', rotz=a)
+    for g in D['gates']:
+        (ax, ay), (bx, by) = g['a'], g['b']
+        L, a = math.dist(g['a'], g['b']), math.atan2(by - ay, bx - ax)
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        ol = math.hypot(*g['out']) or 1.0
+        ox, oy = g['out'][0] / ol, g['out'][1] / ol            # (towards the lane)
+        z, f = g['z'], g['foot']
+        q = lambda u, o: (ax + ux * u + ox * o, ay + uy * u + oy * o)
+        for u in (0.2, L - 0.2):
+            mb.box((*q(u, 0.0), (f + z + 2.25) / 2), (0.4, 0.4, z + 2.25 - f), 'plaster_white' if g['roof'] else 'concrete', rotz=a, skip=('bottom',))
+        mb.box((*q(L / 2, 0.0), (f + z + 0.06) / 2), (L - 0.8, 0.5, z + 0.06 - f), 'concrete', rotz=a, skip=('bottom',))     # (the sill)
+        W = L - 0.8
+        for s in (-1, 1):
+            c = q(L / 2 + s * W / 4, -0.03)
+            mb.box((*c, z + 1.08), (W / 2 - 0.02, 0.05, 2.0), g['leaf'], rotz=a)
+            for h in (0.35, 1.05, 1.75):                       # (the leaves' ribs)
+                mb.box((*q(L / 2 + s * W / 4, 0.01), z + 0.06 + h), (W / 2 - 0.1, 0.04, 0.06), g['leaf'], rotz=a)
+        if g['roof']:                                           # (a pent of red tiles out over the lane, its soffit white)
+            mb.box((*q(L / 2, 0.1), z + 2.3), (L + 0.5, 1.0, 0.1), 'plaster_white', rotz=a)
+            A, B = q(-0.3, 0.7), q(L + 0.3, 0.7)
+            C, E = q(L + 0.3, -0.45), q(-0.3, -0.45)
+            lo, hi = z + 2.34, z + 2.72
+            top = [(*A, lo), (*B, lo), (*C, hi), (*E, hi)]
+            n = (Vector(top[1]) - Vector(top[0])).cross(Vector(top[2]) - Vector(top[0]))
+            mb.face(top if n.z > 0 else top[::-1], 'roof_tile_red')
+            back = [(*C, hi), (*E, hi), (*E, lo), (*C, lo)]
+            n = (Vector(back[1]) - Vector(back[0])).cross(Vector(back[2]) - Vector(back[0]))
+            mb.face(back if n.x * ox + n.y * oy < 0 else back[::-1], 'plaster_white')
+            for p0, p1 in ((A, E), (B, C)):
+                tri = [(*p0, lo), (*p1, lo), (*p1, hi)]
+                mb.face(tri, 'plaster_white')
+                mb.face(tri[::-1], 'plaster_white')
+        else:
+            mb.box((*q(L / 2, 0.1), z + 2.34), (L + 0.3, 0.9, 0.18), 'concrete', rotz=a)
+    return [mb]
+
+
 def seomun_shop(S):
     """서문분식 (tools/seomun.py SHOP, reference/고증/3.22 「서문 앞 가게」) on the ground floor of 83 by the gate: its front
     laid on the house's lane face over the storey that meets the lane there (the house stands on the lane's lowest

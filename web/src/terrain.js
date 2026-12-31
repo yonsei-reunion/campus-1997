@@ -395,6 +395,10 @@ export function makeNearTerrain(hf, campus, lib) {
     // and height in it (fractions)
     uERect: { value: campus.tsplat?.east ? new THREE.Vector4(...campus.tsplat.east) : new THREE.Vector4(0, 0, -1, -1) },
     uEAtlas: { value: new THREE.Vector3(...(campus.tsplat?.atlas?.slice(5, 8) ?? [0, 1, 1])) },
+    // 서문 밖 골목 · 성산로 서쪽's map (tools/seomunway97.py pack): under the east map in the same texture; uWAt: its left and
+    // top edges, width and height in it (fractions)
+    uWRect: { value: campus.tsplat?.west ? new THREE.Vector4(...campus.tsplat.west) : new THREE.Vector4(0, 0, -1, -1) },
+    uWAt: { value: new THREE.Vector4(...(campus.tsplat?.west_at ?? [0, 0, 1, 1])) },
     // the subway's stairwells (campus.json town.entrances; blender/town.py entrances builds the flights under them): the
     // ground over each is cut out, the hole's rectangle in its own frame [middle x, y, cos, sin] and [half length, half
     // width]; uPitBox: the rectangle round them all (the test is skipped outside it)
@@ -432,7 +436,7 @@ export function makeNearTerrain(hf, campus, lib) {
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; varying vec3 vWNrm; varying float vTown;
         uniform sampler2D uSplat, aD, pD, dD, gdN, apN, gfD, uTSplat;
-        uniform vec4 uRect, uTRect, uNRect, uERect, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
+        uniform vec4 uRect, uTRect, uNRect, uERect, uWRect, uWAt, uTAtlas; uniform float uNAtlasH; uniform vec3 uEAtlas; uniform vec3 uGrass; uniform vec2 uPaveAng;
         uniform vec2 uIsland; uniform vec3 uBed;
         uniform vec4 uPitA[${PITS}]; uniform vec2 uPitB[${PITS}]; uniform vec4 uPitBox;
         vec3 gTN; float gRough;
@@ -456,7 +460,7 @@ export function makeNearTerrain(hf, campus, lib) {
           }
         }
         vec3 sp = vec3(0.0);
-        float insideT = 0.0, insideN = 0.0, insideE = 0.0;
+        float insideT = 0.0, insideN = 0.0, insideE = 0.0, insideW = 0.0;
         #ifndef VERGE_LAWN                                // (백양로's lawn is all lawn, no map read: verge.js)
         if (inside > 0.0) {
           vec2 k = vec2(1.0, -1.0) / (uRect.zw - uRect.xy);
@@ -468,14 +472,17 @@ export function makeNearTerrain(hf, campus, lib) {
           insideN = step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
           vec2 euv = vec2((wp.x - uERect.x) / (uERect.z - uERect.x), (uERect.w - wp.y) / (uERect.w - uERect.y));
           insideE = step(0.0, euv.x) * step(euv.x, 1.0) * step(0.0, euv.y) * step(euv.y, 1.0);
-          // (the three lie in one texture; where two overlap the east one is on top, then the north one)
+          vec2 wuv = vec2((wp.x - uWRect.x) / (uWRect.z - uWRect.x), (uWRect.w - wp.y) / (uWRect.w - uWRect.y));
+          insideW = step(0.0, wuv.x) * step(wuv.x, 1.0) * step(0.0, wuv.y) * step(wuv.y, 1.0);
+          // (the four lie in one texture; where two overlap the east one is on top, then the north one)
           vec2 at = tuv * uTAtlas.xy, k = uTAtlas.xy / (uTRect.zw - uTRect.xy);
           if (insideN > 0.0) { at = vec2(uTAtlas.z + nuv.x * uTAtlas.w, nuv.y * uNAtlasH); k = vec2(uTAtlas.w, uNAtlasH) / (uNRect.zw - uNRect.xy); }
           if (insideE > 0.0) { at = vec2(uEAtlas.x + euv.x * uEAtlas.y, euv.y * uEAtlas.z); k = uEAtlas.yz / (uERect.zw - uERect.xy); }
-          if (insideT + insideN + insideE > 0.0) {
+          if (insideW > 0.0) { at = uWAt.xy + wuv * uWAt.zw; k = uWAt.zw / (uWRect.zw - uWRect.xy); }
+          if (insideT + insideN + insideE + insideW > 0.0) {
             k.y = -k.y;
             sp = textureGrad(uTSplat, at, dwx * k, dwy * k).rgb;
-            if (insideN + insideE == 0.0) sp.b = 0.0;
+            if (insideN + insideE + insideW == 0.0) sp.b = 0.0;
           }
         }
         #endif
@@ -560,7 +567,7 @@ export function makeNearTerrain(hf, campus, lib) {
         vec2 outD = max(max(uRect.xy - wp, wp - uRect.zw), vec2(0.0));
         float town = max(smoothstep(0.0, 1.0, (max(outD.x, wp.y - uRect.w) + (macro - 0.5) * 30.0) / 40.0), step(wp.y, uRect.y))
           * (1.0 - smoothstep(66.0, 84.0, vWPos.y + 0.052 + 0.00522 * wp.x + 0.00248 * wp.y + (macro - 0.5) * 30.0));   // (oldTilt)
-        town *= 1.0 - insideT - insideN - insideE;
+        town *= 1.0 - max(max(insideT, insideW), max(insideN, insideE));
         // inside the map: where the houses of 1997 stood (townShare), over the lawn only, so the lanes the map has stay;
         // from a walker's eye it stays the lawn it was (farTown's own rule, the same heights)
         if (vTown > 0.0) town = max(town, wg * smoothstep(0.3, 0.7, vTown + (macro - 0.5) * 0.6) * smoothstep(12.0, 45.0, cameraPosition.y - vWPos.y));

@@ -145,7 +145,7 @@ def build_statues(args):
 
 
 # what stands on the campus and is no hall, in the order it is built
-SITE_WORKS = ('amphitheater', 'basketball_court', 'jokgu_court', 'field_pitch', 'fountain', 'tennis', 'gongwon_site', 'seomun',
+SITE_WORKS = ('amphitheater', 'basketball_court', 'jokgu_court', 'field_pitch', 'fountain', 'tennis', 'gongwon_site', 'seomun', 'seomunway',
               'dongmun', 'hangeul_tower', 'yard_hoops', 'north_toll', 'underwood_steps', 'aud_bank', 'med_west', 'jh_site',
               'music_stair', 'yj_bank_stair', 'alumni_flights', 'yj_bank_wall', 'eng_stone', 'stream',
               'parking_lines',             # (the car parks' painted bays)

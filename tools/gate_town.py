@@ -34,6 +34,7 @@ Where things stand (고증 4.8):
 import json, math, os, random
 import numpy as np
 import datum
+import seomunway97
 import ssr97
 from scipy import ndimage
 from shapely.geometry import Polygon, LineString, Point
@@ -1079,6 +1080,8 @@ def layout(pl, secs, ground, taken, e_curb0, secs_rng=None, wall_rng=None):
     # 성산로 past the game's end, the footbridges, the wall on the bank west of the bridge and 신촌역's yard (tools/ssr97.py,
     # the 1997 scans; 고증 4.8): what stands in the yard, on the footbridges' landings or on the road goes (b[6] < 0)
     extra['ext'] = ssr97.layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2)
+    # ... and west of its other end, by 서문's lane (tools/seomunway97.py, the 1997 · 1996 scans; 고증 3.22.1)
+    extra['west'] = seomunway97.layout(town, extra, road, HW, MID, LANE_W, LANES, R2)
     town['rail'].update(ssr97.rail_extras(secs, rail_bed))
     extra['ext']['blocks_cleared'] = ssr97.clear_blocks(
         blocks, len(rows) + 1, [ssr97.yard_poly(secs), extra['ext_poly']] + [ssr97.footbridge_polys(fb, 0.5) for fb in ssr97.FOOTBRIDGES])

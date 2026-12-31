@@ -36,6 +36,7 @@ import muak
 import north97
 import cars97
 import seomun
+import seomunway97
 import dongmun
 import west_ground
 import med97
@@ -7832,6 +7833,10 @@ for b_ in buildings:
         if _rg_e:
             print('   %s: door %s -> (%.2f, %.2f)' % (b_['name'], b_.get('entry', {}).get('p'), _rg_e[1], _rg_e[2]))
             b_['entry'] = dict(p=[round(_rg_e[1], 2), round(_rg_e[2], 2)], n=[round(_rg_e[3], 4), round(_rg_e[4], 4)])
+# 서문에서 성산로까지 (tools/seomunway97.py, reference/고증/3.22.1): the lane from 연희로10길's end down to 성산로 on the 1997 ·
+# 1996 scans' heights and 성산로's two sidewalks west of the game's end, after every other block there
+print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXED & ~shapely.contains_xy(
+    unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0)]), X, Y), ground_h))
 # 연희동's houses (OSM's 'city' outlines in yeonhui97.REGION): their floors read the base terrain before 연희동 땅 above
 # laid the survey there and the blocks round it theirs; on the ground as it now is
 print('연희동 집:', yeonhui97.rebase(buildings, ground_h))
@@ -11600,6 +11605,9 @@ _ypaint([GW_LOT, GW_ROW], _ga)                # (공학원 공사장 앞 주차�
 MUAK_ROAD, MUAK_WALK = muak.paint(MUAK, muak.S_GRID + 6.0)      # (무악학사 길: the carriageway and the west walk)
 _ypaint([MUAK_ROAD], _ga)
 _ypaint([MUAK_WALK], _gp)
+SMWAY_ASPH, SMWAY_DIRT = seomunway97.paint()   # (서문 밖 골목: wall to wall, its mouth over 성산로; the building site, 학군단's drive)
+_ypaint([SMWAY_DIRT], _gd)
+_ypaint([SMWAY_ASPH], _ga)
 SEOMUN_ASPH, SEOMUN_YARD = seomun.paint()      # (서문 길: the road, the mouth, the lane to the houses' fronts and its alleys)
 _ypaint([SEOMUN_ASPH], _ga)
 _ypaint([SEOMUN_YARD], _gd)                    # (the bare yard round the small building south of the mouth)
@@ -13296,6 +13304,7 @@ print('행정동 자리의 집들: %d, 영빈관 자리 곁채, aside %d' % (len
 sfsround97.swap(buildings, RND_GHOSTS)          # (four of 연희동's, drawn again from the photos at the end: sfsround97.court)
 SFS_HALLS = sfs97.halls(ground_tn) + sfsround97.halls(ground_out) + sfsround97.court(ground_out)     # (and round the school: tools/sfsround97.py)
 buildings += SFS_HALLS
+buildings += seomunway97.houses(ground_tn)      # (서문 밖 골목의 연희동 집: at the halls' very end)
 _sfs_all = unary_union(sfs97.outlines() + sfsround97.outlines())
 _sfs_rim = unary_union([_sfs_all.buffer(1.6), *[p_.buffer(0.5) for p_ in sfs97.lots() + sfsround97.roads()]])
 out['paths'] = sfsround97.repath(out['paths'])
@@ -14361,6 +14370,22 @@ out['colliders'] += _ssn_walls
 _ssn_n = ssnorth97.move_off(out['trees'], out['shrubs'], out['props'], out['cars'])
 print('성산로 북쪽 집 줄: houses %d, trees moved %d, shrubs out %d, props %d, cars %d, map points moved %d'
       % (len(_ssn_walls), len(_ssn_n[0]), _ssn_n[1], _ssn_n[2], _ssn_n[3], ssnorth97.repath(out['paths'])), _ssn_n[0])
+# 서문 밖 골목과 성산로 서쪽 (tools/seomunway97.py, reference/고증/3.22.1): the walls, gates and poles along the lane, the
+# trees at the trees' very end, the cars of the July 1997 scan; what stood there before steps aside.  No draws but its own
+_swb = [Polygon(b_['footprint']).buffer(0) for b_ in out['buildings'] if Polygon(b_['footprint']).distance(seomunway97.lane_ls()) < 40]
+out['seomunway'], out['town']['seomunway'] = seomunway97.site(ground_tn, _swb)
+_sw_t = seomunway97.taken()
+_sw_n = seomun.move_off(out['trees'], out['shrubs'], out['props'], _sw_t)
+SMWAY_TREES = seomunway97.trees(out['trees'], unary_union(
+    [_sw_t.buffer(-0.5).difference(seomunway97.west97['walk'].buffer(0.6)), FIELD_POLY.buffer(5.0)] + [p_.buffer(2.0) for p_ in _swb] +
+    [Polygon(b_['footprint']).buffer(2.5) for b_ in out['buildings'] if b_['name'] == '학군단']))
+out['trees'] += SMWAY_TREES
+out['shrubs'] += seomunway97.shrubs()
+out['cars'] += seomunway97.cars()
+out['paths'] += seomunway97.paths()
+out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])
+print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
+    len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
 # 세운 차끼리 겹친 곳 (tools/cars97.py step_apart, reference/고증/2.10): 스캔에서 읽은 자리에 게임의 차 모형을 놓으면 이웃한 두
 # 차의 모서리가 겹치는 데가 있다(2026-12-18 에 열세 쌍, 0.05 ~ 0.31 m²). 겹친 두 차만 서로 반대로 비켜 놓는다. 맨 끝에:
 # 땅 · 심기 · 차로는 옮기기 전의 자리로 이미 정해졌고, 뽑기 없음
@@ -14378,7 +14403,7 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzelle
                 'daewoo_front', 'kb_bank', 'kli97', 'alumni97', 'aud_bank', 'yeonhui', 'rnd_ghosts', 'centennial_terrace', 'datum',
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
-                'yard_hoops', 'aud_north', 'north_toll', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
+                'yard_hoops', 'aud_north', 'north_toll', 'seomunway', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
                 'seongam_floor', 'alumni_flights', 'annex_flight'}
 outputs.json('data/campus.json', out)
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb

@@ -371,6 +371,13 @@ def heights(c):
                 A(p, 2, p[0], p[1])
                 A(p, 3, p[0], p[1])
         A(s, 'z', sum(p[0] for p in s['posts']) / len(s['posts']), sum(p[1] for p in s['posts']) / len(s['posts']))
+    for w in c.get('seomunway', {}).get('walls', []):   # (서문 밖 골목의 담 · 대문: tools/seomunway97.py)
+        for p in w['pts']:
+            A(p, 2, p[0], p[1])
+            A(p, 3, p[0], p[1])
+    for g in c.get('seomunway', {}).get('gates', []):
+        A(g, 'z', *g['a'])
+        A(g, 'foot', *g['a'])
     for p in c.get('dongmun', {}).get('deck', []):      # (봉원고가차도's surface: tools/dongmun.py FLY)
         A(p, 2, p[0], p[1])
     S = c['statues']

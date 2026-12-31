@@ -74,6 +74,7 @@ export class UI {
     if (TS) S.y0 = Math.min(S.y0, -1060);
     if (TS?.north) S.y1 = Math.max(S.y1, TS.north[3]);
     if (TS?.east) S.x1 = Math.max(S.x1, TS.east[2]);       // (동문 둘레: tools/dongmun.py)
+    if (TS?.west) S.x0 = Math.min(S.x0, TS.west[0]);       // (서문 밖 골목 · 성산로 서쪽: tools/seomunway97.py)
     this.mapRect = S;
     const k = 1 / 0.6;
     const W = Math.round((S.x1 - S.x0) * k), H = Math.round((S.y1 - S.y0) * k);
@@ -103,7 +104,9 @@ export class UI {
     // town's map in the one texture (campus.json tsplat.atlas: its left edge, width and height, as fractions), its
     // top row the north edge
     // (and 동문 둘레's map beside it, tools/dongmun.py: tsplat.east, its fractions atlas[5 .. 7])
-    const patches = north && TS ? [[TS.north, TS.atlas?.slice(2, 5)], [TS.east, TS.atlas?.slice(5, 8)]].filter(([r, a]) => r && a?.length === 3) : [];
+    // (and 서문 밖's under that one: tsplat.west, west_at its left and top edges, width and height)
+    const patches = north && TS ? [[TS.north, TS.atlas?.slice(2, 5)], [TS.east, TS.atlas?.slice(5, 8)],
+      [TS.west, TS.west_at && [TS.west_at[0], TS.west_at[2], TS.west_at[3], TS.west_at[1]]]].filter(([r, a]) => r && a?.length >= 3) : [];
     for (const [[nx0, ny0, nx1, ny1], A] of patches) {
       const w = Math.round((nx1 - nx0) * k), h = Math.round((ny1 - ny0) * k);
       const cv2 = document.createElement('canvas');
@@ -111,7 +114,7 @@ export class UI {
       // (read back on the CPU: a GPU canvas's getImageData waits for all the GPU's work, 0.2 – 0.35 s behind the first
       // scenes' shadow passes, where the drawing itself is a few ms)
       const g = cv2.getContext('2d', { willReadFrequently: true });
-      g.drawImage(north, A[0] * north.width, 0, A[1] * north.width, A[2] * north.height, 0, 0, w, h);
+      g.drawImage(north, A[0] * north.width, (A[3] || 0) * north.height, A[1] * north.width, A[2] * north.height, 0, 0, w, h);
       const im = g.getImageData(0, 0, w, h), d = im.data;
       const put = (i, r, gg, b) => { d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255; };
       for (let i = 0; i < d.length; i += 4) {
