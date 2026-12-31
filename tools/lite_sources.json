@@ -45,7 +45,7 @@
   "uastc",
   false,
   false,
-  "f827764562ac01dbc8c3ee1ca09c8fe049249fcd"
+  "c40997dcbd68863abb9550d1e32de8f3844d0c18"
  ],
  "assets/textures/ground_leaves.png": [
   "assets/textures/ground_leaves_lite.ktx2",
@@ -61,7 +61,7 @@
   "uastc",
   false,
   false,
-  "b235951541db19d09c6defc25bfba4bbe286d4bd"
+  "7a9ebb7da3c3186f58228b7d229ddc2904c35089"
  ],
  "assets/textures/ground_splat_town.png": [
   "assets/textures/ground_splat_town_lite.ktx2",
