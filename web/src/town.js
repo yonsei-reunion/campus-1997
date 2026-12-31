@@ -101,7 +101,9 @@ export class Street {
       const pos = lane.at(s);
       this.cars.push({ root, near, far, plate, lane, s, speed, v: speed, len: bb.max.x - bb.min.x, kind, x: pos.x, y: pos.y });
     };
-    const path = (l) => { const p = new Path(l.pts, groundAt); p.stops = l.stops || []; p.rot = !!l.stops && !l.ss; return p; };
+    const path = (l) => { const p = new Path(l.pts, groundAt); p.stops = l.stops || []; p.rot = !!l.stops && !l.ss;
+      if (l.turn) p.setLimits(l.pts.map(() => Infinity), 2.2, 2.5);      // (round the islands before the gate: tools/seongsan97.py uturn)
+      return p; };
     // (the junction's lanes keep an eye on one another; 성산로's (ss) only wait at their signal since 2026-11-16)
     const lanes = (kind, junction) => T.lanes.filter((l) => l.kind === kind && (!!l.stops && !l.ss) === junction).map(path);
     const carLanes = lanes('car', false), busLanes = lanes('bus', false), rotLanes = lanes('car', true);

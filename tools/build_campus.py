@@ -37,6 +37,7 @@ import north97
 import cars97
 import seomun
 import seomunway97
+import seongsan97
 import dongmun
 import west_ground
 import med97
@@ -7837,6 +7838,8 @@ for b_ in buildings:
 # 1996 scans' heights and 성산로's two sidewalks west of the game's end, after every other block there
 print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXED & ~shapely.contains_xy(
     unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0)]), X, Y), ground_h))
+# 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
+print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
 # 연희동's houses (OSM's 'city' outlines in yeonhui97.REGION): their floors read the base terrain before 연희동 땅 above
 # laid the survey there and the blocks round it theirs; on the ground as it now is
 print('연희동 집:', yeonhui97.rebase(buildings, ground_h))
@@ -10338,6 +10341,7 @@ out['parking'] = [dict(name=l_['name'], paint=l_['paint'], w=l_['w'], stalls=l_[
 # 신촌 로터리: 연세로 on south of gate_town's rows to the junction, its corners and the town south of the grid; the
 # walks there open to the walker (barrier round them), the lamps, the subway's entrances, the town's ground map
 ROT = sinchon_rotary.layout(ROT_GEO, out['town'], TOWN, ground_t, None)
+print('정문 서쪽 성산로:', TOWN['gate_west'], 'the turning lane %d m' % seongsan97.uturn(out['town']))
 props += ROT['props']
 shrubs += ROT['shrubs']
 trees += ROT['trees']                       # (at the list's end: the web picks each tree's model by its place in it)
@@ -14380,6 +14384,11 @@ SMWAY_TREES = seomunway97.trees(out['trees'], unary_union(
     [_sw_t.buffer(-0.5).difference(seomunway97.west97['walk'].buffer(0.6)), FIELD_POLY.buffer(5.0)] + [p_.buffer(2.0) for p_ in _swb] +
     [Polygon(b_['footprint']).buffer(2.5) for b_ in out['buildings'] if b_['name'] == '학군단']))
 out['trees'] += SMWAY_TREES
+GWEST_TREES = seongsan97.trees(out['trees'], unary_union(
+    [seongsan97.way97['road'].difference(unary_union(seongsan97.way97['isl']))] + [Polygon(b_['footprint']).buffer(2.0) for b_ in out['buildings']
+     if -480 < b_['footprint'][0][0] < -100 and -480 < b_['footprint'][0][1] < -250]))
+out['trees'] += GWEST_TREES                  # (정문 서쪽 성산로: the islands' and the kerbside rows, tools/seongsan97.py)
+out['shrubs'] += seongsan97.shrubs()
 out['shrubs'] += seomunway97.shrubs()
 out['cars'] += seomunway97.cars()
 out['paths'] += seomunway97.paths()

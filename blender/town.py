@@ -2182,6 +2182,10 @@ def road():
             for p, q in zip(pts[:-1], pts[1:]):
                 fine += [p, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)]
             _ribbon(mb, fine + [pts[-1]], ln['w'], 'paint_white', dash=(3.0, 5.0))
+        elif ln['kind'] in ('yellow_dash', 'yellow_fine'):      # (성산로 between its two ways; 1 m dashes where they part)
+            n_ = 2 if ln['kind'] == 'yellow_dash' else 1
+            fine = [(p[0] + (q[0] - p[0]) * i / n_, p[1] + (q[1] - p[1]) * i / n_) for p, q in zip(pts[:-1], pts[1:]) for i in range(n_)]
+            _ribbon(mb, fine + [pts[-1]], ln['w'], 'paint_yellow', dash=(3.0, 5.0) if n_ == 2 else (1.0, 1.0))
         else:
             _ribbon(mb, pts, ln['w'], {'yellow': 'paint_yellow', 'blue': 'paint_blue'}.get(ln['kind'], 'paint_white'))
     for z in T['zebra']:

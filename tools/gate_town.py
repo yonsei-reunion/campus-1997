@@ -35,6 +35,7 @@ import json, math, os, random
 import numpy as np
 import datum
 import seomunway97
+import seongsan97
 import ssr97
 from scipy import ndimage
 from shapely.geometry import Polygon, LineString, Point
@@ -1077,6 +1078,8 @@ def layout(pl, secs, ground, taken, e_curb0, secs_rng=None, wall_rng=None):
                  mouth=mouth, mouth_rng=mouth_rng,
                  road_poly=road_poly0.union(walk_s), cross_box=(cross_x[0], cross_x[1], ks, kn), walk_s=walk_s,
                  ssr_open=road_poly.union(walk_s).intersection(ssr_span).buffer(0), kerb_n=np.array(kerb_n))
+    # 성산로 west of the gate as the 1997 · 1996 scans have it (tools/seongsan97.py; 고증 4.8.7): the two ways round their islands
+    extra['gate_west'] = seongsan97.layout(town, extra, road, bank, R2)
     # 성산로 past the game's end, the footbridges, the wall on the bank west of the bridge and 신촌역's yard (tools/ssr97.py,
     # the 1997 scans; 고증 4.8): what stands in the yard, on the footbridges' landings or on the road goes (b[6] < 0)
     extra['ext'] = ssr97.layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2)
