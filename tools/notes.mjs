@@ -7,7 +7,8 @@
 //   node tools/notes.mjs shoot <id…> --port N [--out <폴더>] [--tag before] [--season summer]
 //        쪽지마다 둘을 찍음: <id>_walk(붙인 사람이 섰던 자리에서 쪽지를 봄) · <id>_bird(쪽지 뒤 위에서 내려다봄)
 //        계절은 쪽지를 붙일 때의 계절(없으면 여름). 떠 있는 vite 가 필요(tools/vite.sh start)
-//   node tools/notes.mjs reply <id> "<글>" [--dry]  그 쪽지 곁(옆 0.9 m)에 「아키텍트」 분홍 말뚝 쪽지를 붙임
+//   node tools/notes.mjs reply <id> "<글>" [--dry] [--own]  그 쪽지 곁(옆 0.9 m)에 「아키텍트」 분홍 말뚝 쪽지를 붙임
+//        「아키텍트」 이름의 쪽지에는 달지 않음(답글에 다시 다는 실수). 운영자가 지적으로 붙인 쪽지면 --own
 //   node tools/notes.mjs delete <id>                 잘못 단 답글을 뗌(「아키텍트」 쪽지만)
 //
 // 자리: x 동쪽, y 북쪽(캠퍼스 m), z 해발(쪽지 종이의 위 끝), yaw 는 쪽지가 보는 쪽 (sin yaw, cos yaw).
@@ -36,7 +37,7 @@ const arg = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : arg
 const positional = () => {
   const out = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) { if (!['all', 'json', 'dry'].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith('--')) { if (!['all', 'json', 'dry', 'own'].includes(argv[i].slice(2))) i++; continue; }
     out.push(argv[i]);
   }
   return out;
@@ -147,7 +148,7 @@ async function reply() {
   const clean = text.trim();
   if ([...clean].length > MAX_TEXT) throw new Error(`글이 ${[...clean].length}자: 쪽지는 ${MAX_TEXT}자까지`);
   const n = await one(id);
-  if (n.name === OWNER) throw new Error(`${id} 는 「${OWNER}」 쪽지: 답글은 사용자 쪽지에 단다`);
+  if (n.name === OWNER && !flag('own')) throw new Error(`${id} 는 「${OWNER}」 쪽지: 답글은 사용자 쪽지에 단다(운영자가 지적으로 붙인 쪽지면 --own)`);
   // 쪽지 곁 0.9 m(보는 쪽에서 오른쪽)에 같은 쪽을 보는 말뚝. 벽 쪽지면 벽에서 1 m 떨어져 선다
   const f = [Math.sin(n.yaw), Math.cos(n.yaw)], side = [f[1], -f[0]];
   const out = n.kind === 'stake' ? 0 : 1.0;
