@@ -21,17 +21,13 @@ where they fall on open ground (the 야구장 1.95 m under the 대운동장, the
 # up to the working datum the ground is laid on, 해발 + tilt, where it is read: tools/datum.py.  The heights quoted
 # in the comments are 해발 too)
 import numpy as np
+from campuskit import bilinear, smoothstep
 import datum
 import eng97
 import medwest97
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
-
-
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -80,7 +76,7 @@ def field_sw(Hn, X, Y, FIXED, road, half_w, dz, field_patch, field_keep, pad, ba
     s[box] = shapely.line_locate_point(L, P.reshape(X.shape)[box])
     zs, zz = zip(*NW_Z97)
     tgt = np.interp(s, zs, zz) + dz
-    w = _smooth(1.0 - (d - NW_HALF) / NW_EASE) * _smooth((NW_END[1] - s) / (NW_END[1] - NW_END[0])) * _smooth(s / 4.0 + 0.5)
+    w = smoothstep(1.0 - (d - NW_HALF) / NW_EASE) * smoothstep((NW_END[1] - s) / (NW_END[1] - NW_END[0])) * smoothstep(s / 4.0 + 0.5)
     near_pad = shapely.contains_xy(pad.buffer(6.0), X, Y)
     w[~box | FIXED | near_pad] = 0.0
     Hn[:] = Hn * (1 - w) + tgt * w
@@ -236,8 +232,8 @@ def field_edge(Hn, X, Y, FIXED, fill, near):
     level = np.maximum(level, PITCH97[0] + PITCH97[1] * (X + 340.0) + PITCH97[2] * (Y + 260.0) + CORNER97_DZ + datum.tilt(X, Y))
     # the bank, and the 야구장 from its foot
     m = (X > -397.5) & (X < CORNER97_X[0] - 2.5) & (Y > -287.5) & (out > 0.0) & (out < 48.0) & ~FIXED
-    t = _smooth((out[m] - EDGE97_BANK[0]) / (EDGE97_BANK[1] - EDGE97_BANK[0]))
-    top = EDGE97_TOP + EDGE97_LIP * _smooth((along[m] - 35.0) / 15.0)
+    t = smoothstep((out[m] - EDGE97_BANK[0]) / (EDGE97_BANK[1] - EDGE97_BANK[0]))
+    top = EDGE97_TOP + EDGE97_LIP * smoothstep((along[m] - 35.0) / 15.0)
     Hn[m] = (top + datum.tilt(X[m], Y[m])) * (1 - t) + level[m] * t
     # the 야구장's north-east corner, the lot and the drive
     for y, row in CORNER97.items():
@@ -489,21 +485,11 @@ VALLEY_KEEP = [(-374.0, y) for y in range(150, 216, 5)] + [(-288.0, y) for y in 
     [(-300.0, y) for y in range(54, 79, 4)]
 
 
-def _bilinear(H, x0, step):
-    def f(x, y):
-        fx = np.clip((np.asarray(x, float) - x0) / step, 0, H.shape[1] - 1.001)
-        fy = np.clip((np.asarray(y, float) - x0) / step, 0, H.shape[0] - 1.001)
-        i, j = fx.astype(int), fy.astype(int)
-        ax, ay = fx - i, fy - j
-        return H[j, i] * (1 - ax) * (1 - ay) + H[j, i + 1] * ax * (1 - ay) + H[j + 1, i] * (1 - ax) * ay + H[j + 1, i + 1] * ax * ay
-    return f
-
-
 def valley(Hn, X, Y, FIXED, halls, half=800.0, step=5.0, sigma=6.0, prior=0.05):
     """The valley north-west of 과학관 on VALLEY_PTS: every node in VALLEY_BOX takes the Gaussian-weighted difference
     between them and the game's ground (the north road and the halls' feet count as unchanged).  Returns a summary"""
     H0 = Hn.copy()
-    g0 = _bilinear(H0, -half, step)
+    g0 = bilinear(H0, -half, -half, step)
     cx, cy, cd = [], [], []
     for x, y, z in VALLEY_PTS + VALLEY_PIT_PTS + VALLEY_NORTH_PTS:
         cx.append(x); cy.append(y); cd.append(z - float(g0(x, y)))
@@ -654,7 +640,7 @@ def site_edges(Hn, X, Y, FIXED, site_o, site_rot, road, half_w):
     U = (X - site_o[0]) * c + (Y - site_o[1]) * s
     V = -(X - site_o[0]) * s + (Y - site_o[1]) * c
     (u0, u1), (va, vb, vc) = SITE_BAND['u'], SITE_BAND['v']
-    w = ((U >= u0) & (U <= u1) & (V >= va) & (V <= vc) & ~FIXED) * _smooth((V - va) / (vb - va))
+    w = ((U >= u0) & (U <= u1) & (V >= va) & (V <= vc) & ~FIXED) * smoothstep((V - va) / (vb - va))
     zv, zz = zip(*SITE_BAND['z_v'])
     Hn[:] = Hn * (1 - w) + (np.interp(V, zv, zz) + datum.tilt(X, Y)) * w
     band = w > 0.999

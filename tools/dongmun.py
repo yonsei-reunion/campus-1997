@@ -32,6 +32,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union, nearest_points
 
+from campuskit import Grid
 import datum
 
 # the east patch's own ground map, packed beside the town's and the north patch's (web/src/terrain.js uERect); the
@@ -99,13 +100,7 @@ GRID = np.array([[int(v) for v in r.split()] for r in """
 """.strip().split('\n')], float) / 10.0
 
 
-def grid_z(x, y):
-    """GRID, bilinear, on the working datum (해발 + datum.tilt)"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    z = z + datum.tilt(x.ravel(), y.ravel())
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='sea')
 
 
 # 청송길 from the game's road end by 제중학사 to where it meets 연대동문길 outside the gate (OSM 2026 way 338082883: on
@@ -280,7 +275,7 @@ def grade(Hn, X, Y, FIXED, halls, step=5.0, half=800.0):
         hold = unary_union([h.buffer(HALL_PAD) for h in near])
         u = np.clip(shapely.distance(hold, pts) / HALL_EASE, 0.0, 1.0)
         w *= u * u * (3.0 - 2.0 * u)
-    G = grid_z(xs, ys)
+    G = GROUND.work(xs, ys)
     Hn[zone] = H0[zone] + w * (G - H0[zone])
     took = np.zeros(X.shape, bool)
     for nm, L, hw in corridors():

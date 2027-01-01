@@ -41,6 +41,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 from scipy import ndimage
 
+from campuskit import Grid
 import datum
 
 GRID_X0, GRID_Y0, GRID_D = -505.0, -160.0, 5.0      # (the grid's south-west node, spacing: the game's 5 m nodes)
@@ -108,11 +109,7 @@ EAST_OPEN = Polygon([(-364.0, -118.0), (-361.0, -104.0), (-357.0, -95.0), (-355.
 TOP2 = Polygon([(-418.5, -78.0), (-413.5, -77.0), (-412.5, -81.5), (-417.5, -83.0)])     # (the clearing on the second top)
 
 
-def grid_z(x, y):
-    """GRID, bilinear (on the working datum)"""
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = ndimage.map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='work')      # (raised above)
 
 
 def grade(Hn, X, Y, FIXED, halls, fill):
@@ -121,7 +118,7 @@ def grade(Hn, X, Y, FIXED, halls, fill):
     H0 = Hn.copy()
     stay = shapely.contains_xy(unary_union([h.buffer(HALL_PAD) for h in halls]), X, Y) if halls else np.zeros(X.shape, bool)
     core = shapely.contains_xy(HILL, X, Y) & ~FIXED & ~stay
-    Hn[core] = grid_z(X, Y)[core]
+    Hn[core] = GROUND.work(X, Y)[core]
     free = shapely.contains_xy(HILL.buffer(RING), X, Y) & ~core & ~FIXED & ~stay
     if free.any():
         fill(free)

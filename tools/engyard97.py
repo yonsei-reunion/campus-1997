@@ -21,6 +21,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
+from campuskit import smoothstep
 import datum
 import eng97
 
@@ -59,11 +60,6 @@ def _xy(g):
     a, b = eng97.xy(1.0, 0.0), eng97.xy(0.0, 1.0)
     o = eng97.xy(0.0, 0.0)
     return affinity.affine_transform(g, [a[0] - o[0], b[0] - o[0], a[1] - o[1], b[1] - o[1], o[0], o[1]])
-
-
-def _s(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
 
 
 def ramp_z(u):
@@ -105,12 +101,12 @@ def grade(Hn, X, Y, halls, step=5.0, half=800.0):
         u, v = eng97.uv(x, y)
         sq = np.interp(v, *zip(*eng97.PLAZA_SQ_Z))
         z = TOP + (sq - TOP) * np.clip((u + 70.0) / 3.0, 0.0, 1.0)            # (the step between the two halves as the grid has it)
-        z = z + (old(x, y) - z) * _s((u + 54.5) / 2.5)
+        z = z + (old(x, y) - z) * smoothstep((u + 54.5) / 2.5)
         return np.where((u < RAMP_U[1]) & (v > 7.0), ramp_z(u), z)
 
     def lot(x, y):
         u, v = eng97.uv(x, y)
-        w = _s((u + 132.0) / 2.0) * (v > -7.72) * (v < 10.7)
+        w = smoothstep((u + 132.0) / 2.0) * (v > -7.72) * (v < 10.7)
         return old(x, y) * (1 - w) + LOT * w
 
     hs = {k: (lambda x, y, z=z: np.full(np.shape(x), z)) for k, z in flat.items()}

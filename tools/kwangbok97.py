@@ -43,6 +43,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
+from campuskit import Grid
 import datum
 
 # --- the datum: the build's working height = 해발 + T(x, y) (tools/datum.py) -------------------------------------------
@@ -348,12 +349,7 @@ HALL_PAD = 2.6                    # the feet of the halls that stay (백양관 �
 ROAD_HALF = 3.0
 
 
-def grid_z(x, y):
-    """GRID at (x, y), bilinear: 해발"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='sea')
 
 
 def _prof(line, x, y):
@@ -421,7 +417,7 @@ def grade(Hn, X, Y, FIXED, keep, fill, tr_pts, tr_n, step=5.0, half=800.0):
     H0 = Hn.copy()
     Tn = T(X, Y)
     inr = shapely.contains_xy(REGION, X, Y) & ~keep
-    Hn[inr] = (grid_z(X, Y) + Tn)[inr]
+    Hn[inr] = (GROUND.sea(X, Y) + Tn)[inr]
     info = dict(region=(int(inr.sum()), round(float((Hn - H0)[inr].min()), 1), round(float((Hn - H0)[inr].max()), 1)))
     # the road: its nodes (the cells its wheels cross), level across
     ls = LineString([tuple(q) for q in tr_pts])

@@ -4,7 +4,7 @@ tools/build_campus.py 가 부른다.
     took, moved, info = east97.grade(Hn, X, Y, FIXED, halls, hold, fill, tr_pts, tr_n)   # 심기가 끝난 뒤, music97 바로 뒤
 
 Frame: campus metres, x east, y north.  GRID is 해발 (the survey's heights above sea level, decimetres); the build's
-working datum is the tilt over it (tools/datum.py, reference/고증/2.8.1), added in grid_z().  PEAK and nothing else here is an
+working datum is the tilt over it (tools/datum.py, reference/고증/2.8.1), added in GROUND.work().  PEAK and nothing else here is an
 absolute height written here (해발, lifted at its place: datum.up3).
 
 - The game's ground under 청송대 and on the wooded hillsides east and north-east of it was the surface model's, the
@@ -41,6 +41,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from campuskit import Grid
 import datum
 
 WOOD = Polygon([(153.0, 240.0), (161.0, 262.0), (168.0, 282.0), (177.0, 302.0), (190.0, 320.0), (207.0, 338.0), (221.0, 362.0),
@@ -180,13 +181,7 @@ GRID = np.array([[int(v) for v in r.split()] for r in """
 """.strip().splitlines()], float) / 10.0
 
 
-def grid_z(x, y):
-    """GRID, bilinear, on the working datum (해발 + datum.tilt)"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    z = z + datum.tilt(x.ravel(), y.ravel())
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='sea')
 
 
 def grade(Hn, X, Y, FIXED, halls, hold, fill, tr_pts, tr_n, step=5.0, half=800.0):
@@ -219,7 +214,7 @@ def grade(Hn, X, Y, FIXED, halls, hold, fill, tr_pts, tr_n, step=5.0, half=800.0
     if inside:    # (the feet of the halls inside that reach into `hold`, kept there as the model had them)
         took |= shapely.contains_xy(unary_union([p.buffer(HALL_PAD) for _, p in inside]), X, Y) & ~road
     yielded = int((took & FIXED).sum())
-    G = grid_z(X, Y)
+    G = GROUND.work(X, Y)
     Hn[took] = G[took]
     # the hill's top
     peak = np.zeros(X.shape, bool)

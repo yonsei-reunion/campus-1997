@@ -7,6 +7,7 @@ import copy
 import json
 import math
 import os
+import re
 import tempfile
 import unittest
 
@@ -14,7 +15,8 @@ import numpy as np
 from shapely.geometry import Polygon, box
 
 import campus_out
-from campuskit import Frame, find_at, in_zone, outside, ring_of, unit
+import datum
+from campuskit import Frame, Grid, bilinear, find_at, in_zone, outside, ring_of, smoothstep, unit
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
@@ -38,6 +40,45 @@ class FrameTest(unittest.TestCase):
             Frame((0, 0), (2.0, 0.0), (0.0, 1.0))
         with self.assertRaises(ValueError):
             Frame((0, 0), (1.0, 0.0), (1.0, 0.0))
+
+
+class GroundTest(unittest.TestCase):
+    H = np.array([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0], [20.0, 21.0, 22.0]])        # (x 마다 1, y 마다 10)
+
+    def test_smoothstep(self):
+        self.assertEqual([float(smoothstep(t)) for t in (-1, 0, 0.5, 1, 7)], [0.0, 0.0, 0.5, 1.0, 1.0])
+        self.assertEqual(smoothstep(np.array([-1.0, 0.25, 2.0])).tolist(), [0.0, 0.15625, 1.0])
+        # 파이썬 수는 파이썬 수로: np.float64 가 되면 round() 가 달라져 campus.json 의 끝자리가 바뀐다
+        self.assertEqual([type(smoothstep(t)) for t in (-1, 0.3, 7)], [float] * 3)
+
+    def test_reads_between_and_past_the_ends(self):
+        g = Grid(self.H, 100.0, 50.0, 5.0, holds='sea')
+        self.assertAlmostEqual(g.sea(102.5, 55.0), 10.5)
+        self.assertEqual((g.sea(0.0, 0.0), g.sea(900.0, 900.0)), (0.0, 22.0))
+        self.assertIsInstance(g.sea(102.5, 55.0), float)
+        np.testing.assert_allclose(g.sea(np.array([[100.0, 110.0]]), 60.0), [[20.0, 22.0]])
+
+    def test_sea_and_work_are_the_tilt_apart(self):
+        x, y = np.array([101.0, 109.0]), np.array([51.0, 58.0])
+        sea, work = (Grid(self.H, 100.0, 50.0, 5.0, holds=h) for h in ('sea', 'work'))
+        np.testing.assert_array_equal(sea.sea(x, y), work.work(x, y))
+        np.testing.assert_allclose(sea.work(x, y) - sea.sea(x, y), datum.tilt(x, y))
+        np.testing.assert_allclose(work.sea(x, y) - work.work(x, y), -datum.tilt(x, y))
+        with self.assertRaises(ValueError):
+            Grid(self.H, 0, 0, 5, holds='asl')
+
+    def test_bilinear_is_the_same_reading(self):
+        x, y = np.array([101.3, 107.7]), np.array([52.1, 58.4])
+        np.testing.assert_allclose(bilinear(self.H, 100.0, 50.0, 5.0)(x, y), Grid(self.H, 100.0, 50.0, 5.0, holds='sea').sea(x, y))
+
+    def test_no_copy_of_them(self):
+        """장소 모듈이 같은 셈을 다시 적지 않는가 (north97 의 두 표를 잇는 것처럼 다른 것은 다른 이름으로)"""
+        bad = []
+        for name in sorted(os.listdir(os.path.dirname(os.path.abspath(__file__)))):
+            if name.endswith('.py') and name not in ('campuskit.py', 'scooter_route.py'):       # (scooter_route.smooth: 점들을 고르는 다른 것)
+                with open(os.path.join(ROOT, 'tools', name), encoding='utf-8') as f:
+                    bad += ['%s:%d' % (name, i) for i, l in enumerate(f, 1) if re.match(r'def (grid_z|_?smooth|smoothstep|_sm|_s|_bilinear)\(', l)]
+        self.assertEqual(bad, [])
 
 
 class ListTest(unittest.TestCase):

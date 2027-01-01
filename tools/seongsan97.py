@@ -26,6 +26,7 @@ import shapely
 from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
+from campuskit import smoothstep
 
 S_E = 399.0                 # the tables' end: the stop line before the junction's box, gate_town's own section from there
 X_E = -112.0
@@ -102,11 +103,6 @@ TURN = [(232.0, 11.9), (226.0, 12.0), (221.5, 11.2), (217.4, 8.6), (214.7, 4.6),
 _tab = lambda T, s: np.interp(s, *zip(*T))
 _mid = lambda P, Q, s: (_tab(P, s) + _tab(Q, s)) / 2
 _line = {}
-
-
-def _sm(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
 
 
 def _setup(road):
@@ -198,9 +194,9 @@ def lanes97():
     """the lanes' middle lines, west to east as (s, o): {(way, k)}; way 1 westbound (north), -1 eastbound; k 0 next to the
     middle .. 4 the kerb's.  k 0 only from the turning place east"""
     ss = np.arange(0.0, S_E + 0.1, 3.0)
-    f = _sm((ss - 192.0) / 36.0)                                # (from a lane west of the turning place to the one past it)
+    f = smoothstep((ss - 192.0) / 36.0)                                # (from a lane west of the turning place to the one past it)
     n2 = np.where(ss < 100, _mid(D, C, ss), np.maximum(_tab(C, ss) - 1.7, 0.0))
-    n2 = np.where(ss < 100, n2, n2 + (_mid(D, C, 100.0) - (float(_tab(C, 100.0)) - 1.7)) * (1 - _sm((ss - 100) / 30.0)))
+    n2 = np.where(ss < 100, n2, n2 + (_mid(D, C, 100.0) - (float(_tab(C, 100.0)) - 1.7)) * (1 - smoothstep((ss - 100) / 30.0)))
     out = {(1, 4): _tab(A, ss) + 1.9, (1, 3): _mid(B, A, ss), (1, 2): _mid(C, B, ss),
            (1, 1): n2 * (1 - f) + _mid(U, C, np.maximum(ss, 222.0)) * f,
            (-1, 4): _tab(G, ss) - 1.9, (-1, 3): _mid(F, G, ss) * (1 - f) + _mid(H2, G, ss) * f,
@@ -232,8 +228,8 @@ def grade(Hn, X, Y, keep, sample, road, wall, bank):
     # (before the flare the sidewalk's back; past it the mouth is gate_town's)
     n0 = np.where(s < 350, kerb_n(s) + WALK_N + 0.8, edge_n(s) + 0.8)
     s0 = kerb_s(s) - walk_s(s) - 0.8
-    w = np.where(o > 0, 1.0 - _sm((o - n0) / 4.0), 1.0 - _sm((s0 - o) / 8.0))
-    w *= _sm((s - 1.0) / 12.0) * _sm((S_E - 4.0 - s) / 14.0)
+    w = np.where(o > 0, 1.0 - smoothstep((o - n0) / 4.0), 1.0 - smoothstep((s0 - o) / 8.0))
+    w *= smoothstep((s - 1.0) / 12.0) * smoothstep((S_E - 4.0 - s) / 14.0)
     w0, w1 = np.array(wall[0], float), np.array(wall[1], float)
     wt = (w1 - w0) / np.linalg.norm(w1 - w0)
     u, v = (X[box] - w0[0]) * wt[0] + (Y[box] - w0[1]) * wt[1], -(X[box] - w0[0]) * wt[1] + (Y[box] - w0[1]) * wt[0]
@@ -327,7 +323,7 @@ def layout(town, extra, road, bank, R2):
         Q = P if east else P[::-1]                              # (west to east)
         # (eased into gate_town's own section over the last 20 m)
         go = so(Q[:, 0], Q[:, 1])
-        f = _sm((ss - (S_E - 20.0)) / 20.0)
+        f = smoothstep((ss - (S_E - 20.0)) / 20.0)
         order = np.argsort(go[0])
         o = o * (1 - f) + np.interp(ss, go[0][order], go[1][order]) * f
         m = ~np.isnan(o)
@@ -413,12 +409,12 @@ def bank97_grade(Hn, X, Y, keep):
     tilt = datum.tilt(X[box], Y[box])
     zk = _road_z(s)
     back = d > WALK_N + 1.0
-    zt = _tab(BANK97, s) + (_tab(BANK97_FAR, s) - _tab(BANK97, s)) * _sm((d - 13.0) / 7.0) + tilt
-    f = _sm((d - (WALK_N + 1.0)) / 6.5)
-    east = _sm((s - 133.0) / 10.0)
-    w = east * _sm((200.0 - s) / 8.0) * _sm((36.0 - d) / 10.0) * back
+    zt = _tab(BANK97, s) + (_tab(BANK97_FAR, s) - _tab(BANK97, s)) * smoothstep((d - 13.0) / 7.0) + tilt
+    f = smoothstep((d - (WALK_N + 1.0)) / 6.5)
+    east = smoothstep((s - 133.0) / 10.0)
+    w = east * smoothstep((200.0 - s) / 8.0) * smoothstep((36.0 - d) / 10.0) * back
     ft = _tab(TERR97_RISE, d)
-    wt = (1.0 - east) * _sm((s - 18.0) / 10.0) * (1.0 - _sm((d - _tab(TERR97_EDGE, s)) / TERR97_DROP + 0.5)) * back
+    wt = (1.0 - east) * smoothstep((s - 18.0) / 10.0) * (1.0 - smoothstep((d - _tab(TERR97_EDGE, s)) / TERR97_DROP + 0.5)) * back
     w, wt = np.where(keep[box], 0.0, w), np.where(keep[box], 0.0, wt)
     Hn[box] = Hn[box] * (1 - w - wt) + (zk * (1 - f) + zt * f) * w + (zk * (1 - ft) + (_tab(TERR97, s) + tilt) * ft) * wt
     m = Hn - H0

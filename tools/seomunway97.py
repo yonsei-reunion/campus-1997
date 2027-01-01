@@ -31,6 +31,7 @@ from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from campuskit import smoothstep
 import datum
 
 # the lane's middle, 해발: from inside tools/seomun.py's LANE by its north-west end down to 성산로
@@ -136,11 +137,6 @@ ZEBRA_S = (313.0, 325.0)            # the crossing to 서대문우체국's side,
 DIAMOND = (246.0, 1.9, 0.95)        # the diamonds before it on the westbound lanes: s, half long, half across
 
 
-def _sm(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
-
-
 def at(s, o):
     s = np.asarray(s, float)
     return np.interp(s, _s, _x) + np.interp(s, _s, _n[:, 0]) * o, np.interp(s, _s, _y) + np.interp(s, _s, _n[:, 1]) * o
@@ -190,8 +186,8 @@ def grade(Hn, X, Y, keep, sample):
     cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(V[:, :2], axis=0).T))])
     d, sl = shapely.distance(L, pts), shapely.line_locate_point(L, pts)
     zl = np.interp(sl, cum, V[:, 2]) + datum.tilt(X[box], Y[box])
-    w = 1.0 - _sm((d - (HALF + 1.6)) / 7.0)
-    w *= _sm(sl / 12.0)                                         # (into 연희로10길's own bed)
+    w = 1.0 - smoothstep((d - (HALF + 1.6)) / 7.0)
+    w *= smoothstep(sl / 12.0)                                         # (into 연희로10길's own bed)
     M = shapely.contains_xy(mouth().buffer(1.0), X[box], Y[box])
     w = np.where(M, 1.0, w)
     s, o = so(X[box], Y[box])
@@ -201,9 +197,9 @@ def grade(Hn, X, Y, keep, sample):
     zr = np.interp(s, ss, zr) + datum.tilt(X[box], Y[box])
     kn, ks = kerb_n(s), kerb_s(s)
     on = (s > 50.0) & (s < S_END - 1.0)
-    f = _sm((s - 50.0) / 15.0) * _sm((S_END - s) / 15.0)
+    f = smoothstep((s - 50.0) / 15.0) * smoothstep((S_END - s) / 15.0)
     back = np.where((s > RET_S[0] - 6) & (s < RET_S[1] + 4), RET_O - 0.5, kn + _tab(WALK_N, s) + 1.5)
-    wn = np.where(o > 0, 1.0 - _sm((o - back) / np.where(back < kn + 4.5, 3.0, 4.5)), 1.0 - _sm((ks - WALK_S - 3.5 - o) / 8.0))
+    wn = np.where(o > 0, 1.0 - smoothstep((o - back) / np.where(back < kn + 4.5, 3.0, 4.5)), 1.0 - smoothstep((ks - WALK_S - 3.5 - o) / 8.0))
     zs = np.where((o > kn) | (o < ks), zr + 0.12, zr)
     h = Hn[box]
     kp = keep[box]
@@ -224,7 +220,7 @@ def layout(town, extra, road, HW, MID, LANE_W, LANES, R2):
     crossing, the walker's limit and the walked polygon; added to gate_town's two dicts in place"""
     s0 = float(so(*road.P[0])[0])
     ss = np.append(np.arange(s0, S_END, 3.0), S_END)
-    f = _sm((ss - s0) / TAPER)
+    f = smoothstep((ss - s0) / TAPER)
     # (the section it goes on from, tools/seongsan97.py west_in: the kerbs and the lane lines at s0, on this line)
     W = extra['west_in']
     here = lambda q: float(so(*map(float, q))[1])
@@ -498,7 +494,7 @@ def trees(have, off):
     out, mine = [], []
     # (the game's road before the gate was wider till 2027-01 and eased to this one over 45 m: what fell on it then keeps its
     # draw and is planted at the end, so that the trees after it stay as they were)
-    late, wide = [], lambda s, k: k + (17.6 - k) * (1 - _sm((s - 61.7) / 45.0))
+    late, wide = [], lambda s, k: k + (17.6 - k) * (1 - smoothstep((s - 61.7) / 45.0))
     was = _band(61.7, 107.0, lambda s: np.where(s < 107, wide(s, kerb_n(s)), 0) - 0.6, lambda s: -wide(s, -kerb_s(s)) + 0.6, 1.0)
     shapely.prepare(off)
 

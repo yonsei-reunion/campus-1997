@@ -33,6 +33,7 @@ Where things stand (고증 4.8):
 # in the comments are 해발 too)
 import json, math, os, random
 import numpy as np
+from campuskit import smoothstep
 import datum
 import seomunway97
 import seongsan97
@@ -69,7 +70,7 @@ TRACK_DY = 2.5               # the 1997 tracks south of OSM's (the 1997 vertical
 
 
 def _track_w(x):
-    return _smooth((x + 450) / 150.0) if x < -300 else 1.0 - _smooth((x - 150) / 150.0) if x > 150 else 1.0
+    return smoothstep((x + 450) / 150.0) if x < -300 else 1.0 - smoothstep((x - 150) / 150.0) if x > 150 else 1.0
 
 
 SHIFT = 2.7                  # 성산로 south of the middle of OSM's two carriageways before the gate, m (shift_w)
@@ -320,11 +321,6 @@ def _xy(p):
     return ((p['lon'] - LON0) * 111320 * math.cos(math.radians(LAT0)), (p['lat'] - LAT0) * 110574)
 
 
-def _smooth(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
 TRACK_N = [(x, round(y - TRACK_DY * _track_w(x), 2)) for x, y in TRACK_N]
 TRACK_S = [(x, round(y - TRACK_DY * _track_w(x), 2)) for x, y in TRACK_S]
 
@@ -333,9 +329,9 @@ def shift_w(x):
     """how much of SHIFT the road is south of OSM's middle at x: all of it from x -260 to -40 (the 1997 photos: 3.3 m at
     x -185, 2.7 at -137, 2.6 at -40, 1 m at x 20), none past x -400 and x 100"""
     if x < -260:
-        return _smooth((x + 400) / 140.0)
+        return smoothstep((x + 400) / 140.0)
     if x > -40:
-        return 1.0 - _smooth((x + 40) / 140.0)
+        return 1.0 - smoothstep((x + 40) / 140.0)
     return 1.0
 
 
@@ -445,7 +441,7 @@ def north_hw(road):
         if not len(cross):
             continue
         i = cross[0]
-        w = _smooth((uu[i] - KN97_IN[0]) / (KN97_IN[1] - KN97_IN[0]))
+        w = smoothstep((uu[i] - KN97_IN[0]) / (KN97_IN[1] - KN97_IN[0]))
         hn[k] = HW + w * (ts[i] - HW)
     # (smoothed over 8 m: where the game's middle line bends into the junction the kerb eases in without a jog, and the
     # lanes drawn in with it shift no more than 0.25 m a metre)
@@ -559,7 +555,7 @@ def plan(Hn, half, step, gate, heading, wall, sample, old=False, keep_nodes=None
         # in the east the bed followed the ground as it was (smoothed)
         rail_z = round(float(z[k_gate]) + RAIL_UP, 2)
         gr = ndimage.gaussian_filter1d(np.array([sample(x, y) for x, y in rail.P]), 12.0, mode='nearest')
-        lvl = np.array([_smooth((x + 520) / 140.0) if x < 0 else 1.0 - _smooth((x - 250) / 150.0) for x in rail.P[:, 0]])
+        lvl = np.array([smoothstep((x + 520) / 140.0) if x < 0 else 1.0 - smoothstep((x - 250) / 150.0) for x in rail.P[:, 0]])
         top = (rail_z - BALLAST) * lvl + (gr + 0.2) * (1 - lvl)
     else:
         # the bed on the 1997 photos and the survey's spots all along (RAIL97); rail_z: the rails over the middle of

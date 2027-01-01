@@ -25,6 +25,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
+from campuskit import smoothstep
 
 DZ = 0.12             # the sidewalk over the road at the kerb (med97.SW_DZ, ssr97: 0.12; 3.28: 0.1 - 0.2)
 FALL = 0.015          # its fall to the kerb (per metre across)
@@ -48,11 +49,6 @@ WIDTH = [(0.0, 4.1), (20.0, 3.8), (40.0, 4.9), (60.0, 4.6), (80.0, 4.4), (100.0,
 # the parts of the kerb line with a deck: not along 의료원 종합관's car park, where med97's wall and sidewalk are
 # (its sidewalk's nodes at s 326 - 412, its deck north of the wall's face): the runs end inside those, eased over EASE
 RUNS = [(0.0, 336.0), (402.0, 680.0)]
-
-
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
 
 
 class Kerb:
@@ -121,7 +117,7 @@ def run_w(s):
     s = np.asarray(s, float)
     w = np.zeros(np.shape(s))
     for a, b in RUNS:
-        w = np.maximum(w, _smooth((s - a) / EASE) * (1.0 - _smooth((s - (b - EASE)) / EASE)))
+        w = np.maximum(w, smoothstep((s - a) / EASE) * (1.0 - smoothstep((s - (b - EASE)) / EASE)))
     return w
 
 
@@ -195,7 +191,7 @@ def surface(kerb, h0):
             z = zr + DZ + FALL * max(o, 0.0)
         else:
             zb = zr + DZ + FALL * W
-            z = zb + (g - zb) * float(_smooth((o - W) / RAMP))
+            z = zb + (g - zb) * float(smoothstep((o - W) / RAMP))
         return g + (z - g) * w
     return f
 

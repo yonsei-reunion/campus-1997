@@ -40,6 +40,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
+from campuskit import smoothstep
 import datum
 
 V_MID = 8.0                              # (the drive's middle, m out of the wall: OSM's line 7.0 - 8.1, the kerbs 5.3 - 11.0)
@@ -61,11 +62,6 @@ DECK_U = (52.0, 56.0)                    # (대우관's u: the terrace's deck ov
                                          # level to the first, the ground's from the second: the mouth)
 
 
-def smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
 def prof_z(u):
     return np.interp(u, *zip(*PROF))
 
@@ -77,7 +73,7 @@ def mouth_z(x, y, frame, terrace):
     u = (x - o[0]) * t[0] + (y - o[1]) * t[1]
     v = (x - o[0]) * f[0] + (y - o[1]) * f[1]
     z = float(prof_z(np.clip(u, U0, U1))) + float(datum.tilt(x, y))
-    w = float(smooth((MOUTH_V[1] - v) / (MOUTH_V[1] - MOUTH_V[0])))
+    w = float(smoothstep((MOUTH_V[1] - v) / (MOUTH_V[1] - MOUTH_V[0])))
     return terrace + (z - terrace) * w
 
 
@@ -85,7 +81,7 @@ def deck_h(u, terrace, ground):
     """the terrace deck's level at 대우관's u (build_campus.py DAEWOO['deck']): the terrace's, eased to ground (mouth_z
     there: not the grid, whose nodes under the wall's cells are pulled down) over the drive's mouth, never over the
     terrace's"""
-    w = float(smooth((u - DECK_U[0]) / (DECK_U[1] - DECK_U[0])))
+    w = float(smoothstep((u - DECK_U[0]) / (DECK_U[1] - DECK_U[0])))
     return terrace + (min(terrace, ground) - terrace) * w
 
 
@@ -106,11 +102,11 @@ def grade(Hn, X, Y, FIXED, frame, dh, terrace, halls, keep, fill):
     band = (V >= BAND[0]) & (V <= BAND[1]) & (U >= U0) & (U <= U1)
     strip = (V >= STRIP[0]) & (V < BAND[0]) & (U >= STRIP[1]) & (U <= STRIP[2])
     mouth = (dhv >= MOUTH_DH_V[0]) & (dhv <= MOUTH_DH_V[1]) & (V >= BAND[0]) & (V <= MOUTH_V[1] + 5.0) & (U <= U1)
-    door = smooth((np.abs(U) - DOOR[0]) / (DOOR[1] - DOOR[0]))          # (0 at the apron: as it is; 1: PROF)
+    door = smoothstep((np.abs(U) - DOOR[0]) / (DOOR[1] - DOOR[0]))          # (0 at the apron: as it is; 1: PROF)
     m = (band | strip | mouth) & ~stay
     z = prof_z(np.clip(U[m], U0, U1)) + T[m]
     z = H0[m] + (z - H0[m]) * door[m]
-    wm = np.where(mouth[m], smooth((MOUTH_V[1] - V[m]) / (MOUTH_V[1] - MOUTH_V[0])), 1.0)
+    wm = np.where(mouth[m], smoothstep((MOUTH_V[1] - V[m]) / (MOUTH_V[1] - MOUTH_V[0])), 1.0)
     z = terrace + (z - terrace) * wm if np.ndim(terrace) == 0 else z
     Hn[m] = z
     took = m

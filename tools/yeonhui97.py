@@ -45,9 +45,9 @@ Frame: campus metres, x east, y north.
 """
 import numpy as np
 import shapely
-from scipy import ndimage
 from shapely.geometry import LineString, Polygon
 
+from campuskit import Grid, smoothstep
 import datum
 
 GRID_X0, GRID_Y0, GRID_D = -810.0, -200.0, 10.0
@@ -98,17 +98,9 @@ def _grid():
     return GRID
 
 
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
-
-
 def sea(x, y):
     """the ground above sea level (해발) at (x, y): GRID, bilinear.  Arrays are accepted"""
-    xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    r = ndimage.map_coordinates(_grid(), [(ya.ravel() - GRID_Y0) / GRID_D, (xa.ravel() - GRID_X0) / GRID_D], order=1,
-                                mode='nearest').reshape(xa.shape)
-    return float(r) if r.ndim == 0 else r
+    return Grid(_grid(), GRID_X0, GRID_Y0, GRID_D, holds='sea').sea(x, y)
 
 
 def surf(x, y):
@@ -119,7 +111,7 @@ def surf(x, y):
 def _rim(X, Y):
     """0 at the near grid's west and north edges, 1 from RIM m inside them"""
     xa, ya = np.asarray(X, float), np.asarray(Y, float)
-    return _smooth(np.minimum(xa + 800.0, 800.0 - ya) / RIM)
+    return smoothstep(np.minimum(xa + 800.0, 800.0 - ya) / RIM)
 
 
 def _node(half, step, x, y):
@@ -159,10 +151,7 @@ def _far():
 
 def far_sea(x, y):
     """FAR (해발) at (x, y), bilinear (nearest past its ends)"""
-    xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    r = ndimage.map_coordinates(_far(), [(ya.ravel() - FAR_Y0) / FAR_D, (xa.ravel() - FAR_X0) / FAR_D], order=1,
-                                mode='nearest').reshape(xa.shape)
-    return float(r) if r.ndim == 0 else r
+    return Grid(_far(), FAR_X0, FAR_Y0, FAR_D, holds='sea').sea(x, y)
 
 
 def far_ring(Hf, half, step, n):
@@ -176,12 +165,12 @@ def far_ring(Hf, half, step, n):
     px0, px1, py0, py1 = NORTH_PATCH
     inside = (FX >= FAR_X0) & (FX <= x1) & (FY >= FAR_Y0) & (FY <= y1) & ((FX < -800.0) | (FY > 800.0))
     inside &= ~((FX >= px0) & (FX <= px1) & (FY >= py0) & (FY <= py1))
-    w = inside * _smooth((FX - FAR_X0) / E['west']) * _smooth((y1 - FY) / E['north']) * _smooth((x1 - FX) / E['east'])
-    w = w * _smooth((FY - E['south'][0]) / E['south'][1])
-    w = w * _smooth((Hf - E['river'][0]) / E['river'][1])
+    w = inside * smoothstep((FX - FAR_X0) / E['west']) * smoothstep((y1 - FY) / E['north']) * smoothstep((x1 - FX) / E['east'])
+    w = w * smoothstep((FY - E['south'][0]) / E['south'][1])
+    w = w * smoothstep((Hf - E['river'][0]) / E['river'][1])
     kx0, kx1, ky0, ky1 = KEEP
     kd = np.hypot(np.maximum(np.maximum(kx0 - FX, FX - kx1), 0.0), np.maximum(np.maximum(ky0 - FY, FY - ky1), 0.0))
-    w = w * _smooth(kd / KEEP_EASE)
+    w = w * smoothstep(kd / KEEP_EASE)
     H0 = Hf.copy()
     Hf[:] = H0 * (1 - w) + (far_sea(FX, FY) + datum.tilt(FX, FY)) * w
     d = (Hf - H0)[w > 0.999]

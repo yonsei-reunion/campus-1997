@@ -41,6 +41,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from campuskit import smoothstep
 import datum
 
 # the brook's middle: the valley floor of the 1996 scans from its head down to the pipes under the path
@@ -245,11 +246,6 @@ def _side(line, p):
     return s, d, 1.0 if (b.x - a.x) * (p.y - c.y) - (b.y - a.y) * (p.x - c.x) >= 0.0 else -1.0
 
 
-def _ease(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
 def step_z(s):
     """the steps' surface through their nosings (해발) at arc length s of STEPS97"""
     r = (STEPS_Z[1] - STEPS_Z[0]) / len(RISERS)
@@ -265,7 +261,7 @@ def rim_line():
     n = int(round(bw.length / 0.5))
     for i in range(n + 1):
         p = bw.interpolate(bw.length * i / n)
-        k = _ease(bw.length * i / n / 2.0)               # (no step at its west end)
+        k = smoothstep(bw.length * i / n / 2.0)               # (no step at its west end)
         a, b = float(np.interp(p.x, xs, lo)), float(np.interp(p.x, xs, hi))
         out.append((p.x, p.y, a, a + (b - a) * k))
     st = LineString(STEPS97)
@@ -276,7 +272,7 @@ def rim_line():
         off = STEPS_W / 2 + 0.5                         # (the stones stand before the line, up to the treads' ends)
         z = max(STEPS_Z[0], step_z(s) - STEP_DOWN)
         up_ = max(53.2, step_z(s) + 0.45)
-        out.append((p.x + (q.y - p.y) / l * off, p.y - (q.x - p.x) / l * off, z, z + (up_ - z) * (1.0 - _ease((s - 6.0) / 3.2))))
+        out.append((p.x + (q.y - p.y) / l * off, p.y - (q.x - p.x) / l * off, z, z + (up_ - z) * (1.0 - smoothstep((s - 6.0) / 3.2))))
     return out
 
 
@@ -286,7 +282,7 @@ def slope_h(x, y, z, rim, line, cum, st):
     s, d, side = _side(line, q)
     if d < 4.0:
         lo, hi = float(np.interp(s, cum, [r[2] for r in rim])), float(np.interp(s, cum, [r[3] for r in rim]))
-        w = (1.0 - _ease((d - 1.2) / 2.6)) * _ease(s / 2.0)
+        w = (1.0 - smoothstep((d - 1.2) / 2.6)) * smoothstep(s / 2.0)
         z += ((lo if side > 0 else hi) - z) * w
     s, d, side = _side(st, q)
     hw = STEPS_W / 2 + 0.1
@@ -298,7 +294,7 @@ def slope_h(x, y, z, rim, line, cum, st):
         if d <= hw + 0.15:
             z = t
         else:                                            # (their north side: the bank down to the valley)
-            z = max(z, t - (d - hw - 0.15) * 1.1) if s > 0.0 else z + (t - z) * (1.0 - _ease((d - hw) / 0.8))
+            z = max(z, t - (d - hw - 0.15) * 1.1) if s > 0.0 else z + (t - z) * (1.0 - smoothstep((d - hw) / 0.8))
     return z
 
 
@@ -373,7 +369,7 @@ def pond_grade(Hn, X, Y, step=5.0, half=800.0):
             # past the wall's end, a dark triangle beside it)
             d = ls.distance(q)
             o = -((x - at[0]) * fl[0] + (y - at[1]) * fl[1]) - cut
-            d = max(d, abs((x - at[0]) * ac[0] + (y - at[1]) * ac[1]) * (1.0 - _ease((o - 0.8) / 1.6)))
+            d = max(d, abs((x - at[0]) * ac[0] + (y - at[1]) * ac[1]) * (1.0 - smoothstep((o - 0.8) / 1.6)))
             if d < TRENCH + 2.5:
                 s = ls.project(q)
                 t = min(1.0, max(0.0, (s - ls.length + MOUTH_RUN) / (MOUTH_RUN - 0.8)))

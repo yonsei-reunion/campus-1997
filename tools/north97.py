@@ -2,7 +2,7 @@
 tools/build_campus.py 가 부른다.
 
     took, info = north97.grade(Hn, X, Y, FIXED, halls, fill)     # 격자 안(y 600 ~ 800): 심기가 끝난 뒤, 무악학사 길 바로 앞
-    HN = muak.patch(raw, Hn, half, step, far, ground=north97.grid_z)    # 격자 북쪽 조각(muak.NORTH)
+    HN = muak.patch(raw, Hn, half, step, far, ground=north97.ground_work)    # 격자 북쪽 조각(muak.NORTH)
     muak.pads(HN, courts + north97.PADS, fixed, north97.pad_levels(...))   # 정구장 셋, 우유처리장 동쪽 주차장, 농업개발원 앞마당,
                                                                          # 2학사 앞마당, 2학사 서쪽 날개 윗단, 1학사 앞마당 · 섬 동쪽 빈터
     muak.draw_map(north97.paint97(gm))                              # 그 둘의 칠(그리기만)
@@ -68,6 +68,7 @@ import os
 import random
 
 import numpy as np
+from campuskit import Grid
 import datum
 import shapely
 from shapely.geometry import LineString, Polygon
@@ -277,15 +278,14 @@ def shrubs97_more():
     return [[k, x, y, sc, round(rd.uniform(0, 6.28), 2)] for k, x, y, sc in SHRUBS97_MORE]
 
 
-def grid_z(x, y):
-    """GRID (west of it WEST), bilinear (on the working datum); arrays or numbers"""
-    from scipy.ndimage import map_coordinates
-    xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(ya.ravel() - GRID_Y0) / GRID_D, (xa.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    w = (xa.ravel() < GRID_X0) & (ya.ravel() >= WEST_Y0)
-    if w.any():
-        z[w] = map_coordinates(WEST, [(ya.ravel()[w] - WEST_Y0) / GRID_D, (xa.ravel()[w] - WEST_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(xa.shape) if xa.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='work')        # (both raised above)
+WEST_GROUND = Grid(WEST, WEST_X0, WEST_Y0, GRID_D, holds='work')
+
+
+def ground_work(x, y):
+    """GROUND, and west of it WEST_GROUND, on the working datum (해발 + datum.tilt); arrays or numbers"""
+    z = np.where((np.asarray(x) < GRID_X0) & (np.asarray(y) >= WEST_Y0), WEST_GROUND.work(x, y), GROUND.work(x, y))
+    return z if z.ndim else float(z)
 
 
 def lot_z(x, y, p=LOT97_PLANE):
@@ -349,18 +349,18 @@ def grade(Hn, X, Y, FIXED, halls, fill):
     near_hall = shapely.contains_xy(unary_union([h.buffer(HALL_PAD) for h in halls]), X, Y)
     inr = shapely.contains_xy(REGION, X, Y) & ~near_hall & ~FIXED
     inr |= (Y >= 800.0 - 1e-6) & (X >= -100.0 - 1e-6) & (X <= 400.0 + 1e-6) & ~near_hall & ~FIXED     # (its north edge)
-    Hn[inr] = grid_z(X[inr], Y[inr])
+    Hn[inr] = ground_work(X[inr], Y[inr])
     ring = shapely.contains_xy(REGION.buffer(RING), X, Y) & ~inr & ~near_hall & ~FIXED
     if ring.any():
         fill(ring)
     ins = shapely.contains_xy(STRIP, X, Y) & ~inr & ~near_hall & ~FIXED
-    Hn[ins] = grid_z(X[ins], Y[ins])
+    Hn[ins] = ground_work(X[ins], Y[ins])
     rings = shapely.contains_xy(STRIP.buffer(STRIP_RING), X, Y) & ~inr & ~ins & ~near_hall & ~FIXED & (X >= STRIP_X0)
     if rings.any():
         fill(rings)
     hold = shapely.contains_xy(MOUND_HOLD, X, Y)
     inm = shapely.contains_xy(MOUND, X, Y) & ~near_hall & ~FIXED & ~inr & ~ring & ~hold
-    Hn[inm] = grid_z(X[inm], Y[inm])
+    Hn[inm] = ground_work(X[inm], Y[inm])
     ringm = shapely.contains_xy(MOUND.buffer(MOUND_RING), X, Y) & ~inr & ~inm & ~ring & ~near_hall & ~FIXED & ~hold
     if ringm.any():
         fill(ringm)

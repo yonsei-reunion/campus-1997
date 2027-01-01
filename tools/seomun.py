@@ -24,6 +24,7 @@ where it meets the campus road west of 과학관 (OSM 2026 way 242897924 「연�
 # in the comments are 해발 too)
 import math
 import numpy as np
+from campuskit import bilinear
 import datum
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union, nearest_points
@@ -186,16 +187,6 @@ def _z_along(L, s, ground0):
     return np.interp(s, L['cum'], zv)
 
 
-def _bilinear(H, x0, step):
-    def f(x, y):
-        fx = np.clip((np.asarray(x, float) - x0) / step, 0, H.shape[1] - 1.001)
-        fy = np.clip((np.asarray(y, float) - x0) / step, 0, H.shape[0] - 1.001)
-        i, j = fx.astype(int), fy.astype(int)
-        ax, ay = fx - i, fy - j
-        return H[j, i] * (1 - ax) * (1 - ay) + H[j, i + 1] * ax * (1 - ay) + H[j + 1, i] * (1 - ax) * ay + H[j + 1, i + 1] * ax * ay
-    return f
-
-
 def corridors():
     """the road, the lane, the path along the wall, the alley: [(name, line, half width)]"""
     return [('road', _line(ROAD), ROAD_HALF), ('lane', _line(LANE), LANE_HALF), ('arc', _line(ARC), ARC_HALF),
@@ -211,7 +202,7 @@ def grade(Hn, X, Y, FIXED, halls, field_patch, fill, half=800.0, step=5.0, sigma
     smoothed again (harmonic_fill) between the oval and what was changed here, north of y -150 only (성산로's bank stays).
     Returns the nodes it set (to be FIXED) and a summary."""
     H0 = Hn.copy()
-    g0 = _bilinear(H0, -half, step)
+    g0 = bilinear(H0, -half, -half, step)
     C = corridors()
     cx, cy, cd = [], [], []
     for _, L, _ in C:

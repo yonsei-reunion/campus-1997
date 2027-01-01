@@ -26,6 +26,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
+from campuskit import smoothstep
 
 # its two edges, section by section from the level ground down to the fork's asphalt, and how much of the whole drop is done there
 WEST = [(74.75, 121.6), (74.0, 124.0), (73.2, 126.2), (72.3, 128.5), (71.5, 130.8), (70.7, 133.0), (69.9, 135.0), (69.15, 136.7)]
@@ -50,11 +51,6 @@ HEDGE_OFF = 0.95               # the clipped hedge's middle from the slope's wes
 HEDGE_OLD = [(73.29, 122.12), (72.65, 123.59), (72.02, 125.06), (71.38, 126.53), (70.75, 127.99), (70.11, 129.46), (69.48, 130.93),
              (68.84, 132.4), (68.21, 133.87)]
 STRAY_HEDGE = [(19.45, 135.4), (19.78, 136.86)]          # two lengths of 백양로's old planting strip left in the 삼거리's mouth
-
-
-def smooth(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3.0 - 2.0 * t)
 
 
 def _place(x, y):
@@ -128,9 +124,9 @@ def grade(Hn, X, Y, gx, step, half, sample, top):
         g, z, d = h0(x, y), slope(x, y) - SLAB, wide.distance(p)
         if d > 0.0:
             c = mid.interpolate(mid.project(p))
-            z += (g - z) * smooth(d / (BANK_E if x > c.x else BANK_W))
+            z += (g - z) * smoothstep(d / (BANK_E if x > c.x else BANK_W))
         # (to the deck's edges the ground as it was)
-        e = smooth((x - 70.0) / 0.6) * smooth((80.0 - x) / 0.8) * smooth((y - 120.0) / 1.5) * smooth((135.0 - y) / 1.0)
+        e = smoothstep((x - 70.0) / 0.6) * smoothstep((80.0 - x) / 0.8) * smoothstep((y - 120.0) / 1.5) * smoothstep((135.0 - y) / 1.0)
         return g + (z - g) * e
 
     cell = lambda j, i: box(gx[i], gx[j], gx[i] + step, gx[j] + step)

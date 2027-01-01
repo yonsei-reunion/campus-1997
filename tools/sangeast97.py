@@ -36,6 +36,7 @@ import numpy as np
 import shapely
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
+from campuskit import smoothstep
 
 HW = 2.25                 # the flight's half width (blender/landmarks.py flat_portal: hw2)
 HEAD_V, TREAD, N = 11.7, 0.31, 7
@@ -54,11 +55,6 @@ SIDE_EASE = 1.5           # m beside the flight: from its nosing line to the ban
 BANK_MORE = 3.0           # m: the lawns' bank runs on this much farther west than the flight, away from it (the drive
                           # rises 12 % northwards: 1.4 m over the flight's 2.2 m north of it)
 UNDER, CLEAR = 0.06, 0.01
-
-
-def smooth(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3.0 - 2.0 * t)
 
 
 def _xy(F, u, v):
@@ -137,11 +133,11 @@ def grade(Hn, X, Y, gx, step, half, F, sample, top):
             return g
         zk = h0(*_xy(F, u, KERB_V))                                    # (the drive's kerb abreast)
         v_end = FOOT_V + min(BANK_MORE, max(0.0, abs(u) - HW - SIDE_EASE))
-        bank = zk + (zl(y) - zk) * smooth((v - HEAD_V) / (v_end - HEAD_V))
-        w = smooth(1.0 - (abs(u) - HW) / SIDE_EASE) if v < FOOT_V else 0.0
+        bank = zk + (zl(y) - zk) * smoothstep((v - HEAD_V) / (v_end - HEAD_V))
+        w = smoothstep(1.0 - (abs(u) - HW) / SIDE_EASE) if v < FOOT_V else 0.0
         m = bank + (nose(v) - bank) * w
         # (to the deck's north and south edges, y 410 and 430, the ground as it was over the last 2.5 m)
-        e = smooth(min(y - 410.0, 430.0 - y) / 2.5)
+        e = smoothstep(min(y - 410.0, 430.0 - y) / 2.5)
         return g + (m - g) * e
 
     ny, nx = X.shape

@@ -50,6 +50,7 @@ import shapely
 from scipy import ndimage
 from shapely.geometry import LineString, Polygon
 
+from campuskit import Grid, smoothstep
 import datum
 
 GRID_X0, GRID_Y0, GRID_D = -800.0, -1200.0, 10.0
@@ -81,17 +82,9 @@ def _grid():
     return GRID
 
 
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
-
-
 def sea(x, y):
     """the town's ground above sea level (해발) at (x, y): GRID, bilinear.  Arrays are accepted"""
-    xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    r = ndimage.map_coordinates(_grid(), [(ya.ravel() - GRID_Y0) / GRID_D, (xa.ravel() - GRID_X0) / GRID_D], order=1,
-                                mode='nearest').reshape(xa.shape)
-    return float(r) if r.ndim == 0 else r
+    return Grid(_grid(), GRID_X0, GRID_Y0, GRID_D, holds='sea').sea(x, y)
 
 
 def tilt(x, y):
@@ -108,10 +101,10 @@ def _core(X, Y):
     P = shapely.points(np.stack([np.ravel(X), np.ravel(Y)], 1))
     inside = shapely.contains_xy(REGION, np.ravel(X), np.ravel(Y))
     d = shapely.distance(P, LineString(NORTH + [EAST[1]]))
-    w = np.where(inside, _smooth(d / EDGE), 0.0).reshape(np.shape(X))
+    w = np.where(inside, smoothstep(d / EDGE), 0.0).reshape(np.shape(X))
     xa, ya = np.asarray(X, float), np.asarray(Y, float)
     xw, y0, y1 = WEST_FADE
-    return w * np.where(xa < xw, _smooth((y0 - ya) / (y0 - y1)), 1.0)
+    return w * np.where(xa < xw, smoothstep((y0 - ya) / (y0 - y1)), 1.0)
 
 
 def _rim(X, Y):
@@ -122,7 +115,7 @@ def _rim(X, Y):
     e_patch = np.minimum(np.minimum(xa + 600.0, 400.0 - xa), ya + 1200.0)
     e = np.where(ya >= -800.0, np.where((xa >= -600.0) & (xa <= 400.0), np.minimum(800.0 - np.abs(xa), np.maximum(e_near, e_patch)), e_near),
                  e_patch)
-    return _smooth(e / RIM)
+    return smoothstep(e / RIM)
 
 
 def weight(X, Y):
@@ -150,10 +143,7 @@ def _far():
 
 def far_sea(x, y):
     """FAR (해발) at (x, y), bilinear (nearest past its ends)"""
-    xa, ya = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    r = ndimage.map_coordinates(_far(), [(ya.ravel() - FAR_Y0) / FAR_D, (xa.ravel() - FAR_X0) / FAR_D], order=1,
-                                mode='nearest').reshape(xa.shape)
-    return float(r) if r.ndim == 0 else r
+    return Grid(_far(), FAR_X0, FAR_Y0, FAR_D, holds='sea').sea(x, y)
 
 
 def _node(Hf, half, step, x, y):
@@ -169,10 +159,10 @@ def far_ring(Hf, half, step, n):
     E = FAR_EASE
     x1, y1 = FAR_X0 + (nx_ - 1) * FAR_D, FAR_Y0 + (ny_ - 1) * FAR_D
     inside = (FX >= FAR_X0) & (FX <= x1) & (FY >= FAR_Y0) & (FY <= y1)
-    w = inside * _smooth((FX - FAR_X0) / E['west']) * _smooth((x1 - FX) / E['east']) * _smooth((FY - FAR_Y0) / E['south'])
-    w = w * _smooth((E['north'][0] - FY) / E['north'][1])
-    w = w * _smooth((Hf - E['river'][0]) / E['river'][1])
-    w = w * np.where((FX >= 800.0) & (FY >= -800.0), _smooth((FX - 800.0) / E['near_east']), 1.0)
+    w = inside * smoothstep((FX - FAR_X0) / E['west']) * smoothstep((x1 - FX) / E['east']) * smoothstep((FY - FAR_Y0) / E['south'])
+    w = w * smoothstep((E['north'][0] - FY) / E['north'][1])
+    w = w * smoothstep((Hf - E['river'][0]) / E['river'][1])
+    w = w * np.where((FX >= 800.0) & (FY >= -800.0), smoothstep((FX - 800.0) / E['near_east']), 1.0)
     H0 = Hf.copy()
     Hf[:] = H0 * (1 - w) + (far_sea(FX, FY) + tilt(FX, FY)) * w
     # the town's outer edges: its own ground there
@@ -242,7 +232,7 @@ def street_hold(S, street, ease):
     survey's ground along them) to the patch's edge; the ground beside them eases into the far terrain's edge"""
     X, Y = np.meshgrid(S['x0'] + np.arange(S['nx']) * S['step'], S['y0'] + np.arange(S['ny']) * S['step'])
     d = shapely.distance(shapely.points(np.stack([X.ravel(), Y.ravel()], 1)), street).reshape(X.shape)
-    return 1.0 - _smooth(d / ease)
+    return 1.0 - smoothstep(d / ease)
 
 
 def lay(Hn, X, Y, far, keep=None):

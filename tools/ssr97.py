@@ -38,6 +38,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from campuskit import smoothstep
 import datum
 
 # ----------------------------------------------------------------------------- 성산로, past the game's end
@@ -71,11 +72,6 @@ def ext_so(x, y):
     return dx * EXT_D[0] + dy * EXT_D[1], dx * EXT_N[0] + dy * EXT_N[1]
 
 
-def _sm(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
-
-
 def ext_z(s):
     """the road's surface (해발) at s"""
     return np.interp(s, *zip(*EXT_Z))
@@ -104,9 +100,9 @@ def ext_bed(Hn, X, Y, keep):
     zs = np.where((o > kerb_n(s)) | (o < KERB_S97), zr + 0.12, zr)
     lo, hi = KERB_S97 - WALK, kerb_n(s) + WALK
     d = np.maximum(lo - o, o - hi)
-    w = 1.0 - _sm(d / BED_EASE)
+    w = 1.0 - smoothstep(d / BED_EASE)
     # (into the game's own road bed at the start, out past the end)
-    w = w * _sm((s - (EXT_S0 - 6.0)) / 10.0) * (1.0 - _sm((s - EXT_S1) / 12.0))
+    w = w * smoothstep((s - (EXT_S0 - 6.0)) / 10.0) * (1.0 - smoothstep((s - EXT_S1) / 12.0))
     w = np.where(on & ~keep, w, 0.0)
     Hn[:] = Hn * (1 - w) + zs * w
     return w > 0.999
@@ -388,7 +384,7 @@ def layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2):
     five a way drawn in to the 1997 width), the asphalt and sidewalks, the walker's barrier along the north kerb; the
     footbridges.  town / extra: gate_town.layout's two dicts, added to in place"""
     ss = np.arange(EXT_S0, EXT_S1 + 0.01, 2.0)
-    w = _sm((ss - EXT_IN[0]) / (EXT_IN[1] - EXT_IN[0]))
+    w = smoothstep((ss - EXT_IN[0]) / (EXT_IN[1] - EXT_IN[0]))
     # the game's lines where its paint ends (x 330), as offsets from the 1997 middle line
     sx = road.P[:, 0]
     k_end = int(np.nonzero(sx < 330.0)[0][-1])
@@ -408,7 +404,7 @@ def layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2):
     # kerbs: from the game's (its runs end at x 330) into the 1997 ones
     g_kn, g_ks = float(ext_so(*road.offn(HW)[k_end])[1]), float(ext_so(*road.off(-HW)[k_end])[1])
     kn = kerb_n(ss)
-    kn = np.where(ss < KERB_N[1][0], g_kn + (kn - g_kn) * _sm((ss - EXT_S0) / (KERB_N[1][0] - EXT_S0)), kn)
+    kn = np.where(ss < KERB_N[1][0], g_kn + (kn - g_kn) * smoothstep((ss - EXT_S0) / (KERB_N[1][0] - EXT_S0)), kn)
     ks = g_ks + (KERB_S97 - g_ks) * w
     fb_cut = unary_union([footbridge_polys(fb, 0.3) for fb in FOOTBRIDGES])
 

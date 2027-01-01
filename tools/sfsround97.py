@@ -103,7 +103,7 @@ def _tables():
 def lay(Hn, X, Y, edge_z, keep, fill):
     """TABLE's nodes inside REGION set (not keep, nor sfs97.HILL's measured ones), a ring round each smoothed between them
     and the ground outside; the grid's north edge between x -300 and -100 meets the north patch's own ground (edge(x):
-    tools/north97.py grid_z on y 800), eased in over 10 m"""
+    tools/north97.py ground_work on y 800), eased in over 10 m"""
     H0 = Hn.copy()
     hill = np.zeros(X.shape, bool)
     for y, row in sfs97.HILL.items():

@@ -32,6 +32,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
+from campuskit import bilinear
 import datum
 
 BIAS = 0.25            # (the scans read the court 0.25 m low, the survey's spots 0.3 m over the scans' points beside them)
@@ -471,20 +472,11 @@ MOUND_PTS = [
 ]
 
 
-def _bilinear(H, X, Y, x, y):
-    gx = X[0, :]; gy = Y[:, 0]
-    st = gx[1] - gx[0]
-    fi = (x - gx[0]) / st; fj = (y - gy[0]) / st
-    i0, j0 = int(np.floor(fi)), int(np.floor(fj))
-    tx, ty = fi - i0, fj - j0
-    return float(H[j0, i0] * (1 - tx) * (1 - ty) + H[j0, i0 + 1] * tx * (1 - ty) + H[j0 + 1, i0] * (1 - tx) * ty +
-                 H[j0 + 1, i0 + 1] * tx * ty)
-
-
 def mound(Hn, X, Y, FIXED, fill, keep):
     """the rise south of 체육관 (above).  keep: the nodes not to touch besides around's (the road band north of 제2공학관,
     the halls' feet).  Returns the nodes set and a summary"""
     H0 = Hn.copy()
+    ground0 = bilinear(H0, X[0, 0], Y[0, 0], X[0, 1] - X[0, 0])
     T = datum.tilt(X, Y)
     keep = keep | shapely.contains_xy(unary_union([LANE2, STRIP2, SE_EAST, GYM_POLY.buffer(1.0), GYMED_POLY.buffer(1.0)]), X, Y)
     # (the cells under the 1997 car in the alley along 별동연구동's east wall stay as they were, so that it stands level:
@@ -521,7 +513,7 @@ def mound(Hn, X, Y, FIXED, fill, keep):
             r = top_l.interpolate(top_l.project(p))
             ux, uy = q.x - r.x, q.y - r.y
             n = max(float(np.hypot(ux, uy)), 1e-6)
-            zf = _bilinear(H0, X, Y, q.x + 1.5 * ux / n, q.y + 1.5 * uy / n)
+            zf = float(ground0(q.x + 1.5 * ux / n, q.y + 1.5 * uy / n))
             Hn[j, i] = zf + (MOUND_Z + T[j, i] - zf) * df / (df + dt)
             nbank += 1
         done[j, i] = True

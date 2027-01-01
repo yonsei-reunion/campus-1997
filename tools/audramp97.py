@@ -33,6 +33,7 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
+from campuskit import smoothstep
 
 T0, T1 = 2.0, 23.5        # nodes from here to here up the drive go under the deck (the bollards at 0, the head at 22)
 O_NODE = 9.1              # ... from the west kerb to this far east of the middle (the strip's foot at 8.6, + 0.5)
@@ -42,11 +43,6 @@ PAST_KERB = 0.7           # the bank's sections end this far over the drive's we
 UNDER = 0.06              # the nodes this far under the deck at least
 OVERLAP = PAST_KERB + 0.1 # the deck reaches this far under the bank's drape, from the kerb (the drape 1.5 cm over it)
 CLEAR = 0.01              # the deck at least this far over the ground's own triangles (+ dwb_deck's 2.5 cm)
-
-
-def smooth(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3.0 - 2.0 * t)
 
 
 def ramp(A):
@@ -85,10 +81,10 @@ def surface(R, h0):
         if o > o_walk:
             fx, fy = xy(R, t, o_foot)
             foot = min(d, h0(fx, fy))
-            m = d + (foot - d) * smooth((o - o_walk) / R['band'])
+            m = d + (foot - d) * smoothstep((o - o_walk) / R['band'])
         else:
             m = d
-        w = smooth((t - EASE_T[0]) / (EASE_T[1] - EASE_T[0])) * smooth((HEAD_T[1] - t) / (HEAD_T[1] - HEAD_T[0]))
+        w = smoothstep((t - EASE_T[0]) / (EASE_T[1] - EASE_T[0])) * smoothstep((HEAD_T[1] - t) / (HEAD_T[1] - HEAD_T[0]))
         return g + (m - g) * w
     return h
 

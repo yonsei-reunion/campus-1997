@@ -432,7 +432,7 @@ def osm():
 
 
 def patch(raw, Hn, half, step, far=None, ground=None):
-    """the patch from ground(X, Y) (tools/north97.py grid_z; without it the elevation model, raw(xs, ys) as
+    """the patch from ground(X, Y) (tools/north97.py ground_work; without it the elevation model, raw(xs, ys) as
     build_campus.py makes Hn), its bottom row the grid's top row, the difference eased out over 30 m; its other three
     edges on the far ring's ground (far(x, y): the web's 100 m terrain as it draws it), eased in over 40 m, so that no
     step stands where the far ring takes over"""

@@ -44,6 +44,7 @@ the working datum the ground is laid on (해발 + tilt: tools/datum.py) where it
 import math
 
 import numpy as np
+from campuskit import Grid, smoothstep
 import datum
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -197,17 +198,7 @@ ROAD_PAD = 1.5                    # (the road takes its nodes this close to a wa
 ROAD_HALF = 3.3
 
 
-def grid_z(x, y):
-    """GRID, bilinear (game datum)"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
-
-
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='work')      # (raised above)
 
 
 def bowl(A, x, y, ground):
@@ -230,14 +221,14 @@ def bowl(A, x, y, ground):
     back = A['stage_u'] - A['stage_d'] - 2.0
     mr = min(rx, ry)
     hgt = floor + np.clip(d, 0.0, depth) / A['row_d'] * A['row_h']
-    dip = 0.9 * _smooth(1 - np.abs(d) / 6.0)
+    dip = 0.9 * smoothstep(1 - np.abs(d) / 6.0)
     seat = np.where(d <= 0, floor - 0.3 - dip, np.where(d <= depth, hgt - 0.3 - dip, top - 0.05))
     opn = np.where(u > A['stage_u'] - 2.5, floor - np.where(d <= 0, 0.3 + dip, 0.1), stage - 0.12)
     off = np.radians(ang - A['seat_end']) * (mr + np.maximum(d, 0.0))
     opn = np.where(d > 0, np.maximum(opn, hgt - 0.3 - dip - 0.6 * np.maximum(off - 1.8, 0.0)), opn)
     h = np.where(ang <= A['seat_end'], seat, opn)
-    t = _smooth((d - depth - 3.0) / 14.0)
-    t = np.where(ang > A['seat_end'], np.maximum(t, _smooth((back - u) / 6.0)), t)
+    t = smoothstep((d - depth - 3.0) / 14.0)
+    t = np.where(ang > A['seat_end'], np.maximum(t, smoothstep((back - u) / 6.0)), t)
     t = np.where(np.hypot(u, v) > 95, 1.0, t)
     return h * (1 - t) + ground * t, t
 
@@ -274,7 +265,7 @@ def grade(Hn, X, Y, FIXED, halls, keep, fill, A, tr_pts, tr_n, step=5.0, half=80
     info['road'] = (int(road.sum()), round(float((Hn - H0)[road].min()), 1), round(float((Hn - H0)[road].max()), 1))
     # the hill
     inr = shapely.contains_xy(REGION, X, Y) & ~stay & ~road
-    G = grid_z(X, Y)
+    G = GROUND.work(X, Y)
     Hn[inr] = G[inr]
     took |= inr
     # the bowl, cut into it

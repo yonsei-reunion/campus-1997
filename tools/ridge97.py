@@ -38,6 +38,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 from scipy import ndimage
 
+from campuskit import Grid
 import datum
 
 GRID_X0, GRID_Y0, GRID_D = -300.0, 35.0, 5.0      # (the grid's south-west node, spacing: the game's 5 m nodes)
@@ -129,11 +130,7 @@ HOUSE_FLOOR = datum.up(-264.0, 220.0, 54.8)
 HOUSE_DOOR = (-264.52, 219.46)            # (the middle of its south front, to the lawn: the scans show no door)
 
 
-def grid_z(x, y):
-    """GRID, bilinear (on the working datum)"""
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = ndimage.map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='work')      # (raised above)
 
 
 def grade(Hn, X, Y, FIXED, halls, fill, yield_=None, flush=None):
@@ -154,7 +151,7 @@ def grade(Hn, X, Y, FIXED, halls, fill, yield_=None, flush=None):
     peak = shapely.contains_xy(PEAK, X, Y)
     peak_ring = shapely.contains_xy(PEAK.buffer(PEAK_EASE), X, Y) & ~peak
     core = inr & ~FIXED & ~near_fixed & ~stay & ~peak_ring
-    Hn[core] = grid_z(X, Y)[core]
+    Hn[core] = GROUND.work(X, Y)[core]
     Hn[peak & core] = PEAK_Z
     took = core.copy()
     free = (shapely.contains_xy(RIDGE.buffer(RING), X, Y) | peak_ring) & ~core & ~FIXED & ~stay

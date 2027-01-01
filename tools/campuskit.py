@@ -1,4 +1,4 @@
-"""tools/build_campus.py 가 되풀이해 쓰는 셈: 자리 틀, 구역으로 거르기, 자리로 찾기.
+"""tools/build_campus.py 가 되풀이해 쓰는 셈: 자리 틀, 부드러운 단계, 높이 격자 읽기, 구역으로 거르기, 자리로 찾기.
 
 - 심은 것 · 소품 · 차 · 바닥 자국은 모두 [종류, x, y, …] 인 목록이다(campus.json 의 trees · shrubs · props · cars · decals).
   in_zone / outside / find_at 은 그 [1], [2] 를 읽는다.
@@ -10,6 +10,8 @@ import math
 
 import numpy as np
 from shapely.geometry import Point, Polygon
+
+import datum
 
 
 class Frame:
@@ -43,6 +45,53 @@ class Frame:
 
     def rect(self, u0, u1, v0, v1):
         return self.poly(((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+
+
+def smoothstep(t):
+    """0 ~ 1 로 자른 t 의 부드러운 단계 3t² − 2t³. 수 하나도 배열도 받는다. 파이썬 수는 파이썬 수로 돌려준다: np.float64 가 되면
+    뒤의 round() 가 다른 셈(10 을 곱하고 나눔)이 되어 경계의 값이 마지막 자리에서 갈린다"""
+    t = min(1.0, max(0.0, t)) if isinstance(t, (int, float)) else np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+class Grid:
+    """고르게 놓인 높이 표. values[행][열]: 행은 남 -> 북, 열은 서 -> 동, 첫 마디가 (x0, y0), 간격 step m.
+
+    표에 든 값이 해발인지 작업면(해발 + datum.tilt)인지를 만들 때 holds 로 적고, 읽을 때는 바라는 쪽을 이름으로 부른다:
+    sea(x, y) 는 해발, work(x, y) 는 작업면. 마디 사이는 두 방향으로 이어 읽고, 표 밖은 가장 가까운 가장자리의 값이다.
+    수 하나를 주면 float, 배열을 주면 같은 꼴의 배열"""
+
+    def __init__(self, values, x0, y0, step, holds):
+        if holds not in ('sea', 'work'):
+            raise ValueError("Grid: holds is 'sea' or 'work', not %r" % (holds,))
+        self.values, self.x0, self.y0, self.step, self.holds = values, x0, y0, step, holds
+
+    def _read(self, x, y, sign):
+        from scipy.ndimage import map_coordinates
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+        at = [(y.ravel() - self.y0) / self.step, (x.ravel() - self.x0) / self.step]
+        z = map_coordinates(self.values, at, order=1, mode='nearest')
+        if sign:
+            z = z + sign * datum.tilt(x.ravel(), y.ravel())
+        return z.reshape(x.shape) if x.ndim else float(z[0])
+
+    def sea(self, x, y):
+        return self._read(x, y, 0 if self.holds == 'sea' else -1)
+
+    def work(self, x, y):
+        return self._read(x, y, 0 if self.holds == 'work' else 1)
+
+
+def bilinear(H, x0, y0, step):
+    """게임의 땅 H(첫 마디 (x0, y0), 간격 step)를 읽는 함수 f(x, y). 값은 H 의 기준면 그대로다.
+    Grid 와 뜻은 같지만 셈의 차례가 달라 끝자리가 다르다: 이것으로 읽어 만든 땅이 바이트까지 그대로이도록 따로 둔다"""
+    def f(x, y):
+        fx = np.clip((np.asarray(x, float) - x0) / step, 0, H.shape[1] - 1.001)
+        fy = np.clip((np.asarray(y, float) - y0) / step, 0, H.shape[0] - 1.001)
+        i, j = fx.astype(int), fy.astype(int)
+        ax, ay = fx - i, fy - j
+        return H[j, i] * (1 - ax) * (1 - ay) + H[j, i + 1] * ax * (1 - ay) + H[j + 1, i] * (1 - ax) * ay + H[j + 1, i + 1] * ax * ay
+    return f
 
 
 def unit(v):

@@ -33,6 +33,8 @@ paths:
   - 다시 만든 뒤 나무 · 관목 · 소품 · 차를 자리로 비교해, 고친 곳에서 먼 변화가 없는지 본다.
 - `build_campus.py` 는 위에서 아래로 한 번 도는 파일이고 차례가 곧 심기다. 되풀이되는 셈은 `tools/campuskit.py` 의 것을 쓴다.
   - 건물 · 마당의 틀은 `Frame(o, t, n)` · `Frame.turned(o, 각)`(`xy` · `uv` · `rect` · `poly`)
+  - 0 ~ 1 의 부드러운 단계는 `smoothstep(t)`. 장소 모듈에 사본을 적지 않는다(`campuskit_test.py` 가 막음).
+  - 5 m 격자의 높이를 읽으려면 `Grid(값, x0, y0, 간격, holds='sea' | 'work')`. 표가 해발을 담았는지 작업면을 담았는지는 `holds` 로 한 번만 적고, 읽을 때는 `.sea(x, y)`(해발)나 `.work(x, y)`(작업면)로 고른다. `bilinear(H, x0, y0, 간격)` 은 게임의 땅 `Hn` 을 그대로 읽는다.
   - 구역 안의 것을 빼려면 `outside(zone, 목록)`, 한 항목이 안에 있는지는 `in_zone(zone, 항목)`
   - 심은 것 하나를 제자리에서 고치려면 `find_at(목록, x, y, 종류)`. 그 자리에 없으면 멈춘다. 목록 번호(`trees[3011]`)로 새로 적지 않는다.
   - 새로 쓰는 파일은 `outputs.path(…)` · `outputs.rgb(…)` · `outputs.json(…)` 으로 낸다(직접 `open(…, 'w')` 하지 않음). 다 만든 데이터의 검사는 `tools/campus_out.py` 의 `check` 에 더한다.

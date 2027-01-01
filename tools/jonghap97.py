@@ -45,6 +45,7 @@ levels and profiles read from the photos.
 Nothing here draws from build_campus.py's `rng`.
 """
 import numpy as np
+from campuskit import Grid
 import datum
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -324,20 +325,10 @@ HALL_PAD = 7.1                    # the other halls' feet (their floors read the
 STRIP_HALF = 3.4
 
 
-def grid_z(x, y):
-    """GRID, bilinear (on the working datum)"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(GRID, [(y.ravel() - GRID_Y0) / GRID_D, (x.ravel() - GRID_X0) / GRID_D], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+GROUND = Grid(GRID, GRID_X0, GRID_Y0, GRID_D, holds='work')      # (raised above)
 
 
-def hill_z(x, y):
-    """HILL06, bilinear (on the working datum)"""
-    from scipy.ndimage import map_coordinates
-    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    z = map_coordinates(HILL06, [(y.ravel() - HILL06_Y0) / 5.0, (x.ravel() - HILL06_X0) / 5.0], order=1, mode='nearest')
-    return z.reshape(x.shape) if x.ndim else float(z[0])
+HILL_GROUND = Grid(HILL06, HILL06_X0, HILL06_Y0, 5.0, holds='work')
 
 
 def _lin(pts):
@@ -436,7 +427,7 @@ def grade(Hn, X, Y, FIXED, halls, keep, fill, eased=None):
     # nodes are eased between the zones below)
     in_hill = shapely.contains_xy(HILL, X, Y)
     base = (in_hill | shapely.contains_xy(SE, X, Y)) & ~in_block & ~stay & ~fixed
-    Hn[base] = np.where(in_hill, hill_z(X, Y), grid_z(X, Y))[base]        # (the wood on HILL06, SE on GRID)
+    Hn[base] = np.where(in_hill, HILL_GROUND.work(X, Y), GROUND.work(X, Y))[base]        # (the wood on HILL06, SE on GRID)
     took |= base
     info['survey'] = (int(base.sum()), round(float((Hn - H0)[base].min()), 1), round(float((Hn - H0)[base].max()), 1))
     # the road down from the yard (the terrace and the low block's foot beside it: the levels below, over it)

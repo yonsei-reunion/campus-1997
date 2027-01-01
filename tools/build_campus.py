@@ -90,7 +90,7 @@ import ssnorth97
 import stream97
 import datum
 import campus_out
-from campuskit import Frame, find_at, in_zone, outside, ring_of, unit
+from campuskit import find_at, Frame, in_zone, outside, ring_of, smoothstep, unit
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LAT0, LON0 = 37.5640, 126.9380
@@ -729,14 +729,9 @@ GE, GN = Frame(GF_C, GF_E, GF_N).uv(X, Y)
 NORTH_DROP = 2.0
 
 
-def _smooth(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3 - 2 * t)
-
-
 def north_drop(e, n):
-    return NORTH_DROP * (_smooth((n + 22.0) / 48.0) * (1 - _smooth((n - 235.0) / 95.0))
-                         * (1 - _smooth((-95.0 - e) / 50.0)) * (1 - _smooth((e - 105.0) / 45.0)))
+    return NORTH_DROP * (smoothstep((n + 22.0) / 48.0) * (1 - smoothstep((n - 235.0) / 95.0))
+                         * (1 - smoothstep((-95.0 - e) / 50.0)) * (1 - smoothstep((e - 105.0) / 45.0)))
 
 
 Hn = Hn - north_drop(GE, GN)
@@ -799,7 +794,7 @@ def _hill_field():
         f_ = f_ + (w_ * r_).sum(-1) / np.maximum(w_.sum(-1), 1e-9)
     r_ = q_[:, 2] - np.array([sample(f_, NEAR_HALF, NEAR_STEP, x_, y_) for x_, y_ in q_[:, :2]])
     out_ = shp_distance(P, HILL_ZONE).reshape(X.shape)
-    return f_ * (1 - _smooth(out_ / 30.0)), q_, r_
+    return f_ * (1 - smoothstep(out_ / 30.0)), q_, r_
 
 
 _hf, _hq, _hr = _hill_field()
@@ -1036,7 +1031,7 @@ for j in range(n_near):
         if math.hypot(u, v) > 95:
             continue
         d, ang = amph_d(x, y)
-        dip = 0.9 * _smooth(1 - abs(d) / 6.0)
+        dip = 0.9 * smoothstep(1 - abs(d) / 6.0)
         if ang <= AMPH['seat_end']:
             # the floor, the terraces, the path round the rim
             h = _floor - 0.3 - dip if d <= 0 else (amph_height(x, y) - 0.3 - dip if d <= AMPH_DEPTH else _top - 0.05)
@@ -1047,9 +1042,9 @@ for j in range(n_near):
             if d > 0:
                 off = math.radians(ang - AMPH['seat_end']) * (_mr + d)       # metres out from the seat end
                 h = max(h, amph_height(x, y) - 0.3 - dip - 0.6 * max(off - 1.8, 0.0))
-        t = _smooth((d - AMPH_DEPTH - 3.0) / 14.0)
+        t = smoothstep((d - AMPH_DEPTH - 3.0) / 14.0)
         if ang > AMPH['seat_end']:
-            t = max(t, _smooth((_back - u) / 10.0))
+            t = max(t, smoothstep((_back - u) / 10.0))
         Hn[j, i] = h * (1 - t) + Hn[j, i] * t
 
 # ---------------------------------------------------------------------------
@@ -1865,7 +1860,7 @@ UW_TOP = _US['top']
 # to the garden; the ground under the flights and landings below their treads
 _reg = (np.abs(STU) < 26.0) & (STV > -0.6) & (STV < _US['v_head']) & ~near_buildings(1.5)
 _tb = np.clip(STV[_reg] / _US['v_head'], 0.0, 1.0)
-_wl = 1 - _smooth((np.abs(STU[_reg]) - 18.0) / 8.0)
+_wl = 1 - smoothstep((np.abs(STU[_reg]) - 18.0) / 8.0)
 Hn[_reg] += _wl * (_H0 + (UW_TOP - _H0) * _tb - Hn[_reg])
 FIXED[_reg & (np.abs(STU) < 18.0)] = True
 UW_SQUARE = Polygon([st_xy(-28.0, _US['v_head']), st_xy(34.0, _US['v_head']), (84.0, 170.0), (84.0, 176.0), (27.0, 190.0),
@@ -2014,7 +2009,7 @@ HANGYEONG_LINES = ([(154.1, 270.8), (149.3, 272.5), (105.3, 286.1), (72.5, 295.2
                    [(40.3, 301.6), (52.2, 296.6), (71.4, 290.9), (104.1, 281.3), (147.7, 268.6)])
 for _ln in HANGYEONG_LINES:
     _m = shapely.contains_xy(LineString(_ln).buffer(3.5, cap_style='flat'), X, Y)
-    _w = _smooth((X[_m] - 150.0) / 6.0)                       # (the east road's own beyond x 150: tr_grade below)
+    _w = smoothstep((X[_m] - 150.0) / 6.0)                       # (the east road's own beyond x 150: tr_grade below)
     Hn[_m] = np.interp(X[_m], [q_[0] for q_ in HANGYEONG_Q], [q_[1] for q_ in HANGYEONG_Q]) * (1 - _w) + Hn[_m] * _w
     FIXED[_m] = True
 hk_z = lambda x_: float(np.interp(x_, [q_[0] for q_ in HANGYEONG_Q], [q_[1] for q_ in HANGYEONG_Q]))
@@ -3115,7 +3110,7 @@ _ept = shapely.points(X[_ejj, _eii], Y[_ejj, _eii])
 _edist = shapely.distance(_elow_ls, _ept)
 _eks = np.clip(np.round(_els.project(_ept)).astype(int), 0, len(TR_E) - 1)
 _eside = np.einsum('ij,ij->i', np.stack([X[_ejj, _eii], Y[_ejj, _eii]], -1) - np.array(TR_E)[_eks], np.array(TR_EN)[_eks])
-_ew = (1.0 - _smooth((_edist - 8.0) / 32.0)) * (_eside < 0.0)               # (east of the road: TR_EN points west)
+_ew = (1.0 - smoothstep((_edist - 8.0) / 32.0)) * (_eside < 0.0)               # (east of the road: TR_EN points west)
 _edz = _ed[_eks] * _ew
 _ewest = np.zeros(X.shape, bool)
 _ewest[_ejj, _eii] = (_eside >= 0.0) & (_ed[_eks] < -0.05)
@@ -7361,7 +7356,7 @@ FIXED[_kb_took] = True
 # rise to the north 16 % (the survey's surface, kwangbok97.GRID, and OSM's roads north of it): back to that)
 for x_, y_ in westisle97.NORTH_NODES:
     i_, j_ = int(round((x_ + NEAR_HALF) / NEAR_STEP)), int(round((y_ + NEAR_HALF) / NEAR_STEP))
-    Hn[j_, i_] = kwangbok97.grid_z(x_, y_) + float(kwangbok97.T(x_, y_))
+    Hn[j_, i_] = kwangbok97.GROUND.sea(x_, y_) + float(kwangbok97.T(x_, y_))
 print('광복관 · 핀슨관 둘레와 서쪽 찻길:', KB97_GRADE)
 tr_tilt_of(TR_W, TR_WN, TR_WO, next(k_ for k_, q_ in enumerate(TR_W) if bline.distance(Point(*q_)) > ROAD_HALF + 4.0), 'west (kwangbok97)')
 # (핀슨관 · 한경관 on the new ground: their floors at the ground before their doors (핀슨관's south door on the paved
@@ -7871,14 +7866,14 @@ print('서울외국인학교 서쪽 반의 언덕:', SFS97_NEAR)
 # ... and round the school: the hill north of it, the houses' ground east of it, the road's bend west (tools/sfsround97.py)
 _far_z = lambda x_, y_: ndimage.map_coordinates(Hf, [(np.atleast_1d(y_) + tf['half']) / tf['step'], (np.atleast_1d(x_) + tf['half']) / tf['step']],
                                                 order=1, mode='nearest')
-_sfr_took, SFSROUND_NEAR = sfsround97.lay(Hn, X, Y, lambda x_: north97.grid_z(x_, np.full(np.shape(x_), NEAR_HALF)), FIXED, harmonic_fill)
+_sfr_took, SFSROUND_NEAR = sfsround97.lay(Hn, X, Y, lambda x_: north97.ground_work(x_, np.full(np.shape(x_), NEAR_HALF)), FIXED, harmonic_fill)
 print('서울외국인학교 둘레의 땅:', SFSROUND_NEAR)
 # 무악학사 · 북문 (tools/muak.py NORTH): the patch north of the grid (x -300 .. 400, y 800 .. 1300), from the grid's last
 # change; the 1997 roads' beds on it and the courts' pads
 # (Hf: the far ring as the web draws it, 연희동's on the survey since tools/town97.py far_ring: the patch's west edge meets it)
 HN = muak.patch(raw_grid, Hn, NEAR_HALF, NEAR_STEP, lambda x_, y_: ndimage.map_coordinates(
     Hf.astype(np.float64), [(np.asarray(y_) + tf['half']) / tf['step'], (np.asarray(x_) + tf['half']) / tf['step']], order=1, mode='nearest'),
-    ground=north97.grid_z)                    # (the survey's surface + T and the 1997 photos: tools/north97.py)
+    ground=north97.ground_work)                    # (the survey's surface + T and the 1997 photos: tools/north97.py)
 MUAK_ROADS = muak.lanes()
 # (the west road round 1학사 as the 1997 frames have it, tools/north97.py WEST97_*: its bed here and the drawn map below;
 # the houses, the rows and the far forest's clear and woods keep MUAK_ROADS, OSM's line, as they were decided on it)
