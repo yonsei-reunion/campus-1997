@@ -105,13 +105,17 @@ def bay_line(n=10):
     return [(round(cu + r * math.cos(t), 3), round(vc + r * math.sin(t), 3)) for t in np.linspace(a, -a, n + 1)]
 
 
+# 제3공학관's east face on the wall's line (S3_1997 below): just outside it, its north-east and south-east corners
+S3_EAST_U, S3_NE_V, S3_SE_V = -37.95, -22.6, -39.9
 WALL_RUNS = [(1.2, [(-38.85, 30.0), (-38.88, BAY[0] + BAY[1])]),
              (1.2, bay_line(), (0.8, 0.0), 'bay'),
-             (1.2, [(-38.88, BAY[0] - BAY[1]), (-38.9, -22.0)]),
-             (0.05, [(-38.9, -22.0), (-40.6, -22.0), (-40.6, -41.3)]),
+             (1.2, [(-38.88, BAY[0] - BAY[1]), (-38.9, S3_NE_V)]),
+             # (up to 제3공학관's north-east corner, whose east face is the wall on from there: the hall stood 2.7 m west of it, and
+             # one fell to the lot through the gap)
+             (0.05, [(-38.9, S3_NE_V), (S3_EAST_U, S3_NE_V), (S3_EAST_U, S3_SE_V)]),
              # (the planter's east side and the paved strip north of it: their top over the deck's level)
-             (1.2, [(-40.6, -41.3), (-38.9, -41.3)], (0.0, 0.8), 'deck'),
-             (1.2, [(-38.9, -41.3), (PLANTER_UV[1], PLANTER_UV[2])], (0.8, 0.0), 'deck'),
+             (1.2, [(S3_EAST_U, S3_SE_V), (-38.9, S3_SE_V)], (0.0, 0.8), 'deck'),
+             (1.2, [(-38.9, S3_SE_V), (PLANTER_UV[1], PLANTER_UV[2])], (0.8, 0.0), 'deck'),
              # (공학관 사이: the wall on north of the lot to the yard; its top in the scans is about level with the planted
              # strip behind it, the parapet is the game's, as the lot's; at its north end a return west along the deck's
              # edge, its low side north: (du, dv) of the low side)
@@ -194,7 +198,7 @@ YARD_U = [(-135.0, 31.4), (-75.0, 31.4), (-72.0, 31.3), (-69.0, 31.0), (-66.0, 3
 S3_WEST_U, S3_END_U = -133.0, -125.5        # (the zone's west edge; the hall's west end: north of v -46 only east of it)
 S3_DECK_Z = 31.0                            # the tile-paved terrace (해발 at (-232, -279)), east of u -76, north of v -61.3
 S3_DECK_UV = (-76.0, -61.3)
-S3_ROOF, S3_LEVELS = 54.5, 6                # the roof's deck (해발 at (-250, -260)); the storeys from the terrace up to it
+S3_ROOF, S3_LEVELS = 54.6, 6                # the roof's deck (해발 at (-250, -260)); the storeys from the terrace up to it
 # the retaining wall along the yard's south edge over the bench by 공학원's north hoarding: the cap's line (u, v), the
 # bench's height along u (해발 at (u, the line's v - 2); its west end a ramp up to the yard, its east end the track's own
 # height), the wall's top over the yard (the scans' cap is about level with it: a cap, the walker kept off the edge by
@@ -222,10 +226,55 @@ NB_STRIP_V, NB_STRIP_DZ, NB_STRIP_AT, NB_STRIP_IN = (64.0, 72.0), 0.15, 4.0, 3.0
 # 제3공학관 남쪽: the raised lawn west of the flight (its kerb 32.5 - 32.8 m in the scans, the game's ground there as it
 # is), the flight and the landing before the door (as it is), the hall's south face west and east of its porch, the
 # hall's floor at the landing (해발; 32.8 - 33.0 m at its south end) and its door (u, the porch's middle)
-S3_RAISED = [(-124.0, -41.6), (-93.8, -41.6), (-93.8, -46.3), (-92.0, -46.3), (-92.0, -64.0), (-103.0, -64.0), (-122.0, -49.4),
-             (-124.0, -49.4)]
-S3_PLAZA = [(-92.0, -46.3), (-76.0, -46.3), (-76.0, -64.5), (-92.0, -64.5)]
-S3_FACE_V, S3_FLOOR, S3_DOOR_U = -41.3, 32.85, -86.5
+S3_RAISED = [(-124.0, -40.4), (-92.0, -40.4), (-92.0, -64.0), (-103.0, -64.0), (-122.0, -49.4), (-124.0, -49.4)]
+S3_PLAZA = [(-92.0, -40.4), (-76.0, -40.4), (-76.0, -64.5), (-92.0, -64.5)]
+S3_FACE_V, S3_FLOOR = -40.2, 32.85
+
+# 제2 · 제3공학관 as the scans have them (reference/고증/3.8.2 「두 건물의 외곽」, 2027-01-01): twins, 84.3 x 17.5 m, each read on its
+# parapet's plane (63.7 · 55.7 m) in the four years' frames that do not see the face (within 0.2 m of each other), 0.6 - 0.8 degrees
+# off the wings' frame.  OSM's outlines stood 2.7 - 3.9 m west and 1.2 - 1.8 m south of them, as the three blocks' (#201).
+# Each long face bows out in its middle over 13 - 16 m (1.1 - 1.5 m at most), each end has a half-round stair
+
+
+def _hall97(west, east, south, north, s_bow, n_bow, w_round, e_round):
+    """the outline (u, v), counter-clockwise.  west, east: the end faces' u; south, north: (v at u0, slope, u0); bows: (u0, u1, out);
+    rounds: (middle v, half the chord, out)"""
+    at = lambda f, u: f[0] + f[1] * (u - f[2])
+
+    def bow(f, b, sg, n=5):
+        u0, u1, h = b
+        c = (u1 - u0) / 2
+        r = (c * c + h * h) / (2 * h)
+        out = []
+        for k in range(n + 1):
+            t = -c + 2 * c * k / n
+            u = u0 + c + t
+            out.append((u, at(f, u) + sg * (math.sqrt(r * r - t * t) - (r - h))))
+        return out
+
+    def round_(u, b, sg, n=4):
+        v, c, h = b
+        r = (c * c + h * h) / (2 * h)
+        return [(u + sg * (math.sqrt(r * r - t * t) - (r - h)), v + t) for t in (-c + 2 * c * k / n for k in range(n + 1))]
+    return [(west, at(south, west))] + bow(south, s_bow, -1) + [(east, at(south, east))] + round_(east, e_round, 1) + \
+        [(east, at(north, east))] + bow(north, n_bow, 1)[::-1] + [(west, at(north, west))] + round_(west, w_round, -1)[::-1]
+
+
+E2_1997 = _hall97(-135.95, -51.65, (22.4, 0.0094, -114.0), (39.8, 0.0130, -115.0), (-93.5, -77.5, 1.1), (-94.6, -81.2, 1.5),
+                  (30.05, 1.85, 1.05), (31.5, 1.85, 1.05))
+S3_1997 = _hall97(-122.4, -38.1, (-40.75, 0.0146, -107.0), (-23.25, 0.0135, -104.5), (-92.4, -76.6, 1.13), (-90.2, -74.8, 1.35),
+                  (-32.75, 1.95, 1.3), (-31.6, 1.95, 1.1))
+# their storeys: seven of 3.8 m over the plaza up to 제2공학관's roof deck (62.6 m; the school's photo counts seven), one more under it
+# down to the gardens; 제3공학관's five over the plaza (지상 5층) and the one under it at the south terrace
+E2_ROOF, E2_LEVELS, E2_FH = 62.6, 8, 3.8
+S3_FH = 3.72
+# the doors, each in its bow's middle: 제2공학관's under the south porch, 제3공학관's over the south landing
+E2_DOOR, S3_DOOR = (-85.5, 21.6), (-84.5, -41.5)
+# what stands on the roofs (the same frames): u0, u1, v0, v1, height over the deck: the penthouse, the two end stairs, the skylights
+E2_PENTS = [(-94.1, -81.0, 31.2, 40.2, 4.0), (-135.7, -131.5, 32.2, 39.3, 2.3), (-56.0, -51.9, 33.2, 40.3, 2.3), (-131.6, -127.2, 30.2, 32.8, 1.5),
+            (-123.3, -114.6, 30.2, 32.8, 1.5), (-110.6, -101.9, 30.2, 33.7, 2.0), (-81.0, -72.6, 30.6, 34.4, 2.0), (-64.7, -56.0, 30.8, 34.6, 2.0)]
+S3_PENTS = [(-89.0, -75.9, -32.0, -23.5, 4.2), (-122.1, -117.9, -31.0, -23.7, 3.1), (-42.8, -38.4, -29.8, -22.8, 3.1)] + \
+    [(u - 3.0, u + 3.0, -34.0, -29.0, 1.85) for u in (-114.0, -105.8, -97.4, -63.2, -54.9, -46.7)]
 # 공학원's north hoarding (the site's ring), the bench's south edge: (u, v)
 HOARD = [(-99.5, -87.6), (-47.0, -85.4)]
 
@@ -249,9 +298,9 @@ UPPER_PAVE_UV = (-53.5, -42.3, -22.0, 38.85)
 # (the 「podium」: misread, two sunken gardens stand there, tools/engyard97.py; only what the list of halls and the ground were settled on)
 PODIUM_ID, PODIUM_UV, PODIUM_TOP, PODIUM_BASE = 990071, (-136.5, -56.0, 12.7, 22.5), 41.8, 35.1
 # the bridge from 제2공학관's east end over the lane to the north block's west wing (26/16 · 27/17 · 26/15 and the
-# school's photo): u0 (제2공학관's east face as the game has it), u1 (the north block's west face), v0, v1, its floor and
+# school's photo): u0 (제2공학관's round stair), u1 (the north block's west face), v0, v1, its floor and
 # its roof (해발; three pairs of the scans on its roof 43.6 - 44.2 m); one storey, a band of windows
-BRIDGE = (-54.7, -28.6, 29.3, 32.5, 39.9, 43.9)
+BRIDGE = (-51.3, -28.6, 29.3, 32.5, 39.9, 43.9)
 # the wall over the lot: a storey's face under the upper ground, white tile, a row of windows and a glazed door under
 # the bay (the school's photo); along v, its bays' width
 WALL_WINDOWS_V, WALL_BAY = (-18.0, 27.5), 3.6
@@ -278,7 +327,7 @@ def hall_poly():
 def _west(v):
     """the wall's line: u of the lot's (and north of it the lane's) west edge at v"""
     v = np.asarray(v)
-    return np.where(v > 30.5, -39.7, np.where(v > -22.0, -38.9, -40.75))
+    return np.where(v > 30.5, -39.7, np.where(v > S3_NE_V, -38.9, -40.75))
 
 
 def surface():
@@ -348,7 +397,7 @@ def upper(h0):
             return float(s3_z(u_, v_)) + float(datum.tilt(x, y))
         if u_ <= w_ + 0.05 and 21.0 <= v_ <= GAP_N and u_ > GAP_W:             # (the gap: all of it north_grade's)
             return float(north_z(u_, v_)) + float(datum.tilt(x, y))
-        if u_ <= w_ + 0.05 and -22.0 <= v_ < 21.0 and u_ > -48.5:
+        if u_ <= w_ + 0.05 and S3_NE_V <= v_ < 21.0 and u_ > -48.5:
             k = min(1.0, max(0.0, (u_ - (w_ - 5.0)) / 2.5))          # (the grid's own within a cell of the wall, eased)
             return h0(x, y) + k * (float(north_z(u_, v_)) + float(datum.tilt(x, y)) - h0(x, y))
         return h0(x, y)
@@ -439,7 +488,7 @@ def grade(Hn, X, Y, FIXED, halls, fill, site_o, site_rot, pit, slab):
 def upper_poly():
     """the ground behind the wall (the deck's side of the line), north to the return at GAP_N and over it the bank as far
     as the cells round the pulled nodes reach (NORTH_BANK_V)"""
-    return poly([(-39.7, NORTH_BANK_V + 6.0), (-39.7, 31.0), (-38.85, 30.0), (-38.9, -22.0), (-40.6, -22.0), (-40.6, -41.3), (-40.9, -62.0),
+    return poly([(-39.7, NORTH_BANK_V + 6.0), (-39.7, 31.0), (-38.85, 30.0), (-38.9, S3_NE_V - 0.2), (-40.6, S3_NE_V - 0.2), (-40.6, S3_SE_V), (-40.9, -62.0),
                  (-60.0, -62.0), (-60.0, NORTH_BANK_V + 6.0)])
 
 
@@ -463,8 +512,8 @@ def deck_parts(G, gx, step):
     # (and every cell across the wall's line: one whose nodes behind the wall all lie north of the return at GAP_N
     # was left out, a hole down to the lane's level by the deck's north-east corner)
     side = deck_side()
-    band = LineString([xy(u, v) for u, v in ((-39.7, GAP_N), (-39.7, 31.0), (-38.85, 30.0), (-38.9, -22.0), (-40.6, -22.0),
-                                             (-40.6, -41.3), (-40.9, -62.0))]).buffer(2.0).intersection(upper_poly())
+    band = LineString([xy(u, v) for u, v in ((-39.7, GAP_N), (-39.7, 31.0), (-38.85, 30.0), (-38.9, S3_NE_V), (-40.6, S3_NE_V),
+                                             (-40.6, S3_SE_V), (-40.9, -62.0))]).buffer(2.0).intersection(upper_poly())
     band = band.union(LineString([xy(u, v) for u, v in STEP_LINE]).buffer(2.0).intersection(step_poly()))
     x0, y0, x1, y1 = band.bounds
     for j in range(max(0, int((y0 - gx[0]) // step)), min(n, int((y1 - gx[0]) // step) + 1)):
@@ -523,7 +572,7 @@ def planter(up):
     u0, u1, v0, v1 = PLANTER_UV
     zd = float(up(*xy(-41.8, -52.0)))
     box = [[round(float(c), 2) for c in xy(u, v)] for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
-    strip = [[round(float(c), 2) for c in xy(u, v)] for u, v in ((-40.9, v1), (u1, v1), (u1, -41.3), (-40.9, -41.3))]
+    strip = [[round(float(c), 2) for c in xy(u, v)] for u, v in ((-40.9, v1), (u1, v1), (u1, S3_SE_V), (-40.9, S3_SE_V))]
     cross = [[round(float(c), 2) for c in xy(u, PLANTER_CROSS_V)] for u in (u0, u1)]
     return dict(box=box, top=round(zd + PLANTER_TOP, 3), deck=round(zd, 3), cross=cross, strip=strip)
 
@@ -672,7 +721,7 @@ def s3_paint():
     plaza = poly(S3_PLAZA)
     region = s3_region()
     # (cut through the region's north edge under the hall, so that the bare ground has no hole: _ypaint draws outlines)
-    cut = unary_union([deck, plaza, poly(S3_RAISED), poly([(-124.0, -42.0), (-40.9, -42.0), (-40.9, -40.0), (-124.0, -40.0)])])
+    cut = unary_union([deck, plaza, poly(S3_RAISED), poly([(-124.0, -41.0), (-40.9, -41.0), (-40.9, -39.5), (-124.0, -39.5)])])
     bare = region.difference(cut)
     assert all(not g.interiors for g in getattr(bare, 'geoms', [bare])), 's3_paint: a hole'
     return region, bare, deck.union(plaza)
@@ -751,16 +800,29 @@ def move_off_south(trees, shrubs, props):
 
 
 def s3_hall(b):
-    """제3공학관 as the scans have it: its floor at the landing (S3_FLOOR), its roof's deck at S3_ROOF, five storeys between
-    (지상 5층 in the record), its door at the head of the flight.  b: its campus.json entry (work-datum heights)"""
-    cx, cy = xy(-83.0, -34.0)
-    base = datum.up(cx, cy, S3_FLOOR)
-    lv = b['levels']
-    fh = round((S3_ROOF - S3_FLOOR) / lv, 3)
-    b.update(base=base, fh=fh, height=round(lv * fh + 1.2, 2))
-    if b.get('entry'):
-        b['entry'].update(p=[round(c, 2) for c in xy(S3_DOOR_U, -46.3)], n=[round(_S, 4), round(-_C, 4)])
+    """제3공학관 as the scans have it: its roof's deck at S3_ROOF, a floor on the plaza's level (PLAZA_RING_Z), five storeys over it
+    (지상 5층 in the record) and one under it.  b: its campus.json entry (work-datum heights)"""
+    return _storeys(b, S3_ROOF, S3_LEVELS, S3_FH)
+
+
+def _storeys(b, roof, levels, fh):
+    c = Polygon(outline(E2_1997 if b['id'] == E2 else S3_1997)).centroid
+    base = round(float(datum.up(c.x, c.y, roof - levels * fh)), 3)
+    b.update(base=base, levels=levels, fh=fh, height=round(levels * fh + 1.2, 2))
     return base, fh
+
+
+def late_halls(b):
+    """제2 · 제3공학관 once their 1997 outlines are in (build_campus.py LATE_FOOTPRINT_1997): their storeys, the door in the south bow's
+    middle and what stands on the roof (blender/generic.py `pents`: its own clutter still draws as before)"""
+    first = b['id'] == E2
+    _storeys(b, *((E2_ROOF, E2_LEVELS, E2_FH) if first else (S3_ROOF, S3_LEVELS, S3_FH)))
+    tilt = math.atan(0.0112 if first else 0.014)
+    b['entry'] = dict(p=[round(float(c), 2) for c in xy(*(E2_DOOR if first else S3_DOOR))], n=[round(_S, 4), round(-_C, 4)], canopy=0.05 if first else 2.0)     # (제2공학관's is under the porch: no slab of its own)
+    b['pents'] = []
+    for u0, u1, v0, v1, h in (E2_PENTS if first else S3_PENTS):
+        x, y = xy((u0 + u1) / 2, (v0 + v1) / 2)
+        b['pents'].append([round(float(x), 2), round(float(y), 2), round(u1 - u0, 2), round(v1 - v0, 2), round(ANG + tilt, 4), h])
 
 
 # ----------------------------------------------------------------------------- 제2 · 제3공학관 사이 (the seventh round)

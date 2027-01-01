@@ -7673,7 +7673,10 @@ print('무악학사 길: %d nodes graded (%d level), most moved %.1f m; the road
 # west of the lot down to the lot's level (the deck over them: ENG1_HALL below, after dwb_deck).  The three blocks' feet
 # kept are their 1997 outlines (eng97.EAST_1997 · SOUTH_1997 · NORTH_1997, #201), which go in with the late ones below
 ENG1_1997 = {205583531: eng97.EAST_1997, eng97.SOUTH_WING: eng97.SOUTH_1997, eng97.NB_ID: eng97.NORTH_1997}
+# ... and 제2 · 제3공학관 (eng97.E2_1997 · S3_1997, 2027-01-01): what was settled on OSM's outlines asks E23_RNG
+ENG1_1997.update({eng97.E2: eng97.E2_1997, eng97.S3: eng97.S3_1997})
 ENG1_1997 = {k_: Polygon(eng97.outline(v_)) for k_, v_ in ENG1_1997.items()}
+E23_RNG = {b_['id']: Polygon(b_['footprint']).buffer(0) for b_ in buildings if b_['id'] in (eng97.E2, eng97.S3)}
 _e97_halls = [(b_['id'], ENG1_1997.get(b_['id'], Polygon(b_['footprint']).buffer(0))) for b_ in buildings
               if Polygon(b_['footprint']).intersects(eng97.BOX)]
 # 제2공학관 북쪽 길 · 공학관 사이 (tools/eng97.py north_grade, reference/고증/2.10 · 3.8; #189), late, before the court:
@@ -7723,6 +7726,10 @@ for _e97_id, _e97_uv, _e97_door in ((eng97.NB_ID, eng97.NORTH_1997, eng97.NB_DOO
     SITES_NEW_1997.add(_e97_id)
     ENTRY_AT[_e97_id] = (tuple(round(float(c_), 2) for c_ in eng97.xy(*_e97_door)), {})
 BASE_1997[eng97.NB_ID] = _e97_nb['base']
+for _e97_id in E23_RNG:                # (their storeys, doors and roofs: eng97.late_halls, once the outlines are in)
+    LATE_FOOTPRINT_1997[_e97_id] = list(ENG1_1997[_e97_id].exterior.coords)[:-1]
+    LATE_NO_SIMPLIFY.add(_e97_id)
+    SITES_NEW_1997.add(_e97_id)
 # 제2 · 제3공학관 사이 (tools/eng97.py plaza_grade, reference/고증/3.8 「제2 · 제3공학관 사이」; eng), late, before grade (the
 # deck behind the wall reads grade's copy of the ground): the paved deck between the two halls on the 1997 scans' heights,
 # 1 - 2.3 m over the game's lawn (the school's photo of 1994 - 1995, 자료 R eng2.jpg, has it paved, a glass dome on it)
@@ -7745,7 +7752,11 @@ print('공학원 공사장 서쪽 띠 · 남쪽 가: band %(band)d nodes (most %
 # lawn and the landing before the door as they were.  And the north block's west court and the strip along its north
 # face on the scans' ground (nb_grade)
 _e97_s3 = next(b_ for b_ in buildings if b_['id'] == eng97.S3)
-ENG97S = eng97.s3_grade(Hn, X, Y, FIXED, ENG97, Polygon(_e97_s3['footprint']).buffer(0), harmonic_fill, _wg_took)
+# (the ground OSM's outlines covered and the 1997 ones leave bare: a strip along their west ends, and at 제3공학관's south bow)
+_e97_bare = shapely.contains_xy(unary_union([E23_RNG[k_].difference(ENG1_1997[k_].buffer(0.5)) for k_ in E23_RNG]), X, Y) & ~FIXED & ~ENG97['pulled']
+if _e97_bare.any():
+    harmonic_fill(_e97_bare)
+ENG97S = eng97.s3_grade(Hn, X, Y, FIXED, ENG97, ENG1_1997[eng97.S3], harmonic_fill, _wg_took)
 print('제3공학관 남쪽: yard %(yard)d nodes, bench %(bench)d, %(pulled)d down to the bench behind the wall, smoothed %(ring)d; '
       '%(nodes)d moved (%(most)+.2f .. %(up)+.2f m)' % ENG97S)
 ENG97NB = eng97.nb_grade(Hn, X, Y, FIXED, Polygon(LATE_FOOTPRINT_1997[eng97.NB_ID]))
@@ -8078,6 +8089,8 @@ for b in buildings:
     if e_:
         b['entry'] = dict(p=[round(e_[1], 2), round(e_[2], 2)], n=[round(e_[3], 4), round(e_[4], 4)],
                           **ENTRY_AT.get(b['id'], (0, {}))[1])
+    if b['id'] in E23_RNG:             # (제2 · 제3공학관)
+        eng97.late_halls(b)
     LATE_SITES.append(poly)
     if b['id'] not in SITES_NEW_1997 and MED_SITES_RNG.get(b['id'], poly) is not None:
         LATE_SITES_RNG.append(MED_SITES_RNG.get(b['id'], poly))
@@ -10697,7 +10710,8 @@ _ypaint([p_.buffer(3.5, join_style=2).difference(unary_union(jonghap97.GRASS)).d
          .difference(unary_union(jk97.paint()[0])) for p_ in LATE_SITES if not BILL_POLY.buffer(0.5).contains(p_)
          and not kwangbok97.hall().buffer(0.5).contains(p_)       # (광복관: the scans' asphalt runs up to its walls, cars against them)
          and not kli97.hall().buffer(0.5).contains(p_)            # (한국어학당: planted strips under its walls, its terrace a slab)
-         and not alumni97.hall().buffer(0.5).contains(p_)]        # (동문회관: its own paving, alumni97.paint)
+         and not alumni97.hall().buffer(0.5).contains(p_)         # (동문회관: its own paving, alumni97.paint)
+         and not any(ENG1_1997[k_].buffer(0.5).contains(p_) for k_ in E23_RNG)]       # (제2 · 제3공학관: the asphalt and the plaza up to their walls)
         + [Polygon([bill_xy(u_, v_) for u_, v_ in ((_bll[0], _bll[2]), (_bll[1], _bll[2]), (_bll[1], _bll[3]), (_bll[0], _bll[3]))])]
         + [Polygon([tuple(_bkc + BK_T * u + BK_N * v) for u, v in ((-4.5, 0.0), (4.5, 0.0), (4.5, 7.1), (-4.5, 7.1))])]
         + [Polygon([tuple(_gyc + _gyt * u + _gyn * v) for u, v in ((-2.6, 8.4), (2.6, 8.4), (2.6, 12.6), (-2.6, 12.6))])], _gp)
@@ -12967,7 +12981,7 @@ buildings.append(dict(id=990120, name='', style='white', levels=1, fh=round(_g7w
 # 제2공학관 남쪽의 「낮은 동」 (tools/eng97.py PODIUM_UV, reference/고증/3.8.2): two storeys along its south face, once read off the 1997
 # scans; there never was one (two sunken gardens: tools/engyard97.py).  Kept in the list while the planting and the other
 # halls are settled, as they were on it, then taken out with a ghost in its place (below: eng97.drop_podium)
-_e2t = Polygon(next(b_['footprint'] for b_ in buildings if b_['id'] == 256932940)).buffer(0)
+_e2t = E23_RNG[eng97.E2]
 _e2p = eng97.podium_poly().difference(_e2t.buffer(0.05))
 for k_, g_ in enumerate(sorted([g_ for g_ in getattr(_e2p, 'geoms', [_e2p]) if g_.area > 20.0], key=lambda g_: -g_.area)):
     g_ = shapely.geometry.polygon.orient(g_.simplify(0.05), 1.0)

@@ -192,9 +192,9 @@ BAYS97_U, BAYS97_V = (-137.5, -135.25, -132.95, -130.65, -128.4, -126.1, -123.75
 LOT97_Z, LOT97_NODES = 34.80, (-134.0, -109.0, -8.5, 11.0)
 # the concrete slab west of 제3공학관: its west, north and south edges in the two photos within 0.2 m (the same in 1998 and 1999, when the
 # road beside it had been filled up to it and cars stood on it), its top 34.35 m (sd 0.1), 2.6 m over the drive.  Along the hall a planted bed 0.85 m over
-# it (35.2 m), its west kerb at u -126.5; the hall as the game has it starts at u -125.0
-SLAB97_UV, SLAB97_Z = (-132.75, -124.9, -45.65, -27.3), 34.35
-SLAB97_BED, SLAB97_BED_Z = (-126.5, -124.9, -45.65, -35.2), 35.2
+# it (35.2 m), its west kerb at u -126.5, the slab 1.5 m wide again between it and the hall (u -122.4)
+SLAB97_UV, SLAB97_Z = (-132.75, -122.3, -45.65, -27.3), 34.35
+SLAB97_BED, SLAB97_BED_Z = (-126.5, -123.9, -45.65, -35.2), 35.2
 # what stood on the lot, the bed south of it and the slab, where the scans have neither tree nor bush: the trees into the gaps of the wood
 # between the 대운동장 and the road north of the lot (crowns edge to edge there in July 1997, 2 - 4 m over the ground: LOT97_TREE_S, low trees of
 # 5 - 6 m; single trunks not told apart.  South of y -163 what looks like crowns reads 0 - 1 m: grass and scrub), the bushes into the

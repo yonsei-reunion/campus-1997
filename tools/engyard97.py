@@ -34,9 +34,9 @@ TOP = eng97.PLAZA_RING_Z
 RAMP_U = (-120.0, -106.0)               # 주차 자리에서 마당으로 오르는 포장: 발치와 머리의 u
 # 정원의 남쪽 담은 세 동강이 조금씩 어긋나 있음: (u0, u1, 담의 가운데 v)
 WALL_W = [(-135.4, -120.0, 12.75), (-120.0, -106.3, 13.1), (-106.3, -94.7, 13.6)]
-BACK = 21.3                             # (the halls' faces cut what runs under them)
+BACK = 23.4                             # (the halls' faces cut what runs under them)
 # (the pits' outlines; the walls stand on their edges)
-PIT_W = Polygon([(-135.4, 12.75), (-120.0, 12.75), (-120.0, 13.1), (-106.3, 13.1), (-106.3, 13.6), (-94.0, 13.6), (-94.0, BACK), (-135.4, BACK)])
+PIT_W = Polygon([(-135.4, 12.75), (-120.0, 12.75), (-120.0, 13.1), (-106.3, 13.1), (-106.3, 13.6), (-94.2, 13.6), (-94.2, BACK), (-135.4, BACK)])
 PIT_E = box(-76.4, 13.95, -56.15, BACK)
 PIT_LAWN = Polygon([(-125.1, -7.72), (-107.6, -7.72), (-107.6, -9.42), (-105.5, -9.42), (-105.5, -14.75), (-121.3, -14.75), (-121.3, -19.1), (-125.1, -19.1)])
 PIT_COURT = Polygon([(-125.1, -19.1), (-121.3, -19.1), (-121.3, -14.75), (-105.5, -14.75), (-105.5, -13.7), (-88.85, -13.7), (-88.85, -27.5), (-124.2, -27.5),
@@ -46,6 +46,7 @@ STRIP = box(-128.9, -22.0, -125.1, -7.72)
 BED97 = box(-135.4, 10.7, -120.0, 12.75)
 # what stands over a step of the ground with no pit by it: the grid pulled under the lower side: (outline, level)
 STEPS = [(box(-120.0, 7.15, -105.0, 7.55), 34.6), (box(-106.4, -9.4, -104.6, 7.5), 34.6), (box(-129.1, -22.0, -128.7, -7.6), 33.2)]
+WEST97 = box(-138.6, 21.0, -135.5, 38.9)   # 제2공학관 서쪽 면과 찻길 사이의 짙은 띠(1997년 7월 · 1998년 10월): 심은 띠로 봄
 TERRACE_V = 20.2                        # 동쪽 정원: 여기서 건물까지는 포장
 CLEAR = 0.35                            # the grid under the lowest floor by this much
 
@@ -84,8 +85,8 @@ def regions():
     """the ground either side of the walls: [(name, outline in (u, v))]; the first that holds a place has it"""
     far = box(-160.0, -45.0, -35.0, 40.0)
     upper = Polygon([(-120.0, 7.35), (-105.5, 7.35), (-105.5, -13.7), (-88.85, -13.7), (-88.85, -27.5), (-76.8, -27.5), (-76.8, -13.6), (-68.4, -13.6),
-                     (-68.4, -45.0), (-35.0, -45.0), (-35.0, 40.0), (-56.15, 40.0), (-56.15, 13.95), (-76.4, 13.95), (-76.4, 40.0), (-94.0, 40.0),
-                     (-94.0, 13.6), (-106.3, 13.6), (-106.3, 13.1), (-120.0, 13.1)])
+                     (-68.4, -45.0), (-35.0, -45.0), (-35.0, 40.0), (-56.15, 40.0), (-56.15, 13.95), (-76.4, 13.95), (-76.4, 40.0), (-94.2, 40.0),
+                     (-94.2, 13.6), (-106.3, 13.6), (-106.3, 13.1), (-120.0, 13.1)])
     out = [('eng_garden_w', PIT_W), ('eng_garden_e', PIT_E), ('eng_low_lawn', PIT_LAWN), ('eng_court', PIT_COURT), ('eng_court_e', PIT_E2),
            ('eng_strip', STRIP), ('eng_bed', BED97), ('eng_upper', upper)]
     return out + [('eng_lot', far.difference(unary_union([g for _, g in out])))]
@@ -167,7 +168,8 @@ def _rects():
     ramp_wall = lambda u, v: float(ramp_z(u)) + 1.0
     t = 0.2
     return [
-        # 서쪽 정원의 서쪽 · 남쪽 담, 동쪽 정원의 서쪽 · 동쪽 담
+        # 서쪽 정원의 서쪽 · 남쪽 · 동쪽(현관 통로 쪽) 담, 동쪽 정원의 서쪽 · 동쪽 담
+        (WHITE, -94.4, -94.0, 13.4, BACK, W, 36.95),
         (WHITE, -135.4 - t, -135.4 + t, 12.75 - t, BACK, W, 36.35), (WHITE, -135.4 + t, -120.0, 12.75 - t, 12.75 + t, W, 36.3),
         (WHITE, -76.6, -76.2, 12.05, BACK, E, 36.95), (WHITE, -56.35, -55.95, 12.15, BACK, E, 36.2),
         # 주차 자리 북쪽 화단의 연석, 오르는 포장의 남쪽 담
@@ -252,6 +254,35 @@ def walls():
         for a, b in zip(c, c[1:] + c[:1]):
             side('stone_white', a, b, f(GARDEN_W - 0.1), f(GARDEN_W + DISC_H))
         quads.append(['stone_white', [P(*q, GARDEN_W + DISC_H) for q in c]])
+    for u0, u1, v0, v1 in WELLS:                    # (too narrow for the pits' decks: a dark grating in a low kerb on the court)
+        flat('metal_dark', u0, u1, v0, v1, f(COURT + 0.04))
+        flat(CONC, u0, u1, v1, v1 + 0.15, f(COURT + 0.1))
+        side(CONC, (u1, v1 + 0.15), (u0, v1 + 0.15), f(COURT - 0.1), f(COURT + 0.1))
+        side(CONC, (u0, v1), (u1, v1), f(COURT), f(COURT + 0.1))
+    for p in PORCHES:
+        a, b = p['front'][0], p['front'][-1]
+        sg = 1 if b[0] > a[0] else -1               # (+1: the porch runs north to the hall, -1: south)
+        out = p['front'] + [(b[0], p['back']), (a[0], p['back'])]
+        t = 0.3
+        inn = [(u + sg * (t if k == 0 else -t if k == len(p['front']) - 1 else 0.0), v + sg * t) for k, (u, v) in enumerate(p['front'])] + \
+            [(b[0] - sg * t, p['back']), (a[0] + sg * t, p['back'])]
+        n = len(out)
+        for k in range(n):
+            j = (k + 1) % n
+            if k != n - 2:                          # (the side against the hall left open)
+                side(WHITE, out[k], out[j], f(PORCH_SOFFIT), f(PORCH_RIM))
+                side(WHITE, inn[j], inn[k], f(PORCH_DECK), f(PORCH_RIM))
+                quads.append([CAP, [P(*q, PORCH_RIM) for q in (out[k], out[j], inn[j], inn[k])]])
+        quads.append(['roof_flat', [P(*q, PORCH_DECK) for q in inn]])
+        quads.append(['plaster_white', [P(*q, PORCH_SOFFIT) for q in out[::-1]]])
+        for u, v in p['cols']:
+            ring(WHITE, u - PORCH_COL, u + PORCH_COL, v - PORCH_COL, v + PORCH_COL, f(TOP - 0.3), f(PORCH_SOFFIT))
+    # the north door of 제3공학관: four leaves of glass in a dark frame on the bow's middle (seen from the north)
+    (u0, u1), v, (z0, z1) = PORCH_DOOR['u'], PORCH_DOOR['v'], PORCH_DOOR['z']
+    side('frame_dark', (u1 + 0.1, v), (u0 - 0.1, v), f(z0), f(z1 + 0.1))
+    w = (u1 - u0) / 4
+    for k in range(4):
+        side('glass_door', (u1 - k * w - 0.04, v + 0.03), (u1 - (k + 1) * w + 0.04, v + 0.03), f(z0 + 0.08), f(z1))
     flat('stone_granite', *LANDING, f(FLIGHT_E['z'][0]))
     for F, e in ((FLIGHT_N, 1), (FLIGHT_E, 0)):
         (a0, a1), (b0, b1) = (F['v'], F['u']) if e else (F['u'], F['v'])
@@ -275,12 +306,18 @@ def walls():
     side(CONC, (-123.1, -22.0), (-123.1, -20.9), low, nz)
     side(CONC, (-123.1, -20.9), (LANDING[1], -20.9), top, f(FLIGHT_E['z'][0]))
     side(CONC, (LANDING[0], -20.9), (LANDING[0], -22.0), low, nz)
-    return quads, walk, guards()
+    return quads, walk, guards() + column_guards()
+
+
+def column_guards():
+    """현관의 기둥"""
+    r = PORCH_COL
+    return [eng97.outline([(u - r, v - r), (u + r, v - r), (u + r, v + r), (u - r, v + r)]) for p in PORCHES for u, v in p['cols']]
 
 
 def guards():
     """들어가지 못하게 막는 곳(보이지 않음): 정원 · 낮은 마당과 그 담 · 화단. 모두 사람이 뛰어넘어 들어갈 데가 아니고, 바닥이 2 ~ 5 m 밑임"""
-    bx = [(-135.6, -94.6, 12.75, 21.5), (-120.0, -106.3, 11.0, 12.75), (-106.3, -94.6, 12.05, 12.75), (-76.6, -55.95, 12.05, 21.5), (-120.0, -106.4, 7.17, 7.53),
+    bx = [(-135.6, -94.0, 12.75, BACK), (-120.0, -106.3, 11.0, 12.75), (-106.3, -94.6, 12.05, 12.75), (-76.6, -55.95, 12.05, BACK), (-120.0, -106.4, 7.17, 7.53),
           (-106.4, -104.6, -13.9, 7.53), (-125.27, -106.4, -14.92, -7.56), (-125.27, -106.4, -27.0, -14.92), (-106.4, -88.2, -27.0, -12.0),
           (-131.1, -125.27, -24.0, -22.0), (-77.4, -68.22, -25.0, -13.7), (-76.9, -67.9, -13.7, -12.0), (-63.0, -58.5, -15.0, -12.0)]
     return [eng97.outline([(a, c), (b, c), (b, d), (a, d)]) for a, b, c, d in bx]
@@ -290,10 +327,20 @@ def blocked():
     return unary_union([Polygon(g) for g in guards()])
 
 
+# 현관의 차양: 두 건물 앞 마당 쪽(고증 3.8.2 「현관」). 평지붕이 흰 띠를 두르고 네모 기둥에 얹혀 밑이 트여 있음(학교 사진 eng2.jpg, 제3공학관은
+# 같은 크기 · 높이라 같은 꼴로 봄). front: 앞 테 (u, v), 건물 쪽 끝 v, 기둥의 가운데
+PORCHES = [dict(front=[(-90.9, 13.1), (-88.1, 12.75), (-85.3, 12.6), (-82.5, 12.75), (-79.7, 13.1)], back=22.3, cols=[(-90.2, 14.0), (-80.4, 14.0), (-90.2, 20.6), (-80.4, 20.6)]),
+           dict(front=[(-77.7, -15.6), (-87.4, -15.6)], back=-22.3, cols=[(-86.7, -16.4), (-78.4, -16.4), (-86.7, -20.6), (-78.4, -20.6)])]
+PORCH_RIM, PORCH_DECK, PORCH_SOFFIT, PORCH_COL = 40.3, 39.85, 39.1, 0.35     # 테의 윗면 · 지붕면 · 밑면(해발), 기둥의 반 폭(어림)
+PORCH_DOOR = dict(u=(-83.95, -81.05), v=-21.55, z=(TOP, 38.7))               # 제3공학관 북쪽 문의 유리(어림). 제2공학관의 문은 일반 건물의 것(eng97.late_halls)
+# 제3공학관 발치의 채광정 (u0, u1, v0, v1): 1997년 7월 두 장과 1999년 5월(마당 전체가 그늘)에 같은 자리의 짙은 띠. 깊이는 모름
+WELLS = [(-122.3, -109.8, -23.4, -22.45), (-93.0, -90.1, -23.2, -22.45)]
+
+
 def paint():
     """the ground map: the lawns, the paving (campus metres)"""
-    lawn = [PIT_W, box(-76.4, 13.95, -56.15, TERRACE_V), PIT_LAWN, STRIP, BED97]
-    paved = [box(-76.4, TERRACE_V, -56.15, BACK), PIT_COURT, PIT_E2, box(-94.6, 11.4, -76.4, BACK), box(-88.85, -23.0, -76.8, -12.9),
+    lawn = [PIT_W, box(-76.4, 13.95, -56.15, TERRACE_V), PIT_LAWN, STRIP, BED97, WEST97]
+    paved = [box(-76.4, TERRACE_V, -56.15, BACK), PIT_COURT, PIT_E2, box(-94.2, 11.4, -76.4, BACK), box(-88.85, -23.0, -76.8, -12.9),
              box(-119.8, 7.5, -94.6, 13.2), box(-76.6, 11.4, -53.5, 14.0), box(-56.2, 11.4, -53.5, BACK)]     # (up to the planters' feet)
     return dict(lawn=[_xy(g) for g in lawn], paved=[_xy(g) for g in paved])
 
