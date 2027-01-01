@@ -202,32 +202,65 @@ export class ArmPose {
     this.body = f('Body');
     this.ok = this.arms.every((a) => a.up && a.low && a.wrist) && !!this.body;
     this.girdle = new Girdle(actor.root);
+    const kept = (b) => ({ b, clip: new THREE.Quaternion(), set: new THREE.Quaternion(), on: false });
+    this.kept = this.arms.map((a) => [kept(a.up), kept(a.low)]);
+    this.hinge = [null, null];
   }
 
-  // the collars back as the clip has them (when the arms are left to the clip: apply() with w = 0 does it too)
+  // the collars and the arms back as the clip has them (when the arms are left to the clip: apply() with w = 0 does it
+  // too). The arms for the same reason as the collars: a clip that holds them still (sitting) never writes them again,
+  // and each frame's blend would start from the last one's: the arms stayed up after w had gone to 0
   release(i = -1) {
     if (!this.ok) return;
-    for (let k = 0; k < 2; k++) if (i < 0 || i === k) this.girdle.release(k);
+    for (let k = 0; k < 2; k++) if (i < 0 || i === k) {
+      this.girdle.release(k);
+      let was = false;
+      for (const x of this.kept[k]) {
+        if (x.on && x.b.quaternion.equals(x.set)) { x.b.quaternion.copy(x.clip); was = true; }
+        x.on = false;
+      }
+      if (was) this.arms[k].up.updateWorldMatrix(false, true);
+    }
+  }
+
+  // the elbow's hinge in the upper arm's own frame, from the arms as they are now (the elbow must be a little bent: any
+  // standing or walking clip). applyArm(..., true) keeps it square to the plane the arm bends in, so the sleeve and the
+  // palm turn with the elbow. Without it the upper arm goes the shortest way from the clip's, and rolls about itself
+  // as the arm passes over the head
+  measureHinge() {
+    if (!this.ok) return;
+    this.actor.holder.updateMatrixWorld(true);
+    this.hinge = this.arms.map((a) => {
+      const s = a.up.getWorldPosition(new THREE.Vector3()), e = a.low.getWorldPosition(new THREE.Vector3());
+      const n = e.clone().sub(s).normalize().cross(a.wrist.getWorldPosition(new THREE.Vector3()).sub(e).normalize());
+      if (n.length() < 0.08) return null;
+      n.applyQuaternion(a.up.getWorldQuaternion(new THREE.Quaternion()).invert());
+      n.y = 0;                                             // (the bone runs along its y)
+      return n.normalize();
+    });
   }
 
   // targets: [leftHandWorld, rightHandWorld]; hints: matching elbow direction hints (world vectors); w: 0..1 blend
   // bodyUp: metres to lift the hips (a hop)
-  apply(targets, hints, w, bodyUp = 0) {
+  // hinged: see measureHinge
+  apply(targets, hints, w, bodyUp = 0, hinged = false) {
     if (!this.ok) return;
     if (w <= 0.001) this.release();
     if (w <= 0.001 && !bodyUp) return;
     this.actor.holder.updateMatrixWorld(true);
     if (bodyUp) this.body.position.y += bodyUp;
     if (w <= 0.001) return;
-    for (let i = 0; i < 2; i++) this.applyArm(i, targets[i], hints[i], w);
+    for (let i = 0; i < 2; i++) this.applyArm(i, targets[i], hints[i], w, hinged);
   }
 
   // one arm (0 = L, 1 = R): its wrist to the world point H, the elbow towards pole, w of the way from the clip's arm.
   // The holder's world matrix must be current
-  applyArm(i, H, pole, w) {
+  applyArm(i, H, pole, w, hinged = false) {
     if (!this.ok) return;
-    if (w <= 0.001) { this.girdle.release(i); return; }
-    const arm = this.arms[i];
+    if (w <= 0.001) { this.release(i); return; }
+    const arm = this.arms[i], kept = this.kept[i];
+    // (the clip's arm, unless what is there is ours already: a second call in the frame)
+    for (const x of kept) if (!x.on || !x.b.quaternion.equals(x.set)) x.clip.copy(x.b.quaternion);
     // the collar first, as the arm will point (its turn moves the shoulder joint: the arm is then solved from there)
     this.girdle.release(i);
     arm.up.updateWorldMatrix(true, false);
@@ -236,7 +269,16 @@ export class ArmPose {
     const q0 = arm.up.quaternion.clone(), q1 = arm.low.quaternion.clone();
     const E = this.solve(arm, H, pole), S = arm.up.getWorldPosition(new THREE.Vector3());
     const Hn = this.reach;
-    aim(arm.up, E.clone().sub(S).normalize());
+    const u = E.clone().sub(S).normalize();
+    aim(arm.up, u);
+    if (hinged && this.hinge[i]) {
+      // the upper arm turned about itself until its hinge is square to the plane of the arm
+      const n = new THREE.Vector3().crossVectors(pole, u).normalize();
+      n.applyQuaternion(arm.up.getWorldQuaternion(_w).invert());
+      const g = this.hinge[i];
+      arm.up.quaternion.multiply(_r.setFromAxisAngle(UP, Math.atan2(n.x, n.z) - Math.atan2(g.x, g.z)));
+      arm.up.updateWorldMatrix(false, true);
+    }
     aim(arm.low, Hn.sub(E).normalize());
     if (w < 0.999) {                                       // blend towards the pose from the clip's own arms
       const n0 = arm.up.quaternion.clone(), n1 = arm.low.quaternion.clone();
@@ -244,6 +286,7 @@ export class ArmPose {
       arm.low.quaternion.copy(q1).slerp(n1, w);
       arm.up.updateWorldMatrix(false, true);
     }
+    for (const x of kept) { x.set.copy(x.b.quaternion); x.on = true; }
   }
 
   // two-bone IK of one arm from where its shoulder joint is now: the elbow's place (new), the hand's in this.reach
