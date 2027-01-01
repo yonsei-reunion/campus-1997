@@ -218,7 +218,7 @@ export class FountainWater extends RippledWater {
 
   // something big falling in at (x, z) (three coordinates): a few strong rings from round the spot, staggered, that
   // outlive the jet's small ones (birthday.js: a student thrown in on their birthday)
-  splash(x, z, amp = 0.05, size = 0.45) {
+  splash(x, z, amp = 0.3, size = 0.5) {
     this.pending = this.pending || [];
     for (let k = 0; k < 4; k++) {
       const a = Math.random() * Math.PI * 2, r = k ? 0.25 + Math.random() * 0.35 : 0;

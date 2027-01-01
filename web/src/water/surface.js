@@ -42,7 +42,8 @@ export class RippledWater {
   }
 
   // this.material: the shaders over the common uniforms (ripples.js waterPars) and the water's own. textures: what must not
-  // be cloned (UniformsUtils.merge would), put in after the merge; opts: more of the material's (its name)
+  // be cloned (UniformsUtils.merge would, and it copies an array: the rings' places and sizes change every second), put in
+  // after the merge; opts: more of the material's (its name)
   _makeMaterial(scene, sun, { vertexShader, fragmentShader, uniforms, textures, ...opts }) {
     const env = scene.environment, h = env.image.height, maxMip = Math.log2(h) - 2, sl = this.sim.slope;
     this.material = new THREE.ShaderMaterial({
@@ -66,7 +67,6 @@ export class RippledWater {
         uSunDir: { value: this.sunDir.clone() },
         uSunColor: { value: sun.color.clone().multiplyScalar(sun.intensity) },
         uSkyColor: { value: new THREE.Color(0xcfe0ff).multiplyScalar(0.35) },
-        uImpactSize: { value: this.sizes },        // (merge() copies an array: the shader keeps the sizes of this moment)
         ...uniforms,
       }]),
     });
@@ -75,6 +75,7 @@ export class RippledWater {
       uSlope0: { value: sl[0] }, uSlope1: { value: sl[1] }, uSlope2: { value: sl[2] }, uSlope3: { value: sl[3] },
       uCaustics: { value: this.caustics.texture },
       uImpact: { value: this.impacts },
+      uImpactSize: { value: this.sizes },
       ...textures,
     });
   }
