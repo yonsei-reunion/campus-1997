@@ -314,7 +314,8 @@ export class Memos {
     // (a stake stays where it was a moment, then goes with the paper)
     this.flying.push({ o, v, spin: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6), t: 0 });
   }
-  _drop(f) {
+  // a note blown away, out of sight by now: off the scene
+  _flown(f) {
     this.group.remove(f.o.root);
     if (f.o.tex) { f.o.tex.map.dispose(); f.o.tex.dispose(); }
   }
@@ -350,7 +351,7 @@ export class Memos {
       const k = Math.max(0, 1 - f.t / 3.5);
       f.o.hinge.scale.setScalar(0.3 + 0.7 * k);
       if (f.o.root.children.length > 1 && f.t > 0.25) f.o.root.children[1].visible = false;      // (the stake: gone)
-      if (f.t > 3.5) { this._drop(f); this.flying.splice(i, 1); }
+      if (f.t > 3.5) { this._flown(f); this.flying.splice(i, 1); }
     }
   }
 

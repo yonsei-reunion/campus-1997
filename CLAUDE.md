@@ -74,7 +74,8 @@
 
 ## 시험
 
-- `cd web && npm test`(node --test, 1초 안쪽). 순위 판정 · 순위 서버(`notes-worker/`) · 판정 자료(코스 · 시간표 · 박자표 · `places.json`) · `tools/news_rules.mjs` 를 고치면 커밋 전에 돌린다. Pages · Worker 배포가 실패한 시험에서 멈춘다.
+- `cd web && npm test`(ESLint 뒤에 node --test, 10초쯤). 순위 판정 · 순위 서버(`notes-worker/`) · 판정 자료(코스 · 시간표 · 박자표 · `places.json`) · `tools/news_rules.mjs` 를 고치면 커밋 전에 돌린다. Pages · Worker 배포가 실패한 시험에서 멈춘다.
+  - ESLint(`npm run lint`, 설정 `web/eslint.config.js`)는 저장소의 JS 전체에서 없는 이름 · 겹친 키 · 겹친 메서드만 본다. JS 를 고치면 커밋 전에 돌린다. Worker 배포(`worker.yml`)는 ESLint 를 돌리지 않는다. `vite.config.js` 의 `define` 에 이름을 더하면 그 설정의 `BUILD` 에도 더한다.
 - `tools/build_campus.py` · `tools/campuskit.py` · `tools/campus_out.py` · `blender/build.py` 를 고치면 `.venv/bin/python tools/campuskit_test.py` 를 돌린다(틀 · 거르기 · 출력 · `campus.json` 검사, 표의 겹친 id).
 - 셰이더 · 텍스처 · 모델 · 로딩 순서를 고치면 `cd web && npm run test:devices`(윈도우 · 안드로이드 · 아이폰의 한도를 헤드리스로 셈, `--only iphone` 처럼 고름)도 돌린다. 한도를 올려 통과시키려면 먼저 실제 기기에서 본다(`device-test` 스킬).
 - 실제 기기 서비스는 2027-04-14 까지 BrowserStack Live, 2027-04-15 부터 TestingBot 선불이다. BrowserStack 은 자동 결제가 켜져 있어 2027-04-01 ~ 04-10 에 해지해야 한다. 그 기간의 세션은 사용자에게 먼저 알린다(하는 법: `device-test` 스킬 「계정과 비밀」).

@@ -3054,7 +3054,7 @@ async function main() {
         if (townCrowd) townCrowd.view = crowdView;
       }
     },
-    kitCull, chunks, get townCover() { return townCover; }, memos, autoScale,
+    kitCull, chunks, get townCover() { return townCover; }, autoScale,
     // every cell of the halls and landmarks in (src/chunks.js), the textures at full size (materials.js laterFull),
     // the late bags, the heroes' portraits and the board's photos: the tools that shoot or bake wait for it
     get campusLoaded() { return chunks.loaded && chunks.farDone && texturesFull() && !lateBags.length && portraitsIn && boardIn; } };

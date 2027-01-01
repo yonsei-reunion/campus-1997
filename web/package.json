@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test test/*.test.js ../tools/walk_mesh.test.mjs ../tools/device_limits.test.mjs",
+    "lint": "cd .. && eslint -c web/eslint.config.js web notes-worker tools .claude/skills",
+    "test": "npm run -s lint && node --test test/*.test.js ../tools/walk_mesh.test.mjs ../tools/device_limits.test.mjs",
     "test:devices": "node ../tools/device_limits.mjs"
   },
   "dependencies": {
@@ -24,6 +25,8 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "draco3dgltf": "^1.5.7",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "vite": "^6.0.7"
   }
 }
