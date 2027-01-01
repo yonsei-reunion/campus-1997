@@ -6,12 +6,13 @@
 // The friends walk the walker's own trail (the points the walker stood on, so the stairs, narrow paths and walls
 // the walker got past): they cannot get stuck on it, and one too far behind is set down on it further on.
 // Every run that got there is kept in this browser (the time from the start to the throw).
-// Loaded only when the game starts (main.js).
+// Loaded only when the game starts (minigames.js).
 import * as THREE from 'three';
 import { play, gesturing, locomotion, HERO } from './characters.js';
 import { lineTime } from './talk.js';
 import { tallOf } from './who.js';
-import { safeGet, safeSet, wrapAngle } from './util.js';
+import { wrapAngle } from './util.js';
+import { recordList, byTime, day } from './localrecords.js';
 import './bdaygame.css';
 import { Run, mountRankBox } from './rank.js';
 import { BDAY, pickHalls } from './rankrules.js';
@@ -27,7 +28,6 @@ const GAP0 = 1.1, GAP = 0.95;     // along the trail: the first follower behind 
 const WAVE_NEAR = 4.5;              // how far you may be from one you have just asked along for them to finish waving
 const SNAP = 14;                  // further behind than this along the trail: set down on it closer up
 const SHOW = 170;                 // friends drawn within this of the camera
-const KEY = 'y97-bday-records', MAX = 50;
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // the friends: a model of the cast, a name and a look (the bag added to the model: bags.js); hints name both
@@ -47,20 +47,8 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 const call = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c % 28 ? '아' : '야'); };
 
 // ---------------------------------------------------------------- records (this browser only)
-export function records() {
-  let list;
-  try { list = JSON.parse(safeGet(KEY) || '[]'); } catch { list = []; }
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.time)).sort((a, b) => a.time - b.time || a.at - b.at);
-}
-function addRecord(rec) {
-  const list = records();
-  list.push(rec);
-  list.sort((a, b) => a.time - b.time || a.at - b.at);
-  safeSet(KEY, JSON.stringify(list.slice(0, MAX)));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
+const { records, addRecord } = recordList({ key: 'y97-bday-records', max: 50, order: byTime });
 const fmt = elapsed;
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 // ---------------------------------------------------------------- the walker's trail
 // points (three coordinates) at least 0.2 m apart, with the distance along them
@@ -98,7 +86,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 export class BdayGame {
   // birthday: birthday.js Birthday; places: places.js startPlaces; bubbles: talk.js Bubbles; ensure(x, y):
-  // chunks.ensure; onBegin(msg): main.js takes the walk on; onQuit: back to the walk
+  // chunks.ensure; onBegin(msg): minigames.js takes the walk on; onQuit: back to the walk
   constructor({ scene, camera, player, cast, birthday, places, groundAt, bubbles, shadows, blobs, sound, ui, mobile, ensure, onBegin, onQuit }) {
     Object.assign(this, { scene, camera, player, cast, birthday, places, groundAt, bubbles, shadows, blobs, sound, ui, mobile, ensure, onBegin, onQuit });
     this.state = 'off';           // off | play | scene | done
@@ -174,7 +162,7 @@ export class BdayGame {
     this.drawHud(true);
   }
 
-  // back to the walk (onQuit: main.js resumes it)
+  // back to the walk (onQuit: minigames.js resumes it)
   stop() {
     if (!this.on) return;
     this.run?.fail('그만둠');

@@ -3,7 +3,7 @@
 // two of play) to reach the front door of the next one, then the next. The halls are named and nothing more: no arrow,
 // no map, no hall names over the roofs; the way is the one remembered from 1997. The easy round has the HUD's arrow,
 // the door's ring from afar and three short looks from above (조감도). Every round is kept in this browser per timetable.
-// Loaded only when the timetable picker opens (main.js).
+// Loaded only when the timetable picker opens (minigames.js).
 import * as THREE from 'three';
 import { HERO } from './characters.js';
 import { safeGet, safeSet, wrapAngle } from './util.js';
@@ -13,40 +13,21 @@ import { classBoard, CLASS } from './rankrules.js';
 
 import { wayOf, breakOf, SETS, dayKey, setOf, legsOf, todaySet } from './timetables.js';
 import { lapTime, countdown } from './clock.js';
+import { recordBook, byLateThenTime, day } from './localrecords.js';
 export { wayOf, breakOf, SETS };
 
 const COUNT = 3;
 const DOOR_R = CLASS.DOOR_R;        // at the door: within this of the place where the walker would stand (4 m past the flight's foot)
 const NEAR = 35;                    // the plain round shows the door's ring only this close
 const PEEKS = 3, PEEK_T = 4;        // the easy round's looks from above: how many, how long (the clock runs meanwhile)
-const KEY = 'y97-class-records', MAX = 30;
 
 // ---------------------------------------------------------------- records (this browser only)
 const recKey = (id, easy) => `${id}${easy ? '-easy' : ''}`;
-const better = (a, b) => a.late - b.late || a.time - b.time || a.at - b.at;
-function loadAll() {
-  let all;
-  try { all = JSON.parse(safeGet(KEY) || '{}'); } catch { all = {}; }
-  return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
-}
-export function records(id, easy) {
-  const list = loadAll()[recKey(id, easy)];
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.time) && Number.isFinite(r.late)).sort(better);
-}
-function addRecord(id, easy, rec) {
-  const all = loadAll(), list = records(id, easy);
-  list.push(rec);
-  list.sort(better);
-  all[recKey(id, easy)] = list.slice(0, MAX);
+const { records, addRecord } = recordBook({ key: 'y97-class-records', max: 30, order: byLateThenTime,      // (by recKey)
   // (yesterday's timetables go: only today's is ever played again)
-  const today = `today-${dayKey()}`;
-  for (const k of Object.keys(all)) if (k.startsWith('today-') && !k.startsWith(today)) delete all[k];
-  safeSet(KEY, JSON.stringify(all));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
+  tidy: (all) => { const today = `today-${dayKey()}`; for (const k of Object.keys(all)) if (k.startsWith('today-') && !k.startsWith(today)) delete all[k]; } });
 const fmt = (s) => lapTime(s, 1);
 const fmtS = countdown;
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 // the campus clock: class k (0-based) is at (9 + k):00; the break before it runs from (8 + k):50
 const clockAt = (k, u) => {
   const min = 50 + 10 * u, h = 8 + k + Math.floor(min / 60), m = Math.floor(min % 60);
@@ -87,7 +68,7 @@ const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, map: n
 
 export class Timetable {
   // places: main.js's start places (places.js: name, x, y, yaw); groundAt(x, y): the walk's height; ensure(x, y):
-  // chunks.ensure; onBegin(msg): main.js takes the walk on; onQuit: back to the walk
+  // chunks.ensure; onBegin(msg): minigames.js takes the walk on; onQuit: back to the walk
   constructor({ scene, camera, player, sound, groundAt, places, ensure, mobile, onBegin, onQuit }) {
     Object.assign(this, { scene, camera, player, sound, groundAt, places, ensure, mobile, onBegin, onQuit });
     this.state = 'off';                 // off | count | play | done
@@ -141,7 +122,7 @@ export class Timetable {
       : '건물 이름만 보여요. 화살표 · 지도 · 이름표 없이 찾아가요.';
     const sets = [...SETS, todaySet()];
     el.querySelector('.sets').replaceChildren(...sets.map((s) => {
-      const li = document.createElement('li'), best = records(s.id, this.easy)[0];
+      const li = document.createElement('li'), best = records(recKey(s.id, this.easy))[0];
       li.innerHTML = '<button type="button"><b></b><span class="desc"></span><span class="meta"></span></button>';
       li.querySelector('b').textContent = s.name;
       li.querySelector('.desc').textContent = s.classes.map(([, h]) => h).join(' → ');
@@ -175,7 +156,7 @@ export class Timetable {
     this.set = set;
     this.stops = stops.map((p) => ({ name: p.name, x: p.x, y: p.y, h: this.groundAt(p.x, p.y) }));
     this.limits = legsOf(set);
-    this.best = records(set.id, this.easy)[0] || null;
+    this.best = records(recKey(set.id, this.easy))[0] || null;
     document.body.classList.toggle('class-easy', this.easy);
     const s0 = stops[0], s1 = stops[1];
     this.onBegin?.(`${set.name} · 1교시 ${set.classes[0][0]} 끝! 2교시는 ${s1.name}에서 · ${this.coarse ? '화면 왼쪽을 밀어 달려요' : '↑(W)로 달려요'}`);
@@ -337,7 +318,7 @@ export class Timetable {
     const rec = { id: Date.now(), at: Date.now(), time: Math.round(this.time * 10) / 10, late, splits: this.splits,
       hero: pl.actor.id, peeks: this.easy ? PEEKS - this.peeks : undefined };
     const prev = this.best;
-    const { rank, total } = addRecord(this.set.id, this.easy, rec);
+    const { rank, total } = addRecord(recKey(this.set.id, this.easy), rec);
     setTimeout(() => { if (this.state === 'done') this.results(true, { rec, rank, total, prev }); }, 1300);
   }
 
@@ -497,7 +478,7 @@ export class Timetable {
       tr.classList.toggle('late', this.lates[i]);
       return tr;
     }));
-    const list = records(this.set.id, this.easy).slice(0, 5);
+    const list = records(recKey(this.set.id, this.easy)).slice(0, 5);
     el.querySelector('.ranks').replaceChildren(...list.map((r, i) => {
       const li = document.createElement('li');
       li.classList.toggle('me', r.id === rec.id);

@@ -12,12 +12,13 @@
 //  - the moves are built over 'idle' (no clip in the rig claps or jumps): the hands by two-bone IK (armpose.js
 //    ArmPose), the knees' bounce and the sway by Stance, the fists by Hands.curl, a jump by lifting the holder
 //  - every game is kept in this browser per beat (score, the longest combo, the hits)
-// Loaded only when the picker opens (main.js).
+// Loaded only when the picker opens (minigames.js).
 import * as THREE from 'three';
 import { play, STUDENTS, HERO, crowdLook } from './characters.js';
 import { ArmPose, Stance, Hands } from './armpose.js';
 import { lineTime } from './talk.js';
-import { safeGet, safeSet, mulberry } from './util.js';
+import { mulberry } from './util.js';
+import { recordBook, byScore, day } from './localrecords.js';
 import { tallOf } from './who.js';
 import './cheer.css';
 import { CHARTS, chartOf, lengthOf, JUDGE, LATE, notesOf } from './cheercharts.js';
@@ -42,7 +43,6 @@ const VOWEL = { a: [800, 1250], i: [310, 2250], o: [480, 850], u: [360, 800], eo
 
 
 const LINE = 24;                     // the line: this far over the lanes' foot (px)
-const KEY = 'y97-cheer-records', MAX = 30;
 const VERDICT = [[0.95, '응원단장감!'], [0.85, '응원단 합격'], [0.7, '목이 좀 풀렸어요'], [0.5, '연습이 더 필요해요'], [0, '내일 또 나와요']];
 
 // ---------------------------------------------------------------- the place: 대강당's forecourt
@@ -58,24 +58,7 @@ const FACE_HALL = Math.atan2(-AN[0], AN[1]), FACE_OUT = Math.atan2(AN[0], -AN[1]
 const CLEAR_R = 15;                  // the walk's crowd is kept out of sight this close to the block's middle
 
 // ---------------------------------------------------------------- records (this browser only)
-function loadAll() {
-  let all;
-  try { all = JSON.parse(safeGet(KEY) || '{}'); } catch { all = {}; }
-  return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
-}
-export function records(id) {
-  const list = loadAll()[id];
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.score)).sort((a, b) => b.score - a.score || a.at - b.at);
-}
-function addRecord(id, rec) {
-  const all = loadAll(), list = records(id);
-  list.push(rec);
-  list.sort((a, b) => b.score - a.score || a.at - b.at);
-  all[id] = list.slice(0, MAX);
-  safeSet(KEY, JSON.stringify(all));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const { records, addRecord } = recordBook({ key: 'y97-cheer-records', max: 30, order: byScore });      // (by chart)
 const num = (n) => n.toLocaleString('ko-KR');
 
 // the signs of a chart: { t: s from the first bar, lane, dir (어깨동무: -1 / 1 by turns) }
@@ -202,7 +185,7 @@ class Performer {
 
 export class Cheer {
   // groundAt(x, y): the walk's height there; ensure(x, y): chunks.ensure; crowd: the walk's (kept out of the way);
-  // season() / setSeason(v): main.js's; onBegin(msg): main.js takes the walk on; onQuit: back to the walk
+  // season() / setSeason(v): main.js's; onBegin(msg): minigames.js takes the walk on; onQuit: back to the walk
   constructor({ scene, cast, player, sound, groundAt, ensure, crowd, shadows, blobs, bubbles, mobile, season, setSeason, onBegin, onQuit }) {
     Object.assign(this, { scene, cast, player, sound, groundAt, ensure, crowd, shadows, blobs, bubbles, mobile, season, setSeason, onBegin, onQuit });
     this.state = 'off';                 // off | count | play | done

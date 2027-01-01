@@ -4,10 +4,11 @@
 // same way. E / Space (or the 「여기서 찍기」 button) takes the answer: the score is by the level distance to the
 // camera and the difference in the way the view looks (the camera's, so the first person view, which the game
 // turns on, is the photo's). Five photos a round; every round is kept in this browser.
-// Loaded only when the game starts (main.js).
+// Loaded only when the game starts (minigames.js).
 import * as THREE from 'three';
 import { HERO } from './characters.js';
-import { safeGet, safeSet, wrapAngle, versioned, copyButton } from './util.js';
+import { wrapAngle, versioned, copyButton } from './util.js';
+import { recordList, byScore, day } from './localrecords.js';
 import './photoquiz.css';
 import { Run, mountRankBox } from './rank.js';
 import { PHOTO, photoScore, pickPhotos } from './rankrules.js';
@@ -19,26 +20,13 @@ import { countdown } from './clock.js';
 // within D_ZERO m)
 const { ROUND, LIMIT, NEAR, POS, DIR, D_ZERO } = PHOTO;
 const HINT_AT = 40;                // s: the nearest named place shows from then on
-const KEY = 'y97-photo-records', MAX = 50;
 const DEG = Math.PI / 180;
 
 export const photoUrl = () => `${location.origin}${location.pathname}?game=photo`;
 export const scoreOf = photoScore;
 
 // ---------------------------------------------------------------- records (this browser only)
-export function records() {
-  let list;
-  try { list = JSON.parse(safeGet(KEY) || '[]'); } catch { list = []; }
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.score)).sort((a, b) => b.score - a.score || a.at - b.at);
-}
-function addRecord(rec) {
-  const list = records();
-  list.push(rec);
-  list.sort((a, b) => b.score - a.score || a.at - b.at);
-  safeSet(KEY, JSON.stringify(list.slice(0, MAX)));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const { records, addRecord } = recordList({ key: 'y97-photo-records', max: 50, order: byScore });
 const mmss = countdown;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -67,7 +55,7 @@ export class PhotoQuiz {
   // places: main.js's start places ({ name, x, y, yaw }), where a photo starts and its hint;
   // go(x, y, yaw, still): set the walker down there (the halls round it in first, then only if still() holds);
   // groundAt(x, y): the walk's height;
-  // onBegin(msg): main.js takes the walk on; onQuit: back to the walk
+  // onBegin(msg): minigames.js takes the walk on; onQuit: back to the walk
   constructor({ scene, camera, player, sound, places, groundAt, go, onBegin, onQuit, mobile }) {
     Object.assign(this, { scene, camera, player, sound, places, groundAt, go, onBegin, onQuit, mobile });
     this.state = 'off';                // off | load | play | reveal | done
@@ -206,7 +194,7 @@ export class PhotoQuiz {
     this.results(true, { rec, rank, total, prev });
   }
 
-  // back to the walk (onQuit: main.js resumes it)
+  // back to the walk (onQuit: minigames.js resumes it)
   stop() {
     if (!this.on) return;
     this.state = 'off';

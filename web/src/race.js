@@ -3,10 +3,11 @@
 // finish. The walker always runs meanwhile (Player.autoRun: Shift changes nothing) and goes from gate to gate along
 // the arrows on the ground (the course's legs) and the HUD's arrow, which points at the next one. Every run is kept in this browser per course, with the times at each
 // gate, so the next run shows how far ahead of (or behind) the best one it is.
-// Loaded only when the course picker opens (main.js).
+// Loaded only when the course picker opens (minigames.js).
 import * as THREE from 'three';
 import { HERO, STUDENTS, crowdLook, locomotion } from './characters.js';
-import { safeGet, safeSet, wrapAngle } from './util.js';
+import { wrapAngle } from './util.js';
+import { recordBook, byTime, day } from './localrecords.js';
 import './race.css';
 import { Run, mountRankBox } from './rank.js';
 import { raceBoard, RACE } from './rankrules.js';
@@ -18,32 +19,14 @@ export { COURSES, courseOf, lengthOf };
 const COUNT = 3;
 const ARROW_GAP = 4.5, ARROW_CLEAR = 4.5;   // the ground's arrows: one every ARROW_GAP m, none within ARROW_CLEAR of a gate
 const GATE_R = RACE.GATE_R, GATE_H = 2.6;      // a gate is passed within GATE_R of its middle (and 5 m in height)
-const KEY = 'y97-run-records', MAX = 50;
-// the other runners (nobody else is about meanwhile: main.js hides the crowd and the cars): jogging along the course,
+// the other runners (nobody else is about meanwhile: minigames.js hides the crowd and the cars): jogging along the course,
 // some the other way; one farther than RUN_FAR from the walker comes back RUN_AHEAD m ahead of them along the course
 const RUNNERS = matchMedia('(pointer: coarse)').matches ? 4 : 6, RUN_FAR = 90, RUN_AHEAD = [45, 85];
 
 // ---------------------------------------------------------------- records (this browser only)
-export function loadAll() {
-  let all;
-  try { all = JSON.parse(safeGet(KEY) || '{}'); } catch { all = {}; }
-  return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
-}
-export function records(id) {
-  const list = loadAll()[id];
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.time)).sort((a, b) => a.time - b.time || a.at - b.at);
-}
-function addRecord(id, rec) {
-  const all = loadAll(), list = records(id);
-  list.push(rec);
-  list.sort((a, b) => a.time - b.time || a.at - b.at);
-  all[id] = list.slice(0, MAX);
-  safeSet(KEY, JSON.stringify(all));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
+const { records, addRecord } = recordBook({ key: 'y97-run-records', max: 50, order: byTime });      // (by course)
 const fmt = (s) => lapTime(s, 2);
 const fmtGap = (d) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 // ---------------------------------------------------------------- the gates' look
 // a ring of light standing on the ground (fading upwards), and a number over it
@@ -98,7 +81,7 @@ const GOLD = new THREE.Color(0xffc83a), PALE = new THREE.Color(1, 1, 0.9);
 
 export class Race {
   // groundAt(x, y): the walk's height there; ensure(x, y): chunks.ensure (a promise while the halls there come in);
-  // onBegin(msg): main.js takes the walk on (title card off, settings card shut); onQuit: back to the walk
+  // onBegin(msg): minigames.js takes the walk on (title card off, settings card shut); onQuit: back to the walk
   constructor({ scene, camera, player, sound, groundAt, ensure, onBegin, onQuit, cast, shadows, blobs }) {
     Object.assign(this, { scene, camera, player, sound, groundAt, ensure, onBegin, onQuit, cast, shadows, blobs });
     this.runners = [];
@@ -193,7 +176,7 @@ export class Race {
     this.showGates();
   }
 
-  // back to the walk (onQuit: main.js resumes it)
+  // back to the walk (onQuit: minigames.js resumes it)
   stop() {
     if (!this.on) return;
     this.state = 'off';

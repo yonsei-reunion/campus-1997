@@ -5,17 +5,17 @@
 // Every leg's time left is the score (and the right meanings); each game is kept in this browser.
 // The booths are campus.json's 'payphone' props. The crowd's callers (main.js: in all but one booth of a bank) stay on
 // the line; the free booths may have a caller of this game's own, who hangs up soon once you wait beside them.
-// Loaded only when the game starts (main.js).
+// Loaded only when the game starts (minigames.js).
 import * as THREE from 'three';
 import { HERO, play } from './characters.js';
-import { safeGet, safeSet, wrapAngle } from './util.js';
+import { wrapAngle } from './util.js';
+import { recordList, byScore, day } from './localrecords.js';
 import './pager.css';
 import { Run, mountRankBox } from './rank.js';
 import { PAGER, callLimit, meetLimit, pickMeet } from './rankrules.js';
 import { countdown } from './clock.js';
 
 const { PAGES } = PAGER;           // (rankrules.js: the ranking's server judges by the same)
-const KEY = 'y97-pager-records', MAX = 50;
 const { NEAR, MEET_R } = PAGER;    // m from a booth's standing spot: the receiver within reach; from the meeting place: arrived
 const STAND = 0;                  // m from a booth's middle towards its open front: where its caller stands, inside (main.js, the crowd's)
 const OUT = 0.9;                  // m from a booth's middle towards its front: clear of its sides (the booth is 1.0 m deep)
@@ -36,20 +36,8 @@ export const CODES = [
 const EXCH = ['312', '313', '392', '393', '362', '363', '364', '365', '332', '336', '337', '338', '324', '325'];
 
 // ---------------------------------------------------------------- records (this browser only)
-export function records() {
-  let list;
-  try { list = JSON.parse(safeGet(KEY) || '[]'); } catch { list = []; }
-  return (Array.isArray(list) ? list : []).filter((r) => r && Number.isFinite(r.score)).sort((a, b) => b.score - a.score || a.at - b.at);
-}
-function addRecord(rec) {
-  const list = records();
-  list.push(rec);
-  list.sort((a, b) => b.score - a.score || a.at - b.at);
-  safeSet(KEY, JSON.stringify(list.slice(0, MAX)));
-  return { rank: list.indexOf(rec) + 1, total: list.length };
-}
+const { records, addRecord } = recordList({ key: 'y97-pager-records', max: 50, order: byScore });
 const fmt = countdown;
-const day = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dash = (n) => `${n.slice(0, 3)}-${n.slice(3)}`;
@@ -80,7 +68,7 @@ function ringTexture() {
 export class Pager {
   // booths: campus.json's payphone props [[kind, x, y, rot]]; buildings: campus.json's (each booth is named after the
   // nearest); places: places.js startPlaces (the meeting places); crowd: life.js Crowd (its callers, its bubbles);
-  // onBegin(msg): main.js takes the walk on; onQuit: back to the walk
+  // onBegin(msg): minigames.js takes the walk on; onQuit: back to the walk
   constructor({ scene, camera, player, cast, crowd, sound, groundAt, ensure, booths, buildings, places, shadows, blobs, mobile, onBegin, onQuit }) {
     Object.assign(this, { scene, camera, player, cast, crowd, sound, groundAt, ensure, places, shadows, blobs, mobile, onBegin, onQuit });
     this.state = 'off';               // off | run (to a booth) | dial (the phone card) | meet (to the place) | gap | done
