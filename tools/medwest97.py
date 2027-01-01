@@ -3,7 +3,7 @@
 
     took, info = medwest97.grade(Hn, X, Y, FIXED, halls, harmonic_fill, road_ls, road_hw)   # 심기가 끝난 뒤, 지형을 쓰기 앞
     clear, asphalt, pavers = medwest97.paint()                    # 땅 지도에만(늦게)
-    out['med_west'] = medwest97.build(Hn, half, step, halls)      # 올린 면 · 벽 · 난간 · 계단(blender/landmarks.py med_west)
+    out['med_west'] = medwest97.build(Hn, half, step, halls)      # 올린 면 · 벽 · 난간 · 계단(blender/landmarks/med_east.py med_west)
     medwest97.move_off(trees, shrubs, props, halls)               # 나무는 목록 제자리에서 1997년 나무 자리로
     medwest97.walks(out['paths']); medwest97.zebra()              # 게임이 읽는 길, 건널목의 흰 줄
     buildings += medwest97.halls()                                # 외래진료소의 낮은 동 · 둥근 끝 날개(건물 목록 끝)
@@ -478,7 +478,7 @@ def halls():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# the meshes (blender/landmarks.py med_west draws them as they come)
+# the meshes (blender/landmarks/med_east.py med_west draws them as they come)
 def _terrain(Hn, half, step):
     """the ground as the web app draws it: each 5 m cell two triangles split along (i+1, j)-(i, j+1)"""
     def g(x, y):

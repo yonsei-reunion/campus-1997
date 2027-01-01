@@ -4,7 +4,7 @@
    날개 북쪽으로는 벽에서 5 ~ 6 m 띠(차 한 대가 섬)까지 한 높이로 이어진다(날개 서쪽 · 북쪽 열두 점이 윗단과 0.2 m 안,
    2006년 측량의 면도 0.3 m 안). 게임은 5 m 격자가 그 자리에서 3 ~ 4 m 꺼져 있었고 날개가 그 땅에 섰다. YARD 의 마디를
    윗단 높이로 고르고, 둘레 RING m 를 용재관의 평평한 땅 · 윗단 · 동쪽 마당 사이에 매끈하게 잇는다. 북쪽 날개는 땅을 읽어
-   서므로(blender/landmarks.py auditorium 의 wings) 다음 landmarks 빌드에 윗단 위 두 층으로 선다.
+   서므로(blender/landmarks/aud_cent.py auditorium 의 wings) 다음 landmarks 빌드에 윗단 위 두 층으로 선다.
    윗단 북쪽 끝(y 95.5) 너머의 길 · 잔디 섬은 이 grade 가 건드리지 않고(NORTH_KEEP) 아래 3(isle)이 맡는다.
 
 2. 백양로 북쪽 끝 삼거리 (junction): 삼거리의 찻길 높이는 원본 스캔에서 백양로 단면(build_campus.py PROF_Q)대로인데
@@ -21,7 +21,7 @@
      낮으므로(4.5.1 「윗단과 백양로의 높이 차」) 사진 높이에서 그만큼을 빼되, 북쪽(동쪽 갈림길 · 삼거리: 사진과 게임이
      0.25 m 안)으로 가며 그 차를 줄인다(isle_off). 보도 동쪽의 진달래동산 비탈은 그대로
    - 칠(build_campus.py 의 늦은 칠): 섬은 잔디(옛 길의 아스팔트를 걷음), 길은 아스팔트, 보도와 계단 자리는 포장
-   - 계단: 윗단 북동쪽 모퉁이에서 보도로 오르는 계단(ISLE_FLIGHT, blender/landmarks.py aud_north)
+   - 계단: 윗단 북동쪽 모퉁이에서 보도로 오르는 계단(ISLE_FLIGHT, blender/landmarks/aud_cent.py aud_north)
    - 무작위 심기가 끝난 뒤라 다른 곳의 나무 · 관목은 그대로이고, 새 포장 위에 놓인 관목만 제자리에서 옮긴다(isle_shrubs)
 
 build_campus.py 가 무작위 심기 뒤에 부른다(나무 · 관목 · 차는 땅을 읽은 뒤). 높이는 그 자리의 땅(작업면)을 받아 쓴다.

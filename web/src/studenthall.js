@@ -29,7 +29,7 @@
 //
 // Coordinates (indoorkit.js Builder): u along the 백양로 front from the main block's north end southwards, v inwards
 // (east) from the screen's face, h over the ground floor (the deck: doors.js unionDoor.z). The glass is 2 m in from the
-// screen (blender/landmarks.py union), the door at the head of the flight up to the deck. 별관 lies north of the main
+// screen (blender/landmarks/central.py union), the door at the head of the flight up to the deck. 별관 lies north of the main
 // block (u < 0), 남쪽 낮은 동 south of it (u > 61); both stand out west of its face (v < 0). The bank and 슬기샘 are drawn
 // in frames of their own turned into the annex (BANKF, SHOPF: within()); 'matna' has its floor at h 0 (the frame's z
 // lowered by a storey).

@@ -1989,7 +1989,7 @@ def rot_signs():
 rot_signs()
 
 
-# banner_halls.png: the cloth banners hung on two halls (blender/landmarks.py museum_porch, daewoo_front), 1024 x 1024,
+# banner_halls.png: the cloth banners hung on two halls (blender/landmarks/aud_cent.py museum_porch, yeonhui_daewoo.py daewoo_front), 1024 x 1024,
 # one row each (HALL_BANNERS: first row, rows; the same numbers set the UVs there):
 # - 백주년기념관's long museum banners, six before the glass (the 1996 graduation photos, reference/백주년기념관_박물관입구_
 #   1996_*.jpg): white cloth 1.0 x 3.4 m, 「YONSEI UNIVERSITY MUSEUM」 read downwards in each half, a blue band
@@ -2256,7 +2256,7 @@ def mouth_signs():
 mouth_signs()
 
 
-# hangeul_tower.png: what is cut in 연세한글탑's granite (blender/landmarks.py hangeul_tower, reference/고증/4.14), the
+# hangeul_tower.png: what is cut in 연세한글탑's granite (blender/landmarks/central.py hangeul_tower, reference/고증/4.14), the
 # cuts dark, the rest cut away (alpha).  Left half: 「연세한글탑」 down the south slab (0.44 x 2.1 m), the letters as
 # they stand in han.jpg of the school's 1996 site and the 1990s photographs.  Right half, bottom 480 px: the framed
 # panel high on the east leg's south flank (0.55 x 0.95 m) with the two marks seen in the photograph from the
@@ -2443,7 +2443,7 @@ def seomun_sign():
 seomun_sign()
 
 
-# eng_stone.jpg: the skin of the standing stone before 제1공학관 (blender/landmarks.py eng_stone, materials.json
+# eng_stone.jpg: the skin of the standing stone before 제1공학관 (blender/landmarks/eng.py eng_stone, materials.json
 # stone_menhir; reference/고증/3.8 「앞마당의 선돌」), 512 x 1024: u once round the stone, v up it.  The middle half is the
 # stone's own face in reference/동문_이중윤/졸업식날_공대_앞_선돌.jpg (a rainy day on film), each row between the stone's edges
 # (ENG_STONE_PX: row, left, right) unrolled as round a cylinder; the two outer quarters are its mirror, for the side

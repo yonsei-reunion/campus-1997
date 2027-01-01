@@ -13,7 +13,7 @@ STYLE = {
     'house':  dict(wall='plaster_cream', alt='brick_red', glass='glass', frame='frame_white', bay=3.0, ww=0.45, sill=0.95, head=0.65, band=False, depth=0.18, mull=1),
     'gym':    dict(wall='concrete', alt='concrete', glass='glass', frame='frame_dark', bay=4.5, ww=0.8, sill=4.6, head=0.4, band=False, depth=0.2, mull=3),
     # 1997 halls from the university's building photos (yonsei.ac.kr/sc/349): red brick (알렌관 · 언어연구교육원;
-    # 광복관, once here, was granite: blender/landmarks.py kwangbok), tan tile (국제학사), pale grey rubble with dressed-stone trim and a slate roof (빌링슬리관: the 1996
+    # 광복관, once here, was granite: blender/landmarks/central.py kwangbok), tan tile (국제학사), pale grey rubble with dressed-stone trim and a slate roof (빌링슬리관: the 1996
     # 의류환경학과 album photo on its front, reference/고증.md)
     'brick':  dict(wall='brick_red', alt='concrete', glass='glass', frame='frame_white', bay=3.0, ww=0.5, sill=0.95, head=0.6, band=False, depth=0.22, mull=1, trim='stone_trim'),
     'tile':   dict(wall='tile_facade', alt='concrete', glass='glass', frame='frame_silver', bay=3.2, ww=0.5, sill=0.95, head=0.6, band=False, depth=0.2, mull=1),

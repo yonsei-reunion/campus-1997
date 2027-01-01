@@ -4,7 +4,7 @@
 
     lawn, pave = sangeast97.paint(frame, SANG_PAVE, SANG_DIAMOND)   # 땅 지도를 늦게(고운 지도만): 잔디로, 포장으로
     d = sangeast97.grade(Hn, X, Y, gx, step, half, frame, sample, top)   # 늦게: 데크의 칸 · 외곽 · 높이, 그 밑 마디를 내림
-    out['annex_flight'] = d['flight']                                  # blender/landmarks.py flat_portal 의 아랫계단 높이
+    out['annex_flight'] = d['flight']                                  # blender/landmarks/yeonhui_daewoo.py flat_portal 의 아랫계단 높이
     out['med_west']['quads'] += d['quads']                             # 계단 옆 틈을 막는 화강석 띠
 
 frame = (o, t, f): build_campus.py 「대우관 별관 앞」의 _af_o, _af_t, _af_f. u = 문의 축에서 북쪽으로(앞면을 따라), v = 앞 벽에서
@@ -38,7 +38,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 from campuskit import smoothstep
 
-HW = 2.25                 # the flight's half width (blender/landmarks.py flat_portal: hw2)
+HW = 2.25                 # the flight's half width (blender/landmarks/yeonhui_daewoo.py flat_portal: hw2)
 HEAD_V, TREAD, N = 11.7, 0.31, 7
 FOOT_V = HEAD_V + N * TREAD
 EDGE_V = HEAD_V - 0.3     # (its head: a granite edge 0.3 m into the road)

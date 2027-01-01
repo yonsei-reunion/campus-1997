@@ -343,7 +343,7 @@ def lot_bays():
 
 
 def slab():
-    """campus.json `s3_slab` (blender/landmarks.py _s3_slab): the slab's and the bed's outlines and tops (z on the working datum)"""
+    """campus.json `s3_slab` (blender/landmarks/eng.py _s3_slab): the slab's and the bed's outlines and tops (z on the working datum)"""
     out = {}
     for k, r, z in (('top', SLAB97_UV, SLAB97_Z), ('bed', SLAB97_BED, SLAB97_BED_Z)):
         q = eng97.outline(_slab_rect(r))

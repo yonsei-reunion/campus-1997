@@ -45,7 +45,7 @@ BANK_W, BANK_E = 2.5, 4.5      # m: the beds' banks from the kerbs to the ground
 # deck there: the fork's asphalt and its painted lines lie on the grid right up to the slope's foot
 SIDE_NODES = [((70.0, 130.0), 0.1), ((70.0, 135.0), 0.17), ((75.0, 135.0), 0.3), ((75.0, 140.0), -0.5)]
 UNDER, CLEAR = 0.06, 0.01
-SLAB = 0.05                    # the deck this far under the slope's concrete (blender/landmarks.py yj_ramp draws that)
+SLAB = 0.05                    # the deck this far under the slope's concrete (blender/landmarks/stone_halls.py yj_ramp draws that)
 
 HEDGE_OFF = 0.95               # the clipped hedge's middle from the slope's west edge (the 1990s photo: a strip of earth between)
 HEDGE_OLD = [(73.29, 122.12), (72.65, 123.59), (72.02, 125.06), (71.38, 126.53), (70.75, 127.99), (70.11, 129.46), (69.48, 130.93),
@@ -94,7 +94,7 @@ def paint():
 
 
 def grade(Hn, X, Y, gx, step, half, sample, top):
-    """The deck's cells, outline and height; the nodes taken down under it; the slope for blender/landmarks.py yj_ramp.
+    """The deck's cells, outline and height; the nodes taken down under it; the slope for blender/landmarks/stone_halls.py yj_ramp.
     top(H, x, y): the ground as drawn."""
     H0 = Hn.copy()
     h0 = lambda x, y: float(sample(H0, half, step, x, y))

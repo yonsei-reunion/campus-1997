@@ -109,7 +109,7 @@
   "env": 0.9
  },
  "paint_grey": {
-  "_doc": "학생회관 별관의 옅은 녹회색 칠 벽 (1997_학생회관.jpg, blender/landmarks.py union_annex)",
+  "_doc": "학생회관 별관의 옅은 녹회색 칠 벽 (1997_학생회관.jpg, blender/landmarks/central.py union_annex)",
   "weather": 0.4,
   "tex": "white_plaster_02",
   "tile": 3.0,
@@ -1388,7 +1388,7 @@
   "rough": 0.9
  },
  "stone_menhir": {
-  "_doc": "제1공학관 앞 선돌의 겉: 동문 사진의 돌을 둘레로 펴서 만든 그림 (tools/make_textures.py eng_stone, blender/landmarks.py eng_stone, 고증 3.8 「앞마당의 선돌」)",
+  "_doc": "제1공학관 앞 선돌의 겉: 동문 사진의 돌을 둘레로 펴서 만든 그림 (tools/make_textures.py eng_stone, blender/landmarks/eng.py eng_stone, 고증 3.8 「앞마당의 선돌」)",
   "image": "eng_stone.jpg",
   "repeat": true,
   "rough": 0.92,
@@ -1635,7 +1635,7 @@
   ]
  },
  "roof_patina": {
-  "_doc": "한국어학당의 연한 청록 금속 지붕 (2004년 사진, blender/landmarks.py kli; 고증 3.27)",
+  "_doc": "한국어학당의 연한 청록 금속 지붕 (2004년 사진, blender/landmarks/med_east.py kli; 고증 3.27)",
   "color": [
    0.2,
    0.42,
@@ -1655,7 +1655,7 @@
   "metal": 0.1
  },
  "stone_verde": {
-  "_doc": "중앙도서관 1층 칸 뒷벽의 짙은 초록 돌 (2004년 사진, blender/landmarks.py library; 고증 3.2-3.3 「1층 칸」)",
+  "_doc": "중앙도서관 1층 칸 뒷벽의 짙은 초록 돌 (2004년 사진, blender/landmarks/central.py library; 고증 3.2-3.3 「1층 칸」)",
   "color": [
    0.07,
    0.1,
@@ -1707,7 +1707,7 @@
   "rough": 0.4
  },
  "tile_red_dull": {
-  "_doc": "상대별관 현관 양옆 벽의 작은 마름모 타일: 무늬 없는 탁한 적갈색 (reference/대우관_별관_정면_현관.jpg, blender/landmarks.py flat_portal)",
+  "_doc": "상대별관 현관 양옆 벽의 작은 마름모 타일: 무늬 없는 탁한 적갈색 (reference/대우관_별관_정면_현관.jpg, blender/landmarks/yeonhui_daewoo.py flat_portal)",
   "color": [
    0.2,
    0.075,
@@ -2030,7 +2030,7 @@
   "rough": 0.35
  },
  "stream_water": {
-  "_doc": "청송대 개울의 물: 얕고 맑은 물, 바닥이 비침 (blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 개울의 물: 얕고 맑은 물, 바닥이 비침 (blender/landmarks/north.py stream, 고증 3.23.1)",
   "color": [
    0.09,
    0.14,
@@ -2041,7 +2041,7 @@
   "opacity": 0.66
  },
  "stream_bed": {
-  "_doc": "청송대 개울의 바닥: 젖은 흙과 잔돌 (blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 개울의 바닥: 젖은 흙과 잔돌 (blender/landmarks/north.py stream, 고증 3.23.1)",
   "tex": "raked_dirt",
   "tile": 1.6,
   "tint": [
@@ -2052,7 +2052,7 @@
   "rough": 0.9
  },
  "stream_stone": {
-  "_doc": "청송대 개울의 자연석: 물에 닳은 회색 돌, 줄눈 없는 얼룩 (blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 개울의 자연석: 물에 닳은 회색 돌, 줄눈 없는 얼룩 (blender/landmarks/north.py stream, 고증 3.23.1)",
   "weather": 0.45,
   "tex": "concrete_floor_worn_001",
   "tile": 2.4,
@@ -2065,7 +2065,7 @@
   "rough": 0.92
  },
  "pond_stone": {
-  "_doc": "청송대 못의 테두리 자연석: 개울의 돌과 같은 돌(걷는 사람을 막는 쪽이라 이름이 다름: web/src/main.js steppedOver) (blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 못의 테두리 자연석: 개울의 돌과 같은 돌(걷는 사람을 막는 쪽이라 이름이 다름: web/src/main.js steppedOver) (blender/landmarks/north.py stream, 고증 3.23.1)",
   "weather": 0.45,
   "tex": "concrete_floor_worn_001",
   "tile": 2.4,
@@ -2078,7 +2078,7 @@
   "rough": 0.92
  },
  "culvert_stone": {
-  "_doc": "청송대 못 머리의 견치돌 벽: 밝은 크림색 돌을 마름모로 쌓음(돌 무늬를 45도 돌려 붙임) (2010년 12월 로드뷰, blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 못 머리의 견치돌 벽: 밝은 크림색 돌을 마름모로 쌓음(돌 무늬를 45도 돌려 붙임) (2010년 12월 로드뷰, blender/landmarks/north.py stream, 고증 3.23.1)",
   "weather": 0.12,
   "tex": "old_stone_wall",
   "tile": 2.2,
@@ -2091,7 +2091,7 @@
   "rough": 0.9
  },
  "brook_step": {
-  "_doc": "청송대 못 곁 돌계단: 밝은 화강석 덩이. stone_step 과 같은 돌이되 굽지 않음(blender/bake.py: 돌담 곁이라 챌판이 검게 구워짐) (2010년 12월 로드뷰, blender/landmarks.py stream, 고증 3.23.1)",
+  "_doc": "청송대 못 곁 돌계단: 밝은 화강석 덩이. stone_step 과 같은 돌이되 굽지 않음(blender/bake.py: 돌담 곁이라 챌판이 검게 구워짐) (2010년 12월 로드뷰, blender/landmarks/north.py stream, 고증 3.23.1)",
   "weather": 0.15,
   "tex": "granite_tile",
   "tile": 1.1,
@@ -2104,7 +2104,7 @@
   "rough": 0.78
  },
  "rope_white": {
-  "_doc": "청송대 못 머리 길의 밧줄 난간: 흰 말뚝 사이의 흰 밧줄 (2010년 12월 로드뷰, blender/landmarks.py stream)",
+  "_doc": "청송대 못 머리 길의 밧줄 난간: 흰 말뚝 사이의 흰 밧줄 (2010년 12월 로드뷰, blender/landmarks/north.py stream)",
   "color": [
    0.78,
    0.77,

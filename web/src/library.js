@@ -21,7 +21,7 @@
 //   season's weeks (PAPERS), each read close up at its stand
 //
 // Coordinates: the hall's frame (indoorkit.js Builder): u along the 백양로 front from its south-east corner northwards,
-// v inwards (west) from that front, h the height above the sea. The exterior (blender/landmarks.py library): the
+// v inwards (west) from that front, h the height above the sea. The exterior (blender/landmarks/central.py library): the
 // piers' face is the footprint, the upper floors' glass 2.52 m in, bays 6.824 m along the front (eleven) and 6.93 m
 // across the ends (six), the first floor 3.4 m high and the rest 3.75 m.
 import * as THREE from 'three';
@@ -36,7 +36,7 @@ import { LibrarySound } from './libsound.js';
 import { versioned } from './util.js';
 import { smoothstep, wrapAngle } from './num.js';
 
-const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks.py library)
+const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks/central.py library)
 const BAY_U = (L - PIER) / 11, BAY_V = (W - PIER) / 6;   // the exterior's bays
 const IN = 2.55, PU = L - IN, PV = W - IN;               // the outer walls' faces: the windows', in from the piers' face
 const SLAB = 0.25;                   // an upper floor's top over the exterior's floor line (the spandrel's foot)
@@ -773,7 +773,7 @@ export class Library {
       F('wall', a, c, 0, h0 + 0.1, h0 + sill);
       F('wall', a, c, 0, H - 0.05, H);
       // behind the curtains (seen in their gaps): the dark glass from the spandrel's top, the exterior's mullions
-      // (landmarks.py library: the upper floors' glass split every 1.41 m along the fronts, 1.43 m across the ends)
+      // (landmarks/central.py library: the upper floors' glass split every 1.41 m along the fronts, 1.43 m across the ends)
       F('pane', a, c, -0.05, h0 + sill, H - 0.05);
       const n = across ? 27 : 51, st = ((across ? W : L) - 4.8) / n;
       const mull = Array.from({ length: n }, (_, k) => 2.4 + (k + 0.5) * st).filter((m) => m > a + 0.05 && m < c - 0.05);

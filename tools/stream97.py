@@ -475,7 +475,7 @@ def decals_follow(decals):
 
 def data(paths):
     """for campus.json: the line, the sizes, where the game's walks cross it (arc lengths: stepping stones), the path
-    over the pipes and the pond.  No absolute heights: blender/landmarks.py
+    over the pipes and the pond.  No absolute heights: blender/landmarks/north.py
     stream() reads the ground, and rim's and steps' are over the pond's water"""
     ls = LineString(LINE)
     fords = []

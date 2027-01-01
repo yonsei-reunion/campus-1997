@@ -4,7 +4,7 @@
     woods, walk = dongmun.splat_paint()                   # 본 땅 지도(x < 640) 쪽: 언덕 숲 바닥, 청송길 남쪽 보도
     tsplat.update(dongmun.pack(png, dongmun.draw_map(), tsplat))   # 동쪽 조각의 땅 지도(동네 · 신촌 로터리 지도와 한 장)
     dongmun.houses(ground)            # 1997년의 법현학사 두 덩이 · 수위실 · 문 밖 동네 집(건물 목록 끝)
-    dongmun.gate()                    # campus.json dongmun: 문 기둥 둘, 요금정산소, 길가 옹벽(blender/landmarks.py dongmun)
+    dongmun.gate()                    # campus.json dongmun: 문 기둥 둘, 요금정산소, 길가 옹벽(blender/landmarks/med_east.py dongmun)
     dongmun.trees(trees, halls)       # 언덕 숲의 나무(나무 목록 끝), dongmun.props() 가로등, dongmun.paint() 노면 표시
 
 Frame: campus metres, x east, y north.  55 동문 on the 1990 and 1995 maps, 78 on the 2000 map; OSM 2026's gate nodes
@@ -179,7 +179,7 @@ HUMP = dict(xy=[700.0, 245.6], t=[0.31, 0.951], half=4.2, len=2.6)
 # (793, 294) (the survey's spots on it: 55.17 m 2006, 53.92 m 2024, within 0.2 m); the line midway between OSM's two
 # carriageways, 16 m wide, from s 54 (south of it the road is at grade: 1.4 - 2.7 m over the ground beside, the ramp's foot).
 # Drawn where it stands 0.6 m and more over the ground: walled up to it, on piers over the
-# junction where it stands 5.2 m and more over it (blender/landmarks.py dongmun)
+# junction where it stands 5.2 m and more over it (blender/landmarks/med_east.py dongmun)
 FLY = dict(pts=[(698.0, 133.5), (761.5, 245.9), (811.5, 334.8)], z0=47.77, k=0.0615, w=16.0, s0=54.0)
 # 문 밖 동네의 집 (OSM 2026 outlines, simplified 0.25 m): (OSM id, name, the roof's height on the 1997 scans or None)
 # -- kept where a 1997 roof stands in the outline (three frames, 1.5 m windows) or, where the scans could not tell
@@ -438,7 +438,7 @@ def houses(ground):
 
 
 def gate():
-    """campus.json 「dongmun」 (blender/landmarks.py dongmun draws it, on the ground as saved): the piers, the toll
+    """campus.json 「dongmun」 (blender/landmarks/med_east.py dongmun draws it, on the ground as saved): the piers, the toll
     island and its booth, the granite-block wall along the road's north edge (every metre)"""
     L = road()
     wall = [[round(c, 2) for c in at(L, s, WALL_OFF)[0]] for s in np.arange(WALL_S[0], WALL_S[1] + 1e-6, 1.0)]

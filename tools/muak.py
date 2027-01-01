@@ -254,7 +254,7 @@ def paint(line, s1):
     return strip(line, -6.0, s1, lambda s: -half(s), half), strip(line, 8.0, s1, WALK[0], WALK[1])
 
 
-# the paint the 1996 and 1997 scans show on it (campus.json road_paint: blender/landmarks.py road_paint): the middle line
+# the paint the 1996 and 1997 scans show on it (campus.json road_paint: blender/landmarks/grounds.py road_paint): the middle line
 # where it was read (unbroken in the 1996 winter scans; yellow as the campus's other roads in 2008 - 2010, the scans are
 # black and white; below the hairpin from s 356, past its crossing, where 1996, 1997 and 1999 read it), the stop line
 # across the down lane at s 5.5, the zebra crossing at s 33 - 35 and the dashed bars at s 294.9; where the middle
@@ -706,14 +706,14 @@ BETWEEN_TOP = datum.up(132.0, 1183.0, 83.3)          # (the walls' top: the para
 # 북문 (1997 frames 26/14, 27/15, 27/16, within 0.5 m): two concrete frames along the road, each a ㄇ that the iron
 # leaf folds into, their inner faces 4.7 m apart, and on the south frame's inner side a flat-roofed lodge with a cut corner.
 # The frames' tops 48.6 m (해발: the 1996 and 1997 pairs, nine readings 48.3 - 49.0), 3.4 m over the road between them;
-# drawn as ㄇ frames by blender/landmarks.py north_gate_frame (Kakao roadview 2009-05 4611473: white outside, a column
+# drawn as ㄇ frames by blender/landmarks/north.py north_gate_frame (Kakao roadview 2009-05 4611473: white outside, a column
 # faced with rubble at each end towards the road, the black leaf inside), their colour draws made by ghosts
 GATE_FRAMES = [[(11.8, 917.2), (16.8, 917.2), (16.8, 920.6), (11.8, 920.6)], [(13.5, 910.1), (17.5, 910.1), (17.5, 912.5), (13.5, 912.5)]]
 GATE_FRAME_IDS = (991041, 991042)
 GATE_TOP = datum.up(15.0, 915.0, 48.6)
 # 수위실: the flat slab 26/13, 26/14, 27/15, 27/16 put in one place on its plane (48.75 m: six pairs 48.45 - 49.0; the
 # 1996 winter pair the same), x 14.3 - 23.15, y 903.5 - 909.5, its north-west corner cut (the 2006 survey's outline the
-# same within 1 m); the walls 0.5 m inside it, drawn by blender/landmarks.py north_gate_lodge as Kakao roadview
+# same within 1 m); the walls 0.5 m inside it, drawn by blender/landmarks/north.py north_gate_lodge as Kakao roadview
 # 2009-05 and 2010 have it (the same cut-cornered slab)
 GATE_LODGE_ROOF = [(14.3, 903.5), (23.15, 903.5), (23.15, 909.5), (15.8, 909.5), (14.3, 908.0)]
 GATE_LODGE = [(14.8, 904.0), (22.65, 904.0), (22.65, 909.0), (16.01, 909.0), (14.8, 907.79)]

@@ -27,7 +27,7 @@ What the scans (26/16 · 26/15 · 27/17, each pair by itself, 1.5 - 3 m windows)
 - West of the lot a retaining wall, its bright coping at 33.5 m (three frames within 0.15 m), the ground behind it
   31.8 - 32.4 m (제3공학관's terrace): the wall's face 5 - 6 m over the lot.  The 5 m grid cannot hold it: the nodes
   just behind it go down to the lot's level and a deck carries the upper ground to the wall (deck_parts; drawn with
-  the wall by blender/landmarks.py eng_hall).
+  the wall by blender/landmarks/eng.py eng_hall).
 - 공학원's building site: its ground 27.8 - 28.3 m all across (the row along its north hoarding, the slab on its west
   side), the deck in the pit 24.3 - 25.1 m; the game had the site climbing west to 32.1 m and the pit at 28.1 m.
 - North of the lot the wall runs on (공학관 사이, between the north block and 제2공학관's upper ground) to v 72: its
@@ -139,7 +139,7 @@ NB_ID, NB_WEST_U, NB_NORTH_V, NB_MID_NORTH_V = 1451926793, -28.6, 60.0, 60.4
 # The three blocks in 1997 (#201, reference/고증/3.8.1): the 2006 survey's outline of the hall
 # (1:5000 「서울078」: before the 2007 storey and the 2014 - 2015 wings) moved onto the 1997 scans' roofs, u +1.47 m,
 # v -0.78 m (26/15 · 26/16 · 27/17 on the roofs' plane 47.6 m 해발, within 0.1 m of each other, turned under 0.1°),
-# split where the game splits the hall: the east wing (blender/landmarks.py engineering), the south block and the north
+# split where the game splits the hall: the east wing (blender/landmarks/eng.py engineering), the south block and the north
 # block, each up to the east wing's west face.  OSM had them 1.5 - 2 m west, the north block's south face 3.2 m south
 EAST_1997 = [(35.32, -29.52), (34.52, 33.78), (49.67, 33.87), (50.4, -29.33)]
 SOUTH_1997 = [(-27.43, -57.13), (-27.43, -21.51), (22.38, -20.84), (22.44, -26.12), (35.28, -25.94), (35.32, -29.52),
@@ -558,7 +558,7 @@ def deck_parts(G, gx, step):
 
 
 def walls(low, up):
-    """the retaining wall's runs for blender/landmarks.py _wall_run: [top over the upper ground, [[x, y, foot, the upper
+    """the retaining wall's runs for blender/landmarks/kit.py _wall_run: [top over the upper ground, [[x, y, foot, the upper
     ground], ...]] every metre; low(x, y), up(x, y): the ground as saved, the ground as it was"""
     out = []
     for run in WALL_RUNS:
@@ -970,7 +970,7 @@ def plaza_colliders():
 
 
 def plaza_parts():
-    """what blender/landmarks.py eng_hall draws on and by the plaza (z working datum): the dome, the pyramid's planter,
+    """what blender/landmarks/eng.py eng_hall draws on and by the plaza (z working datum): the dome, the pyramid's planter,
     the flight down east (its treads), the bridge to the north block, the windows in the wall over the lot"""
     def T(u, v, z):
         return round(float(datum.up(*xy(u, v), z)), 3)

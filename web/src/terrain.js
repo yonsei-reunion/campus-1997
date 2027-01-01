@@ -621,7 +621,7 @@ export function makeNearTerrain(hf, campus, lib) {
 // Ground the 5 m grid cannot hold, drawn by meshes of their own in the near terrain's material, so they take the
 // ground's shading where they lie (the splat's lawn, woods' floor and paving, the dry lawn, the fallen leaves, the
 // baked sun shadow):
-//  - the GLB meshes whose material is 'terrain_drape' (blender/landmarks.py aud_bank: the bank behind 대강당's
+//  - the GLB meshes whose material is 'terrain_drape' (blender/landmarks/aud_cent.py aud_bank: the bank behind 대강당's
 //    rubble wall, issue #84)
 export function drapeTerrain(root, terrainMat) {
   const meshes = [];

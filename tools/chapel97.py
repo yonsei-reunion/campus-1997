@@ -17,7 +17,7 @@
   심장혈관병원 서쪽 주차장의 차가 읽는 땅이라 그대로(찻길 남쪽 반이 그쪽으로 오름)
 - 채플과 그 앞(아래 「루스채플과 그 앞」): 1997년 외곽(PARTS) · 바닥(FLOOR) · 남쪽 단(PORCH) · 두 잔디 사이 계단(STAIR)과
   잔디 둑의 마디(FRONT_NODES, front_grade). 외곽 · 바닥은 build_campus.py 의 LATE_FOOTPRINT_1997 · BASE_1997, 모양은
-  blender/landmarks.py chapel
+  blender/landmarks/aud_cent.py chapel
 """
 import json
 import math

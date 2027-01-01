@@ -4,7 +4,7 @@
 // narrower the green; let go early and the ball falls short, late and it goes long. The motions (the men's one-handed
 // shot, the women's two-handed set shot, catching) are in ballpose.js; the 1-minute game (shootout.js) adds balls,
 // a friend passing them and the score.
-// The rims, backboards and nets are in the court model (blender/landmarks.py basketball_court); this file only knows
+// The rims, backboards and nets are in the court model (blender/landmarks/grounds.py basketball_court); this file only knows
 // where they are (ballflight.js RIM · BOARD: court-local x = ±(L/2 - 1.575) is the rim, ±(L/2 - 1.2) the backboard's
 // face, rim height 3.05 m). The ball's flight off the rim and the board is the pickup game's (ballflight.js stepShot).
 // Loaded when the walk or the view comes near the court, or for the game (main.js), not with the page.

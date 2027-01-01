@@ -478,7 +478,7 @@ async function main() {
   // walkable surfaces: terrain + road + amphitheater terraces
   const walkables = [terrain];
   const amph = chunks.amph;
-  // the smoothed surface of every entrance flight (blender/landmarks.py walk_mesh; the procedural halls' front steps
+  // the smoothed surface of every entrance flight (blender/landmarks/kit.py walk_mesh; the procedural halls' front steps
   // are in the buildings' base file): invisible, only walked on
   const stairWalk = chunks.stairWalk;
   const roadMeshes = [];
@@ -627,7 +627,7 @@ async function main() {
   grass.lift = player.lift = (x, y, deck) => curbs.lift(x, y, deck);     // the lawn raised along the kerbs
   player.deckWalk = new Set(stairWalk);                // (the decks' walked faces are with the flights': on them, deck)
   grass.drape = drapeAt;                               // and the blades on the raised ground's meshes
-  // (the stones, bed and water of 청송대's brook are stepped over, not walls: blender/landmarks.py stream. By their
+  // (the stones, bed and water of 청송대's brook are stepped over, not walls: blender/landmarks/north.py stream. By their
   // materials: the cells' meshes are merged by material, tools/split_glb.mjs)
   const steppedOver = (o) => /^stream_/.test(o.material?.name ?? '');
   for (const name of ['buildings', 'landmarks']) {      // walls for the walker: BVHs built when first needed (player.js lazyBVH), shared with the bird's-eye roof picking

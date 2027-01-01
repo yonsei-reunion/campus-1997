@@ -4,7 +4,7 @@
     seomun.takeup(paths_out)          # OSM 의 선 가운데 1997년 길과 다른 토막(대운동장 북동쪽 길 끝)이 깔던 아스팔트
     asph, dirt = seomun.paint()       # 남남동 찻길 · 서문 안 갈림목 · 문 밖 골목(집 앞까지 아스팔트), 작은 건물 둘레 마당 · 트럭 곁 길가
     seomun.houses(ground)             # 골목 둘레 연희동 집(OSM 외곽선, 1997년 사진에도 있는 것) · 갈림목 남쪽 작은 건물
-    seomun.gate(ground)               # 서문의 기둥 · 문짝 · 담, 83번지 1층 서문분식(campus.json seomun, blender/landmarks.py seomun)
+    seomun.gate(ground)               # 서문의 기둥 · 문짝 · 담, 83번지 1층 서문분식(campus.json seomun, blender/landmarks/north.py seomun)
 
 Frame: campus metres, x east, y north.  51 서문 on the 1990 and 1995 maps (57 on the 1994 map), 연희로10길's east end
 where it meets the campus road west of 과학관 (OSM 2026 way 242897924 「연세대학교 서문」, -360.8, -18.4).
@@ -294,7 +294,7 @@ def paint():
 
 
 def shop_pavement():
-    """the granite pavement before 서문분식 (blender/landmarks.py seomun_shop lays it 0.1 m over the ground): on the
+    """the granite pavement before 서문분식 (blender/landmarks/north.py seomun_shop lays it 0.1 m over the ground): on the
     ground map as bare earth, so no lawn grows up through it (bare, not paved: the paved map's edges, whose chains
     the kerbs are traced along, stay as they were)"""
     ax, ay = SHOP['a']
@@ -329,7 +329,7 @@ def houses(ground):
 
 def gate(ground):
     """campus.json 「seomun」: the posts (centres, the line's direction), the leaves, the walls with their tops and feet
-    every metre (blender/landmarks.py seomun draws them)"""
+    every metre (blender/landmarks/north.py seomun draws them)"""
     a, b = np.array(GATE[0]), np.array(GATE[1])
     t = (b - a) / np.linalg.norm(b - a)
     n = np.array([-t[1], t[0]])                      # (into the campus: east-south-east)
@@ -354,7 +354,7 @@ def gate(ground):
 
 
 def shop():
-    """campus.json 「seomun」.shop: 서문분식's front on 83's lane face (blender/landmarks.py seomun_shop draws it on
+    """campus.json 「seomun」.shop: 서문분식's front on 83's lane face (blender/landmarks/north.py seomun_shop draws it on
     the house's storeys): the face's east and west corners, the parts' spans along it from the east corner"""
     S = dict(SHOP)
     S['a'], S['b'] = list(SHOP['a']), list(SHOP['b'])

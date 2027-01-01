@@ -168,6 +168,28 @@ class SourceTest(unittest.TestCase):
                     self.assertEqual(sorted({str(k) for k in keys if keys.count(k) > 1}), [], '%s:%d' % (name, node.lineno))
 
 
+    def test_names_of_the_landmarks(self):
+        """blender/ 의 다른 파일이 읽는 landmarks.<이름>(LM.<이름>)과 build.py SITE_WORKS 의 이름이 landmarks/__init__.py 에 있는지.
+        ruff 는 모듈의 속성을 보지 않으므로, 빠뜨린 이름은 몇 분 뒤 그 건물을 지을 때에야 걸린다"""
+        blender = os.path.join(ROOT, 'blender')
+
+        def tree(*path):
+            with open(os.path.join(blender, *path), encoding='utf-8') as f:
+                return ast.parse(f.read())
+
+        has = {'BUILDERS'} | {a.asname or a.name for n in tree('landmarks', '__init__.py').body if isinstance(n, ast.ImportFrom)
+                              for a in n.names}
+        reads = {('build.py', k) for k in campus_out.literal_names(os.path.join(blender, 'build.py'), 'SITE_WORKS')}
+        for name in sorted(os.listdir(blender)):
+            if name.endswith('.py'):
+                for n in ast.walk(tree(name)):
+                    if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ('landmarks', 'LM'):
+                        reads.add((name, n.attr))
+                    elif isinstance(n, ast.ImportFrom) and n.module == 'landmarks':
+                        reads |= {(name, a.name) for a in n.names}
+        self.assertGreater(len(reads), 40)
+        self.assertEqual(sorted(r for r in reads if r[1] not in has), [])
+
     REBOUND = 332        # (2027-01-02) 줄였으면 이 수도 낮춘다. 올리지 않는다
 
     def test_no_more_names_bound_again(self):

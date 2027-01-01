@@ -1,7 +1,7 @@
 // 청송대 개울's water (reference/고증/3.23.1_청송대_개울.md), rendered with Ultra Water as 활천대's pool is
 // (https://github.com/Humpalumps/Ultra-Water, MIT; ./ultra-water/, ./fountain.js).
 //
-// The water's sheet is the landmarks' own mesh (blender/landmarks.py stream(): material 'stream_water', level across
+// The water's sheet is the landmarks' own mesh (blender/landmarks/north.py stream(): material 'stream_water', level across
 // its width, stepping down with the ground); here it takes this material in place of the library's flat one:
 //  - OceanSim: the same FFT ripples as the pool's (64², cascades 4.5 m to 19 cm, a light breeze), read in the
 //    brook's own coordinates (metres down its line, metres across) and carried downstream: two copies of the field,
@@ -18,7 +18,7 @@
 // The wood's shade: the real-time shadow map near the view and the baked sun map (bakedshadow.js) beyond it and on
 // phones, as the ground's; in the shade the sky's mirror image is darkened to the crowns over the brook.
 // Where a vertex is along the brook is worked out here from campus.json's line (tools/stream97.py; rounded as
-// blender/landmarks.py stream() rounds it), so the GLB carries nothing for this.
+// blender/landmarks/north.py stream() rounds it), so the GLB carries nothing for this.
 // Cost: the sim and the caustics run only while the brook is on screen and within SIM_DIST of the camera (every
 // second frame on phones).
 import * as THREE from 'three';
@@ -174,7 +174,7 @@ void main() {
   ${END_GLSL}
 }`;
 
-// the line as blender/landmarks.py stream() rounds it (Chaikin, twice), campus metres
+// the line as blender/landmarks/north.py stream() rounds it (Chaikin, twice), campus metres
 function rounded(pts) {
   let p = pts.map((q) => [q[0], q[1]]);
   for (let k = 0; k < 2; k++) {
@@ -205,7 +205,7 @@ export class BrookWater extends RippledWater {
 
     const bedM = lib.get('stream_bed');
     // the two pipes' water into the pond (S.culvert: the path over the pipes at `at`, the water's way `flow`; the
-    // wall's face is half the path's width + 0.15 m down it, blender/landmarks.py stream)
+    // wall's face is half the path's width + 0.15 m down it, blender/landmarks/north.py stream)
     const C = S.culvert;
     this.falls = [];
     if (C) {

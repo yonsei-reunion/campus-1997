@@ -264,7 +264,7 @@ export class Curbs {
   }
 
   // ground at point i (both sides of the stone), or under a flight / the road. On a terrace's deck or a bank drawn in
-  // the ground's material (drape) the stone stands on it: its walked face (blender/landmarks.py WALK_FACES) is the
+  // the ground's material (drape) the stone stands on it: its walked face (blender/landmarks/kit.py WALK_FACES) is the
   // deck itself, not something over the ground
   _look(i) {
     if (this.state[i]) return this.state[i] === 1;
@@ -286,7 +286,7 @@ export class Curbs {
       if (h.length && h[0].point.y > (deck ? Math.max(g0, g1) + 0.05 : Math.min(g0, g1) - 0.3)) ok = false;
     }
     // the lawn's raised edge only where nothing walked on lies on the lawn just behind the stone (상뜰's round lawn is
-    // a dome of its own, blender/landmarks.py), the deck itself apart
+    // a dome of its own, blender/landmarks/), the deck itself apart
     if (ok && this.lipMesh && this.over.length) {
       const lx = x + mx * (s1 + 0.4), ly = y + my * (s1 + 0.4);
       this.ray.set(_o.set(lx, 600, -ly), _down);

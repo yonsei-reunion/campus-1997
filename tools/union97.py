@@ -123,7 +123,7 @@ U97 = np.array([6.01, 23.09]) / math.hypot(6.01, 23.09)
 V97 = np.array([U97[1], -U97[0]])
 FACE_V = 7.2                                   # 본동 서쪽 면(사진의 지붕 가, u 26.2 ~ 83.0)
 FLOOR = 36.6                                   # 본동 바닥(해발): 덱 · 현관
-BASE = FLOOR - 0.3                             # (blender/landmarks.py union: 바닥은 기단 윗면, 건물의 base 위 0.3 m)
+BASE = FLOOR - 0.3                             # (blender/landmarks/central.py union: 바닥은 기단 윗면, 건물의 base 위 0.3 m)
 STOREYS = dict(n=3, g=4.6, fh=3.9)             # 1층(유리 벽) 위 세 층(1997 · 2009 · 2025년 사진: 뾰족창 세 줄)
 DECK = dict(v=0.9, u0=24.0, u1=84.0, parapet=0.7)   # 난간 바깥 줄 v(서쪽 면에서 6.3 m), 덱의 남 · 북 끝 u, 난간 높이
 STAIR = dict(u=55.1, w=12.0, risers=18, tread=0.34, landing=0.4)   # 앞마당에서 덱으로: 가운데 u, 폭, 단 수, 디딤판
@@ -317,7 +317,7 @@ def annex_outline():
 
 
 def annex_plan(base):
-    """blender/landmarks.py union_annex 가 쓰는 것(campus.json buildings[] 'annex97'): 높이는 건물 base 에서의 m, 자리는 벽을 따라 잰 m"""
+    """blender/landmarks/central.py union_annex 가 쓰는 것(campus.json buildings[] 'annex97'): 높이는 건물 base 에서의 m, 자리는 벽을 따라 잰 m"""
     import annexyard97
     d, rel = ANNEX97, lambda z: round(z - base, 2)
     return dict(h_top=rel(d['top']), h_roof=rel(d['roof']), h_w2=[rel(z) for z in d['w2']], h_w1=[rel(z) for z in d['w1']],
@@ -343,7 +343,7 @@ def colliders():
 
 
 def landmark():
-    """blender/landmarks.py union 이 쓰는 것(campus.json buildings[] 'union97'): 높이는 바닥에서의 m, 자리는 캠퍼스 (x, y)"""
+    """blender/landmarks/central.py union 이 쓰는 것(campus.json buildings[] 'union97'): 높이는 바닥에서의 m, 자리는 캠퍼스 (x, y)"""
     hw = STAIR['w'] / 2
     rel = lambda z: round(z - BASE, 2)                  # (해발 -> 건물 base(바닥 0.3 m 밑)에서의 높이)
     s = SCREEN97

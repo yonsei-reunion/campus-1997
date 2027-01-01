@@ -321,7 +321,7 @@ export class Pickup extends CourtGame {
     }
   }
   // ---------------------------------------------------------------- the ring under a dunk
-  // The court's hoops are part of the landmarks' merged meshes (blender/landmarks.py hoop_head): the vertices of one
+  // The court's hoops are part of the landmarks' merged meshes (blender/landmarks/grounds.py hoop_head): the vertices of one
   // basket's ring, its net and the bar to the board, found once by where they are, with their places at rest (the
   // mesh's own, and the court's: d m out from the board, y across, z up)
   rimVerts(sg) {

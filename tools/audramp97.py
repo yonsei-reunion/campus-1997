@@ -10,7 +10,7 @@ The drive climbs 4.3 m in 22 m (20 %) on a bearing of 38 deg, level across its 4
 up its east side; east of the walk the strip of clipped shrubs (4.45 m) goes down to the yard before 학생회관 별관 at
 the street's level.  The 5 m grid cannot hold that: on it the drive's upper half twisted (its east half and the walk
 0.6 - 1.4 m under the drive's level at t 14 - 18, a ridge 0.7 m high along x 20 where the strip's top nodes stood),
-and 대강당's bank (blender/landmarks.py aud_bank, terrain_drape) drew its "ground beyond" 12.55 m out from s 449,
+and 대강당's bank (blender/landmarks/aud_cent.py aud_bank, terrain_drape) drew its "ground beyond" 12.55 m out from s 449,
 right over the drive's head at the grid's bilinear heights: 0.3 m over and under the ground's own triangles, a
 triangular hole where its outer edge jumped from 7.7 to 12.55 m between two sections (the walker sank 0.4 - 0.8 m
 there, in the middle of the drive).  A player's note there (2026-12-04): 「이 근처 바닥이 고르지가 않어」.

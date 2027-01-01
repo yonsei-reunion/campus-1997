@@ -1,5 +1,5 @@
 """동문회관 (1993년 5월 준공) in 1997 (reference/고증/3.28_동문회관.md).
-tools/build_campus.py reads the outline, plan() and grade(); blender/landmarks.py alumni builds the hall from the plan.
+tools/build_campus.py reads the outline, plan() and grade(); blender/landmarks/med_east.py alumni builds the hall from the plan.
 
 Frame: O the south corner of the block on 성산로 (its south-east wall's south-west end), u north-east along that wall
 (ANG), v north-west into the hall.  The record's scan frame (origin OSM's south corner (392.65, -167.09), u along
@@ -17,7 +17,7 @@ OSM's south-east face 43.61 deg) is S(us, vs) here: the hall's axis lies 0.93 de
   end; the road behind the block a storey up, behind the block's back wall and the walls on from its two ends, a ramp
   up to it at either end; the ground round the hall behind another storey up behind a wall.  The 5 m grid cannot
   stand up at a wall: the nodes of the high side in the cells a wall crosses go down to the low side's level and a
-  deck (decks) carries the high side over them; blender/landmarks.py alumni draws the walls, the podium and the decks.
+  deck (decks) carries the high side over them; blender/landmarks/med_east.py alumni draws the walls, the podium and the decks.
   성산로 and its sidewalk stay (the scans' road within 0.15 m of the game's).  Late: after the planting.
 - Heights written here are 해발 (FLOOR, the *_Z tables) or metres over the ground floor; plan() lifts the floor to the
   working datum at the outline's middle, grade() each node at its own place (tools/datum.py).
@@ -374,7 +374,7 @@ def front_deck(gx, step, ground, edge):
 
 
 def flights(hf):
-    """the three flights (campus.json alumni_flights, as yj_bank_stair: blender/landmarks.py bank_flight), on the deck's
+    """the three flights (campus.json alumni_flights, as yj_bank_stair: blender/landmarks/kit.py bank_flight), on the deck's
     heights hf (working datum; the deck stands 2.5 cm over them): the head at the drive's edge, the foot at the sidewalk's back,
     the risers at `nose` (distances down the line from the head, `rise` each), and `ctop`, the bank's height along the
     cheeks every 0.5 m down the line (over the head), which the cheeks' copings do not go under"""
@@ -395,7 +395,7 @@ def flights(hf):
 
 
 def plan_round():
-    """what blender/landmarks.py alumni draws round the hall: the podium (its slab's outline in pieces, its flight on the
+    """what blender/landmarks/med_east.py alumni draws round the hall: the podium (its slab's outline in pieces, its flight on the
     porch's axis, its planted beds), the walls (the line, the top and the foot along it).  Heights over the floor"""
     t = TOWER
     pod = [[POD[0], t['u0'], POD[2], 0.0], [t['u0'], t['u1'], POD[2], -t['front']], [t['u1'], POD[1], POD[2], 0.0],

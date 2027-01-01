@@ -4,7 +4,7 @@
 // looked up where the cloth rests (materials.js restShadow). The cloth's UVs say where it is held: u from the pole
 // (0) to the free edge (1), v down from the bar it hangs on (three's flipped v: 0 at the bar); held along both, its far
 // bottom corner swings most (about 15 cm). It moves along the flag's plane (local z), so its strips stay together.
-// Only the instanced prop moves: the museum banners merged into 백주년기념관 (blender/landmarks.py) share the
+// Only the instanced prop moves: the museum banners merged into 백주년기념관 (blender/landmarks/aud_cent.py) share the
 // material but are single quads, and stay still.
 import { patchShader, restShadow, windTime } from './materials.js';
 

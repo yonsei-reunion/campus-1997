@@ -24,7 +24,7 @@ export function minAreaRect(fp) {
 }
 
 // 광혜원's OSM outline takes in its whole stone platform (기단) and more; the walker collides with the hall's walls
-// (15 x 8.4 m, blender/landmarks.py hanok) instead, so the steps up onto the platform can be climbed
+// (15 x 8.4 m, blender/landmarks/aud_cent.py hanok) instead, so the steps up onto the platform can be climbed
 export function hanokWalls(fp) {
   const [a, b, c] = fp;
   const e1 = [b[0] - a[0], b[1] - a[1]], e2 = [c[0] - b[0], c[1] - b[1]];

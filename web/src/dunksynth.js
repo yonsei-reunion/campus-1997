@@ -1,5 +1,5 @@
 // The dunk's sounds, made once as buffers in plain JS (no Web Audio here, so node can render and measure them): a
-// steel ring and the portable hoop's frame (landmarks.py portable_hoops: frame, weight box, arm, board, ring, net) as
+// steel ring and the portable hoop's frame (landmarks/grounds.py portable_hoops: frame, weight box, arm, board, ring, net) as
 // sets of modes, each a two-pole resonator, struck by short noise bursts. Hard metal on metal makes a short bright
 // burst, a hand or the ball a longer, darker one.
 //

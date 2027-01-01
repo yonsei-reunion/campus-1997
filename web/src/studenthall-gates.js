@@ -11,7 +11,7 @@ export const AW = -7.5, AS = -5.9, AN = -28.0;      // 별관: its west glass (i
 export const SW = -6.3, SN = 61.1, SS = 79.5;       // 남쪽 낮은 동: its west glass (inside), the dining room's north and south walls
 // at: the door's middle on the wall's outer line, n: outwards; low: at the forecourt's level. Each stands at a door of
 // the model outside: the shops' the annex's own in the middle of its west face (campus.json entry), the others the
-// doors blender/landmarks.py union() lays on the walls (union_door: 고를샘's at the end of the bridge from the deck,
+// doors blender/landmarks/central.py union() lays on the walls (union_door: 고를샘's at the end of the bridge from the deck,
 // 맛나샘 1층's at the deck's south end, 맛나샘's in the south wing's west face). The bank had no door of its own outside:
 // one went in from the lobby behind the shops' (one who studied there in 1997)
 export const UNION_GATES = [

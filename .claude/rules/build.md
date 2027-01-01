@@ -46,6 +46,9 @@ paths:
   - 새 단계를 더할 때도 이렇게 쓴다. 최상위에서 다시 대입되는 이름이 늘면 `campuskit_test.py` 가 실패한다.
   - 아직 나누지 않은 곳: 「정문 둘레」 ~ 「Save」는 앞의 함수(`ground_h` · `harmonic_fill` · `jk_grade`)가 전역 `Hn` 을 읽는데 그 구간이 `Hn` 을 다시 대입하므로, 그 함수들이 `Hn` 을 인자로 받게 한 뒤에 나눈다. 심는 단계(「정문 둘레」 위)는 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
 - `blender/build.py` 에 새 부분을 더할 때는 `@part('이름')` 을 단 함수로 쓴다. 관목 · 차 · 소품의 새 종류는 `SHRUBS` · `CARS` · `PROPS` 에, 캠퍼스의 새 구조물은 `SITE_WORKS` 에 더한다.
+- `blender/landmarks/` 는 구역마다 파일 하나이고, 파일끼리는 부르지 않는다. 두 파일이 함께 쓰게 된 함수는 `kit.py` 로 옮긴다.
+  - 새 건물은 제 구역의 파일에 쓰고 `__init__.py` 의 import 와 `BUILDERS` 에 더한다. 건물이 아닌 것은 import 와 `SITE_WORKS` 에 더한다. `landmarks.<이름>` 으로 밖에서 읽는 이름도 `__init__.py` 에 있어야 한다(`campuskit_test.py` 가 본다).
+  - `rnd` · `WALK_FACES` · `ENTRANCES` 는 `kit.py` 에 하나만 있다. 다른 파일에서 다시 대입하면 그 파일만 다른 목록을 쓰게 되고 오류는 나지 않으므로, `append` · `del …[n:]` 로 제자리에서 고친다.
 - 땅을 칠할 때는 `draw_line` / `draw_poly` 를 쓴다. 따로 그린 층은 `_ypaint` 로 칠하고 `_YN` 에 이름을 단 뒤 `splat_aa` 에 넣는다. 게임이 읽는 땅 지도는 이 기록을 8배로 다시 그린 것이다.
 - `blender/materials.json` 은 손으로 맞춘 형식이라 글로 덧붙인다. 웹 사본 `web/public/data/materials.json` 은 json.dump 로 다시 쓴다. 웹 사본에 없는 재질은 자홍색으로 나온다.
 - 나무와 잎 아틀라스(`vegetation.make_tree`, `make_textures.py`)는 씨앗이 `hash(str)` 라 프로세스마다 바뀐다. 전체를 다시 만들면 모든 나무가 바뀌니 새 이름만 만든다(`make_textures.py <이름>`).

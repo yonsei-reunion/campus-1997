@@ -92,7 +92,7 @@ def check(out, root, blender_only, blender_only_town):
                 bad.append('%s[%d]: no model for %r' % (key, i, it[0]))
     # 건물: 같은 id 가 둘이면 id 로 찾는 쪽(tilt · 이름표 · 구운 그림자)이 하나를 소리 없이 덮는다
     styles = literal_names(os.path.join(blender, 'generic.py'), 'STYLE') | {
-        'lm:' + k for k in literal_names(os.path.join(blender, 'landmarks.py'), 'BUILDERS')}
+        'lm:' + k for k in literal_names(os.path.join(blender, 'landmarks', '__init__.py'), 'BUILDERS')}
     bad += ['buildings: id %s twice' % i for i in _twice(b['id'] for b in out['buildings'])]
     bad += ['landmarks: id %s twice' % i for i in _twice(m['id'] for m in out['landmarks'])]
     for b in out['buildings']:

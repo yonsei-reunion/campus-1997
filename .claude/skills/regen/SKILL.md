@@ -16,7 +16,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
 |---|---|
 | `tools/build_campus.py` 와 그것이 부르는 `tools/*97.py` · `gate_town.py` · `sinchon_rotary.py` · `muak.py` … (자리 · 땅 · 심기 · 차) | `build_campus.py` → 아래 Blender 부분 가운데 그 데이터를 읽는 것 → 굽기 |
 | 일반 건물(`blender/generic.py`), 건물 목록 · 외곽 · 층수 | `-- buildings` (크게 바꿨으면 `landmarks` → `buildings` → `landmarks`) |
-| 랜드마크 건물 · 데크 · 계단 · 옹벽 · 주차선 · 노면 칠(`blender/landmarks.py`, `campus.json` 의 `parking` · `road_paint` · `med_west` …) | `-- landmarks` |
+| 랜드마크 건물 · 데크 · 계단 · 옹벽 · 주차선 · 노면 칠(`blender/landmarks/`, `campus.json` 의 `parking` · `road_paint` · `med_west` …) | `-- landmarks` |
 | 백양로 단면 · 연석(`blender/road.py`) | `-- road` (`baekyangro.glb`, `road_meta.json`) |
 | 정문 밖 동네 · 연세로 · 로터리(`blender/town.py`) | `-- town` (`campus_town.glb` · `campus_town_ground.glb` · `props/bus.glb`) |
 | 관목(`blender/shrubs.py`) / 소품 / 차 | `-- shrubs` / `-- props` / `-- cars` |

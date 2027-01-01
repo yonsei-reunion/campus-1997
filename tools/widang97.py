@@ -344,7 +344,7 @@ def cut_walls(top, foot, step=0.5):
     return quads, polys
 
 
-# --- what stood on the yard and round it on 1997-07-28 (site(): campus.json `jh_site`, blender/landmarks.py jh_site) ---
+# --- what stood on the yard and round it on 1997-07-28 (site(): campus.json `jh_site`, blender/landmarks/yeonhui_daewoo.py jh_site) ---
 # the prefab office north of 교육관: a white box 2.5 m high (its roof 57.7 m in fifteen frame pairs, the ground 55.2 m)
 # (x0, x1, y0, y1, height); the dark L west and north of it and the dark box east of that read the ground's own height
 # in every pair (55.0 - 55.8 m): flat stacks of plates and formwork, not the second office first read there
@@ -375,7 +375,7 @@ JH_RUBBLE = [(22.0, 31.0, 2.2, 1.6, 0.9, 10.0), (25.5, 32.5, 1.8, 1.4, 0.7, -20.
 
 
 def site(ground):
-    """the things on the yards for blender/landmarks.py jh_site, each [x, y, z (해발 at export: tools/datum.py), ...]
+    """the things on the yards for blender/landmarks/yeonhui_daewoo.py jh_site, each [x, y, z (해발 at export: tools/datum.py), ...]
     on the ground as saved (ground: working datum)"""
     import math
     import jonghap97

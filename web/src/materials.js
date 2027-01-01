@@ -668,7 +668,7 @@ function sway(m, flutter) {
 }
 
 // Wind in the ivy merged into the stone halls, which has no instance to take a height and a phase from: each corner
-// of a leaf card carries them (blender/landmarks.py ivy_patch, in the baked attribute): bake.r the card's phase,
+// of a leaf card carries them (blender/landmarks/kit.py ivy_patch, in the baked attribute): bake.r the card's phase,
 // 1 - bake.g how far the corner hangs below the card's stalk (m) times how loose the card is. The lower corners lift
 // off the wall and swing along it, 3-5 cm at the tips of the cards, under the trees' slow gust swell, a gust running
 // downwind across the wall in a wave; nothing moves where the attribute is white (a mesh without it).

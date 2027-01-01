@@ -376,7 +376,7 @@ def houses(ground):
 
 
 def _run(pts, ground):
-    """wall points [x, y, foot, the higher ground beside it] (blender/landmarks.py _wall_run)"""
+    """wall points [x, y, foot, the higher ground beside it] (blender/landmarks/kit.py _wall_run)"""
     out = []
     for k, (x, y) in enumerate(pts):
         a, b = pts[max(k - 1, 0)], pts[min(k + 1, len(pts) - 1)]

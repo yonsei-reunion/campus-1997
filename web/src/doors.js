@@ -23,7 +23,7 @@ const subwayDoors = (campus) => (campus.town?.entrances ?? []).map((e) => {
   const u = e[3] / 2 + 0.9;
   return { kind: 'subway', e, x: e[0] + u * Math.cos(e[2]), y: e[1] + u * Math.sin(e[2]), z: e[6], ask: '신촌역 안으로 들어가시겠습니까?', name: '신촌역' };
 });
-// 중앙도서관's main door: the middle bay of the 백양로 front (blender/landmarks.py library), its glass 2.7 m in from
+// 중앙도서관's main door: the middle bay of the 백양로 front (blender/landmarks/central.py library), its glass 2.7 m in from
 // the piers' face. The hall's wall to the walker is the piers' face (the footprint), so the walker is asked on the
 // terrace before the door's bay. The front: the footprint's side facing east
 function libraryDoor(campus) {
@@ -40,7 +40,7 @@ function libraryDoor(campus) {
   return { kind: 'library', front: best, mx, my, x: mx + best.n[0] * 0.6, y: my + best.n[1] * 0.6, z: b.top_ground, hw: 2.4,
     foot: P, ask: '중앙도서관 안으로 들어가시겠습니까?', name: '중앙도서관' };
 }
-// 대강당's doors: the three middle bays of the 백양로 front (blender/landmarks.py auditorium: the gable's plane is the
+// 대강당's doors: the three middle bays of the 백양로 front (blender/landmarks/aud_cent.py auditorium: the gable's plane is the
 // footprint's first side, south to north here; the porch ten risers over the forecourt, the flight as wide as the
 // three door bays). The hall's wall to the walker is the footprint, so the walker is asked on the porch before the
 // door bays. z: the porch (measured on the walked faces: the forecourt's 38.89 m + 3.5 m; campus.json has no field
@@ -51,7 +51,7 @@ function auditoriumDoor(campus) {
   const a = b.footprint[1], e = b.footprint[0], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
   const t = [(e[0] - a[0]) / len, (e[1] - a[1]) / len], n = [-t[1], t[0]];      // (n: outward, towards 백양로)
   const mx = (a[0] + e[0]) / 2, my = (a[1] + e[1]) / 2;
-  // (the hall's depth behind the front: the footprint's farthest corner, as landmarks.py's D)
+  // (the hall's depth behind the front: the footprint's farthest corner, as blender/landmarks/aud_cent.py's D)
   const depth = Math.max(...b.footprint.map((p) => -((p[0] - mx) * n[0] + (p[1] - my) * n[1])));
   return { kind: 'auditorium', front: { a, t, n, len }, mx, my, x: mx + n[0] * 0.7, y: my + n[1] * 0.7, z: 42.39, hw: 5.1, depth,
     ask: '대강당 안으로 들어가시겠습니까?', name: '대강당' };
@@ -96,7 +96,7 @@ function recordshopDoor(campus, heightAt) {
     z: heightAt(mx + n[0] * 0.5, my + n[1] * 0.5), hw: 0.8, ask: '태림레코드 안으로 들어가시겠습니까?', name: '태림레코드' };
 }
 // 학생회관's doors: the glass behind the arcade at the head of the flight up to the deck (tools/union97.py: the 1997
-// scans' flight and the main block's west face; blender/landmarks.py union). The hall's wall to the walker is the
+// scans' flight and the main block's west face; blender/landmarks/central.py union). The hall's wall to the walker is the
 // screen's face, so the walker is asked on the deck before it. frame: the interior's (u from the block's north end
 // southwards, v inwards); z: the deck's floor
 function unionDoor(campus) {
@@ -232,7 +232,7 @@ export class Doors {
   }
 
   // a note inside 대강당 (zone 4): within the hall's walls (0.35 m in from the front, the long sides and the back of the
-  // hall's body, blender/landmarks.py auditorium: 34 m wide, this.auditorium.depth deep; the walker outside cannot come
+  // hall's body, blender/landmarks/aud_cent.py auditorium: 34 m wide, this.auditorium.depth deep; the walker outside cannot come
   // there, and auditorium.js keeps every wall a note can go on further in than that)
   inAuditorium({ x, y, z, yaw }) {
     if (!this.auditorium || z < this.auditorium.z - 2.6 || z > this.auditorium.z + 11.3) return false;

@@ -38,7 +38,7 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
    - `wall meshes 0` 이면 벽이 아직 안 실린 것이다(결과를 버리고 다시).
    - 걸려는 길이 실제로 못 가는 길(1997년에 건물 · 생울타리가 있던 자리, 일부러 막은 화단)이면 `blocked` 가 맞다. 지금 지도의 보도를 그대로 따라 걸리면 그런 「막힘」이 대부분이다.
    - 폰 경로에서 셰이더가 깨지지 않는지도 함께 보려면 `--query '?touch'`.
-4. **원인을 찾아 고친다.** 사건이 난 자리 (x, y)를 `tools/snapshots.mjs --spec` 으로 가까이 찍어 보고, 아래 「원인」에서 고른다. 걷는 면은 `blender/landmarks.py` 의 `WALK_FACES`(→ `walk_mesh()` 가 `walk_stairs` 메시로), 계단은 `stair_flight`, 데크는 `tools/build_campus.py` 의 `dwb_deck` 과 그것을 그리는 `landmarks.py`, 건물 외곽 · 나무 · 소품의 충돌은 `campus.json` `colliders` 와 `web/src/main.js` 다.
+4. **원인을 찾아 고친다.** 사건이 난 자리 (x, y)를 `tools/snapshots.mjs --spec` 으로 가까이 찍어 보고, 아래 「원인」에서 고른다. 걷는 면은 `blender/landmarks/kit.py` 의 `WALK_FACES`(→ `walk_mesh()` 가 `walk_stairs` 메시로), 계단은 `stair_flight`, 데크는 `tools/build_campus.py` 의 `dwb_deck` 과 그것을 그리는 `blender/landmarks/` 의 함수, 건물 외곽 · 나무 · 소품의 충돌은 `campus.json` `colliders` 와 `web/src/main.js` 다.
 5. **다시 만들고 다시 걸린다.** `-- landmarks`(걷는 면 · 벽) 또는 `-- buildings`(일반 건물의 현관 계단) → 굽기 → vite 다시 → 같은 `routes.json`. 고친 곳의 이웃 길도 다시 걸린다(한 곳을 고치면 옆 이음매가 벌어진다).
 6. **고칠 수 없는 낭떠러지는 걷기 막이로.** 2 m 넘게 떨어지거나 떨어져 갇히는 열린 가장자리 가운데, 1997년 모습(담 · 난간이 없던 곳)을 바꾸지 않고 막아야 하는 곳만:
    - `tools/walkguard97.py` 의 `SITES` 에 이름과 점들을 더한다. 점은 가장자리 바로 밖(낮은 쪽)의 0.25 m 격자 마디이고, 점마다 한 변 `SIDE`(0.35 m)의 보이지 않는 정사각형 충돌체가 된다(반지름 0.32 m 의 원이 사이로 못 지나가게 이어 놓는다).

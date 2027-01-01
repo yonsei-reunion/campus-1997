@@ -112,7 +112,7 @@ ways = {e['id']: e for e in osm if e.get('geometry')}
 
 # ---------------------------------------------------------------------------
 # 1997 building table.  OSM way id -> (style, levels, label override)
-#   style 'lm:<builder>' = hand-modelled landmark (see blender/landmarks.py)
+#   style 'lm:<builder>' = hand-modelled landmark (see blender/landmarks/)
 #   other styles = procedural facade generator (blender/generic.py)
 # Buildings built after 1997 (학술정보원, 공학원, 새천년관, 경영관, 백양누리, 암병원 ...)
 # are intentionally omitted.
@@ -120,7 +120,7 @@ ways = {e['id']: e for e in osm if e.get('geometry')}
 # Names are the ones a 1997 student used (several halls were renamed in 1999, 2001 and 2013); halls built after
 # May 1997 are left out, the ones going up then are marked 공사중.  Checked against the university's building history
 # (yonsei.ac.kr/sc/349/subview.do), namu.wiki and OSM; three outlines once listed here are on the Ewha campus.
-# A landmark's levels are the record's storeys above ground (its shape is blender/landmarks.py's); they only set the
+# A landmark's levels are the record's storeys above ground (its shape is blender/landmarks/'s); they only set the
 # height of its name tag (reference/고증.md 3.1.1).
 B = {
     163525865: ('lm:library', 6, '중앙도서관'),         # 1979 five storeys, six since 1992
@@ -140,7 +140,7 @@ B = {
     1451926793: ('modern', 5, '제1공학관'), 1451926787: ('modern', 5, '제1공학관'),
     256932940: ('modern', 7, '제2공학관'),
     224955691: ('modern', 5, '제3공학관 (공사중)'), 324328471: ('white', 2, '별동연구동'),
-    222843398: ('white', 6, '과학관'), 468614722: ('lm:kwangbok', 4, '광복관'),   # (blender/landmarks.py kwangbok)
+    222843398: ('white', 6, '과학관'), 468614722: ('lm:kwangbok', 4, '광복관'),   # (blender/landmarks/central.py kwangbok)
     256933753: ('white', 5, '경영학교실단'),    # (OSM: 백양관) the old 상경대학 hall, 「경영관」 to students; 백양관 since
                                                # June 1999 (연세춘추 1999.5.3).  Its two wings and low front: below
     421415366: ('gym', 2, '체육관'), 421415365: ('white', 4, '체육교육관'),
@@ -148,7 +148,7 @@ B = {
     246156112: ('modern', 6, '인문관'), 246156114: ('modern', 3, '인문관'),
     246156119: ('white', 4, '제2인문관 (공사중)'), 245623759: ('lm:yeonhui', 6, '연희관'),   # (with the tower's)
     246156121: ('stone', 2, '연합신학대학원'), 246156123: ('modern', 6, '종합관'),
-    246156117: ('lm:seongam', 2, '성암관'), 246156111: ('lm:gyoyuk', 4, '교육관'),   # (blender/landmarks.py seongam, gyoyuk;
+    246156117: ('lm:seongam', 2, '성암관'), 246156111: ('lm:gyoyuk', 4, '교육관'),   # (blender/landmarks/stone_halls.py seongam, gyoyuk;
     # 교육관: three storeys and the dormered attic)
     245623193: ('stone_pale', 4, '가정관'), 413217834: ('house', 1, '논지당'),     # (빌링슬리관 since 1999)
     # (대우관 · 대우관 별관: 1997년 학교 지도의 「상대신관」, 1998년 연세춘추의 「상대별관」; reference/고증/3.6 「이름」)
@@ -864,7 +864,7 @@ JOKGU = dict(pos=[42.81, 19.44], rot=1.3125, L=14.4, W=6.65, post=0.3, net=(0.4,
 # wall's ends 9.4 - 9.6 m apart from 170: a wall 9.5 m across.  (The thin metal ring of jets in the water, 6.5 m,
 # came later: there were no jets on the rim in 1997.)  Radii: r the water, rim the wall's outer face, pave the
 # flagstones' outer edge, island the stone island under the sculpture; heights over the flagstones (level ground):
-# wall the wall's top, water, floor the pool's floor, isle the island's top (blender/landmarks.py fountain,
+# wall the wall's top, water, floor the pool's floor, isle the island's top (blender/landmarks/central.py fountain,
 # web/src/water/fountain.js).
 EAGLE = dict(pos=[-67.95, -161.78])
 FOUNTAIN = dict(pos=[-79.45, -205.03], r=4.45, rim=4.75, pave=5.85, island=0.95,
@@ -983,7 +983,7 @@ AMPH_DEPTH = AMPH['rows'] * AMPH['row_d']           # the floor's edge to the ri
 
 def amph_d(x, y):
     """How far out from the floor's edge (negative on the floor) and the angle round from +u (degrees, 0 - 180), as
-    blender/landmarks.py lays the rows: the point (rx + d) cos t, (ry + d) sin t."""
+    blender/landmarks/aud_cent.py lays the rows: the point (rx + d) cos t, (ry + d) sin t."""
     u, v = amph_uv(x, y)
     rx, ry = AMPH['arena_rx'], AMPH['arena_ry']
     lo, hi = 0.05 - min(rx, ry), 400.0
@@ -1171,7 +1171,7 @@ FORECOURTS = [  # OSM way, outward front direction (None: the recess edge footpr
     (324328422, None, 30.0, dict(face=((-11.05 + 3.11, -181.26 - 0.73), (-28.82 + 3.11, -256.68 - 0.73)), max_half=40.0, blend=8.0, level='corner',
                                          inside=7.0)),              # (and under the 5 m deep porch)
 ]
-# 광복관 (blender/landmarks.py kwangbok): the 1996 album photos show a level gravel forecourt at the foot of its broad
+# 광복관 (blender/landmarks/central.py kwangbok): the 1996 album photos show a level gravel forecourt at the foot of its broad
 # flight (ten or eleven risers up to the raised main floor), where the 5 m grid had the slope from the west run
 # across the front, burying the west half of the flight.  Level the 28 m of front round the door (19 m along it).
 _kbp = list(footprint(ways[468614722]).exterior.coords)
@@ -1188,7 +1188,7 @@ FIXED = np.zeros(X.shape, bool)       # grid nodes a later harmonic fill must ke
 # stands 1.0 m west of the outline's 백양로 face and 1.1 m north of its south-west corner, the front with the entrance
 # runs ~25 m east to where the drum comes down to the ground, and its top (with the coping) ~7 m over the hall's floor
 # (6.3 and 7.7 m from two panoramas; the 1997 photo's corner, y 642, with its refitted camera: 7 m).
-# The entrance spans 0.7 - 9.7 m from the corner (a door under a window band, then square piers).  blender/landmarks.py
+# The entrance spans 0.7 - 9.7 m from the corner (a door under a window band, then square piers).  blender/landmarks/aud_cent.py
 # builds it from this and cuts the podium round it.
 _cnw, _csw, _cse = (np.array(p_) + BLD_MOVE[324328422] for p_ in ((-11.05, -181.26), (-28.82, -256.68), (-12.33, -261.24)))
 _tw = unit(_cnw - _csw)                 # the 백양로 face, south -> north
@@ -1214,7 +1214,7 @@ _CBF, _CBS, _CBH = 25.0, 11.0 - _CBN, 6.9                          # front, side
 # step; the 1996 - 1999 frames read the front edge tall from 2.5 m east of the corner, the side's edge low behind the
 # 3.75 m)
 _CB_TALL = [0.0, 3.75, 10.8]                                       # from the corner along the front, depth, top
-_cdr = np.array([-8.6, -241.8]) + BLD_MOVE[324328422]              # the drum's centre (blender/landmarks.py CENT_DRUM)
+_cdr = np.array([-8.6, -241.8]) + BLD_MOVE[324328422]              # the drum's centre (blender/landmarks/aud_cent.py CENT_DRUM)
 _CTR = 19.1                                                        # the low curved wall's radius about it
 _ctT = _cdr + _nw * _CTR                                           # where the arc turns into the straight wall
 _ctW = _ctT - _tw * float((_ctT - (_c0 + _tw * _CBS)) @ _tw)       # the straight wall's south end, at the block
@@ -1235,7 +1235,7 @@ CENT_BLOCK['poly'] = [[round(float(v), 2) for v in q] for q in
 FORECOURTS.append((324328422, None, 14.0, dict(face=(tuple(_c0_rv), tuple(_c0_rv + _ts * 25.0)), max_half=25.0 / 2 + 1.0,
                                                 blend=8.0, level='corner', inside=1.0)))
 # 백주년기념관's north-east face, towards 광혜원 and 수경원 (연세 역사의 뜰): a plain stone box with three rows of strip
-# windows over a paved court (2010 roadview; blender/landmarks.py north_box).  The museum's own door, the one in the
+# windows over a paved court (2010 roadview; blender/landmarks/aud_cent.py north_box).  The museum's own door, the one in the
 # 1996 album photos, is in the 백양로 porch (museum_porch, CENT_MUSEUM below).  The ground there stood 3 m over the
 # hall's floor (the hall's lowest corner, by 백양로); the court is levelled 2.6 m over that corner (40.9 m on the old
 # terrain, 광혜원's height there).
@@ -1249,7 +1249,7 @@ def corner_level(wid):
 
 CENT_PLAZA_H = round(corner_level(324328422) + 2.6, 2)
 FORECOURTS.append((324328422, None, 18.0, dict(face=CENT_NE, max_half=20.3, blend=10.0, level=CENT_PLAZA_H, inside=1.0)))
-# the museum's doors in the 백양로 porch (blender/landmarks.py museum_porch): the 1996 album photos of 화학공학 · 전기 ·
+# the museum's doors in the 백양로 porch (blender/landmarks/aud_cent.py museum_porch): the 1996 album photos of 화학공학 · 전기 ·
 # 전자 · 건축공학 · 기계설계 · 컴퓨터과학과 on its broad granite flight, glass between a white wall (left, north) and a
 # white cylinder (right, south) - the same frontage the 2008 · 2010 · 2011 roadview shows there.  Its doors' middle on
 # the face (s from the north-west corner, the porch from where the drum's ring meets the face) and the face's outward normal
@@ -1304,12 +1304,12 @@ FORECOURTS.append((245623193, None, 12.0, dict(face=BILL_FRONT, max_half=23.0, b
 # shelf under the hall and 5 m out of its east wall, at the ground along that wall, cut into the hill behind it.
 FORECOURTS.append((UTS, None, 5.0, dict(face=(LATE_FOOTPRINT_1997[UTS][1], LATE_FOOTPRINT_1997[UTS][2]), max_half=17.0,
                                         blend=6.0, side_blend=7.0, inside=13.0)))
-# 교육관 (blender/landmarks.py gyoyuk): its west side stands three full storeys over the drive below 제2인문관
+# 교육관 (blender/landmarks/stone_halls.py gyoyuk): its west side stands three full storeys over the drive below 제2인문관
 # (reference/2003_가을_교육관_서쪽면.jpg, taken from there) and its north end's outside flight starts from a yard of
 # parked cars at the ground floor (2003_가을_연희관앞정원과_교육관_북쪽계단.jpg).  The 5 m grid ran the hill from 종합관
 # and 제2인문관 down over both: the ground stood 3-4 m over the floor at the north-west corner.  Level the drive and
 # the yard at the floor, banking back up to the hill beyond.
-GYOYUK_FLOOR = round(corner_level(246156111) + 2.3, 2)     # (50.0 m on the old terrain; blender/landmarks.py reads it)
+GYOYUK_FLOOR = round(corner_level(246156111) + 2.3, 2)     # (50.0 m on the old terrain; blender/landmarks/stone_halls.py reads it)
 FORECOURTS.append((246156111, None, 6.0, dict(face=((26.82, 349.67), (17.82, 314.97)), max_half=18.0, blend=7.0,
                                                side_blend=6.0, level=GYOYUK_FLOOR, inside=1.0)))      # the west drive
 FORECOURTS.append((246156111, None, 11.0, dict(face=((44.15, 345.23), (26.82, 349.67)), max_half=9.0, blend=6.0,
@@ -1325,7 +1325,7 @@ FORECOURTS.append((246156111, None, 11.0, dict(face=((44.15, 345.23), (26.82, 34
 OESOL_LEVEL = round(corner_level(246156114) + 4.5, 2)
 FORECOURTS.append((246156114, None, 18.0, dict(face=((-90.10, 300.95), (-97.34, 271.24)), max_half=16.0, blend=14.0,
                                                 side_blend=10.0, level=OESOL_LEVEL, inside=1.0)))
-# 스팀슨관 · 아펜젤러관's backs (blender/landmarks.py stone_hall rear; reference/고증.md 3.5): the 2013 survey's rear
+# 스팀슨관 · 아펜젤러관's backs (blender/landmarks/stone_halls.py stone_hall rear; reference/고증.md 3.5): the 2013 survey's rear
 # elevations and the 2010 roadview from the roads behind show the ground at the foot of the back walls about as low as
 # in front, the half-sunk basement's windows clear and the back door a riser or two over it; the 5 m grid ran the
 # hill behind down over them, 3 - 4 m up the ground floor.  Level a strip at the halls' lowest corner (behind
@@ -1626,7 +1626,7 @@ _lzf = LIB_FOOT + LIB_FOOT_SLOPE * (np.clip(_LS, -15.0, 92.0) - LIB_LEN / 2)
 _loff = dist > ROAD_HALF + 4
 _lin = shapely.contains_xy(_lib.buffer(6.0, join_style=2), X, Y)
 _lse, _lne = LIB97['beds'][0] - 2.0, LIB97['beds'][1] + 8.0
-# the ground at the terrace's foot (the terrace itself is the hall's own mesh: blender/landmarks.py library): along
+# the ground at the terrace's foot (the terrace itself is the hall's own mesh: blender/landmarks/central.py library): along
 # the front out to the beds, round the south end, round the north end as far as the terrace runs
 _lfoot = (((_LS >= _lse) & (_LS <= _lne) & (_LO >= -1.0) & (_LO <= LIB97['walk'] + 1.0))
           | ((_LS >= _lse) & (_LS <= 2.0) & (_LO >= LIB97['south_w'] - 1.5) & (_LO <= LIB97['walk'] + 1.0))
@@ -1688,7 +1688,7 @@ def ct_sidewalk(s, d=33.0):
 CTS, CTD = Frame(_ct0, CT_T, CT_N).uv(X, Y)
 _ctr, _ctt = 0.147, 0.36
 _ctsouth = corner_level(324328422) + 2.6 - 10 * _ctr        # south wall and lawn keep their old level
-_ctp = corner_level(324328422) + 3.6                          # the porch floor (blender/landmarks.py museum_porch zf)
+_ctp = corner_level(324328422) + 3.6                          # the porch floor (blender/landmarks/aud_cent.py museum_porch zf)
 _ctl2 = _ctp - 5 * _ctr
 _ctl1 = _ctl2 - 5 * _ctr
 _ctf = _ctl1 - 6 * _ctr                                      # the foot (south of the doors' axis)
@@ -1770,7 +1770,7 @@ print('백주년기념관 앞 테라스: foot %.2f, landings %.2f / %.2f, porch 
 # about 10.6 m across the walls; the roadview shows the same flights, tablet and white poplar in 2008, 2010 and 2026
 # (the 2013-15 rebuilding stopped short of them).  The game had 백양로 run on 40 m to the garden's south edge and the steps
 # (two short tiers) there: that end of the road is no longer drawn (BY_END_S), the square sits at the head of the
-# steps, the garden falls from it to 언더우드관's front (GARDEN_FILL below).  blender/landmarks.py underwood_steps builds
+# steps, the garden falls from it to 언더우드관's front (GARDEN_FILL below).  blender/landmarks/stone_halls.py underwood_steps builds
 # them (UW_STEPS).
 _wuo = np.array([62.0, 213.0])
 _wuu = np.array([0.970, -0.243]) / math.hypot(0.970, -0.243)
@@ -2037,7 +2037,7 @@ def flight_at(name, top, down, z_top, z_foot, width, landing=0.6, tread=0.30, ma
 
 # 언더우드관 정원 서남쪽의 작은 계단 (reference/고증.md 4.2; Kakao roadview 2008-08 from the drive along 스팀슨관, 2010-12
 # from its foot, the skyview's pale landing and OSM's stub of walk there): a short walled flight from the walk along
-# 스팀슨관 up into the garden (five or six risers).  blender/landmarks.py underwood_steps builds it.
+# 스팀슨관 up into the garden (five or six risers).  blender/landmarks/stone_halls.py underwood_steps builds it.
 _ugt = np.array(uwg_xy(-23.6, -20.6))
 _ugz = sample(Hn, NEAR_HALF, NEAR_STEP, *uwg_xy(-22.6, -20.6))
 _ugz = (_ugz, _ugz - 6 * 0.17 + 0.01)      # (six risers, as the ground had it before the photos' heights: _uww above)
@@ -2112,7 +2112,7 @@ _ct = (YH_U > -14.5) & (YH_U < 52.5) & (YH_V > -10.6) & (YH_V < -0.8) & ~near_bu
 _rd_u = np.interp(YH_U[_ct], [float((np.array(p_) - _ya) @ _yt) for p_ in _FRONT_RD], [_rw, _rc, _re])   # (its grade)
 Hn[_ct] = (YEONHUI['floor'] - 1.2) + (_rd_u - (YEONHUI['floor'] - 1.2)) * np.clip(-YH_V[_ct] / 10.5, 0, 1)
 FIXED[_ct] = True
-# the flights (blender/landmarks.py yeonhui_garden builds them from these)
+# the flights (blender/landmarks/yeonhui_daewoo.py yeonhui_garden builds them from these)
 _ds = np.array([73.1 - 74.4, 297.5 - 302.5]); _ds /= np.linalg.norm(_ds)
 YEONHUI['flights'] = [
     flight_at('north', _tn, -_un, YEONHUI['road'], _zfn, YH_NORTH_W, landing=0.6, tread=YH_NORTH_TREAD, maxrise=YH_NORTH_RISE,
@@ -2282,7 +2282,7 @@ print('연희관 앞', {k: v for k, v in YEONHUI.items() if k not in ('flights',
       'wall runs', [(len(r_), r_[0][3] - r_[0][2], r_[-1][3] - r_[-1][2]) for r_ in YEONHUI['wall']],
       [(f_['name'], f_['n'], f_['z_top'], f_['z_foot']) for f_ in YEONHUI['flights']])
 
-# --- 성암관's west front (blender/landmarks.py seongam): the pointed door opens at the head of a short flight down to
+# --- 성암관's west front (blender/landmarks/stone_halls.py seongam): the pointed door opens at the head of a short flight down to
 # the drive along the hall (reference/학교연혁_성암관.jpg: two risers at the door, a landing, five or more below it).
 # The 5 m grid ran the hill behind the hall down across the 3 m between its porch and the drive, a 1.5 m fall, and the
 # flight grew to twenty risers with a landing that ran out over the drive to the lawn beyond, in the way of the drive
@@ -2503,7 +2503,7 @@ print('daewoo', {k_: v_ for k_, v_ in DAEWOO.items() if k_ not in ('stair',)}, '
 # them 3.0 m lower, on the guess that the back door was on the terrace's storey.)
 # The 5 m grid cannot hold the walls' drops, so: every cell a wall crosses is level at its low side's height, and the
 # upper level over those cells and the ones behind them is a mesh of its own (`deck`: the ground's own material, walked
-# and driven on; blender/landmarks.py daewoo_back), its outer edge on cell edges whose nodes hold the same heights.
+# and driven on; blender/landmarks/yeonhui_daewoo.py daewoo_back), its outer edge on cell edges whose nodes hold the same heights.
 
 
 def dw_xy(u, v, o_=_a.copy(), t_=_t.copy(), n_=_nl.copy()):       # (대우관's frame, DW_U / DW_V, as a point)
@@ -3174,7 +3174,7 @@ tr_tilt_of(TR_W, TR_WN, TR_WO, TR_WK1, 'west (after)')
 # bank of natural boulders behind the granite kerb, shrubs between them, from the mouth of the 상뜰's west walk to the
 # corner where the footway to 연희관 leaves, and on round it.  Read off the panorama (camera 2.5 m up, from a passer-by):
 # 0.6 - 0.7 m high at the walk, 0.8 - 1.0 m at the corner; one or two courses of grey boulders 0.5 - 1 m long.
-# The 5 m grid cannot hold a bank: blender/landmarks.py sang_stone_bank builds the boulders on the kerb line and a
+# The 5 m grid cannot hold a bank: blender/landmarks/yeonhui_daewoo.py sang_stone_bank builds the boulders on the kerb line and a
 # grass berm behind them at the top.  pts: [x, y on the line behind the kerb (the lawn on the left going along),
 # x, y of the drive's edge there (the bank stands that high over it), height]
 _kd, _ke = np.array([-0.2301, -0.9732]), np.array([0.9732, -0.2301])     # the drive southwards, its east side
@@ -3304,7 +3304,7 @@ for _pid, _uv in ((990001, (-3.2, 3.2, -4, 3.5)), (990002, (3.2, 34, -11, 1)), (
     YONGJAE_SCATTER.append(dict(id=_pid, name='용재관', style='lm:none', levels=3, height=10.8, base=YONGJAE['floor'],
                                 top_ground=YONGJAE['floor'], footprint=[[round(x, 2), round(y, 2)] for x, y in _pts]))
 buildings += YONGJAE_SCATTER
-# its walk: from the canopy north-north-west down the bank to the east fork (blender/landmarks.py yongjae: its flight
+# its walk: from the canopy north-north-west down the bank to the east fork (blender/landmarks/stone_halls.py yongjae: its flight
 # where it leaves the level ground)
 _wd = np.array([-7.0, 9.0]) / math.hypot(7.0, 9.0)
 _wl = LineString([yj_xy(-4.0, 22.8), yj_xy(*(np.array([-4.0, 22.8]) + _wd * 60.0))]).difference(YJ_DRIVE.buffer(3.5))
@@ -3564,7 +3564,7 @@ ball_rng = unary_union(bpolys_rng)
 # top edge 7 m behind the wall, at the flight's head (the 1994 aerial photo's paved terrace begins 20 - 22 m east of
 # the centre line, the court 17.4 m).  The terrace is the forecourt's level, the head of the flight 3.55 m over the
 # sidewalk (AUD_HEAD; before, 대강당's forecourt stood only 0.8 m over it here, reference/고증.md 4.5, 5).  The wall
-# and the bank are a mesh (blender/landmarks.py aud_bank, its slope drawn with the terrain's own material:
+# and the bank are a mesh (blender/landmarks/aud_cent.py aud_bank, its slope drawn with the terrain's own material:
 # web/src/terrain.js drapeTerrain); the 5 m grid under it is kept below it, and below the sidewalk in front of the
 # wall, and under the flight below the sidewalk.
 # 대강당 북쪽 곁길 어귀 (용재관 아래, reference/고증/4.5 「옹벽과 둑」): the side road east between 대강당 and 용재관 (the
@@ -4563,7 +4563,7 @@ for _bd in UW_BEDS_MAP['radial'] + UW_BEDS_MAP['half']:
 #  - the frames: s along the front from the door's axis (to the left facing out: north at 스팀슨관, south at 아펜젤러관),
 #    d out of OSM's front wall
 #  - here: the game's map (after the planting's splat).  Before the ground is saved (below): the terraces; the 5 m grid
-#    cannot hold a 0.9 m bank 4 m wide, so the ground is pulled down under them and they are decks (blender/landmarks.py
+#    cannot hold a 0.9 m bank 4 m wide, so the ground is pulled down under them and they are decks (blender/landmarks/stone_halls.py
 #    terrace_steps)
 
 
@@ -5339,7 +5339,7 @@ _ywalks = unary_union([LineString([YH_G(0, -20), YH_G(0, 20)]).buffer(2.2), Line
 _beds = _yd.difference(_ywalks)
 # the forecourt at the head of the south flight (reference/연희관_정면_2023.jpg, Kakao roadview 2026: the same old slabs):
 # concrete slabs whose joints radiate from a point between the tips of the two south beds, a drain of perforated
-# concrete blocks across it at the head of the flight, the walk's centre joint on to the planter (blender/landmarks.py
+# concrete blocks across it at the head of the flight, the walk's centre joint on to the planter (blender/landmarks/yeonhui_daewoo.py
 # yeonhui_garden lays them on the garden plane)
 _fcc = YH_G(0.0, -13.0)
 _fc = Polygon(YH_DIAMOND).buffer(0.6, join_style='mitre').union(                          # (the walks, and the head of
@@ -5706,7 +5706,7 @@ def _entry(b, poly):
 
 
 n_entry = 0
-# 광복관's broad front flight (blender/landmarks.py kwangbok: three bays of glass 19 m along the south front)
+# 광복관's broad front flight (blender/landmarks/central.py kwangbok: three bays of glass 19 m along the south front)
 _kb = next(b_ for b_ in buildings if b_['id'] == 468614722)['footprint']
 _ka, _kb2 = np.array(_kb[1]), np.array(_kb[2])
 _kt = unit(_kb2 - _ka)
@@ -5746,7 +5746,7 @@ def flight_zone(p, n, hw, depth, inside=0.5):
                     tuple(p - t * hw + n * depth)])
 
 
-# 교육관's and 성암관's flights (blender/landmarks.py builds them, not generic.porch): the front doors, east and west,
+# 교육관's and 성암관's flights (blender/landmarks/stone_halls.py builds them, not generic.porch): the front doors, east and west,
 # and 교육관's outside flight from the bay on its north end straight out to the yard (gyoyuk_north_flight).  The zone
 # along that end's wall is the one the flight had when it was drawn running east along it: the paving decals below
 # are drawn against these zones, and dropping it shifts every crack and stain on the campus.  So does moving one: the
@@ -6436,7 +6436,7 @@ LANDMARKS = [
          credit='사진출처: 연세대학교 기록관 · 연세동문회보 · 연세춘추 · 이중윤 동문 (2001년, 둘째)',
          title='백주년기념관', year='1997',
          text='원통형 매스가 인상적인 백주년기념관. 1997년 백양로 오른편 풍경의 중심이었다.'),
-    # the museum's own door in the hall's 백양로 porch (blender/landmarks.py museum_porch), at the foot of its flight
+    # the museum's own door in the hall's 백양로 porch (blender/landmarks/aud_cent.py museum_porch), at the foot of its flight
     dict(id='museum', name='연세대학교 박물관', pos=[round(CENT_MUSEUM['door'][0] + CENT_MUSEUM['n'][0] * 9.5, 1),
                                                   round(CENT_MUSEUM['door'][1] + CENT_MUSEUM['n'][1] * 9.5, 1)], r=12, photo=['photos/museum_1996.jpg', 'photos/museum_1996_side.jpg'],
          title='백주년기념관 박물관 입구', year='1996',
@@ -6882,7 +6882,7 @@ for _tk, _T in TERR.items():
 ST_FRONT, AP_FRONT = TERR_OUT['st'], TERR_OUT['ap']
 # 대우관 별관 앞 (reference/고증/3.6.6 「두 계단과 찻길」), after the planting: the drive before the hall runs between its
 # two flights, the upper one from the door between the planters down to the drive, the lower one from the drive's far
-# kerb down to the 상뜰's walk (blender/landmarks.py flat_portal).  The level apron laid before the hall's front
+# kerb down to the 상뜰's walk (blender/landmarks/yeonhui_daewoo.py flat_portal).  The level apron laid before the hall's front
 # (FORECOURTS, 9 m out) stood 0.5 m over the drive alongside it: the grid's nodes between the wall and the drive go to
 # the drive's own height abreast of them, so that the upper flight stands on it (and the hall's floor, eight risers
 # over it, comes down with it).
@@ -7188,7 +7188,7 @@ print('용재관 평평한 땅의 남쪽 가:', YJ97_SOUTH)
 # 2006 survey's surface within 0.3 m), where the 5 m grid dipped 3 - 4 m and the wing stood in the hollow.  The yard
 # to the terrace's level (AUD97['z']), the ring round it one smooth surface between the terrace, 용재관's level ground
 # (which stays: _ypad) and the yard east of the wing; 용재관's bank (the block above) is laid again where it met the
-# hollow.  The wing reads the ground (landmarks.py auditorium): two storeys over the terrace on the next build
+# hollow.  The wing reads the ground (landmarks/aud_cent.py auditorium): two storeys over the terrace on the next build
 _an_took, AUDN97 = audnorth97.grade(Hn, X, Y, FIXED, near_buildings(0.5) | _ypad | _ys_zone, _yj_took & ~_ypad, harmonic_fill,
                                     AUD97['z'])
 FIXED[_an_took] = True
@@ -7211,7 +7211,7 @@ print('백양로 북쪽 끝 삼거리:', JN97)
 # long lawn island east of it (a low retaining wall along its south-west side) and along the island's east side a paved
 # walk 3.5 m wide from a flight at the terrace's north-east corner to the east fork, where the game had OSM's 6 m
 # living street.  The grid's nodes there on the photos' heights (less the terrace's 0.75 m, eased off to the north), the
-# ring round them smooth; the flight up to the walk (ISLE97['flight']: blender/landmarks.py aud_north); the paint, the
+# ring round them smooth; the flight up to the walk (ISLE97['flight']: blender/landmarks/aud_cent.py aud_north); the paint, the
 # shrubs on the new paving and the walks the game reads below.  Late: the planting has read the ground as it was
 _isf = audnorth97.ISLE_FLIGHT
 _isd = np.array(_isf['up'])
@@ -7283,7 +7283,7 @@ print('학생회관 남쪽 찻길 · 남동 모퉁이:', UNION97_GRADE)
 # falls to the forecourt (32.2 - 33.0 m) and a paved way runs from 백양로's sidewalk (30.9 m) up east to the forecourt.
 # The game had the floor at its lowest corner (31.74 m), the yard and forecourt 1.2 - 2 m low and lawn on the way.
 # The yard's, forecourt's and way's nodes on the scans' heights, the ring round them smooth (백양로's sidewalk and strip,
-# the halls' feet stay); the deck and flight drawn by blender/landmarks.py union (campus.json 'union97')
+# the halls' feet stay); the deck and flight drawn by blender/landmarks/central.py union (campus.json 'union97')
 _unw_took, UNION97_WEST = union97.west_grade(Hn, X, Y, FIXED, near_buildings(2.0) & ~shapely.contains_xy(_un_fp.buffer(2.0), X, Y),
                                             harmonic_fill, dist, E_WALK, ROAD_HALF)
 FIXED[_unw_took] = True
@@ -7291,7 +7291,7 @@ print('학생회관 서쪽 앞마당 · 남쪽 앞마당 · 드는 길:', UNION9
 # 백주년기념관 북쪽 마당의 건물 발치 (tools/cent97.py foot_grade, reference/고증/3.4 「북쪽 면의 창 띠와 발치」): the nodes
 # within 7 m of the hall's north-west and north corners stood 1.4 - 2.8 m under the yard's plane in the 1997 scans
 # (the elevation data's smear of the hall); up to it, so the cars of the yard's north row and the north road stand
-# level.  The north faces' window rows go up with them (blender/landmarks.py north_box: the 2010 roadview)
+# level.  The north faces' window rows go up with them (blender/landmarks/aud_cent.py north_box: the 2010 roadview)
 _cn_took, CENT97_FOOT = cent97.foot_grade(Hn, X, Y, FIXED, datum.up)
 FIXED[_cn_took] = True
 print('백주년기념관 북쪽 마당의 건물 발치:', CENT97_FOOT)
@@ -7993,7 +7993,7 @@ for _jid in (jonghap97.JONGHAP, jonghap97.OESOL2, jonghap97.INMUN):
     BASE_1997[_jid] = jonghap97.FLOORS[_jid]['base']
     ENTRY_AT[_jid] = jonghap97.DOORS[_jid]
 # 한국어학당 (언어연구교육원, 1991) as the 1997-07-28 scans and the 2004 photos have it (tools/kli97.py, reference/고증/
-# 3.27): a hall of its own (blender/landmarks.py kli), no longer OSM's box of plain brick.  The
+# 3.27): a hall of its own (blender/landmarks/med_east.py kli), no longer OSM's box of plain brick.  The
 # planting ran with OSM's outline and the plain hall's door; the hall goes in after it, the trees in what it gained
 # step aside (SITES_NEW_1997).  The flat-roofed hall it was still draws its roof clutter from blender/build.py's stream
 # at its place in the list (RND_GHOSTS, at the file's end), so that the halls after it keep their looks
@@ -8020,7 +8020,7 @@ _dmg_took, DMG97_GRADE = dongmungil97.grade(Hn, X, Y, FIXED, _dmg_keep)
 FIXED[_dmg_took] = True
 print('연대동문길 노면:', DMG97_GRADE)
 # 동문회관 (1993) as the 1996 - 1999 scans and the roadview of 2008 - 2010 have it (tools/alumni97.py, reference/고증/3.28):
-# a hall of its own (blender/landmarks.py alumni), no longer OSM's white box of five storeys, which took the paving and
+# a hall of its own (blender/landmarks/med_east.py alumni), no longer OSM's white box of five storeys, which took the paving and
 # the planted strips before the front for the hall.  The ground round it as the scans have it (alumni97.grade): the
 # front yard and the drive before it a storey over 성산로, the road behind the block a storey up behind a wall, the
 # ground round the hall behind another storey up.  Late as 한국어학당 above: the planting ran with OSM's outline, the
@@ -8068,17 +8068,17 @@ for b in buildings:
         b.update(levels=LATE_LEVELS[b['id']], height=round(LATE_LEVELS[b['id']] * FLOOR_H[b['style']] + 1.2, 2))
     if b['id'] == jk97.ID:             # (its flat roof 44.4 m, level with the terrace west of it, a parapet round it: jk97)
         b.update(fh=jk97.FH, height=round(LATE_LEVELS[b['id']] * jk97.FH + jk97.PARAPET, 2))
-    if b['id'] == kwangbok97.KB:       # (blender/landmarks.py kwangbok: the 1997 walls, roofs and heights)
+    if b['id'] == kwangbok97.KB:       # (blender/landmarks/central.py kwangbok: the 1997 walls, roofs and heights)
         b['plan'] = kwangbok97.plan()
         b['height'] = round(b['plan']['tower'] - b['base'], 2)
-    if b['id'] == kli97.KLI:           # (blender/landmarks.py kli: its own walls, roofs and porch; no generic door)
+    if b['id'] == kli97.KLI:           # (blender/landmarks/med_east.py kli: its own walls, roofs and porch; no generic door)
         b.update(style='lm:kli', plan=KLI_PLAN, height=round(KLI_PLAN['floor'] + KLI_PLAN['z_ridge'] - b['base'], 2))
-    if b['id'] == alumni97.ID:         # (blender/landmarks.py alumni: its own walls, roofs and porch; no generic door)
+    if b['id'] == alumni97.ID:         # (blender/landmarks/med_east.py alumni: its own walls, roofs and porch; no generic door)
         b.update(style='lm:alumni', plan=ALUMNI_PLAN, height=round(ALUMNI_PLAN['cross']['apex'], 2))
-    if b['id'] == ANNEX_1997['id']:    # (blender/landmarks.py union_annex: the photo's walls and lights; no generic door)
+    if b['id'] == ANNEX_1997['id']:    # (blender/landmarks/central.py union_annex: the photo's walls and lights; no generic door)
         b.update(style='lm:union_annex', annex97=union97.annex_plan(b['base'] - float(datum.tilt(*datum.centroid(b['footprint'])))))
         b['height'] = b['annex97']['h_top']
-    if b['id'] == chapel97.CHAPEL:     # (blender/landmarks.py chapel: the hall's flat roof over its floor; out['chapel97'])
+    if b['id'] == chapel97.CHAPEL:     # (blender/landmarks/aud_cent.py chapel: the hall's flat roof over its floor; out['chapel97'])
         b['height'] = round(chapel97.PARTS['hall'][1] - chapel97.FLOOR, 2)
     if b['id'] == BILL:                # (blender/generic.py billingsley_roof: the blocks and their roofs)
         b['height'] = round(BILL_UV['cornice'] + BILL_UV['pav_rise'], 2)
@@ -8415,7 +8415,7 @@ out['baekyangro']['booth'] = BOOTH
 # out to the gate's mouth (blender/road.py mouths; [side, s0, s1, r0, r1]); they start a metre past the wall's line,
 # clear of the gate's pillars (blender/props.py gate: 1.9 m square on its line)
 out['baekyangro']['mouths'] += [[1, -2.0, round(GATE_S + 1.0, 2), 0.0, 0.0], [-1, -2.0, round(GATE_S + 1.0, 2), 0.0, 0.0]]
-# 대강당 앞 둑: blender/road.py leaves the planting strip out where the wall stands, blender/landmarks.py aud_bank builds it
+# 대강당 앞 둑: blender/road.py leaves the planting strip out where the wall stands, blender/landmarks/aud_cent.py aud_bank builds it
 out['baekyangro']['walls'] = [[AUD_BANK['side'], AUD_BANK['s0'], AUD_BANK['s1']]]
 out['baekyangro']['strip_breaks'] = [list(ENG_MOUTH97 if o_ is ENG_MOUTH else o_) for o_ in STRIP_OPEN]   # (제1공학관 앞 진입로: 1997, 백양관 앞)
 # 정문 수위실 북동 모서리 (reference/고증/4.8.1 「수위실 곁 공중전화 부스」): the planting strip's hedge starts 4 m north
@@ -8461,11 +8461,11 @@ for _sd, _s in ((-1, 226.9), (-1, 369.6), (-1, 370.7), (-1, 378.6), (-1, 380.0),
 # (and before 백주년기념관's flights: paving and tree pits instead of the strip, CENT_TERRACE)
 out['baekyangro']['walls'].append([-1, round(s_at(*ct_xy(CT_PAVED_S[1], 33.0)), 2), round(s_at(*ct_xy(CT_PAVED_S[0], 33.0)), 2)])
 out['aud_bank'] = {k: v for k, v in AUD_BANK.items()}
-out['aud_flight'] = AUD_FLIGHT                # (blender/landmarks.py aud_flight)
-out['aud_north'] = dict(flights=[ISLE97['flight']])   # (윗단 북동쪽 모퉁이에서 보도로 오르는 계단: landmarks.py aud_north)
+out['aud_flight'] = AUD_FLIGHT                # (blender/landmarks/aud_cent.py aud_flight)
+out['aud_north'] = dict(flights=[ISLE97['flight']])   # (윗단 북동쪽 모퉁이에서 보도로 오르는 계단: landmarks/aud_cent.py aud_north)
 # 루스채플 (tools/chapel97.py, reference/고증/3.25): the 1997 hall and its parts (u, v in the chapel's frame, roofs over
 # its floor), the south porch at the floor's level with the walled planter at its west end, and the flight of two runs
-# down between the round lawns to the yard (blender/landmarks.py chapel)
+# down between the round lawns to the yard (blender/landmarks/aud_cent.py chapel)
 _cs = chapel97.STAIR
 _cs_d = (-chapel97.N[0], -chapel97.N[1])
 _cs_t1 = chapel97.cxy(_cs['u'], _cs['top_v'])
@@ -9816,7 +9816,7 @@ print('독수리상 서쪽 옆길 ~ 백양로: trees aside %d, shrubs -%d, props
 
 # ---------------------------------------------------------------------------------------------------------------------
 # 주차 칸 (park_…): every car park's stalls, in rows, and their painted lines where a photo or the roadview shows them
-# (campus.json `parking`; blender/landmarks.py parking_lines lays them on the ground, as 대우관 뒤 had them alone
+# (campus.json `parking`; blender/landmarks/grounds.py parking_lines lays them on the ground, as 대우관 뒤 had them alone
 # before).  A row: k stalls w wide side by side from its corner o along t, each d deep along n (from the aisle towards
 # the cars' noses); skew (deg) turns the stalls off n towards t (angled bays, the stall w measured square to its sides).
 # Its lines: the sides between the stalls and at both ends of the row, and the line across their heads if `head`.
@@ -10767,7 +10767,7 @@ def east_road97(_ap, _bk_a, _els, _gd, _gf, _gp, _rd_join, _rd_old, _yg, _yp, _y
     _ypaint([p_.buffer(2.0) for n_, p_ in GONE_SITES if n_] + [GONGWON_SITE.buffer(0.5), GW_YARD, widang97.WORKS,
                                                                         east97.SITE_BARE], _gd)
     # (and 경영학교실단's front flight: paved to 2 m past its foot; 교육관's north flight, which comes down 8.6 m out of
-    # the middle of the gable onto the yard (blender/landmarks.py gyoyuk_north_flight; reference/고증/3.18): paved round
+    # the middle of the gable onto the yard (blender/landmarks/stone_halls.py gyoyuk_north_flight; reference/고증/3.18): paved round
     # its foot and the low wall past it)
     _bkc = _bk_a + BK_T * 45.66
     _gyc, _gyt, _gyn = np.array([35.48, 347.45]), np.array([-0.969, 0.248]), np.array([0.248, 0.969])
@@ -10846,7 +10846,7 @@ def walks97(_gp, _lf0, _lfn, _lfu, buildings, cars, gx, lf_rect, out, props, shr
     #   (the paving 0.2 - 0.5 m under the top 6.3 m out, the rim 0.3 - 0.65 m under it), none on the north: the roadview
     #   of 2010-12 and 2011-04 has about five steps on the south side thinning out towards the library.  So: five tiers
     #   of circles inside the outline, all touching it at the north on the library's axis (each 0.3 m smaller and 0.3 m
-    #   further north than the one under it), 0.17 m apart (blender/landmarks.py hangeul_tower).  The ground round the
+    #   further north than the one under it), 0.17 m apart (blender/landmarks/central.py hangeul_tower).  The ground round the
     #   foot stands 0.3 - 0.45 m over the bed's surface in the scans, which the 5 m grid cannot carry: foot = the rim's
     #   height under the top by azimuth (az / drop, null = the bed as it is: no heights on the west), a band in the
     #   ground's own material at that height from the steps out to flat m past the outline, down to the ground by out
@@ -10923,7 +10923,7 @@ def walks97(_gp, _lf0, _lfn, _lfu, buildings, cars, gx, lf_rect, out, props, shr
     #   rays; residuals 0.1 - 0.5 preview pixels), so it faces from its frame towards the board.  The two in the west
     #   face each other, boards 16.1 m apart (each alone: 101 and 276 - 282 degrees, the line between them 98.9); the
     #   east one faces south-west (233), the one by the south row of cars south-south-west, its board over a car's
-    #   bonnet (210).  board: the board's middle, az: the way it faces (blender/landmarks.py yard_hoops)
+    #   bonnet (210).  board: the board's middle, az: the way it faces (blender/landmarks/grounds.py yard_hoops)
     YARD_HOOPS = dict(base=list(COURT['base']), arm_top=list(COURT['arm_top']),
                       stands=[dict(board=[-143.0, -146.4], az=98.9), dict(board=[-127.1, -148.9], az=278.9),
                               dict(board=[-114.3, -155.6], az=233.0), dict(board=[-127.0, -169.7], az=210.0)])
@@ -10937,7 +10937,7 @@ def walks97(_gp, _lf0, _lfn, _lfu, buildings, cars, gx, lf_rect, out, props, shr
 
     ENG1_YARD = Polygon([_e1(u_, v_) for u_, v_ in ((-34.0, -23.5), (35.5, -23.5), (35.5, 21.6), (-34.0, 21.6))])
     _ypaint(list(shapely.ops.split(ENG1_YARD, LineString([_e1(4.0, -30.0), _e1(4.0, 30.0)])).geoms), _gp)
-    # (the hall: a landmark's, blender/landmarks.py eng_hall, so that blender/build.py draws nothing for it from the halls'
+    # (the hall: a landmark's, blender/landmarks/eng.py eng_hall, so that blender/build.py draws nothing for it from the halls'
     # stream; in the list from here on: the kerbs, the walks' ends and the map know it.  Its floor on the lowest ground at
     # its foot.  With it the retaining wall west of the lot and the deck that carries the upper ground to the wall)
     ENG1_HALL = shapely.geometry.polygon.orient(eng97.hall_poly(), 1.0)
@@ -10953,7 +10953,7 @@ def walks97(_gp, _lf0, _lfn, _lfu, buildings, cars, gx, lf_rect, out, props, shr
                             walls=eng97.walls(ground_h, _e97_up), deck=dwb_deck(_e97_cells, _e97_area, _e97_up),
                             bay=eng97.bay_top(_e97_up), planter=eng97.planter(_e97_up))
     # (제2 · 제3공학관 사이: the dome, the pyramid's planter, the flight down east, the bridge to the north block and the
-    # windows in the wall over the lot, blender/landmarks.py eng_hall; eng97.plaza_parts)
+    # windows in the wall over the lot, blender/landmarks/eng.py eng_hall; eng97.plaza_parts)
     out['eng2_plaza'] = eng97.plaza_parts()
     out['colliders'] += eng97.plaza_colliders()
     out['colliders'] += gymnorth97.fin_colliders()     # (체육관's fins: their outer ends, where they come under head height)
@@ -10981,7 +10981,7 @@ def asphalt97(Hn, _fo, _fu, _fv, _ga, _gone_lawn, _gp, _l9st, _md_asph, bline, b
     도서관 북쪽 · 체육관 동쪽 · 의료원 주차장"""
     # 광복관 서쪽 찻길 둑의 발치 (tools/kwangbok97.py bank_deck, reference/고증/3.9 「서쪽 찻길 위 둑」; #189, we): behind the
     # cars parked along the road's west edge the cells under them kept the road's level and the bank started a node
-    # farther west; a deck carries the bank from its foot over those cells (blender/landmarks.py kwangbok draws it)
+    # farther west; a deck carries the bank from its foot over those cells (blender/landmarks/central.py kwangbok draws it)
     _kb_cells, _kb_area, _kb_h, _kb_n = kwangbok97.bank_deck(Hn, X, Y, gx, NEAR_STEP,
                                                              lambda x_, y_: sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_))
     out['kb_bank'] = dict(deck=dwb_deck(_kb_cells, _kb_area, _kb_h))
@@ -11167,7 +11167,7 @@ def aprons_gone97(Hn, _af_f, _af_o, _af_t, _ga, _gp, _isn, _md_bank, buildings, 
                                                                  if b_['id'] in (990030, 324328472)])
     print('의료원 서쪽: surfaces %d triangles, walls and parapets %d quads' % (len(out['med_west']['top']['f']), len(out['med_west']['quads'])))
     # 성산로 북쪽 가 (med97 strip_*; md): the planted strip's deck, the wall under it and its coping go with 의료원 서쪽's raised
-    # surfaces (blender/landmarks.py med_west draws them, blender/common.py ground stands things on the plate); the guards
+    # surfaces (blender/landmarks/med_east.py med_west draws them, blender/common.py ground stands things on the plate); the guards
     # along the coping (campus.json colliders: a 2 m drop to the sidewalk)
     # (and 간호대학 북쪽 주차장's platform the same way: med97 nurse_*)
     _mv = out['med_west']
@@ -11512,7 +11512,7 @@ def roadside_trees(_troad, buildings, spl, trees):
 trees = roadside_trees(_troad, buildings, spl, trees)
 
 
-# 노면의 선 (campus.json road_paint; blender/landmarks.py road_paint lays it on the ground as the car parks' lines):
+# 노면의 선 (campus.json road_paint; blender/landmarks/grounds.py road_paint lays it on the ground as the car parks' lines):
 # the yellow edge lines 0.35 m inside the kerbs and the middle lines of the 2008 roadview, on the game's own roads
 # (RD97['lines']: side L / R / C between two points of the road's line); what the 1997 photos show across the east
 # road (RD97['marks']: two zebra crossings, two painted humps, the stop line of the road north of 대우관), and that
@@ -11637,7 +11637,7 @@ def daewoo_planting(_ga, shrubs, ways):
     """대우관 테라스 · 석축 · 둥근 잔디와 별관 앞에 심은 관목. 관목 목록의 끝에 더함"""
     # 대우관 테라스 · 석축에 심은 것 (reference/고증/3.6 「테라스와 석축의 나무」): the hall's own mesh drew them as plain green
     # cones, domes and boxes.  They are the campus' clipped shrubs now (blender/shrubs.py), in the hall's frame; the
-    # planters' soil is a walked face in blender/landmarks.py daewoo_front (`bed`), so they stand on it.  At the list's
+    # planters' soil is a walked face in blender/landmarks/yeonhui_daewoo.py daewoo_front (`bed`), so they stand on it.  At the list's
     # end, with draws of their own.
     #  - the wall's planter either side of the podium: a clipped hedge, the row of pointed conifers standing out of it
     #  - the tier's planters under it: clipped hedge blocks; the one on the podium: a low clipped block
@@ -11661,7 +11661,7 @@ def daewoo_planting(_ga, shrubs, ways):
         _bd_a, _bd_b = sorted((DW_UC + _bd_s * 13.3, DW_UC + _bd_s * 23.4))
         for _bd_k in range(5):
             _dw_bed('hedge_blob', _bd_a + 1.35 + _bd_k * (_bd_b - _bd_a - 2.7) / 4, -22.2, 1.05, True)
-        _bd_pl = DAEWOO['podium']['planters']                            # (blender/landmarks.py daewoo_front: the stepped planters)
+        _bd_pl = DAEWOO['podium']['planters']                            # (blender/landmarks/yeonhui_daewoo.py daewoo_front: the stepped planters)
         for _bd_k in range(_bd_pl['n']):
             _dw_bed('topiary_round', DW_UC + _bd_s * (_bd_pl['d'] + _bd_pl['len'] * (_bd_k + 0.5)), sum(_bd_pl['v']) / 2, 0.7)
         for _bd_k in range(4 - _bd_pl['n']):                              # (the draws of the four the planters were)
@@ -11687,7 +11687,7 @@ def daewoo_planting(_ga, shrubs, ways):
     # 대우관 별관 앞에 심은 것 (reference/고증/3.6.6; reference/대우관_별관_정면_현관.jpg, the 1997 aerial photos): the hall's
     # mesh drew green drums on its two planters and beside its lower flight, and the campus' tall pines stood before it
     # (one of them in the drive).  As DW_BEDS, the campus' clipped shrubs at the list's end, with draws of their own:
-    #  - the planters either side of the flight to the door (blender/landmarks.py flat_portal: their soil a walked face):
+    #  - the planters either side of the flight to the door (blender/landmarks/yeonhui_daewoo.py flat_portal: their soil a walked face):
     #    a small clipped pine and a low cushion in the north one, two pointed conifers and a cushion in the south one.
     #    A sixth field marks them as planted by the flight: web/src/main.js clearEntrances leaves them where they are
     #  - where the 상뜰's walks reach the drive before the hall: a low broad clipped cushion north and south of them (the
@@ -12332,7 +12332,7 @@ def paint_music_stair97():
     # lies 3 - 4 m south of the one in the leafless scans of 1996 (26/15 · 26/16: the treads' hatching from the hall's west
     # yard down past 대강당's south-east corner), and is 7 m short.  Painted here on the game's map only, as YJ_FLIGHT97
     # above (the planting, decals and leaf map read OSM's walk as it was); out['paths'] and campus.json music_stair (the
-    # treads: blender/landmarks.py music_stair) at the end
+    # treads: blender/landmarks/aud_cent.py music_stair) at the end
     MUSIC_STAIR97 = dict(top=(117.5, -11.5), foot=(91.5, -6.0), w=3.0)
     MUSIC_STAIR97_OLD = [((126.7, -14.1), (118.0, -15.3), 2.6), ((118.0, -15.3), (99.0, -11.5), 3.0), ((99.0, -11.5), (78.3, -6.5), 2.6)]
     MUSIC_STAIR97_NEW = [('footway', 2.6, [(126.7, -14.1), MUSIC_STAIR97['top']]),
@@ -12350,7 +12350,7 @@ MUSIC_STAIR97, MUSIC_STAIR97_NEW, MUSIC_STAIR97_OLD, _mst_new = paint_music_stai
 
 def paint_forecourts97(_af_f, _af_o, _af_t, _pd, out, paths_out):
     """현관 앞의 칠: 대우관 포디엄, 아펜젤러관 남쪽 마당과 그 앞 길, 상대별관, 학생회관 별관"""
-    # 대우관 포디엄의 현관 (blender/landmarks.py daewoo_front: the arch 8.6 m wide, its porch 3 m deep to the glass and the
+    # 대우관 포디엄의 현관 (blender/landmarks/yeonhui_daewoo.py daewoo_front: the arch 8.6 m wide, its porch 3 m deep to the glass and the
     # lobby behind): paved under it, on the game's map only.  The lawn beside the forecourt ran on under the porch's floor
     # and the grass blades (web/src/grass.js reads this map) stood up through it before the glass doors
     draw_poly('pavers', _uvh([(DW_UC - 4.5, _pd['face']), (DW_UC + 4.5, _pd['face']),
@@ -12383,7 +12383,7 @@ def paint_forecourts97(_af_f, _af_o, _af_t, _pd, out, paths_out):
     draw_poly('asphalt', appen97.SHOULDER, 0, pre=False)
     draw_poly('pavers', appen97.SHOULDER, pre=False)
     # (상대별관 현관 앞, 3.6.6 「윗계단 발치」: the drive's asphalt up to the upper flight's last riser and the planters' fronts
-    # between the planters' outer faces (blender/landmarks.py flat_portal: u ±4.0, the riser 4.49 m off the wall), so no
+    # between the planters' outer faces (blender/landmarks/yeonhui_daewoo.py flat_portal: u ±4.0, the riser 4.49 m off the wall), so no
     # kerb runs across the flight's foot; the verges beyond the planters keep their kerb, turned in to the planters'
     # corners.  Before: lawn, a paver patch and two kerb ends between the planters and the drive; 2026-12-09 note 「여기
     # 보도 블럭 타일이 조금 남았어」.  Drawn from 4.3 m under the planters and the flight, whose kerbs ANNEX_PORTAL keeps off)
@@ -12678,7 +12678,7 @@ def curb_runs(F3):
                            [engyard97.edges(), eng3south97.edges()] +                             # (제2 · 제3공학관 사이의 낮은 정원 · 마당: the walls are the edge)
                            [bill97.WALL.buffer(0.5), bill97.STAIR_POLY.buffer(0.3)] +   # (빌링슬리관 남동 귀퉁이: the wall and the flight are the edge)
                            [appen97.EDGE_LINE.buffer(0.35)] +                # (아펜젤러관 곁 동쪽 찻길: the band west of the asphalt flush)
-                           [yjramp97.RAMP.buffer(0.6)] +                     # (용재관 현관 앞 비탈길: its own kerbs, blender/landmarks.py yj_ramp)
+                           [yjramp97.RAMP.buffer(0.6)] +                     # (용재관 현관 앞 비탈길: its own kerbs, blender/landmarks/stone_halls.py yj_ramp)
                            [ANNEX_PORTAL] +                                  # (상대별관 현관 앞: the planters and the upper flight are the edge)
                            [l_.buffer(0.7) for l_ in alumni97.wall_lines()] +   # (동문회관 둘레의 옹벽: the wall is the edge)
                            [LineString(xy(q) for q in w_['geometry']).buffer(WID[w_['tags']['highway']] / 2 + 1.5)
@@ -13152,7 +13152,7 @@ def late_halls97(_bp_all, buildings, out):
     buildings += medwest97.halls()
     out['seomun'] = seomun.gate(ground_tn)
     # 제2인문관 공사장과 종합관 북쪽 마당에 있던 것 (tools/widang97.py site; 2026-11-17, jh): the prefab office, the stacks, the
-    # heaps, the machines, the fence along 빌링슬리관's lawn, the rubble on 종합관's yard (blender/landmarks.py jh_site)
+    # heaps, the machines, the fence along 빌링슬리관's lawn, the rubble on 종합관's yard (blender/landmarks/yeonhui_daewoo.py jh_site)
     out['jh_site'] = widang97.site(lambda x_, y_: WD_PIT_TOP(x_, y_) if WD_PIT_POLY.contains(Point(x_, y_)) else ground_tn(x_, y_))
     out['markers'].append(dict(name='서문', pos=[-362.0, -18.4], top=round(out['seomun']['z'] + 4.0, 1)))
     # 종합관's low east block (tools/jonghap97.py PODIUM: 1994's two storeys across the slab's east end), at the halls' end
@@ -13346,7 +13346,7 @@ def dongmun97_halls(buildings, out, outputs):
     """동문의 건물과 길 · 이름표"""
     # 동문 (tools/dongmun.py, reference/고증/3.26_동문.md): 법현학사's two blocks, the lodge and the town's houses outside the
     # gate at the halls' very end (blender/build.py draws each hall's looks in its order); the piers, the toll island and
-    # the wall along the road (blender/landmarks.py dongmun); the east patch's ground map packed beside the town's; the
+    # the wall along the road (blender/landmarks/med_east.py dongmun); the east patch's ground map packed beside the town's; the
     # road's middle line and the hump, the walk's lamps, the island's shrubs; the walker's walls round the piers and booth
     DONGMUN_HALLS = dongmun.houses(ground_tn)
     buildings += DONGMUN_HALLS
@@ -13531,7 +13531,7 @@ def cent_grounds97(Hn, _cdr, _ctf, _ctl2, _ctp, _ctr, out):
     # 백주년기념관 남서쪽 로비 앞 (tools/centsw97.py; i221, reference/고증/3.4 「남서쪽 로비 앞의 계단식 화단과 두 계단」):
     # before the curved glass four granite beds stepping up from the round forecourt (자료 R 100-1.jpg, the 1997 scans,
     # the 2008 · 2010 skyview), the walk north-west of them climbing in four short flights, and the corner block's front
-    # door a stone-lined portal up ten risers (CENT_BLOCK portal; blender/landmarks.py centennial_sw, centennial).  Late
+    # door a stone-lined portal up ten risers (CENT_BLOCK portal; blender/landmarks/aud_cent.py centennial_sw, centennial).  Late
     # and nothing drawn: what the planting put on the beds goes (shrubs) or steps aside in its place in the list (the
     # young zelkova, to the lawn north-west of the walk, dark with crowns in the scans); the beds' plants at the end
     CENT_SW97_TIERS, _csw_beds = centsw97.tiers(ct_xy, ct_sd, CENT_SW_C, _cdr, _CTR)
@@ -13796,7 +13796,7 @@ def late_statues97(_lf0, _lfn, _lfu, out):
     # white bar across the road at each of its ends: the campus's paid parking had a barrier and a booth at 북문 (동아일보
     # 1994-04-27, 조선일보 1996-04-08) and took tolls from cars through 북문 ~ 동문 (조선일보 1997-05-02); a booth stands
     # there in the roadview of 2008-08.  The look after the booth on 백양로 in autumn 1997 (자료 R bakyang.jpg).  rot: along
-    # the loop there (muak.lanes 'loop'), the road on its -v side; blender/landmarks.py north_toll.
+    # the loop there (muak.lanes 'loop'), the road on its -v side; blender/landmarks/north.py north_toll.
     # Late and nothing drawn; the booth and its island a collider, the bars not (lowered, walked under)
     NORTH_TOLL = dict(pos=[37.4, 947.0], rot=round(math.radians(-111.0), 4), size=[3.2, 1.5], height=2.4, bars_u=[-1.8, 1.8], bar=3.4)
     out['north_toll'] = NORTH_TOLL
@@ -13832,7 +13832,7 @@ def brook97(out):
     """청송대 개울과 그 둘레에서 비키는 나무 · 길의 얼룩"""
     # 청송대 개울 (tools/stream97.py, reference/고증/3.23.1_청송대_개울.md): the brook along the floor of the wood's valley (the
     # leafless scans of 1996: STREAM97_GRADE above) down to the pipes under the path and the pond by the east road; its
-    # line, the path over the pipes and the pond for the mesh (blender/landmarks.py stream) and the brook's sound
+    # line, the path over the pipes and the pond for the mesh (blender/landmarks/north.py stream) and the brook's sound
     # (web/src/audio.js); the trees the planting put in the brook, on the 1996 walk or in the pond off them in their
     # places in the list, the old walk's stains and cracks on to the 1996 line.  Late: no draw
     print('청송대 개울: trees off the brook', stream97.trees_aside(out['trees']),
@@ -13883,7 +13883,7 @@ def late_marks97(Hf, _alm_old, _an_old, _kli_old, _wuu, _wuv, out, tf, uwg_xy):
         text='1993년 5월, 캠퍼스 남동쪽 끝 성산로 가에 지은 동문회관. 흰 타일 벽에 붉은 기와 맞배지붕을 얹고 지붕창을 줄지어 냈다. '
              '가운데 계단탑의 높은 아치 유리 아래가 현관이고, 성산로 보도에서 화단 사이 길로 오르면 그 앞 찻길에 닿는다. '
              '연회장과 회의실이 있어 동문들의 모임과 행사가 열리던 곳.'))
-    # 북문의 두 틀 (tools/muak.py GATE_FRAMES): drawn by blender/landmarks.py north_gate_frame as ㄇ frames (style 'lm:'); the
+    # 북문의 두 틀 (tools/muak.py GATE_FRAMES): drawn by blender/landmarks/north.py north_gate_frame as ㄇ frames (style 'lm:'); the
     # colour draws the plain white halls made in their places are made by ghosts there, so the halls after them keep their looks
     for i_, b_ in enumerate(out['buildings']):
         if b_['id'] in muak.GATE_FRAME_IDS + (991043,):     # (and the lodge, a plain white hall before: muak.GATE_LODGE)
@@ -14141,7 +14141,7 @@ def pond_and_billingsley97(Hn, out):
     """청송대 못, 빌링슬리관 남동 귀퉁이의 땅과 덱"""
     # 청송대 못 (tools/stream97.py pond_grade; reference/고증/3.23.1_청송대_개울.md): sunk a metre under the yard beside it.
     # The nodes of the cells it reaches into down to its floor, the yard round it a deck over their cells at the ground's
-    # own surface as it was, cut to the pond's outline (its rim's stones, the wall and the water: blender/landmarks.py
+    # own surface as it was, cut to the pond's outline (its rim's stones, the wall and the water: blender/landmarks/north.py
     # stream); nobody walks into it.  After everything that read the ground, as 장기원 기념관's above
     _sp_down, _sp_cells, ST_POND_DECK, ST_POND_H, ST_POND_INFO = stream97.pond_grade(Hn, X, Y)
     _sp_d = dwb_deck(_sp_cells, ST_POND_DECK, ST_POND_H, sub=8)      # (a 0.6 m lattice: the trench down to the pipes)
@@ -14357,7 +14357,7 @@ def ramp_decks97(Hn, _af_f, _af_o, _af_t, bline, gx, out):
     # 상대별관 앞 아랫계단 둘레 (tools/sangeast97.py, reference/고증/3.6.6 「아랫계단 둘레의 땅과 칠」): the grid's node column under
     # the flight's head held the drive's level, so the flight's foot stood 0.6 m up one slope to the 상뜰; its three nodes
     # go down under a deck (the drive as it was, the throat at the 상뜰's level, the lawns a bank from the kerb), the flight
-    # 1.05 m down from the drive's level (campus.json annex_flight: blender/landmarks.py flat_portal), granite strips at its
+    # 1.05 m down from the drive's level (campus.json annex_flight: blender/landmarks/yeonhui_daewoo.py flat_portal), granite strips at its
     # sides.  After everything that read the ground; with 의료원 서쪽's surfaces (terrain_drape, walked)
     SANGE = sangeast97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, (_af_o, _af_t, _af_f), sample,
                              lambda H_, x_, y_: sswalk97.top(H_, NEAR_HALF, NEAR_STEP, x_, y_))
@@ -14502,7 +14502,7 @@ def yj_bank_stair97(Hn, out):
     """용재관 앞 둑 계단과 발치 옹벽"""
     # 용재관 앞 둑 계단 · 발치 옹벽 (YJ_BANK97 · YJ_WALL97 above; reference/고증/3.13.1 「둑 계단과 발치 옹벽」): late, after everything
     # that read the ground.  The bank's two 5 m nodes in front of the wall's line, (65, 85) and (70, 85), come down to the
-    # yard's level, so that the yard runs flat up to the wall; behind the wall blender/landmarks.py yj_bank_wall draws the
+    # yard's level, so that the yard runs flat up to the wall; behind the wall blender/landmarks/stone_halls.py yj_bank_wall draws the
     # bank in the ground's own material out to the grid lines y 90 and x 75, whose heights the nodes it leaves alone give.
     # The flight: one straight run from the yard's level at the wall to the level ground at the head, the risers even
     # (about 0.18 m), the treads even between a head tread and a foot tread
@@ -14596,7 +14596,7 @@ def photo_and_scan_items97(out):
     """이중윤 동문 사진과 원본 스캔에서 옮긴 것, 활천대 둘레의 상록수, 창천교회 앞마당"""
     # 이중윤 동문의 2003 ~ 2004년 사진(reference/동문_이중윤/, reference/고증/1_자료.md 자료 S)에서 옮긴 것(2026-11-22). Late, no draws.
     # - 중앙도서관 테라스의 난간 턱 (reference/고증/3.2-3.3 3.2.1 「난간 턱」): a seat-high granite parapet along the terrace's
-    #   outer edge, [s0, s1, d0, d1] in the terrace's frame (blender/landmarks.py library() builds them; the walker is kept
+    #   outer edge, [s0, s1, d0, d1] in the terrace's frame (blender/landmarks/central.py library() builds them; the walker is kept
     #   by the colliders).  The front's two runs are the photo's; the two ends' are taken to be the same wall
     _lt = out['library_terrace']
     _lt_mid, _lt_dep = _lt['len'] / 2, _lt['depth']
@@ -14638,7 +14638,7 @@ def photo_and_scan_items97(out):
         out['colliders'].append([[round(_lt['o'][0] + _lt['t'][0] * s_ + _lt['n'][0] * d_, 2),
                                   round(_lt['o'][1] + _lt['t'][1] * s_ + _lt['n'][1] * d_, 2)]
                                  for s_, d_ in ((s0_, d0_), (s1_, d0_), (s1_, d1_), (s0_, d1_))])
-    # - 용재관 맞배 동(서고) 북쪽 면의 바깥 계단 (reference/고증/3.13 「맞배 동과 바깥 계단」; blender/landmarks.py yongjae(),
+    # - 용재관 맞배 동(서고) 북쪽 면의 바깥 계단 (reference/고증/3.13 「맞배 동과 바깥 계단」; blender/landmarks/stone_halls.py yongjae(),
     #   lm_yongjae_stair): not walked, its footprint a collider (u0, u1, v0, v1 in 용재관's frame).  The car of the 1997
     #   scans that stood nose-in against its east pier steps 0.45 m east, in its place in the list
     YJ_STAIR97 = (28.7, 34.2, 43.0, 45.95)
@@ -14862,7 +14862,7 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
         len(LIB_BED97_SHRUBS), _lbs_moved, len(LIB_BED97_TREES)))
 
     # 상뜰 서쪽 차로 · 남쪽 보도 가 자연석 둑의 작게 다듬은 관목 (고증 3.6.1, the August 2008 roadview's shrubs between the
-    # boulders): round clipped boxwood on the berm behind the second course (blender/landmarks.py sang_stone_bank), one
+    # boulders): round clipped boxwood on the berm behind the second course (blender/landmarks/yeonhui_daewoo.py sang_stone_bank), one
     # every 1.8 - 3.4 m or two together, none in the bank's low ends.  They were green spheres in the bank's own mesh,
     # floating over the lawn where it had no berm (a player's note of 2026-12-01).  At the shrubs' very end, own draws
     def sang_bank_shrubs(pts, seed):
@@ -14916,7 +14916,7 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     print('대운동장 남쪽 둑의 나무 줄: moved off the 야구장 %d, new %d' % west_ground.field_edge_trees(
         out['trees'], Polygon([xy(p_) for p_ in ways[west_ground.BASEBALL['way']]['geometry']]).buffer(0)))
     out['med_west']['plates'] += west_ground.slab_plates()
-    out['s3_slab'] = west_ground.slab()          # (제3공학관 서쪽 콘크리트 판: blender/landmarks.py _s3_slab)
+    out['s3_slab'] = west_ground.slab()          # (제3공학관 서쪽 콘크리트 판: blender/landmarks/eng.py _s3_slab)
     print('제2공학관 남쪽 주차 자리 · 제3공학관 서쪽 판: trees moved %d, shrubs moved %d, decals out %d' % west_ground.lot_clear(
         out['trees'], out['shrubs'], out['decals']))
     out['shrubs'] += seongsan97.shrubs()

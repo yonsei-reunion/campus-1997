@@ -373,7 +373,7 @@ def build():
 
     def strip_pieces(sa, sb, side, walls=walls):
         # the stretches of [sa, sb] where the outer planting strip stands: not where the bank behind a retaining wall
-        # rises from the sidewalk's edge (campus.json baekyangro walls, blender/landmarks.py aud_bank)
+        # rises from the sidewalk's edge (campus.json baekyangro walls, blender/landmarks/aud_cent.py aud_bank)
         out = [(sa, sb)]
         for sd, w0, w1 in walls:
             if sd != side:

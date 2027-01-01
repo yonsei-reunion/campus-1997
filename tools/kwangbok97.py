@@ -306,7 +306,7 @@ def bank_nodes(X, Y):
 # The bank behind the cars parked along the road's west edge (고증 3.9 「서쪽 찻길 위 둑」): the grid cells under them stay
 # on the road's level, so that a car stands level (grade's `lot`), and with them the node 2 - 6 m behind each car's
 # back: the bank started a node (5 m) farther west there, a ledge at the road's level.  A deck (build_campus.py
-# dwb_deck, drawn by blender/landmarks.py kwangbok and walked on) carries the bank over those cells from its foot
+# dwb_deck, drawn by blender/landmarks/central.py kwangbok and walked on) carries the bank over those cells from its foot
 # (BANK_FOOT west of the middle line) on: the grid's surface with those nodes on BANK_GRID, eased from the road's level
 # over DECK_EASE m from the foot.  DECK_MIN: a node counts where BANK_GRID stands this much over the road's level
 DECK_EASE, DECK_MIN = 1.5, 0.5
@@ -542,7 +542,7 @@ PINSON_EAVES = 56.9               # 해발 @ (-67.1, 160.6): 핀슨관's eaves (
 
 
 def plan():
-    """광복관 for blender/landmarks.py kwangbok (campus.json buildings[].plan): its frame, the 1997 walls and the low
+    """광복관 for blender/landmarks/central.py kwangbok (campus.json buildings[].plan): its frame, the 1997 walls and the low
     annex (u0, u1, v0, v1), the door, and the heights on the working datum"""
     t = float(T(*kb_xy(KB_DOOR_U, 11.75)))
     return dict(o=list(KB_O), ang=KB_ANG, walls={k: list(v) for k, v in KB_WALLS.items()}, annex=list(KB_ANNEX), door_u=KB_DOOR_U,

@@ -1,5 +1,5 @@
 """한국어학당 (언어연구교육원 건물, 1991년 4월 준공) in 1997 (#230; reference/고증/3.27_한국어학당.md).
-tools/build_campus.py reads the outline, plan(), grade() and the painted places; blender/landmarks.py kli builds the
+tools/build_campus.py reads the outline, plan(), grade() and the painted places; blender/landmarks/med_east.py kli builds the
 hall and its terrace from the plan.
 
 Frame: O the south-west front wall's north-west corner, u south-east along the front (ANG), v north-east into the
@@ -362,7 +362,7 @@ def paved():
 
 
 def plan_round():
-    """what blender/landmarks.py kli draws round the hall (#233): the retaining wall on to the yard's end, the rear
+    """what blender/landmarks/med_east.py kli draws round the hall (#233): the retaining wall on to the yard's end, the rear
     porches' floors and the north-west one's flight down from the lane, the plant yard.  Heights over the entrance floor"""
     return dict(wall_end=WALL_END, yard_v=YARD_V, yard_z=round(YARD_Z - FLOOR, 3), bank_v=list(BANK_V),
                 bank_z=[round(z - FLOOR, 3) for z in BANK_Z],

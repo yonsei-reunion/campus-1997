@@ -22,7 +22,7 @@ import { RippledWater } from './surface.js';
 import { waterPars, NORMAL_GLSL, LIGHT_GLSL, FRESNEL_GLSL, SUN_SPEC_GLSL, END_GLSL } from './ripples.js';
 
 const COL_R = 0.45, COL_TOP = 3.04;        // the carved cross column (its shadow: a cylinder that wide), its top over
-                                           // the flagstones (blender/landmarks.py FOUNTAIN_COL)
+                                           // the flagstones (blender/landmarks/central.py FOUNTAIN_COL)
 const CURTAIN_R = 1.05;                    // where the jet's fall meets the water (FOUNTAIN_CURTAIN)
 const SIM_DIST = 70;                       // metres: beyond this the ripples freeze (too small to see move)
 const IMPACTS = 16;
@@ -178,7 +178,7 @@ export class FountainWater extends RippledWater {
     this.center = new THREE.Vector3(F.pos[0], F.h + fl, -F.pos[1]);
     this.sphere = new THREE.Sphere(this.center.clone().setY(F.h + F.water), F.r + 0.5);
     const floorM = lib.get('concrete_dark'), wallM = lib.get('stone_rubble_brown');
-    // the jet out of the column's top falls back round it into the pool (blender/landmarks.py); no jets on the rim
+    // the jet out of the column's top falls back round it into the pool (blender/landmarks/central.py); no jets on the rim
     this.curtainR = CURTAIN_R;
     this._flowSpray(lib.get('water_spray'));
     this._makeMaterial(scene, sun, {

@@ -135,7 +135,7 @@ def clear(items, kind_r=None, pad=0.6):
 
 
 def bank_pts(out=6.8, edge=6.4):
-    """build_campus.py DAEWOO['bank'] (blender/landmarks.py sang_stone_bank: the 상뜰's boulder bank along its west drive,
+    """build_campus.py DAEWOO['bank'] (blender/landmarks/yeonhui_daewoo.py sang_stone_bank: the 상뜰's boulder bank along its west drive,
     round the corner and on along the footway) behind the 1997 east kerb: the same course as build_campus.py lays it
     3.2 m out of OSM's line (2.8 m: the drive's edge there), `out` m (edge m)"""
     import math
@@ -172,7 +172,7 @@ FOOT_E = (27.1, 52.0)         # (bank_east_pts: from 0.6 m past the flight's eas
 
 
 def bank_east_pts(out=6.8):
-    """build_campus.py DAEWOO['bank_east'] (blender/landmarks.py sang_stone_bank): the course of boulders at the foot of
+    """build_campus.py DAEWOO['bank_east'] (blender/landmarks/yeonhui_daewoo.py sang_stone_bank): the course of boulders at the foot of
     the 상뜰's south bank east of its south flight, on the line bank_pts runs along the footway (the 1997-07-28 scans)"""
     import math
     kd, ke = np.array([-0.2301, -0.9732]), np.array([0.9732, -0.2301])

@@ -14,7 +14,7 @@
 //   (chapel(): the white pulpit, the chairs in white covers, the pale curtains and the cross, the piano)
 // - 연세춘추 2005-01-01: before the works of 2005 the hall had 2,294 wooden seats (1,677 theatre seats after), the stage
 //   2.7 m shorter
-// - the exterior (blender/landmarks.py auditorium): the front of 34 m, five bays of 3.72 m between two towers of 7.72 m
+// - the exterior (blender/landmarks/aud_cent.py auditorium): the front of 34 m, five bays of 3.72 m between two towers of 7.72 m
 //   (their tall windows: the stairs), glass doors in the three middle bays 2.45 m high, a grilled window in each outer
 //   bay; rooms behind the front's tall windows on the second and third floors
 // Guessed (no source of before 2005; 고증 3.7.1 「남은 한계」): the lobby and the stairs, the depths of the lobby, hall and
@@ -38,7 +38,7 @@ const WALL = 2.2;                    // the hall's side walls: their inner faces
 const V0 = 0.7;                      // the front wall's inner face
 const VL = 7.2;                      // the wall between the lobby and the hall
 const VS = 36.8;                     // the stage's front
-const TOWER = 7.72;                  // a tower's inner wall (landmarks.py T)
+const TOWER = 7.72;                  // a tower's inner wall (landmarks/aud_cent.py T)
 const BAY = 3.72;                    // the front's bays
 const LOBBY_H = 3.0, HALL_H = 11.0;  // ceilings
 const V_R0 = 8.7, V_R1 = 33.9, DROP = 2.2;       // the floor falls from the back aisle to the stage's front
@@ -347,7 +347,7 @@ export class Auditorium {
     wallU('wall', SV_A, VL, TOWER, 2.3, F3, -1);
     wallU('wall', SV_A, VL, TOWER, F3 + 2.3, TOP, -1);
     wallU('doorWood', SV_A + 0.25, VL - 0.25, TOWER - 0.01, RISE * 20, RISE * 20 + 2.1, -1, 1.2);      // the second floor: a shut door
-    // the front wall and the tower's tall window over landing B (landmarks.py: 1.28 m wide, from 1.17 m up)
+    // the front wall and the tower's tall window over landing B (landmarks/aud_cent.py: 1.28 m wide, from 1.17 m up)
     const wa = 4.4, we = 5.4;
     wallV('wall', S_OUT, wa, V0, 0, TOP, 1);
     wallV('wall', we, TOWER, V0, 0, TOP, 1);

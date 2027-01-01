@@ -185,7 +185,7 @@ def stuff_list():
 
 
 def pieces(up):
-    """what blender/landmarks.py gongwon_site draws in the pit (working datum: up(x, y, z) takes a height 해발 up):
+    """what blender/landmarks/eng.py gongwon_site draws in the pit (working datum: up(x, y, z) takes a height 해발 up):
     decks: [{ring, z, kind, u, v}] the deck's pieces at their levels cut to the rim, the slab on its shoring, the
     beams' lines (u, v of the site's frame); bokgong: {ring, holes, z: None (the ground's: build_campus)}; stuff:
     [x, y, z, L, W, ang, h, kind]"""
