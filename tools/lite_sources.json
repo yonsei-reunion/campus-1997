@@ -45,7 +45,7 @@
   "uastc",
   false,
   false,
-  "05423ed537a46dc3e046c76d1d6a21e508fd71a5"
+  "fceceddd6fb4e9e94e007669e512765c890e3484"
  ],
  "assets/textures/ground_leaves.png": [
   "assets/textures/ground_leaves_lite.ktx2",
@@ -61,7 +61,7 @@
   "uastc",
   false,
   false,
-  "ebb9942e22e9c17137282951b4b0837704c6ddf7"
+  "7c0d7c6eddba38a2c4cc18a97f5f9af4396e68fe"
  ],
  "assets/textures/ground_splat_town.png": [
   "assets/textures/ground_splat_town_lite.ktx2",
@@ -1301,7 +1301,7 @@
   "etc1s",
   true,
   false,
-  "f31baa8442c852d7846ce7f037fab531b130f5bd"
+  "46123e3f6a92b58b0286a55b1a8b60ad7c3c8160"
  ],
  "assets/textures/yongjae_plaque.png": [
   "assets/textures/yongjae_plaque_lite.ktx2",
