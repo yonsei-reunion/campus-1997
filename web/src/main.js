@@ -6,7 +6,7 @@ import '@fontsource/do-hyeon/400.css';
 import './onepage.js';           // (first: the games left behind in the back button's memory go before this one asks for any)
 import * as THREE from 'three';
 import { loadEnv } from './env.js';
-import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
+import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, PROBE, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
@@ -29,6 +29,7 @@ import { makeGatePosters } from './posters.js';
 import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, askFaces, play } from './characters.js';
 import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
+import { GlassProbe } from './glassprobe.js';
 import { TouchControls } from './touch.js';
 import { AutoScale, scaleRules } from './autoscale.js';
 import { Memos, siteBoards } from './memos.js';
@@ -2812,6 +2813,7 @@ async function main() {
     // inside 신촌역 (subway.js) or the library (library.js): the walker and the interior's scene, nothing of the campus
     // or the streets
     if (indoor?.active) {
+      glassProbe?.update(camera, dt, false);
       if (started) {
         player.update(dt);
         if (player.goal?.there) {
@@ -2927,12 +2929,14 @@ async function main() {
     const shotR = digicam.want && !post.taaOn ? Math.min(devicePixelRatio, 2) : 0, r0 = renderer.getPixelRatio();
     const sizeR = (r) => { renderer.setPixelRatio(r); post.composer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
     if (shotR > r0 + 0.01) sizeR(shotR);
+    glassProbe?.update(camera, dt, post.hq && started && !bird.active && autoScale.i === 0);     // (what the near windows mirror; not where the frames come slowly)
     chunks.cull(camera);
     // (util.js SKIP 'post', a trial: the scene straight to the screen)
     try { if (SKIP.has('post')) { renderer.setRenderTarget(null); renderer.render(scene, camera); } else post.draw(tAcc); } finally { chunks.restore(); }
     digicam.afterDraw();            // (a shot: the picture just drawn, before the browser lets it go)
     if (shotR > r0 + 0.01) sizeR(r0);
   };
+  const glassProbe = PROBE ? new GlassProbe(renderer, scene, chunks, shadows) : null;
   let dryRun = false;               // (frame() without its drawing: the first frame's view set up ahead, below)
   // The first frame's work done ahead while the page still answers: the scene's shaders compiled for the target
   // post.js draws the scene into (no tone mapping there), in the background where the browser can
@@ -3029,7 +3033,7 @@ async function main() {
     get poolhall() { return indoor?.kind === 'poolhall' ? indoor : null; }, enterPoolhall: (at) => enterIndoor(POOL_DOOR, at), poolDoor: POOL_DOOR, startBilliards,
     get recordshop() { return indoor?.kind === 'recordshop' ? indoor : null; }, enterRecordshop: (at) => enterIndoor(REC_DOOR, at), recDoor: REC_DOOR, cassette, tapeShop, bookTable, memos,
     libFloor: (n, where) => (indoor?.kind === 'library' ? ((indoor.switching = true), switchFloor(n, where ?? (n === 1 ? 'door' : 'A-lift'))) : enterIndoor(LIB_DOOR, null, n)), leaveIndoor, libDoor: LIB_DOOR, scene, camera, player, renderer, forest, ui, lib, setSeason, crowd, townCrowd, cast, traffic, street, bird, toggleBird, shadows, fountainWater, brookWater,
-    startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
+    startWalk, enterBird, leaveBird, toTitle, record, digicam, birthday, get bday() { return bday; }, loadBday, post, grass, glassProbe, sunMap, blobs, curbs, verge, sound, birds, landAt, places,
     get ball() { return ball; }, loadBall, startShoot, get shootout() { return shootout; }, loadRace, get race() { return race; }, loadLecture, get lecture() { return lecture; }, loadPickup, get pickup() { return pickup; }, loadJokgu, get jokgu() { return jokgu; }, loadScooter, get scooter() { return scooter; },
     // tools/bake_sun_shadows.mjs (desktop path: it draws with the shadow map; the page needs reloading afterwards)
     // (the kits whole for it: it draws them from above, tile by tile)

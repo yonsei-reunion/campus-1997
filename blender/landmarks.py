@@ -1189,11 +1189,11 @@ def centennial():
         a, a1 = 2 * math.pi * k / 48, 2 * math.pi * (k + 1) / 48
         mb.quad(*[(wc[0] + r_ * math.cos(t_), wc[1] + r_ * math.sin(t_), z0 + zroof + 0.6)
                   for r_, t_ in ((wr - 0.5, a), (wr, a), (wr, a1), (wr - 0.5, a1))], 'stone_ashlar')
-    mb.cylinder(wc, wr - 0.5, z0 + zroof + 0.1, z0 + zroof + 1.2, 'glass', seg=24, r1=0.6, mat_cap='glass')
+    mb.cylinder(wc, wr - 0.5, z0 + zroof + 0.1, z0 + zroof + 1.2, 'glass_car', seg=24, r1=0.6, mat_cap='glass_car')
     for p, q in CENT_SKY97:
         p, q = Vector(p), Vector(q)
         d = (q - p).normalized()
-        mb.box(((p.x + q.x) / 2, (p.y + q.y) / 2, z0 + zroof + 0.2), ((q - p).length, 0.8, 0.4), 'glass',
+        mb.box(((p.x + q.x) / 2, (p.y + q.y) / 2, z0 + zroof + 0.2), ((q - p).length, 0.8, 0.4), 'glass_car',
                rotz=math.atan2(d.y, d.x), skip=('bottom',))
     # stage house (CENT_STAGE97, the 1997 scans: the box 56.0 m and its lower body 52.5 m square to the north-east face,
     # the shaft 56.2 m; photo A x 1735 - 1910 and the 1994 photo had it standing over the drum's east half), plain
@@ -4593,7 +4593,7 @@ def chapel():
         if name == 'wing':                                        # (four skylights on its roof)
             for du in (0.3, 0.7):
                 for dv in (0.3, 0.7):
-                    mb.box((u0 + (u1 - u0) * du, v0 + (v1 - v0) * dv, zr + 0.3), (3.6, 3.6, 0.6), 'glass', mats={'top': 'glass'})
+                    mb.box((u0 + (u1 - u0) * du, v0 + (v1 - v0) * dv, zr + 0.3), (3.6, 3.6, 0.6), 'glass_car', mats={'top': 'glass_car'})
     # the porch at the floor's level, before the south face
     porch = ring(pu0, pu1, pv0, pv1)
     zpb = min(-0.3, low(porch) - 0.4)
@@ -8066,6 +8066,79 @@ def _wall_run(mb, pts, t, top_up, mat, cap, cap_t=0.08, base=None):
             mb.box((cx, cy, (f + gl + h) / 2), (L + 0.01, t + 0.06, gl + h - f), bm, rotz=math.atan2(dy, dx), skip=('bottom',))
 
 
+def _wall_joined(mb, runs, t, mats, cap, cap_t=0.12, over=0.04):
+    """Walls along runs ([top over the ground, [[x, y, foot, ground-top] every metre]], tools/eng97.py walls) whose ends meet: every
+    bend of a run, and the joint of two runs that share an end, is mitred, so that no corner of one wall lies inside another (the
+    occlusion baked there is 0: a black strip a metre wide down the wall, black lengths of coping).  Three runs at one point: the two
+    nearest to a straight line are joined, the third butts on their face.  The top follows the ground from point to point; where the
+    next run's top stands lower the end of the wall and of its coping show over it.  mats: a material per run."""
+    R = []
+    for up, pts in runs:
+        q = [pts[0]]
+        for p in pts[1:]:
+            if math.dist(p[:2], q[-1][:2]) > 0.02:
+                q.append(p)
+        R.append([(p[0], p[1], p[2], p[3] + up) for p in q])
+    way = lambda a, b: ((b[0] - a[0]) / math.dist(a[:2], b[:2]), (b[1] - a[1]) / math.dist(a[:2], b[:2]))
+    ends = {}                                           # a place -> the runs' ends there (run, 0 | -1, the way out of the joint)
+    for i, r in enumerate(R):
+        for e, k in ((0, 1), (-1, -2)):
+            key = next((c for c in ends if math.dist(c, r[e][:2]) < 0.06), tuple(r[e][:2]))
+            ends.setdefault(key, []).append((i, e, way(r[e], r[k])))
+    mate, butt = {}, {}
+    for key, L in ends.items():
+        if len(L) < 2:
+            continue
+        a, b = min(((a, b) for n, a in enumerate(L) for b in L[n + 1:]), key=lambda ab: ab[0][2][0] * ab[1][2][0] + ab[0][2][1] * ab[1][2][1])
+        mate[a[:2]], mate[b[:2]] = b, a
+        for c in L:
+            if c is not a and c is not b:
+                butt[c[:2]] = a[2]
+    for i, r in enumerate(R):
+        n, mat = len(r), mats[i]
+        d = [way(p, q) for p, q in zip(r, r[1:])]
+        if (i, 0) in butt:                   # (short of the other walls' face)
+            r[0] = (r[0][0] + d[0][0] * t / 2, r[0][1] + d[0][1] * t / 2, *r[0][2:])
+        if (i, -1) in butt:
+            r[-1] = (r[-1][0] - d[-1][0] * t / 2, r[-1][1] - d[-1][1] * t / 2, *r[-1][2:])
+        m = []                                          # the mitre's vector at each point, for an offset of 1 to the left
+        for k in range(n):
+            a, b = d[max(k - 1, 0)], d[min(k, n - 2)]
+            if k == 0 and (i, 0) in mate:
+                w = mate[(i, 0)][2]
+                a = (-w[0], -w[1])
+            if k == n - 1 and (i, -1) in mate:
+                b = mate[(i, -1)][2]
+            sx, sy = -a[1] - b[1], a[0] + b[0]
+            c = (sx * sx + sy * sy) / 2                 # (1 + the cosine of the bend)
+            m.append((sx / max(c, 0.3), sy / max(c, 0.3)))
+        P = lambda k, o, z: (r[k][0] + m[k][0] * o, r[k][1] + m[k][1] * o, z)
+        h, hc = t / 2, t / 2 + over
+        for k in range(n - 1):
+            z0, z1 = r[k][3], r[k + 1][3]
+            f0, f1 = r[k][2], r[k + 1][2]
+            mb.quad(P(k, -h, f0), P(k + 1, -h, f1), P(k + 1, -h, z1), P(k, -h, z0), mat)
+            mb.quad(P(k + 1, h, f1), P(k, h, f0), P(k, h, z0), P(k + 1, h, z1), mat)
+            mb.quad(P(k, -hc, z0), P(k + 1, -hc, z1), P(k + 1, -hc, z1 + cap_t), P(k, -hc, z0 + cap_t), cap)
+            mb.quad(P(k + 1, hc, z1), P(k, hc, z0), P(k, hc, z0 + cap_t), P(k + 1, hc, z1 + cap_t), cap)
+            mb.quad(P(k, -hc, z0 + cap_t), P(k + 1, -hc, z1 + cap_t), P(k + 1, hc, z1 + cap_t), P(k, hc, z0 + cap_t), cap)
+            for a, b in ((-hc, -h), (h, hc)):           # (the coping's underside either side of the wall)
+                mb.quad(P(k, b, z0), P(k + 1, b, z1), P(k + 1, a, z1), P(k, a, z0), cap)
+        for k, e, sg in ((0, 0, 1), (n - 1, -1, -1)):   # the ends left open, and what shows over a lower neighbour
+            z, zn = r[k][3], r[k][2]
+            if (i, e) in mate:
+                j, je, _ = mate[(i, e)]
+                zn = R[j][je][3] + cap_t
+                if zn > z + cap_t - 0.03:
+                    continue
+            elif (i, e) in butt:
+                continue
+            q = lambda o, za, zb: [P(k, o, za), P(k, -o, za), P(k, -o, zb), P(k, o, zb)][::sg]
+            if zn < z:
+                mb.face(q(h, zn, z), mat)
+            mb.face(q(hc, max(z, zn), z + cap_t), cap)
+
+
 def seomun():
     """서문 (51 on the 1990 · 1995 maps, tools/seomun.py, reference/고증/3.22): at 연희로10길's end two square granite
     posts either side of a 4.2 m opening (OSM's gate line), a pair of iron leaves swung open into the campus; north of
@@ -8338,8 +8411,8 @@ def dongmun():
     zt = zi + T['height']
     bx(0, 0, zi + 0.45, BL, BW, 0.9, 'paint_yellow', skip=('bottom', 'top'))
     for sg in (-1, 1):
-        bx(0, sg * (BW / 2 - 0.02), zi + 1.45, BL - 0.3, 0.04, 1.1, 'glass')
-        bx(sg * (BL / 2 - 0.02), 0, zi + 1.45, 0.04, BW - 0.3, 1.1, 'glass')
+        bx(0, sg * (BW / 2 - 0.02), zi + 1.45, BL - 0.3, 0.04, 1.1, 'glass_car')
+        bx(sg * (BL / 2 - 0.02), 0, zi + 1.45, 0.04, BW - 0.3, 1.1, 'glass_car')
         for k in (-1, 1):
             bx(sg * (BL / 2 - 0.08), k * (BW / 2 - 0.08), zi + 1.45, 0.16, 0.16, 1.1, 'paint_yellow', skip=('bottom', 'top'))
     bx(0, 0, (zi + 2.0 + zt) / 2, BL, BW, zt - zi - 2.0, 'paint_yellow', skip=('bottom',))
@@ -8563,8 +8636,8 @@ def north_toll():
     zt = zi + T['height'] - 0.3                                              # (the walls' head; the roof slab over it)
     mb.box((0, 0, zi + 0.45), (L, W, 0.9), 'paint_yellow', skip=('bottom', 'top'))
     for sg in (-1, 1):                                                  # glass all round over the sills
-        mb.box((0, sg * (W / 2 - 0.02), zi + 1.45), (L - 0.3, 0.04, 1.1), 'glass')
-        mb.box((sg * (L / 2 - 0.02), 0, zi + 1.45), (0.04, W - 0.3, 1.1), 'glass')
+        mb.box((0, sg * (W / 2 - 0.02), zi + 1.45), (L - 0.3, 0.04, 1.1), 'glass_car')
+        mb.box((sg * (L / 2 - 0.02), 0, zi + 1.45), (0.04, W - 0.3, 1.1), 'glass_car')
         for k in (-1, 1):                                               # the corner posts
             mb.box((sg * (L / 2 - 0.08), k * (W / 2 - 0.08), zi + 1.45), (0.16, 0.16, 1.1), 'paint_yellow', skip=('bottom', 'top'))
     mb.box((0, 0, (zi + 2.0 + zt) / 2), (L, W, zt - zi - 2.0), 'paint_yellow', skip=('bottom',))
@@ -8605,7 +8678,7 @@ def _tower_crane(x, y, z, H, brg, jib, cjib):
             rod(mb, P(s0, t0, h0) if k % 2 == 0 else P(s1, t1, h0), P(s1, t1, h1) if k % 2 == 0 else P(s0, t0, h1), 0.05, Y, seg=4)
     mb.box(P(0, 0, H + 0.3), (2.4, 2.4, 0.6), Y, rotz=a)                             # the slewing ring
     mb.box(P(1.2, 1.9, H + 1.3), (1.6, 1.4, 2.0), 'paint_white', rotz=a)             # the cab beside the jib's root
-    mb.box(P(1.2, 1.9 + 0.71, H + 1.6), (1.3, 0.03, 0.9), 'glass', rotz=a)
+    mb.box(P(1.2, 1.9 + 0.71, H + 1.6), (1.3, 0.03, 0.9), 'glass_car', rotz=a)
     hz = H + 0.6
     apex = P(0, 0, hz + 6.5)
     for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                                # the tower head
@@ -8963,7 +9036,7 @@ def _excavator(mb, x, y, z, a):
     c = P(-0.3, 0.0, 1.3)
     mb.box(c, (2.8, 2.4, 1.0), 'paint_yellow', rotz=a)     # the body on its slewing ring
     mb.box(P(-1.5, 0.0, 1.5), (0.6, 2.3, 1.0), 'paint_yellow', rotz=a)          # (the counterweight)
-    mb.box(P(0.55, 0.65, 2.45), (1.0, 0.95, 1.3), 'paint_yellow', rotz=a, mats={'sides': 'glass', 'top': 'paint_yellow'})
+    mb.box(P(0.55, 0.65, 2.45), (1.0, 0.95, 1.3), 'paint_yellow', rotz=a, mats={'sides': 'glass_car', 'top': 'paint_yellow'})
     rod(mb, P(0.9, -0.3, 1.8), P(3.6, -0.3, 4.2), 0.25, 'paint_yellow', seg=4)  # the boom, the arm, the bucket
     rod(mb, P(3.6, -0.3, 4.2), P(5.4, -0.3, 1.2), 0.18, 'paint_yellow', seg=4)
     mb.box(P(5.5, -0.3, 0.75), (0.9, 1.0, 0.8), 'metal_dark', rotz=a)
@@ -8976,7 +9049,7 @@ def _crawler_crane(mb, x, y, z, a):
     for s in (-1.6, 1.6):
         mb.box(P(0.0, s, 0.5), (5.2, 0.8, 1.0), 'metal_dark', rotz=a)
     mb.box(P(-0.6, 0.0, 1.9), (4.2, 3.0, 1.8), 'paint_yellow', rotz=a)
-    mb.box(P(1.0, 1.1, 2.9), (1.4, 0.9, 1.6), 'paint_yellow', rotz=a, mats={'sides': 'glass', 'top': 'paint_yellow'})
+    mb.box(P(1.0, 1.1, 2.9), (1.4, 0.9, 1.6), 'paint_yellow', rotz=a, mats={'sides': 'glass_car', 'top': 'paint_yellow'})
     foot, el, L = P(1.3, -0.4, 2.2), math.radians(32.0), 18.0
     tip = P(1.3 + L * math.cos(el), -0.4, 2.2 + L * math.sin(el))
     for dv, dw in ((-0.45, -0.45), (0.45, -0.45), (-0.45, 0.45), (0.45, 0.45)):     # (the lattice's four chords)
@@ -9534,8 +9607,8 @@ def eng_hall():
     P2 = CAMPUS.get('eng2_plaza') or {}
     tiled = set(P2.get('tile_runs', []))
     wl = MeshBuilder('lm_eng_wall')
-    for k, (top_up, pts) in enumerate(G.get('walls', [])):
-        _wall_run(wl, pts, 0.4, top_up, 'tile_white' if k in tiled else 'concrete', 'stone_trim', cap_t=0.12)
+    R = G.get('walls', [])
+    _wall_joined(wl, R, 0.4, ['tile_white' if k in tiled else 'concrete' for k in range(len(R))], 'stone_trim')
     dk = G.get('deck')
     if dk:
         for f in dk['f']:
@@ -9583,7 +9656,7 @@ def eng_hall():
         WALK_FACES.append(q)
     out.append(wl)
     if P2:
-        out.append(_eng2_plaza(P2))
+        out += _eng2_plaza(P2)
     if CAMPUS.get('s3_slab'):
         out.append(_s3_slab(CAMPUS['s3_slab']))
     return out
@@ -9615,38 +9688,83 @@ def _s3_slab(S):
     return mb
 
 
+def strut(mb, a, b, w, mat, out=None):
+    """a thin bar from a to b as two crossed strips (seen from any side); out: the way its first strip faces"""
+    a, b = Vector(a), Vector(b)
+    t = (b - a).normalized()
+    u = t.cross(Vector(out) if out is not None else Vector((0, 0, 1)))
+    u = u.normalized() if u.length > 1e-3 else Vector((1, 0, 0))
+    v = u.cross(t)
+    u, v = u * w / 2, v * w / 2
+    mb.quad(tuple(a + u + v), tuple(b + u + v), tuple(b - u + v), tuple(a - u + v), mat)
+    mb.quad(tuple(a - v), tuple(b - v), tuple(b + u + v), tuple(a + u + v), mat)
+    mb.quad(tuple(b - v), tuple(a - v), tuple(a - u + v), tuple(b - u + v), mat)
+
+
+def geodesic(mb, c, r, h, glass, frame, freq=4, w=0.06):
+    """a geodesic dome (an icosahedron's upper half, each face cut in freq x freq) round the centre c of its foot: r its
+    radius, h its height; the glass and a net of bars along every edge"""
+    g = (1 + math.sqrt(5)) / 2
+    V = [Vector(p).normalized() for p in ((-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g),
+                                          (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1))]
+    F = [(i, j, k) for i in range(12) for j in range(i + 1, 12) for k in range(j + 1, 12)
+         if max((V[i] - V[j]).length, (V[j] - V[k]).length, (V[i] - V[k]).length) < 1.2]
+    Q = V[0].rotation_difference(Vector((0, 0, 1)))         # (a corner at the top: the cut at the foot is then level)
+    V = [Q @ v for v in V]
+    P = lambda v: Vector((c[0] + r * v.x, c[1] + r * v.y, c[2] + h * v.z))
+    edges = {}
+    for i, j, k in F:
+        q = lambda a, b: (V[i] * (freq - a - b) + V[j] * a + V[k] * b).normalized()
+        tri = [(q(a, b), q(a + 1, b), q(a, b + 1)) for a in range(freq) for b in range(freq - a)] + \
+            [(q(a + 1, b), q(a + 1, b + 1), q(a, b + 1)) for a in range(freq) for b in range(freq - a - 1)]
+        for T in tri:
+            if min(v.z for v in T) < -1e-4:
+                continue
+            m = (T[0] + T[1] + T[2]) / 3
+            if (T[1] - T[0]).cross(T[2] - T[0]).dot(m) < 0:
+                T = T[::-1]
+            mb.face([tuple(P(v)) for v in T], glass)
+            for a, b in zip(T, T[1:] + T[:1]):
+                key = tuple(sorted(tuple(round(x, 3) + 0.0 for x in v) for v in (a, b)))
+                edges[key] = (a, b)
+    for a, b in edges.values():
+        strut(mb, P(a), P(b), w, frame, out=(a + b) / 2)
+
+
 def _eng2_plaza(P):
     """제2 · 제3공학관 사이 in 1997 (tools/eng97.py plaza_parts, reference/고증/3.8 「제2 · 제3공학관 사이」): the 1997 scans
     and the school's photo of 1994 - 1995 (자료 R eng2.jpg) on the paved deck: a glass dome on a low white curb in the
-    middle of its ring-paved west part, a white planter with a glass pyramid in it on its east part, the flight down east
+    middle of its ring-paved west part, a white planter with low glass pyramids in it on its east part, the flight down east
     to the upper ground behind the wall; the one-storey bridge from 제2공학관's east end over the lane to the north block;
     the windows in the wall over the lot.  World coordinates, heights on the working datum"""
     mb = MeshBuilder('lm_eng2_plaza')
     x, y, r, z0, zt = P['dome']
     curb = 0.45
     mb.cylinder((x, y), r + 0.3, z0 - 0.3, z0 + curb, 'tile_white', seg=24)
-    rings, seg = 5, 20                                   # (a faceted glass dome, its frame the facets' edges)
-    hz = zt - z0 - curb
-    pts = [[(x + r * math.cos(math.pi / 2 * i / rings) * math.cos(2 * math.pi * k / seg),
-             y + r * math.cos(math.pi / 2 * i / rings) * math.sin(2 * math.pi * k / seg),
-             z0 + curb + hz * math.sin(math.pi / 2 * i / rings)) for k in range(seg)] for i in range(rings)]
-    top = (x, y, zt)
-    for i in range(rings):
-        for k in range(seg):
-            j = (k + 1) % seg
-            if i + 1 < rings:
-                mb.quad(pts[i][k], pts[i][j], pts[i + 1][j], pts[i + 1][k], 'glass_green')
-            else:
-                mb.face([pts[i][k], pts[i][j], top], 'glass_green')
+    # a geodesic dome, as the photo shows it: grey see-through glass in a close net of pale triangles (no room behind it:
+    # `glass` and `glass_green` paint one behind every pane, which put bookcases and classrooms into the dome)
+    geodesic(mb, (x, y, z0 + curb), r, zt - z0 - curb, 'glass_car', 'frame_white')
+    mb.face([(x + r * math.cos(2 * math.pi * k / 20), y + r * math.sin(2 * math.pi * k / 20), z0 + curb + 0.02) for k in range(20)], 'plaster_grey')
     py = P['pyramid']
     rim, gl, zp, zr = _ccw([tuple(q) for q in py['rim']]), _ccw([tuple(q) for q in py['glass']]), py['z'], py['top']
     for a, b in zip(rim, rim[1:] + rim[:1]):            # (the planter's white sides, its top a bed of shrubs)
         mb.quad((a[0], a[1], zp - 0.3), (b[0], b[1], zp - 0.3), (b[0], b[1], zr), (a[0], a[1], zr), 'tile_white')
     mb.face([(q[0], q[1], zr - 0.05) for q in rim], 'grass')
-    cx, cy = sum(q[0] for q in gl) / 4, sum(q[1] for q in gl) / 4
     for a, b in zip(gl, gl[1:] + gl[:1]):
         mb.quad((a[0], a[1], zr - 0.05), (b[0], b[1], zr - 0.05), (b[0], b[1], zr + 0.25), (a[0], a[1], zr + 0.25), 'frame_white')
-        mb.face([(a[0], a[1], zr + 0.25), (b[0], b[1], zr + 0.25), (cx, cy, zr + 2.4)], 'glass_green')
+    # (the photo: a row of four low peaks; the scans: a grid in the glass.  Two rows of four)
+    (o_, a_, _, b_), (nu, nv), zb = gl, (4, 2), zr + 0.25
+    if math.dist(o_, a_) < math.dist(o_, b_):
+        nu, nv = nv, nu
+    G = lambda i, j, z: (o_[0] + (a_[0] - o_[0]) * i / nu + (b_[0] - o_[0]) * j / nv, o_[1] + (a_[1] - o_[1]) * i / nu + (b_[1] - o_[1]) * j / nv, z)
+    mb.face([(q[0], q[1], zr) for q in gl], 'plaster_grey')
+    for i in range(nu):
+        for j in range(nv):
+            q, top_ = [G(i, j, zb), G(i + 1, j, zb), G(i + 1, j + 1, zb), G(i, j + 1, zb)], G(i + 0.5, j + 0.5, zb + 0.8)
+            for a, b in zip(q, q[1:] + q[:1]):
+                mb.face([a, b, top_], 'glass_car')
+                strut(mb, a, top_, 0.05, 'frame_white')
+                strut(mb, a, b, 0.05, 'frame_white')
     # the flight: a granite block to each tread; walked on as one ramp through the nosings (flat faces per tread keep
     # the feet under the next riser, whose back the wall rays hit), from the plaza's edge to the upper ground
     trs = P['flight']['treads']
@@ -9661,21 +9779,36 @@ def _eng2_plaza(P):
     if (ramp[1][0] - ramp[0][0]) * (ramp[2][1] - ramp[0][1]) - (ramp[1][1] - ramp[0][1]) * (ramp[2][0] - ramp[0][0]) < 0:
         ramp = ramp[::-1]
     WALK_FACES.append(ramp)
-    # the bridge: white tile walls, a band of windows each side, a flat roof
+    # the bridge: a covered passage, its windows open through from side to side (the photo: squares of glass 1.35 m high with
+    # the far side's seen through them, 0.75 m under the roof, a deep plain wall under them)
     br = P['bridge']
     q, b0, b1 = _ccw([tuple(c) for c in br['q']]), br['z0'], br['z1']
-    mb.prism(q, b0, b1, 'tile_white', mat_top='roof_flat', mat_bottom='concrete')
+    zs, zh, fl, th = b1 - 2.1, b1 - 0.75, b0 + 0.9, 0.2
+    mb.face([(p[0], p[1], b1) for p in q], 'roof_flat')
+    mb.face([(p[0], p[1], b0) for p in q[::-1]], 'concrete')
+    inn = MeshBuilder('lm_eng2_bridge')                 # (the passage inside: blender/bake.py OPEN_MIN)
+    inn.face([(p[0], p[1], fl) for p in q], 'concrete')
+    inn.face([(p[0], p[1], b1 - 0.3) for p in q[::-1]], 'plaster_white')
     for a, b in zip(q, q[1:] + q[:1]):
-        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        L = math.dist(a, b)
+        dx, dy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        Pb = lambda s, z, d=0.0: (a[0] + dx * s + dy * d, a[1] + dy * s - dx * d, z)
         if L < 8.0:                                     # (the short ends stand against the two halls)
+            flat_wall(mb, Pb, 0.0, L, b0, b1, 'tile_white')
             continue
-        nx, ny = (b[1] - a[1]) / L * 0.03, -(b[0] - a[0]) / L * 0.03
         n = int(L / 2.2)
-        for i in range(n):
-            s0, s1 = (i + 0.12) / n, (i + 0.88) / n
-            pa = (a[0] + (b[0] - a[0]) * s0 + nx, a[1] + (b[1] - a[1]) * s0 + ny)
-            pb = (a[0] + (b[0] - a[0]) * s1 + nx, a[1] + (b[1] - a[1]) * s1 + ny)
-            mb.quad((pa[0], pa[1], b0 + 1.0), (pb[0], pb[1], b0 + 1.0), (pb[0], pb[1], b1 - 0.9), (pa[0], pa[1], b1 - 0.9), 'glass')
+        w = L / n
+        H = [(w * (i + 0.15), w * (i + 0.85), zs, zh) for i in range(n)]
+        wall_holes(mb, Pb, 0.0, L, b0, b1, 'tile_white', H)
+        wall_holes(inn, lambda s, z, d=0.0: Pb(L - s, z, d - th), 0.0, L, fl, b1 - 0.3, 'plaster_white', [(L - h[1], L - h[0], zs, zh) for h in H])
+        for s0, s1, _, _ in H:
+            mb.quad(Pb(s0, zs), Pb(s0, zs, -th), Pb(s1, zs, -th), Pb(s1, zs), 'stone_trim')
+            mb.quad(Pb(s1, zh), Pb(s1, zh, -th), Pb(s0, zh, -th), Pb(s0, zh), 'tile_white')
+            mb.quad(Pb(s0, zh), Pb(s0, zh, -th), Pb(s0, zs, -th), Pb(s0, zs), 'tile_white')
+            mb.quad(Pb(s1, zs), Pb(s1, zs, -th), Pb(s1, zh, -th), Pb(s1, zh), 'tile_white')
+            flat_wall(mb, Pb, s0, s1, zs, zh, 'glass_door', d=-0.1)
+            for sa, za, sb, zb in ((s0, zs + 0.03, s1, zs + 0.03), (s0, zh - 0.03, s1, zh - 0.03), ((s0 + s1) / 2, zs, (s0 + s1) / 2, zh)):
+                bar(mb, Pb, sa, za, sb, zb, 0.06, -0.1, -0.05, 'frame_dark')
     # the windows in the wall over the lot (and the glazed door under the bay), from the lot's ground at their foot
     for w in P.get('wall_windows', []):
         (ax, ay), (bx, by) = w['a'], w['b']
@@ -9691,7 +9824,7 @@ def _eng2_plaza(P):
             mb.box((px, py_, (z0w + z1w) / 2), (0.08, 0.08, z1w - z0w), 'frame_dark', rotz=math.atan2(by - ay, bx - ax))
         mb.box(((A[0] + B[0]) / 2 + nx * 0.03, (A[1] + B[1]) / 2 + ny * 0.03, z1w), (L + 0.08, 0.08, 0.1), 'frame_dark',
                rotz=math.atan2(by - ay, bx - ax))
-    return mb
+    return [mb, inn]
 
 
 # ============================================================================= 한국어학당 (언어연구교육원, 1991)

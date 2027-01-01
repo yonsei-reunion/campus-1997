@@ -223,8 +223,8 @@ NB_COURT_UV, NB_COURT_Z = (-13.5, 6.45, 33.2, 60.0), 27.75
 # level as the game has it (west_ground, at v NB_STRIP_V[1] + NB_STRIP_AT) carried south to the face, NB_STRIP_DZ under
 # it at the face (v NB_STRIP_V[0]) and eased back to it by v NB_STRIP_V[1]
 NB_STRIP_V, NB_STRIP_DZ, NB_STRIP_AT, NB_STRIP_IN = (64.0, 72.0), 0.15, 4.0, 3.0
-# 제3공학관 남쪽: the raised lawn west of the flight (its kerb 32.5 - 32.8 m in the scans, the game's ground there as it
-# is), the flight and the landing before the door (as it is), the hall's south face west and east of its porch, the
+# 제3공학관 남쪽, as the ground was first settled (tools/eng3south97.py lays the flight, the courts and the walled lawn over it at the end):
+# the raised lawn west of the flight (in truth a wall round a lower lawn), the flight and the landing before the door, the hall's south face west and east of its porch, the
 # hall's floor at the landing (해발; 32.8 - 33.0 m at its south end) and its door (u, the porch's middle)
 S3_RAISED = [(-124.0, -40.4), (-92.0, -40.4), (-92.0, -64.0), (-103.0, -64.0), (-122.0, -49.4), (-124.0, -49.4)]
 S3_PLAZA = [(-92.0, -40.4), (-76.0, -40.4), (-76.0, -64.5), (-92.0, -64.5)]
@@ -818,7 +818,10 @@ def late_halls(b):
     first = b['id'] == E2
     _storeys(b, *((E2_ROOF, E2_LEVELS, E2_FH) if first else (S3_ROOF, S3_LEVELS, S3_FH)))
     tilt = math.atan(0.0112 if first else 0.014)
-    b['entry'] = dict(p=[round(float(c), 2) for c in xy(*(E2_DOOR if first else S3_DOOR))], n=[round(_S, 4), round(-_C, 4)], canopy=0.05 if first else 2.0)     # (제2공학관's is under the porch: no slab of its own)
+    b['entry'] = dict(p=[round(float(c), 2) for c in xy(*(E2_DOOR if first else S3_DOOR))], n=[round(_S, 4), round(-_C, 4)], canopy=0.05)     # (each under its porch: no slab of its own)
+    b['entry']['floor'] = 1                         # (the plaza's storey: 제3공학관's south door is at the head of its flight, tools/eng3south97.py)
+    if first:                                       # (its walls and windows from the school's photo: blender/eng2hall.py)
+        b.update(facade='eng2', wall='tile_white', plain=True)
     b['pents'] = []
     for u0, u1, v0, v1, h in (E2_PENTS if first else S3_PENTS):
         x, y = xy((u0 + u1) / 2, (v0 + v1) / 2)

@@ -54,6 +54,8 @@ EDGE_BEND = 0.85       # cos of the least turn between two faces that makes thei
 # halls that were new in 1997 (bid -> share of their materials' weathering, exported as the object's extras):
 # 대우관 was finished in 1996, 제3공학관 was going up (제2인문관 broke ground in late May 1997: not built)
 AGE = {'242897922': 0.1, '224955691': 0.15}
+# a passage with windows all along both sides: the daylight goes from wall to wall in it, which the bake (direct sky alone) leaves black
+OPEN_MIN = {'lm_eng2_bridge': 0.55}
 
 
 def _front_only(name):
@@ -875,6 +877,8 @@ def bake(objs, sun_glb=None):
         nz = nfo[out.lf, 2] * sign[own_o[out.lf]]
         down = np.clip(-nz, 0, 1) * (1 - np.clip(hl / AO_DIST, 0, 1) ** 2)
         col[:, 0] = np.minimum(col[:, 0], 1 - DOWN_W * down)
+        if ob.name in OPEN_MIN:
+            col[:, 0] = np.maximum(col[:, 0], OPEN_MIN[ob.name])
         # no finer than each channel needs: the GLB keeps them as 16-bit integers, which Draco packs losslessly, and
         # fewer distinct values pack smaller (occlusion in 1/64, the streak fields in 1/256)
         for c, q in enumerate(QUANT):

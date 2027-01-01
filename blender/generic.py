@@ -3,7 +3,7 @@ with real recessed windows, sills, floor bands, parapets, roofs and rooftop clut
 import math, random
 from mathutils import Vector, Matrix
 from common import MeshBuilder, ground, ground_top, offset_poly, min_area_rect, poly_area
-import windows, backs
+import windows, backs, eng2hall
 
 STYLE = {
     #          wall            window frame     bay   win_w  sill  head  band      found
@@ -844,7 +844,7 @@ def oesol2_roof(mb, b, zt, st):
     s, hl = r['light']
     for u in r['lights']:
         c = P2(u, (v0 + v1) / 2)
-        mb.box((c.x, c.y, zr + (hl - 0.3) / 2), (s, s, hl + 0.3), 'metal', rotz=au, mats={'top': 'glass'}, skip=('bottom',))
+        mb.box((c.x, c.y, zr + (hl - 0.3) / 2), (s, s, hl + 0.3), 'metal', rotz=au, mats={'top': 'glass_car'}, skip=('bottom',))
 
 
 def canopy_band(mb, b, st):
@@ -1035,6 +1035,9 @@ def build_generic(b, rnd):
     blank = list(BLANK_EDGES.get(b['id'], ())) + [tuple(q_) for q_ in b.get('blank', ())]   # (체육관: campus.json)
     for i in range(len(poly)):
         up = ups[i]
+        if b.get('facade') == 'eng2':       # (제2공학관: the photo's own walls and windows)
+            eng2hall.edge(mb, poly, i, z0, zt + par, nf, fh, st, door and (*door, b['entry']))
+            continue
         mid_ = ((poly[i][0] + poly[(i + 1) % len(poly)][0]) / 2, (poly[i][1] + poly[(i + 1) % len(poly)][1]) / 2)
         wall_edge(mb, poly[i], poly[(i + 1) % len(poly)], z0, (zt if pitched or hip or b.get('pitched') else zt + par) + up * fh, nf + up, fh,
                   st, rnd, ground_floor_shop=shop, door=(door[1], style, b['entry']) if door and door[0] == i else None,

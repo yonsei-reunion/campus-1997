@@ -95,7 +95,6 @@ def regions():
 def grade(Hn, X, Y, halls, step=5.0, half=800.0):
     """마디를 내린 뒤 (칸, 판 [(이름, 다각형, 높이 함수(작업면))], 요약)"""
     H0 = Hn.copy()
-    tl = datum.tilt(X, Y)
     hb = unary_union([h.buffer(0) for h in halls])
     flat = dict(eng_garden_w=GARDEN_W, eng_garden_e=GARDEN_E, eng_low_lawn=LAWN_LOW, eng_court=COURT, eng_court_e=COURT, eng_strip=LAWN_UP, eng_bed=BED_W)
 
@@ -120,6 +119,18 @@ def grade(Hn, X, Y, halls, step=5.0, half=800.0):
     by = dict(regs)
     cuts = [(by[n], flat[n]) for n in ('eng_garden_w', 'eng_garden_e', 'eng_low_lawn', 'eng_court', 'eng_court_e')] + \
         [(_xy(g).difference(hb), z) for g, z in STEPS]
+    # (not on to the upper ground behind the lot's wall, which has a deck of its own)
+    U = eng97.uv(X, Y)[0]
+    return lay(Hn, X, Y, hb, regs, hs, cuts, U < -46.0, step=step, half=half)
+
+
+def lay(Hn, X, Y, hb, regs, hs, cuts, more, keep=False, step=5.0, half=800.0):
+    """the nodes down under `cuts` [(outline, level)] in the cells they touch, and the regions regs [(name, outline)] laid over those cells
+    as decks at their heights hs (name -> f(x, y), 해발).  hb: the halls; more: the nodes whose cells may take one cell more; keep: the nodes round
+    the cells that stay as they are.
+    Returns grade()'s (cells, decks, what was done)"""
+    H0 = Hn.copy()
+    tl = datum.tilt(X, Y)
     low = np.full(X.shape, np.inf)
     x0, y0, x1, y1 = unary_union([g for g, _ in cuts]).bounds
     sq = lambda j, i: box(-half + i * step, -half + j * step, -half + (i + 1) * step, -half + (j + 1) * step)
@@ -134,16 +145,14 @@ def grade(Hn, X, Y, halls, step=5.0, half=800.0):
     down = np.isfinite(low)
     jj, ii = np.nonzero(down)
     cells = {(int(j) + a, int(i) + b) for j, i in zip(jj, ii) for a in (-1, 0) for b in (-1, 0)}
-    # (one cell more all round: the grid's normals lean at the nodes beside the pulled ones, and the ground between two decks showed darker;
-    # not on to the upper ground behind the lot's wall, which has a deck of its own)
-    U = eng97.uv(X, Y)[0]
-    cells |= {(j, i) for j, i in {(j + a, i + b) for j, i in cells for a in (-1, 0, 1) for b in (-1, 0, 1)} if U[j:j + 2, i:i + 2].max() < -46.0}
+    # (one cell more all round: the grid's normals lean at the nodes beside the pulled ones, and the ground between two decks showed darker)
+    cells |= {(j, i) for j, i in {(j + a, i + b) for j, i in cells for a in (-1, 0, 1) for b in (-1, 0, 1)} if more[j:j + 2, i:i + 2].all()}
     Hn[down] = np.minimum(low + tl, H0)[down]
     # the nodes round them on the same surfaces as the decks, so that these meet the grid's own ground
     rim = np.zeros(X.shape, bool)
     for j, i in cells:
         rim[j:j + 2, i:i + 2] = True
-    rim &= ~down & ~shapely.contains_xy(hb.buffer(1.0), X, Y)
+    rim &= ~down & ~np.asarray(keep) & ~shapely.contains_xy(hb.buffer(1.0), X, Y)
     for n, g in regs:
         m = rim & shapely.contains_xy(g, X, Y)
         if m.any():
@@ -207,8 +216,8 @@ LANDING = (-124.95, -123.9, -20.9, -19.25)
 FLIGHT_E = dict(u=(-123.9, -119.7), v=(-20.9, -19.25), z=(34.2, COURT), n=16)
 
 
-def walls():
-    """[재질, 네 점], 걷는 면(화단의 흙: 관목이 그 위에 섬), 막을 곳"""
+def kit():
+    """what the walls are put together with: the lists they go to, and P · side · flat · ring (u, v, 해발)"""
     quads, walk = [], []
     f = lambda z: z if callable(z) else (lambda u, v: z)
 
@@ -235,7 +244,33 @@ def walls():
         c = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
         for a, b in zip(c, c[1:] + c[:1]):
             side(mat, *((b, a) if inward else (a, b)), z0, z1)
+    return quads, walk, f, P, side, flat, ring
 
+
+def porch(p, quads, f, P, side, ring):
+    """a flat-roofed porch (PORCHES): the white band round its roof, the roof a step down inside it, the soffit, the square columns"""
+    a, b = p['front'][0], p['front'][-1]
+    sg = 1 if b[0] > a[0] else -1               # (+1: the porch runs north to the hall, -1: south)
+    out = p['front'] + [(b[0], p['back']), (a[0], p['back'])]
+    t = 0.3
+    inn = [(u + sg * (t if k == 0 else -t if k == len(p['front']) - 1 else 0.0), v + sg * t) for k, (u, v) in enumerate(p['front'])] + \
+        [(b[0] - sg * t, p['back']), (a[0] + sg * t, p['back'])]
+    n = len(out)
+    for k in range(n):
+        j = (k + 1) % n
+        if k != n - 2:                          # (the side against the hall left open)
+            side(WHITE, out[k], out[j], f(PORCH_SOFFIT), f(PORCH_RIM))
+            side(WHITE, inn[j], inn[k], f(PORCH_DECK), f(PORCH_RIM))
+            quads.append([CAP, [P(*q, PORCH_RIM) for q in (out[k], out[j], inn[j], inn[k])]])
+    quads.append(['roof_flat', [P(*q, PORCH_DECK) for q in inn]])
+    quads.append(['plaster_white', [P(*q, PORCH_SOFFIT) for q in out[::-1]]])
+    for u, v in p['cols']:
+        ring(WHITE, u - PORCH_COL, u + PORCH_COL, v - PORCH_COL, v + PORCH_COL, f(TOP - 0.3), f(PORCH_SOFFIT))
+
+
+def walls():
+    """[재질, 네 점], 걷는 면(화단의 흙: 관목이 그 위에 섬), 막을 곳"""
+    quads, walk, f, P, side, flat, ring = kit()
     for mat, u0, u1, v0, v1, zb, zt in _rects():
         ring(mat, u0, u1, v0, v1, f(zb), f(zt))
         flat(mat if mat == CONC else CAP, u0, u1, v0, v1, f(zt))
@@ -260,23 +295,7 @@ def walls():
         side(CONC, (u1, v1 + 0.15), (u0, v1 + 0.15), f(COURT - 0.1), f(COURT + 0.1))
         side(CONC, (u0, v1), (u1, v1), f(COURT), f(COURT + 0.1))
     for p in PORCHES:
-        a, b = p['front'][0], p['front'][-1]
-        sg = 1 if b[0] > a[0] else -1               # (+1: the porch runs north to the hall, -1: south)
-        out = p['front'] + [(b[0], p['back']), (a[0], p['back'])]
-        t = 0.3
-        inn = [(u + sg * (t if k == 0 else -t if k == len(p['front']) - 1 else 0.0), v + sg * t) for k, (u, v) in enumerate(p['front'])] + \
-            [(b[0] - sg * t, p['back']), (a[0] + sg * t, p['back'])]
-        n = len(out)
-        for k in range(n):
-            j = (k + 1) % n
-            if k != n - 2:                          # (the side against the hall left open)
-                side(WHITE, out[k], out[j], f(PORCH_SOFFIT), f(PORCH_RIM))
-                side(WHITE, inn[j], inn[k], f(PORCH_DECK), f(PORCH_RIM))
-                quads.append([CAP, [P(*q, PORCH_RIM) for q in (out[k], out[j], inn[j], inn[k])]])
-        quads.append(['roof_flat', [P(*q, PORCH_DECK) for q in inn]])
-        quads.append(['plaster_white', [P(*q, PORCH_SOFFIT) for q in out[::-1]]])
-        for u, v in p['cols']:
-            ring(WHITE, u - PORCH_COL, u + PORCH_COL, v - PORCH_COL, v + PORCH_COL, f(TOP - 0.3), f(PORCH_SOFFIT))
+        porch(p, quads, f, P, side, ring)
     # the north door of 제3공학관: four leaves of glass in a dark frame on the bow's middle (seen from the north)
     (u0, u1), v, (z0, z1) = PORCH_DOOR['u'], PORCH_DOOR['v'], PORCH_DOOR['z']
     side('frame_dark', (u1 + 0.1, v), (u0 - 0.1, v), f(z0), f(z1 + 0.1))
@@ -330,7 +349,9 @@ def blocked():
 # 현관의 차양: 두 건물 앞 마당 쪽(고증 3.8.2 「현관」). 평지붕이 흰 띠를 두르고 네모 기둥에 얹혀 밑이 트여 있음(학교 사진 eng2.jpg, 제3공학관은
 # 같은 크기 · 높이라 같은 꼴로 봄). front: 앞 테 (u, v), 건물 쪽 끝 v, 기둥의 가운데
 PORCHES = [dict(front=[(-90.9, 13.1), (-88.1, 12.75), (-85.3, 12.6), (-82.5, 12.75), (-79.7, 13.1)], back=22.3, cols=[(-90.2, 14.0), (-80.4, 14.0), (-90.2, 20.6), (-80.4, 20.6)]),
-           dict(front=[(-77.7, -15.6), (-87.4, -15.6)], back=-22.3, cols=[(-86.7, -16.4), (-78.4, -16.4), (-86.7, -20.6), (-78.4, -20.6)])]
+           dict(front=[(-77.7, -15.6), (-87.4, -15.6)], back=-22.3, cols=[(-86.7, -16.4), (-78.4, -16.4), (-86.7, -20.6), (-78.4, -20.6)]),
+           # (제3공학관의 남쪽 문 앞: 고증 3.8.4. 앞 테가 곧음)
+           dict(front=[(-89.1, -49.05), (-79.5, -49.05)], back=-41.2, cols=[(-88.4, -47.1), (-80.2, -47.1), (-88.4, -43.2), (-80.2, -43.2)])]
 PORCH_RIM, PORCH_DECK, PORCH_SOFFIT, PORCH_COL = 40.3, 39.85, 39.1, 0.35     # 테의 윗면 · 지붕면 · 밑면(해발), 기둥의 반 폭(어림)
 PORCH_DOOR = dict(u=(-83.95, -81.05), v=-21.55, z=(TOP, 38.7))               # 제3공학관 북쪽 문의 유리(어림). 제2공학관의 문은 일반 건물의 것(eng97.late_halls)
 # 제3공학관 발치의 채광정 (u0, u1, v0, v1): 1997년 7월 두 장과 1999년 5월(마당 전체가 그늘)에 같은 자리의 짙은 띠. 깊이는 모름

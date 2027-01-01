@@ -804,15 +804,23 @@ function backlight(m) {
 // runs across it, and v from 32 marks a hall behind tall glazing. Each pane takes a cell of the room atlas
 // (tools/make_window_atlas.py: rows 0-2 rooms, row 3 halls), lit like a surface just behind the glass, or by its own
 // light where the lights are on. The glass reflects the environment by Fresnel (ior 1.5, both faces of a pane: F0 ~
-// 0.08), every pane tilted a hair so that neighbours mirror a different patch of sky. three ignores envMapIntensity
-// with scene.environment, so the glass scales its own IBL radiance.
+// 0.08), every pane tilted a hair and bowed a little so that neighbours mirror a different patch of sky and a line bends
+// across each. three ignores envMapIntensity with scene.environment, so the glass scales its own IBL radiance.
+// What stands across from a window hides the low sky it would mirror. Far off, and on phones everywhere, that is a made-up
+// skyline (roofs and crowns by the bearing) the mirrored ray falls under or clears; within PROBE_FAR m of the camera on
+// the desktop's high-quality path it is the real thing, a small cube of the surroundings taken at the walker's place
+// (glassprobe.js GLASS_PROBE). The dark rooms' pictures shift behind the frame as one walks by (PARALLAX).
 // A sash window (u from 64: the generic halls' ordinary windows; its room is picked from u - 64 mod 24) has, in one of
 // OPEN_P, a sash slid open: on the half the pane's hash names, under the transom (v fraction < TRANSOM), there is no
 // glass -- no reflection, the room dim and untinted behind the opening, which blender/windows.py sets back into the
 // room. Blender picks the same windows with the same hash (blender/common.py SASH, OPEN_P, TRANSOM, pane_open).
 // v < 0: a dark opening with neither glass nor room (an air conditioner's fan behind its grille).
 // a room pane's cell: dark rooms, blinds and pale green curtains (학생회관) more often; 8, 13, 15 have the lights on
-const ROOM_CELLS = '0, 0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 11';
+const ROOM_CELLS = '0, 0, 0, 1, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11';
+// the surroundings' cube and what it takes to read it: glassprobe.js fills them in (uProbeK 0: none yet)
+export const GLASS_PROBE = { uProbe: { value: null }, uProbeAt: { value: new THREE.Vector3() }, uProbeK: { value: 0 } };
+export const PROBE_NEAR = 26, PROBE_FAR = 40;           // m from the camera: the cube's picture whole, gone
+export const PROBE = !MOBILE && !SKIP.has('probe');
 function windowGlass(d) {
   const m = new THREE.MeshPhysicalMaterial({
     map: loadTex('assets/textures/' + d.rooms, { repeat: false }),
@@ -837,17 +845,34 @@ function windowGlass(d) {
   m.userData.rooms = u;                            // (to tune from the console)
   patchShader(m, d.f0 ? 'roomsC' : 'rooms', (sh) => {
     Object.assign(sh.uniforms, u);
+    if (PROBE) { Object.assign(sh.uniforms, GLASS_PROBE); sh.defines = { ...sh.defines, GLASS_PROBED: '' }; }
     if (d.f0) sh.defines = { ...sh.defines, GLASS_COATED: '' };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uRoomTint;
         uniform float uRoomLit, uGlassEnv, uRoomOpen, uGlassF0;
         const int ROOM_CELLS[16] = int[16](${ROOM_CELLS});
-        const float SASH_U = 64.0, OPEN_P = 0.07, TRANSOM = 0.715;
+        const float SASH_U = 64.0, OPEN_P = 0.07, TRANSOM = 0.715, PARALLAX = 0.1;
+        #ifdef GLASS_PROBED
+        uniform samplerCube uProbe;
+        uniform vec3 uProbeAt;
+        uniform float uProbeK;
+        #endif
         uint paneMix(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return n; }
         float paneHash(vec2 p, uint k) {
           uvec2 q = uvec2(ivec2(p) + 4096);
           return float(paneMix(q.x * 1973u + q.y * 9277u + k * 26699u) >> 8) / 16777216.0;
+        }
+        float skyHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+        // how much of the sky a mirrored ray r (world, y up) from p sees over what stands across: blocks of roofs and
+        // rounder crowns by the bearing, their tops 6 to 25 degrees up; \`soft\`: the ray's spread over a pixel
+        float skyline(vec3 r, vec3 p, float soft) {
+          float a = atan(r.z, r.x) * 7.0 + dot(p.xz, vec2(0.021, -0.017));
+          float i = floor(a), f = a - i;
+          float roof = mix(0.1, 0.36, skyHash(i)) * step(0.12, abs(f - skyHash(i + 31.0)));
+          float b = a * 2.3, j = floor(b), g = b - j - 0.5;
+          float crown = mix(0.1, 0.3, skyHash(j + 7.0)) * sqrt(max(0.0, 1.0 - 3.2 * g * g));
+          return smoothstep(-soft, soft, r.y - max(max(roof, crown), 0.07));
         }`)
       .replace('#include <map_fragment>', `
         vec2 paneUv = vec2(vMapUv.x, 1.0 - vMapUv.y);              // (glTF flips v)
@@ -859,6 +884,19 @@ function windowGlass(d) {
         int cell = pane.y > 31.5 ? 12 + int(paneHash(roomPane, 1u) * 4.0) : ROOM_CELLS[int(paneHash(roomPane, 1u) * 16.0)];
         if (paneHash(roomPane, 2u) < 0.5) fp.x = 1.0 - fp.x;            // mirrored rooms: twice the variety
         vec2 cuv = (vec2(float(cell % 4), float(cell / 4)) + 0.02 + vec2(fp.x, 1.0 - fp.y) * 0.96) * 0.25;
+        // (a room, not a curtain or a blind at the glass: seen from aside its picture shifts behind the frame)
+        vec2 bow = fp - 0.5;
+        if (cell < 2 || cell == 8 || cell > 11) {
+          vec3 eyeV = normalize(vViewPosition), dpx = dFdx(vViewPosition), dpy = dFdy(vViewPosition);
+          vec2 dux = dFdx(paneUv), duy = dFdy(paneUv);
+          float det = dux.x * duy.y - duy.x * dux.y;
+          vec3 pT = (dpx * duy.y - dpy * dux.y) * sign(det), pB = (dpy * dux.x - dpx * duy.x) * sign(det);
+          vec2 slant = vec2(dot(eyeV, pT) / max(length(pT), 1e-6), dot(eyeV, pB) / max(length(pB), 1e-6))
+            / max(abs(dot(eyeV, normalize(vNormal))), 0.35);
+          slant.x *= paneHash(roomPane, 2u) < 0.5 ? -1.0 : 1.0;
+          fp = clamp(0.5 + bow * (1.0 - 2.0 * PARALLAX) + clamp(slant, -1.0, 1.0) * PARALLAX, 0.0, 1.0);
+          cuv = (vec2(float(cell % 4), float(cell / 4)) + 0.02 + vec2(fp.x, 1.0 - fp.y) * 0.96) * 0.25;
+        }
         // gradients of the continuous uv: no mip seam where the fraction wraps between two panes of one face
         vec3 room = textureGrad(map, cuv, dFdx(paneUv) * 0.24, dFdy(paneUv) * 0.24).rgb;
         room *= mix(uRoomTint, vec3(uRoomOpen), paneOpen) * (0.75 + 0.5 * paneHash(roomPane, 3u));
@@ -867,7 +905,9 @@ function windowGlass(d) {
         float roomOn = !paneDark && (cell == 8 || cell == 13 || cell == 15) ? 1.0 : 0.0;
         diffuseColor.rgb = room * (1.0 - roomOn) * (1.0 - glassF);
         vec3 roomGlow = room * roomOn * uRoomLit * (1.0 - glassF);
-        vec3 paneTilt = (vec3(paneHash(roomPane, 4u), paneHash(roomPane, 5u), paneHash(roomPane, 6u)) - 0.5) * 0.05;`)
+        vec3 paneTilt = (vec3(paneHash(roomPane, 4u), paneHash(roomPane, 5u), paneHash(roomPane, 6u)) - 0.5) * 0.05;
+        // (float glass in its frame: bowed in or out by a few millimetres)
+        paneTilt += (vec3(bow.x, bow.y, -bow.x)) * (paneHash(roomPane, 9u) - 0.5) * 0.016;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + mat3(viewMatrix) * paneTilt);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -876,11 +916,49 @@ function windowGlass(d) {
         material.specularColor *= 1.0 - paneOpen;                  // (no glass: neither the sun's nor the sky's gleam)
         material.specularF90 *= 1.0 - paneOpen;`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        // the HDRI's horizon is open haze; the campus's is trees and buildings: dim what the glass mirrors low
+        // the HDRI's horizon is open haze; across from a window there are roofs and trees
         vec3 glassR = (vec4(reflect(-geometryViewDir, geometryNormal), 0.0) * viewMatrix).xyz;
-        radiance *= uGlassEnv * mix(0.35, 1.0, smoothstep(-0.05, 0.4, glassR.y));`);
+        vec3 glassP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+        vec3 glassSky = radiance * uGlassEnv;
+        radiance = glassSky * mix(vec3(0.27, 0.27, 0.26), vec3(1.0), skyline(glassR, glassP, clamp(length(fwidth(glassR)) * 1.5, 0.012, 0.3)));
+        #ifdef GLASS_PROBED
+        float probeW = uProbeK * (1.0 - smoothstep(${PROBE_NEAR.toFixed(1)}, ${PROBE_FAR.toFixed(1)}, length(vViewPosition)));
+        if (probeW > 0.0) {
+          // (the ray from the window's own place: what it meets is taken to be a street's width off, the sky ever farther:
+          // gradually, or the picture smears between the two)
+          float probeUp = 1.0 - clamp(glassR.y, 0.0, 0.93);
+          vec3 probeR = glassR * 18.0 / (probeUp * probeUp) + (glassP - uProbeAt) * 0.6;
+          radiance = mix(radiance, min(textureLod(uProbe, probeR, 0.0).rgb, vec3(6.0)) * 1.3, probeW);
+        }
+        #endif`);
   });
   return m;
+}
+
+// The clear panes one looks in through (the shop fronts of 연세로, the halls' glazed doors: `glass_door`, blended over what
+// stands behind): near the camera the surroundings' cube over them by Fresnel, covering as much of the inside as it
+// reflects.  Beyond PROBE_FAR m, and where there is no cube, they are as they were
+function paneProbe(sh) {
+  Object.assign(sh.uniforms, GLASS_PROBE);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform samplerCube uProbe;
+      uniform vec3 uProbeAt;
+      uniform float uProbeK;`)
+    .replace('#include <opaque_fragment>', `{
+        float probeW = uProbeK * (1.0 - smoothstep(${PROBE_NEAR.toFixed(1)}, ${PROBE_FAR.toFixed(1)}, length(vViewPosition)));
+        if (probeW > 0.0) {
+          vec3 eyeV = normalize(vViewPosition), pR = (vec4(reflect(-eyeV, normal), 0.0) * viewMatrix).xyz;
+          vec3 pP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+          float pUp = 1.0 - clamp(pR.y, 0.0, 0.93);
+          vec3 pC = min(textureLod(uProbe, pR * 18.0 / (pUp * pUp) + (pP - uProbeAt) * 0.6, 0.0).rgb, vec3(6.0));
+          float pF = probeW * (0.08 + 0.92 * pow(1.0 - saturate(abs(dot(normal, eyeV))), 5.0));
+          float pA = diffuseColor.a + pF * (1.0 - diffuseColor.a);
+          outgoingLight = (outgoingLight * diffuseColor.a * (1.0 - pF) + pC * 1.2 * pF) / pA;
+          diffuseColor.a = pA;
+        }
+      }
+      #include <opaque_fragment>`);
 }
 
 // Halls and landmarks: the per-corner data blender/bake.py writes (attribute `bake`, RGBA; a mesh without it reads
@@ -1398,6 +1476,7 @@ export class MaterialLibrary {
       if (name.startsWith('glass')) {
         m.metalness = 0.35;
         m.envMapIntensity = d.env ?? 1.5;
+        if (PROBE && name === 'glass_door') patchShader(m, 'paneProbe', paneProbe);
       }
     }
     pcss(m);
