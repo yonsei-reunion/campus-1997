@@ -131,7 +131,7 @@ export class Girdle {
   }
 }
 
-// A clip made without the collars moving (the pack's wave and reach: the rest are motion capture, the actor's collars
+// A clip made without the collars moving (the pack's reach: the rest are motion capture, the actor's collars
 // in them) with them moved as Girdle does, from the rig's scene `root` in its rest pose. The upper arms keep the way
 // they point (the girdle takes a share of the lift off them): the hand goes up with the shoulder. Sampled `fps` a second
 export function girdleClip(root, clip, fps = 30) {

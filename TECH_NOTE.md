@@ -117,6 +117,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `race.js` | 캠퍼스 달리기: 코스 다섯, 문 · 바닥 화살표 · 기록. 코스를 고를 때 받음 |
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 청송대 개울 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
+| `wave.js` | 모두의 인사: 리그를 받을 때 팩의 인사 클립에서 왼팔을 새로 짬 |
 | `water/fountain.js` · `water/brook.js` | 활천대 분수 물, 청송대 개울 · 못의 물(Ultra Water) |
 | `ui.js` · `labels.js` · `places.js` · `news.js` · `notes.js` | 화면 UI, 건물 이름표, 추억 카드, 새 소식 |
 | `people.js` | 캠퍼스 사람들 페이지(`people.html`): 사람 17명만 그리는 구경 화면. 농구 동작(슛 · 패스, 농구 시합의 드리블 ~ 블록, 골 · 승리 뒤의 주먹 불끈 · 박수 · 만세 점프 · 아쉬움)도 고를 수 있음 |

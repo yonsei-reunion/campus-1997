@@ -407,7 +407,7 @@ export class Scooter {
         this.talk(this.comfort.k < 35 ? 'sick' : 'bye', true);
         if (this.comfort.k >= 35 && this.pal.a.actions['emote-yes']) play(this.pal.a, 'emote-yes', { once: true });
       }
-      if (this.state === 'over' && this.overT > ALIGHT.end + 2 && !this.resultsOpen) this.openResults();
+      if (this.state === 'over' && this.overT > ALIGHT.end + 2.6 && !this.resultsOpen) this.openResults();    // (once they have waved: wave.js)
     }
   }
   settle(dt) { this.ax = this.ay = 0; this.st.v = 0; this.st.steer *= Math.exp(-dt * 6); this.springs(dt); this.pose(dt); }

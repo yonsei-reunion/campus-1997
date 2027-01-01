@@ -16,6 +16,7 @@ import { MOBILE, mulberry, versioned } from './util.js';
 import { ev } from './gpulog.js';
 import { tallOf, statureOf, kindOf } from './who.js';
 import { girdleClip } from './armpose.js';
+import { waveClip } from './wave.js';
 import { MotionMixer, startMotion } from './motion.js';
 export { play, gesturing, locomotion, turnStep } from './motion.js';
 
@@ -1655,7 +1656,8 @@ const PEOPLE_DIR = 'assets/models/people/', RIGS = ['rig-umc', 'rig-women'];
 // the files Cast.load(ids) reads (for world.js prefetch)
 export const castFiles = (ids) => [...RIGS, ...ids].map((n) => PEOPLE_DIR + n + '.glb');
 
-const GIRDLE_CLIPS = /^(emote-yes|interact-right)$/;
+// (the pack's wave made anew, wave.js; its reach: the collars lifted with the arm, armpose.js girdleClip)
+const REMADE = { 'emote-yes': waveClip, 'interact-right': girdleClip };
 
 export class Cast {
   // lateBags: make() leaves a bag's fitting for wearBag (main.js: the crowd far from the gate, after the loading screen)
@@ -1670,8 +1672,7 @@ export class Cast {
       const u = g.scene.getObjectByName(r)?.userData || {};
       let speeds = {};
       try { speeds = JSON.parse(u.speeds || '{}'); } catch { /* an older rig: the one walk */ }
-      // (the pack's wave and reach: the collars lifted with the arm, armpose.js girdleClip)
-      const clips = g.animations.map((c) => (GIRDLE_CLIPS.test(c.name) ? girdleClip(g.scene, c) : c));
+      const clips = g.animations.map((c) => (REMADE[c.name] ? REMADE[c.name](g.scene, c) : c));
       this.rigs[r] = { clips, walkSpeed: +u.walk_speed || 1.2, runSpeed: +u.run_speed || 2.8, speeds };
       onEach?.();
     }));

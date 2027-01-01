@@ -8,7 +8,7 @@
 // Every run that got there is kept in this browser (the time from the start to the throw).
 // Loaded only when the game starts (main.js).
 import * as THREE from 'three';
-import { play, locomotion, HERO } from './characters.js';
+import { play, gesturing, locomotion, HERO } from './characters.js';
 import { lineTime } from './talk.js';
 import { tallOf } from './who.js';
 import { safeGet, safeSet, wrapAngle } from './util.js';
@@ -24,6 +24,7 @@ const { N, LIMIT, NEAR, HALLS } = BDAY;
 const CALL = 14;                  // a friend waves and calls out once you are this close
 const BDAY_NEAR = BDAY.BDAY_NEAR; // the birthday student (birthday.js OFFER_NEAR 4.6)
 const GAP0 = 1.1, GAP = 0.95;     // along the trail: the first follower behind the walker, then each to the next
+const WAVE_NEAR = 4.5;              // how far you may be from one you have just asked along for them to finish waving
 const SNAP = 14;                  // further behind than this along the trail: set down on it closer up
 const SHOW = 170;                 // friends drawn within this of the camera
 const KEY = 'y97-bday-records', MAX = 50;
@@ -344,7 +345,11 @@ export class BdayGame {
       const seen = Math.hypot(h.position.x - cam.x, h.position.z - cam.z) < SHOW;
       if (seen && !h.parent) this.scene.add(h);
       else if (!seen && h.parent) this.scene.remove(h);
-      if (this.state === 'play' && f.got) {
+      if (this.state === 'play' && f.got && f.w === 0 && gesturing(a) && Math.hypot(pl.pos.x - h.position.x, pl.pos.z - h.position.z) < WAVE_NEAR) {
+        // (just asked along: waves first, unless you are off already)
+        this.turn(a, Math.atan2(pl.pos.x - h.position.x, pl.pos.z - h.position.z), dt, 3);
+        minS = Math.min(minS, f.s);
+      } else if (this.state === 'play' && f.got) {
         // along the trail to its place behind the walker, as fast as it needs (a run when the walker runs)
         const want = Math.max(tr.start, tr.head - GAP0 - f.order * GAP);
         if (want - f.s > SNAP) f.s = want - SNAP * 0.5;
@@ -362,6 +367,7 @@ export class BdayGame {
         // facing the way they go, or the walker once there
         const wantH = moved > 0.004 ? Math.atan2(dx, dz) : Math.atan2(pl.pos.x - h.position.x, pl.pos.z - h.position.z);
         this.turn(a, wantH, dt, moved > 0.004 ? 10 : 3);
+        if (f.v > 0.6 && gesturing(a)) play(a, 'walk', { fade: 0.3 });       // (you are off: no more waving)
         locomotion(a, f.v > 0.25 ? f.v : 0, 2.9);
       } else if (this.state === 'scene' || (this.state === 'done' && f.slot)) {
         if (f.slot) this.toSlot(f, dt);

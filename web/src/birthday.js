@@ -10,12 +10,15 @@
 //   should be (on the flagstones until you have the ankles, then up with your hands), the arms up to the friend's hands
 // - the two carriers: hands by two-bone IK (armpose.js ArmPose) on the wrists / the ankles, and the body brought to
 //   where the hands reach on planted feet (armpose.js Stance: squat, lean, sway). The rig's arms are short (0.39 m
-//   shoulder to wrist), so you squat right down for the ankles and stand up with them, while the friend, holding the
-//   wrists, steps back as the body is laid over; in the swing both sway from the hips, the feet where they are.
+//   shoulder to wrist), so you squat right down and take the legs below the knee (any lower and your head would be in
+//   their trousers), and your hands slide down to the ankles as you stand up with them, while the friend, holding the
+//   wrists, steps back as the body is laid over; in the swing both sway from the hips, the feet where they are, and
+//   lean back as the body comes up to their chests.
 // - the throw: the last swing is a heave that ends at the speed the body flies off with, so nothing jumps at letting go
 import * as THREE from 'three';
-import { play, locomotion } from './characters.js';
+import { play, locomotion, gesturing } from './characters.js';
 import { ArmPose, Stance, Hands, aimAxis, twoBone } from './armpose.js';
+import { armKey, along, ease } from './wave.js';
 import { lineTime } from './talk.js';
 import { wrapAngle } from './util.js';
 import { tallOf } from './who.js';
@@ -29,27 +32,32 @@ const SAY_NEAR = 6.5, OFFER_NEAR = 4.6, RESET_FAR = 16;
 const PITCH = 1.13;                               // carried: tipped back this far (rad) from upright
 const CARRY_H = 0.55;                             // hips over the flagstones while carried (they sag between the hands)
 const LEG_OUT = 0.73, LEG_UP = 0.28;              // carried: the soles from the hips, towards the feet's end and up
-const HERO_AT = 0.8, FRIEND_AT = -0.48;          // where you squat for the ankles / the friend takes the wrists (m along
+const HERO_AT = 0.96, FRIEND_AT = -0.70;         // where you squat for the legs / the friend takes the wrists (m along
                                                   // the line of the carry from where the birthday student stands)
-const CARRY_AT = HERO_AT - 0.97;                  // the hips there once carried: your hands just reach the ankles
-const FRIEND_GAP = 0.34;                          // the friend's shoulders to the wrists they carry by, along the ground (m)
+const CARRY_AT = -0.17;                           // the hips there once carried: your hands reach the ankles with easy arms
+const FRIEND_GAP = 0.34, HERO_GAP = 0.36, GAP_UP = 0.12;   // a carrier's shoulders to what they hold, along the ground (m), and how
+                                                  // much further for hands coming up to the chest (the throw)
+const HOLD_LOW = 0.75, HOLD_TAKE = 0.2;           // your hands on the shins, from the knee (0) to the foot (1): carrying, and
+                                                  // where you take hold (the calves: at the ankles of someone standing your
+                                                  // head would be in their thighs); they slide down as the legs come up
+const TIP = 0.14, TIP_AT = 0.85;                  // pulled back on their heels by the friend as you come down (rad, from when)
+const WRIST_MAX = 72 * Math.PI / 180;             // a hand bent further than this on its forearm turns on what it holds
+const PALM_TURN = 9;                              // a hand changing its hold turns over this fast (rad/s)
+const LEAN_BACK = 0.3;                            // how far (rad) a carrier leans back from hands too close to them
 const PALM = 0.08;                                // wrist to the middle of the palm
-const TAKE_T = 1.45, LIFT_T = 1.5;                // taking hold (s), laying over and lifting (s)
+const TAKE_T = 1.6, LIFT_T = 1.5;                 // taking hold (s), laying over and lifting (s)
 const RAISE_T = 1.0;                              // their arms from their sides, up in front and over to the friend (s)
-const SQUAT_AT = 0.4;                            // you go down for the ankles once their hands are past your head (s)
+const SQUAT_AT = 0.55;                           // you go down for the ankles once their hands are past your head (s)
 const REACH_AT = 0.55, REACH_T = 0.8;             // the friend's hands up to the wrists: from when, and how long (s)
 const ARM_BACK = new THREE.Vector3(0.09, 0.47, -0.34);   // the wrists from the shoulders once up and back (own frame)
 const SWING_T = 0.8, SWING_A = 0.32;              // one swing (s) and how far out / in it goes (m)
 const HEAVE_T = 0.42, HEAVE_X = 0.38, HEAVE_Y = 0.42;   // the last swing in: how long, and where they let go (in, up)
 const FLY_T = 0.8;                                // in the air (s)
 const REST = { drop: 0, lean: 0, side: 0, sway: 0, fwd: 0 };
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u));   // (starts and stops softer)
 const height = tallOf;
 
-// What an arm does, as keys: [s, [out, up, forward], share of the arm's length from shoulder to wrist, the way the
-// elbow points [out, up, forward]]. In the figure's own frame; `out` is the arm's own side
-const key = ([t, d, l, p]) => ({ t, d: new THREE.Vector3(...d).normalize(), l, p: new THREE.Vector3(...p).normalize() });
+// The arms in the pool, as keys (wave.js armKey)
 // in the pool (from the splash; the first key is where the arms were in the air): they flop out on the water, come
 // down beside the hips to push the body up to sitting, go up in front with the elbows bent and open overhead
 // (「아~ 시원하다!」), and come down the same way to where the clip has them
@@ -62,34 +70,8 @@ const IN_WATER = [
   [2.40, [0.42, 0.88, 0.24], 0.98, [0.8, -0.2, 0.6]],
   [2.80, [0.34, -0.10, 0.90], 0.78, [0.6, -1, 0]],
   [3.20, [0.24, -0.80, 0.50], 0.88, [0.4, -0.4, -1]],
-].map(key);
+].map(armKey);
 const CHEER = [1.5, 2.5], WATER_DOWN = [2.75, 3.25];   // arms up there: they pump; when they are left to the clip
-// a wave (the first and last keys: where the clip has the hand): up in front with the elbow bent first, never out
-// sideways on a straight arm, then the forearm swings
-const WAVE = [
-  [0.32, [0.30, -0.35, 0.80], 0.70, [0.6, -1, -0.3]],
-  [0.68, [0.58, 0.60, 0.42], 0.72, [0.7, -1, -0.15]],
-  [1.60, [0.58, 0.60, 0.42], 0.72, [0.7, -1, -0.15]],
-  [1.98, [0.32, -0.35, 0.78], 0.72, [0.6, -1, -0.3]],
-].map(key);
-const WAVE_T = 2.45;
-
-// where the keys have the arm at s (out: d, l, p), passing through them without stopping
-function along(keys, s, out) {
-  let k = 0;
-  while (k < keys.length - 2 && s > keys[k + 1].t) k++;
-  const a = keys[k], b = keys[k + 1], h = b.t - a.t, u = Math.min(1, Math.max(0, (s - a.t) / h)), u2 = u * u, u3 = u2 * u;
-  const pre = keys[k - 1], post = keys[k + 2];
-  // (a hold, two keys alike, is come to and left at rest)
-  const still = (x, y) => x.l === y.l && x.d.equals(y.d);
-  const m0 = pre && !still(pre, a) && !still(a, b) ? (b.t - pre.t) : 0, m1 = post && !still(b, post) && !still(a, b) ? (post.t - a.t) : 0;
-  const c0 = 2 * u3 - 3 * u2 + 1, c1 = 3 * u2 - 2 * u3, e0 = (u3 - 2 * u2 + u) * h, e1 = (u3 - u2) * h;
-  const mix = (f) => c0 * f(a) + c1 * f(b) + (m0 ? e0 * (f(b) - f(pre)) / m0 : 0) + (m1 ? e1 * (f(post) - f(a)) / m1 : 0);
-  out.d.set(mix((x) => x.d.x), mix((x) => x.d.y), mix((x) => x.d.z)).normalize();
-  out.p.set(mix((x) => x.p.x), mix((x) => x.p.y), mix((x) => x.p.z)).normalize();
-  out.l = mix((x) => x.l);
-  return out;
-}
 const _at = { d: new THREE.Vector3(), p: new THREE.Vector3(), l: 1 };
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
@@ -245,7 +227,7 @@ export class Birthday {
     this.hPose = new ArmPose(player.actor);
     for (const p of [this.bPose, this.fPose, this.hPose]) p.measureHinge();
     this.sideL = Math.sign(this.b.holder.worldToLocal(this.bPose.arms[0].up.getWorldPosition(new THREE.Vector3())).x) || 1;
-    this.waves = [];            // people waving: { a, pose, hands, at, rate }
+    this.waves = [];            // who waves next, and when: { a, at, rate }
     this.armAt = [0, 1].map(() => ({ v: new THREE.Vector3(), p: new THREE.Vector3() }));   // their wrists from the shoulders, elbows
     const shin = this.footOnShin.map((x) => x.off);
     this.kneeAxis = this.bones.knees.map((k) => k.position.clone().normalize());
@@ -279,7 +261,8 @@ export class Birthday {
     play(this.b, 'idle', { fade: 0 });
     play(this.f, 'idle', { fade: 0 });
     this.fW = this.hW = 0; this.armsUp = 0; this.legW = 0;
-    this.fT = this.hT = null;
+    this.hold = HOLD_TAKE;
+    this.fT = this.hT = this.follow = null;
     this.p0 = null;
     this.waves.length = 0;
     Object.assign(this.fSt, REST); Object.assign(this.hSt, REST);
@@ -411,7 +394,7 @@ export class Birthday {
 
   // active: walking (not the title card or the bird's-eye view); focus: what the view centres on (main.js)
   update(dt, t, active, focus = this.player.pos) {
-    this.t = t;
+    this.t = t; this.dt = dt;
     const pl = this.player, b = this.b, f = this.f, F = this.F;
     const far = this.distTo(this.spot);
     this.splash.update(dt);
@@ -438,7 +421,7 @@ export class Birthday {
         if (near && !this.said) {
           this.said = true;
           this.say(b.holder, this.bTop, '나 오늘 생일이야!', t + 0.3);
-          this.wave(b, this.bPose, this.bHands, t + 0.3);
+          this.wave(b, t + 0.3);
         }
         if (!active || far > RESET_FAR) this.said = false;
         break;
@@ -451,7 +434,7 @@ export class Birthday {
         if (fDone) this.turn(f, tanYaw, dt, 8);
         this.turn(b, tanYaw, dt, 4);
         const ready = hDone && fDone && Math.abs(wrapAngle(this.hero.heading - tanYaw - Math.PI)) < 0.1 && Math.abs(wrapAngle(f.heading - tanYaw)) < 0.1;
-        if (ready && s > 2.2 && !this.waves.length) {
+        if (ready && s > 2.2 && !gesturing(b)) {
           this.go('take');
           this.say(this.anchor, this.bTop, '살살 던져~!', t + 0.4, 1.4);
           this.yaw0 = b.heading;
@@ -469,7 +452,8 @@ export class Birthday {
       case 'take': {
         // their arms go up in front of them and on over their head, back to the friend's hands (who reaches for
         // the wrists once they are over); you squat down to their ankles
-        this.pose(this.hips0, this.yaw0 + wrapAngle(tanYaw - this.yaw0) * ease(s / 0.3), 0, 0, 0);
+        this.tip = TIP * smooth((s - TIP_AT) / 0.6);
+        this.pose(this.tipped(_v), this.yaw0 + wrapAngle(tanYaw - this.yaw0) * ease(s / 0.3), this.tip, 0, 0);
         this.armsUp = ease(s / 0.15);
         this.legW = ease(s / 0.3);
         this.fW = ease((s - REACH_AT - 0.45 * REACH_T) / (0.55 * REACH_T));      // (the hands closing; the arms: reachUp)
@@ -481,7 +465,8 @@ export class Birthday {
         // laid over backwards as you stand up with the ankles: the hips sink between the two pairs of hands, and the
         // friend steps back with the wrists
         const u = ease(s / LIFT_T);
-        this.pose(_v.copy(this.hips0).lerp(this.hips1, u), tanYaw, PITCH * u, 0, ease(s / (LIFT_T - 0.15)));
+        this.pose(this.tipped(_v).lerp(this.hips1, u), tanYaw, this.tip + (PITCH - this.tip) * u, 0, ease(s / (LIFT_T - 0.15)));
+        this.hold = HOLD_TAKE + (HOLD_LOW - HOLD_TAKE) * ease((s - 0.3) / 0.9);
         if (s > LIFT_T + 0.25) { this.go('swing'); this.counted = 0; }
         break;
       }
@@ -543,8 +528,8 @@ export class Birthday {
           this.say(this.anchor, this.bTop, '아~ 시원하다!', t + 0.55);
           this.say(f.holder, this.fTop, '생일 축하해~!', t + 1.5);
           this.say(this.hero.holder, this.hTop, '생일 축하해~!', t + 1.5);
-          this.wave(f, this.fPose, this.fHands, t + 1.45, 1);
-          this.wave(this.hero, this.hPose, this.hHands, t + 1.7, 0.9);
+          this.wave(f, t + 1.45);
+          this.wave(this.hero, t + 1.7, 0.9);
           const len = this.arm0[0].len;
           this.inWater = this.armAt.map((x, i) => {
             const d = x.v.clone(), p = x.p.clone(), sg = this.armSide(i);
@@ -633,15 +618,22 @@ export class Birthday {
       this.turn(this.hero, this.headingTo(this.hero.holder.position, b.holder.position), dt, 3);
     }
     if (!holding) {
+      this.fPose.palm = this.hPose.palm = null;
       // let go: the arms come down
       const k = Math.min(1, dt * 4);
       this.fW -= this.fW * k; this.hW -= this.hW * k;
+      if (this.follow && this.fT) {
+        // (on with the body they let go of, slowing)
+        for (const p of [...this.fT, ...this.hT]) p.addScaledVector(this.follow, dt);
+        this.follow.multiplyScalar(Math.exp(-dt * 14));
+      }
     }
     // the friend backs away with the wrists as the body is laid over (before the mixers: it sets the walk)
     if (st === 'lift') this.backWith(f, dt);
     else if (holding) locomotion(f, 0);
     if (holding) locomotion(this.hero, 0);
 
+    this.startWaves(t);
     // animate (the walker's own mixer too while the scene has it), then our poses on top
     if (visible) { b.mixer.update(dt); f.mixer.update(dt); }
     if (pl.scripted && this.hero) {
@@ -666,22 +658,27 @@ export class Birthday {
     if (holding) {
       this.fG = this.match(f, this.fPose, raw.f);
       this.hG = this.match(this.hero, this.hPose, raw.h);
+      this.fH = this.fG.map((g, i) => this.elbowFor(f, this.fPose, i, g.w));
+      this.hH = this.hints(this.hero, this.hPose);
+      this.easeWrists(this.fPose, this.fG, this.fH);
+      this.easeWrists(this.hPose, this.hG, this.hH);
       this.fT = this.fG.map((g) => g.w);
       this.hT = this.hG.map((g) => g.w);
-      this.fH = this.fT.map((p, i) => this.elbowFor(f, this.fPose, i, p));
-      this.hH = this.hints(this.hero, this.hPose);
     }
     if (this.fT && (st === 'take' || this.fW > 0.01 || this.hW > 0.01)) {
       if (st === 'take') this.reachUp(s); else this.fPose.apply(this.fT, this.fH, this.fW, 0, true);
       this.fHands.grip(this.fG, this.fW);
       if (this.hero) { this.hPose.apply(this.hT, this.hH, this.hW, 0, true); this.hHands.grip(this.hG, this.hW); }
     } else if (this.fT) {
+      // (once: the fingers are the clips' again, a wave opens them)
       this.fHands.grip(null, 0);
       if (this.hero) this.hHands.grip(null, 0);
+      this.fT = null;
     }
     // held by the wrists, their own hands close loosely; open again in the air
-    for (let i = 0; i < 2; i++) this.bHands.curl(i, 0.6 * this.fW);
-    this.waveArms(t);
+    const loose = this.fW > 0.01 ? 0.6 * this.fW : 0;
+    if (loose || this.bLoose) for (let i = 0; i < 2; i++) this.bHands.curl(i, loose);
+    this.bLoose = loose;
     // the bubble anchor: over the head
     const head = this.bones.head.getWorldPosition(_v);
     this.anchor.position.set(head.x, head.y + 0.2 - this.bTop, head.z);
@@ -694,6 +691,12 @@ export class Birthday {
     (this.bp ||= { hips: new THREE.Vector3() }).hips.copy(hips);
     Object.assign(this.bp, { yaw, roll, u });
     if (this.state !== 'water') this.legW = Math.max(this.legW, 0.001);
+  }
+
+  // their hips once tipped back by this.tip about the heels (out)
+  tipped(out) {
+    const h = this.hips0.y - this.F.h;
+    return out.copy(this.hips0).addScaledVector(this.tan, -h * Math.sin(this.tip)).setY(this.F.h + h * Math.cos(this.tip));
   }
 
   // the legs by two-bone IK to the soles' places, knees the way the body faces (up, once it is tipped back). The
@@ -723,7 +726,7 @@ export class Birthday {
   }
 
   // what the hands close round on the carried body: the friend's the raised wrists (just below the hands), yours the
-  // ankles (low on the shins). Each: a point on the limb's axis, the axis and the limb's radius
+  // shins (this.hold). Each: a point on the limb's axis, the axis and the limb's radius
   grips() {
     const bn = this.bones, P = (o) => o.getWorldPosition(new THREE.Vector3());
     return {
@@ -733,14 +736,14 @@ export class Birthday {
       }),
       h: [0, 1].map((i) => {
         const k = P(bn.knees[i]), e = P(bn.feet[i]);
-        return { p: k.clone().lerp(e, 0.75), axis: e.sub(k).normalize(), r: 0.05 };
+        return { p: k.clone().lerp(e, this.hold), axis: e.sub(k).normalize(), r: 0.05 };
       }),
     };
   }
 
-  // how far a carrier leans forward for hands at height y over their feet: a little for a carry at the waist, right
-  // over for the ankles of someone standing
-  leanFor(y) { return 0.15 * ease((1.35 - y) / 0.4) + 0.95 * ease((0.9 - y) / 0.75); }
+  // how far a carrier leans forward for hands at height y over their feet: a little for a carry at the waist, well
+  // over for the legs of someone standing (the squat does the rest)
+  leanFor(y) { return 0.15 * ease((1.35 - y) / 0.4) + 0.6 * ease((0.9 - y) / 0.5); }
 
   // the stance (armpose.js Stance) that brings carrier a's hands to the two points T on planted feet, k of the way:
   // lean by the height, hips towards the points (forward and across), and as deep a squat as the arms still need
@@ -748,17 +751,23 @@ export class Birthday {
     const p = a.holder.position, yaw = a.heading, fx = Math.sin(yaw), fz = Math.cos(yaw), sx = fz, sz = -fx;
     const mx = (T[0].x + T[1].x) / 2 - p.x, my = (T[0].y + T[1].y) / 2 - p.y, mz = (T[0].z + T[1].z) / 2 - p.z;
     const along = mx * fx + mz * fz, lat = mx * sx + mz * sz;
-    const lean = this.leanFor(my), out = R.fwd + R.spine * Math.sin(lean);
+    const mine = R === this.hR, take = this.state === 'take';
+    let lean = this.leanFor(my), out = R.fwd + R.spine * Math.sin(lean);
     const sway = THREE.MathUtils.clamp(0.6 * lat, -0.18, 0.18);
     const side = THREE.MathUtils.clamp(0.8 * (lat - sway) / R.spine, -0.35, 0.35);
     const l = Math.abs(lat - sway - R.spine * Math.sin(side)) + Math.max(0, T[0].distanceTo(T[1]) / 2 - R.half);
-    // arms further out for hands near the ground: the head clear. The friend's are further out too, or they fold up
-    const gap = (R === this.fR && this.state !== 'take' ? FRIEND_GAP : 0.2) + 0.1 * ease((0.6 - my) / 0.4);
-    const fwd = THREE.MathUtils.clamp(along - gap - out, -0.12, 0.12);
+    // the arms further out than they would hang, or they fold up; what the hips cannot make up the back does, leaning
+    // away from hands that come in close (the throw)
+    const gap = (mine ? HERO_GAP : take ? 0.3 : FRIEND_GAP) + (take ? 0 : GAP_UP * ease((my - 0.85) / 0.3));
+    const off = along - gap - out, fwd = THREE.MathUtils.clamp(off, -0.12, 0.12);
+    if (off < fwd) {
+      lean = Math.max(-LEAN_BACK, lean + (off - fwd) / R.spine);
+      out = R.fwd + R.spine * Math.sin(lean);
+    }
     const hz = along - out - fwd, reach = 0.93 * R.arm;
     const top = R.h - R.spine * (1 - Math.cos(lean));
     const dip = this.state === 'swing' ? this.dip || 0 : 0;
-    const drop = THREE.MathUtils.clamp(top - my - Math.sqrt(Math.max(0.01, reach * reach - hz * hz - l * l)), 0, 0.62) + dip;
+    const drop = THREE.MathUtils.clamp(top - my - Math.sqrt(Math.max(0.01, reach * reach - hz * hz - l * l)), 0, 0.68) + dip;
     return { drop: drop * k, lean: lean * k, side: side * k, sway: sway * k, fwd: fwd * k };
   }
 
@@ -770,7 +779,7 @@ export class Birthday {
     const hz = Math.min(FRIEND_GAP, Math.sqrt(Math.max(0.01, reach * reach - dy * dy)));
     const want = (mx - this.spot.x) * this.tan.x + (mz - this.spot.z) * this.tan.z - hz - R.fwd - R.spine * Math.sin(lean);
     const now = (p.x - this.spot.x) * this.tan.x + (p.z - this.spot.z) * this.tan.z;
-    const go = THREE.MathUtils.clamp(want - now, -1.6 * dt, 0);
+    const go = THREE.MathUtils.clamp(want - now, -1.6 * dt, 0.4 * dt);      // (a little in again, were the arms to come up short)
     p.addScaledVector(this.tan, go);
     const v = go / Math.max(dt, 1e-4);
     locomotion(a, Math.abs(v) > 0.08 ? Math.sign(v) * Math.max(0.5, Math.abs(v)) : 0);
@@ -784,15 +793,43 @@ export class Birthday {
     const x = (p) => a.holder.worldToLocal(p.clone()).x;
     const sh = pose.arms.map((arm) => arm.up.getWorldPosition(new THREE.Vector3()));
     const [p, q] = (x(two[0].p) > x(two[1].p)) === (x(sh[0]) > x(sh[1])) ? two : [two[1], two[0]];
-    const one = (g, o, s) => {
+    const held = (pose.palm ||= [null, null]);
+    const one = (g, o, s, i) => {
       const h = g.p.clone().sub(s).normalize(), c = h.dot(g.axis);
       h.addScaledVector(g.axis, -c).normalize();
       const n = new THREE.Vector3().crossVectors(g.axis, h);
       h.addScaledVector(g.axis, 0.9 * c).normalize();
       if (n.dot(_v.copy(o.p).sub(g.p).normalize()) - 0.5 * n.y < 0) n.negate();
-      return { w: g.p.clone().addScaledVector(n, -g.r).addScaledVector(h, -PALM), h, n };
+      // (from how it held a frame ago: no turning over in the swing, and no faster than a hand turns)
+      if (held[i]) {
+        if (this.state === 'swing' && n.dot(held[i]) < 0) n.negate();
+        const was = held[i].addScaledVector(h, -held[i].dot(h)).normalize();
+        const a = Math.atan2(_w.crossVectors(was, n).dot(h), was.dot(n)), most = PALM_TURN * this.dt;
+        if (Math.abs(a) > most) n.copy(was).applyAxisAngle(h, Math.sign(a) * most);
+      }
+      held[i] = n.clone();
+      return { w: g.p.clone().addScaledVector(n, -g.r).addScaledVector(h, -PALM), h, n, g };
     };
-    return [one(p, q, sh[0]), one(q, p, sh[1])];
+    return [one(p, q, sh[0], 0), one(q, p, sh[1], 1)];
+  }
+
+  // hands that would bend further on their forearms than a wrist goes, turned towards the forearm on what they hold (G:
+  // match's, H: the elbows' poles). The wrist moves with the hand, and the elbow with it: three rounds
+  easeWrists(pose, G, H) {
+    const S = new THREE.Vector3(), E = new THREE.Vector3(), K = new THREE.Vector3(), ax = new THREE.Vector3();
+    G.forEach((x, i) => {
+      const arm = pose.arms[i];
+      arm.up.getWorldPosition(S); arm.low.getWorldPosition(E); arm.wrist.getWorldPosition(K);
+      const l1 = S.distanceTo(E), l2 = E.distanceTo(K);
+      for (let k = 0; k < 3; k++) {
+        twoBone(S, x.w, l1, l2, H[i], E);
+        const fore = K.copy(x.w).sub(E).normalize(), a = fore.angleTo(x.h) - WRIST_MAX;
+        if (a <= 0) break;
+        _q.setFromAxisAngle(ax.crossVectors(x.h, fore).normalize(), a);
+        x.h.applyQuaternion(_q); x.n.applyQuaternion(_q);
+        x.w.copy(x.g.p).addScaledVector(x.n, -x.g.r).addScaledVector(x.h, -PALM);
+      }
+    });
   }
 
   // elbows down, out and a little back
@@ -804,9 +841,9 @@ export class Birthday {
 
   // let go: the hands follow through towards the pool as the arms come down
   releaseHands() {
-    const push = this.v0.clone().multiplyScalar(0.07);
-    this.fT = this.fT.map((p) => p.clone().add(push));
-    this.hT = this.hT.map((p) => p.clone().add(push));
+    this.fT = this.fT.map((p) => p.clone());
+    this.hT = this.hT.map((p) => p.clone());
+    this.follow = this.v0.clone();
   }
 
   // +1 when arm i (0 = L) is on the figure's own +x side, else -1 (one rig: the same for all three)
@@ -887,38 +924,15 @@ export class Birthday {
     }
   }
 
-  // somebody waves with the left hand (a bag is carried in the right) from `at` on
-  wave(a, pose, hands, at, rate = 1) { this.waves.push({ a, pose, hands, at, rate }); }
+  // somebody waves (wave.js) from `at` on
+  wave(a, at, rate = 1) { this.waves.push({ a, at, rate }); }
 
-  waveArms(t) {
-    for (const q of [...this.waves]) {
-      const s = (t - q.at) * q.rate, h = q.a.holder;
-      if (s < 0) continue;
-      if (s >= WAVE_T || !q.pose.ok || !q.hands.ok) {
-        q.pose.release(0); q.hands.curl(0, 0);
-        this.waves.splice(this.waves.indexOf(q), 1);
-        continue;
-      }
-      // (from and back to where the clip has the hand)
-      const sg = this.armSide(0), now = this.armsOf(q.a, q.pose)[0];
-      const rest = { d: now.w.clone().normalize(), l: now.w.length() / now.len, p: new THREE.Vector3(0.2, 0, -1).normalize() };
-      rest.d.x *= sg;
-      const k = along([{ t: 0, ...rest }, ...WAVE, { t: WAVE_T, ...rest }], s, _at);
-      const up = ease((s - 0.35) / 0.35) * (1 - ease((s - 1.5) / 0.35));
-      const swing = Math.sin((s - 0.6) * 12.5);
-      const v = k.d.clone().multiplyScalar(k.l * now.len);
-      v.x += 0.075 * up * swing;
-      v.x *= sg; k.p.x *= sg;
-      const sh = h.worldToLocal(q.pose.arms[0].up.getWorldPosition(new THREE.Vector3()));
-      q.pose.applyArm(0, h.localToWorld(v.add(sh)), k.p.applyQuaternion(h.quaternion), Math.min(ease(s / 0.12), ease((WAVE_T - s) / 0.12)), true);
-      // the palm towards whom they wave at, the hand trailing the forearm's swing, the fingers open
-      const arm = q.pose.arms[0], n = new THREE.Vector3(0, 0, 1).applyQuaternion(h.quaternion);
-      const hand = arm.wrist.getWorldPosition(new THREE.Vector3()).sub(arm.low.getWorldPosition(_v)).normalize();
-      hand.addScaledVector(_v.set(sg, 0, 0).applyQuaternion(h.quaternion), -0.22 * Math.cos((s - 0.6) * 12.5)).normalize();
-      n.addScaledVector(hand, -n.dot(hand)).normalize();
-      q.hands.grip([{ h: hand, n }, null], 0, 0, [up, 0]);
-      q.hands.curl(0, up * q.hands.curlFor(0.4));
-    }
+  startWaves(t) {
+    this.waves = this.waves.filter(({ a, at, rate }) => {
+      if (t < at) return true;
+      play(a, 'emote-yes', { once: true, fade: 0.25, speed: rate });
+      return false;
+    });
   }
 
   finish() {
