@@ -39,11 +39,12 @@ paths:
   - 심은 것 하나를 제자리에서 고치려면 `find_at(목록, x, y, 종류)`. 그 자리에 없으면 멈춘다. 목록 번호(`trees[3011]`)로 새로 적지 않는다.
   - 새로 쓰는 파일은 `outputs.path(…)` · `outputs.rgb(…)` · `outputs.json(…)` 으로 낸다(직접 `open(…, 'w')` 하지 않음). 다 만든 데이터의 검사는 `tools/campus_out.py` 의 `check` 에 더한다.
   - 두 모듈을 고치면 `.venv/bin/python tools/campuskit_test.py` 를 돌린다.
-- `build_campus.py` 의 「주차 칸」부터 「땅 지도」 앞까지는 장소마다 함수 하나(`park_lots` … `late_ground_paint`)이고, 만든 바로 뒤에 그 차례로 부른다.
+- `build_campus.py` 의 「주차 칸」부터 끝까지는 장소나 하는 일마다 함수 하나이고, 만든 바로 뒤에 그 차례로 부른다. 주차 칸 ~ 땅 칠은 `park_lots` … `late_ground_paint`, 땅 지도는 `prune_walk_stubs` … `sfs97_halls`, 해발로는 `datum_field` … `settle_cars97` 이다. 그 아래로 최상위에는 연석(`curb_runs`)의 상수와 파일로 내보내는 문장만 남아 있다.
   - 읽는 것은 인자로 받고, 뒤에서 읽는 것만 돌려준다. 임시 이름(`_h` · `q_`)은 함수 안에 둔다. 대문자 상수와 다른 함수는 전역 그대로 읽는다.
+  - 앞의 함수가 읽는 전역(`_entry` 가 읽는 `_bp_all`)도 제자리에서 고친다(`_bp_all[:] = …`). 함수 안에서 다시 대입하면 앞의 함수는 옛 목록을 읽고, 오류는 나지 않는다.
   - 함수 안에서 `trees = […]` 처럼 다시 대입하면 밖의 목록은 그대로다. `trees[:] = …` 로 제자리에서 고치거나 돌려준다.
   - 새 단계를 더할 때도 이렇게 쓴다. 최상위에서 다시 대입되는 이름이 늘면 `campuskit_test.py` 가 실패한다.
-  - 아직 나누지 않은 곳: 「땅 지도」와 「해발로」는 밖으로 나가는 이름이 거의 없어 다음 차례로 알맞다. 「정문 둘레」 ~ 「Save」는 앞의 함수(`ground_h` · `harmonic_fill` · `jk_grade`)가 전역 `Hn` 을 읽는데 그 구간이 `Hn` 을 다시 대입하므로, 그 함수들이 `Hn` 을 인자로 받게 한 뒤에 나눈다. 심는 단계(「정문 둘레」 위)는 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
+  - 아직 나누지 않은 곳: 「정문 둘레」 ~ 「Save」는 앞의 함수(`ground_h` · `harmonic_fill` · `jk_grade`)가 전역 `Hn` 을 읽는데 그 구간이 `Hn` 을 다시 대입하므로, 그 함수들이 `Hn` 을 인자로 받게 한 뒤에 나눈다. 심는 단계(「정문 둘레」 위)는 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
 - `blender/build.py` 에 새 부분을 더할 때는 `@part('이름')` 을 단 함수로 쓴다. 관목 · 차 · 소품의 새 종류는 `SHRUBS` · `CARS` · `PROPS` 에, 캠퍼스의 새 구조물은 `SITE_WORKS` 에 더한다.
 - 땅을 칠할 때는 `draw_line` / `draw_poly` 를 쓴다. 따로 그린 층은 `_ypaint` 로 칠하고 `_YN` 에 이름을 단 뒤 `splat_aa` 에 넣는다. 게임이 읽는 땅 지도는 이 기록을 8배로 다시 그린 것이다.
 - `blender/materials.json` 은 손으로 맞춘 형식이라 글로 덧붙인다. 웹 사본 `web/public/data/materials.json` 은 json.dump 로 다시 쓴다. 웹 사본에 없는 재질은 자홍색으로 나온다.
