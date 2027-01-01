@@ -155,13 +155,23 @@ LINK97 = dict(u=(21.7, 26.5), v=(7.45, 33.3), top=38.7)
 SOUTH_STEP97 = dict(u=23.0, v=9.3, top=40.4)
 AWNING97 = dict(v=(2.7, 7.5), out=1.2, z=(40.4, 39.6), white=((3.15, 3.8), (4.35, 5.0), (5.5, 6.17), (6.75, 7.45)))
 # 북쪽: 덱이 별관 벽까지 이어지고, 그 동쪽은 본동과 별관 사이를 별관 동쪽 끝까지 메운 낮은 이음 동(지붕 39.7 m, 갓 40.4 m).
-# v0: 그 서쪽 벽. 북쪽 가는 게임의 별관 남쪽 벽(OSM 자리)까지. 벽과 층수는 모름
-NLINK97 = dict(v0=8.3, top=40.35, annex=((25.68, -27.72), (55.93, -35.41)))
-# 옥탑: 본동 지붕(판 52.5 m) 위 큰 상자 둘과 그 북쪽 계단실. 네 장이 그 높이의 면에서 같은 자리(56.1 m), 남쪽 반은 53.7 ~ 55.9 m
-# 로 갈려 가운데 값
-PENT97 = [dict(u=(51.4, 69.6), v=(9.0, 33.5), top=56.1), dict(u=(39.4, 51.4), v=(9.0, 33.5), top=54.6),
-          dict(u=(69.6, 72.8), v=(15.8, 24.6), top=56.1)]
+# v0: 그 서쪽 벽. 북쪽 가는 별관 남쪽 벽까지. 벽과 층수는 모름
+NLINK97 = dict(v0=8.3, top=40.35)                # (북쪽 가: ANNEX97 의 남쪽 벽)
+# 옥탑: 본동 지붕(판 52.5 m) 위 큰 상자와 그 북쪽 계단실. 네 장이 그 높이의 면에서 같은 자리(56.1 m). 남쪽 반은 스캔에서
+# 53.7 ~ 55.9 m 로 갈렸으나, 카메라를 푼 지상 사진 두 장(stud2.jpg 1996년 여름, 1997_학생회관.jpg)에서 처마선이 u 69.3 에서
+# 37.8 까지 한 높이로 곧다(reference/고증/3.3 「1997년 사진의 카메라」)
+PENT97 = [dict(u=(39.0, 69.6), v=(9.0, 33.5), top=56.1), dict(u=(69.6, 72.8), v=(15.8, 24.6), top=56.1)]
 BAY97 = 0.99                                   # 스크린의 한 칸(2025년 정면: 57.5 칸이 57 m)
+# 스크린의 높이(해발): 창턱 줄 셋(ledges), 맨 위 아치의 꼭대기(top)와 그 위로 솟은 핀의 끝(tip), 1층 위로 늘어진 아치의 발(foot),
+# 1층 천장(soffit), 지붕 판(roof). 1997년 사진의 카메라와 2025년 정면 사진의 비(칸 0.99 m)가 0.2 m 안에서 같음
+SCREEN97 = dict(ledges=(41.9, 45.7, 49.5), top=53.25, tip=53.7, foot=39.8, soffit=40.9, roof=52.6)
+# 옥상의 단파 안테나(1997년 사진: 돛대 하나에 긴 살 여덟): 돛대의 자리(u, v)와 살이 걸린 높이, 가로대의 길이 · 살의 길이
+ANTENNA97 = dict(at=(74.0, 9.3), z=56.0, boom=4.8, n=8, half=3.6)
+# 별관: 외곽은 OSM 남서 모서리의 틀(annexyard97.annex_xy: u 남쪽 면을 따라 동쪽, v 서쪽 면을 따라 북쪽). 서쪽 벽은 OSM 의 선
+# 그대로(스캔의 바깥 줄 u -0.2 ± 0.25, 안쪽 난간 u 1.3), 남쪽 v 2.35(사진 2.32, 스캔 일곱 장 2.3 ~ 2.5), 동 · 북쪽은 스캔의 갓.
+# 높이(해발): 난간 끝 top, 안쪽 지붕 roof, 2층 창 w2 · 1층 창 w1(아래 · 위), 2층 창턱 lip. bays: 서쪽 면의 창 칸(v)
+ANNEX97 = dict(id=1444448646, u=(0.0, 34.6), v=(2.35, 25.6), top=41.15, roof=40.5, w2=(37.83, 39.7), w1=(34.05, 35.93), lip=(37.7, 37.85),
+               bays=((2.87, 7.95), (8.65, 13.75), (14.45, 19.55), (20.25, 25.1)), inner=1.3, joint=0.98, pipe=2.5, door=11.4)
 
 
 def uv97(u, v):
@@ -299,9 +309,26 @@ def outline():
     return [[round(x, 2), round(y, 2)] for x, y in list(orient(p, 1.0).exterior.coords)[:-1]]
 
 
+def annex_outline():
+    """별관의 외곽(남서 · 남동 · 북동 · 북서), 캠퍼스 (x, y)"""
+    import annexyard97
+    (u0, u1), (v0, v1) = ANNEX97['u'], ANNEX97['v']
+    return [tuple(round(c, 2) for c in annexyard97.annex_xy(u, v)) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+
+
+def annex_plan(base):
+    """blender/landmarks.py union_annex 가 쓰는 것(campus.json buildings[] 'annex97'): 높이는 건물 base 에서의 m, 자리는 벽을 따라 잰 m"""
+    import annexyard97
+    d, rel = ANNEX97, lambda z: round(z - base, 2)
+    return dict(h_top=rel(d['top']), h_roof=rel(d['roof']), h_w2=[rel(z) for z in d['w2']], h_w1=[rel(z) for z in d['w1']],
+                h_lip=[rel(z) for z in d['lip']], bays=[[round(a - d['v'][0], 2), round(b - d['v'][0], 2)] for a, b in d['bays']],
+                inset=d['inner'], joint=d['joint'], pipe=round(d['pipe'] - d['v'][0], 2), door=round(d['door'] - d['v'][0], 2),
+                vent=list(annexyard97.VENT))
+
+
 def nlink_corners():
     """북쪽 이음 동의 네 모서리: 본동 북쪽 면(0.2 m 안쪽)에서 별관 남쪽 벽(0.1 m 안쪽)까지"""
-    a, b = (np.array(p) for p in NLINK97['annex'])
+    a, b = (np.array(p) for p in annex_outline()[:2])
     ua, va = (float(c) for c in to_uv97(*a))
     ub, vb = (float(c) for c in to_uv97(*b))
     un = lambda v: ua + (ub - ua) * (v - va) / (vb - va) + 0.1
@@ -319,7 +346,10 @@ def landmark():
     """blender/landmarks.py union 이 쓰는 것(campus.json buildings[] 'union97'): 높이는 바닥에서의 m, 자리는 캠퍼스 (x, y)"""
     hw = STAIR['w'] / 2
     rel = lambda z: round(z - BASE, 2)                  # (해발 -> 건물 base(바닥 0.3 m 밑)에서의 높이)
+    s = SCREEN97
     return dict(storeys=STOREYS, parapet=DECK['parapet'], bay=BAY97,
+                screen=dict(ledges=[rel(z) for z in s['ledges']], **{'h_' + k: rel(s[k]) for k in ('top', 'tip', 'foot', 'soffit', 'roof')}),
+                antenna=dict(at=list(uv97(*ANTENNA97['at'])), h=rel(ANTENNA97['z']), boom=ANTENNA97['boom'], n=ANTENNA97['n'], half=ANTENNA97['half']),
                 main=box_corners(MAIN97['u'], MAIN97['v']),
                 south=dict(c=box_corners(SOUTH97['u'], SOUTH97['v']), top=rel(SOUTH97['top']), floor=rel(SOUTH97['floor']),
                            storey=SOUTH97['storey'], step=round(SOUTH_STEP97['u'] - SOUTH97['u'][1], 2),

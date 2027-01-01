@@ -97,6 +97,8 @@
   ],
   "rough": 0.9
  },
+ "glass_dim": {"_doc": "안이 보이지 않는 어두운 창: 학생회관 덱 밑 층 · 별관 1층 (1997_학생회관.jpg)", "color": [0.025, 0.028, 0.03], "rough": 0.12, "metal": 0.0, "env": 0.9},
+ "paint_grey": {"_doc": "학생회관 별관의 옅은 녹회색 칠 벽 (1997_학생회관.jpg, blender/landmarks.py union_annex)", "weather": 0.4, "tex": "white_plaster_02", "tile": 3.0, "tint": [1.95, 2.32, 2.58], "rough": 0.85},
  "plaster_white": {
   "weather": 0.4,
   "tex": "white_plaster_02",

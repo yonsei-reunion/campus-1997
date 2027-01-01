@@ -53,7 +53,7 @@ import { CAR_BODY } from './carmesh.js';
 import * as nav from './nav.js';
 import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
-import { UNION_GATES, bankBoard, unionPart } from './studenthall-gates.js';
+import { UNION_GATES, bankBoardOut, unionPart } from './studenthall-gates.js';
 import { DigiCam } from './digicam.js';
 import { Cassette, TapeShop, loadTapes } from './tapes.js';
 import { BookTable } from './books.js';
@@ -1549,22 +1549,23 @@ async function main() {
       { gate: g.gate, part: g.part, deck, du });
   });
   for (const m of UNION_DOORS) m.all = UNION_DOORS;
-  // 한일은행 연세지점's board on the annex's west face. reference/1997_학생회관.jpg has a long board with a red mark at its
-  // left end over the windows of that face's south end bay (its words too small to read); the bank was on that floor
-  // (고증 3.3.3; its door inside only), and a bank's board hung there still in 2008. Drawn after 신촌지점's of June 1996
+  // 한일은행 연세지점's board on the annex's west face. reference/1997_학생회관.jpg has a board with a red mark at its left end
+  // low before the lights of that face's south end bay (its words too small to read); the bank was on that floor (고증
+  // 3.3.3; its door inside only), and a bank's board hung there still in 2008. Its place and size: 고증 4.5.4 「별관의 벽」
   {
     const b = campus.buildings.find((q) => q.name === '학생회관 별관');
     if (b && UNION_DOOR) {
       const [sw, , , nw] = b.footprint, len = Math.hypot(nw[0] - sw[0], nw[1] - sw[1]), t = [(nw[0] - sw[0]) / len, (nw[1] - sw[1]) / len], n = [-t[1], t[0]];      // (n: outwards, west)
       const c = document.createElement('canvas');
-      c.width = MOBILE ? 1024 : 2048; c.height = c.width / 8;
-      const tex = new THREE.CanvasTexture(c), draw = () => { bankBoard(c.getContext('2d'), c.width, c.height); tex.needsUpdate = true; };
+      c.width = MOBILE ? 480 : 960; c.height = c.width * 4 / 15;
+      const tex = new THREE.CanvasTexture(c), draw = () => { bankBoardOut(c.getContext('2d'), c.width, c.height); tex.needsUpdate = true; };
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       draw();
       document.fonts?.load('800 64px "Noto Sans KR"', '한일은행').then(draw).catch(() => {});
-      const W = 3.4, H = W / 8, s = 0.45 + W / 2, board = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+      const W = 1.9, H = W * 4 / 15, s = 0.3 + W / 2, edge = new THREE.MeshStandardMaterial({ color: '#cfcec4', roughness: 0.6 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.12), [edge, edge, edge, edge, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), edge]);
       board.name = 'union_bank_board';
-      board.position.set(sw[0] + t[0] * s + n[0] * 0.05, b.base + 2.78, -(sw[1] + t[1] * s + n[1] * 0.05));
+      board.position.set(sw[0] + t[0] * s + n[0] * 0.09, b.base + 0.95, -(sw[1] + t[1] * s + n[1] * 0.09));
       board.rotation.y = Math.atan2(n[0], -n[1]);
       scene.add(board);
     }

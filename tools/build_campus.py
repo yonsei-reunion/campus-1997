@@ -75,6 +75,7 @@ import appen97
 import audnorth97
 import chapel97
 import union97
+import annexyard97
 import gyoyuk97
 import annex97
 import bill97
@@ -264,9 +265,12 @@ ANNEX_1997 = dict(id=1444448646, osm_nw=(31.91, -1.15), osm_ne=(63.48, -9.21), n
 _anw, _ane = np.array(ANNEX_1997['osm_nw']), np.array(ANNEX_1997['osm_ne'])
 _aw = np.array([25.68, -27.72]) - _anw
 _ae = np.array([55.93, -35.41]) - _ane
-LATE_FOOTPRINT_1997[ANNEX_1997['id']] = [(25.68, -27.72), (55.93, -35.41)] + [
+ANNEX_OLD = [(25.68, -27.72), (55.93, -35.41)] + [
     tuple(round(float(v_), 2) for v_ in p_ + unit(d_) * ANNEX_1997['north_in'])
     for p_, d_ in ((_ane, _ae), (_anw, _aw))]                        # (NE and NW moved down the east and west walls)
+# (the outline the planting was cleared for; the hall stands on the scans' one since 2027-01: its west wall on OSM's line,
+# the south one 2.35 m north of it where the scans' coping and the 1997 photo's corner agree, tools/union97.py ANNEX97)
+LATE_FOOTPRINT_1997[ANNEX_1997['id']] = union97.annex_outline()
 # 연합신학대학원 (1964.12 - 2003.1; reference/고증/3.1 「3.1.1」): OSM's outline is the 신학관 of 2005, an L of 17 x 53 m
 # and a south wing.  The 1997-07-28 vertical aerial photos have one pale gabled roof where its west wing stands, on
 # the same axis (within 0.3 deg): 11.9 x 30.8 m, the six frames of both flight lines within 0.15 m of each other at
@@ -6477,7 +6481,7 @@ LANDMARKS = [
          title='언더우드관 · 스팀슨관 · 아펜젤러관', year='1920s',
          credit='사진: Tungdangthanh · Wikimedia Commons, CC BY-SA 4.0 (2016년) · 연세대학교 홈페이지 (1996년, 동상과 본관) · 다음 카페 「훌리건 천국」 이호성 (2024년)',
          text='백양로 끝, 담쟁이로 덮인 석조 건물들. 언더우드관 앞 정원을 사이에 두고 스팀슨관과 아펜젤러관이 마주 선다.'),
-    dict(id='events', name='학생회관 앞 게시판', pos=[9, -36], r=9, photo=['photos/marathon_1997.jpg', 'photos/daedongje_1997.jpg', 'photos/yongo_1997.jpg', 'photos/cheer_1997.jpg', 'photos/yongo_banner_1997.jpg'],
+    dict(id='events', name='학생회관 앞 게시판', pos=list(annexyard97.BOARD), r=9, photo=['photos/marathon_1997.jpg', 'photos/daedongje_1997.jpg', 'photos/yongo_1997.jpg', 'photos/cheer_1997.jpg', 'photos/yongo_banner_1997.jpg'],
          title='신촌 캠퍼스 1997 · 그때 우리는', year='1997',
          text='4월 마라톤대회, 5월 빗속의 대동제, 9월 정기 연고전 출정식과 응원제.'),
     dict(id='yongjae', name='용재관', pos=[64.2, 127.7], r=18,
@@ -8049,6 +8053,11 @@ SITES_NEW_1997.add(kli97.KLI)
 KLI_PLAN = kli97.plan()
 KLI_PLAN['round'] = kli97.plan_round()         # (#233: the wall on to the yard's end, the rear porches, the plant yard)
 BASE_1997[kli97.KLI] = round(KLI_PLAN['floor'] - KLI_PLAN['fb'], 2)     # (the storey under the entrance floor)
+MED_SITES_RNG[ANNEX_1997['id']] = shapely.geometry.polygon.orient(Polygon(ANNEX_OLD).simplify(0.35), 1.0)
+_an_old = next({k_: v_ for k_, v_ in b_.items() if k_ != 'entry'} for b_ in buildings if b_['id'] == ANNEX_1997['id'])
+_an_old.update(footprint=ring_of(MED_SITES_RNG[ANNEX_1997['id']]), base=round(min(ground_h(*p_) for p_ in ANNEX_OLD), 2),
+               top_ground=round(max(ground_h(*p_) for p_ in ANNEX_OLD), 2))       # (as blender/generic.py built it: its draws' ghost)
+BASE_1997[ANNEX_1997['id']] = _an_old['base']
 LATE_SITES = []
 LATE_SITES_RNG = []        # (as the trees were first cleared: MED_SITES_RNG)
 for b in buildings:
@@ -8070,6 +8079,9 @@ for b in buildings:
         b.update(style='lm:kli', plan=KLI_PLAN, height=round(KLI_PLAN['floor'] + KLI_PLAN['z_ridge'] - b['base'], 2))
     if b['id'] == alumni97.ID:         # (blender/landmarks.py alumni: its own walls, roofs and porch; no generic door)
         b.update(style='lm:alumni', plan=ALUMNI_PLAN, height=round(ALUMNI_PLAN['cross']['apex'], 2))
+    if b['id'] == ANNEX_1997['id']:    # (blender/landmarks.py union_annex: the photo's walls and lights; no generic door)
+        b.update(style='lm:union_annex', annex97=union97.annex_plan(b['base'] - float(datum.tilt(*datum.centroid(b['footprint'])))))
+        b['height'] = b['annex97']['h_top']
     if b['id'] == chapel97.CHAPEL:     # (blender/landmarks.py chapel: the hall's flat roof over its floor; out['chapel97'])
         b['height'] = round(chapel97.PARTS['hall'][1] - chapel97.FLOOR, 2)
     if b['id'] == BILL:                # (blender/generic.py billingsley_roof: the blocks and their roofs)
@@ -9319,7 +9331,7 @@ ANNEX_ISLAND_RNG = LineString([(16.5, -22.9), (16.5, -46.4)]).buffer(2.7)
 ANNEX_ISLAND = Polygon([(13.4, -21.7), (20.4, -21.7), (15.95, -38.4), (15.45, -38.4)]).union(Point(15.7, -38.4).buffer(0.75, 16))
 ANNEX_YARD = Polygon([(8.5, -21.0), (11.5, -21.0), (11.5, -56.7), (17.0, -59.5), (18.3, -56.0), (40.0, -56.0), (40.0, -1.0),
                       (8.5, -1.0)]).difference(unary_union([Polygon(b_['footprint']) for b_ in buildings])) \
-    .difference(unary_union([Polygon(LATE_FOOTPRINT_1997[ANNEX_1997['id']]), ANNEX_ISLAND, AUD_RAMP_BAND, AUD_BANK_POLY,
+    .difference(unary_union([Polygon(ANNEX_OLD), ANNEX_ISLAND, AUD_RAMP_BAND, AUD_BANK_POLY,
                              bline.buffer(ROAD_HALF), ramp_strip(-AUD_RAMP['w'] / 2 - 1.0, AUD_RAMP['w'] / 2 + AUD_RAMP['walk'],
                                                                  -AUD_RAMP['mouth'] - 1.0, AUD_RAMP['run'])] + AUD_TREE_BEDS))
 _n0 = (len(shrubs), len(props), len(cars))
@@ -12192,6 +12204,9 @@ for _ly in ('_yp', '_yg', '_gp', '_gd', '_gw'):
 draw_poly('pavers', _afa, 0, pre=False)
 draw_poly('dirt', _afa, 0, pre=False)
 draw_poly('asphalt', _afa, pre=False)
+# 학생회관 별관 · 덱 앞마당 (tools/annexyard97.py, reference/고증/4.5.4 「앞마당의 화단과 연석: 사진과 스캔」): the two islands,
+# the long bed before the deck, the west lawn's kerbs and the knoll at the drive's foot over whatever was painted there
+annexyard97.paint(SPLAT_OPS, draw_poly)
 _aa = splat_aa(['asphalt', 'pavers', 'dirt', '_yz', '_yg', '_yp', '_gd', '_gp', '_ga', '_gw', '_gf'])
 spl_aa = np.stack([_aa['asphalt'], _aa['pavers'], ndimage.gaussian_filter(_aa['dirt'], 0.7)], -1)
 _yzA, _ygA = _aa['_yz'] / 255.0, _aa['_yg'] / 255.0
@@ -13558,6 +13573,7 @@ for i_, b_ in enumerate(out['buildings']):
 # 한국어학당 (tools/kli97.py): the roof clutter the plain brick hall drew in its place is drawn by a ghost there
 RND_GHOSTS.append({**_kli_old, 'at': next(i_ for i_, b_ in enumerate(out['buildings']) if b_['id'] == kli97.KLI)})
 # 동문회관 (tools/alumni97.py): the same for the white box it was
+RND_GHOSTS.append({**_an_old, 'at': next(i_ for i_, b_ in enumerate(out['buildings']) if b_['id'] == ANNEX_1997['id'])})
 RND_GHOSTS.append({**_alm_old, 'at': next(i_ for i_, b_ in enumerate(out['buildings']) if b_['id'] == alumni97.ID)})
 # the far ring as it was where 동네 땅 changed it (town97.far_ring): web/src/terrain.js's far forest and city decide on
 # these, so that their draws stay as they were; 해발 as terrain_far.bin is written below (float32, shortest decimals)
@@ -14493,6 +14509,7 @@ out['paths'] += seomunway97.paths()
 out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])
 print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
     len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
+print('학생회관 별관 · 덱 앞마당:', annexyard97.plant(out, find_at, AUD_RAMP_BAND))
 # 세운 차끼리 겹친 곳 (tools/cars97.py step_apart, reference/고증/2.10): 스캔에서 읽은 자리에 게임의 차 모형을 놓으면 이웃한 두
 # 차의 모서리가 겹치는 데가 있다(2026-12-18 에 열세 쌍, 0.05 ~ 0.31 m²). 겹친 두 차만 서로 반대로 비켜 놓는다. 맨 끝에:
 # 땅 · 심기 · 차로는 옮기기 전의 자리로 이미 정해졌고, 뽑기 없음

@@ -477,25 +477,28 @@ def union_deck(mb, b, L, W, u97, x_south=None, x_annex=None):
     yb = -W / 2                                              # the screen's face
     gfn = local_ground(mb)
     # the deck: a solid block from under the yard to the floor, its front wall white up to the parapet's top
-    mb.prism([(xn, yd), (xs, yd), (xs, yb + 0.3), (xn, yb + 0.3)], -7.0, zf, 'stone_white', 'pavers')
+    mb.prism([(xn, yd), (xs, yd), (xs, yb + 0.3), (xn, yb + 0.3)], -7.0, zf, 'plaster_white', 'pavers')
     P, Le, tt, nn = edge_P((xn, yd), (xs, yd))
     for s0, s1 in ((0.0, gap0 - xn), (gap1 - xn, Le)):
         if s1 - s0 < 0.3:
             continue
-        flat_wall(mb, P, s0, s1, zf, zf + ph, 'stone_white')                       # parapet, outer face
-        mb.quad(P(s0, zf + ph, 0), P(s1, zf + ph, 0), P(s1, zf + ph, -t), P(s0, zf + ph, -t), 'stone_white')   # top
-        mb.quad(P(s1, zf, -t), P(s0, zf, -t), P(s0, zf + ph, -t), P(s1, zf + ph, -t), 'stone_white')   # inner face
-        mb.quad(P(s1, zf, 0), P(s1, zf, -t), P(s1, zf + ph, -t), P(s1, zf + ph, 0), 'stone_white')     # ends
-        mb.quad(P(s0, zf, -t), P(s0, zf, 0), P(s0, zf + ph, 0), P(s0, zf + ph, -t), 'stone_white')
-        # the storey under the deck: a band of dark glazing from 0.4 m over the yard to 0.3 m under the floor
-        k = s0 + 0.6
+        flat_wall(mb, P, s0, s1, zf, zf + ph, 'plaster_white')                       # parapet, outer face
+        mb.quad(P(s0, zf + ph, 0), P(s1, zf + ph, 0), P(s1, zf + ph, -t), P(s0, zf + ph, -t), 'plaster_white')   # top
+        mb.quad(P(s1, zf, -t), P(s0, zf, -t), P(s0, zf + ph, -t), P(s1, zf + ph, -t), 'plaster_white')   # inner face
+        mb.quad(P(s1, zf, 0), P(s1, zf, -t), P(s1, zf + ph, -t), P(s1, zf + ph, 0), 'plaster_white')     # ends
+        mb.quad(P(s0, zf, -t), P(s0, zf, 0), P(s0, zf + ph, 0), P(s0, zf + ph, -t), 'plaster_white')
+        # the storey under the deck: one dark band of glass between white piers, its head 0.7 m under the floor (the 1997
+        # photo with its camera solved: 33.95 - 35.9 m, piers of 0.5 m at u 82.4, 75.5: every 6.85 m from the north end)
+        k = s0
         while k < s1 - 0.8:
-            k1 = min(k + 2.4, s1 - 0.6)
-            gz = max(gfn(*(P(k + (k1 - k) * f_, 0.0)[:2])) for f_ in (0.0, 0.5, 1.0)) + 0.4
-            if zf - 0.3 - gz > 0.8:
-                glass_run(mb, P, k, k1, gz, zf - 0.3, 0.06, [], hall=False)
-                mb.quad(P(k, gz, 0.06), P(k1, gz, 0.06), P(k1, gz, 0.0), P(k, gz, 0.0), 'stone_white')
-            k = k1 + 0.3
+            j_ = math.floor((k - 1.85) / 6.85 + 1e-6) + 1                  # (the next pier's number, its two sides)
+            pa, pb = 1.35 + 6.85 * j_, 1.85 + 6.85 * j_
+            k0, k1 = max(k, s0 + (0.35 if s0 > 0.1 else 0.0)), min(pa, s1 - 0.35)
+            if k1 - k0 > 0.8:
+                gz = max(gfn(*(P(k0 + (k1 - k0) * f_, 0.0)[:2])) for f_ in (0.0, 0.5, 1.0)) + 0.12
+                if zf - 0.7 - gz > 0.8:
+                    union_band(mb, P, k0, k1, gz, zf - 0.7)
+            k = pb
     # south of the deck the same storey looks out of the plinth onto the forecourt (only where the deck stops short of
     # the block's south end: the 1997 deck runs on past it to the low link)
     P2, Le2, _, _ = edge_P((xs, yb - 0.3), (L / 2, yb - 0.3))
@@ -511,23 +514,26 @@ def union_deck(mb, b, L, W, u97, x_south=None, x_annex=None):
         sg = 1 if x_ == xn else -1
         if (x_ == xs and x_south is not None) or (x_ == xn and x_annex is not None):
             continue                                         # (the south wing's wall; the bridge to the annex)
-        mb.box((x_ + sg * t / 2, (yd + yb) / 2, zf + ph / 2), (t, yb - yd, ph), 'stone_white')
+        mb.box((x_ + sg * t / 2, (yd + yb) / 2, zf + ph / 2), (t, yb - yd, ph), 'plaster_white')
     if x_annex is not None:
         # the deck goes on at its own level to the annex's wall, its parapet unbroken (the July 1997 scans: 36.4 - 37.1 m
         # as far as the annex), from there east to the wall of the low link (union(): nlink). Whether one could pass
         # under it is not known: closed like the rest of the deck's front
         ye = yb + (u97['nlink']['v0'] if u97.get('nlink') else 0.3)
-        mb.quad((x_annex, yd, -7.0), (xn, yd, -7.0), (xn, yd, zf), (x_annex, yd, zf), 'stone_white')
+        Px, Lx, _, _ = edge_P((x_annex, yd), (xn, yd))
+        flat_wall(mb, Px, 0, Lx, -7.0, zf, 'plaster_white')
+        gz = max(gfn(*(Px(Lx * f_, 0.0)[:2])) for f_ in (0.0, 0.5, 1.0)) + 0.12
+        union_band(mb, Px, 0.1, Lx, gz, zf - 0.7)               # (the photo: the same dark band as far as the annex)
         # (the floor in a grid with its joints clear of the walls: the bake reads a quad this small at its corners only)
-        gx = (x_annex, x_annex + 0.5, xn)
+        gx = [x_annex, x_annex + 0.5] + [x_annex + 0.5 + (xn - x_annex - 0.5) * k_ / 4 for k_ in range(1, 5)]
         gy = (yd + t, yd + t + 0.6, (yd + ye) / 2, ye - 0.6, ye)
         for x0_, x1_ in zip(gx, gx[1:]):
             for y0_, y1_ in zip(gy, gy[1:]):
                 mb.quad((x0_, y0_, zf), (x1_, y0_, zf), (x1_, y1_, zf), (x0_, y1_, zf), 'pavers')
-        mb.box(((x_annex + xn) / 2, yd + t / 2, zf + ph / 2), (xn - x_annex, t, ph), 'stone_white')
+        mb.box(((x_annex + xn) / 2, yd + t / 2, zf + ph / 2), (xn - x_annex, t, ph), 'plaster_white')
     # the flight down to the yard (the 2009 photo: seventeen or eighteen low granite risers between white cheeks)
     stair_flight(mb, xc, yd, sw, zf, landing=u97['stair']['landing'], tread=u97['stair']['tread'], flare=0.0, cheek=cheek,
-                 cheek_mat='stone_white', rail=False, gfn=gfn, risers=u97['stair']['risers'], mat='stone_step')
+                 cheek_mat='plaster_white', rail=False, gfn=gfn, risers=u97['stair']['risers'], mat='stone_step')
     # the deck's walked floor, from the parapet to the glazing under the arcade (the flight's landing face meets it), in
     # 3 m strips: the walk faces go down to sea level by the datum at their own place (common.to_sea), the hall by its
     # one value, and by 학생회관 별관's north end the two part by up to 0.2 m: each corner is lifted by the difference
@@ -570,6 +576,290 @@ def union_door(mb, P, s0, s1, z0, h, leaves=2, d=0.05, wall=None, canopy=0.0):
     if canopy:
         t_ = Vector(P(1.0, 0.0)) - Vector(P(0.0, 0.0))
         mb.box(P((s0 + s1) / 2, z0 + h + 0.42, canopy / 2), (s1 - s0 + 0.8, canopy, 0.12), 'stone_white', rotz=math.atan2(t_.y, t_.x))
+
+
+def union_band(mb, P, s0, s1, z0, z1, d=0.02, step=1.7):
+    """A dark strip of lights laid on a wall: panes of step m behind thin mullions and one rail, a light sill (the storey
+    under the deck, the 1997 photo)"""
+    n = max(1, int(round((s1 - s0) / step)))
+    cuts = [s0 + (s1 - s0) * k / n for k in range(1, n)]
+    glass_run(mb, P, s0, s1, z0, z1, d, cuts, glass='glass_dim')
+    for c in cuts:
+        flat_wall(mb, P, c - 0.03, c + 0.03, z0, z1, 'frame_dark', d=d + 0.015)
+    zm = z0 + (z1 - z0) * 0.62
+    flat_wall(mb, P, s0, s1, zm - 0.025, zm + 0.025, 'frame_dark', d=d + 0.015)
+    mb.quad(P(s0, z0, d + 0.1), P(s1, z0, d + 0.1), P(s1, z0, d), P(s0, z0, d), 'plaster_white')
+    flat_wall(mb, P, s0, s1, z0 - 0.1, z0, 'plaster_white', d=d + 0.1)
+
+
+def union_ground_floor(mb, L, W, sc, g, bay):
+    """The glazed storey behind the deck, 2 m in from the screen: a light a bay wide, dark mullions, a transom and a rail;
+    a pier of 0.6 m every six bays; white blinds behind most of the lights north of the door (the 1997 photo; the 2025 one
+    has the same glazing).  The columns at the four corners stand free under the screen"""
+    rnd = random.Random(1997)
+    core = rect(L - 4, W - 4)
+    for i in range(4):
+        P, Le, t, n = edge_P(core[i], core[(i + 1) % 4])
+        nb = int(round(Le / bay))
+        w = Le / nb
+        glass_run(mb, P, 0, Le, 0.3, g, 0.0, [k * w for k in range(1, nb)], hall=False)
+        west = n.y < -0.5
+        for k in range(nb + 1):
+            s = k * w
+            flat_wall(mb, P, max(0, s - 0.045), min(Le, s + 0.045), 0.3, g, 'frame_dark', d=0.05)
+            # (the piers: the first 5.1 m from the north end, the door's three bays clear of them)
+            if k % 6 == 5 and k < nb - 1:
+                mb.box((*P(s + w / 2, 0, 0.06)[:2], (g + 0.3) / 2), (0.62, 0.24, g - 0.3), 'plaster_white', rotz=math.atan2(t.y, t.x),
+                       skip=('top', 'bottom'))
+            elif west and k < nb and s < Le * 0.42 and rnd.random() < 0.8:
+                for z0, z1 in ((0.95, 2.02), (2.08, 3.2)):
+                    if rnd.random() < 0.9:
+                        flat_wall(mb, P, s + 0.045, s + w - 0.045, z0, z1, 'plaster_white', d=0.012)
+        for z in (0.9, 2.05, 3.25):
+            flat_wall(mb, P, 0, Le, z - 0.035, z + 0.035, 'frame_dark', d=0.045)
+    for x in (-L / 2 + 0.75, L / 2 - 0.75):
+        for y in (-W / 2 + 0.75, W / 2 - 0.75):
+            mb.box((x, y, g / 2 + 0.15), (0.6, 0.6, g - 0.3), 'plaster_white', skip=('top', 'bottom'))
+    o = rect(L, W)
+    for i in range(4):
+        P, Le, t, n = edge_P(o[i], o[(i + 1) % 4])
+        mb.quad(P(0.3, g, -0.3), P(2.0, g, -2.0), P(Le - 2.0, g, -2.0), P(Le - 0.3, g, -0.3), 'plaster_white')       # (the soffit)
+
+
+def union_screen(mb, P, Le, sc, bay, rnd):
+    """학생회관's precast screen on one face (the 1997 photo with its camera solved, the 2025 front; reference/고증/3.3
+    「외벽 스크린의 짜임」).  Fins run unbroken from the feet of the arches over the ground floor to points standing free over
+    the roof's edge; between them, a storey: a thin ledge, a lancet light, two ribs that spring from the fins low down,
+    cross over the light's head and meet the next fin high up, and from there a pointed arch up to the next ledge.  The
+    lowest course has the arches alone, open below.  There is no parapet: the sky shows between the fins' points"""
+    post = 0.3
+    n = max(2, int(round((Le - 2 * post) / bay)))
+    w = (Le - 2 * post) / n
+    DS, DG, DB = -0.24, -0.46, -0.34                 # the panels' face, the glass, the back of the top and the lowest course
+    fh = 0.07                                         # half a fin
+    l1, l2, l3 = sc['ledges']
+    st = l2 - l1
+    tip, foot, top = sc['h_tip'], sc['h_foot'], sc['h_top']
+    white, panel = 'plaster_white', 'stone_panel'
+    el = lambda x: math.sqrt(max(0.0, 1.0 - (1.0 - x) ** 2))
+    cross = lambda x, lo: lo + (2.85 - lo) * el(x)                              # a rib from a fin's foot over the light to the next fin
+    lanc = lambda x, hi: 2.85 + (hi - 2.85) * el(0.62 * 2 * min(x, 1 - x)) / el(0.62)     # the pointed arch over it
+    XC, XL = (0.0, 0.1, 0.28, 0.5, 0.74, 1.0), (0.0, 0.14, 0.5, 0.86, 1.0)
+
+    def rib(s0, pts, r=0.035):
+        """a rib along pts (x in bays, z): its face, standing out more towards the fins, and its underside"""
+        q = []
+        for i, (x, z) in enumerate(pts):
+            a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+            dx, dz = (b[0] - a[0]) * w, b[1] - a[1]
+            ln = math.hypot(dx, dz)
+            q.append((s0 + x * w, z, -dz / ln * r, dx / ln * r, -0.05 - 0.09 * math.sin(math.pi * x)))
+        for (s, z, ns, nz, d), (s2, z2, ns2, nz2, d2) in zip(q, q[1:]):
+            mb.quad(P(s - ns, z - nz, d), P(s2 - ns2, z2 - nz2, d2), P(s2 + ns2, z2 + nz2, d2), P(s + ns, z + nz, d), white)
+            mb.quad(P(s2 - ns2, z2 - nz2, d2), P(s - ns, z - nz, d), P(s - ns, z - nz, DS), P(s2 - ns2, z2 - nz2, DS), panel)
+
+    # the posts at the corners, and the fins
+    for s0, s1 in ((0.0, post - fh), (Le - post + fh, Le)):
+        flat_wall(mb, P, s0, s1, foot, tip, white)
+        mb.quad(P(s0, tip, 0), P(s1, tip, 0), P(s1, tip, DB), P(s0, tip, DB), white)
+        mb.quad(P(s1, foot, 0), P(s0, foot, 0), P(s0, foot, DB), P(s1, foot, DB), panel)
+    for k in range(n + 1):
+        s = post + k * w
+        a, b = s - fh, s + fh
+        flat_wall(mb, P, a, b, foot, tip, white)
+        mb.quad(P(b, foot, 0), P(b, foot, DB), P(b, tip, DB), P(b, tip, 0), white)
+        mb.quad(P(a, foot, DB), P(a, foot, 0), P(a, tip, 0), P(a, tip, DB), white)
+        mb.quad(P(a, tip, 0), P(b, tip, 0), P(b, tip, DB), P(a, tip, DB), white)
+        mb.quad(P(b, foot, 0), P(a, foot, 0), P(a, foot, DB), P(b, foot, DB), panel)
+        mb.quad(P(b, top - 1.0, DB), P(a, top - 1.0, DB), P(a, tip, DB), P(b, tip, DB), white)
+    # the ledges
+    for z in (l1, l2, l3):
+        flat_wall(mb, P, post, Le - post, z - 0.05, z + 0.04, white, d=-0.03)
+        mb.quad(P(post, z + 0.04, -0.03), P(Le - post, z + 0.04, -0.03), P(Le - post, z + 0.04, DG), P(post, z + 0.04, DG), white)
+        mb.quad(P(Le - post, z - 0.05, -0.03), P(post, z - 0.05, -0.03), P(post, z - 0.05, DS), P(Le - post, z - 0.05, DS), panel)
+    for k in range(n):
+        s0 = post + k * w
+        a0, a1 = s0 + fh, s0 + w - fh
+        sm, hw = s0 + w / 2, 0.345 * w
+        for f, zl in enumerate((l1, l2, l3)):
+            zt = zl + st if f < 2 else top
+            za = zl + 0.04
+            zs = zl + 1.3                                                       # the light: upright to here, its head a lancet
+            head = [(sm - hw + 2 * hw * x, zs + (1.2 / el(0.5)) * el(x)) for x in (0.0, 0.07, 0.24, 0.5)]
+            arc = head + [(2 * sm - s, z) for s, z in head[-2::-1]]
+            o0, o1 = sm - hw, sm + hw
+            up = (lambda s: zt - 0.05) if f < 2 else (lambda s: zl + lanc((s - s0) / w, top - zl) + 0.05)
+            # the panel round it
+            edge = [(a0, za)] + [(o0, za)] + arc + [(o1, za)] + [(a1, za)]
+            for (s, z), (s2, z2) in zip(edge, edge[1:]):
+                if s2 - s > 1e-6:
+                    mb.quad(P(s, z, DS), P(s2, z2, DS), P(s2, up(s2), DS), P(s, up(s), DS), panel)
+                    if f == 2:                                                  # (the top course's edge and back)
+                        mb.quad(P(s, up(s), DS), P(s2, up(s2), DS), P(s2, up(s2), DB), P(s, up(s), DB), panel)
+                        mb.quad(P(s2, sc['h_roof'], DB), P(s, sc['h_roof'], DB), P(s, up(s), DB), P(s2, up(s2), DB), panel)
+            rim = [(o0, za)] + arc + [(o1, za)]
+            for p, q in zip(rim, rim[1:]):
+                mb.quad(P(*q, DS), P(*p, DS), P(*p, DG), P(*q, DG), panel)
+            mb.face([P(o0, za, DG), P(o1, za, DG)] + [P(s, z, DG) for s, z in arc[::-1]], 'glass_green')
+            dF = DG + 0.025
+            for z, h in ((za + 0.05, 0.05), (za + 0.58, 0.05), (za + 1.1, 0.045), (za + 1.66, 0.03)):       # two vents, two lights
+                flat_wall(mb, P, o0, o1, z - h, z + h, 'frame_dark', d=dF)
+            for s in (o0 + 0.03, o1 - 0.03):
+                flat_wall(mb, P, s - 0.03, s + 0.03, za, za + 1.1, 'frame_dark', d=dF)
+            if rnd.random() < 0.035:                                            # a vent pushed open at its foot
+                z0, z1 = za + 0.1, za + 0.53
+                q = [P(o0 + 0.05, z0, DG + 0.34), P(o1 - 0.05, z0, DG + 0.34), P(o1 - 0.05, z1, DG + 0.03), P(o0 + 0.05, z1, DG + 0.03)]
+                mb.quad(*q, 'frame_silver')
+                mb.quad(*q[::-1], 'frame_silver')
+            rib(s0, [(x, zl + cross(x, 1.2)) for x in XC])
+            rib(s0, [(1 - x, zl + cross(x, 1.2)) for x in XC[::-1]])
+            rib(s0, [(x, zl + lanc(x, zt - zl - 0.06)) for x in XL])
+        # the lowest course: the arches hanging over the ground floor
+        zl, lo = l1 - st, foot + 0.2 - (l1 - st)
+        low = [(s0 + x * w, zl + cross(min(x, 1 - x), lo)) for x in (fh / w, 0.14, 0.28, 0.5, 0.72, 0.86, 1 - fh / w)]
+        for (s, z), (s2, z2) in zip(low, low[1:]):
+            mb.quad(P(s, z, DS), P(s2, z2, DS), P(s2, l1 - 0.05, DS), P(s, l1 - 0.05, DS), panel)
+            mb.quad(P(s2, z2, DS), P(s, z, DS), P(s, z, DB), P(s2, z2, DB), panel)
+            mb.quad(P(s2, z2, DB), P(s, z, DB), P(s, l1 - 0.05, DB), P(s2, l1 - 0.05, DB), panel)
+        rib(s0, [(x, zl + cross(x, lo)) for x in XC])
+        rib(s0, [(1 - x, zl + cross(x, lo)) for x in XC[::-1]])
+        rib(s0, [(x, zl + lanc(x, st - 0.06)) for x in XL])
+
+
+def union_antenna(mb, A, z0):
+    """The short-wave beam on the roof (the 1997 photo): a mast, a boom running away from the camera, the long elements
+    across it, a short clamp at each"""
+    inv = mb.xf.inverted()
+    p = inv @ Vector((*A['at'], mb.xf.translation.z))
+    q = inv @ Vector((A['at'][0] + 0.56, A['at'][1] - 0.83, mb.xf.translation.z))       # (the camera's line of sight)
+    t = Vector((q.x - p.x, q.y - p.y, 0)).normalized()
+    n = Vector((-t.y, t.x, 0))
+    z = A['h']
+    r = math.atan2(t.y, t.x)
+    mid = p + t * (A['boom'] / 2)
+    mb.box((mid.x, mid.y, (z0 + z) / 2), (0.09, 0.09, z - z0), 'metal_dark')
+    mb.box((mid.x, mid.y, z), (A['boom'], 0.06, 0.06), 'metal_dark', rotz=r)
+    for k in range(A['n']):
+        c = p + t * (A['boom'] * k / (A['n'] - 1))
+        h = A['half'] * (1.0 - 0.035 * k)
+        mb.box((c.x, c.y, z + 0.05), (0.025, 2 * h, 0.025), 'metal_dark', rotz=r)
+        mb.box((c.x, c.y, z + 0.05), (0.07, 1.1, 0.07), 'metal_dark', rotz=r)
+
+
+def union_annex():
+    """학생회관 별관 as the 1997 photo has it (its camera solved; tools/union97.py ANNEX97, reference/고증/4.5.4 「별관의 벽」): a
+    flat-roofed box of two storeys, pale painted panels with open joints; each storey one broad dark light between narrow
+    piers, 5.1 m a bay; a lip under the upper lights; the front wall standing 1.3 m out from the roof's own kerb, with
+    beams across the gutter between; a conduit under the coping, the downpipe with its square head by the south corner,
+    a louvre at the head of the lower lights.  The shops' door in the second bay (where the game had it)"""
+    b = bld(1444448646)
+    A = b['annex97']
+    fp = b['footprint']
+    sw, se, ne, nw = (Vector((*p, 0.0)) for p in fp)
+    ang = math.atan2(se.y - sw.y, se.x - sw.x)
+    c = (sw + ne) / 2
+    mb = MeshBuilder('lm_union_annex')
+    mb.xf = local_frame(c.x, c.y, ang, b['base'])
+    L, W = (se - sw).length, (nw - sw).length
+    gfn = local_ground(mb)
+    wall, trim = 'paint_grey', 'plaster_white'
+    zt, zr = A['h_top'], A['h_roof']
+    w1, w2, lip = A['h_w1'], A['h_w2'], A['h_lip']
+    poly = rect(L, W)
+    for i in range(4):
+        P, Le, t, n = edge_P(poly[i], poly[(i + 1) % 4])
+        # the bays: on the west face the photo's (from the south corner; this face runs north to south); the others the same width
+        if i == 3:
+            bays = sorted((Le - q, Le - p) for p, q in A['bays'])
+        else:
+            nb = max(1, int(round((Le - 0.5) / 5.8)))
+            m = (Le - 0.5) / nb
+            bays = [(0.25 + m * k + 0.35, 0.25 + m * (k + 1) - 0.35) for k in range(nb)]
+        g = [gfn(*P(Le * f, 0.3)[:2]) for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        zb = min(g) - 1.0
+        lights = []
+        for p, q in bays:
+            gz = max(gfn(*P(p + (q - p) * f, 0.3)[:2]) for f in (0.0, 0.5, 1.0))
+            z0 = max(w1[0], gz + 0.15)
+            if w1[1] - z0 > 0.7:
+                lights.append((p, q, z0, w1[1], 0))
+            if w2[0] > gz + 0.3:
+                lights.append((p, q, w2[0], w2[1], 1))
+        zs = sorted({zb, zt} | {v for l in lights for v in l[2:4]})
+        for za, zz in zip(zs, zs[1:]):
+            s0 = 0.0
+            for p, q in sorted((l[0], l[1]) for l in lights if l[2] <= za + 1e-6 and l[3] >= zz - 1e-6) + [(Le, Le)]:
+                if p - s0 > 1e-3:
+                    flat_wall(mb, P, s0, p, za, zz, wall)
+                s0 = q
+        for p, q, z0, z1, up in lights:
+            d = -0.22
+            n_ = 4 if up else 3
+            cuts = [p + (q - p) * k / n_ for k in range(1, n_)]
+            glass_run(mb, P, p, q, z0, z1, d, cuts, glass='glass' if up else 'glass_dim', hall=False)
+            for a_, b_, c_, e_ in ((p, 0, p, 1), (q, 1, q, 0)):
+                mb.quad(P(a_, z0, 0.0 if a_ == p else d), P(a_, z0, d if a_ == p else 0.0), P(a_, z1, d if a_ == p else 0.0),
+                        P(a_, z1, 0.0 if a_ == p else d), wall)
+            mb.quad(P(p, z0, 0), P(q, z0, 0), P(q, z0, d), P(p, z0, d), trim)
+            mb.quad(P(q, z1, 0), P(p, z1, 0), P(p, z1, d), P(q, z1, d), wall)
+            for s in cuts:
+                flat_wall(mb, P, s - 0.045, s + 0.045, z0, z1, 'frame_dark', d=d + 0.03)
+            zm = z1 - (0.52 if up else 0.5)
+            flat_wall(mb, P, p, q, zm - 0.03, zm + 0.03, 'frame_dark', d=d + 0.03)
+            flat_wall(mb, P, p, q, z0, z0 + 0.06, 'frame_dark', d=d + 0.03)
+            if not up and i == 3:                                                      # a louvre at each end of its head
+                for s in (p + 0.2, q - 0.2):
+                    for k in range(4):
+                        flat_wall(mb, P, s - 0.18, s + 0.18, z1 - 0.2 - 0.09 * k, z1 - 0.16 - 0.09 * k, 'frame_silver', d=d + 0.06)
+        # the joints between the panels of the two solid bands, the lip under the upper lights, the coping
+        k = 1
+        while k * A['joint'] < Le - 0.2:
+            s = Le - k * A['joint'] if i == 3 else k * A['joint']
+            for z0, z1 in ((w1[1], lip[0]), (w2[1], zt)):
+                if z0 > max(g):
+                    flat_wall(mb, P, s - 0.009, s + 0.009, z0, z1, 'frame_dark', d=0.004)
+            k += 1
+        if lip[0] > max(g) + 0.2:
+            # (on the south face clear of 고를샘's door, which union() lays on it at the deck's end)
+            for s0, s1 in (((-0.08, 2.05), (5.55, Le + 0.08)) if i == 0 else ((-0.08, Le + 0.08),)):
+                mb.box(P((s0 + s1) / 2, (lip[0] + lip[1]) / 2, 0.04), (s1 - s0, 0.08, lip[1] - lip[0]), trim, rotz=math.atan2(t.y, t.x))
+        mb.box(P(Le / 2, zt - 0.05, -0.1), (Le + 0.1, 0.3, 0.1), trim, rotz=math.atan2(t.y, t.x))
+        mb.quad(P(Le, zr - 0.6, -0.25), P(0, zr - 0.6, -0.25), P(0, zt - 0.1, -0.25), P(Le, zt - 0.1, -0.25), wall)
+        if i == 3:
+            # the conduit on its brackets, the downpipe
+            z = zt - 0.47
+            r = math.atan2(t.y, t.x)
+            mb.box(P(Le / 2, z, 0.14), (Le, 0.05, 0.05), 'plaster_cream', rotz=r)
+            for k in range(1, int(Le / 1.9)):
+                mb.box(P(k * 1.9, z, 0.07), (0.04, 0.14, 0.04), 'metal_dark', rotz=r)
+            s = Le - 0.18
+            mb.box(P(s - 0.35, zt - 0.95, 0.12), (0.3, 0.22, 0.3), 'metal_dark', rotz=r)
+            rod(mb, P(s - 0.35, zt - 1.1, 0.12), P(s, zt - 1.35, 0.12), 0.05, 'metal_dark')
+            rod(mb, P(s, zt - 1.35, 0.12), P(s, g[4] - 0.1, 0.12), 0.05, 'metal_dark')
+            # the shops' door
+            sd = Le - A['door']
+            gd = max(gfn(*P(sd + k, 0.4)[:2]) for k in (-1.2, 0.0, 1.2))
+            union_door(mb, P, sd - 1.25, sd + 1.25, gd + 0.02, 2.3, leaves=4, wall=wall, canopy=0.0)
+    # the roof inside its own kerb, the gutter behind the front wall and the beams across it
+    x0 = -L / 2 + A['inset']
+    mb.face([(-L / 2 + 0.25, -W / 2 + 0.25, zr - 0.6), (L / 2 - 0.25, -W / 2 + 0.25, zr - 0.6), (L / 2 - 0.25, W / 2 - 0.25, zr - 0.6),
+             (-L / 2 + 0.25, W / 2 - 0.25, zr - 0.6)], 'roof_flat')
+    mb.prism([(x0, -W / 2 + 0.25), (L / 2 - 0.25, -W / 2 + 0.25), (L / 2 - 0.25, W / 2 - 0.25), (x0, W / 2 - 0.25)], zr - 0.6, zr, wall, 'roof_flat')
+    mb.box((x0 + 0.1, 0, zr + 0.25), (0.2, W - 0.5, 0.5), trim)
+    for k in range(5):
+        y = -W / 2 + 0.3 + (W - 0.6) * k / 4
+        mb.box((-L / 2 + 0.25 + (A['inset'] - 0.25) / 2, y, zr + 0.25), (A['inset'] - 0.25, 0.3, 0.35), trim)
+    # what stands on it in the July 1997 scans: a pale tank and a group of small units by the west kerb, a row along the south
+    for x, y, sx, sy, h in ((4.6, 12.2, 2.5, 1.4, 1.0), (7.0, 8.6, 1.1, 1.1, 0.9), (6.9, 10.3, 1.1, 1.0, 0.9), (6.3, 7.0, 1.1, 1.0, 0.9), (4.0, 7.2, 1.2, 0.7, 0.6),
+                            (9.0, 1.3, 0.8, 0.6, 0.8), (10.3, 1.3, 0.8, 0.6, 0.8), (12.0, 1.4, 1.6, 0.8, 0.7)):
+        mb.box((-L / 2 + x, -W / 2 + y, zr + h / 2), (sx, sy, h), 'metal' if h < 0.95 else trim, skip=('bottom',))
+    # the square concrete vent among the shrubs north of the shops (the scans of 1997 and 1999)
+    v = mb.xf.inverted() @ Vector((A['vent'][0], A['vent'][1], mb.xf.translation.z))
+    gv, r = gfn(v.x, v.y), A['vent'][2] / 2
+    for sx, sy, px, py in ((2 * r, 0.16, 0, r - 0.08), (2 * r, 0.16, 0, -r + 0.08), (0.16, 2 * r, r - 0.08, 0), (0.16, 2 * r, -r + 0.08, 0)):
+        mb.box((v.x + px, v.y + py, gv + 0.35), (sx, sy, 1.1), 'concrete')
+    mb.box((v.x, v.y, gv + 0.5), (2 * r - 0.3, 2 * r - 0.3, 0.05), 'metal_dark')
+    return [mb]
 
 
 def union_local(mb, pts):
@@ -671,95 +961,22 @@ def union():
         # (its south wall: the edge nearest the hall, where the deck's middle line meets it)
         a_, b_ = max(((annex[i], annex[(i + 1) % len(annex)]) for i in range(len(annex))), key=lambda e_: e_[0][0] + e_[1][0])
         x_annex = a_[0] + (b_[0] - a_[0]) * ((-W / 2 - 3.0) - a_[1]) / (b_[1] - a_[1])
-        if not -6.0 < x_annex + L / 2 < -1.5:
+        if not -9.0 < x_annex + L / 2 < -1.5:
             x_annex = None
     except Exception:
         annex = None
     if u97:
         union_deck(mb, b, L, W, u97, x_south=x_south, x_annex=x_annex)
-    # recessed glazed ground floor + pilotis
-    core = rect(L - 4, W - 4)
-    for i in range(4):
-        a, bb = core[i], core[(i + 1) % 4]
-        P, Le, t, n = edge_P(a, bb)
-        # a room behind every light (curtains in the 2009 photo)
-        glass_run(mb, P, 0, Le, 0.3, g, 0.0, [(k + 0.5) * Le / int(Le / 2.4) for k in range(int(Le / 2.4))], hall=False)
-        for k in range(int(Le / 2.4)):
-            s = (k + 0.5) * Le / int(Le / 2.4)
-            mb.quad(P(s - 0.06, 0.3, 0.05), P(s + 0.06, 0.3, 0.05), P(s + 0.06, g, 0.05), P(s - 0.06, g, 0.05), 'frame_dark')
+    sc = u97['screen']
+    union_ground_floor(mb, L, W, sc, g, u97.get('bay', 0.99))
     outer = rect(L, W)
     for i in range(4):
-        a, bb = outer[i], outer[(i + 1) % 4]
-        P, Le, t, n = edge_P(a, bb)
-        npil = int(Le / 7.5)
-        for k in range(npil + 1):
-            s = 0.6 + k * (Le - 1.2) / npil
-            mb.box((P(s, 0)[0] - n.x * 1.0, P(s, 0)[1] - n.y * 1.0, g / 2 + 0.3), (0.9, 0.9, g - 0.3), 'stone_panel',
-                   rotz=math.atan2(t.y, t.x), skip=('top', 'bottom'))
-        # soffit of the overhang
-        mb.quad(P(0, g, 0), P(0, g, -2.0), P(Le, g, -2.0), P(Le, g, 0), 'stone_panel')
-        # upper floors: a precast screen of white concrete with a tall lancet window in every bay between the fins
-        # (자료 L and the brunch photo of the wall, 고증 3.3). The bay is about a quarter of the storey wide; the
-        # window, about two thirds of the bay wide and of the storey tall, sits on the sill ledge, its frame and the
-        # pale green glass set well back. A hood rib springs from the fins round the window's head, and in the band
-        # under the next sill a second pointed arch has its feet on the fins at the height of the window's apex.
-        # The concrete is more than half of the wall: it reads white, not as dark glass behind thin ribs.
-        npan = max(2, int(round(Le / u97.get('bay', 1.2))))     # (the 2025 photo: 57.5 bays over the 57 m front)
-        pw = Le / npan
-        DS, DG, DR = -0.3, -0.72, -0.2       # the screen's face, the glass, the ribs' face (fins and ledges at 0)
-        for f in range(nf):
-            zf = g + f * fh
-            za, zb = zf + 0.3, zf + fh       # the sill ledge on the slab edge; the next floor
-            flat_wall(mb, P, 0, Le, zf, za, 'stone_white')
-            mb.quad(P(0, za, 0), P(Le, za, 0), P(Le, za, DS), P(0, za, DS), 'stone_white')
-            mb.quad(P(0, zf, DS), P(Le, zf, DS), P(Le, zf, 0), P(0, zf, 0), 'stone_panel')
-            for k in range(npan):
-                s0, s1 = k * pw, (k + 1) * pw
-                sm = (s0 + s1) / 2
-                a0, a1 = s0 + 0.07, s1 - 0.07
-                # vertical fin
-                mb.quad(P(s0 - 0.07, za, 0), P(s0 + 0.07, za, 0), P(s0 + 0.07, zb, 0), P(s0 - 0.07, zb, 0), 'stone_white')
-                mb.quad(P(s0 + 0.07, za, 0), P(s0 + 0.07, za, DS), P(s0 + 0.07, zb, DS), P(s0 + 0.07, zb, 0), 'stone_panel')
-                mb.quad(P(s0 - 0.07, za, DS), P(s0 - 0.07, za, 0), P(s0 - 0.07, zb, 0), P(s0 - 0.07, zb, DS), 'stone_panel')
-                # the screen round a lancet opening
-                o0, o1 = sm - 0.34 * pw, sm + 0.34 * pw
-                zap = za + 2.45                                   # the window's apex
-                zs = zap - (o1 - o0) * math.sqrt(3) / 2           # its springing (equilateral arch)
-                arc = arch_points(o0, o1, zs, 'pointed', 8)
-                flat_wall(mb, P, a0, o0, za, zb, 'stone_white', d=DS)
-                flat_wall(mb, P, o1, a1, za, zb, 'stone_white', d=DS)
-                for p, q in zip(arc, arc[1:]):
-                    mb.quad(P(p[0], p[1], DS), P(q[0], q[1], DS), P(q[0], zb, DS), P(p[0], zb, DS), 'stone_white')
-                # the reveal (jambs and soffit), the sill, the glass and its dark frame
-                rim = [(o0, za)] + arc + [(o1, za)]
-                for p, q in zip(rim, rim[1:]):
-                    mb.quad(P(q[0], q[1], DS), P(p[0], p[1], DS), P(p[0], p[1], DG), P(q[0], q[1], DG), 'stone_panel')
-                mb.quad(P(o0, za, DS), P(o1, za, DS), P(o1, za, DG), P(o0, za, DG), 'stone_white')
-                mb.face([P(o0, za, DG), P(o1, za, DG)] + [P(x, z, DG) for x, z in arc[::-1]], 'glass_green')
-                dF, fw = DG + 0.03, 0.035
-                for zz in (za + 0.55, za + 1.05, zs):                     # the two low sashes, the transom
-                    mb.quad(P(o0, zz - fw, dF), P(o1, zz - fw, dF), P(o1, zz + fw, dF), P(o0, zz + fw, dF), 'frame_dark')
-                mb.quad(P(sm - fw, za, dF), P(sm + fw, za, dF), P(sm + fw, za + 1.05, dF), P(sm - fw, za + 1.05, dF), 'frame_dark')
-                # hood rib from the fins round the window's head; the band's arch above it, under the next sill
-                rise = (a1 - a0) * math.sqrt(3) / 2
-                for z_spring in (zap + 0.17 - rise, zb - 0.06 - rise):
-                    pts = arch_points(a0, a1, z_spring, 'pointed', 6)
-                    for p, q in zip(pts, pts[1:]):
-                        ds_, dz_ = q[0] - p[0], q[1] - p[1]
-                        ln = math.hypot(ds_, dz_)
-                        ns_, nz_ = -dz_ / ln * 0.05, ds_ / ln * 0.05      # half the rib's width, across it
-                        lo = ((p[0] - ns_, p[1] - nz_), (q[0] - ns_, q[1] - nz_))
-                        hi = ((p[0] + ns_, p[1] + nz_), (q[0] + ns_, q[1] + nz_))
-                        mb.quad(P(*lo[0], DR), P(*lo[1], DR), P(*hi[1], DR), P(*hi[0], DR), 'stone_white')
-                        mb.quad(P(*lo[1], DR), P(*lo[0], DR), P(*lo[0], DS), P(*lo[1], DS), 'stone_panel')   # underside
-        # a solid pier up the corner (the screens of the two faces stop short of it)
-        mb.box(P(Le - 0.2, (g + H) / 2, -0.2), (0.5, 0.5, H - g), 'stone_white', rotz=math.atan2(t.y, t.x), skip=('top', 'bottom'))
-        mb.quad(P(0, H, DS), P(Le, H, DS), P(Le, H, 0), P(0, H, 0), 'stone_panel')       # under the parapet
-        flat_wall(mb, P, 0, Le, H, H + 1.0, 'stone_panel')
-        mb.quad(P(0, H + 1.0, 0), P(Le, H + 1.0, 0), P(Le, H + 1.0, -0.9), P(0, H + 1.0, -0.9), 'stone_panel')
-    mb.face([(p[0], p[1], H + 0.2) for p in offset_poly(rect(L, W), -0.9)], 'roof_flat')
-    if not u97.get('pent'):
-        mb.box((L * 0.2, 2, H + 1.6), (8, 6, 3.0), 'stone_panel', mats={'top': 'roof_flat'})
+        P, Le, _, _ = edge_P(outer[i], outer[(i + 1) % 4])
+        union_screen(mb, P, Le, sc, u97.get('bay', 0.99), random.Random(970 + i))
+    mb.face([(p[0], p[1], sc['h_roof']) for p in offset_poly(rect(L, W), -0.34)], 'roof_flat')
+    H = sc['h_roof'] - 0.2
+    if u97.get('antenna'):
+        union_antenna(mb, u97['antenna'], H + 0.2)
     # the plain boxes on the roof (tools/union97.py PENT97: the four 1997 frames at their tops; the 1997, 2009 and 2025
     # photos' bare white box rising behind the screen's parapet over the middle of the front) and the stair house
     for pb in u97.get('pent', []):
@@ -768,7 +985,15 @@ def union():
         for i in range(len(q)):                                     # a coping round each
             a, bb = q[i], q[(i + 1) % len(q)]
             P, Le, t, n = edge_P(a, bb)
-            mb.quad(P(0, pb['top'] - 0.25, 0.04), P(Le, pb['top'] - 0.25, 0.04), P(Le, pb['top'], 0.04), P(0, pb['top'], 0.04), 'stone_white')
+            mb.quad(P(0, pb['top'] - 0.12, 0.09), P(Le, pb['top'] - 0.12, 0.09), P(Le, pb['top'], 0.09), P(0, pb['top'], 0.09), 'stone_white')
+            # (ribbed sheet from the roof to its coping, a rib every 0.45 m: the 1997 photo)
+            nr = max(1, int(round(Le / 0.45)))
+            for k in range(nr):
+                s_ = (k + 0.5) * Le / nr
+                z0_, z1_ = H + 0.2, pb['top'] - 0.12
+                mb.quad(P(s_ - 0.06, z0_, 0.07), P(s_ + 0.06, z0_, 0.07), P(s_ + 0.06, z1_, 0.07), P(s_ - 0.06, z1_, 0.07), 'stone_panel')
+                mb.quad(P(s_ + 0.06, z0_, 0.07), P(s_ + 0.1, z0_, 0.0), P(s_ + 0.1, z1_, 0.0), P(s_ + 0.06, z1_, 0.07), 'stone_panel')
+                mb.quad(P(s_ - 0.1, z0_, 0.0), P(s_ - 0.06, z0_, 0.07), P(s_ - 0.06, z1_, 0.07), P(s_ - 0.1, z1_, 0.0), 'stone_panel')
     # the low south wing and the link between it and the main block (tools/union97.py SOUTH97 · LINK97; the 2008 roadview
     # 2381266 · 2381269 · 2381272: white painted walls, two ribbons of windows over the forecourt and the road south of
     # it, a dark brown band under the coping, a steel double door at the east end; the link one storey with a band of
@@ -854,7 +1079,7 @@ def union():
         sa_ = lambda v_: (Vector((x_annex, -W / 2 + v_, 0)) - Vector((*annex[i_s], 0))).dot(ta)
         s0_, s1_ = sorted((sa_(-5.5), sa_(-2.7)))
         # (no awning over it: striped in the winter of 1996, a white sheet in 1998 and 1999, none in the scans of July 1997)
-        union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='concrete')
+        union_door(mb, Pa, s0_, s1_, 0.3, 2.3, leaves=2, wall='paint_grey')
     # (no banners on the front: the four long coloured ones hang in one photo alone, 1997_학생회관.jpg; the 1997 April
     # marathon's, the 2009 and 2025 photos and 학교연혁_학생회관.jpg show the screen bare, reference/고증 3.3)
     return [mb]
@@ -11578,7 +11803,7 @@ def stream():
     return [bd, bk, st, pr, wl, cf, wt, sp] + ([sm] if C and PD and S.get('steps') else [])
 
 
-BUILDERS = {'library': library, 'union': union, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,
+BUILDERS = {'library': library, 'union': union, 'union_annex': union_annex, 'centennial': centennial, 'underwood': underwood, 'eng_hall': eng_hall,
             'stimson': stimson, 'appenzeller': appenzeller, 'auditorium': auditorium, 'chapel': chapel,
             'engineering': engineering, 'hanok': hanok, 'yongjae': yongjae, 'none': lambda: [],
             'daewoo': daewoo, 'daewoo_annex': daewoo_annex, 'yeonhui': yeonhui, 'kwangbok': kwangbok,

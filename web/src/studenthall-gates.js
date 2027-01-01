@@ -16,7 +16,7 @@ export const SW = -6.3, SN = 61.1, SS = 79.5;       // 남쪽 낮은 동: its we
 // one went in from the lobby behind the shops' (one who studied there in 1997)
 export const UNION_GATES = [
   { gate: 'main', part: 'main', n: [0, -1], hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' },       // (at: the head of the flight, main.js)
-  { gate: 'gorul', part: 'gorul', at: [-3.3, -4.1], n: [1, 0], hw: 1.4, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
+  { gate: 'gorul', part: 'gorul', at: [-5.66, -4.1], n: [1, 0], hw: 1.4, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
   { gate: 'matna1', part: 'main', at: [59.6, -3.1], n: [-1, 0], hw: 1.6, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
   { gate: 'shops', part: 'shops', at: [-14.7, -8.15], n: [0, -1], hw: 1.5, low: true, ask: '슬기샘 · 알뜰샘 안으로 들어가시겠습니까?', name: '슬기샘 · 알뜰샘' },
   { gate: 'matna', part: 'matna', at: [70.6, -6.6], n: [0, -1], hw: 1.3, low: true, ask: '맛나샘 안으로 들어가시겠습니까?', name: '맛나샘' },
@@ -56,5 +56,17 @@ export function bankBoard(x, w, h, font = '"Noto Sans KR", "Apple SD Gothic Neo"
   x.fillStyle = '#f6f6f2'; x.textBaseline = 'middle'; x.textAlign = 'left';
   x.font = `800 176px ${font}`; [...'한일은행'].forEach((c, i) => x.fillText(c, 470 + i * 262, 134));
   x.font = `700 54px ${font}`; x.fillText('HANIL', 1560, 96); x.fillText('BANK', 1560, 162);
+  x.restore();
+}
+// the board outside, low before the lights of the annex's south end bay (reference/1997_학생회관.jpg, its camera solved: 1.9 x 0.5 m,
+// a dark face in a pale frame, the red mark at its left; its words too small to read: the bank's name). x: w x h (15 : 4)
+export function bankBoardOut(x, w, h, font = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif') {
+  x.save(); x.scale(w / 960, h / 256);
+  x.fillStyle = '#d9d8cf'; x.fillRect(0, 0, 960, 256);
+  x.fillStyle = NAVY; x.fillRect(14, 20, 932, 222);
+  x.fillStyle = '#d8402a';
+  for (const a of [-80, -40, 0, 40, 80]) { x.save(); x.translate(150, 172); x.rotate(a * Math.PI / 180); x.beginPath(); x.ellipse(0, -62, 17, 38, 0, 0, 7); x.fill(); x.restore(); }
+  x.fillStyle = '#f1f1ec'; x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.font = `800 124px ${font}`; [...'한일은행'].forEach((c, i) => x.fillText(c, 292 + i * 156, 136));
   x.restore();
 }
