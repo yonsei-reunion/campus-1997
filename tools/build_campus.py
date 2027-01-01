@@ -7842,6 +7842,8 @@ print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXE
 # 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
 print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
 print('성산로 북쪽 비탈:', seongsan97.bank97_grade(Hn, X, Y, FIXED | shapely.contains_xy(GONGWON_SITE.buffer(2.0), X, Y)))
+# 대운동장 남쪽 가의 단 (tools/west_ground.py field_edge, reference/고증/4.12.1): the drop at the field's edge, the 야구장 from its foot
+print('대운동장 남쪽 가의 단:', west_ground.field_edge(Hn, X, Y, FIXED, harmonic_fill))
 # 연희동's houses (OSM's 'city' outlines in yeonhui97.REGION): their floors read the base terrain before 연희동 땅 above
 # laid the survey there and the blocks round it theirs; on the ground as it now is
 print('연희동 집:', yeonhui97.rebase(buildings, ground_h))
@@ -12203,7 +12205,9 @@ town_splat(spl_aa, _tA['_tc'], _tA['_ta'], _tA['_tp'], ndimage.gaussian_filter(_
 # north of 성산로's sidewalk (the ground under its trees, OSM's later walk up it out)
 _n1 = gatewest97.ground(st_xy, _US['v_head'])
 _n1_bank, _n1_walk = seongsan97.bank97_ground()
-for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk]), ('_n1a', _n1['asphalt']), ('_n1d', [_n1_bank])):
+# (the dead-end road on the bank south of 대운동장 and the walk across it out: tools/west_ground.py EDGE97_OSM, 고증 4.12.1)
+_n1_edge = west_ground.field_edge_lawn(out['paths'])
+for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk, _n1_edge]), ('_n1a', _n1['asphalt']), ('_n1d', [_n1_bank])):
     for _g1 in _gs1:
         for _q1 in getattr(_g1, 'geoms', [_g1]):
             SPLAT_OPS.append(('poly', _nm1, list(_q1.exterior.coords), 255))
@@ -12214,6 +12218,7 @@ spl_aa[..., 1] = np.minimum(spl_aa[..., 1], 255.0 - spl_aa[..., 0])
 spl_aa[..., 2] = np.minimum(np.maximum(spl_aa[..., 2], ndimage.gaussian_filter(_n1A['_n1d'], 1.5) * (170.0 / 255.0)),
                             255.0 - spl_aa[..., 0] - spl_aa[..., 1])
 print('성산로 북쪽 비탈의 옛 보도: walks out', seongsan97.bank97_paths(out['paths']))
+print('대운동장 남쪽 가의 막다른 길: roads · decals out', west_ground.field_edge_out(out['paths'], out['decals'], _n1_edge))
 # (섬처럼 놓인 포장, above: the lone patches) paving touching no asphalt, under PRUNE_PATCH, nowhere near a hall, a
 # flight's foot, a landmark or 백양로 (PRUNE_KEEP)
 _pvA = (spl_aa[..., 0] + spl_aa[..., 1] > 127.5) & (spl_aa[..., 1] >= spl_aa[..., 0])

@@ -1,6 +1,7 @@
 """서쪽 · 남쪽 땅을 1997년 7월 항공사진 원본 스캔의 높이로 (#189 의 서쪽 · 남쪽 구역).  tools/build_campus.py 가 부른다.
 
     west_ground.field_sw(Hn, X, Y, FIXED, ...)       # 성산로 서쪽 끝 너머 길 · 대운동장 남서쪽 둑 · 야구장 (gate_town.plan 바로 뒤)
+    west_ground.field_edge(Hn, X, Y, FIXED, fill)    # 대운동장 남쪽 가의 단 (seongsan97.bank97_grade 바로 뒤)
     west_ground.valley(Hn, X, Y, FIXED, halls)       # 과학관 북서쪽 골짜기의 공사 마당 (저장 바로 앞)
     west_ground.eagle_yard(Hn, X, Y, FIXED, halls, fill)    # 독수리상 서쪽 맨땅 마당 (저장 바로 앞)
     west_ground.move_off(trees, shrubs, props)       # 마당의 나무는 가장자리로(목록 제자리), 관목 · 소품은 뺌
@@ -56,7 +57,7 @@ NW_END = (290.0, 340.0)                # (s: eased out back into the ground besi
 # (rms 0.10), the same frame pair: the 야구장 2.21 m under the 대운동장, 31.22 m here (the survey's 2006 spot 31.22 m, 1.95
 # m under its 33.17 m).  The game had both pitches at the mean of the surface model under them (32.9 m).
 # (The 대운동장's group on the survey's five spots: gate_town.WEST_DZ, 31.5 -> 31.22 m)
-BASEBALL = dict(way=421415364, z=datum.up(-341.7, -310.19, 31.22), ring=16.0)       # (the 대운동장's 33.40 m less 2.21)
+BASEBALL = dict(way=421415364, z=datum.up(-341.7, -310.19, 31.22), z97=31.22, ring=16.0)       # (the 대운동장's 33.40 m less 2.21)
 
 
 def field_sw(Hn, X, Y, FIXED, road, half_w, dz, field_patch, field_keep, pad, baseball_poly, keep, fill):
@@ -96,6 +97,89 @@ def field_sw(Hn, X, Y, FIXED, road, half_w, dz, field_patch, field_keep, pad, ba
     moved = np.abs(Hn - H0)
     return dict(bed=int(bed.sum()), pitch=int(pitch.sum()), free=int(free.sum()), nodes=int((moved > 0.05).sum()),
                 most=float(moved.max()))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 대운동장 남쪽 가의 단 (reference/고증/4.12.1; x -440 .. -348, y -295 .. -225): field_sw's fill laid one slope 30 - 40 m long
+# from the 대운동장's edge to OSM's outline of the 야구장 (today's, 15 - 20 m short of the 1997 one).  In the scans
+# (December 1996, 26/16 · 26/17 · 26/15, three pairs; July 1997, 26/16 x 26/15) the ground drops 2 m within 6 - 8 m of
+# the edge and is level from its foot on: the 야구장 east of x -396, a yard at 31.5 m (a slab on it) west of x -410, the bare
+# track down between them.
+# East of x -397 the bank runs along the oval's straight side: EDGE97_LINE, EDGE97_BANK (m out from it: the top's edge, the foot;
+# 8 m, no less than a 5 m cell's diagonal), EDGE97_TOP (해발), down to the 야구장's level; EDGE97_END: where it eases out into the ground
+# as it is before the later junction (m along the line).
+# West of it EDGE97_PTS: the scans' ground at the grid's nodes (x, y, 해발), a plane through the readings within 3.6 m, the two
+# years' mean, stacks and crowns left out; EDGE97_DZ: the game's 대운동장 and 야구장 over the same readings (+0.10 .. +0.20 m)
+EDGE97_LINE = LineString([(-400.9, -258.7), (-329.4, -205.9)])
+EDGE97_BANK, EDGE97_TOP, EDGE97_END = (6.5, 14.5), 33.25, (50.0, 66.0)
+EDGE97_PTS = [
+    (-400, -255, 33.04),
+    (-400, -260, 33.17),
+    (-400, -265, 33.21),
+    (-440, -270, 33.04), (-435, -270, 33.05), (-430, -270, 32.90), (-425, -270, 33.09), (-420, -270, 33.16), (-415, -270, 33.28),
+    (-410, -270, 33.07), (-405, -270, 32.72), (-400, -270, 32.51),
+    (-435, -275, 31.96), (-430, -275, 32.17), (-425, -275, 32.67), (-415, -275, 32.42), (-405, -275, 32.09), (-400, -275, 31.75),
+    (-440, -280, 30.84), (-435, -280, 31.29), (-430, -280, 31.68), (-420, -280, 31.56), (-415, -280, 31.57), (-410, -280, 31.46),
+    (-405, -280, 31.64), (-400, -280, 31.61),
+    (-430, -285, 31.31), (-425, -285, 31.39), (-420, -285, 31.34), (-415, -285, 31.14), (-405, -285, 31.74), (-400, -285, 32.02),
+    (-425, -290, 31.42), (-420, -290, 31.11),
+    (-425, -295, 31.68), (-420, -295, 31.71),
+]
+EDGE97_DZ = 0.15
+# the nodes smoothed between them: the wood west of the yard, the track's sides
+EDGE97_FILL = Polygon([(-442.0, -272.0), (-442.0, -288.0), (-437.0, -288.0), (-437.0, -297.0), (-422.0, -297.0), (-422.0, -288.0), (-398.0, -288.0),
+                       (-398.0, -264.0), (-403.0, -264.0), (-425.0, -268.5)])
+# OSM's road along the bank, a dead end, and the short walk across it: in none of the scans (1996-12, 1997-07, 1998-10).  Out
+EDGE97_OSM = [[(-338.0, -225.4), (-352.7, -233.5), (-377.3, -253.5), (-403.1, -274.4)], [(-349.4, -239.1), (-352.7, -233.5), (-356.1, -227.7)]]
+
+
+def field_edge(Hn, X, Y, FIXED, fill):
+    """after seongsan97.bank97_grade (the terrace south of it, which it meets at y -297): returns a summary"""
+    H0 = Hn.copy()
+    (x0, y0), (x1, y1) = EDGE97_LINE.coords
+    n = EDGE97_LINE.length
+    tx, ty = (x1 - x0) / n, (y1 - y0) / n
+    along, out = (X - x0) * tx + (Y - y0) * ty, (X - x0) * ty - (Y - y0) * tx
+    level = np.minimum(BASEBALL['z'], BASEBALL['z97'] + datum.tilt(X, Y))
+    # the bank, and the 야구장 from its foot
+    m = (X > -397.5) & (Y > -287.5) & (out > 0.0) & (out < 40.0) & (along < EDGE97_END[1]) & ~FIXED
+    t = _smooth((out[m] - EDGE97_BANK[0]) / (EDGE97_BANK[1] - EDGE97_BANK[0]))
+    w = 1.0 - _smooth((along[m] - EDGE97_END[0]) / (EDGE97_END[1] - EDGE97_END[0]))
+    Hn[m] += ((EDGE97_TOP + datum.tilt(X[m], Y[m])) * (1 - t) + level[m] * t - Hn[m]) * w
+    # the yard and the track
+    done = m.copy()
+    for x, y, z in EDGE97_PTS:
+        k = (np.abs(X - x) < 0.1) & (np.abs(Y - y) < 0.1) & ~FIXED
+        Hn[k] = datum.up(x, y, z + EDGE97_DZ)
+        done |= k
+    # the 야구장 level above sea level on its west side: laid flat on the working datum it rose westward, 0.25 m over the scans'
+    # level at x -390 (no change east of its datum point, where the other blocks meet it)
+    pitch = Hn == BASEBALL['z']
+    Hn[pitch] = level[pitch]
+    free = shapely.contains_xy(EDGE97_FILL, X, Y) & ~FIXED & ~done
+    fill(free)
+    d = Hn - H0
+    return dict(nodes=int((np.abs(d) > 0.05).sum()), filled=int(free.sum()), low=round(float(d.min()), 2), high=round(float(d.max()), 2))
+
+
+def field_edge_lawn(paths):
+    """the ground of OSM's road and walk (EDGE97_OSM) as lawn, but for what the other roads and walks by them cover"""
+    out = [LineString(q).buffer(4.0) for q in EDGE97_OSM]
+    near = unary_union(out)
+    stay = [LineString([q[:2] for q in p['pts']]).buffer(p['w'] / 2 + 0.3) for p in paths if len(p['pts']) > 1 and not _edge_osm(p)]
+    return near.difference(unary_union([g for g in stay if g.intersects(near)]))
+
+
+def _edge_osm(p):
+    return any({tuple(p['pts'][0]), tuple(p['pts'][-1])} == {q[0], q[-1]} for q in EDGE97_OSM)
+
+
+def field_edge_out(paths, decals, lawn):
+    """the two out of the walks the game reads, their decals with them: how many of each"""
+    n, d = len(paths), len(decals)
+    paths[:] = [p for p in paths if not _edge_osm(p)]
+    decals[:] = [q for q in decals if not shapely.contains_xy(lawn, q[1], q[2])]
+    return n - len(paths), d - len(decals)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
