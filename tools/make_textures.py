@@ -1205,6 +1205,41 @@ lane97_tex()
 
 # back97.png (material back97_sign; tools/back97.py SIGNS, blender/town.py back97): the boards of 연세로's side streets
 # opened on 2026-12-18, 2 x 8 cells of 512 x 128.  The names are the anthologies' maps'; colours and lettering made up
+def manhwa_board(bg, fg, upright, length):
+    """만화공화국's boards after the 2008 roadview (reference/고증/4.10.14.1): yellow in a dark red frame, 「만화」 in red and
+    「공화국」 in black, smaller; 「24시」 at the end.  The upright one has 「24시」 on a dark head, the two words one over the
+    other, 「3F」 on a dark foot; it comes lying on its left side (its head to the left), `length` px of the cell"""
+    fb = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+    k, dark, black = 3, (74, 30, 34), (34, 26, 24)
+    def word(im, txt, box, col, stroke=0):                    # (a word drawn to fill a box)
+        f = ImageFont.truetype(fb, 200, index=1)
+        l, t, r, b = f.getbbox(txt, stroke_width=stroke)
+        m = Image.new('L', (r - l, b - t), 0)
+        ImageDraw.Draw(m).text((-l, -t), txt, font=f, fill=255, stroke_width=stroke)
+        m = m.resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS)
+        im.paste(Image.new('RGB', m.size, col), box[:2], m)
+    B = lambda *q: tuple(int(v * k) for v in q)
+    if not upright:
+        im = Image.new('RGB', B(512, 128), dark)
+        ImageDraw.Draw(im).rectangle(B(9, 10, 502, 117), fill=bg)
+        word(im, '만화', B(28, 24, 200, 105), fg, 2)
+        word(im, '공화국', B(222, 36, 398, 100), black)
+        word(im, '24시', B(414, 42, 490, 96), black)
+        return im.resize((512, 128), Image.LANCZOS)
+    n = length
+    im = Image.new('RGB', B(128, n), dark)
+    ImageDraw.Draw(im).rectangle(B(8, 56, 119, n - 50), fill=bg)
+    word(im, '24시', B(22, 14, 106, 48), bg)
+    word(im, '만', B(24, 66, 104, 146), fg, 2)
+    word(im, '화', B(24, 158, 104, 238), fg, 2)
+    word(im, '공화국', B(14, 262, 114, 334), black)
+    word(im, '3F', B(40, n - 42, 88, n - 11), (236, 228, 214))
+    im = im.resize((128, n), Image.LANCZOS).transpose(Image.ROTATE_90)
+    out = Image.new('RGB', (512, 128), dark)
+    out.paste(im, (0, 0))
+    return out
+
+
 def back97_tex():
     if ONLY and 'back97' not in ONLY:
         return
@@ -1215,6 +1250,9 @@ def back97_tex():
     d = ImageDraw.Draw(img)
     for i, (txt, bg, fg, kind) in enumerate(back97.SIGNS):
         x0, y0 = (i % 2) * 512, (i // 2) * 128
+        if kind in ('manhwa', 'manhwa_up'):
+            img.paste(manhwa_board(bg, fg, kind == 'manhwa_up', int(512 * back97.BLADE)), (x0, y0))
+            continue
         d.rectangle([x0, y0, x0 + 511, y0 + 127], fill=bg)
         edge = tuple(int(c * 0.7) for c in bg) if kind == 1 else tuple(int(c * 0.75) for c in fg)
         d.rectangle([x0 + 5, y0 + 5, x0 + 506, y0 + 122], outline=edge, width=4)

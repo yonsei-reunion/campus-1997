@@ -210,7 +210,7 @@ def houses():
     rnd = random.Random(1997)
     cells = {}
     gone = MeshBuilder('town_gone')          # (blocks that went for 신촌 로터리's streets: b[6] = -storeys; their
-    lm = {d['block'] for d in T.get('landmarks', [])}      # random looks still drawn, so the blocks after them keep
+    lm = {d['block'] for d in T.get('landmarks', []) + T.get('sites', []) if 'block' in d}   # random looks still drawn, so the blocks after them keep
     own = yro_fronts()[1]                                   # (연세로's rows: blender/yrofront.py draws each front)
     for i, b in enumerate(T['blocks']):                    # theirs; so too the landmarks' boxes: landmarks() draws them)
         if b[6] < 0:
@@ -927,6 +927,128 @@ def _champ97(mb, d):
     north(b0, b1, fl + z0, fl + z1, 'sign_yro97', out=0.04, uvs=[(u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)])
 
 
+def _manhwa97(mb, d):
+    """만화공화국's house on 연세로12길 opposite 창천교회 (tools/back97.py MANHWA97; 고증 4.10.14.1): five storeys of grey
+    granite, every window where the scans of 1997-07-28 have it; the stair behind a round bay of blue glass at the
+    north-west corner, its head a storey over the roof; the west wall slanted off that corner with two strips of glass
+    from the first floor's head to the roof, then a wall all glass; the shop's two boards (back97.png)"""
+    o = [tuple(p) for p in d['outline']]                    # (counter-clockwise from the north-east corner)
+    base, top = d['base'], d['top']
+    Z = lambda z: base + z - d['sea']                       # (the table's heights are over the sea)
+    zp, zh = top, Z(d['head_top'])
+    ST, GL, DK = 'yro_granite', 'glass', 'metal_dark'
+    hd = [tuple(p) for p in d['head']]
+    for i in range(len(o)):
+        _quad(mb, o[i], o[(i + 1) % len(o)], d['foot'], zp, ST)
+        _quad(mb, o[(i + 1) % len(o)], o[i], zp - 0.5, zp, 'concrete')        # (the parapet's inside)
+    _flat(mb, [o], zp - 0.5, 'roof_flat')
+    for i in range(len(hd)):                                # (the stair's head: on the front's and the slanted wall's planes)
+        _quad(mb, hd[i], hd[(i + 1) % len(hd)], zp if i < 2 else zp - 0.5, zh, ST)
+    _flat(mb, [hd], zh, 'roof_flat')
+
+    def face(side):
+        """a wall's (d, out, z) -> point (d: m from its left end as seen from outside) and its rectangles"""
+        p0, t, n, L = _side(o, side)
+        P = lambda a, out, z: tuple(p0 + t * a + n * out + Vector((0, 0, z)))
+
+        def rect(a0, a1, z0, z1, mat, out=0.03, **kw):
+            mb.face([P(a0, out, z0), P(a1, out, z0), P(a1, out, z1), P(a0, out, z1)], mat, **kw)
+
+        def bar(a0, a1, z0, z1, out, mat):
+            mb.box(P((a0 + a1) / 2, out / 2, (z0 + z1) / 2), (a1 - a0, out, z1 - z0), mat, rotz=math.atan2(t.y, t.x))
+        return P, rect, bar, L
+
+    def glaze(rect, bar, a0, a1, z0, z1, nx, nz, mat=GL, w=0.06):
+        """a window in dark aluminium: its frame, the glass in it, the bars between its panes"""
+        rect(a0, a1, z0, z1, mat, panes=(nx, nz))
+        for z in (z0, z1):
+            bar(a0 - w / 2, a1 + w / 2, z - w / 2, z + w / 2, 0.07, DK)
+        for k in range(nx + 1):
+            a = a0 + (a1 - a0) * k / nx
+            bar(a - w / 2, a + w / 2, z0, z1, 0.07, DK)
+        for k in range(1, nz):
+            z = z0 + (z1 - z0) * k / nz
+            bar(a0, a1, z - w / 2, z + w / 2, 0.06, DK)
+
+    # ---- the front (x of the table -> m from the north-east corner)
+    P, rect, bar, L = face(0)
+    X = lambda x: o[0][0] - x
+    for z in d['courses']:
+        rect(0.0, X(d['stair'][1]), Z(z) - 0.1, Z(z) + 0.1, 'yro_grey', out=0.015)
+    for x0, x1, z0, z1, nx, nz in d['windows']:
+        glaze(rect, bar, X(x1), X(x0), Z(z0), Z(z1), nx, nz)
+    x0, x1, z = d['ledge']
+    bar(X(x1), X(x0), Z(z) - 0.1, Z(z) + 0.1, 0.25, 'granite_light')
+    # the stair's glass: flat either side of a round bay, dark rings round it twice a storey
+    x0, x1, z0, z1, xc, r = d['stair']
+    z0, z1 = Z(z0), Z(z1)
+    n = 10
+    glaze(rect, bar, X(x1), X(xc + r), z0, z1, 1, n, 'glass_blue', 0.05)
+    glaze(rect, bar, X(xc - r), X(x0), z0, z1, 1, n, 'glass_blue', 0.05)
+    c = P(X(xc), 0.0, 0.0)
+    arc = [(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
+    for k in range(n):
+        za, zb = z0 + (z1 - z0) * k / n, z0 + (z1 - z0) * (k + 1) / n
+        for a, b in zip(arc, arc[1:]):
+            _quad(mb, a, b, za, zb, 'glass_blue', panes=(1, 1))
+    for k in range(n + 1):
+        zc = z0 + (z1 - z0) * k / n
+        ring = [(c[0] + (r + 0.03) * math.cos(a), c[1] + (r + 0.03) * math.sin(a)) for a in (math.pi * i / 8 for i in range(9))]
+        for a, b in zip(ring, ring[1:]):
+            _quad(mb, a, b, zc - 0.04, zc + 0.04, DK)
+    _flat(mb, [ring], z1 + 0.04, 'granite_light')
+    _flat(mb, [ring], z0 - 0.04, DK, down=True)
+    # the ground floor: the shop's front under a striped awning, the stair's door under its canopy
+    x0, x1, za, zb, out = d['awning']
+    _lane_front(mb, P(X(x1), 0.03, 0)[:2], P(X(x0), 0.03, 0)[:2], base - 0.3, Z(za) + 0.05, YRO_WALL + 4, 'arcade', 1997)
+    za, zb = Z(za), Z(zb)
+    m = max(2, round((x1 - x0) / 0.3))
+    for k in range(m):
+        a0, a1 = X(x1) + (x1 - x0) * k / m, X(x1) + (x1 - x0) * (k + 1) / m
+        mat = 'canvas_cream' if k % 2 else 'canvas_blue'
+        mb.face([P(a0, out, zb), P(a1, out, zb), P(a1, 0.05, za), P(a0, 0.05, za)], mat)
+        mb.face([P(a0, out, zb - 0.22), P(a1, out, zb - 0.22), P(a1, out, zb), P(a0, out, zb)], mat)
+    for a in (X(x1), X(x0)):
+        _bar(mb, P(a, 0.05, za), P(a, out, zb), 0.04, DK)
+        _bar(mb, P(a, 0.05, zb - 0.1), P(a, out, zb - 0.1), 0.04, DK)
+    x0, x1, zt, out = d['canopy']
+    bar(X(x1), X(x0), Z(zt) - 0.65, Z(zt), out, 'granite_light')
+    a0, a1 = X(d['stair'][1]) + 0.15, X(d['stair'][0]) - 0.1
+    rect(a0 - 0.08, a1 + 0.08, base, base + 2.4, 'door_frame', out=0.02)
+    rect(a0, a1, base, base + 2.3, 'glass_door', out=0.035)
+    # ---- the slanted west wall: two strips of glass; the board over the third floor
+    P, rect, bar, L = face(1)
+    for a0, a1 in d['strips']:
+        glaze(rect, bar, a0, a1, Z(d['strips_z'][0]), Z(d['strips_z'][1]), 1, 9)
+    u0 = (d['cells'][0] % 2) / 2
+    v1 = 1 - (d['cells'][0] // 2) * 128 / 1024
+    a0, a1, z0, z1 = d['board']
+    bar(a0, a1, Z(z0), Z(z1), 0.2, DK)
+    rect(a0, a1, Z(z0), Z(z1), 'back97_sign', out=0.21, uvs=[(u0, v1 - 0.125), (u0 + 0.5, v1 - 0.125), (u0 + 0.5, v1), (u0, v1)])
+    # ---- the west wall: glass in a grid from the first floor's head to the fourth's
+    P, rect, bar, L = face(2)
+    glaze(rect, bar, 0.35, L - 0.4, Z(24.6), Z(36.0), 4, 9, 'glass_blue')
+    # ---- the back: a row of windows a storey (the winter scans of 1996)
+    for side in (3, 5):
+        P, rect, bar, L = face(side)
+        for z in (24.9, 28.1, 31.3, 34.5):
+            glaze(rect, bar, 0.7, L - 0.7, Z(z), Z(z + 1.5), max(2, round(L / 1.4)), 1)
+    # ---- the upright board at the corner, out over the lane: its art lies in its cell, the top to the left
+    x, z0, z1, out = d['blade']
+    yw, th = o[1][1] + 0.08, 0.14
+    z0, z1, ye = Z(z0), Z(z1), yw + out
+    u0 = (d['cells'][1] % 2) / 2
+    u1 = u0 + 0.5 * d['cell_len']
+    v1 = 1 - (d['cells'][1] // 2) * 128 / 1024
+    v0 = v1 - 0.125
+    UV = [(u1, v0), (u1, v1), (u0, v1), (u0, v0)]           # (as read: foot left, foot right, head right, head left)
+    mb.face([(x + th, yw, z0), (x + th, ye, z0), (x + th, ye, z1), (x + th, yw, z1)], 'back97_sign', uvs=UV)     # (to the east)
+    mb.face([(x - th, ye, z0), (x - th, yw, z0), (x - th, yw, z1), (x - th, ye, z1)], 'back97_sign', uvs=UV)     # (to the west)
+    mb.box((x, (yw + ye) / 2, (z0 + z1) / 2), (2 * th - 0.01, out + 0.02, z1 - z0 + 0.02), DK)
+    for z in (z0 + 0.4, z1 - 0.4):
+        mb.box((x + 0.1, yw - 0.05, z), (0.06, 0.2, 0.06), DK)
+
+
 def _annex97(mb, d):
     """그레이스백화점 별관 behind 연세로's west row (tools/yro97.py ANNEX97, tools/sinchon_rotary.py more97; 고증 4.10.11):
     the slab itself is a block (houses()); here what the photos of 1995 - 96 from 그레이스백화점's roof have on it (the
@@ -1115,7 +1237,7 @@ def landmarks():
             for i in range(len(o)):
                 _quad(mb, o[i], o[(i + 1) % len(o)], d['foot'], d['base'], 'trim_black' if d['kind'] == 'kexim' else 'tile_white')
     for d in T.get('sites', []):               # (연세로's houses with a shape of their own: tools/yro97.py DOK97)
-        dict(dok97=_dok97, champ97=_champ97, annex97=_annex97)[d['kind']](mb, d)
+        dict(dok97=_dok97, champ97=_champ97, annex97=_annex97, manhwa97=_manhwa97)[d['kind']](mb, d)
     global _CHURCH_BANK
     _CHURCH_BANK = MeshBuilder('town_bank_church')
     for b in T['blocks']:                      # (창천교회: the block's own place and size, the looks of blender/church.py;

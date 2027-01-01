@@ -118,8 +118,10 @@ HOUSES = [
     dict(name='J5', box=(-12.5, 1.5, -893.6, -884.4), face='N', lv=4, top=38.6, wall=1, turn=20),
     # ---- 연세로12길
     dict(name='L1', box=(-5.8, 3.2, -567, -558.2), face='N', lv=1, top=24.0, wall=3, shop=0),
-    dict(name='L2w', box=(4.8, 10, -571, -561), face='N', lv=5, top=38.9, wall=4),
-    dict(name='L2', box=(10.1, 21.4, -571.2, -559.6), face='N', lv=5, top=38.1, wall=4, tank=1),
+    # (L2: 만화공화국's house, one house of its own shape: MANHWA97 below, blender/town.py _manhwa97.  Until 2027-01-02 it
+    # was read as two, L2w the slanted west wall; L2w stays as a house gone, for the draws of the houses after it)
+    dict(name='L2w', box=(4.8, 10, -571, -561), face='N', lv=5, top=38.9, wall=4, gone=1),
+    dict(name='L2', box=(7.7, 21.05, -570.65, -560.45), face='N', lv=5, top=38.8, wall=4, tank=1, own='manhwa97'),
     dict(name='L3', box=(22.2, 34.4, -570, -557.9), face='N', lv=5, top=37.3, wall=3, tank=1),
     dict(name='L4', box=(34.6, 43.9, -569.6, -556.2), face='N', lv=4, top=34.1, wall=4),
     dict(name='L5a', box=(44.5, 50.7, -563.4, -556.4), face='N', lv=5, top=38.2, wall=4),
@@ -128,6 +130,30 @@ HOUSES = [
     dict(name='L7', box=(74, 91, -561, -553.6), face='N', lv=1, top=24.2, wall=3, shop=0),
     dict(name='N5', box=(42.2, 61, -548.8, -538.4), face='S', lv=5, top=37.2, wall=4, tank=1),
     dict(name='N6', box=(62.2, 72.6, -547.3, -530.5), face='S', lv=1, top=25.7, wall=3, shop=0),]
+
+# 만화공화국's house on 연세로12길 opposite 창천교회 (고증 4.10.14.1): the outline from eight frames of 1996 - 1999 (rays met,
+# 0.1 - 0.5 m), the walls' windows from the two frames of 1997-07-28 laid on the walls' planes, the looks (grey granite,
+# the glazed stair at the corner) from the 2008 roadview, which has the same windows.  Heights over the SEA.
+# The shop's boards are where they hung in 2008 (the corner's lowest upright, the slanted wall's over the third floor);
+# the scan of 1997-07-28 has neither: put up on an alumnus's memory of 1997 (the user, 2027-01-02).
+MANHWA97 = dict(
+    outline=[(20.86, -560.45), (9.55, -560.45), (7.7, -566.06), (7.7, -570.65), (18.2, -570.65), (18.2, -569.8), (21.05, -569.8)],
+    top=38.8,
+    head=[(13.2, -560.45), (9.55, -560.45), (7.7, -566.06), (7.9, -566.5), (13.2, -566.5)], head_top=40.8,   # the stair's head
+    # the front's windows (x0, x1, z0, z1, panes across, panes up)
+    windows=[(12.4, 13.9, 35.05, 36.35, 2, 1), (16.3, 18.3, 35.05, 36.35, 3, 1),
+             (12.4, 13.9, 31.85, 33.15, 2, 1), (15.0, 16.55, 31.85, 33.15, 2, 1), (18.3, 19.85, 31.85, 33.15, 2, 1),
+             (12.0, 14.0, 27.9, 29.85, 2, 1), (14.4, 17.3, 27.9, 29.85, 3, 1), (17.7, 20.6, 27.9, 29.85, 3, 1),
+             (12.0, 14.0, 24.75, 26.7, 2, 1), (14.4, 17.3, 24.75, 26.7, 3, 1), (17.7, 20.6, 24.75, 26.7, 3, 1)],
+    courses=[30.95, 34.1, 37.4],                # darker courses across the front
+    ledge=(11.9, 20.3, 30.1),                   # a light bar over the third floor's windows
+    stair=(9.95, 11.7, 24.9, 40.5, 10.85, 0.55),       # the stair's glass: x0, x1, z0, z1, the round bay's middle and radius
+    canopy=(9.35, 12.15, 24.8, 1.1),            # over the stair's door: x0, x1, its top, how far out
+    awning=(12.35, 20.9, 24.35, 23.65, 0.9),    # the striped awning: x0, x1, its top on the wall, its edge, how far out
+    strips=[(1.29, 2.23), (3.64, 4.60)], strips_z=(24.2, 38.1),      # the slanted wall's two, m from the corner
+    board=(0.35, 4.95, 31.05, 32.05),           # 만화공화국's board on the slanted wall, m from the corner, z0, z1
+    blade=(9.42, 26.7, 29.5, 0.92),             # its upright board: x, z0, z1, how far out
+)
 
 # The town's boxes whose middle is in here go (the footprints of today's map, guessed heights): the blocks read above
 CLEAR = [
@@ -160,7 +186,7 @@ OPEN = [
     [(-153.2, -884.2), (-103.0, -884.2), (-103.0, -891.0), (-153.2, -891.0)],
     # 연세로12길 from 연세로 east past the church's south wall
     [(-82.0, -546.0), (-68.0, -556.6), (-55.0, -555.6), (-30.0, -553.4), (0.0, -551.4), (20.0, -549.2), (74.0, -547.6), (74.0, -553.6),
-     (44.0, -556.0), (5.0, -559.0), (-30.0, -560.2), (-60.0, -562.0), (-70.0, -562.6), (-82.0, -567.0)],
+     (44.0, -556.0), (21.6, -557.7), (21.6, -560.4), (8.5, -560.4), (5.0, -559.0), (-30.0, -560.2), (-60.0, -562.0), (-70.0, -562.6), (-82.0, -567.0)],
     # the paved yard east of the church and the lane north of it, to the fronts of the four- and the six-storey house
     [(-4.6, -553.0), (9.0, -553.0), (5.0, -545.0), (17.4, -536.0), (17.4, -518.0), (62.0, -518.0), (62.0, -513.2), (-4.6, -513.2)],
     # 명물1길 and the street at y -700
@@ -227,5 +253,9 @@ SIGNS = [
     ('현대슈퍼', (30, 120, 64), (252, 250, 244), 0), ('구월산왕순대', (240, 236, 226), (170, 30, 34), 0),
     ('풍년김밥', (244, 206, 60), (150, 26, 24), 0), ('아바이순대', (200, 48, 34), (250, 246, 236), 0),
     ('우리미용실', (222, 220, 222), (24, 24, 30), 0), ('노래방', (176, 40, 34), (246, 240, 232), 0),
+    # 만화공화국's two (2008 roadview 2104102 ~ 2104106, by eye): the board on the slanted wall, the upright one at the
+    # corner (lying on its side in its cell, its top to the left: BLADE of the cell's length)
+    ('만화공화국', (246, 178, 36), (176, 26, 34), 'manhwa'), ('만화공화국 세로', (246, 178, 36), (176, 26, 34), 'manhwa_up'),
 ]
+BLADE = 400 / 512
 CELL = {s[0]: i for i, s in enumerate(SIGNS)}

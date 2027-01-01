@@ -1179,7 +1179,7 @@ def layout(geo, town, extras, ground, taken_z):
     yro_shops += more_boards
     ln_vsigns = ln_vsigns + more_vsigns
     town['lane13'] = lane13(blocks, ground)                           # (연세로13길: 오늘의 책's alley of 1997, after all)
-    town['back97'] = back_houses97(blocks, ground)                    # (the side streets opened 2026-12-18, after all)
+    bk_sites, town['back97'] = back_houses97(blocks, ground)          # (the side streets opened 2026-12-18, after all)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -1225,7 +1225,7 @@ def layout(geo, town, extras, ground, taken_z):
     dk_base = ground(*dk['main'][0])
     town['sites'] = [dict(kind='dok97', name='독수리다방', base=round(dk_base, 2), top=round(dk_base + dk['h'], 2),
                           foot=round(min(dk_z) - 0.3, 2), outline=R2(dk_o), tower=R2(dk['tower']),
-                          tower_h=dk['tower_h'], bay=list(dk['bay']), cells=dict(yro97.DOK_CELLS)), ch_site, more_site]
+                          tower_h=dk['tower_h'], bay=list(dk['bay']), cells=dict(yro97.DOK_CELLS)), ch_site, more_site] + bk_sites
     print('연세로 어귀: 금강제화 · 홍익문고 · 공사장 as landmarks, %d boxes inside them gone' % n_mouth_gone)
     # ---- kerbs: the carriageways' edge (gate_town's 연세로 north of y -560 has its own), lane paint, crossings
     kerbs, paint, zebra = [], [], []
@@ -2870,7 +2870,7 @@ def back_houses97(blocks, ground):
     other tables stay) and the scans' come at the very end of the blocks, drawing after every stream before them.
     Returns the shops' boards (back97.png) and the poles and wires"""
     FACE = dict(N=-90.0, S=90.0, E=180.0, W=0.0)             # (the way from the front in: L runs away from the front)
-    out, boards = [], []
+    out, boards, own = [], [], []
     for h in back97.HOUSES:
         x0, x1, y0, y1 = h['box']
         turn, face = h.get('turn', 0.0), h['face']
@@ -2891,6 +2891,11 @@ def back_houses97(blocks, ground):
             b[2], b[3], b[4] = b[3], b[2], round(b[4] + math.pi / 2, 4)
             b[10], b[15] = 0, 0
         out.append(b)
+        if h.get('gone'):                                       # (no house: its draws kept)
+            b[6] = -b[6]
+            continue
+        if h.get('own'):                                        # (blender/town.py draws it: a site of its own)
+            own.append((h['own'], b))
         u = np.array([math.cos(ang), math.sin(ang)])
         t = np.array([-u[1], u[0]])
         nd = t if (t[0] > 0 if abs(t[0]) > abs(t[1]) else t[1] > 0) else -t
@@ -2904,7 +2909,7 @@ def back_houses97(blocks, ground):
             z = b[5] + 0.3 + (max(b[12], 2.6 + hh / 2 + 0.1) + 0.05 if f_ == 1 else b[12] * (f_ - 1) + 0.45)
             boards.append([round(float(q[0]), 2), round(float(q[1]), 2), round(min(z, top - hh / 2 - 0.05), 2), round(fa, 4),
                            round(w, 2), hh, back97.CELL[name]])
-    all_ = unary_union([_box(b) for b in out])
+    all_ = unary_union([_box(b) for b in out if b[6] > 0])
     clear = unary_union([Polygon(p_) for p_ in back97.CLEAR])
     shapely.prepare(all_)
     shapely.prepare(clear)
@@ -2917,9 +2922,24 @@ def back_houses97(blocks, ground):
             b[6] = -b[6]
             n_gone += 1
     blocks += out
-    print('연세로의 옆길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (len(out), n_gone, len(boards), len(back97.POLES)))
-    return dict(boards=boards, poles=[list(q) for q in back97.POLES], spans=[list(q) for q in back97.SPANS],
+    print('연세로의 옆길: %d house(s) of 1997, %d box(es) gone, %d board(s), %d pole(s)' % (sum(b[6] > 0 for b in out), n_gone, len(boards), len(back97.POLES)))
+    sites = [manhwa97(next(i for i, x in enumerate(blocks) if x is b), b, ground) for kind, b in own if kind == 'manhwa97']
+    return sites, dict(boards=boards, poles=[list(q) for q in back97.POLES], spans=[list(q) for q in back97.SPANS],
                 tails=[list(q) for q in back97.TAILS], drops=[list(q) for q in back97.DROPS])
+
+
+def manhwa97(block, b, ground):
+    """만화공화국's house (tools/back97.py MANHWA97; 고증 4.10.14.1) as blender/town.py _manhwa97 draws it: the block stays
+    for what is solid.  `sea`: the floor's height over the sea, which the table's heights are taken from"""
+    m = back97.MANHWA97
+    o = m['outline']
+    R2 = lambda a: [[round(float(x), 2), round(float(y), 2)] for x, y in a]
+    cx, cy = (sum(p[k] for p in o) / len(o) for k in (0, 1))
+    base = b[5] + 0.3
+    d = {k: v for k, v in m.items() if k not in ('outline', 'top')}
+    return dict(d, kind='manhwa97', name='만화공화국', block=block, base=round(base, 2), top=round(datum.up(cx, cy, m['top']), 2),
+                foot=round(min(ground(*p) for p in o) - 0.3, 2), sea=round(base - datum.up(cx, cy, 0.0), 3), outline=R2(o),
+                cells=[back97.CELL['만화공화국'], back97.CELL['만화공화국 세로']], cell_len=back97.BLADE)
 
 
 def champ97(blocks, ground):
