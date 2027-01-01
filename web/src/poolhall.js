@@ -14,9 +14,9 @@
 // 앞 보도 위(doors.js poolhallDoor.z).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
-import { Builder, board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Room, UV1 } from './indoorroom.js';
 import { VARIANTS } from './billiards/variants.js';
 import { BilliardTable, TableKit, TABLE_HEIGHT } from './billiards/view.js';
 import { Match, Sfx, VARIANT_NAMES, lastVariant } from './billiards/match.js';
@@ -34,7 +34,6 @@ const LT = FL + 1.4;                 // 2층 참의 끝 (그 뒤는 닫힌 문: 
 const DOOR = [FL + 0.15, FL + 1.15]; // 홀로 드는 문 (칸막이벽)
 const WIN = [0.9, 2.3];              // 띠창: 2층 바닥 위 창턱 · 창 머리 (yro97 FRONTS: band 1.4 m, sill 0.9 m)
 const DADO = 1.0;                    // 홀 벽 아래 나무판의 높이
-const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 // 대: 종류, 가운데 (u, v), 다른 사람이 치는 중인지. 두 줄로 놓고 문 앞 가운데 남쪽에 카운터
 const TABLES = [
   { k: 'fourball', u: 2.9, v: 2.65, busy: true, name: '중대' },
@@ -45,60 +44,25 @@ const TABLES = [
 ];
 const KIND_ORDER = ['threecushion', 'fourball', 'eightball'];      // 메뉴 카드의 「종목」에 늘어서는 순서
 
-export class Poolhall {
+export class Poolhall extends Room {
+  turnsPictures = true;
   // door: doors.js poolhallDoor ({ frame: { x, y, c, s }, L, W, mx, my, front: { t, n }, z }); opts: { renderer, camera, player, mobile, cast, audio }
   constructor(door, opts) {
-    this.o = opts;
+    const { frame, L, W } = door;
+    super('poolhall', { x: frame.x, y: frame.y, z: door.z, c: frame.c, s: frame.s }, opts);
     this.door = door;
     Object.assign(this, { kind: 'poolhall', title: '독수리당구장', hush: 0.28, zone: 6, camLift: 0 });
-    const { frame, L, W } = door;
-    this.f = { x: frame.x, y: frame.y, z: door.z, c: frame.c, s: frame.s };
     this.BW = L - 0.25;              // 뒷벽 안쪽 면
     this.SW = W - 0.2;               // 남쪽 벽(쟈뎅의 집과 맞댄 벽) 안쪽 면
     this.P1 = this.SW - CW;          // 칸막이벽의 계단 쪽 면
     this.P0 = this.P1 - 0.12;        // 칸막이벽의 홀 쪽 면
-    this.scene = new THREE.Scene();
-    this.scene.name = 'poolhall';
-    this.col = new Colliders();
     this.t = 0;
     this.people = [];
     this.tables = [];
     this.build();
   }
 
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
-  dir(du, dv, dh) { const f = this.f; return [du * f.c - dv * f.s, dh, -(du * f.s + dv * f.c)]; }
   w3(u, v, h) { const [x, y] = this.cxy(u, v); return new THREE.Vector3(x, this.f.z + h, -y); }
-  // a quad of four (u, v, h) corners facing the hall's way `want` (bookshop.js face)
-  face(m, P, want, uvs = null, su = 1, sv = 1) {
-    const W = P.map((p) => this.b.w(...p));
-    const e1 = [W[1][0] - W[0][0], W[1][1] - W[0][1], W[1][2] - W[0][2]], e2 = [W[3][0] - W[0][0], W[3][1] - W[0][1], W[3][2] - W[0][2]];
-    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], d = this.dir(...want);
-    if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) {
-      P = [P[0], P[3], P[2], P[1]];
-      if (uvs) uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]];
-    }
-    this.b.quad(m, P[0], P[1], P[2], P[3], su, sv, [0, 0], uvs);
-  }
-  // an axis box of (u, v, h); faces of 'tbfkse' (top, bottom, +v, -v, -u, +u)
-  ubox(m, u0, u1, v0, v1, h0, h1, faces = 'tbfkse', s = 1) {
-    const P = (u, v, h) => [u, v, h];
-    if (faces.includes('t')) this.face(m, [P(u0, v0, h1), P(u1, v0, h1), P(u1, v1, h1), P(u0, v1, h1)], [0, 0, 1], null, s, s);
-    if (faces.includes('b')) this.face(m, [P(u0, v0, h0), P(u1, v0, h0), P(u1, v1, h0), P(u0, v1, h0)], [0, 0, -1], null, s, s);
-    if (faces.includes('f')) this.face(m, [P(u0, v1, h0), P(u1, v1, h0), P(u1, v1, h1), P(u0, v1, h1)], [0, 1, 0], null, s, s);
-    if (faces.includes('k')) this.face(m, [P(u0, v0, h0), P(u1, v0, h0), P(u1, v0, h1), P(u0, v0, h1)], [0, -1, 0], null, s, s);
-    if (faces.includes('s')) this.face(m, [P(u0, v0, h0), P(u0, v1, h0), P(u0, v1, h1), P(u0, v0, h1)], [-1, 0, 0], null, s, s);
-    if (faces.includes('e')) this.face(m, [P(u1, v0, h0), P(u1, v1, h0), P(u1, v1, h1), P(u1, v0, h1)], [1, 0, 0], null, s, s);
-  }
-  // a wall to the walker: a strip 0.2 m thick along (u0, v0) - (u1, v1)
-  block(pts) { this.col.addPolygon(pts.map(([u, v]) => this.cxy(u, v)), true); }
-  line(u0, v0, u1, v1, t = 0.1) {
-    const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), nu = (-dv / l) * t, nv = (du / l) * t;
-    this.block([[u0 - nu, v0 - nv], [u1 - nu, v1 - nv], [u1 + nu, v1 + nv], [u0 + nu, v0 + nv]]);
-  }
-  rect(u0, u1, v0, v1) { this.block([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); }
 
   // ---------------------------------------------------------------- pictures
   materials() {
@@ -185,30 +149,13 @@ export class Poolhall {
   // ---------------------------------------------------------------- the whole
   build() {
     const M = this.materials();
-    this.b = new Builder(this.f);
-    this.wb = new Builder(this.f);
     this.stairs();
     this.hall();
     this.windows();
     this.furniture();
-    this.walkMesh = new THREE.Mesh(this.wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
-    this.walkMesh.geometry.computeBoundsTree?.();
-    const SOLID = new Set(['floor', 'panel', 'paper', 'ceil', 'trim', 'stairLow', 'stairHigh', 'terrazzo', 'door', 'glass', 'formica', 'counterFront', 'vend']);
-    this.camMeshes = [];
-    for (const [m, mat] of Object.entries(M)) {
-      const g = this.b.geometry(m);
-      if (!g) continue;
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.matrixAutoUpdate = false;
-      mesh.name = 'poolhall_' + m;
-      this.scene.add(mesh);
-      if (SOLID.has(m)) { g.computeBoundsTree?.(); this.camMeshes.push(mesh); }
-    }
-    this.scene.add(this.walkMesh);
+    this.finish(M, ['floor', 'panel', 'paper', 'ceil', 'trim', 'stairLow', 'stairHigh', 'terrazzo', 'door', 'glass', 'formica', 'counterFront', 'vend']);
     this.lights();
     this.makeTables();
-    this.camRay = new THREE.Raycaster();
-    this.camRay.firstHitOnly = true;
   }
 
   // the light: a dim warm room (no shadow maps), a lamp over each table; the balls and rails catch a small room's
@@ -293,11 +240,11 @@ export class Poolhall {
     // the name board at the foot, on the party wall facing the way up
     this.face('sign', [[A1 + 0.9, SW - 0.01, 1.45], [A1 + 1.9, SW - 0.01, 1.45], [A1 + 1.9, SW - 0.01, 1.95], [A1 + 0.9, SW - 0.01, 1.95]], [0, -1, 0], UV1);
     // to the walker: the stair hall's walls, shut at the street door and at the toilet's; the hall's door on the landing
-    this.line(FW, SW, LT, SW);
-    this.line(LT, P1, LT, SW);
-    this.line(FW, P1, FW, SW);
-    this.line(FW, P1 - 0.06, DOOR[0], P1 - 0.06, 0.12);
-    this.line(DOOR[1], P1 - 0.06, this.BW, P1 - 0.06, 0.12);
+    this.strip(this.col, FW, SW, LT, SW);
+    this.strip(this.col, LT, P1, LT, SW);
+    this.strip(this.col, FW, P1, FW, SW);
+    this.strip(this.col, FW, P1 - 0.06, DOOR[0], P1 - 0.06, 0.12);
+    this.strip(this.col, DOOR[1], P1 - 0.06, this.BW, P1 - 0.06, 0.12);
   }
 
   // ---------------------------------------------------------------- the hall: floor, ceiling, walls (wood below, paper over), the lamps' room light
@@ -320,9 +267,9 @@ export class Poolhall {
     dado([[DOOR[1], P0], [BW, P0]], [0, -1, 0]);
     this.face('paper', [[DOOR[0], P0, H2 + 2.1], [DOOR[1], P0, H2 + 2.1], [DOOR[1], P0, CEIL], [DOOR[0], P0, CEIL]], [0, -1, 0]);
     // to the walker: the hall's outline
-    this.line(FW, NW - 0.06, BW, NW - 0.06, 0.12);
-    this.line(BW + 0.06, NW, BW + 0.06, P0, 0.12);
-    this.line(FW - 0.06, NW, FW - 0.06, P0, 0.12);
+    this.strip(this.col, FW, NW - 0.06, BW, NW - 0.06, 0.12);
+    this.strip(this.col, BW + 0.06, NW, BW + 0.06, P0, 0.12);
+    this.strip(this.col, FW - 0.06, NW, FW - 0.06, P0, 0.12);
   }
 
   // ---------------------------------------------------------------- the windows: a band across the front (연세로) and the north wall (연세로11길)
@@ -383,8 +330,9 @@ export class Poolhall {
       if (d.busy) view.setBalls(this.layout(variant, rng));
       else view.setBalls(Array.from({ length: variant.balls }, (_, id) => ({ id, x: 0, y: 0, on: false })));
       this.fixtures(t);
+      view.group.traverse((o) => { o.name ||= 'poolhall_table'; });      // (Room.dispose: the room's own)
       // to the walker: the table's outline
-      this.rect(d.u - t.ex.x - 0.04, d.u + t.ex.x + 0.04, d.v - t.ex.y - 0.04, d.v + t.ex.y + 0.04);
+      this.box(this.col, d.u - t.ex.x - 0.04, d.u + t.ex.x + 0.04, d.v - t.ex.y - 0.04, d.v + t.ex.y + 0.04);
       this.tables.push(t);
     });
   }
@@ -448,10 +396,10 @@ export class Poolhall {
     this.ubox('dark', C[0] + 0.15, C[0] + 0.5, C[2] + 0.1, C[2] + 0.4, ch, ch + 0.12, 'tfkse');
     for (let k = 0; k < 4; k++) this.ubox('chalk', C[0] + 0.7 + k * 0.05, C[0] + 0.74 + k * 0.05, C[2] + 0.1, C[2] + 0.14, ch, ch + 0.03, 'tfkse');
     this.ubox('dark', C[1] - 0.6, C[1] - 0.1, C[2] + 0.08, C[2] + 0.36, ch, ch + 0.05, 'tfkse');
-    this.rect(C[0] - 0.05, C[1] + 0.05, C[2] - 0.06, C[3] + 0.05);
+    this.box(this.col, C[0] - 0.05, C[1] + 0.05, C[2] - 0.06, C[3] + 0.05);
     this.seat = { u: (C[0] + C[1]) / 2, v: C[3] + 0.42 };
     this.ubox('dark', this.seat.u - 0.2, this.seat.u + 0.2, this.seat.v - 0.2, this.seat.v + 0.2, H2 + 0.42, H2 + 0.47, 'tfkse');
-    this.rect(this.seat.u - 0.25, this.seat.u + 0.25, this.seat.v - 0.25, this.seat.v + 0.25);
+    this.box(this.col, this.seat.u - 0.25, this.seat.u + 0.25, this.seat.v - 0.25, this.seat.v + 0.25);
     // on the partition behind: a shelf with the ball sets, the clock, a small TV on a bracket
     this.ubox('trim', C[0], C[1], P0 - 0.3, P0, H2 + 1.55, H2 + 1.58, 'tbf');
     for (let k = 0; k < 4; k++) {
@@ -468,14 +416,14 @@ export class Poolhall {
     this.ubox('vinyl', S[0], S[1], P0 - 0.2, P0, H2 + 0.1, H2 + 0.86, 'tfse');
     for (const u of [S[0], S[1] - 0.12]) this.ubox('vinyl', u, u + 0.12, P0 - 0.62, P0 - 0.2, H2 + 0.44, H2 + 0.62, 'tfkse');
     this.ubox('dark', S[0], S[1], P0 - 0.6, P0, H2, H2 + 0.1, 'fse');
-    this.rect(S[0] - 0.02, S[1] + 0.02, P0 - 0.66, P0);
+    this.box(this.col, S[0] - 0.02, S[1] + 0.02, P0 - 0.66, P0);
     this.sofa = { u: (S[0] + S[1]) / 2, v: P0 - 0.42 };
     // benches against the north wall between the tables, an ashtray on a stool between
     this.benches = [];
     for (const [a, e] of [[4.55, 5.8], [9.1, 10.35]]) {
       this.ubox('vinyl', a, e, NW, NW + 0.45, H2 + 0.38, H2 + 0.44, 'tfse');
       this.ubox('dark', a + 0.05, e - 0.05, NW + 0.05, NW + 0.4, H2, H2 + 0.38, 'fse');
-      this.rect(a - 0.02, e + 0.02, NW, NW + 0.5);
+      this.box(this.col, a - 0.02, e + 0.02, NW, NW + 0.5);
       this.benches.push({ u: (a + e) / 2, v: NW + 0.3 });
     }
     this.ubox('ashtray', 7.38, 7.52, NW + 0.15, NW + 0.29, H2 + 0.0, H2 + 0.04, 'tfkse');
@@ -499,7 +447,7 @@ export class Poolhall {
     const V = [DOOR[1] + 3.0, DOOR[1] + 3.66];
     this.ubox('vend', V[0], V[1], P0 - 0.62, P0 - 0.02, H2, H2 + 1.75, 's');
     this.ubox('dark', V[0], V[1], P0 - 0.62, P0 - 0.02, H2, H2 + 1.75, 'tfke');
-    this.rect(V[0] - 0.02, V[1] + 0.02, P0 - 0.66, P0);
+    this.box(this.col, V[0] - 0.02, V[1] + 0.02, P0 - 0.66, P0);
     // a skirting along the hall's walls
     for (const [a, e, want] of [[[FW, NW], [BW, NW], [0, 1, 0]], [[BW, NW], [BW, P0], [-1, 0, 0]], [[FW, P0], [DOOR[0], P0], [0, -1, 0]], [[DOOR[1], P0], [BW, P0], [0, -1, 0]], [[FW, NW], [FW, P0], [1, 0, 0]]]) {
       const o = 0.012;
@@ -509,36 +457,9 @@ export class Poolhall {
     for (const [u, v] of [[5.2, 5.0], [9.7, 5.0], [7.4, 9.0], [1.2, 5.0], [13.8, 5.0]]) this.ubox('tube', u - 0.6, u + 0.6, v - 0.03, v + 0.03, CEIL - 0.05, CEIL - 0.01, 'b');
   }
 
-  // ---------------------------------------------------------------- the street through the glass (bookshop.js backdrop: a cube from outside)
-  backdrop(mainScene) {
-    if (!this.o.renderer) return;
-    this.main = mainScene;
-    const size = this.o.mobile ? 256 : 512;
-    this.backRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
-    this.backCam = new THREE.CubeCamera(0.3, 2000, this.backRT);
-    this.backCam.position.copy(this.w3(-6, this.door.W * 0.45, H2 + 1.5));
-    this.renderBack();
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uCube: { value: this.backRT.texture } },
-      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform samplerCube uCube; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
-        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * vec3(0.7, 0.74, 0.76) + vec3(0.02); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
-    });
-    const mesh = this.scene.getObjectByName('poolhall_glass');
-    if (mesh) { this.M.glassView = mat; mesh.material = mat; }
-  }
-  renderBack() {
-    const { renderer, player } = this.o;
-    if (!this.backCam || !this.main) return;
-    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;
-    if (me) me.visible = false;
-    this.backCam.update(renderer, this.main);
-    if (me) me.visible = shown;
-    renderer.toneMapping = tm;
-    this.backN = this.mainCount();
-  }
-  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
+  // ---------------------------------------------------------------- the street through the glass (Room.backdrop)
+  glassTint = [[0.7, 0.74, 0.76], [0.02, 0.02, 0.02]];
+  backAt() { const [x, y] = this.cxy(-6, this.door.W * 0.45); return [x, y, this.f.z + H2 + 1.5]; }
 
   // ---------------------------------------------------------------- people: the one at the counter, players round the busy tables, one on a bench
   async populate() {
@@ -562,19 +483,12 @@ export class Poolhall {
       a.mixer.update(r() * 3);
       a.holder.position.set(x, this.f.z + H2, -y);
       a.holder.rotation.y = this.yawFor(q.face[0], q.face[1]) + Math.PI;
-      if (q.sit) this.seatDown(a, q.sit === true ? 0.44 : q.sit);
+      if (q.sit) this.seatDown(a, this.f.z + H2, q.sit === true ? 0.44 : q.sit);
       else this.col.addCircle(x, y, 0.28);
       this.scene.add(a.holder);
       this.people.push({ a });
       await new Promise((res) => requestAnimationFrame(res));
     }
-  }
-  seatDown(a, seatH) {
-    a.holder.updateMatrixWorld(true);
-    const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
-    let hy = 0.29 * a.tall;
-    if (legs.length) hy = legs.reduce((s, q) => s + q.getWorldPosition(new THREE.Vector3()).y, 0) / legs.length - a.holder.position.y;
-    a.holder.position.y = this.f.z + H2 + seatH + 0.085 - hy;
   }
 
   // ---------------------------------------------------------------- each frame
@@ -599,10 +513,7 @@ export class Poolhall {
     // out by the street door, once the walker has been up the stairs a little
     if (u > A1 + 0.6 || h > 0.5) this.outArmed = true;
     if (this.outArmed && h < 0.3 && u < FW + 0.5 && v > this.P1) { this.outArmed = false; this.onLeave?.(); return; }
-    if (this.main && (this._chk = (this._chk ?? 0) + dt) > 1) {
-      this._chk = 0;
-      if (this.mainCount() !== this.backN) this.renderBack();
-    }
+    this.backStep(dt);
   }
   // the clicks of the other tables' games now and then
   ambient(dt) {
@@ -722,21 +633,6 @@ export class Poolhall {
     this.play(t, true);
   }
 
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    const want = hit ? Math.max(0.15, hit.distance - 0.25) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
-  }
   // where the walker is set down for a note (indoors.js _arrive): the nearest clear spot of the hall or the stairs
   arrive(at) {
     for (let r = 0; r <= 4; r += 0.15) {
@@ -762,18 +658,11 @@ export class Poolhall {
 
   dispose() {
     if (this.playing) this.stopPlay();
-    const p = this.o.player;
-    if (p) { p.camTop = null; p.camDistMax = null; }
     for (const t of this.tables) t.view.dispose();
     this.kit?.dispose();
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-    });
-    for (const m of Object.values(this.M)) { for (const k of ['map', 'emissiveMap']) m[k]?.dispose(); m.dispose(); }
+    super.dispose();
     this.envRT?.dispose();
-    this.backRT?.dispose();
     for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
     this.sfx = null;
   }
 }
-

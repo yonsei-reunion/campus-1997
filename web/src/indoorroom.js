@@ -1,7 +1,7 @@
-// What an interior drawn in code needs besides its own rooms (src/studenthall.js 학생회관; the same helpers stand in the
-// earlier ones, src/recordshop.js · bookshop.js, as their own methods): the plan's frame, faces turned the way they are
-// wanted, boxes, walls with openings, the walker's walls, the outside seen through the glass, the camera kept inside.
-// Coordinates: indoorkit.js Builder (u, v, h; v to the left of u).
+// What an interior drawn in code needs besides its own rooms (학생회관 studenthall.js · 오늘의 책 bookshop.js · 태림레코드
+// recordshop.js · 독수리당구장 poolhall.js extend it): the plan's frame, faces turned the way they are wanted, boxes, walls
+// with openings, the walker's walls, the outside seen through the glass, the camera kept inside.
+// Coordinates: indoorkit.js Builder (u, v, h; v to the left of u, or to its right in a mirrored frame: f.k -1).
 import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { Builder } from './indoorkit.js';
@@ -10,7 +10,7 @@ export const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 const UV = { o: [0, 0], d: [1, 0], n: [0, 1] };
 
 export class Room {
-  // name: the meshes' names start with it; f: the frame { x, y, z, c, s }; opts: indoors.js BUILD's
+  // name: the meshes' names start with it; f: the frame { x, y, z, c, s, k }; opts: indoors.js BUILD's
   constructor(name, f, opts) {
     this.name = name;
     this.f = f;
@@ -22,25 +22,30 @@ export class Room {
     this.wb = this.newBuilder();           // the faces walked on
   }
   newBuilder() { return new Builder(this.f); }
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  yawFor(du, dv) { const f = this.f, dx = du * f.c - dv * f.s, dy = du * f.s + dv * f.c; return Math.atan2(dx, -dy) - Math.PI; }
-  dir(du, dv, dh) { const f = this.f; return [du * f.c - dv * f.s, dh, -(du * f.s + dv * f.c)]; }
+  // campus (x, y) of a point (u, v) of the room, and back
+  cxy(u, v) { const f = this.f, w = v * (f.k ?? 1); return [f.x + u * f.c - w * f.s, f.y + u * f.s + w * f.c]; }
+  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * (f.k ?? 1)]; }
+  // the walker's yaw (player.teleport) facing along the room's (du, dv); three's direction of its (du, dv, dh)
+  yawFor(du, dv) { const f = this.f, w = dv * (f.k ?? 1), dx = du * f.c - w * f.s, dy = du * f.s + w * f.c; return Math.atan2(dx, -dy) - Math.PI; }
+  dir(du, dv, dh) { const f = this.f, w = dv * (f.k ?? 1); return [du * f.c - w * f.s, dh, -(du * f.s + w * f.c)]; }
   _out(P, want) {
     const W = P.map((p) => this.b.w(...p)), k = W[3].every((q, i) => q === W[0][i]) ? 2 : 3;      // (a triangle: its last corner the first again)
     const e1 = [0, 1, 2].map((i) => W[1][i] - W[0][i]), e2 = [0, 1, 2].map((i) => W[k][i] - W[0][i]), d = this.dir(...want);
     return (e1[1] * e2[2] - e1[2] * e2[1]) * d[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * d[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * d[2] > 0;
   }
   // a quad of four (u, v, h) corners facing the room's way `want` (its winding turned if need be)
-  // (its picture's u along P[0] → P[1], v along P[0] → P[3], su and sv metres to a picture)
+  // (its picture's u along P[0] → P[1], v along P[0] → P[3], su and sv metres to a picture. turnsPictures: a face whose
+  // winding is turned has its picture turned with it, u along P[0] → P[3]: 독수리당구장's panels, wallpaper and terrazzo
+  // are laid so)
   face(m, P, want, uvs = null, su = 1, sv = 1) {
     const tri = P[3].every((q, i) => q === P[0][i]);       // (a triangle: its last corner the first again)
-    if (!uvs) { const l = (a, e) => Math.hypot(...a.map((q, i) => e[i] - q)), a = l(P[0], P[1]) / su, e = l(P[0], P[3]) / sv; uvs = [0, 0, a, 0, a, e, 0, e]; }
+    const own = !uvs && this.turnsPictures;               // (Builder.quad lays it, after the turn)
+    if (!uvs && !own) { const l = (a, e) => Math.hypot(...a.map((q, i) => e[i] - q)), a = l(P[0], P[1]) / su, e = l(P[0], P[3]) / sv; uvs = [0, 0, a, 0, a, e, 0, e]; }
     if (!this._out(P, want)) {
       P = [P[0], P[3], P[2], P[1]];
-      uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]];
+      if (uvs) uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]];
     }
-    this.b.quad(m, P[0], P[1], P[2], P[3], 1, 1, [0, 0], uvs);
+    this.b.quad(m, P[0], P[1], P[2], P[3], own ? su : 1, own ? sv : 1, [0, 0], uvs);
     if (!tri) return;
     const N = this.b.part(m).n, d = this.dir(...want), l = Math.hypot(...d);       // (no normal from a side of no length)
     for (let k = N.length - 12; k < N.length; k++) N[k] = d[k % 3] / l;
@@ -51,17 +56,18 @@ export class Room {
     if (!this._out(P, want)) P = [P[1], P[0], P[3], P[2]];
     this.b.quad(m, P[0], P[1], P[2], P[3], 1, 1, [0, 0], UV1);
   }
-  // a box along a run { o, d, n }: s along, e out, h up; faces of 'tbfkse' (top, bottom, front +e, back -e, start, end)
-  rbox(m, r, s0, s1, e0, e1, h0, h1, faces = 'tbfkse') {
+  // a box along a run { o, d, n }: s along, e out, h up; faces of 'tbfkse' (top, bottom, front +e, back -e, start, end);
+  // scale: metres to a picture
+  rbox(m, r, s0, s1, e0, e1, h0, h1, faces = 'tbfkse', scale = 1) {
     const P = (s, e, h) => [r.o[0] + s * r.d[0] + e * r.n[0], r.o[1] + s * r.d[1] + e * r.n[1], h], { d, n } = r;
-    if (faces.includes('t')) this.face(m, [P(s0, e0, h1), P(s1, e0, h1), P(s1, e1, h1), P(s0, e1, h1)], [0, 0, 1]);
-    if (faces.includes('b')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e1, h0), P(s0, e1, h0)], [0, 0, -1]);
-    if (faces.includes('f')) this.face(m, [P(s0, e1, h0), P(s1, e1, h0), P(s1, e1, h1), P(s0, e1, h1)], [n[0], n[1], 0]);
-    if (faces.includes('k')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e0, h1), P(s0, e0, h1)], [-n[0], -n[1], 0]);
-    if (faces.includes('s')) this.face(m, [P(s0, e0, h0), P(s0, e1, h0), P(s0, e1, h1), P(s0, e0, h1)], [-d[0], -d[1], 0]);
-    if (faces.includes('e')) this.face(m, [P(s1, e0, h0), P(s1, e1, h0), P(s1, e1, h1), P(s1, e0, h1)], [d[0], d[1], 0]);
+    if (faces.includes('t')) this.face(m, [P(s0, e0, h1), P(s1, e0, h1), P(s1, e1, h1), P(s0, e1, h1)], [0, 0, 1], null, scale, scale);
+    if (faces.includes('b')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e1, h0), P(s0, e1, h0)], [0, 0, -1], null, scale, scale);
+    if (faces.includes('f')) this.face(m, [P(s0, e1, h0), P(s1, e1, h0), P(s1, e1, h1), P(s0, e1, h1)], [n[0], n[1], 0], null, scale, scale);
+    if (faces.includes('k')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e0, h1), P(s0, e0, h1)], [-n[0], -n[1], 0], null, scale, scale);
+    if (faces.includes('s')) this.face(m, [P(s0, e0, h0), P(s0, e1, h0), P(s0, e1, h1), P(s0, e0, h1)], [-d[0], -d[1], 0], null, scale, scale);
+    if (faces.includes('e')) this.face(m, [P(s1, e0, h0), P(s1, e1, h0), P(s1, e1, h1), P(s1, e0, h1)], [d[0], d[1], 0], null, scale, scale);
   }
-  ubox(m, u0, u1, v0, v1, h0, h1, faces = 'tbfkse') { this.rbox(m, UV, u0, u1, v0, v1, h0, h1, faces); }
+  ubox(m, u0, u1, v0, v1, h0, h1, faces = 'tbfkse', scale = 1) { this.rbox(m, UV, u0, u1, v0, v1, h0, h1, faces, scale); }
   // a wall from p to q facing `want`, with openings [from, to, head] along it
   wallRun(m, p, q, h0, h1, want, holes = [], s = 2) {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), at = (t) => [p[0] + (q[0] - p[0]) * t / l, p[1] + (q[1] - p[1]) * t / l];
@@ -80,9 +86,14 @@ export class Room {
   // the walker's walls
   poly(col, pts) { return col.addPolygon(pts.map(([u, v]) => this.cxy(u, v)), true); }
   box(col, u0, u1, v0, v1) { return this.poly(col, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); }
+  // a strip along (u0, v0) - (u1, v1): line() t thick and t / 2 past its ends, strip() t to either side and no longer
   line(col, u0, v0, u1, v1, t = 0.2) {
     const l = Math.hypot(u1 - u0, v1 - v0) || 1, a = (u1 - u0) / l * t / 2, b = (v1 - v0) / l * t / 2;
     return this.poly(col, [[u0 - a + b, v0 - b - a], [u1 + a + b, v1 + b - a], [u1 + a - b, v1 + b + a], [u0 - a - b, v0 - b + a]]);
+  }
+  strip(col, u0, v0, u1, v1, t = 0.1) {
+    const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), nu = (-dv / l) * t, nv = (du / l) * t;
+    return this.poly(col, [[u0 - nu, v0 - nv], [u1 - nu, v1 - nv], [u1 + nu, v1 + nv], [u0 + nu, v0 + nv]]);
   }
 
   // the parts of the builder as meshes
@@ -114,6 +125,9 @@ export class Room {
   }
 
   // ---------------------------------------------------------------- the outside through the glass: a cube of it drawn from before the door
+  // and read by the line of sight (indoors.js calls backdrop() once). Clamped: the sun's disc is past a half float's range,
+  // and one Inf in TAA's history stays black for good. The glass a little dark and blue, the room's lamps a faint sheen on
+  // it (glassTint: what the light is multiplied by, what is added)
   backdrop(mainScene) {
     if (!this.o.renderer) return;
     this.main = mainScene;
@@ -123,11 +137,12 @@ export class Room {
     const { mx, my, z, front: { n } } = this.door, at = this.backAt?.() ?? [mx + n[0] * 1.4, my + n[1] * 1.4, z + 1.6];
     this.backCam.position.set(at[0], at[2], -at[1]);
     this.renderBack();
+    const [mul, add] = this.glassTint ?? [[0.66, 0.74, 0.78], [0.025, 0.028, 0.03]];
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uCube: { value: this.backRT.texture } },
+      uniforms: { uCube: { value: this.backRT.texture }, uMul: { value: new THREE.Vector3(...mul) }, uAdd: { value: new THREE.Vector3(...add) } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform samplerCube uCube; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
-        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * vec3(0.66, 0.74, 0.78) + vec3(0.025, 0.028, 0.03); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
+      fragmentShader: 'uniform samplerCube uCube; uniform vec3 uMul, uAdd; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
+        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * uMul + uAdd; gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
     });
     const mesh = this.scene.getObjectByName(this.name + '_glass');
     if (mesh) { this.M.glassView = mat; mesh.material = mat; }
@@ -136,7 +151,7 @@ export class Room {
     const { renderer, player } = this.o;
     if (!this.backCam || !this.main) return;
     const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
     if (me) me.visible = false;
     this.backCam.update(renderer, this.main);
     if (me) me.visible = shown;
@@ -173,7 +188,8 @@ export class Room {
     this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
     if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
-  // (the people's materials are shared with the cast: only the geometry and the room's own materials go)
+  // (the people's geometry and materials are shared with the cast: only the meshes named after the room and the materials
+  // of M go)
   dispose() {
     const p = this.o.player;
     if (p) { p.camTop = null; p.camDistMax = null; }

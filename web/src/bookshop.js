@@ -26,9 +26,9 @@
 // Coordinates (indoorkit.js Builder): u along the front from the house's east end westwards, v inwards (south) from
 // the front's outer face, h over the shop's floor (the stone step's top, 0.12 m over the alley before the door: doors.js bookshopDoor.z).
 import * as THREE from 'three';
-import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
-import { Builder, FONT, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { FONT, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Room, UV1 } from './indoorroom.js';
 import { covers, spines } from './bookpics.js';
 import { BOOKS, booksFor, coverUrl, inkOf, namesOf } from './books97.js';
 
@@ -50,64 +50,23 @@ const TABLE_H = 0.86;
 const TABLES = [[5.15, 6.35, 1.75, 3.05], [5.15, 6.35, 3.95, 5.25]];        // u0, u1, v0, v1
 const COUNTER = [4.5, 5.75, 0.3, 0.9], COUNTER_H = 1.0;
 const LAMPS = [[4.6, 1.6], [6.9, 1.6], [4.6, 3.9], [6.9, 3.9], [5.75, 5.6], [1.85, 5.25]];   // the lamps' middles (u, v)
-const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 // the tables' books with their names (books97.js: the books named in the 연세춘추 of 1997): one cell of a 6 x 6 picture
 // to a book; which pile of the tables is which book (a fixed shuffle: the kinds mixed over the two tables)
 const T_COLS = 6, T_ROWS = 6;
 const PILE_BOOK = (() => { const r = rnd(1997), a = BOOKS.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
 const TABLE_REACH = 0.9;             // 「평대의 책 보기」 within this of a table
 
-export class Bookshop {
+export class Bookshop extends Room {
   // door: doors.js bookshopDoor ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast }
   constructor(door, opts) {
-    this.o = opts;
+    const { a, t } = door.front;
+    super('bookshop', { x: a[0], y: a[1], z: door.z + STEP, c: t[0], s: t[1] }, opts);
     this.door = door;
     Object.assign(this, { kind: 'bookshop', title: '오늘의 책', hush: 0.3, zone: 5, camLift: 0 });
-    const { a, t } = door.front;
-    this.f = { x: a[0], y: a[1], z: door.z + STEP, c: t[0], s: t[1] };
-    this.scene = new THREE.Scene();
-    this.scene.name = 'bookshop';
-    this.col = new Colliders();
     this.t = 0;
     this.people = [];
     this.build();
   }
-
-  // campus (x, y) of a point (u, v) of the shop, and back
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  // the walker's yaw (player.teleport) facing along the shop's (du, dv)
-  yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
-  // three's direction of the shop's (du, dv, dh)
-  dir(du, dv, dh) { const f = this.f; return [du * f.c - dv * f.s, dh, -(du * f.s + dv * f.c)]; }
-  // a quad of four (u, v, h) corners facing the shop's way `want` (du, dv, dh): turned round when its corners go the
-  // other way. uvs: four pairs for the corners as given
-  face(m, P, want, uvs = null, su = 1, sv = 1) {
-    const W = P.map((p) => this.b.w(...p));
-    const e1 = [W[1][0] - W[0][0], W[1][1] - W[0][1], W[1][2] - W[0][2]], e2 = [W[3][0] - W[0][0], W[3][1] - W[0][1], W[3][2] - W[0][2]];
-    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], d = this.dir(...want);
-    if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) {
-      P = [P[0], P[3], P[2], P[1]];
-      if (uvs) uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]];
-    }
-    this.b.quad(m, P[0], P[1], P[2], P[3], su, sv, [0, 0], uvs);
-  }
-  // a box along a run (r: { o: [u, v], d: [du, dv] along, n: [nu, nv] out of the wall }): s along, e out, h up; faces
-  // of 'tbfkse' (top, bottom, front (e1), back (e0), start (s0), end (s1))
-  rbox(m, r, s0, s1, e0, e1, h0, h1, faces = 'tbfkse') {
-    const P = (s, e, h) => [r.o[0] + s * r.d[0] + e * r.n[0], r.o[1] + s * r.d[1] + e * r.n[1], h];
-    const { d, n } = r;
-    if (faces.includes('t')) this.face(m, [P(s0, e0, h1), P(s1, e0, h1), P(s1, e1, h1), P(s0, e1, h1)], [0, 0, 1]);
-    if (faces.includes('b')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e1, h0), P(s0, e1, h0)], [0, 0, -1]);
-    if (faces.includes('f')) this.face(m, [P(s0, e1, h0), P(s1, e1, h0), P(s1, e1, h1), P(s0, e1, h1)], [n[0], n[1], 0]);
-    if (faces.includes('k')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e0, h1), P(s0, e0, h1)], [-n[0], -n[1], 0]);
-    if (faces.includes('s')) this.face(m, [P(s0, e0, h0), P(s0, e1, h0), P(s0, e1, h1), P(s0, e0, h1)], [-d[0], -d[1], 0]);
-    if (faces.includes('e')) this.face(m, [P(s1, e0, h0), P(s1, e1, h0), P(s1, e1, h1), P(s1, e0, h1)], [d[0], d[1], 0]);
-  }
-  // an axis box of the shop (u, v, h)
-  ubox(m, u0, u1, v0, v1, h0, h1, faces = 'tbfkse') { this.rbox(m, { o: [0, 0], d: [1, 0], n: [0, 1] }, u0, u1, v0, v1, h0, h1, faces); }
-  // a wall to the walker: a polygon of shop points
-  block(pts) { this.col.addPolygon(pts.map(([u, v]) => this.cxy(u, v)), true); }
 
   // ---------------------------------------------------------------- pictures
   materials() {
@@ -241,29 +200,14 @@ export class Bookshop {
   // ---------------------------------------------------------------- the whole
   build() {
     const M = this.materials();
-    this.b = new Builder(this.f);
-    this.wb = new Builder(this.f);
     this.room();
     this.front();
     this.cases();
     this.tables();
     this.counter();
     this.chairs();
-    this.walkMesh = new THREE.Mesh(this.wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
-    this.walkMesh.geometry.computeBoundsTree?.();
     // (what the camera behind the walker stays in front of, and a note sticks to)
-    const SOLID = new Set(['wall', 'ceil', 'floor', 'shelf', 'shelfEdge', 'books', 'glass', 'counter']);
-    this.camMeshes = [];
-    for (const [m, mat] of Object.entries(M)) {
-      const g = this.b.geometry(m);
-      if (!g) continue;
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.matrixAutoUpdate = false;
-      mesh.name = 'bookshop_' + m;
-      this.scene.add(mesh);
-      if (SOLID.has(m)) { g.computeBoundsTree?.(); this.camMeshes.push(mesh); }
-    }
-    this.scene.add(this.walkMesh);
+    this.finish(M, ['wall', 'ceil', 'floor', 'shelf', 'shelfEdge', 'books', 'glass', 'counter']);
     this.plant();
     // light: the lamps' even light from above (no shadow maps), a little of the alley's through the glass
     this.scene.add(new THREE.HemisphereLight(0xfbfbf4, 0xbab5a9, 1.35));
@@ -272,8 +216,6 @@ export class Bookshop {
     day.position.set(sx, this.f.z + 3, -sy);
     day.target.position.set(tx, this.f.z, -ty);
     this.scene.add(day, day.target);
-    this.camRay = new THREE.Raycaster();
-    this.camRay.firstHitOnly = true;
   }
 
   // ---------------------------------------------------------------- the room: floor, ceiling, walls, lamps
@@ -310,10 +252,7 @@ export class Bookshop {
     for (const [u, v] of LAMPS) this.face('lamp', [[u - 0.3, v - 0.6, CEIL - 0.005], [u + 0.3, v - 0.6, CEIL - 0.005], [u + 0.3, v + 0.6, CEIL - 0.005], [u - 0.3, v + 0.6, CEIL - 0.005]], [0, 0, -1], UV1);
     // the walker's walls: the room's outline (the glass door shut: out by walking up to it, update)
     const W = [[E_OUT, HALL_V], [EAST, HALL_V], [EAST, V_G], [WEST, V_G], [WEST, BACK], [E_OUT, BACK]];
-    for (let i = 0; i < W.length; i++) {
-      const [u0, v0] = W[i], [u1, v1] = W[(i + 1) % W.length], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), nu = -dv / l * 0.1, nv = du / l * 0.1;
-      this.block([[u0 - nu, v0 - nv], [u1 - nu, v1 - nv], [u1 + nu, v1 + nv], [u0 + nu, v0 + nv]]);
-    }
+    for (let i = 0; i < W.length; i++) this.strip(this.col, ...W[i], ...W[(i + 1) % W.length]);
   }
 
   // ---------------------------------------------------------------- the front from inside: the door, the glass, the guides, the notices' backs
@@ -375,7 +314,7 @@ export class Bookshop {
     }
     // the walker's wall: the run's footprint
     const Q = (s, e) => [o[0] + s * d[0] + e * n[0], o[1] + s * d[1] + e * n[1]];
-    this.block([Q(0, -0.05), Q(len, -0.05), Q(len, SD + 0.02), Q(0, SD + 0.02)]);
+    this.poly(this.col, [Q(0, -0.05), Q(len, -0.05), Q(len, SD + 0.02), Q(0, SD + 0.02)]);
   }
   cases() {
     this.rr = rnd(1220);
@@ -443,7 +382,7 @@ export class Bookshop {
         side([cu - wu / 2, cv + wv / 2], [cu - wu / 2, cv - wv / 2], [-1, 0, 0]);
         side([cu + wu / 2, cv - wv / 2], [cu + wu / 2, cv + wv / 2], [1, 0, 0]);
       }
-      this.block([[u0 - 0.03, v0 - 0.03], [u1 + 0.03, v0 - 0.03], [u1 + 0.03, v1 + 0.03], [u0 - 0.03, v1 + 0.03]]);
+      this.poly(this.col, [[u0 - 0.03, v0 - 0.03], [u1 + 0.03, v0 - 0.03], [u1 + 0.03, v1 + 0.03], [u0 - 0.03, v1 + 0.03]]);
     });
   }
 
@@ -462,7 +401,7 @@ export class Bookshop {
     this.face('register', [[cu - 0.2, v0 + 0.12, t + 0.1], [cu + 0.2, v0 + 0.12, t + 0.1], [cu + 0.2, v0 + 0.12, t + 0.22], [cu - 0.2, v0 + 0.12, t + 0.22]], [0, -1, 0]);
     this.ubox('register', cu - 0.2, cu + 0.2, v0 + 0.12, v0 + 0.2, t + 0.1, t + 0.22, 'tfse');
     this.ubox('paper', u1 - 0.4, u1 - 0.12, v0 + 0.15, v0 + 0.45, t, t + 0.06, 'tfkse');
-    this.block([[u0 - 0.02, v0 - 0.05], [u1 + 0.02, v0 - 0.05], [u1 + 0.02, v1 + 0.04], [u0 - 0.02, v1 + 0.04]]);
+    this.poly(this.col, [[u0 - 0.02, v0 - 0.05], [u1 + 0.02, v0 - 0.05], [u1 + 0.02, v1 + 0.04], [u0 - 0.02, v1 + 0.04]]);
   }
 
   // ---------------------------------------------------------------- chairs with round backs (KBS; 이대학보 1999 「서가에 의자를 마련」)
@@ -509,45 +448,12 @@ export class Bookshop {
       g.add(q);
     }
     g.position.set(x, z + 0.14, -y);
-    for (const m of [pot, soil, g]) { m.name = 'bookshop_plant'; this.scene.add(m); }
+    for (const m of [pot, soil, g]) { m.traverse((o) => { o.name = 'bookshop_plant'; }); this.scene.add(m); }
   }
 
   // ---------------------------------------------------------------- the alley through the glass
-  // What is outside (the alley, the low houses against the rail bank across it) drawn into a cube from the alley before
-  // the shop at eye height and read through the glass by the line of sight (indoors.js enter: library.js backdrop).
-  // Drawn again when more of the streets have come in since (the town's model comes after the title card)
-  backdrop(mainScene) {
-    if (!this.o.renderer) return;
-    this.main = mainScene;
-    const size = this.o.mobile ? 256 : 512;
-    this.backRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
-    this.backCam = new THREE.CubeCamera(0.3, 2000, this.backRT);
-    const [x, y] = this.cxy(5.7, -1.4);
-    this.backCam.position.set(x, this.door.z + 1.6, -y);
-    this.renderBack();
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uCube: { value: this.backRT.texture } },
-      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      // (clamped: the sun's disc is past a half float's range, and one Inf in TAA's history stays black for good; the
-      // glass a little dark and blue, the room's lamps a faint sheen on it)
-      fragmentShader: 'uniform samplerCube uCube; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
-        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * vec3(0.66, 0.74, 0.78) + vec3(0.025, 0.028, 0.03); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
-    });
-    const mesh = this.scene.getObjectByName('bookshop_glass');
-    if (mesh) { this.M.glassView = mat; mesh.material = mat; }
-  }
-  renderBack() {
-    const { renderer, player } = this.o;
-    if (!this.backCam || !this.main) return;
-    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
-    if (me) me.visible = false;
-    this.backCam.update(renderer, this.main);
-    if (me) me.visible = shown;
-    renderer.toneMapping = tm;
-    this.backN = this.mainCount();
-  }
-  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
+  // (Room.backdrop: the alley, the low houses against the rail bank across it, from before the shop at eye height)
+  backAt() { return [...this.cxy(5.7, -1.4), this.door.z + 1.6]; }
 
   // ---------------------------------------------------------------- people
   // The one at the counter sits behind it, facing the door; a few stand at the shelves reading. Clothes: the game's
@@ -566,20 +472,12 @@ export class Bookshop {
       a.mixer.update(r() * 3);
       a.holder.position.set(x, this.f.z, -y);
       a.holder.rotation.y = this.yawFor(q.du, q.dv) + Math.PI;
-      if (q.sit) this.seatDown(a);
+      if (q.sit) this.seatDown(a, this.f.z, 0.45);
       else this.col.addCircle(x, y, 0.28);
       this.scene.add(a.holder);
       this.people.push({ a });
       await new Promise((res) => requestAnimationFrame(res));
     }
-  }
-  // a seated person's hips onto the chair (by where the sit clip has their thighs)
-  seatDown(a) {
-    a.holder.updateMatrixWorld(true);
-    const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
-    let hy = 0.29 * a.tall;
-    if (legs.length) hy = legs.reduce((s, q) => s + q.getWorldPosition(new THREE.Vector3()).y, 0) / legs.length - a.holder.position.y;
-    a.holder.position.y = this.f.z + 0.45 + 0.085 - hy;
   }
 
   // ---------------------------------------------------------------- each frame
@@ -593,11 +491,7 @@ export class Bookshop {
     if (v > 1.9) this.outArmed = true;
     if (this.outArmed && v < 0.62 && u > O0 - 0.2 && u < D1 + 0.15) { this.outArmed = false; this.onLeave?.(); return; }
     for (const p of this.people) p.a.mixer.update(dt);
-    // the alley drawn again when more of the streets have come in (the town's model after the title card)
-    if (this.main && (this._chk = (this._chk ?? 0) + dt) > 1) {
-      this._chk = 0;
-      if (this.mainCount() !== this.backN) this.renderBack();
-    }
+    this.backStep(dt);
   }
   placeAt() { return '오늘의 책'; }
   // within reach of a table: 「평대의 책 보기」 (main.js openBookTable: the books of books97.js, src/books.js)
@@ -613,23 +507,6 @@ export class Bookshop {
     if (!this.tableNear(player)) return false;
     this.o.openShop?.();
     return true;
-  }
-  // the camera behind the walker (player.js camClip): in front of the walls, cases and ceiling between it and the
-  // head; pulled in at once, let out again slowly
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    const want = hit ? Math.max(0.15, hit.distance - 0.25) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
   // where the walker is set down for a note (indoors.js _arrive): the nearest clear spot of the floor
   arrive(at) {
@@ -658,14 +535,7 @@ export class Bookshop {
 
   dispose() {
     this.gone = true;
-    const p = this.o.player;
-    if (p) { p.camTop = null; p.camDistMax = null; }
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material && o.name.startsWith('bookshop_') && o.name !== 'bookshop_plant') { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
-    });
-    for (const k of ['pot', 'soil', 'leaf']) { this.M[k].map?.dispose(); this.M[k].dispose(); }
-    this.backRT?.dispose();
+    super.dispose();
     for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
   }
 }

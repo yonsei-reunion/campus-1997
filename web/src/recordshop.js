@@ -16,9 +16,9 @@
 // over the shop is at the front's north end (the roadview of 2009-03: 고증 4.10.8.7), so the shop is the two bays
 // by the corner.
 import * as THREE from 'three';
-import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
-import { Builder, FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { FONT, board, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Room, UV1 } from './indoorroom.js';
 import { coverUrl } from './tapes.js';
 
 const STEP = 0.1;
@@ -30,20 +30,17 @@ const SD = 0.24;                     // the racks' depth
 const RACK_H = 2.05, PLINTH = 0.1, ROWS = 14, PITCH = (RACK_H - PLINTH - 0.05) / ROWS;
 const ISLE_H = 0.95;
 const STOOL_H = 0.62;                // the shopkeeper's stool: its seat's top
-const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 
-export class Recordshop {
+export class Recordshop extends Room {
   // door: doors.js recordshopDoor ({ front: { a, t, n, len }, mx, my, z, W }); opts: { renderer, camera, player, mobile, cast,
   // tapes: the tapes of tapes.json, openShop(): the rack's choice (main.js) }
   constructor(door, opts) {
-    this.o = opts;
+    const { a, t, n } = door.front, W = door.W;
+    // (u: inwards, -n; v: from the north corner southwards, to the right of u: k -1, a mirrored frame)
+    super('recordshop', { x: a[0] + t[0] * W, y: a[1] + t[1] * W, z: door.z + STEP, c: -n[0], s: -n[1], k: -1 }, opts);
     this.door = door;
     Object.assign(this, { kind: 'recordshop', title: '태림레코드', hush: 0.3, zone: 7, camLift: 0 });
-    const { a, t, n } = door.front;
-    this.W = door.W;
-    const W = this.W;
-    // (u: inwards, -n; v: from the north corner southwards, to the right of u: k -1, a mirrored frame)
-    this.f = { x: a[0] + t[0] * W, y: a[1] + t[1] * W, z: door.z + STEP, c: -n[0], s: -n[1], k: -1 };
+    this.W = W;
     // The front as the town has it (blender/taerim97.py: three bays of 3.13 m): the stair up to the floors over the
     // shop in the north bay (walled off here), the glass double door in the middle of the middle one, a show window
     // in the one by the corner
@@ -58,51 +55,10 @@ export class Recordshop {
     this.ISLES = [[3.4, 6.4, MID - 0.6, MID + 0.6]];
     this.NEW = [this.HW + 1.35, this.HW + 4.15];           // 「가요 신보」 on the back wall
     this.STORE = [this.HW + 0.1, this.HW + 1.0];           // the store room's door in the back wall (shut)
-    this.scene = new THREE.Scene();
-    this.scene.name = 'recordshop';
-    this.col = new Colliders();
     this.t = 0;
     this.people = [];
     this.build();
   }
-
-  cxy(u, v) { const f = this.f, w = v * f.k; return [f.x + u * f.c - w * f.s, f.y + u * f.s + w * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * f.k]; }
-  yawFor(du, dv) { const f = this.f, w = dv * f.k, dx = du * f.c - w * f.s, dy = du * f.s + w * f.c; return Math.atan2(dx, -dy) - Math.PI; }
-  dir(du, dv, dh) { const f = this.f, w = dv * f.k; return [du * f.c - w * f.s, dh, -(du * f.s + w * f.c)]; }
-  // a quad of four (u, v, h) corners facing the shop's way `want` (bookshop.js face)
-  face(m, P, want, uvs = null, su = 1, sv = 1) {
-    const W = P.map((p) => this.b.w(...p));
-    const e1 = [W[1][0] - W[0][0], W[1][1] - W[0][1], W[1][2] - W[0][2]], e2 = [W[3][0] - W[0][0], W[3][1] - W[0][1], W[3][2] - W[0][2]];
-    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], d = this.dir(...want);
-    if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) {
-      P = [P[0], P[3], P[2], P[1]];
-      if (uvs) uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]];
-    }
-    this.b.quad(m, P[0], P[1], P[2], P[3], su, sv, [0, 0], uvs);
-  }
-  // a picture to read (a board, the cards): four corners bottom-left, bottom-right, top-right, top-left as given; when
-  // they go the other way round seen from `want`, taken right to left, so that the letters read the right way
-  label(m, P, want) {
-    const W = P.map((p) => this.b.w(...p));
-    const e1 = [W[1][0] - W[0][0], W[1][1] - W[0][1], W[1][2] - W[0][2]], e2 = [W[3][0] - W[0][0], W[3][1] - W[0][1], W[3][2] - W[0][2]];
-    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], d = this.dir(...want);
-    if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) P = [P[1], P[0], P[3], P[2]];
-    this.b.quad(m, P[0], P[1], P[2], P[3], 1, 1, [0, 0], UV1);
-  }
-  // a box along a run (bookshop.js rbox): s along, e out, h up; faces of 'tbfkse'
-  rbox(m, r, s0, s1, e0, e1, h0, h1, faces = 'tbfkse') {
-    const P = (s, e, h) => [r.o[0] + s * r.d[0] + e * r.n[0], r.o[1] + s * r.d[1] + e * r.n[1], h];
-    const { d, n } = r;
-    if (faces.includes('t')) this.face(m, [P(s0, e0, h1), P(s1, e0, h1), P(s1, e1, h1), P(s0, e1, h1)], [0, 0, 1]);
-    if (faces.includes('b')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e1, h0), P(s0, e1, h0)], [0, 0, -1]);
-    if (faces.includes('f')) this.face(m, [P(s0, e1, h0), P(s1, e1, h0), P(s1, e1, h1), P(s0, e1, h1)], [n[0], n[1], 0]);
-    if (faces.includes('k')) this.face(m, [P(s0, e0, h0), P(s1, e0, h0), P(s1, e0, h1), P(s0, e0, h1)], [-n[0], -n[1], 0]);
-    if (faces.includes('s')) this.face(m, [P(s0, e0, h0), P(s0, e1, h0), P(s0, e1, h1), P(s0, e0, h1)], [-d[0], -d[1], 0]);
-    if (faces.includes('e')) this.face(m, [P(s1, e0, h0), P(s1, e1, h0), P(s1, e1, h1), P(s1, e0, h1)], [d[0], d[1], 0]);
-  }
-  ubox(m, u0, u1, v0, v1, h0, h1, faces = 'tbfkse') { this.rbox(m, { o: [0, 0], d: [1, 0], n: [0, 1] }, u0, u1, v0, v1, h0, h1, faces); }
-  block(pts) { this.col.addPolygon(pts.map(([u, v]) => this.cxy(u, v)), true); }
 
   // ---------------------------------------------------------------- pictures
   materials() {
@@ -247,35 +203,18 @@ export class Recordshop {
   // ---------------------------------------------------------------- the whole
   build() {
     const M = this.materials();
-    this.b = new Builder(this.f);
-    this.wb = new Builder(this.f);
     this.room();
     this.front();
     this.racks();
     this.isles();
     this.counter();
-    this.walkMesh = new THREE.Mesh(this.wb.geometry('w'), new THREE.MeshBasicMaterial({ visible: false }));
-    this.walkMesh.geometry.computeBoundsTree?.();
-    const SOLID = new Set(['wall', 'ceil', 'floor', 'rack', 'rackEdge', 'spines', 'glass', 'counter', 'newTapes']);
-    this.camMeshes = [];
-    for (const [m, mat] of Object.entries(M)) {
-      const g = this.b.geometry(m);
-      if (!g) continue;
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.matrixAutoUpdate = false;
-      mesh.name = 'recordshop_' + m;
-      this.scene.add(mesh);
-      if (SOLID.has(m)) { g.computeBoundsTree?.(); this.camMeshes.push(mesh); }
-    }
-    this.scene.add(this.walkMesh);
+    this.finish(M, ['wall', 'ceil', 'floor', 'rack', 'rackEdge', 'spines', 'glass', 'counter', 'newTapes']);
     this.scene.add(new THREE.HemisphereLight(0xfbfbf4, 0xb0aa9e, 1.3));
     const [sx, sy] = this.cxy(-4, (this.D0 + this.D1) / 2), [tx, ty] = this.cxy(4, (this.D0 + this.D1) / 2);
     const day = new THREE.DirectionalLight(0xe8eef4, 0.35);
     day.position.set(sx, this.f.z + 3, -sy);
     day.target.position.set(tx, this.f.z, -ty);
     this.scene.add(day, day.target);
-    this.camRay = new THREE.Raycaster();
-    this.camRay.firstHitOnly = true;
   }
 
   // ---------------------------------------------------------------- the room
@@ -306,10 +245,7 @@ export class Recordshop {
     }
     // the walker's walls: the room's outline (the glass door shut: out by walking up to it, update)
     const Wl = [[V_G, HW], [BACK, HW], [BACK, CW], [V_G, CW]];
-    for (let i = 0; i < Wl.length; i++) {
-      const [u0, v0] = Wl[i], [u1, v1] = Wl[(i + 1) % Wl.length], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), nu = -dv / l * 0.1, nv = du / l * 0.1;
-      this.block([[u0 - nu, v0 - nv], [u1 - nu, v1 - nv], [u1 + nu, v1 + nv], [u0 + nu, v0 + nv]]);
-    }
+    for (let i = 0; i < Wl.length; i++) this.strip(this.col, ...Wl[i], ...Wl[(i + 1) % Wl.length]);
   }
 
   // ---------------------------------------------------------------- the front from inside: the glass door, the panes
@@ -359,7 +295,7 @@ export class Recordshop {
       this.label(sign, [P(m, RACK_H + 0.1), P(m + 1.6, RACK_H + 0.1), P(m + 1.6, RACK_H + 0.5), P(m, RACK_H + 0.5)], [n[0], n[1], 0]);
     }
     const Q = (s, e) => [o[0] + s * d[0] + e * n[0], o[1] + s * d[1] + e * n[1]];
-    this.block([Q(0, -0.05), Q(len, -0.05), Q(len, SD + 0.03), Q(0, SD + 0.03)]);
+    this.poly(this.col, [Q(0, -0.05), Q(len, -0.05), Q(len, SD + 0.03), Q(0, SD + 0.03)]);
     this.runs.push({ o, d, n, len });
   }
   racks() {
@@ -377,7 +313,7 @@ export class Recordshop {
     this.label('newTapes', [[u - 0.22, v0, 0.98], [u - 0.22, v1, 0.98], [u - 0.06, v1, 1.95], [u - 0.06, v0, 1.95]], [-1, 0, 0.18]);
     this.face('rack', [[u, v0, 0.95], [u, v1, 0.95], [u, v1, RACK_H], [u, v0, RACK_H]], [-1, 0, 0]);
     this.label('signNew', [[u - 0.05, v0 + 0.6, RACK_H + 0.08], [u - 0.05, v1 - 0.6, RACK_H + 0.08], [u - 0.05, v1 - 0.6, RACK_H + 0.5], [u - 0.05, v0 + 0.6, RACK_H + 0.5]], [-1, 0, 0]);
-    this.block([[u - 0.32, v0 - 0.04], [u + 0.1, v0 - 0.04], [u + 0.1, v1 + 0.04], [u - 0.32, v1 + 0.04]]);
+    this.poly(this.col, [[u - 0.32, v0 - 0.04], [u + 0.1, v0 - 0.04], [u + 0.1, v1 + 0.04], [u - 0.32, v1 + 0.04]]);
   }
 
   // ---------------------------------------------------------------- the middle: two waist-high bins, tapes in rows on their sloping tops
@@ -393,7 +329,7 @@ export class Recordshop {
           [off, 1 - (tr + 1) / 8, off + w, 1 - (tr + 1) / 8, off + w, 1 - tr / 8, off, 1 - tr / 8]);
       }
       for (const v of [v0, v1]) this.face('rackEdge', [[u0, v, ISLE_H - 0.18], [u1, v, ISLE_H - 0.18], [um, v, ISLE_H], [um, v, ISLE_H]], [0, v === v0 ? -1 : 1, 0]);
-      this.block([[u0 - 0.03, v0 - 0.03], [u1 + 0.03, v0 - 0.03], [u1 + 0.03, v1 + 0.03], [u0 - 0.03, v1 + 0.03]]);
+      this.poly(this.col, [[u0 - 0.03, v0 - 0.03], [u1 + 0.03, v0 - 0.03], [u1 + 0.03, v1 + 0.03], [u0 - 0.03, v1 + 0.03]]);
     }
   }
 
@@ -419,9 +355,9 @@ export class Recordshop {
       this.ubox('black', u - 0.16, u + 0.16, CW - 0.28, CW, 2.1, 2.55, 'tbkse');
       this.face('cone', [[u - 0.11, CW - 0.285, 2.18], [u + 0.11, CW - 0.285, 2.18], [u + 0.11, CW - 0.285, 2.4], [u - 0.11, CW - 0.285, 2.4]], [0, -1, 0]);
     }
-    this.block([[u0 - 0.04, v0 - 0.06], [u1 + 0.04, v0 - 0.06], [u1 + 0.04, v1 + 0.03], [u0 - 0.04, v1 + 0.03]]);
-    this.block([[1.0, sv - 0.02], [2.6, sv - 0.02], [2.6, CW], [1.0, CW]]);
-    this.block([[0.95, v1], [u1 + 0.04, v1], [u1 + 0.04, CW], [0.95, CW]]);      // (behind the counter: the shopkeeper's)
+    this.poly(this.col, [[u0 - 0.04, v0 - 0.06], [u1 + 0.04, v0 - 0.06], [u1 + 0.04, v1 + 0.03], [u0 - 0.04, v1 + 0.03]]);
+    this.poly(this.col, [[1.0, sv - 0.02], [2.6, sv - 0.02], [2.6, CW], [1.0, CW]]);
+    this.poly(this.col, [[0.95, v1], [u1 + 0.04, v1], [u1 + 0.04, CW], [0.95, CW]]);      // (behind the counter: the shopkeeper's)
     this.stool(...this.SEAT);
   }
   // the shopkeeper's tall stool (seatDown: its top at STOOL_H): a round cushion on a steel frame of four legs and a
@@ -444,37 +380,8 @@ export class Recordshop {
     }
   }
 
-  // ---------------------------------------------------------------- the street through the glass (bookshop.js backdrop)
-  backdrop(mainScene) {
-    if (!this.o.renderer) return;
-    this.main = mainScene;
-    const size = this.o.mobile ? 256 : 512;
-    this.backRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
-    this.backCam = new THREE.CubeCamera(0.3, 2000, this.backRT);
-    const [x, y] = this.cxy(-1.4, (this.D0 + this.D1) / 2);
-    this.backCam.position.set(x, this.door.z + 1.6, -y);
-    this.renderBack();
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uCube: { value: this.backRT.texture } },
-      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform samplerCube uCube; varying vec3 vW; void main(){ vec3 c = textureCube(uCube, normalize(vW - cameraPosition)).rgb;'
-        + ' c = any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 40.0) * vec3(0.66, 0.74, 0.78) + vec3(0.025, 0.028, 0.03); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
-    });
-    const mesh = this.scene.getObjectByName('recordshop_glass');
-    if (mesh) { this.M.glassView = mat; mesh.material = mat; }
-  }
-  renderBack() {
-    const { renderer, player } = this.o;
-    if (!this.backCam || !this.main) return;
-    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;
-    if (me) me.visible = false;
-    this.backCam.update(renderer, this.main);
-    if (me) me.visible = shown;
-    renderer.toneMapping = tm;
-    this.backN = this.mainCount();
-  }
-  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
+  // ---------------------------------------------------------------- the street through the glass (Room.backdrop)
+  backAt() { return [...this.cxy(-1.4, (this.D0 + this.D1) / 2), this.door.z + 1.6]; }
 
   // ---------------------------------------------------------------- people: the shopkeeper behind the counter, a few at the racks
   async populate() {
@@ -491,19 +398,12 @@ export class Recordshop {
       a.mixer.update(r() * 3);
       a.holder.position.set(x, this.f.z, -y);
       a.holder.rotation.y = this.yawFor(q.du, q.dv) + Math.PI;
-      if (q.sit) this.seatDown(a);
+      if (q.sit) this.seatDown(a, this.f.z, STOOL_H);         // (the tall stool behind the counter: stool())
       else this.col.addCircle(x, y, 0.28);
       this.scene.add(a.holder);
       this.people.push({ a });
       await new Promise((res) => requestAnimationFrame(res));
     }
-  }
-  seatDown(a) {
-    a.holder.updateMatrixWorld(true);
-    const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
-    let hy = 0.29 * a.tall;
-    if (legs.length) hy = legs.reduce((s, q) => s + q.getWorldPosition(new THREE.Vector3()).y, 0) / legs.length - a.holder.position.y;
-    a.holder.position.y = this.f.z + STOOL_H + 0.085 - hy;       // (the tall stool behind the counter: stool())
   }
 
   // ---------------------------------------------------------------- each frame
@@ -515,10 +415,7 @@ export class Recordshop {
     if (u > 1.9) this.outArmed = true;
     if (this.outArmed && u < 0.62 && v > this.D0 - 0.2 && v < this.D1 + 0.15) { this.outArmed = false; this.onLeave?.(); return; }
     for (const p of this.people) p.a.mixer.update(dt);
-    if (this.main && (this._chk = (this._chk ?? 0) + dt) > 1) {
-      this._chk = 0;
-      if (this.mainCount() !== this.backN) this.renderBack();
-    }
+    this.backStep(dt);
   }
   placeAt() { return '태림레코드'; }
   // within reach of the racks, the bins or 「가요 신보」
@@ -539,21 +436,6 @@ export class Recordshop {
     if (!this.rackNear(player)) return false;
     this.o.openShop?.();
     return true;
-  }
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    const want = hit ? Math.max(0.15, hit.distance - 0.25) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
   arrive(at) {
     for (let r = 0; r <= 3; r += 0.15) {
@@ -578,13 +460,7 @@ export class Recordshop {
   }
   dispose() {
     this.gone = true;
-    const p = this.o.player;
-    if (p) { p.camTop = null; p.camDistMax = null; }
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-    });
-    for (const m of Object.values(this.M)) { for (const k of ['map', 'emissiveMap']) m[k]?.dispose(); m.dispose(); }
-    this.backRT?.dispose();
+    super.dispose();
     for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
   }
 }
