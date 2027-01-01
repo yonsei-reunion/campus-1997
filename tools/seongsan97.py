@@ -145,6 +145,7 @@ def so(x, y):
 
 
 kerb_n = lambda s: _tab(KERB_N, s)
+_road_z = lambda s: np.interp(s, *_line['z'])       # (the road's middle as grade() laid it, working datum)
 kerb_s = lambda s: _tab(KERB_S, s)
 edge_n = lambda s: _tab(KERB_N + FLARE, s)
 walk_s = lambda s: _tab(WALK_S, s)
@@ -226,7 +227,8 @@ def grade(Hn, X, Y, keep, sample, road, wall, bank):
     box = (X > -480) & (X < -100) & (Y > -490) & (Y < -270)
     s, o = so(X[box], Y[box])
     ss = np.arange(0.0, S_E + 1, 4.0)
-    zr = np.interp(s, ss, ndimage.gaussian_filter1d(np.array([float(sample(*map(float, at(q, 0.0)))) for q in ss]), 1.0, mode='nearest'))
+    _line['z'] = (ss, ndimage.gaussian_filter1d(np.array([float(sample(*map(float, at(q, 0.0)))) for q in ss]), 1.0, mode='nearest'))
+    zr = _road_z(s)
     # (before the flare the sidewalk's back; past it the mouth is gate_town's)
     n0 = np.where(s < 350, kerb_n(s) + WALK_N + 0.8, edge_n(s) + 0.8)
     s0 = kerb_s(s) - walk_s(s) - 0.8
@@ -342,7 +344,7 @@ def layout(town, extra, road, bank, R2):
         st[0], st[1] = (round(float(v), 2) for v in at(*q))
     strip = isl[STRIP].buffer(0.8)
     off = way.buffer(0.6).union(ws)
-    extra['shrubs'][:] = [q for q in extra['shrubs'] if not off.contains(Point(q[1], q[2])) or strip.contains(Point(q[1], q[2]))]
+    extra['shrubs'][:] = [q for q in extra['shrubs'] if not off.contains(Point(q[1], q[2])) and not strip.contains(Point(q[1], q[2]))]   # (the strip's own: shrubs())
     # ---- the map: one line to s 150, one each side of the islands, one again
     P0 = extra['paths'][0]
     one = lambda s0, s1, f, w: dict(kind='primary', w=w, pts=[[round(float(v), 1) for v in q] for q in _fn(f, s0, s1, 10.0)])
@@ -380,6 +382,49 @@ def uturn(town):
     return round(LineString(e['pts']).length)
 
 
+# ----------------------------------------------------------------------------- the bank north of the sidewalk, s 60 - 200
+# 2026-12-31 note 「여기 지형 어색해」 (reference/고증/4.8.7 「북쪽 비탈」): the ground's level (해발) along the road from d 11 m behind the
+# kerb on, by the leafless pair 1996 26/16 x 26/17 (3 m windows, correlation 0.7 - 0.97); the game had a hump there, 0.5 m
+# over it at s 160 and 2.1 m at s 180.  West of s 135 the game stands 0.6 m under the scans: left (the site beyond is as low)
+BANK97 = [(135, 31.4), (140, 31.5), (150, 31.0), (160, 30.8), (170, 30.7), (180, 29.9), (190, 29.9), (200, 29.7)]
+BANK97_FAR = [(135, 31.3), (150, 31.0), (160, 30.7), (170, 30.2), (180, 29.3), (190, 29.8), (200, 29.7)]      # (from d 20)
+# the wooded strip's far edge in July 1997 (d behind the kerb): the crowns' edge less their half
+WOOD97 = [(60, 15.0), (100, 14.0), (130, 13.5), (160, 14.0), (175, 11.5), (183, 9.0)]
+BANK97_OSM = [(-309.9, -391.3), (-304.0, -378.3), (-302.1, -376.8)]     # (OSM's walk up it: none in the 1996 · 1997 scans)
+
+
+def bank97_grade(Hn, X, Y, keep):
+    """right after grade(): from the sidewalk's back (as graded) up to BANK97 at d 12, eased into the ground at d 26 - 36"""
+    import datum
+    H0 = Hn.copy()
+    box = (X > -365) & (X < -285) & (Y > -400) & (Y < -340)
+    s, o = so(X[box], Y[box])
+    d = o - kerb_n(s)
+    zt = _tab(BANK97, s) + (_tab(BANK97_FAR, s) - _tab(BANK97, s)) * _sm((d - 13.0) / 7.0) + datum.tilt(X[box], Y[box])
+    zk = _road_z(s)
+    f = _sm((d - (WALK_N + 1.0)) / 6.5)
+    w = _sm((s - 133.0) / 10.0) * _sm((200.0 - s) / 8.0) * _sm((36.0 - d) / 10.0) * (d > WALK_N + 1.0)
+    w = np.where(keep[box], 0.0, w)
+    Hn[box] = Hn[box] * (1 - w) + (zk * (1 - f) + zt * f) * w
+    m = Hn - H0
+    return dict(nodes=int((np.abs(m) > 0.05).sum()), low=round(float(m.min()), 2), high=round(float(m.max()), 2))
+
+
+def bank97_ground():
+    """(the trees' ground, the later walk's strip north of the sidewalk): build_campus.py paints the one bare, the other lawn"""
+    back = lambda s: kerb_n(s) + WALK_N + 2.2
+    wood = _band(lambda s: kerb_n(s) + _tab(WOOD97, s) + 1.5, back, 62.0, 183.0)
+    walk = LineString(BANK97_OSM).buffer(2.0).difference(_band(lambda s: kerb_n(s) + WALK_N + 0.6, kerb_s, 100.0, 260.0))
+    return wood, walk
+
+
+def bank97_paths(paths):
+    n = len(paths)
+    ends = [tuple(q) for q in (BANK97_OSM[0], BANK97_OSM[-1])]
+    paths[:] = [p for p in paths if (tuple(p['pts'][0]), tuple(p['pts'][-1])) not in (tuple(ends), tuple(ends[::-1]))]
+    return n - len(paths)
+
+
 # ----------------------------------------------------------------------------- the planting
 # the large island's crowns in July 1997, the evergreens' (dark in December too) marked pine
 ISLE_TREES = [('zelkova', 226.5, 0.5, 0.75), ('zelkova', 231.5, -5.0, 0.85), ('zelkova', 233.0, 2.5, 0.7), ('pine', 238.5, 3.0, 0.75), ('pine', 241.0, -1.0, 0.6),
@@ -408,6 +453,21 @@ def trees(have, off):
         put('tulip', s, float(kerb_s(s)) - 1.4, rd.uniform(0.55, 0.7), 3.0)
     for s in np.arange(105.0, 236.0, 7.5):
         put('tulip', s, float(kerb_s(s)) - 1.6, rd.uniform(0.6, 0.75), 3.0)
+    # the narrow strip's two young trees over its hedge (July 1997 crowns 5 m across; bare in December)
+    for s, o, sc in ((316.2, 0.0, 0.42), (335.0, 0.0, 0.45)):
+        put('zelkova_young', s, o, sc, 2.0)
+    # the bank's wood: crowns touching from the sidewalk to the site's edge in July 1997, bare in December 1996 (the trunks'
+    # places are not read one by one; the kinds as the wood further west, seomunway97.trees)
+    here = []
+    for s in np.arange(64.0, 183.0, 4.6):
+        far = float(_tab(WOOD97, s))
+        for d in np.arange(WALK_N + 3.4, far + 0.1, 4.4):
+            a, b = s + rd.uniform(-1.4, 1.4), d + rd.uniform(-1.1, 1.1)
+            r, sc = rd.random(), rd.uniform(0.62, 0.9)
+            x, y = at(a, float(kerb_n(a)) + b)
+            if all(math.hypot(x - q[0], y - q[1]) > 3.3 for q in here):
+                here.append((x, y))
+                put('oak' if r < 0.45 else 'zelkova' if r < 0.8 else 'zelkova_young', a, float(kerb_n(a)) + b, sc, 3.0)
     return out
 
 
@@ -420,4 +480,12 @@ def shrubs():
         p, q = L.interpolate(d), L.interpolate(d + 0.4)
         a, b = at(p.x, p.y), at(q.x, q.y)
         out.append(['hedge_low', round(float(a[0]), 2), round(float(a[1]), 2), 0.7, round(math.atan2(float(b[1] - a[1]), float(b[0] - a[0])), 3)])
+    # the narrow strip s 308 - 357: one unbroken dark band between its kerbs in July 1997 (26/16), open only at s 311.8
+    # (a post) and with two rounder crowns over it at s 329.3 and 342.0.  A clipped hedge, two rows
+    for s in [310.1, *np.arange(313.4, 355.6, 1.7)]:
+        for o in (-0.24, 0.24):
+            a, b = at(s, o), at(s + 0.5, o)
+            out.append(['hedge_low', round(float(a[0]), 2), round(float(a[1]), 2), 0.95, round(math.atan2(float(b[1] - a[1]), float(b[0] - a[0])), 3)])
+    for s in (329.3, 342.0):
+        out.append(['topiary_round', *(round(float(v), 2) for v in at(s, 0.0)), 0.95, 0.0])
     return out

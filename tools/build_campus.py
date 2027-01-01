@@ -68,6 +68,7 @@ import scinorth97
 import widang97
 import yongo97
 import gongwon97
+import gatewest97
 import appen97
 import audnorth97
 import chapel97
@@ -7840,6 +7841,7 @@ print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXE
     unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0)]), X, Y), ground_h))
 # 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
 print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
+print('성산로 북쪽 비탈:', seongsan97.bank97_grade(Hn, X, Y, FIXED | shapely.contains_xy(GONGWON_SITE.buffer(2.0), X, Y)))
 # 연희동's houses (OSM's 'city' outlines in yeonhui97.REGION): their floors read the base terrain before 연희동 땅 above
 # laid the survey there and the blocks round it theirs; on the ground as it now is
 print('연희동 집:', yeonhui97.rebase(buildings, ground_h))
@@ -11238,6 +11240,8 @@ for m_ in (TR_MOUTH, TR_MOUTH_E):
 _jb['mouth_outer'] = [[1, JN97_S - 2.0, 566.0, E_WALK], [-1, JN97_S - 2.0, 560.0, E_WALK], [-1, 577.5, 582.0, E_WALK]]     # (the asphalt no farther out here)
 _jb['crossings'] = sorted([c_ for c_ in _jb['crossings'] if c_ < 560.0] + [JN97_ZEBRA[0]])
 _jb['cross_lens'] = _jb['cross_lens'] + [list(JN97_ZEBRA)]
+# (the road's mesh ends at the kerb either side of the end steps' foot, tools/gatewest97.py: it ran 1.3 m over the lawn there)
+_jb['pts'] = [[round(float(x_), 3), round(float(y_), 3)] for x_, y_ in substring(LineString([q_[:2] for q_ in _jb['pts']]), 0.0, BY_END_S - 1.4).coords]
 _jband = lambda sd_, s0_, s1_, o0_, o1_: Polygon([along_raw(s_, sd_ * o0_)[:2] for s_ in np.arange(s0_, s1_ + 0.01, 1.0)] +
                                                  [along_raw(s_, sd_ * o1_)[:2] for s_ in np.arange(s1_, s0_ - 0.01, -1.0)])
 JN97_ASPH = unary_union([_jband(1, JN97_S, 580.5, 2.0, E_WALK + 0.15), _jband(-1, JN97_S, 580.5, 2.0, E_WALK + 0.15),
@@ -12193,6 +12197,23 @@ spl_aa[..., 1] *= 1.0 - _gbA
 spl_aa[..., 2] = spl_aa[..., 2] * (1.0 - _gbA) + 178.0 * _gbA
 _tA = splat_aa(['_tc', '_ta', '_tp', '_td'])       # (정문 밖, as in spl above)
 town_splat(spl_aa, _tA['_tc'], _tA['_ta'], _tA['_tp'], ndimage.gaussian_filter(_tA['_td'], 0.7))
+# 운영자의 쪽지 다섯(2026-12-31)이 가리킨 바닥, over everything above and on the game's map only (tools/gatewest97.py,
+# tools/seongsan97.py BANK97; reference/고증/4.8.1.1, 3.18.3, 4.8.7): the forecourt up to the low wall west of the gate's lodge and
+# the lawn behind it, the kerb lines either side of 백양로's end steps, the drive before their head, and the wooded bank
+# north of 성산로's sidewalk (the ground under its trees, OSM's later walk up it out)
+_n1 = gatewest97.ground(st_xy, _US['v_head'])
+_n1_bank, _n1_walk = seongsan97.bank97_ground()
+for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk]), ('_n1a', _n1['asphalt']), ('_n1d', [_n1_bank])):
+    for _g1 in _gs1:
+        for _q1 in getattr(_g1, 'geoms', [_g1]):
+            SPLAT_OPS.append(('poly', _nm1, list(_q1.exterior.coords), 255))
+_n1A = splat_aa(['_n1g', '_n1a', '_n1d'])
+spl_aa *= 1.0 - _n1A['_n1g'][..., None] / 255.0
+spl_aa[..., 0] = np.maximum(spl_aa[..., 0], _n1A['_n1a'])
+spl_aa[..., 1] = np.minimum(spl_aa[..., 1], 255.0 - spl_aa[..., 0])
+spl_aa[..., 2] = np.minimum(np.maximum(spl_aa[..., 2], ndimage.gaussian_filter(_n1A['_n1d'], 1.5) * (170.0 / 255.0)),
+                            255.0 - spl_aa[..., 0] - spl_aa[..., 1])
+print('성산로 북쪽 비탈의 옛 보도: walks out', seongsan97.bank97_paths(out['paths']))
 # (섬처럼 놓인 포장, above: the lone patches) paving touching no asphalt, under PRUNE_PATCH, nowhere near a hall, a
 # flight's foot, a landmark or 백양로 (PRUNE_KEEP)
 _pvA = (spl_aa[..., 0] + spl_aa[..., 1] > 127.5) & (spl_aa[..., 1] >= spl_aa[..., 0])
@@ -12391,7 +12412,8 @@ def smooth_chain(P, closed, step=0.1, sigma=0.35, corner=40.0):
 def curb_runs(F3):
     paved = F3[..., 0] + F3[..., 1]
     grass = np.clip(255.0 - paved - F3[..., 2], 0, 255)
-    keep_out = unary_union([bline.buffer(ROAD_HALF + 0.4), city.buffer(2.0),
+    keep_out = unary_union([substring(bline, 0.0, BY_END_S - 8.0).buffer(ROAD_HALF + 0.4, cap_style='flat'), city.buffer(2.0),
+                            Polygon([st_xy(u_, v_) for u_, v_ in ((-5.6, -1.2), (5.6, -1.2), (5.6, _US['v_head'] + 3.0), (-5.6, _US['v_head'] + 3.0))]),   # (백양로 끝 계단)
                             Point(*FOUNTAIN['pos']).buffer(FOUNTAIN['pave'] + 0.6)] +    # (활천대's flagstones run into the turf)
                            [Polygon(b_['footprint']).buffer(0.5) for b_ in out['buildings']] +
                            [audnorth97.isle_wall_line(_isn).buffer(0.5)] +   # (대강당 북쪽 끝 너머 섬: its wall is the edge)
@@ -13364,6 +13386,7 @@ for k_ in ('court', 'jokgu'):                  # (on 대강당's terrace: with t
 _s = out['statues']['fountain']
 _dz_zones.append(dict(name='활천대', poly=_dz_ring(_s['pos'], _s['pave'])))
 _s = out['statues']['gate']
+_s['west'] = gatewest97.parts(_s['pos'], _s['rot'])      # (the low wall west of the lodge: blender/props.py gate)
 _dz_zones.append(dict(name='정문', poly=_dz_box(_s['pos'], _s['rot'], 33.5, 11.0)))     # (the wall, the lodge and the booth's island)
 for z_ in _dz_zones:
     z_.setdefault('t', _dz_at(z_['poly']))
@@ -14388,6 +14411,7 @@ GWEST_TREES = seongsan97.trees(out['trees'], unary_union(
     [seongsan97.way97['road'].difference(unary_union(seongsan97.way97['isl']))] + [Polygon(b_['footprint']).buffer(2.0) for b_ in out['buildings']
      if -480 < b_['footprint'][0][0] < -100 and -480 < b_['footprint'][0][1] < -250]))
 out['trees'] += GWEST_TREES                  # (정문 서쪽 성산로: the islands' and the kerbside rows, tools/seongsan97.py)
+out['trees'] += gatewest97.trees()           # (정문 수위실 서쪽 낮은 담 뒤의 늘푸른나무)
 out['shrubs'] += seongsan97.shrubs()
 out['shrubs'] += seomunway97.shrubs()
 out['cars'] += seomunway97.cars()

@@ -394,7 +394,6 @@ GATE_EAST = dict(u=11.5, w=1.05, d=3.6, fin=0.3, h=3.7, h_back=3.45, core=3.4)  
 # the white wall's line (u, v): out of the east outer pillar's front corner at 42 deg to the gate's line, then along it
 # 3.3 m in front of it (the July 1997 scans at its coping's height, 고증 4.8.1 「동쪽 흰 담의 자리」); a bay each way
 GATE_WALL = dict(pts=[(12.19, -0.36), (15.49, -3.31), (20.14, -3.31)], h=2.7, t=0.35)
-GATE_END = 31.5              # the low wall's ends (tools/build_campus.py reads the same length for the ground)
 GATE_TURN = dict(u0=20.64, v0=-3.41, to=(34.14, -10.51))   # the east low wall: south-east from the white wall's end (tools/gate_town.py EAST_TURN)
 # ... on to 성산로's sidewalk 18.8 m along that line, its four piers' middles along it (the 1996-12 · 1998 · 1999 scans,
 # the piers' white posts at their top's height: 4.37 m apart, 고증 4.8.1 「동쪽 낮은 담의 칸 나눔」)
@@ -520,13 +519,20 @@ def gate():
     rod(mb, (mx, my, z + h + 0.85), (mx, my, z + h + 2.0), 0.025, 'metal_dark', seg=6)
     rod(mb, (mx - 0.55, my, z + h + 1.95), (mx + 0.55, my, z + h + 1.95), 0.015, 'metal_dark', seg=5)
     mb.box((mx - 1.3, my - 0.3, z + h + 0.14), (0.45, 0.32, 0.28), 'sign_blue', skip=('bottom',))
-    # ---- west of the lodge: the low wall, pier and fence by turns (a pier 1.7 m, a bay 3 m)
-    _gate_pier(mb, gz, u0 - 1.5, u0, posts=(True, False))
-    _gate_fence(mb, gz, u0 - 4.5, u0 - 1.5)
-    _gate_pier(mb, gz, u0 - 6.2, u0 - 4.5)
-    _gate_fence(mb, gz, u0 - 9.2, u0 - 6.2)
-    _gate_pier(mb, gz, u0 - 10.9, u0 - 9.2)
-    _gate_fence(mb, gz, -GATE_END, u0 - 10.9)
+    # ---- west of the lodge: the low wall, pier and fence by turns, bending out round the forecourt to 성산로's sidewalk
+    # (tools/gatewest97.py: the 1999 · July 1997 scans, the August 1996 photo), each piece in its own frame along the line
+    import common
+    west = common.CAMPUS['statues']['gate']['west']
+    for k, (kind, ua, va, ub, vb) in enumerate(west):
+        ln, a = math.hypot(ua - ub, va - vb), math.atan2(va - vb, ua - ub)
+        ca, sa = math.cos(a), math.sin(a)
+        gzw = lambda u, v=0.0: gz(ub + u * ca - v * sa, vb + u * sa + v * ca)
+        xf0, mb.xf = mb.xf, Matrix.Translation((ub, vb, 0.0)) @ Matrix.Rotation(a, 4, 'Z')
+        if kind == 'pier':
+            _gate_pier(mb, gzw, 0.0, ln, posts=(True, k > 0))      # (the first against the lodge: no post there)
+        else:
+            _gate_fence(mb, gzw, 0.0, ln)
+        mb.xf = xf0
     # ---- east of the east walk's outer pillar: the white wall (two bays, a pilaster at the bend and an end pier; papered
     # over with the students' posters in the 1995 and 1996 photos, the name in metal letters on it in 2008 and 2011).
     # Its first bay runs out of the outer pillar's front corner at a slant, the second along the gate's line 3.5 m in
