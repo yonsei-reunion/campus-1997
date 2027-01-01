@@ -124,7 +124,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `audio.js` | 소리: Web Audio 합성(바람 · 나뭇잎 · 새 · 분수 · 청송대 개울 · 차 · 발소리 · 농구공 · 물보라), 카메라가 듣는 자리 |
 | `birthday.js` | 활천대 앞 생일 축하(두 학생, 들어 올려 분수로) |
 | `wave.js` | 모두의 인사: 리그를 받을 때 팩의 인사 클립에서 왼팔을 새로 짬 |
-| `water/fountain.js` · `water/brook.js` | 활천대 분수 물, 청송대 개울 · 못의 물(Ultra Water) |
+| `water/fountain.js` · `water/brook.js` | 활천대 분수 물, 청송대 개울 · 못의 물(Ultra Water). 함께 쓰는 것은 `water/surface.js`(물결 시뮬레이션 · 바닥 빛무늬 · 공통 유니폼 · 떨어진 것의 물결 목록 · 보일 때만 셈)와 `water/ripples.js`(법선 · 프레넬 · 해의 반사와 반짝임의 GLSL 조각). 바닥 · 그림자 · 비친 모습은 저마다 |
 | `ui.js` · `labels.js` · `places.js` · `news.js` · `notes.js` | 화면 UI, 건물 이름표, 추억 카드, 새 소식 |
 | `people.js` | 캠퍼스 사람들 페이지(`people.html`): 사람 17명만 그리는 구경 화면. 농구 동작(슛 · 패스, 농구 시합의 드리블 ~ 블록, 골 · 승리 뒤의 주먹 불끈 · 박수 · 만세 점프 · 아쉬움)도 고를 수 있음 |
 | `herozoom.js` | 제목 화면의 「크게 보기」: 고른 주인공 한 명을 창에 크게(누를 때 불러오고, 닫으면 렌더러를 버림) |
@@ -379,7 +379,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - Ultra Water(`web/src/water/ultra-water/`)의 FFT 물결 시뮬레이션과 바닥 빛무늬를 분수 크기(64² 격자, 4.5 m ~ 19 cm 네 층)로 줄여 씁니다(`web/src/water/fountain.js`).
 - 바닥 · 벽은 같은 셰이더에서 굴절된 시선으로 레이트레이스합니다.
 - 분수가 화면에 보이고 70 m 안쪽일 때만 계산합니다.
-- 청송대 개울과 못의 물도 같은 시뮬레이션을 씁니다(`web/src/water/brook.js`).
+- 청송대 개울과 못의 물도 같은 시뮬레이션을 씁니다(`web/src/water/brook.js`, 함께 쓰는 `surface.js` · `ripples.js`).
   - 물의 면은 랜드마크 GLB 의 메시(재질 `stream_water`)이고, 게임이 그 재질을 이 셰이더로 바꿉니다. 꼭짓점이 물길의 어디인지(따라 간 거리 · 가로 거리 · 흐르는 쪽)는 `campus.json` 의 선에서 계산합니다.
   - 잔물결은 물길의 좌표로 읽어 아래로 흘려보냅니다. 같은 무늬 둘을 2.6초씩 번갈아 흘리며 섞어 무늬가 늘어지지 않게 합니다. 물이 떨어지는 곳은 빠르고 희게, 못에서는 거의 멈춥니다.
   - 숲의 그늘은 가까이서는 그림자 지도, 멀리와 폰에서는 구운 해 그림자로 받습니다. 개울이 화면에 보이고 60 m 안쪽일 때만 계산합니다.

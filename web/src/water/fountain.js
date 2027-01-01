@@ -17,30 +17,17 @@
 // second frame on phones); otherwise the surface keeps its last state and only the shader runs, on the few pixels the
 // basin covers.
 import * as THREE from 'three';
-import { OceanSim, defaultOceanParams } from './ultra-water/OceanSim.js';
-import { WaveCaustics } from './ultra-water/Caustics.js';
 import { patchShader } from '../materials.js';
-import { rippleGLSL } from './ripples.js';
+import { RippledWater } from './surface.js';
+import { waterPars, NORMAL_GLSL, LIGHT_GLSL, FRESNEL_GLSL, SUN_SPEC_GLSL, END_GLSL } from './ripples.js';
 
-const N = 64;
-const CASCADES = [4.5, 1.5, 0.5, 0.19];    // 4.5 = 3 x 1.5 = 9 x 0.5 exactly, so the caustic tile (all three summed) tiles
 const COL_R = 0.45, COL_TOP = 3.04;        // the carved cross column (its shadow: a cylinder that wide), its top over
                                            // the flagstones (blender/landmarks.py FOUNTAIN_COL)
 const CURTAIN_R = 1.05;                    // where the jet's fall meets the water (FOUNTAIN_CURTAIN)
 const SIM_DIST = 70;                       // metres: beyond this the ripples freeze (too small to see move)
 const IMPACTS = 16;
 
-const fountainParams = () => ({
-  ...defaultOceanParams(),
-  windSpeed: 2.6, windDirection: 35, fetchKm: 0.04, spreadBlend: 0.6, windSwell: 0,
-  gamma: 1.5,
-  shortWavesFade: 0.002,     // metres: keep the centimetre ripples the ocean preset cuts away
-  capillaryFade: 0.003,
-  waveScale: 1.0,
-  swellScale: 0,
-  choppiness: 0.6,
-  timeScale: 1,
-});
+const WIND = { windSpeed: 2.6, windDirection: 35, fetchKm: 0.04, spreadBlend: 0.6, choppiness: 0.6 };
 
 const VERT = /* glsl */`
 #include <common>
@@ -58,35 +45,17 @@ void main() {
 }`;
 
 const frag = ({ WATER_Z, PED_R, RIM_H, PLINTH_H, COL_H }) => /* glsl */`
-#include <common>
-#include <packing>
-#include <fog_pars_fragment>
-#include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <cube_uv_reflection_fragment>
-
-uniform sampler2D uEnvMap;
-uniform float uEnvI;
-uniform sampler2D uSlope0, uSlope1, uSlope2, uSlope3;
-uniform vec4 uLength;
-uniform sampler2D uCaustics;
-uniform float uCausticL, uCausticOn;
+${waterPars(IMPACTS)}
 uniform vec3 uCenter;          // basin centre at the floor (world)
-uniform float uR, uTime;
-uniform vec3 uSunDir, uSunColor, uSkyColor;
+uniform float uR;
 uniform sampler2D uFloorMap, uWallMap;
 uniform vec3 uFloorTint, uWallTint;
-uniform vec3 uAbsorb, uScatter;
-uniform vec4 uImpact[${IMPACTS}];      // x, z (world), age (s), amplitude (m)
-uniform float uImpactSize[${IMPACTS}];
 uniform vec4 uJets;            // -, landing radius of the jet's falling curtain, -, -
-varying vec3 vWorld;
 
 #define WATER_Z ${WATER_Z.toFixed(3)}
 #define PED_R ${PED_R.toFixed(3)}
 #define RIM_H ${RIM_H.toFixed(3)}
 
-${rippleGLSL(IMPACTS)}
 // --- basin geometry (local: centre of the floor at the origin, y up) ---------------------------------------------
 // distance along the ray from p (inside radius R) to where it leaves radius R
 float exitCircle(vec2 p, vec2 d, float R) {
@@ -139,26 +108,14 @@ void main() {
                  + max(s2.zw - s2.xy * s2.xy, 0.0) + max(s3.zw - s3.xy * s3.xy, 0.0)) * stir * stir;
   vec3 imp = impactWaves(xz, 2.0 / fw);
   slope += imp.yz;
-  vec3 Nrm = normalize(vec3(-slope.x, 1.0, -slope.y));
-  // geometric specular AA (Kaplanyan): normal change across the pixel adds variance
-  vec3 dndx = dFdx(Nrm), dndy = dFdy(Nrm);
-  float geoVar = min(0.25 * (dot(dndx, dndx) + dot(dndy, dndy)), 0.18);
-  float alpha2 = 0.0004 + variance.x + variance.y + geoVar;
-  float alpha = sqrt(alpha2);
-  float NoV = max(dot(Nrm, V), 1e-4);
-
+  ${NORMAL_GLSL}
   float shadow = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     DirectionalLightShadow dls = directionalLightShadows[0];
     shadow = getShadow(directionalShadowMap[0], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, vDirectionalShadowCoord[0]);
   #endif
   vec3 sun = uSunColor * shadow;
-  #if defined( Y97_ATMOS ) && defined( USE_FOG )
-    sun *= y97Cloud(vWorld);     // the drifting cloud shadows (materials.js globalPatch)
-  #endif
-  // irradiance from the sky (pre-filtered environment, as three's getIBLIrradiance) and the hemisphere light
-  vec3 ambient = PI * textureCubeUV(uEnvMap, vec3(0.0, 1.0, 0.0), 1.0).rgb * uEnvI + uSkyColor;
-
+  ${LIGHT_GLSL}
   // --- under the surface: ray-trace the basin through the refracted view ray --------------------------------------
   vec3 P = vec3(lp.x, WATER_Z, lp.y);
   vec3 T = refract(-V, Nrm, 1.0 / 1.33);
@@ -197,11 +154,7 @@ void main() {
   churn *= smoothstep(0.35, 0.75, vnoise(lp * 7.0 + vec2(uTime * 1.7, -uTime * 1.3)) * 0.6 + vnoise(lp * 19.0 - uTime * 2.3) * 0.5);
   body = mix(body, vec3(0.85, 0.9, 0.92) * (sun * max(uSunDir.y, 0.0) + ambient) / PI, churn * 0.7);
 
-  // Fresnel with roughness-aware F90 (Lagarde) so the rough parts don't go white
-  const float F0 = 0.02;
-  float F90 = max(1.0 - 0.7 * sqrt(alpha), F0);
-  float F = F0 + (F90 - F0) * pow(1.0 - NoV, 5.0);
-
+  ${FRESNEL_GLSL}
   // reflection: the sky (the pre-filtered environment) by roughness; the rim hides the low sky near the wall
   vec3 R = reflect(-V, Nrm);
   R.y = abs(R.y);
@@ -210,112 +163,38 @@ void main() {
   float hRim = WATER_Z + R.y * tRim;
   refl = mix(refl, uWallTint * 0.35 * (ambient + sun * 0.3) / PI, step(hRim, RIM_H) * 0.8);
 
-  // sun specular: GGX, alpha floored so the sun acts as a small area light
-  vec3 L = uSunDir;
-  float NoL = max(dot(Nrm, L), 0.0);
-  float aS = max(alpha, 0.015);
-  float aS2 = aS * aS;
-  vec3 H = normalize(L + V);
-  float NoH = max(dot(Nrm, H), 0.0);
-  float dd = NoH * NoH * (aS2 - 1.0) + 1.0;
-  float D = aS2 / (PI * dd * dd);
-  float vis = 0.5 / (NoL * sqrt(NoV * NoV * (1.0 - aS2) + aS2) + NoV * sqrt(NoL * NoL * (1.0 - aS2) + aS2) + 1e-5);
-  float Fs = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
-  vec3 spec = sun * (PI * D * vis * Fs * NoL);
-  // glitter (Ultra Water): the lobe as a finite number of facets per pixel-sized cell, twinkling
-  if (dot(spec, vec3(1.0)) > 0.02) {
-    const float FACETS = 6e4;   // per m^2 (calibration knob)
-    float lf = log2(fw) + 1.0;
-    float l0 = floor(lf);
-    float per = FACETS * D * NoH * 6.8e-5 / (4.0 * max(dot(V, H), 0.05));
-    float m = 0.0;
-    for (int j = 0; j < 2; j++) {
-      float l = l0 + float(j), sz = exp2(l);
-      vec2 cell = floor(xz / sz);
-      float lam = per * sz * sz;
-      float tt = uTime * 3.0 + hash12(cell + l * 17.17) * 64.0, it = floor(tt);
-      float n0 = poisson(lam, clamp(hash12(cell * 1.31 + it * 3.7), 1e-4, 0.9999));
-      float n1 = poisson(lam, clamp(hash12(cell * 1.31 + (it + 1.0) * 3.7), 1e-4, 0.9999));
-      m += (j == 0 ? 1.0 - (lf - l0) : lf - l0) * min(mix(n0, n1, smoothstep(0.0, 1.0, tt - it)) / max(lam, 1e-4), 30.0);
-    }
-    spec *= mix(1.0, m, 0.8);
-  }
-
-  vec3 col = body * (1.0 - F) + refl * F * (1.0 - churn * 0.6) + spec;
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
+  ${SUN_SPEC_GLSL}
+  ${END_GLSL}
 }`;
 
-export class FountainWater {
+export class FountainWater extends RippledWater {
   // F: campus.statues.fountain ({pos, r, island, wall, water, floor, isle, rot, h}); lib: MaterialLibrary; sun: the
   // DirectionalLight; sunDir: towards it
   constructor(renderer, scene, F, lib, sun, sunDir, { mobile = false } = {}) {
-    this.renderer = renderer;
+    super(renderer, sunDir, { wind: WIND, depth: F.water - F.floor, impacts: IMPACTS, size: 0.06, mobile });
     this.F = F;
-    this.mobile = mobile;
-    this.sunDir = sunDir;
     const fl = F.floor;                    // the pool's floor under the flagstones; the shader's heights are over it
     this.B = { WATER_Z: F.water - fl, PED_R: F.island, RIM_H: F.wall - fl, PLINTH_H: F.isle - fl, COL_H: COL_TOP - fl };
     this.center = new THREE.Vector3(F.pos[0], F.h + fl, -F.pos[1]);
     this.sphere = new THREE.Sphere(this.center.clone().setY(F.h + F.water), F.r + 0.5);
-    this.frustum = new THREE.Frustum();
-    this.m4 = new THREE.Matrix4();
-    this.frame = 0;
-    this.time = 0;
-
-    this.sim = new OceanSim(renderer, fountainParams(), { n: N, cascades: CASCADES });
-    this.caustics = new WaveCaustics(renderer, this.sim, { cascades: [0, 1, 2], depth: this.B.WATER_Z, cells: mobile ? 128 : 192, res: mobile ? 256 : 512, samples: mobile ? 0 : 4 });
-
-    const env = scene.environment;
-    const h = env.image.height, maxMip = Math.log2(h) - 2;
     const floorM = lib.get('concrete_dark'), wallM = lib.get('stone_rubble_brown');
     // the jet out of the column's top falls back round it into the pool (blender/landmarks.py); no jets on the rim
     this.curtainR = CURTAIN_R;
-    this.impacts = Array.from({ length: IMPACTS }, () => new THREE.Vector4());
-    this.sizes = new Array(IMPACTS).fill(0.06);
     this._flowSpray(lib.get('water_spray'));
-    this.life = new Array(IMPACTS).fill(0);
-    const sl = this.sim.slope;
-    this.material = new THREE.ShaderMaterial({
+    this._makeMaterial(scene, sun, {
       vertexShader: VERT,
       fragmentShader: frag(this.B),
-      lights: true,
-      fog: true,
-      defines: {
-        ENVMAP_TYPE_CUBE_UV: '',
-        CUBEUV_TEXEL_WIDTH: 1 / (3 * Math.max(Math.pow(2, maxMip), 7 * 16)),
-        CUBEUV_TEXEL_HEIGHT: 1 / h,
-        CUBEUV_MAX_MIP: maxMip.toFixed(1),
-      },
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, {
-        uEnvI: { value: scene.environmentIntensity ?? 1 },
-        uLength: { value: new THREE.Vector4(...CASCADES) },
-        uCausticL: { value: this.caustics.length },
-        uCausticOn: { value: 1 },
+      uniforms: {
         uCenter: { value: this.center },
         uR: { value: F.r },
-        uTime: { value: 0 },
-        uSunDir: { value: sunDir.clone() },
-        uSunColor: { value: sun.color.clone().multiplyScalar(sun.intensity) },
-        uSkyColor: { value: new THREE.Color(0xcfe0ff).multiplyScalar(0.35) },
         uFloorTint: { value: floorM.color.clone() },
         uWallTint: { value: wallM.color.clone() },
         uAbsorb: { value: new THREE.Vector3(1.3, 0.5, 0.42) },     // a little green-blue, city fountain water
         uScatter: { value: new THREE.Color(0.05, 0.12, 0.13) },
-        uImpactSize: { value: this.sizes },
         uJets: { value: new THREE.Vector4(0, this.curtainR, 0, 0) },
-      }]),
+      },
+      textures: { uFloorMap: { value: floorM.map }, uWallMap: { value: wallM.map } },
     });
-    // textures go in after the merge (UniformsUtils.merge would clone them)
-    const u = this.material.uniforms;
-    u.uEnvMap = { value: env };
-    u.uSlope0 = { value: sl[0] }; u.uSlope1 = { value: sl[1] }; u.uSlope2 = { value: sl[2] }; u.uSlope3 = { value: sl[3] };
-    u.uCaustics = { value: this.caustics.texture };
-    u.uFloorMap = { value: floorM.map };
-    u.uWallMap = { value: wallM.map };
-    u.uImpact = { value: this.impacts };
 
     // a flat ring between the island and the wall, at the water level
     const geo = new THREE.RingGeometry(this.B.PED_R - 0.01, F.r + 0.01, 120, 1);
@@ -327,18 +206,14 @@ export class FountainWater {
     this.mesh.castShadow = false;
     scene.add(this.mesh);
 
-    // start with a full set of rings at staggered ages, and one sim step so the slopes aren't empty
-    for (let i = 0; i < IMPACTS; i++) this._spawn(i, Math.random() * 1.6);
-    this._step(1 / 30);
+    this._start(1.6);
   }
 
   _spawn(i, age = 0) {
     // the jet's falling curtain: anywhere round its ring
     const a = Math.random() * Math.PI * 2, r = this.curtainR + (Math.random() - 0.5) * 0.3, amp = 0.005, size = 0.09;
     // blender's local frame (x, y) -> three (x, -z)
-    this.impacts[i].set(this.center.x + Math.cos(a) * r, this.center.z - Math.sin(a) * r, age, amp * (0.7 + 0.6 * Math.random()));
-    this.sizes[i] = size;
-    this.life[i] = 1.2 + Math.random() * 0.8;
+    this._ring(i, this.center.x + Math.cos(a) * r, this.center.z - Math.sin(a) * r, amp * (0.7 + 0.6 * Math.random()), size, 1.2 + Math.random() * 0.8, age);
   }
 
   // something big falling in at (x, z) (three coordinates): a few strong rings from round the spot, staggered, that
@@ -356,20 +231,9 @@ export class FountainWater {
       const p = this.pending[k];
       if (this.time < p.at) continue;
       const i = (this._big = ((this._big ?? -1) + 1) % IMPACTS);
-      this.impacts[i].set(p.x, p.z, 0, p.amp);
-      this.sizes[i] = p.size;
-      this.life[i] = 4.5;
+      this._ring(i, p.x, p.z, p.amp, p.size, 4.5);
       this.pending.splice(k, 1);
     }
-  }
-
-  _step(dt) {
-    const r = this.renderer, prev = r.getRenderTarget();
-    this.sim.update(dt);
-    this.caustics.update(this.sunDir);
-    r.setRenderTarget(prev);
-    const u = this.material.uniforms, sl = this.sim.slope;
-    u.uSlope0.value = sl[0]; u.uSlope1.value = sl[1]; u.uSlope2.value = sl[2]; u.uSlope3.value = sl[3];
   }
 
   // The jets and the falling curtain are static meshes sharing the 'water_spray' material; instead of a fixed white
@@ -409,25 +273,11 @@ float sprH(float n) { return fract(sin(n * 127.1) * 43758.5453); }`)
     m.needsUpdate = true;
   }
 
-  // once per frame, before the scene is drawn
-  update(dt, camera) {
-    this.time += dt;
+  _near(at) { return at.distanceTo(this.sphere.center) <= SIM_DIST; }
+  _inView(frustum) { return frustum.intersectsSphere(this.sphere); }
+
+  _tick() {
     if (this.sprayT) this.sprayT.value = this.time;
-    this.material.uniforms.uTime.value = this.time;
     if (this.pending?.length) this._startPending();
-    const d = camera.position.distanceTo(this.sphere.center);
-    if (d > SIM_DIST) return;
-    this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.frustum.setFromProjectionMatrix(this.m4);
-    if (!this.frustum.intersectsSphere(this.sphere)) return;
-    for (let i = 0; i < IMPACTS; i++) {
-      this.impacts[i].z += dt;
-      if (this.impacts[i].z > this.life[i]) this._spawn(i);
-    }
-    this.frame++;
-    this.simDt = (this.simDt || 0) + dt;
-    if (this.mobile && this.frame % 2) return;
-    this._step(this.simDt);
-    this.simDt = 0;
   }
 }
