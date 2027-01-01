@@ -43,6 +43,7 @@ import west_ground
 import med97
 import music97
 import eng97
+import engyard97
 import town97
 import yeonhui97
 import sfs97
@@ -12210,13 +12211,16 @@ _n1_bank, _n1_walk = seongsan97.bank97_ground()
 # (today's junction, roads and walks along the south and south-east edge of 대운동장 out, the lot and the 야구장's bare earth as in
 # 1997: tools/west_ground.py EDGE97_OSM, 고증 4.12.1)
 _n1_edge = west_ground.field_edge_ground(out['paths'])
+# (제2 · 제3공학관 사이의 낮은 정원 · 마당: tools/engyard97.py, 고증 3.8.2; '_n1q': no bare earth of the lot's edge on its lawns)
+_e9y_paint = engyard97.paint()
 for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk, _n1_edge['lawn']]), ('_n1a', _n1['asphalt'] + [_n1_edge['asphalt']]), ('_n1d', [_n1_bank]),
                    ('_n1p', [_n1_edge['paved']]),
+                   ('_n1g', _e9y_paint['lawn']), ('_n1q', _e9y_paint['lawn']), ('_n1p', _e9y_paint['paved']),
                    ('_n1e', _n1_edge['bare'])):
     for _g1 in _gs1:
         for _q1 in getattr(_g1, 'geoms', [_g1]):
             SPLAT_OPS.append(('poly', _nm1, list(_q1.exterior.coords), 255))
-_n1A = splat_aa(['_n1g', '_n1a', '_n1d', '_n1e', '_n1p'])
+_n1A = splat_aa(['_n1g', '_n1a', '_n1d', '_n1e', '_n1p', '_n1q'])
 spl_aa *= 1.0 - _n1A['_n1g'][..., None] / 255.0
 spl_aa[..., :2] *= 1.0 - _n1A['_n1e'][..., None] / 255.0
 spl_aa[..., 0] = np.maximum(spl_aa[..., 0], _n1A['_n1a'])
@@ -12225,6 +12229,7 @@ spl_aa[..., 1] = np.minimum(np.maximum(spl_aa[..., 1], _n1A['_n1p']), 255.0 - sp
 spl_aa[..., 2] = np.minimum(np.maximum(np.maximum(spl_aa[..., 2], ndimage.gaussian_filter(_n1A['_n1d'], 1.5) * (170.0 / 255.0)),
                                        ndimage.gaussian_filter(_n1A['_n1e'], 1.2) * (230.0 / 255.0)),        # (as the 야구장's own)
                             255.0 - spl_aa[..., 0] - spl_aa[..., 1])
+spl_aa *= 1.0 - _n1A['_n1q'][..., None] / 255.0
 print('성산로 북쪽 비탈의 옛 보도: walks out', seongsan97.bank97_paths(out['paths']))
 print('대운동장 남쪽 · 남동쪽 가의 지금 길: roads out · cut, decals out', west_ground.field_edge_out(out['paths'], out['decals'], _n1_edge))
 # (섬처럼 놓인 포장, above: the lone patches) paving touching no asphalt, under PRUNE_PATCH, nowhere near a hall, a
@@ -12432,6 +12437,7 @@ def curb_runs(F3):
                            [audnorth97.isle_wall_line(_isn).buffer(0.5)] +   # (대강당 북쪽 끝 너머 섬: its wall is the edge)
                            [jk97.bed().buffer(0.6)] +                        # (장기원 기념관 남쪽 화단: its wall is the edge)
                            [jk97.bank_flight_poly()] +                       # (장기원 기념관 동쪽 길 -> 도서관 서쪽 길 돌계단: no kerb across it)
+                           [engyard97.edges()] +                             # (제2 · 제3공학관 사이의 낮은 정원 · 마당: the walls are the edge)
                            [bill97.WALL.buffer(0.5), bill97.STAIR_POLY.buffer(0.3)] +   # (빌링슬리관 남동 귀퉁이: the wall and the flight are the edge)
                            [appen97.EDGE_LINE.buffer(0.35)] +                # (아펜젤러관 곁 동쪽 찻길: the band west of the asphalt flush)
                            [ANNEX_PORTAL] +                                  # (상대별관 현관 앞: the planters and the upper flight are the edge)
@@ -12958,9 +12964,9 @@ buildings.append(dict(id=990120, name='', style='white', levels=1, fh=round(_g7w
                       top_ground=datum.up(*GUEST97['c'], GUEST97['floor']),
                       hip=dict(mat='roof_cement', pitch=round(_g7p, 4), over=GUEST97['over'], gable=True),
                       footprint=[[round(float(x_), 2), round(float(y_), 2)] for x_, y_ in _g7fp]))
-# 제2공학관 남쪽의 낮은 동 (tools/eng97.py PODIUM_UV, reference/고증/3.8 「제2 · 제3공학관 사이」; eng): the podium along its
-# south face (the 1997 scans' roof 41.4 - 42.0 m, the school's photo), on the plaza's east level, either side of the
-# hall's own bay; at the very end, so that no hall after it changes its looks
+# 제2공학관 남쪽의 「낮은 동」 (tools/eng97.py PODIUM_UV, reference/고증/3.8.2): two storeys along its south face, once read off the 1997
+# scans; there never was one (two sunken gardens: tools/engyard97.py).  Kept in the list while the planting and the other
+# halls are settled, as they were on it, then taken out with a ghost in its place (below: eng97.drop_podium)
 _e2t = Polygon(next(b_['footprint'] for b_ in buildings if b_['id'] == 256932940)).buffer(0)
 _e2p = eng97.podium_poly().difference(_e2t.buffer(0.05))
 for k_, g_ in enumerate(sorted([g_ for g_ in getattr(_e2p, 'geoms', [_e2p]) if g_.area > 20.0], key=lambda g_: -g_.area)):
@@ -13366,6 +13372,7 @@ print('서울외국인학교 1997: halls %d, aside or off %s' % (len(SFS_HALLS),
 # the ground at its own place, a hall (and the halls that touch it) by one value, with the ground PAD m round its
 # foot, so that no hall leans and its doors, flights and terraces keep their ground.
 # ---------------------------------------------------------------------------
+print('제2공학관 남쪽의 낮은 동: out of the list', eng97.drop_podium(out['buildings'], RND_GHOSTS))
 _dz_fp = [Polygon(b_['footprint']).buffer(0) for b_ in out['buildings']]
 _dz_lab = list(range(len(_dz_fp)))
 _dz_tree = shapely.STRtree(_dz_fp)
@@ -13808,6 +13815,31 @@ print('빌링슬리관 잔디 남동 귀퉁이 마당 · 옹벽 · 계단:', BC9
     len(_bc_d['f']), max(sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _bc_d['v'])),
       'quads %d, guards %d' % (len(_bc_quads), len(_bc_guards)), _bc_fl, 'posts on the deck', _bc_posts,
       'off the flight (trees, shrubs, props)', [bill97.yard_clear(out[k_]) for k_ in ('trees', 'shrubs', 'props')])
+# 제2 · 제3공학관 사이의 낮은 정원과 마당 (tools/engyard97.py, reference/고증/3.8.2): two walled gardens 3 - 4 m under the plaza along
+# 제2공학관's south face, two tiled courts 3.5 - 5 m under it along 제3공학관's north face, the lawns west of them, the planters and
+# walls round them.  The grid's nodes down under the lowest floor in the cells they touch, the floors and the ground
+# round them decks over those cells, the walls faces.  After everything that read the ground, as the others above
+_ey_cells, _ey_decks, _ey_info = engyard97.grade(Hn, X, Y, [Polygon(b_['footprint']) for b_ in out['buildings'] if b_['id'] in (eng97.E2, eng97.S3)])
+_ey_over = -9.0
+for _ey_n, _ey_p, _ey_h in _ey_decks:
+    _ey_d = dwb_deck(_ey_cells, _ey_p, _ey_h)
+    _ey_n0 = len(out['med_west']['top']['v'])
+    out['med_west']['top']['v'] += _ey_d['v']
+    out['med_west']['top']['f'] += [[i_ + _ey_n0 for i_ in f_] for f_ in _ey_d['f']]
+    _ey_over = max([_ey_over] + [sample(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _ey_d['v']])
+    for g_ in getattr(_ey_p, 'geoms', [_ey_p]):
+        _pu, _pv = zip(*[medwest97.uv(x_, y_) for x_, y_ in g_.exterior.coords])
+        _pus = [round(float(u_), 3) for u_ in np.arange(min(_pu) - 0.5, max(_pu) + 2.5, 2.0)]
+        _pvs = [round(float(v_), 3) for v_ in np.arange(min(_pv) - 0.5, max(_pv) + 2.5, 2.0)]
+        out['med_west']['plates'].append(dict(name=_ey_n, poly=ring_of(g_, 3),
+                                              holes=[[[round(x_, 3), round(y_, 3)] for x_, y_ in list(r_.coords)[:-1]] for r_ in g_.interiors],
+                                              us=_pus, vs=_pvs, z=[[round(_ey_h(*medwest97.xy(u_, v_)) + 0.025, 3) for u_ in _pus] for v_ in _pvs]))
+_ey_quads, _ey_walk, _ey_guards = engyard97.walls()
+out['med_west']['quads'] += _ey_quads
+out['med_west']['walk'] += _ey_walk
+out['colliders'] += _ey_guards
+print('제2 · 제3공학관 사이의 낮은 정원 · 마당:', _ey_info, 'decks', [(n_, round(p_.area, 1)) for n_, p_, _ in _ey_decks],
+      'the ground over them by at most %.3f m; quads %d, guards %d' % (_ey_over, len(_ey_quads), len(_ey_guards)))
 # 중앙도서관 앞마당의 돋운 화단 (tools/libbeds97.py, reference/고증/3.2-3.3 3.2.1 「돋운 화단」): the 1996 - 1999 scans' beds
 # stand 0.3 - 0.8 m over the paving round them on steep grass banks, the strip before 용재 동상 a little higher with four
 # steps up from the plaza.  The grid stays as it is (at the paving's level); each bed a deck over it in the ground's own
@@ -14434,6 +14466,8 @@ print('제2공학관 남쪽 주차 자리 · 제3공학관 서쪽 판: trees mov
     out['trees'], out['shrubs'], out['decals']))
 out['shrubs'] += seongsan97.shrubs()
 out['shrubs'] += seomunway97.shrubs()
+print('제2 · 제3공학관 사이의 낮은 정원 · 마당: trees moved %d, new %d, shrubs moved %d, new %d, decals out %d' % engyard97.plant(
+    out['trees'], out['shrubs'], out['decals']))
 out['cars'] += seomunway97.cars()
 out['paths'] += seomunway97.paths()
 out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])

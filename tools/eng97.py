@@ -187,6 +187,7 @@ TREE_SPOTS = [(-33.0, -13.5), (-36.5, -18.5), (-31.5, -19.5), (33.0, -36.5), (41
 # 제3공학관 남쪽 (the third round).  The ground south and west of the hall along u (해발 at (u, v -72)): the yard, level
 # west of u -78, and the track along it falling east to the service road south of the wings (CTRL's, east of u -30)
 S3 = 224955691
+E2 = 256932940                              # (제2공학관)
 YARD_U = [(-135.0, 31.4), (-75.0, 31.4), (-72.0, 31.3), (-69.0, 31.0), (-66.0, 30.6), (-63.0, 30.55), (-60.0, 30.3),
           (-57.0, 30.2), (-54.0, 30.0), (-51.0, 29.9), (-48.0, 29.6), (-45.0, 29.5), (-42.0, 29.35), (-39.0, 29.1),
           (-36.0, 28.6), (-33.0, 28.4), (-30.0, 28.1)]
@@ -234,7 +235,7 @@ HOARD = [(-99.5, -87.6), (-47.0, -85.4)]
 # basement.  Its west part laid in rings round a glass dome, level at 36.0 m (40 points within 0.1 m); its east part in
 # squares a step down, 35.1 m (34.5 m at its south end by 제3공학관), round a raised planter with a glass pyramid in it;
 # a flight 7 m wide down east to the upper ground behind the wall (32.2 m) between stepped planters (OSM's steps there);
-# along 제2공학관's south face a podium, its roof 41.4 - 42.0 m.  (u0, u1, v0, v1) in the wings' frame, heights 해발
+# along 제2공학관's south face two walled sunken gardens (tools/engyard97.py).  (u0, u1, v0, v1) in the wings' frame, heights 해발
 PLAZA_RING_UV, PLAZA_RING_Z = (-105.3, -68.5, -13.0, 11.7), 36.0
 PLAZA_SQ_UV = (-68.5, -53.5, -22.0, 11.7)
 PLAZA_SQ_Z = [(-22.0, 34.5), (-17.0, 34.5), (-13.0, 35.1), (11.7, 35.1)]      # (along v)
@@ -245,6 +246,7 @@ PLAZA_FLIGHT = (-53.5, -47.0, -3.0, 4.0)                 # its head u, its foot 
 # (north_paved): the scans' pale surface (26/16 on its plane, as bright as the plaza's squares, no tree) and the school's
 # photo's grey deck; the game had a lawn with trees on it
 UPPER_PAVE_UV = (-53.5, -42.3, -22.0, 38.85)
+# (the 「podium」: misread, two sunken gardens stand there, tools/engyard97.py; only what the list of halls and the ground were settled on)
 PODIUM_ID, PODIUM_UV, PODIUM_TOP, PODIUM_BASE = 990071, (-136.5, -56.0, 12.7, 22.5), 41.8, 35.1
 # the bridge from 제2공학관's east end over the lane to the north block's west wing (26/16 · 27/17 · 26/15 and the
 # school's photo): u0 (제2공학관's east face as the game has it), u1 (the north block's west face), v0, v1, its floor and
@@ -777,6 +779,19 @@ def plaza_poly():
 def podium_poly():
     u0, u1, v0, v1 = PODIUM_UV
     return poly([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+
+
+def drop_podium(halls, ghosts):
+    """the podium's halls out of the list, a ghost making each one's draws at its place (blender/build.py generic_halls)"""
+    n = 0
+    for k in range(len(halls) - 1, -1, -1):
+        if halls[k]['id'] in (PODIUM_ID, PODIUM_ID + 1):
+            assert all(g['at'] not in (k, k + 1) or g['id'] == PODIUM_ID + 1 for g in ghosts), k
+            for g in ghosts:
+                g['at'] -= g['at'] > k
+            ghosts.insert(0, {**{k_: v_ for k_, v_ in halls.pop(k).items() if k_ != 'entry'}, 'at': k})    # (the first of them before the second)
+            n += 1
+    return n
 
 
 def upper_paved():
