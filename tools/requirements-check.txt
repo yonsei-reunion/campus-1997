@@ -1,0 +1,5 @@
+# Actions 의 파이썬 검사(.github/workflows/python.yml)가 쓰는 것. 로컬의 .venv 와 같은 판.
+numpy==2.5.4
+pillow==13.0.0
+shapely==2.2.0
+ruff==0.17.8

@@ -34,8 +34,13 @@ jobs:
         with:
           path: web/dist
 
+  python:                  # (파이썬의 이름 검사 · campus.json 의 짜임: build 와 나란히 돈다)
+    uses: ./.github/workflows/python.yml
+    permissions:
+      contents: read
+
   deploy:
-    needs: build
+    needs: [build, python]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

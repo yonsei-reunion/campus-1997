@@ -14,6 +14,7 @@ npm test             # ESLint(없는 이름 · 겹친 키, npm run lint) 뒤에 
 ```
 
 - `main` 에 올리면 `.github/workflows/pages.yml` 이 GitHub Pages(http://yonsei-1997.benelog.net/)에 다시 배포합니다. 배포 전에 `npm test` 를 돌려, 실패하면 게임을 올리지 않습니다. Worker(`worker.yml`)는 그 가운데 `web/test` 만 돌리고, 실패하면 올리지 않습니다.
+- 파이썬(`tools/` · `blender/`)은 `.github/workflows/python.yml` 이 검사합니다. 저장소 루트에서 `uvx ruff@0.17.8 check`(없는 이름 · 겹친 정의 · 겹친 열쇠, 설정 `ruff.toml`)와 `.venv/bin/python tools/campuskit_test.py`(틀 · 출력 · `campus.json` 의 짜임, 2초쯤)로 똑같이 돌립니다. `main` 에서는 웹 빌드와 나란히 돌고 실패하면 배포를 멈추며, 다른 브랜치에서는 이것만 돕니다. 판은 `tools/requirements-check.txt` 에 적혀 있고 로컬 `.venv` 와 같습니다.
 - 시험은 three.js · DOM 이 없는 모듈만 node 에서 직접 읽습니다. 판정 · 형식 · 자료(`rankrules.js` · `rankwire.js` · `courses.js` · `timetables.js` · `cheercharts.js` · `clock.js` · `prng.js` · `notes-worker/` · `tools/news_rules.mjs`)를 고친 뒤 돌립니다. 판의 기록은 `web/test/helpers/walker.js` 로 만들고, Worker 의 순위 경로는 가짜 DoltHub · 시계로 열쇠부터 제출까지 끝까지 돕니다.
 - PC 브라우저에서 모바일 화면을 시험하려면 주소 끝에 `?touch` 를 붙입니다.
 - 조작과 카메라는 sim-office 와 같은 방식(3인칭 걷기, 「마을 둘러보기」식 날아가기)입니다.
