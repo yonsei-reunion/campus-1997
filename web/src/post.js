@@ -190,6 +190,25 @@ class Bloom extends Pass {
 const BLOOM = 0.2;
 const SHARP = 0.6;
 
+// The composer on whole pixels.  three's passes its targets and passes the window's size times the pixel ratio as it comes
+// out (1506 x 861 at 0.75: 1129.5 x 645.75; a 125 % display: 912.5 rows), where the GPU's textures and the canvas are cut to
+// whole pixels.  The TAA below then read its history a fraction of a pixel off, more so to the right and the top, and the
+// Catmull-Rom filter built that up frame after frame into teeth along every edge
+class WholeComposer extends EffectComposer {
+  setSize(width, height) {
+    this._width = width;
+    this._height = height;
+    const w = Math.max(1, Math.floor(width * this._pixelRatio)), h = Math.max(1, Math.floor(height * this._pixelRatio));
+    this.renderTarget1.setSize(w, h);
+    this.renderTarget2.setSize(w, h);
+    for (const p of this.passes) p.setSize(w, h);
+  }
+  addPass(pass) {
+    super.addPass(pass);
+    pass.setSize(this.renderTarget1.width, this.renderTarget1.height);
+  }
+}
+
 // Temporal anti-aliasing (the HQ path's, instead of SMAA, which kept the still frame's edges smooth but not a moving
 // one's: alpha-tested leaf edges switched pixels on and off from frame to frame and whole crowns crawled as you walked).
 // The projection is shifted by a sub-pixel Halton offset every frame (begin), so an edge covers a different share of
@@ -459,7 +478,7 @@ export class Post {
   constructor(renderer, scene, camera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
-    this.composer = new EffectComposer(renderer, rt);
+    this.composer = new WholeComposer(renderer, rt);
     this.ao = new N8AOPass(scene, camera, size.x, size.y);
     this.ao.configuration.aoRadius = 2.2;
     this.ao.configuration.distanceFalloff = 1.0;
@@ -541,7 +560,7 @@ export class Post {
   }
   setSize(w, h) {
     this.composer.setSize(w, h);
-    this.film.uniforms.uRes.value.set(w * this.composer._pixelRatio, h * this.composer._pixelRatio);
+    this.film.uniforms.uRes.value.set(this.composer.renderTarget1.width, this.composer.renderTarget1.height);
   }
   draw(t) {
     const f = this.film.uniforms;
