@@ -9584,6 +9584,8 @@ def eng_hall():
     out.append(wl)
     if P2:
         out.append(_eng2_plaza(P2))
+    if CAMPUS.get('s3_slab'):
+        out.append(_s3_slab(CAMPUS['s3_slab']))
     return out
 
 
@@ -9591,6 +9593,26 @@ def _ccw(q):
     """a plan outline counter-clockwise"""
     a = sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q)))
     return q if a > 0 else q[::-1]
+
+
+def _s3_slab(S):
+    """the concrete slab west of 제3공학관 in July 1997 (tools/west_ground.py slab, reference/고증/4.12.1): its top 2.6 m over the
+    drive, a planted bed in a kerb on it along the hall.  Plain concrete: no source for its faces"""
+    mb = MeshBuilder('lm_s3_slab')
+    top, bed = _ccw([tuple(q) for q in S['top']['q']]), _ccw([tuple(q) for q in S['bed']['q']])
+    z, zb = S['top']['z'], S['bed']['z']
+    mb.prism(top, z - 4.5, z, 'concrete', mat_top='concrete')     # (ground() has the slab itself: a plate)
+    mb.prism(bed, z - 0.1, zb, 'concrete', mat_top='stone_trim')
+    cx, cy = sum(q[0] for q in bed) / 4, sum(q[1] for q in bed) / 4
+    L = [math.hypot(bed[i][0] - bed[i - 1][0], bed[i][1] - bed[i - 1][1]) for i in (1, 2)]
+    ex = [((bed[i][0] - bed[i - 1][0]) / l, (bed[i][1] - bed[i - 1][1]) / l) for i, l in zip((1, 2), L)]
+    a, b = L[0] / 2 - 0.2, L[1] / 2 - 0.2                # (the soil inside a kerb 0.2 m wide)
+    soil = [(cx + ex[0][0] * s * a + ex[1][0] * t * b, cy + ex[0][1] * s * a + ex[1][1] * t * b, zb + 0.02)
+            for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    mb.face(soil, 'grass')
+    WALK_FACES.append([(x, y, z) for x, y in top])
+    WALK_FACES.append([(x, y, zb) for x, y in bed])
+    return mb
 
 
 def _eng2_plaza(P):

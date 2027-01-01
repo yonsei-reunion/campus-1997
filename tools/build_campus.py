@@ -9982,6 +9982,8 @@ park_lot('독수리상 서쪽 옆길', None)['stalls'] = [[round(float(x_), 2), 
 park_lot('교육관 북쪽 마당', None)['stalls'] = [[*[round(float(v_), 2) for v_ in np.array([44.15, 345.23]) + _gyt0 * s_ + _gyn0 * 8.2],
                                              round(math.atan2(-_gyn0[1], -_gyn0[0]), 3)] for s_ in (1.8, 4.4, 7.0, 9.6)]
 park_lot('학생회관 별관 앞', None)['stalls'] = [[c_[1], c_[2], c_[3]] for c_ in ANNEX_CARS]   # (ANNEX_YARD, above)
+# 제2공학관 남쪽 (tools/west_ground.py LOT97, reference/고증/4.12.1): the bays' lines in the 1996 · 1997 scans; no car stood there in July 1997
+park_lot('제2공학관 남쪽', 'white')['lines'] = west_ground.lot_bays()
 # 핀슨관 옆 (PINSON above, reference/고증/2.9): a row of stalls nose in off the road's south side, where the 2008 skyview
 # has a dozen cars; four of them taken, the rest for the cars that come up 백양로 (TRAFFIC)
 _lot = park_lot('핀슨관 옆', 'white')
@@ -12209,15 +12211,17 @@ _n1_bank, _n1_walk = seongsan97.bank97_ground()
 # 1997: tools/west_ground.py EDGE97_OSM, 고증 4.12.1)
 _n1_edge = west_ground.field_edge_ground(out['paths'])
 for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk, _n1_edge['lawn']]), ('_n1a', _n1['asphalt'] + [_n1_edge['asphalt']]), ('_n1d', [_n1_bank]),
+                   ('_n1p', [_n1_edge['paved']]),
                    ('_n1e', _n1_edge['bare'])):
     for _g1 in _gs1:
         for _q1 in getattr(_g1, 'geoms', [_g1]):
             SPLAT_OPS.append(('poly', _nm1, list(_q1.exterior.coords), 255))
-_n1A = splat_aa(['_n1g', '_n1a', '_n1d', '_n1e'])
+_n1A = splat_aa(['_n1g', '_n1a', '_n1d', '_n1e', '_n1p'])
 spl_aa *= 1.0 - _n1A['_n1g'][..., None] / 255.0
 spl_aa[..., :2] *= 1.0 - _n1A['_n1e'][..., None] / 255.0
 spl_aa[..., 0] = np.maximum(spl_aa[..., 0], _n1A['_n1a'])
-spl_aa[..., 1] = np.minimum(spl_aa[..., 1], 255.0 - spl_aa[..., 0])
+spl_aa[..., 0] *= 1.0 - _n1A['_n1p'] / 255.0          # (제2공학관 남쪽 주차 자리에서 마당으로 오르는 포장)
+spl_aa[..., 1] = np.minimum(np.maximum(spl_aa[..., 1], _n1A['_n1p']), 255.0 - spl_aa[..., 0])
 spl_aa[..., 2] = np.minimum(np.maximum(np.maximum(spl_aa[..., 2], ndimage.gaussian_filter(_n1A['_n1d'], 1.5) * (170.0 / 255.0)),
                                        ndimage.gaussian_filter(_n1A['_n1e'], 1.2) * (230.0 / 255.0)),        # (as the 야구장's own)
                             255.0 - spl_aa[..., 0] - spl_aa[..., 1])
@@ -13507,6 +13511,7 @@ if os.environ.get('Y97_WORK_DUMP'):          # (the working datum's own result, 
 # 걷기 막이: 2 m 넘게 떨어지거나 떨어져 갇히는 열린 가장자리의 보이지 않는 작은 막(tools/walkguard97.py; 심기가 끝난 뒤라
 # 난수와 상관없고, 2D 라 높이 기준과도 상관없음)
 out['colliders'] += walkguard97.colliders()
+out['colliders'] += west_ground.slab_guards()      # (제3공학관 서쪽 콘크리트 판의 서쪽 · 남쪽 가)
 out['colliders'] += union97.colliders()      # (학생회관: the low link to the annex, the step in the south wing's north face)
 out['colliders'] += kli97.guards()           # (한국어학당: the wall on to the yard's end, the rear flight's walls)
 out['colliders'] += alumni97.guards()        # (동문회관: the walls behind the block, before the hall behind, along the east ramp)
@@ -14423,6 +14428,10 @@ out['trees'] += GWEST_TREES                  # (정문 서쪽 성산로: the isl
 out['trees'] += gatewest97.trees()           # (정문 수위실 서쪽 낮은 담 뒤의 늘푸른나무)
 print('대운동장 남쪽 둑의 나무 줄: moved off the 야구장 %d, new %d' % west_ground.field_edge_trees(
     out['trees'], Polygon([xy(p_) for p_ in ways[west_ground.BASEBALL['way']]['geometry']]).buffer(0)))
+out['med_west']['plates'] += west_ground.slab_plates()
+out['s3_slab'] = west_ground.slab()          # (제3공학관 서쪽 콘크리트 판: blender/landmarks.py _s3_slab)
+print('제2공학관 남쪽 주차 자리 · 제3공학관 서쪽 판: trees moved %d, shrubs moved %d, decals out %d' % west_ground.lot_clear(
+    out['trees'], out['shrubs'], out['decals']))
 out['shrubs'] += seongsan97.shrubs()
 out['shrubs'] += seomunway97.shrubs()
 out['cars'] += seomunway97.cars()
@@ -14443,7 +14452,7 @@ datum.to_sea(out, DATUM)
 # what only Blender reads (meshes and decks it builds into the GLBs, the planting's ghosts, the datum): left out of the
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;
 # tools that need one of these read data/campus.json
-BLENDER_ONLY = {'med_west', 'eng1_yard', 'parking', 'stimson_front', 'appenzeller_front', 'road_paint', 'daewoo_back',
+BLENDER_ONLY = {'med_west', 'eng1_yard', 's3_slab', 'parking', 'stimson_front', 'appenzeller_front', 'road_paint', 'daewoo_back',
                 'daewoo_front', 'kb_bank', 'kli97', 'alumni97', 'aud_bank', 'yeonhui', 'rnd_ghosts', 'centennial_terrace', 'datum',
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',

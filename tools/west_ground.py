@@ -3,6 +3,7 @@
     west_ground.field_sw(Hn, X, Y, FIXED, ...)       # 성산로 서쪽 끝 너머 길 · 대운동장 남서쪽 둑 · 야구장 (gate_town.plan 바로 뒤)
     west_ground.field_edge(Hn, X, Y, FIXED, fill, near)     # 대운동장 남쪽 · 남동쪽 가의 단 (seongsan97.bank97_grade 바로 뒤)
     west_ground.field_edge_trees(trees, pitch)       # 그 둑의 나무 줄 (나무 목록의 맨 끝에서)
+    west_ground.lot_bays() · slab() · slab_guards() · lot_clear(trees, shrubs, decals)     # 제2공학관 남쪽 주차 자리, 제3공학관 서쪽 판
     west_ground.valley(Hn, X, Y, FIXED, halls)       # 과학관 북서쪽 골짜기의 공사 마당 (저장 바로 앞)
     west_ground.eagle_yard(Hn, X, Y, FIXED, halls, fill)    # 독수리상 서쪽 맨땅 마당 (저장 바로 앞)
     west_ground.move_off(trees, shrubs, props)       # 마당의 나무는 가장자리로(목록 제자리), 관목 · 소품은 뺌
@@ -21,6 +22,8 @@ where they fall on open ground (the 야구장 1.95 m under the 대운동장, the
 # in the comments are 해발 too)
 import numpy as np
 import datum
+import eng97
+import medwest97
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
@@ -166,10 +169,39 @@ EDGE97_OSM = [[(-338.0, -225.4), (-352.7, -233.5), (-377.3, -253.5), (-403.1, -2
 # 제3공학관's corner.  DRIVE97: the bare drive between them in the July 1997 scan
 ROAD97_N, ROAD97_S = (-304.8, -188.8), (-284.5, -280.8)
 DRIVE97 = [(-300.5, -198.0), (-298.0, -208.0), (-299.0, -216.0), (-302.5, -226.0), (-306.0, -237.0), (-308.5, -247.0), (-300.0, -259.0), (-291.0, -270.5)]
-# the ground there: the asphalt lot where the road ends (its bays' lines in the scan by 제2공학관; its west part only), the way in to the
+# the ground there: the asphalt lot where the road ends (LOT97_W: its west part), the way in to the
 # 대운동장 and the drive, bare; the 야구장's bare earth up to the bank's foot; SITE97: the ground of 공학원's works, already bare
-LOT97 = Polygon([(-307.5, -186.5), (-301.0, -183.0), (-294.5, -186.0), (-293.0, -191.5), (-290.0, -192.5), (-290.0, -206.5), (-298.5, -207.5), (-304.0, -201.5),
-                 (-310.5, -197.5), (-312.5, -192.5)])
+# LOT97_UV: the rest of the lot, south of 제2공학관, in the halls' frame (eng97.xy).  July 1997, 26/16 and 26/15 on the lot's plane (34.8 m):
+# the kerb at v 10.6, the planter's foot at u -106.1; the bright paving ends at v -2.4 .. -3.6 (the two photos within 0.3 m), and from
+# there to the planted bed's kerb (v -7.7) the ground is as dark as the bare drive, tyre marks running on from it: bare earth
+LOT97_UV = [(-139.0, 10.6), (-119.9, 10.6), (-119.9, 7.4), (-106.1, 7.4), (-106.1, -2.9), (-110.0, -2.9), (-113.0, -3.4), (-117.0, -3.3),
+            (-120.0, -2.9), (-124.0, -2.7), (-127.0, -2.6), (-129.0, -3.3), (-139.0, -3.3)]
+LOT97_W = Polygon([(-307.5, -186.5), (-301.0, -183.0), (-294.5, -186.0), (-293.0, -191.5), (-290.0, -192.5), (-290.0, -206.5), (-298.5, -207.5),
+                   (-304.0, -201.5), (-310.5, -197.5), (-312.5, -192.5)])
+LOT97 = unary_union([LOT97_W, eng97.poly(LOT97_UV)])
+# ... the paved ramp from its north-east corner up to the plaza between the two halls, a wall along its south side in the scans
+RAMP97 = eng97.poly([(-119.9, 7.4), (-105.2, 7.4), (-105.2, 10.8), (-119.9, 10.8)])
+# ... the bare earth between the paving and the bed's kerb and down the bed's west side to the slab: (u, v)
+LOTBARE97 = eng97.poly([(-139.0, -3.0), (-129.0, -3.0), (-124.0, -2.4), (-117.0, -3.0), (-110.0, -2.6), (-106.1, -2.6), (-106.1, -9.4), (-107.7, -9.4),
+                        (-107.7, -7.7), (-128.9, -7.7), (-128.9, -21.9), (-131.0, -21.9), (-131.0, -24.0), (-125.0, -24.0), (-125.0, -46.5),
+                        (-138.0, -46.5), (-138.0, -12.0)])
+# its bays nose in to the north kerb: the seven lines' u (July 1997 and December 1996 within 0.25 m, 2.28 m apart) and their ends' v
+BAYS97_U, BAYS97_V = (-137.5, -135.25, -132.95, -130.65, -128.4, -126.1, -123.75), (6.1, 10.4)
+# the lot's level (해발; windows of 1.5 m, 34.7 - 34.9 m from u -133 to -109), CORNER97_DZ over it in the game as the corner; the box (u, v)
+# of the nodes it is given to: short of the plaza's edge and the halls' feet
+LOT97_Z, LOT97_NODES = 34.80, (-134.0, -109.0, -8.5, 11.0)
+# the concrete slab west of 제3공학관: its west, north and south edges in the two photos within 0.2 m (the same in 1998 and 1999, when the
+# road beside it had been filled up to it and cars stood on it), its top 34.35 m (sd 0.1), 2.6 m over the drive.  Along the hall a planted bed 0.85 m over
+# it (35.2 m), its west kerb at u -126.5; the hall as the game has it starts at u -125.0
+SLAB97_UV, SLAB97_Z = (-132.75, -124.9, -45.65, -27.3), 34.35
+SLAB97_BED, SLAB97_BED_Z = (-126.5, -124.9, -45.65, -35.2), 35.2
+# what stood on the lot, the bed south of it and the slab, where the scans have neither tree nor bush: the trees into the gaps of the wood
+# between the 대운동장 and the road north of the lot (crowns edge to edge there in July 1997, 2 - 4 m over the ground: LOT97_TREE_S, low trees of
+# 5 - 6 m; single trunks not told apart.  South of y -163 what looks like crowns reads 0 - 1 m: grass and scrub), the bushes into the
+# planted strip along the lot's north kerb
+LOT97_TREES = [(-312.0, -139.5), (-313.5, -133.0), (-307.8, -146.5), (-306.3, -151.8), (-308.6, -160.0), (-310.4, -143.3)]
+LOT97_TREE_S = dict(zelkova=0.45, cherry=0.72)
+LOT97_SHRUBS = [(-114.5, 11.7), (-126.0, 11.7), (-130.5, 11.7), (-134.5, 11.7)]
 WAYIN97 = Polygon([(-310.0, -189.0), (-318.0, -189.5), (-330.0, -203.5), (-341.0, -212.0), (-338.5, -214.5), (-322.5, -205.5), (-308.0, -197.0)])
 SITE97 = Polygon([(-305.5, -240.5), (-316.8, -284.5), (-260.0, -300.0), (-260.0, -240.0)])
 # the bank's trees: one row of crowns edge to edge in 1996 - 1998 (felled by 1999-05), the trunks' feet 7 - 8.5 m out from the line (December 1996),
@@ -213,6 +245,11 @@ def field_edge(Hn, X, Y, FIXED, fill, near):
             k = (np.abs(X - x) < 0.1) & (np.abs(Y - y) < 0.1) & ~FIXED & ~near
             if z is not None:
                 Hn[k] = datum.up(x, y, z + CORNER97_DZ)
+    # the lot south of 제2공학관 (over FIXED: the plaza's ring, smoothed between it and the old lawn)
+    U, V = eng97.uv(X, Y)
+    u0, u1, v0, v1 = LOT97_NODES
+    k = (U > u0) & (U < u1) & (V > v0) & (V < v1) & ~near
+    Hn[k] = LOT97_Z + CORNER97_DZ + datum.tilt(X[k], Y[k])
     # the yard and the track
     done = m.copy()
     for x, y, z in EDGE97_PTS:
@@ -241,9 +278,9 @@ def field_edge_ground(paths):
     stay = [LineString(_road97(p)[0] if _road97(p) else p['pts']).buffer(p['w'] / 2 + 0.3) for p in paths if len(p['pts']) > 1 and not _edge_osm(p)]
     lawn = gone.difference(unary_union([g for g in stay if g.intersects(gone)] + [SITE97]))
     walk = LineString(EDGE97_OSM[6]).buffer(3.6).intersection(Polygon([(-318.5, -192.0), (-318.5, -170.0), (-345.0, -170.0), (-345.0, -192.0)]))     # (on the 대운동장)
-    bare = [WAYIN97.difference(LOT97), _infield(), walk, gone.intersection(SITE97)]
+    bare = [WAYIN97.difference(LOT97), _infield(), walk, gone.intersection(SITE97), LOTBARE97.difference(LOT97)]
     # (the lawn 0.8 m in under the bare earth's edge: side by side, half a texel of each would leave a line of the old paving)
-    return dict(lawn=lawn.difference(unary_union(bare).buffer(-0.8)), asphalt=LOT97, bare=bare)
+    return dict(lawn=lawn.difference(unary_union(bare).buffer(-0.8)), asphalt=LOT97, paved=RAMP97, bare=bare)
 
 
 def _edge_osm(p):
@@ -285,7 +322,7 @@ def field_edge_trees(trees, pitch):
     rd = Random(19976)
     o, a, b, step = EDGE97_ROW
     spots = EDGE97_ROW_E[::-1] + [_edge_at(s + rd.uniform(-0.8, 0.8), o + rd.uniform(-0.7, 0.7)) for s in np.arange(b, a, -step)]
-    bare = unary_union([pitch.difference(SITE97), _infield(), LOT97, LineString(DRIVE97[:6]).buffer(5.0)])
+    bare = unary_union([pitch.difference(SITE97), _infield(), LOT97_W, LineString(DRIVE97[:6]).buffer(5.0)])
     # (the rows other blocks set along its south-west rim stay)
     off = [t for t in trees if shapely.contains_xy(bare, t[1], t[2]) and not (t[1] < -385.0 or t[2] < -312.0)]
     have = [(t[1], t[2]) for t in trees if not any(t is q for q in off)]
@@ -296,6 +333,68 @@ def field_edge_trees(trees, pitch):
         t[:] = new.pop(0)
     trees += new
     return len(off), len(new)
+
+
+def _slab_rect(r, grow=0.0):
+    u0, u1, v0, v1 = r
+    return [(u0 - grow, v0 - grow), (u1, v0 - grow), (u1, v1 + grow), (u0 - grow, v1 + grow)]
+
+
+def lot_bays():
+    """the lot's white lines, as campus.json `parking` has them"""
+    v0, v1 = BAYS97_V
+    return [[round(float(c), 2) for c in (*eng97.xy(u, v0), *eng97.xy(u, v1))] for u in BAYS97_U]
+
+
+def slab():
+    """campus.json `s3_slab` (blender/landmarks.py _s3_slab): the slab's and the bed's outlines and tops (z on the working datum)"""
+    out = {}
+    for k, r, z in (('top', SLAB97_UV, SLAB97_Z), ('bed', SLAB97_BED, SLAB97_BED_Z)):
+        q = eng97.outline(_slab_rect(r))
+        c = Polygon(q).centroid
+        out[k] = dict(q=q, z=round(float(datum.up(c.x, c.y, z)), 3))
+    return out
+
+
+def slab_plates():
+    """the slab's and the bed's tops as raised surfaces (campus.json med_west `plates`, blender/common.py plate_z): 제3공학관's west face has
+    no window and no back door under them"""
+    out = []
+    for k, q in slab().items():
+        u, v = zip(*[medwest97.uv(*p) for p in q['q']])
+        us, vs = [round(float(min(u)), 3), round(float(max(u)), 3)], [round(float(min(v)), 3), round(float(max(v)), 3)]
+        out.append(dict(name='s3_' + k, poly=[list(p) for p in q['q']], holes=[], us=us, vs=vs, z=[[q['z']] * 2 for _ in vs]))     # (rows of their own: datum.py moves each)
+    return out
+
+
+def slab_guards():
+    """the slab's open edges, 2.6 m over the drive, no rail to be told in the scans: an unseen strip outside each (colliders), along
+    the west and the south side, round the north-west corner as far as the ground there lies over 0.6 m under it, and at the bed's
+    end past the hall's corner"""
+    u0, u1, v0, v1 = SLAB97_UV
+    return [eng97.outline(q) for q in ([(u0 - 0.35, v0 - 0.35), (u0 - 0.05, v0 - 0.35), (u0 - 0.05, v1 + 0.35), (u0 - 0.35, v1 + 0.35)],
+                                       [(u0 - 0.35, v0 - 0.35), (u1, v0 - 0.35), (u1, v0 - 0.05), (u0 - 0.35, v0 - 0.05)],
+                                       [(u0 - 0.35, v1 + 0.05), (u0 + 2.2, v1 + 0.05), (u0 + 2.2, v1 + 0.35), (u0 - 0.35, v1 + 0.35)],
+                                       [(u1 + 0.05, v0 - 0.35), (u1 + 0.35, v0 - 0.35), (u1 + 0.35, v0 + 3.9), (u1 + 0.05, v0 + 3.9)])]
+
+
+def lot_clear(trees, shrubs, decals):
+    """what the planting put on the lot, the bed south of it and the slab, each in its place in its list: the trees to LOT97_TREES, the
+    bushes to LOT97_SHRUBS; the stains under the slab out.  Returns how many"""
+    slab_ = eng97.poly(_slab_rect(SLAB97_UV, 1.0))
+    zone = unary_union([LOT97, RAMP97, slab_, eng97.poly([(-131.0, -22.0), (-106.0, -22.0), (-106.0, 7.0), (-131.0, 7.0)])])
+    n = []
+    for lst, spots in ((trees, LOT97_TREES), (shrubs, [eng97.xy(*q) for q in LOT97_SHRUBS])):
+        off = [t for t in lst if shapely.contains_xy(zone, t[1], t[2])]
+        assert len(off) == len(spots), (off, spots)
+        for t, (x, y) in zip(off, spots):
+            t[1], t[2] = round(float(x), 2), round(float(y), 2)
+            if lst is trees:
+                t[3] = LOT97_TREE_S[t[0]]
+        n.append(len(off))
+    d = len(decals)
+    decals[:] = [q for q in decals if not shapely.contains_xy(slab_, q[1], q[2])]
+    return (*n, d - len(decals))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

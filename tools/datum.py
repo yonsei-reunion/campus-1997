@@ -318,6 +318,8 @@ def heights(c):
             A(t, 'z', *centroid(t['q']))
         for k in ('z0', 'z1'):
             A(E['bridge'], k, *centroid(E['bridge']['q']))
+    for d in c.get('s3_slab', {}).values():      # (제3공학관 서쪽 콘크리트 판: tools/west_ground.py slab)
+        A(d, 'z', *centroid(d['q']))
     for b in c.get('rnd_ghosts', []):
         for k in ('base', 'top_ground'):
             A(b, k, *centroid(b['footprint']))
