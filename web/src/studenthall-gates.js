@@ -1,4 +1,4 @@
-// 학생회관의 문과 동(고증 3.3.3): 본동 · 별관 · 남쪽 낮은 동의 어느 문으로 들어가면 어느 부분이 그려지는지. main.js(문 앞에서
+// 학생회관의 문과 동(고증 3.3.3): 본동 · 별관 · 남쪽 낮은 동의 어느 문으로 들어가면 어느 부분이 그려지는지. doors.js(문 앞에서
 // 묻기 · 쪽지 구역)와 studenthall.js(안)가 함께 쓴다. 좌표는 studenthall.js 의 것: u 는 본동 북쪽 끝에서 남쪽으로, v 는
 // 본동 서쪽 면(뾰족창 스크린)에서 안쪽(동쪽)으로, h 는 1층 바닥(덱) 위.
 //
@@ -15,7 +15,7 @@ export const SW = -6.3, SN = 61.1, SS = 79.5;       // 남쪽 낮은 동: its we
 // 맛나샘 1층's at the deck's south end, 맛나샘's in the south wing's west face). The bank had no door of its own outside:
 // one went in from the lobby behind the shops' (one who studied there in 1997)
 export const UNION_GATES = [
-  { gate: 'main', part: 'main', n: [0, -1], hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' },       // (at: the head of the flight, main.js)
+  { gate: 'main', part: 'main', n: [0, -1], hw: 2.2, ask: '학생회관 안으로 들어가시겠습니까?', name: '학생회관' },       // (at: the head of the flight, doors.js)
   { gate: 'gorul', part: 'gorul', at: [-5.66, -4.1], n: [1, 0], hw: 1.4, ask: '고를샘 안으로 들어가시겠습니까?', name: '고를샘' },
   { gate: 'matna1', part: 'main', at: [59.6, -3.1], n: [-1, 0], hw: 1.6, ask: '맛나샘 1층 안으로 들어가시겠습니까?', name: '맛나샘 1층' },
   { gate: 'shops', part: 'shops', at: [-14.7, -8.15], n: [0, -1], hw: 1.5, low: true, ask: '슬기샘 · 알뜰샘 안으로 들어가시겠습니까?', name: '슬기샘 · 알뜰샘' },

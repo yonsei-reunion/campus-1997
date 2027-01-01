@@ -10,7 +10,7 @@ export const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 const UV = { o: [0, 0], d: [1, 0], n: [0, 1] };
 
 export class Room {
-  // name: the meshes' names start with it; f: the frame { x, y, z, c, s }; opts: main.js makeIndoor's
+  // name: the meshes' names start with it; f: the frame { x, y, z, c, s }; opts: indoors.js BUILD's
   constructor(name, f, opts) {
     this.name = name;
     this.f = f;

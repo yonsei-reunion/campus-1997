@@ -4,7 +4,7 @@
 // each with a row for either platform, and inside each row two stairs down to its side platform (four to a
 // platform), the trains of both ways coming in and going out. Loaded only when the walker says yes to
 // 「신촌역 안으로 들어가시겠습니까?」; the walker comes out by whichever stairs it goes up.
-// (main.js enterSubway: a dynamic import, no file of its own beyond this code: every surface is drawn here, its
+// (indoors.js enter: a dynamic import, no file of its own beyond this code: every surface is drawn here, its
 // pictures on canvases), and drawn as a scene of its own: while the walker is inside, nothing of the campus or the
 // streets is updated or drawn (main.js frame), so it costs the walk outside nothing.
 //
@@ -255,7 +255,7 @@ export class Subway {
   // audio, season, map: { kerbs, marks } }
   constructor(entrances, no, opts) {
     this.o = opts;
-    // (main.js enterIndoor: what it is, its name on the HUD, the street's sound under it, the notes' zone (memos.js),
+    // (indoors.js enter: what it is, its name on the HUD, the street's sound under it, the notes' zone (memos.js),
     // the view a little down at the steps ahead)
     Object.assign(this, { kind: 'subway', title: '신촌역 (2호선)', hush: 0.25, zone: 1, camLift: 0.15 });
     this.plan = stationPlan(entrances);

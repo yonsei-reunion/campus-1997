@@ -1,4 +1,4 @@
-// 학생회관 안 (2026-12-17): 따로 그린 장면(main.js enterIndoor: 문 앞에서 「… 안으로 들어가시겠습니까?」 뒤에 불러옴; 안에
+// 학생회관 안 (2026-12-17): 따로 그린 장면(indoors.js enter: 문 앞에서 「… 안으로 들어가시겠습니까?」 뒤에 불러옴; 안에
 // 있는 동안 캠퍼스는 그리지 않음). 모든 면을 여기서 그린다. 들어간 문에 따라 네 부분 가운데 하나만 그린다
 // (studenthall-gates.js, 고증 3.3.3: 1997년에 다닌 동문의 기억과 뒤의 사진 · 기사로 정한 자리)
 // - 'main': 본동 1층의 현관 홀 · 보람샘 · 하얀샘(매점), 그 남쪽 남쪽 낮은 동 위층의 「맛나샘 1층」(뒤의 부를샘)
@@ -28,7 +28,7 @@
 // 짐작: 방의 크기와 배치, 문의 자리, 배식대, 사진에서 읽지 못한 글자(비워 둠)
 //
 // Coordinates (indoorkit.js Builder): u along the 백양로 front from the main block's north end southwards, v inwards
-// (east) from the screen's face, h over the ground floor (the deck: main.js UNION_DOOR.z). The glass is 2 m in from the
+// (east) from the screen's face, h over the ground floor (the deck: doors.js unionDoor.z). The glass is 2 m in from the
 // screen (blender/landmarks.py union), the door at the head of the flight up to the deck. 별관 lies north of the main
 // block (u < 0), 남쪽 낮은 동 south of it (u > 61); both stand out west of its face (v < 0). The bank and 슬기샘 are drawn
 // in frames of their own turned into the annex (BANKF, SHOPF: within()); 'matna' has its floor at h 0 (the frame's z
@@ -138,9 +138,9 @@ function bend(bone, axis, angle) {          // (library.js bendWorld)
 const SPINE = ['Abdomen', 'Torso', 'Chest', 'Neck', 'Head'];
 
 export class StudentHall extends Room {
-  // door: main.js UNION_DOOR ({ frame: { x, y, c, s }, u, mx, my, front: { t, n }, z }); opts: { renderer, camera, player,
+  // door: doors.js unionDoor ({ frame: { x, y, c, s }, u, mx, my, front: { t, n }, z }); opts: { renderer, camera, player,
   // mobile, cast, audio, season, openShop(): 슬기샘의 책 창 (main.js) }
-  // door: one of main.js UNION_DOORS ({ gate, part, frame: { x, y, c, s }, deck: the deck's floor, du: the main door's u,
+  // door: one of doors.js unionDoors ({ gate, part, frame: { x, y, c, s }, deck: the deck's floor, du: the main door's u,
   // mx, my, front: { t, n }, z, all: the doors }); opts: { renderer, camera, player, mobile, cast, audio, season,
   // openShop(): 슬기샘의 책 창 (main.js) }
   constructor(door, opts) {
@@ -457,7 +457,7 @@ export class StudentHall extends Room {
       return std({ roughness: 0.4, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 });
     })();
     // ---- 한일은행 연세지점. Its mark and colours after 신촌지점's board of June 1996 (studenthall-gates.js bankBoard: the board
-    // itself hangs outside, main.js). The branch's name from the school's pages of 1996 and 연세춘추 1997-03-03.
+    // itself hangs outside, noticeboard.js). The branch's name from the school's pages of 1996 and 연세춘추 1997-03-03.
     // Everything else in the room is guessed
     const mark = bankMark;
     const lit = (c, k = 0.3) => { const t = tex(c); return std({ roughness: 0.5, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k }); };
@@ -1288,7 +1288,7 @@ export class StudentHall extends Room {
   }
   // ---------------------------------------------------------------- 한일은행 연세지점 (별관 1층, in BANKF): the name and the place (the
   // south end of the annex's ground floor, in from the lobby behind the forecourt's door) are from the sources (the file's
-  // head); the room's size and all that stands in it are guessed. Its board hangs outside (main.js)
+  // head); the room's size and all that stands in it are guessed. Its board hangs outside (noticeboard.js)
   bank() {
     const { b, wb } = this, [U0, U1, V0, V1] = BANK, c = this.down, F = BFRONT, H = B1, top = B1 + BIN_H;
     b.flat('floorB', [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], H, 1.6); wb.floor('w', U0, U1, V0, V1, H);
@@ -1989,7 +1989,7 @@ export class StudentHall extends Room {
     }
     return { ...this.start(), z: this.f.z + h };
   }
-  // (a note of another part of the hall is not shown in this one: main.js memos.enter)
+  // (a note of another part of the hall is not shown in this one: indoors.js _mount)
   holds(z, n) {
     if (!n) return true;
     const [u, v] = this.uv(n.x, n.y);

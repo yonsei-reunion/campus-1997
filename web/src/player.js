@@ -21,6 +21,7 @@ import { HeadLook } from './headlook.js';
 import { FootPlant } from './footplant.js';
 import { clamp, closestOnSegment, wrapAngle } from './util.js';
 import { eyeOf } from './who.js';
+import { pointInPoly } from './plane.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 // A wall's BVH is built when it is first needed (lazyBVH): a ray through its bounding sphere, a push-out's box reaching
@@ -271,15 +272,6 @@ export class Colliders {
     }
     return [x, y];
   }
-}
-
-export function pointInPoly(x, y, p) {
-  let c = false;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [xi, yi] = p[i], [xj, yj] = p[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
-  }
-  return c;
 }
 
 export class Player {

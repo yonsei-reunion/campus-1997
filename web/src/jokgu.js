@@ -8,7 +8,7 @@
 // 하는 법: 공을 찰 자리(주황 고리)로 달려가 바깥 고리가 줄어 겹칠 때 누른다. 「받기 · 띄우기」는 같은 편에게, 「차 넘기기」는 상대
 // 코트로(방향키를 누른 쪽). 서브는 누르고 있는 동안 겨냥이 멀어졌다 돌아오고, 떼면 찬다.
 //
-// 걷는 사람들은 경기하는 동안 코트 둘레로 들어오지 않는다(life.js Crowd.keepOff). main.js loadJokgu 가 열 때만 받는다.
+// 걷는 사람들은 경기하는 동안 코트 둘레로 들어오지 않는다(life.js Crowd.keepOff). minigames.js 가 열 때만 받는다.
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion, turnStep } from './characters.js';
 import { BallForm } from './ballpose.js';
@@ -60,7 +60,7 @@ class Sfx extends CourtSfx {
 
 export class Jokgu extends CourtGame {
   // o: { scene, camera, player, cast, sound, mobile, court(campus.json statues.jokgu), shadows, blobs, crowd, ensure, hero, portrait,
-  //      fade, onStart, onBegin, onQuit, onFail, onPickClosed } (pickup.js 와 같음: main.js courtOpts)
+  //      fade, onStart, onBegin, onQuit, onFail, onPickClosed } (pickup.js 와 같음: minigames.js _courtOpts)
   constructor(o) {
     super(o);
     this.state = 'off';               // off | loading | play | over

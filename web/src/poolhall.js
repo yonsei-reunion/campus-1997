@@ -1,6 +1,6 @@
 // 독수리당구장 안 (2026-12-12): 연세로11길 남쪽 모퉁이 집(tools/yro97.py 의 연세로 서쪽 줄 y -562.4 ~ -574.5, 네 층, 연세로 쪽
 // 2층 판 「독수리당구장」)의 2층. 연세로 쪽 앞면 남쪽 끝의 문으로 들어가 좁은 일자 계단을 올라 홀로 간다. 다른 실내처럼
-// main.js enterIndoor 가 「독수리당구장 안으로 들어가시겠습니까?」 뒤에 불러오고(동적 import), 모든 면을 여기서 그린다.
+// indoors.js enter 가 「독수리당구장 안으로 들어가시겠습니까?」 뒤에 불러오고(동적 import), 모든 면을 여기서 그린다.
 // 대 앞에 서서 「당구 치기」를 누르면 그 대에서 당구 한 경기(src/billiards/match.js: casual-games 의 당구를 옮긴 것)를 친다.
 // 미니 게임 목록의 「당구」로 오면 경기 메뉴에서 종목(3쿠션 · 4구 · 포켓볼)을 고르고, 고른 종목의 빈 대로 옮겨 간다(playKind).
 //
@@ -11,7 +11,7 @@
 //   천의 색, 카운터 · 소파 · 큐대 · 점수 주판 · 커피 자판기 · 바닥 · 벽. 이 홀 안을 찍은 1997년 무렵의 자료는 찾지 못했다
 //
 // 좌표 (indoorkit.js Builder): u 는 앞면 바깥에서 안쪽(서쪽)으로, v 는 북쪽 바깥면(연세로11길 쪽)에서 남쪽으로, h 는 문
-// 앞 보도 위(main.js POOL_DOOR.z).
+// 앞 보도 위(doors.js poolhallDoor.z).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Colliders } from './player.js';
@@ -46,7 +46,7 @@ const TABLES = [
 const KIND_ORDER = ['threecushion', 'fourball', 'eightball'];      // 메뉴 카드의 「종목」에 늘어서는 순서
 
 export class Poolhall {
-  // door: main.js POOL_DOOR ({ frame: { x, y, c, s }, L, W, mx, my, front: { t, n }, z }); opts: { renderer, camera, player, mobile, cast, audio }
+  // door: doors.js poolhallDoor ({ frame: { x, y, c, s }, L, W, mx, my, front: { t, n }, z }); opts: { renderer, camera, player, mobile, cast, audio }
   constructor(door, opts) {
     this.o = opts;
     this.door = door;
@@ -713,7 +713,7 @@ export class Poolhall {
       p.enabled = true;
     }
   }
-  // main.js 의 미니 게임 목록(?game=billiards)에서: 마지막에 친 종목(처음은 4구)의 빈 대 앞에 서서 바로 경기 메뉴를 열고,
+  // minigames.js 의 미니 게임 목록(?game=billiards)에서: 마지막에 친 종목(처음은 4구)의 빈 대 앞에 서서 바로 경기 메뉴를 열고,
   // 그 메뉴에서 종목을 고른다
   playFirstFree() {
     const t = this.freeTable(lastVariant()) ?? this.freeTable('fourball') ?? this.tables.find((q) => !q.busy);
@@ -737,7 +737,7 @@ export class Poolhall {
     this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
     if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
-  // where the walker is set down for a note (main.js arriveIn): the nearest clear spot of the hall or the stairs
+  // where the walker is set down for a note (indoors.js _arrive): the nearest clear spot of the hall or the stairs
   arrive(at) {
     for (let r = 0; r <= 4; r += 0.15) {
       const n = r ? Math.ceil(r * 14) : 1;

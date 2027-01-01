@@ -1,5 +1,5 @@
-// 대강당 안 (2026-12-10): the lobby, the hall's two floors of seats and the stage, drawn as a scene of its own (main.js
-// enterIndoor: a dynamic import after 「대강당 안으로 들어가시겠습니까?」, every surface drawn here, its pictures on
+// 대강당 안 (2026-12-10): the lobby, the hall's two floors of seats and the stage, drawn as a scene of its own (indoors.js
+// enter: a dynamic import after 「대강당 안으로 들어가시겠습니까?」, every surface drawn here, its pictures on
 // canvases; while the walker is inside nothing of the campus is updated or drawn).
 //
 // What it is built from (고증 3.7.1):
@@ -23,7 +23,7 @@
 // curtain and loudspeakers are left out.
 //
 // Coordinates (indoorkit.js Builder): u along the front from its north end southwards, v inwards (east) from the
-// front (the footprint's side: the gable's plane), h over the lobby's floor (the porch: main.js AUD_DOOR.z). The
+// front (the footprint's side: the gable's plane), h over the lobby's floor (the porch: doors.js auditoriumDoor.z). The
 // walker's walls are 2D, and the balcony lies over the back rows, the third floor's passage over the lobby: three sets
 // (col0 the ground floor and the stage, colMid the stairs between, col2 the third floor, balcony and galleries),
 // chosen each frame by where the walker is and how high (update).
@@ -76,7 +76,7 @@ function pieces(a, b, gaps) {
 const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 
 export class Auditorium {
-  // door: main.js AUD_DOOR ({ front: { a, t, n, len }, z, depth }); opts: { renderer, camera, player, mobile, cast }
+  // door: doors.js auditoriumDoor ({ front: { a, t, n, len }, z, depth }); opts: { renderer, camera, player, mobile, cast }
   constructor(door, opts) {
     this.o = opts;
     this.door = door;
@@ -702,7 +702,7 @@ export class Auditorium {
     const stair = v < VL && (u < TOWER || u > this.W - TOWER);
     return stair ? (h < 0.9 ? this.col0 : h > F3 - 0.9 ? this.col2 : this.colMid) : h > 1.8 ? this.col2 : this.col0;
   }
-  // where the walker is set down for a note (main.js arriveIn: `at` is 1.8 m before it, at the note's height): the
+  // where the walker is set down for a note (indoors.js _arrive: `at` is 1.8 m before it, at the note's height): the
   // aisles are narrower than that, so the nearest spot of that floor it can walk on from, not one among the seats
   arrive(at) {
     const down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();

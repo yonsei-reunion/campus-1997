@@ -197,7 +197,6 @@ export class Cheer {
     this.t = 0;
     this.band = new Band(sound);
     addEventListener('keydown', (e) => this.key(e), true);
-    if (window.__y97) window.__y97.cheer = this;
   }
 
   get on() { return this.state !== 'off'; }

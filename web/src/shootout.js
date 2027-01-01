@@ -5,7 +5,7 @@
 // (hoops.js). A shot counts if it left the hands before the buzzer. Balls that have come down fade and turn up in
 // the heap again. Every game is kept in this browser with its place in the ranking (shootrecords.js), and may go up
 // on the ranking of everybody (rank.js: the round's log, judged again by the server).
-// Loaded only when the game starts (main.js).
+// Loaded only when the game starts (minigames.js).
 import * as THREE from 'three';
 import { play, HERO } from './characters.js';
 import { BallForm, PICK, PASS, R } from './ballpose.js';
@@ -27,7 +27,7 @@ const POOL = 6, HEAP = 3;               // balls in all, and in the heap at the 
 const FRIEND_AT = [3.0, -2.1], HEAP_AT = 0.5;
 
 export class Shootout {
-  // ball: hoops.js Basketball; bubbles: talk.js Bubbles; sound: audio.js Sound; onQuit: back to the walk (main.js)
+  // ball: hoops.js Basketball; bubbles: talk.js Bubbles; sound: audio.js Sound; onQuit: back to the walk (minigames.js)
   constructor({ scene, cast, player, ball, ui, bubbles, shadows, blobs, sound, mobile = false, onQuit = null }) {
     Object.assign(this, { scene, cast, player, ball, ui, bubbles, shadows, blobs, sound, mobile, onQuit });
     this.friends = {};                  // id -> { a, form }: whoever has fed a game so far (friendOf)

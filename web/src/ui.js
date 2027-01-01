@@ -1,5 +1,5 @@
 // HUD, minimap, campus map with teleport, memory cards and the stamp collection.
-import { pointInPoly } from './player.js';
+import { pointInPoly } from './plane.js';
 import { hallsOf, hallAt, hallDist } from './places.js';
 import { $, safeGet, safeSet, versioned, sharedBlob } from './util.js';
 

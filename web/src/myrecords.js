@@ -1,6 +1,6 @@
-// 이 브라우저의 미니 게임 기록 한 줄씩: 메뉴(Esc)의 미니 게임 카드와 출발 창의 미니 게임 버튼(main.js)이 쓴다.
+// 이 브라우저의 미니 게임 기록 한 줄씩: 메뉴(Esc)의 미니 게임 카드와 출발 창의 미니 게임 버튼(minigames.js)이 쓴다.
 // 기록은 게임마다 localStorage 에 있다(src/race.js · photoquiz.js · pager.js · cheer.js · timetable.js · bdaygame.js · pickup.js · jokgu.js · scooter.js · billiards/match.js,
-// 슛 게임은 main.js shootBest). 코스 · 시간표 · 곡마다 따로 쌓이는 셋은 이름을 붙인다.
+// 슛 게임은 minigames.js records). 코스 · 시간표 · 곡마다 따로 쌓이는 셋은 이름을 붙인다.
 //   캠퍼스 달리기: 마지막으로 달린 코스의 최고 시간
 //   강의실 찾기: 마지막으로 한 시간표의 최고 시간, 쉬운 모드는 따로
 //   연고전 응원 연습: 가장 높은 점수와 그 곡
@@ -90,7 +90,7 @@ function billiards() {
   return win + lose ? `컴퓨터와${NB}${win}승${NB}${lose}패` : '';
 }
 
-// key (src/games.js) → this browser's record in a line, '' while there is none (shoot: main.js shootBest)
+// key (src/games.js) → this browser's record in a line, '' while there is none (shoot: minigames.js records)
 export function myRecords() {
   const photo = most(flat(read('y97-photo-records')), 'score');
   const pager = most(flat(read('y97-pager-records')), 'score');

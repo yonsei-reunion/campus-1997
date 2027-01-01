@@ -265,7 +265,7 @@ def recess(mb, F, a, b, floor, head, depth, wall):
 
 
 def stair_bay(mb, F, sa, sb, wall, pool=False):
-    # The first landing and six treads visible from outside. Match main.js POOL_DOOR and poolhall.js.
+    # The first landing and six treads visible from outside. Match doors.js poolhallDoor and poolhall.js.
     c = 0.8 if pool else (sa + sb) / 2
     a, b = c - 0.6, c + 0.6
     start, rise = (1.35, 3.15 / 19) if pool else (0.48, 0.17)

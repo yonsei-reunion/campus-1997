@@ -1,6 +1,6 @@
 // 오늘의 책's notice boards for notes (the form of src/memos.js siteBoards: the face's middle, width, height, yaw, name).
 // A module of its own without three or css, so the tests read it (test/books97.test.js). reference/고증/4.10.12.2
-// 오늘의 책's two boards (door: main.js ONUL_DOOR; the shop's frame as src/bookshop.js: u along the front from the
+// 오늘의 책's two boards (door: doors.js bookshopDoor; the shop's frame as src/bookshop.js: u along the front from the
 // house's east end westwards, v inwards from the front's outer face, h over the floor, 0.12 m over the alley):
 // - the 「MEMO」 board behind the wide pane, read from the alley (the front's picture, tools/make_textures.py lane13:
 //   0.225 - 0.365 of the opening 3.62 - 7.83 m, its cork under the word from 1.18 to 1.64 m): a note put from the

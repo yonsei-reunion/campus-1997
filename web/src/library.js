@@ -1,7 +1,7 @@
-// 중앙도서관 안 (2026-12-09): one floor of the library at a time, drawn as a scene of its own (main.js enterIndoor:
+// 중앙도서관 안 (2026-12-09): one floor of the library at a time, drawn as a scene of its own (indoors.js enter:
 // a dynamic import after 「중앙도서관 안으로 들어가시겠습니까?」, every surface drawn here, its pictures on canvases;
 // while the walker is inside nothing of the campus is updated or drawn). Up or down the stairs, or by the lift, the
-// floor is built anew (main.js switchFloor: under the black of the fade), so that the walker's walls (2D colliders)
+// floor is built anew (indoors.js switchFloor: under the black of the fade), so that the walker's walls (2D colliders)
 // are only ever one floor's.
 //
 // The rooms (고증 3.2.3): which rooms there were from the school's site (1996-11: rooms and seats per floor) and its
@@ -271,7 +271,7 @@ function slabs(size, n, seed) {
 }
 
 export class Library {
-  // door: main.js LIB_DOOR ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast,
+  // door: doors.js libraryDoor ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast,
   // audio, season }; floor: which; where: how the walker comes ('door' the main door, 'A-up' · 'A-down' · 'A-lift' and
   // the same at B: by the stairs or a lift of that core)
   constructor(door, opts, floor = 1, where = null) {
@@ -356,7 +356,7 @@ export class Library {
     (this.occl ??= []).push([u0, u1, v0, v1, thin]);            // (shadePlan: their shade on the floor)
     return this.col.addPolygon([this.cxy(u0, v0), this.cxy(u1, v0), this.cxy(u1, v1), this.cxy(u0, v1)], thin);
   }
-  // a note of this floor (its top's height): main.js memos.enter
+  // a note of this floor (its top's height): indoors.js _mount
   holds(z) { return z > this.h0 - 0.6 && z < this.h0 + this.ceil + 0.6; }
 
   // ---------------------------------------------------------------- the plan
@@ -1006,7 +1006,7 @@ export class Library {
   }
   // ---------------------------------------------------------------- the lobby's glass front (1층)
   // What is outside the door (the terrace, 백양로, the eagle's side) drawn into a cube from the terrace in front of the
-  // door at eye height, and read through the lobby's glass by the line of sight (main.js enterIndoor · switchFloor).
+  // door at eye height, and read through the lobby's glass by the line of sight (indoors.js enter · switchFloor).
   // Drawn again when the campus round it has come in since (the cells stream in: a walk set down far away) and after a
   // change of season. The upper floors' curtains are drawn (the photo): no view there
   backdrop(mainScene) {
@@ -1933,7 +1933,7 @@ export class Library {
       if (f.t >= 1) { B.leaf.visible = false; B.flip = null; this.showSpread(f.k); }
     }
   }
-  // the open spread close up, in the reader the 6층 papers use (main.js read → ui.openPaper)
+  // the open spread close up, in the reader the 6층 papers use (indoors.js read → ui.openPaper)
   reading() { return document.querySelector('#memory')?.hidden === false; }
   bookRead() {
     const B = this.book;
@@ -1989,7 +1989,7 @@ export class Library {
     this.pick('몇 층으로 갈까요?', opts).then((n) => {
       if (!n) return;
       // the ride: the doors open, the walker steps in, they shut, the numbers over them count to that floor; then the
-      // floor is built anew under the black (main.js switchFloor) and the doors there open on it
+      // floor is built anew under the black (indoors.js switchFloor) and the doors there open on it
       player.enabled = false;
       player.speed = 0;
       player.scripted = true;
@@ -2002,7 +2002,7 @@ export class Library {
   }
   // The lift's ride. Away (ride): the doors open, the walker walks in and turns round, the view cut to the car's back
   // corner; the doors shut, the numbers over them (in the car as in the hall: one picture) count a floor every 0.8 s,
-  // then the floor is switched (main.js switchFloor, under the black). Come (landing, on the next floor): in the car
+  // then the floor is switched (indoors.js switchFloor, under the black). Come (landing, on the next floor): in the car
   // the doors open, the walker walks out and turns to the corridor, the view behind the walker again; the doors shut
   // behind
   liftGeo(q) {

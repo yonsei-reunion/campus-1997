@@ -3,7 +3,7 @@
 // (data/entrances.json: o at the door, v out along the flight, len its run); one without a flight steps out of its
 // footprint to face the nearest wall.  A memory spot keeps its own ground (the card opens there), looking at its
 // building's door, unless the door is close enough to still be inside the spot.
-import { pointInPoly } from './player.js';
+import { pointInPoly } from './plane.js';
 
 const segDist = ([x, y], [ax, ay], [bx, by]) => {
   const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;

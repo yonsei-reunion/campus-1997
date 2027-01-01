@@ -94,7 +94,12 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 
 | 파일 | 역할 |
 |---|---|
-| `main.js` | 로딩, 렌더러 · 조명 · 장면 구성, 프레임 루프 |
+| `main.js` | 로딩, 렌더러 · 조명 · 장면 구성, 제목 화면 · 메뉴 · 키, 프레임 루프. 아래 네 모듈에는 `host`(장면 · 사람 · 창과 산책의 상태를 읽는 함수)를 건넴 |
+| `doors.js` · `indoors.js` | 실내. `doors.js`: 문의 자리, 쪽지가 어느 실내의 것인지(`Doors.zoneOf`), 실내 종류의 표(`INDOOR_KINDS`). three.js 없음(`npm test`). `indoors.js`: 묻기 · 들어가기 · 나오기 · 층 바꾸기 · 메뉴의 실내 단추 |
+| `minigames.js` | 미니 게임 등록부: 게임마다 코드를 받는 때와 주는 것, 시작할 때 산책을 멈추고(실내 · 하늘 시점 · 열린 창에서 나옴) 끝나면 되돌리기, 단추 · 주소(`?game=`) · 기록 한 줄. 게임을 더하는 법은 파일 머리말 |
+| `walkarea.js` · `hallwalls.js` · `plane.js` | 걷는 사람을 내려놓을 수 있는 땅(정문 밖은 열린 길만), 모델과 외곽선이 다른 건물의 걷기 벽, 평면의 셈. three.js 없음(`npm test`) |
+| `noticeboard.js` | 학생회관 앞 게시판, 별관의 한일은행 판 |
+| `localrecords.js` | 이 브라우저에 남기는 미니 게임 기록(열쇠 · 순서 · 개수만 게임이 줌). three.js 없음(`npm test`) |
 | `materials.js` | 재질 라이브러리, 셰이더 패치(바람 · 베이크 · PCSS · 대기), 계절 |
 | `terrain.js` | 근경 · 원경 지형, 원경 도시 · 숲, 하늘 돔 |
 | `env.js` | 환경광 그림(무손실 WebP 로 받은 RGBE)을 읽어 PMREM 에 넘김 |
@@ -192,7 +197,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 태림레코드 집(2026-12-13, 고증 4.10.8.7)은 `FRONTS` 의 `kind='taerim'` 으로 `blender/taerim97.py` 가 그림: 층 높이는 `lev`, 꼭대기 층 벽의 기울기는 `lean`(기운 벽 `Lean`), 창의 표 · 글자는 `taerim97.png`(`make_textures.py taerim97`). 줄의 앞벽보다 뒤에 선 집은 `yro97.SETBACK`(상자를 그만큼 물리고, `sinchon_rotary.yro_forecourts` 가 집 앞을 보도로 칠하고 걷는 곳에 넣음). 앞면 북쪽 끝의 계단 칸(`stair`)만큼 1층 간판 판이 가게 칸 위로 감
 - 세로 간판(`town.vsigns`, `yro_wall_signs`)과 축제 현수막(`town.banner`)은 `blender/town.py` `yro_signs` · `yro_banner`, 아틀라스 `sign_yonseiro.png`(`make_textures.py sign_yonseiro`: 2048 px 너비를 `yro97.VS_COLS`(18)로 나눈 468 px 높이 칸 36개(18 × 2) 밑에 현수막 띠, `blender/town.py` `yro_signs` 의 `VS_COLS` 도 같은 값). 칸의 글과 어느 간판에 무엇을 다는지는 `tools/yro97.py` `VSIGNS` · `vsign_cells`(자리를 뽑는 `random.Random(4806)` 흐름은 그대로). 사진에서 자리를 읽은 집(`VS_OWN`, 서쪽 7층)은 뽑은 간판을 빼고 제 간판을 목록 끝에 더함.
 - 연세로 지붕 · 벽의 것(`blender/town.py` `yro_roofs`, 메시 `town_yro_roofs`): 위성 안테나 · 에어컨 실외기 · 지붕 위 틀 간판(아틀라스 `sign_roof.png`, `make_textures.py sign_roof`: 칸 0 ~ 13 업종, 14 · 15는 제 집에 두는 신영증권 · INDIS, `ROOF_PINS`). 자리는 `campus.json` 에 없고 집마다 `random.Random(19970000 + 번호)` 로 Blender 가 뽑아 `houses()` 의 흐름과 다른 집은 그대로.
-- 걷기: 성산로의 차도 · 남쪽 보도, 연세로 · 로터리의 보도 · 찻길을 한 다각형(`campus.json` `walk_open`)으로 묶고 그 둘레에 얇은 충돌 상자를 둡니다(`sinchon_rotary.py`. 성산로 북쪽 연석과 그 북쪽에는 두지 않음). 성산로 북쪽 연석의 선(`campus.json` `town.limit`)보다 남쪽으로는 하늘 시점 · 지도 · 출발 목록에서 `walk_open` 안에만 내려서고, 그 밖이면 가까운 `walk_open` 이나 정문에 섭니다(`main.js` `beyondGate`).
+- 걷기: 성산로의 차도 · 남쪽 보도, 연세로 · 로터리의 보도 · 찻길을 한 다각형(`campus.json` `walk_open`)으로 묶고 그 둘레에 얇은 충돌 상자를 둡니다(`sinchon_rotary.py`. 성산로 북쪽 연석과 그 북쪽에는 두지 않음). 성산로 북쪽 연석의 선(`campus.json` `town.limit`)보다 남쪽으로는 하늘 시점 · 지도 · 출발 목록에서 `walk_open` 안에만 내려서고, 그 밖이면 가까운 `walk_open` 이나 정문에 섭니다(`walkarea.js` `beyondGate`).
 - `town.lanes`의 `stops`는 [출발점부터의 거리, 신호 묶음, 단계]입니다. 연세로를 지나는 여섯 경로 모두 `crossing_stops`에서 건널목 세 곳의 정지선을 받습니다. 신호 주기는 `town.signals`, 신호등은 `town.heads`에 있습니다.
 - `Street`는 앞 26 m의 차와 보행자를 살피고, 굽은 길에 들어가기 전부터 속도를 낮춥니다(`Path.setLimits`). 로터리에서는 서로 다른 신호에 출발하는 두 경로가 어디까지 겹치는지 미리 구해 둡니다(`junctionClearance`). 초록불이 켜져도 앞 신호에 진입한 차가 그 구간을 벗어날 때까지 기다립니다.
 - 연세로 보도의 사람은 `town.walks` 위의 두 번째 `Crowd`(`main.js` `townCrowd`, 씨앗 11, 폰 6명). 시점이 연세로에서 200 m 안일 때만 갱신합니다.
@@ -524,7 +529,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 길이는 두 골대 사이(`campus.json` `statues.court.L`), 폭은 12 m(대강당 돌계단 발치와 서쪽 포장 가장자리 사이의 평평한 아스팔트)
   - 선(옆줄 · 엔드라인 · 중앙선 · 제한구역 · 3점 라인 6.25 m)은 게임 동안만 그리는 분필 선(`lines()`)이고 끝나면 지웁니다. 폭이 좁아 3점 라인은 옆줄에서 끊깁니다.
   - 하프코트(3 : 3 · 4 : 4)는 북쪽 골대 하나, 풀코트(3 : 3 ~ 6 : 6)는 둘. 하프코트에서 공을 뺏으면 3점 라인 밖으로 나갔다가 공격합니다(`mustClear`).
-- 선수 열둘(`pickuprules.js` `ROSTER`): 남자 모델 아홉 모두(걷는 화면의 주인공 여섯과 민수 `p05` · 교수님 `p07` · 교직원 `p08`)와 여자 셋(지은 · 은정 · 혜진). 주인공이 아닌 셋은 시합에서만 고르고, 얼굴 그림은 시합을 처음 받을 때 따로 그림(`main.js` `benchFaces`). 포지션 다섯(PG ~ C)과 능력치 여섯(스피드 · 중거리슛 · 3점슛 · 패스 · 수비 · 리바운드), 덩크는 성구만
+- 선수 열둘(`pickuprules.js` `ROSTER`): 남자 모델 아홉 모두(걷는 화면의 주인공 여섯과 민수 `p05` · 교수님 `p07` · 교직원 `p08`)와 여자 셋(지은 · 은정 · 혜진). 주인공이 아닌 셋은 시합에서만 고르고, 얼굴 그림은 시합을 처음 받을 때 따로 그림(`minigames.js` `_benchFaces`). 포지션 다섯(PG ~ C)과 능력치 여섯(스피드 · 중거리슛 · 3점슛 · 패스 · 수비 · 리바운드), 덩크는 성구만
   - 팀은 고른 선수를 넣고 자리마다 포지션이 가까운 선수를 번갈아 뽑습니다(`draft`). 고르는 화면에서 두 선수를 차례로 누르면 서로 바꾸고(쉬는 선수와도, 내 선수는 빼고: `pickSwap`), 팀마다 포지션 순으로 다시 늘어놓습니다(자리 `SPOTS` · 맡을 상대가 그 순서). 윗옷 재질(`TOPS`)에 팀 색(청 · 백)을 입힙니다. 교수님의 양복은 윗옷 · 바지가 한 재질이라 바지가 아닌 정점만 칠합니다(`Suit/top`: `characters.js` `dressed`).
   - 능력치가 쓰이는 곳: 달리는 빠르기, 슛 확률(`shotChance`: 거리 · 타이밍 · 수비가 가린 정도), 패스의 빠르기와 가로채일 확률, 스틸 · 블록, 뛰어오르는 높이
 - 진행
@@ -622,7 +627,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 친구를 스쿠터 뒤에 태우고 신촌 로터리나 정문에서 상대나 무악학사까지 가는 게임입니다(`scooter.js`, `?game=scooter`). 첫 화면 · 메뉴에서 열 때 `import()` 합니다.
 
 - 게임을 열 때만 받는 것: 스크립트와 CSS(gzip 약 21 KB), 출발할 때 그 스쿠터의 모델(`props/scooter_sport.glb` 55 KB · `props/scooter_classic.glb` 79 KB). 50 cc 는 캠퍼스에 늘 있는 `props/scooter.glb` 를 복제해 씁니다. 메뉴의 기록 한 줄(`myrecords.js`)은 코스 자료를 읽지 않고 기록에 적힌 코스 이름을 씁니다.
-- 운전하는 사람은 셋(`scooterrules.js` `RIDERS`)입니다. 뒤에 타는 사람은 첫 화면에서 열면 셋(`FRIENDS`) 가운데 고르고, 산책하다가 열면(`main.js` `openCourt` 가 `openPicker({ walking })` 으로 알림) 걷던 사람입니다. 이때 자기 스쿠터는 목록에서 빠지고(`ridersFor`), 끝나면 내려선 자리에서 이어 걷습니다. 리그에 클립을 더하지 않고, 벤치의 `sit` 클립 위에 두 팔 · 두 다리를 IK 로 옮깁니다(`scooterpose.js` `Sitter`). 앞 사람은 손잡이와 발판, 뒷사람은 앞 사람의 허리와 발걸이입니다. 치마를 입은 사람(`Skirt` 뼈가 있는 사람)은 두 다리를 오른쪽으로 모으고 옆으로 앉습니다(`aside`). 서면 앞 사람은 두 발을 땅에 딛습니다. 자리의 값(`seat` · `back` · `grip3` · `foot` · `peg`)은 모델의 틀이라 `blender/bikes.py` · `blender/scooters.py` 와 함께 고칩니다. 바꾼 뼈는 다음 프레임에 클립의 값으로 되돌린 뒤 다시 풉니다.
+- 운전하는 사람은 셋(`scooterrules.js` `RIDERS`)입니다. 뒤에 타는 사람은 첫 화면에서 열면 셋(`FRIENDS`) 가운데 고르고, 산책하다가 열면(`minigames.js` `_openCourt` 가 `openPicker({ walking })` 으로 알림) 걷던 사람입니다. 이때 자기 스쿠터는 목록에서 빠지고(`ridersFor`), 끝나면 내려선 자리에서 이어 걷습니다. 리그에 클립을 더하지 않고, 벤치의 `sit` 클립 위에 두 팔 · 두 다리를 IK 로 옮깁니다(`scooterpose.js` `Sitter`). 앞 사람은 손잡이와 발판, 뒷사람은 앞 사람의 허리와 발걸이입니다. 치마를 입은 사람(`Skirt` 뼈가 있는 사람)은 두 다리를 오른쪽으로 모으고 옆으로 앉습니다(`aside`). 서면 앞 사람은 두 발을 땅에 딛습니다. 자리의 값(`seat` · `back` · `grip3` · `foot` · `peg`)은 모델의 틀이라 `blender/bikes.py` · `blender/scooters.py` 와 함께 고칩니다. 바꾼 뼈는 다음 프레임에 클립의 값으로 되돌린 뒤 다시 풉니다.
 - 내리는 동작(`Sitter.alight`, 2.9초): 앞 사람의 어깨를 짚고, 오른발을 땅에 딛고, 몸을 일으켜 왼 다리를 스쿠터 뒤로 넘기고, 운전하는 친구를 보며 한 걸음 물러섭니다. 클립은 `sit` 에서 `idle` 로 넘어가고 골반의 자리 · 두 발 · 두 손은 때마다의 자리(`off.hip` · `off.feet` · `off.hold`)를 이은 곡선을 따릅니다. 끝의 자리가 `idle` 의 선 자세와 같아 이어지는 곳이 튀지 않습니다. 꼬리에 예비 바퀴가 선 125 cc(`spare`)에서는 다리를 바퀴 앞 안장 위로 넘깁니다.
 - 새 모델: `blender -b --factory-startup --python blender/build.py -- scooters`.
 - 움직임(`step`): 가속은 최고 속도에 가까울수록 줄고, 오르막 · 탄 사람의 무게 · 잔디(최고 속도의 33 %) · 흙(60 %)에 느려집니다. 도는 빠르기는 느릴 때 가장 작은 반지름, 빠를 때 버티는 옆 가속도(`grip`)로 정합니다. 오르막의 힘은 기울기 22 % 까지만 셈합니다(가파른 비탈에서 멈춘 채 갇히지 않게).
@@ -878,7 +883,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 같은 날 줄인 것: 시작 전 37.8 → 34.6 MB, 폰 경로 35.6 → 32.5 MB
   - 관목의 겉면 텍스처(`hedge_*.jpg` 와 노멀 맵): WebP 로. `tools/make_shrub_textures.py` 가 JPG 를 저장한 그 그림에서, 그 그림에 대한 PSNR 이 JPG 이상인 가장 낮은 품질로 만듭니다(`webp_textures.py` `src_webp`, PBR 맵과 같은 규칙). 여름 한 벌 4.93 → 3.10 MB, 폰(색만) 1.85 → 0.97 MB. 다시 만든 JPG · 잎 PNG 는 바이트까지 전과 같음
   - 시작 화면 배경(`baekyangro_1997_pano.jpg`, 2100 px · 724 KB): 1400 px WebP 사본 179 KB(`_bg.webp`). 추억 카드는 원본 그대로
-  - 학생회관 앞 게시판 사진 다섯 장(0.78 MB): 시작 버튼 뒤에 받아 한 번에 그림(`main.js` `makeBoard` `pin`). `campusLoaded` 는 이것까지 기다림
+  - 학생회관 앞 게시판 사진 다섯 장(0.78 MB): 시작 버튼 뒤에 받아 한 번에 그림(`noticeboard.js` `makeBoard` `pin`). `campusLoaded` 는 이것까지 기다림
   - 첫 데이터 열네 파일(`campus.json`, 지형, `chunks.json`, `landmarks_base.glb`, HDR 등): `play.html` 의 preload 로 스크립트와 나란히 받음(`vite.config.js` `preload-first`). `campus.json` 요청이 0.37 → 0.19 s(localhost). 두 번 받는 파일 없음
   - 글꼴 CSS: woff 대체본 선언을 뺌(`woff2-only`). gzip 91 → 85 KB, 빌드의 woff 428개가 빠짐
   - `releases.json`: 낮은 우선순위로 받음(2026-12-01 부터는 DoltHub 의 날짜 목록만 낮은 우선순위로)
@@ -1501,7 +1506,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
   - 개찰구: 틈마다 막대의 벽. `Colliders.addPolygon` 이 돌려주는 것에 `off` 를 켜면 걷는 이가 지나감(`resolve` · `clear` · `insideBuilding` 이 건너뜀). 승차권(`ticket`: 없음 → 삼 → 안)이 있을 때 바깥쪽에서, 안쪽에서는 늘 열림
   - 표 사기: `prompt` · `action` 을 `main.js` 의 안내 문구 · 열기 키(`openNearby`)가 부름
   - 쪽지(`memos.js`): 들어가면 쪽지 묶음(`memos.group`)을 역 장면으로 옮기고, 붙일 벽을 `camMeshes`, 장소 이름을 `Subway.placeAt`(대합실 · 승강장 · 승강장 계단 · N번 출구 쪽)으로 바꿈(`memos.enter` · `leave`)
-    - 쪽지마다 보이는 곳(`zone`, `main.js` `stationZone`): 역 둘레 네모(`ST_BOX`) 안에서 그 자리 땅(`hfNear`)보다 2 m 넘게 낮으면 역 안에서만, 땅 + 0.5 m 보다 낮으면 양쪽(출입구 계단), 나머지는 캠퍼스에서만 그리고 읽음. 서버 · DB 는 그대로
+    - 쪽지마다 보이는 곳(`zone`, `doors.js` `zoneOf`): 역 둘레 네모(`ST_BOX`) 안에서 그 자리 땅(`hfNear`)보다 2 m 넘게 낮으면 역 안에서만, 땅 + 0.5 m 보다 낮으면 양쪽(출입구 계단), 나머지는 캠퍼스에서만 그리고 읽음. 서버 · DB 는 그대로
     - 「그곳으로 가기」: 역 안 쪽지면 가장 가까운 출입구로 들어가 쪽지 앞 1.8 m 의 바닥(쪽지 높이에서 아래로 찾음: 승강장이 대합실 밑에 있음)에 세우고, 개찰구 안쪽이면 승차권을 「안」으로 둠
   - 3인칭 카메라: `player.camClip` 이 머리에서 카메라로 광선을 쏘아 벽 · 천장 앞 0.35 m 에 세움(`camMeshes`, BVH). 전에는 카메라가 2.7 m 천장 위로 나가 역 바깥이 보였음
 - 거리에서 본 출입구(`blender/town.py` `entrances`): 계단 · 타일 벽 · 손잡이는 `campus_town.glb` 에. 그 위의 땅은 `terrain.js` 가 구멍의 네모 여덟(`uPitA` · `uPitB`, campus.json `town.entrances` 에서)을 `discard` 로 뚫음. 로터리 둘레의 네모(`uPitBox`) 밖에서는 검사하지 않음. 땅 지도의 B(구멍 칠)는 이제 읽지 않음
@@ -1512,17 +1517,17 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 
 중앙도서관 정면 가운데 칸 앞 테라스에서 「중앙도서관 안으로 들어가시겠습니까?」에 답하면 1층 로비에 들어서고, 계단 · 승강기로 6층까지 오갑니다(`web/src/library.js`, 고증 [3.2.3](reference/고증/3.2.3_중앙도서관_열람실.md)). 처음에는 3층 열람실 하나였고 같은 날 층을 더했습니다.
 
-- 실내 공용: `main.js` 는 실내를 한 자리(`indoor`)로 다룸. 신촌역과 도서관이 같은 들어가기 · 나오기(`enterIndoor` · `leaveIndoor`, 장면을 거는 일은 `mountIndoor`)와 문(`DOORS`: 출입구 여덟과 도서관 현관)을 씀
+- 실내 공용: `indoors.js` `Indoors` 는 실내를 한 자리(`here`)로 다룸. 모든 실내가 같은 들어가기 · 나오기(`enter` · `leave`, 장면을 거는 일은 `_mount`)와 문(`doors.js` `Doors.all`)을 씀
   - 실내 객체가 갖출 것: `kind` · `title`(HUD 의 장소) · `hush`(바깥 소리의 크기) · `zone`(쪽지) · `camLift`, `scene` · `col` · `walkMesh` · `camMeshes` · `camClip`, `start()`(들어선 자리 · 방향, 있으면 높이 `z`) · `out(no)`(나온 자리 · 방향), `update` · `prompt` · `action` · `placeAt` · `dispose`, 있으면 `backdrop` · `populate` · `paidAt` · `holds(z)`(이 장면의 쪽지인지) · `arrive(at)`(쪽지로 갈 때 설 자리)
-  - `main.js` 가 실내 객체에 주는 것: `onLeave` · `say`(알림), 도서관에는 `onFloor(층, where)`(층 바꾸기) · `pick(물음, 고를 것)`(고르는 창 `#pick-ask`, 승강기의 층)
+  - `indoors.js` 가 실내 객체에 주는 것: `onLeave` · `say`(알림), 도서관에는 `onFloor(층, where)`(층 바꾸기) · `pick(물음, 고를 것)`(고르는 창 `#pick-ask`, 승강기의 층)
   - 캔버스 그림과 면을 짓는 `Builder` 는 `web/src/indoorkit.js` 에 두고 두 실내가 같이 씀
   - 첫 페이지의 「실내」 탭(`index.html` `#indoor`, `home.js` `loadIndoor`, 목록은 `games.js` `INDOOR_LIST` · 도서관 층은 `LIB_FLOORS`)과 주소 `play.html?indoor=library|library1 ~ library6|subway|auditorium`: 출발 카드의 「들어가기」로 바로 그 실내 · 그 층에
-  - 메뉴의 「실내」 탭(`play.html` `#mpanel-indoor`, `main.js` `goIndoor`): 신촌역(1번 출구 계단 위) · 도서관(1층 현관 안)과 「도서관 층으로 바로」(1 ~ 6층, 1층은 현관 안 · 다른 층은 남쪽 승강기 앞). 다른 실내에 있으면 먼저 나오고, 도서관 안에서는 층만 바꿈. 안에 있으면 「밖으로 나가기」(들어간 문 앞으로). 미니 게임 중에는 숨김
+  - 메뉴의 「실내」 탭(`play.html` `#mpanel-indoor`, `indoors.js` `go`): 신촌역(1번 출구 계단 위) · 도서관(1층 현관 안)과 「도서관 층으로 바로」(1 ~ 6층, 1층은 현관 안 · 다른 층은 남쪽 승강기 앞). 다른 실내에 있으면 먼저 나오고, 도서관 안에서는 층만 바꿈. 안에 있으면 「밖으로 나가기」(들어간 문 앞으로). 미니 게임 중에는 숨김
   - 묻는 창은 하나(`#subway-ask`)이고 물음 글을 문마다 바꿈. 화면이 어두운 사이의 글은 `#fade` 의 `data-wait`. 도구가 부르는 `__y97.enterSubway` · `subway` 는 그대로, 도서관은 `__y97.enterLibrary(at, 층)` · `libFloor(층, where)` · `library` · `libDoor`
 - 문: 건물의 걷는 이 벽이 기둥 앞면(외곽선)이라 아케이드에 들어갈 수 없음. 그래서 정면 가운데 칸 앞 테라스(기둥 앞면에서 바깥 1.6 m 안, 칸 폭 4.8 m 안, 건물 쪽을 보고 걸을 때)에서 묻고, 나올 때는 같은 자리 1.2 m 바깥에 건물을 등지고 세움. 바닥 높이는 campus.json 의 `top_ground`(테라스, 해발 34.243 m)이고 헤드리스로 걸어 본 높이와 같음
-- 층: 한 번에 한 층만 짓는 `Library(door, opts, 층, where)`. 계단을 몇 단(0.9 m) 오르내리거나 승강기 · 메뉴 · 쪽지로 층을 바꾸면 `main.js switchFloor` 가 화면이 어두운 사이에 새 층을 짓고 사람을 앉힌 뒤 옛 층을 버림. 걷는 이의 벽(2D)이 늘 한 층의 것이라 신촌역처럼 높이마다 `Colliders` 를 나눌 일이 없음
+- 층: 한 번에 한 층만 짓는 `Library(door, opts, 층, where)`. 계단을 몇 단(0.9 m) 오르내리거나 승강기 · 메뉴 · 쪽지로 층을 바꾸면 `indoors.js` `switchFloor` 가 화면이 어두운 사이에 새 층을 짓고 사람을 앉힌 뒤 옛 층을 버림. 걷는 이의 벽(2D)이 늘 한 층의 것이라 신촌역처럼 높이마다 `Colliders` 를 나눌 일이 없음
   - `where`: 어떻게 왔는지(`door`, `A-up` · `A-down` · `A-lift`, B 도 같음). 계단으로 오면 그 묶음의 계단 앞, 승강기로 오면 그 묶음의 승강기 앞. 들어선 자리의 높이는 `start().z` 로 바로 둠(`teleport` 는 400 m 위에서 걷는 면을 찾아 계단의 면에 설 수 있음)
-  - 쪽지: 한 층의 쪽지만 그림(`memos.enter` 의 `only` ← `holds`). 「그곳으로 가기」는 쪽지 높이의 층(`main.js libFloor`)을 지음
+  - 쪽지: 한 층의 쪽지만 그림(`memos.enter` 의 `only` ← `holds`). 「그곳으로 가기」는 쪽지 높이의 층(`doors.js` `libFloor`)을 지음
 - 평면: 표 `FLOORS`(층마다 방: 상자들 `SLOT`, 채울 것 `kind`, 복도 쪽 문, 창 모양)와 모든 층에 같은 가운데(복도, 계단 · 승강기 묶음 둘: 홀 · 오르는 계단 · 내려가는 계단 상자)
   - 벽: 상자마다 네 변을 다른 상자의 끝과 문 자리에서 잘라, 바깥 0.05 m 의 점이 같은 공간의 상자면 트임, 다른 공간이면 칸막이(문이면 문틀 위만), 아무 상자도 아니면 바깥벽(건물 둘레면 창, 아니면 벽: 승강기 통 · 짓지 않은 방). 칸막이는 두께 없이 양쪽에서 한 면씩, 걷는 이에게는 면 뒤 0.15 m
   - 기둥: 가운데가 든 상자가 그 상자 안만큼 그림. 앞에 같은 공간이 있는 면만
@@ -1543,7 +1548,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 
 대강당 현관(유리문 세 칸 앞 포치)에서 「대강당 안으로 들어가시겠습니까?」에 답하면 로비에 들어서고, 1층 객석의 통로로 무대 앞까지, 양쪽 탑의 계단으로 3층 복도와 2층 객석 · 옆 객석까지 걷습니다(`web/src/auditorium.js`, 고증 [3.7.1](reference/고증/3.7.1_대강당_실내.md)). 신촌역 · 도서관과 같은 실내 자리(`indoor`)를 씁니다.
 
-- 문(`main.js` `AUD_DOOR`): 건물 외곽선의 첫 변(정면 34 m)에서 방향 · 폭을, 외곽선 전체에서 깊이(49.6 m)를 읽음
+- 문(`doors.js` `auditoriumDoor`): 건물 외곽선의 첫 변(정면 34 m)에서 방향 · 폭을, 외곽선 전체에서 깊이(49.6 m)를 읽음
   - 묻는 자리: 가운데 세 칸의 문 줄에서 가장 가까운 점까지 2.2 m 안(`entranceNear`), 건물 쪽을 보고 걸을 때. 나올 때는 문 앞 1.3 m 에 건물을 등지고
   - 바닥 높이 `z: 40.49`(해발)는 포치의 걷는 면을 헤드리스로 측정한 값. 대강당 앞마당 · 포치를 다시 고르면 다시 측정해 고침
   - 주소 `play.html?indoor=auditorium`, 메뉴 · 출발 카드의 「실내」(`#in-auditorium` · `#in-auditorium-start`), 도구용 `__y97.enterAuditorium(at)` · `auditorium` · `audDoor`
@@ -1556,8 +1561,8 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 - 앉은 사람: 도서관과 같은 방식(앉은 자세를 구워 모습마다 한 메시, `web/src/bakepose.js` 의 `bake` 를 두 실내가 같이 씀). 데스크톱 110명(모습 9), 폰 28명(모습 4)
 - 빛: 그림자 지도 없음. 반구광과 옆 창 쪽의 약한 방향광. 발코니 · 옆 발코니 밑은 어두운 미장 재질을 따로 씀. 창 · 등 · 현관 유리는 빛나는 면(방이 닫혀 있어 하늘을 그리지 않음)
 - 카메라: 낮은 천장 밑(로비 · 계단 · 복도 · 발코니 밑)에서만 `camTop` · `camDistMax` 로 낮고 가깝게, 강당에서는 그대로
-- 쪽지: 구역 4(`memos.js` `_seen` 은 3 이상을 같은 구역끼리만 보임). `main.js audInside` 는 강당 몸체의 상자(정면 · 옆 · 뒤에서 0.35 m 안, 로비 바닥 −2.6 ~ +11.3 m)라 쪽지가 붙는 벽은 모두 그보다 안쪽에 둠
-  - 「그곳으로 가기」: `main.js arriveIn` 이 쪽지 앞 1.8 m 에 세우기 전에 실내의 `arrive(at)` 을 부름. 통로가 그보다 좁아 의자 구획 안에 설 수 있어서, 쪽지 바로 앞 바닥으로 층을 고르고 그 층에서 가장 가까운 빈 자리(0.2 m 간격의 고리, 4 m 까지)로 옮김
+- 쪽지: 구역 4(`memos.js` `_seen` 은 3 이상을 같은 구역끼리만 보임). `doors.js` `inAuditorium` 은 강당 몸체의 상자(정면 · 옆 · 뒤에서 0.35 m 안, 로비 바닥 −2.6 ~ +11.3 m)라 쪽지가 붙는 벽은 모두 그보다 안쪽에 둠
+  - 「그곳으로 가기」: `indoors.js` `_arrive` 가 쪽지 앞 1.8 m 에 세우기 전에 실내의 `arrive(at)` 을 부름. 통로가 그보다 좁아 의자 구획 안에 설 수 있어서, 쪽지 바로 앞 바닥으로 층을 고르고 그 층에서 가장 가까운 빈 자리(0.2 m 간격의 고리, 4 m 까지)로 옮김
 - 측정(헤드리스): 그리기 삼각형 폰 방식 7.7만(사람 포함), 프레임 16.6 ms
 - 걷기 시험(헤드리스)
   - 걷는 이의 원(0.32 m)으로 0.25 m 칸을 로비에서 채워 나감: 7,876칸. 로비 · 1층 통로 · 무대 앞 · 두 계단 · 3층 복도 · 발코니 뒤 통로와 세로 통로 · 양 옆 발코니에 모두 닿고, 1 m 넘게 떨어지는 칸 없음
@@ -1569,7 +1574,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 
 연세로13길의 「한성」 1층 서쪽 칸, 오늘의 책 유리문 앞에서 「오늘의 책 안으로 들어가시겠습니까?」에 답하면 1층 가게 안에 들어섭니다(`web/src/bookshop.js`, 고증 [4.10.12.1](reference/고증/4.10.12.1_오늘의_책_안.md)). 같은 실내 자리(`indoor`)를 씁니다.
 
-- 문(`main.js` `ONUL_DOOR`): 앞면의 두 끝은 `tools/yro97.py` `LANE13` 의 「한성」 값을 그대로 적음(campus.json 에는 상자만 있음). 집을 옮기면 두 곳을 함께 고침
+- 문(`doors.js` `bookshopDoor`): 앞면의 두 끝은 `tools/yro97.py` `LANE13` 의 「한성」 값을 그대로 적음(campus.json 에는 상자만 있음). 집을 옮기면 두 곳을 함께 고침
   - 유리문은 앞면 동쪽 끝에서 3.62 ~ 4.42 m. 묻는 자리는 문 앞 0.7 m 에서 2.2 m 안, 가게 쪽으로 걸을 때(`walksIn` 의 `front`). 나올 때는 문 앞 1.1 m 에 가게를 등지고
   - 높이 `z` 는 문 앞 0.4 m 의 땅(`hfNear`). 가게 바닥은 그보다 0.12 m 위(앞면의 돌 턱)
   - 문 앞 1.1 m 에 실제 쪽지가 있어, 쪽지가 가까워도 문 쪽으로 걸으면 묻게 바꿈(모든 문). 안내 글과 E 키는 쪽지가 먼저
@@ -1578,7 +1583,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 - 책장: 벽을 따라 `run()` 한 줄씩. 칸(약 0.9 m)마다 흰 옆판, 단마다 판과 책등 그림 한 장(그림 한 장에 2 m 짜리 책등 여덟 줄, 줄 · 자리를 무작위로 골라 씀). 안쪽 모서리 셋은 비스듬한 칸과 앞면 사이의 흰 띠
 - 유리: 도서관 로비와 같이 문 앞 골목 눈높이의 큐브를 시선으로 읽음(`backdrop`). 동네 모형(`campus_town.glb`)은 제목 화면 뒤에 오므로 1초마다 장면의 자식 수를 세어 늘면 다시 그림
 - 걷는 이의 벽: 한 벌(층이 하나). 방 테두리, 책장 줄, 평대, 계산대, 의자 · 서 있는 사람의 원
-- 쪽지: 구역 5(`main.js` `onulInside`). 유리에서 1 m 안쪽부터라, 골목에서 가게 앞면에 꽂은 쪽지(걷는 이 앞 1.2 m)는 골목에 남음. 「그곳으로 가기」는 `arrive(at)` 이 가장 가까운 빈 바닥으로 옮김
+- 쪽지: 구역 5(`doors.js` `inBookshop`). 유리에서 1 m 안쪽부터라, 골목에서 가게 앞면에 꽂은 쪽지(걷는 이 앞 1.2 m)는 골목에 남음. 「그곳으로 가기」는 `arrive(at)` 이 가장 가까운 빈 바닥으로 옮김
 - 사람: 계산대 뒤에 앉은 하나(`sit`), 책장 앞에 선 셋(폰은 하나, `idle`)
 - 평대의 책(2026-12-13, 고증 [4.10.12.2](reference/고증/4.10.12.2_오늘의_책_평대의_책과_메모판.md)): 1997년 연세춘추에 나온 책 서른세 권
   - 자료 `web/src/books97.js`(그림 · three 없이 자료만, 시험 `web/test/books97.test.js`): 책마다 `at`(실린 날 · 면 · 꼭지)과 `from`(그날부터 평대에 놓임). `booksFor(계절)` 이 계절의 날짜로 거름
@@ -1595,7 +1600,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
 
 학생회관의 문 앞에서 「… 안으로 들어가시겠습니까?」에 답하면 그 문이 딸린 부분만 그립니다(`web/src/studenthall.js`, 고증 [3.3.3](reference/고증/3.3.3_학생회관_식당과_매점의_자리.md) · [3.3.1](reference/고증/3.3.1_학생회관_안.md)). 같은 실내 자리(`indoor`)를 씁니다.
 
-- 문과 부분(`web/src/studenthall-gates.js` `UNION_GATES`, `main.js` `UNION_DOORS`): `main.js` 와 실내 코드가 함께 읽는 작은 모듈이라 실내 코드는 여전히 들어갈 때 불러옴
+- 문과 부분(`web/src/studenthall-gates.js` `UNION_GATES`, `doors.js` `unionDoors`): `doors.js` 와 실내 코드가 함께 읽는 작은 모듈이라 실내 코드는 여전히 들어갈 때 불러옴
 
   | 문(`gate`) | 자리 | 부분(`part`) | 그리는 것 |
   |---|---|---|---|
@@ -1630,7 +1635,7 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
   - 16비트 실수(half float) 렌더 타깃을 못 쓰는 기기에서는 전처럼 가구 아래에 칠한 조각을 씀
 - 슬기샘의 수업 교재(`web/src/texts97.js`, 고증 3.3.2): 책 창(`books.js`)은 `shop` 이 있을 때 교재를 수업 이름과 함께 먼저 놓음. 책가방과 주소(`?books=`)는 평대의 책과 함께(`books97.js` `ALL`). 계산대 곁 진열대의 표지는 6 x 4 칸 그림 한 장(`drawTexts`), 알라딘의 표지 그림이 오면 그 위에 덮음
 - 오가는 사람(`ROUNDS` · `stroll`): 부분마다 길 하나나 둘(자판기 ↔ 배식대, 현관 ↔ 매점, 슬기샘 문 ↔ 진열대, 고를샘 문 ↔ 배식 줄, 맛나샘 문 ↔ 배식대)을 1.15 m/s 로 오가고 양 끝에서 섬. 걷는 사람이 앞을 막으면 멈춤. 폰은 한 사람
-- 쪽지 구역 8(`main.js` `unionInside` → `studenthall-gates.js` `unionPart`): 네 부분의 벽 안쪽. 밖에서 걸어 닿는 면(앞마당 쪽, 덱의 두 끝) 곁 1 m 는 말뚝 쪽지를 바깥 것으로 봄(밖에서 꽂은 말뚝이 벽 안쪽 0.9 m 까지 섬)
+- 쪽지 구역 8(`doors.js` `unionPartOf` → `studenthall-gates.js` `unionPart`): 네 부분의 벽 안쪽. 밖에서 걸어 닿는 면(앞마당 쪽, 덱의 두 끝) 곁 1 m 는 말뚝 쪽지를 바깥 것으로 봄(밖에서 꽂은 말뚝이 벽 안쪽 0.9 m 까지 섬)
 - 주소 `play.html?indoor=union`(현관), 도구용 `__y97.enterUnion(at, gate)` · `union` · `unionDoor` · `unionDoors`
 
 ### 독수리당구장 실내와 당구: 다섯 번째 실내 장면 (2026-12-12)
@@ -1646,12 +1651,12 @@ PC에서 순서를 바꿔 두 번씩 실행했습니다. 시작 버튼까지 10.
   - 미니 게임 목록의 「당구」(`?game=billiards`, `games.js` `NO_RANK`): 당구장에 들어가 마지막에 친 종목(처음은 4구)의 빈 대 앞에서 경기 메뉴를 엶(`playFirstFree`)
     - 이때만 메뉴 카드에 「종목」 줄(3쿠션 · 4구 · 포켓볼)이 있음(`Match` 의 `kinds` · `onKind`). 다른 종목을 고르면 `poolhall.playKind` 가 지금 대의 `Match` 를 닫고 그 종목의 빈 대 앞에 세운 뒤 새 `Match` 를 엶. 걸어가서 대 앞에서 시작하면 종목은 그 대의 것
     - 마지막에 친 종목은 `y97-billiards` 의 `variant` 에 남김
-- 문(`main.js` `POOL_DOOR`): 집 상자(`campus.json` `town.blocks`)에서 앞면(u = −L/2 쪽)의 북쪽 모서리와 방향을 읽음. 문은 남쪽 끝에서 0.8 m, 높이는 문 앞 0.5 m 의 땅. 앞면 그림(`yrofront.py`)의 1층 남쪽 끝에 이미 좁은 어두운 문이 있어 그 자리에 맞춤
+- 문(`doors.js` `poolhallDoor`): 집 상자(`campus.json` `town.blocks`)에서 앞면(u = −L/2 쪽)의 북쪽 모서리와 방향을 읽음. 문은 남쪽 끝에서 0.8 m, 높이는 문 앞 0.5 m 의 땅. 앞면 그림(`yrofront.py`)의 1층 남쪽 끝에 이미 좁은 어두운 문이 있어 그 자리에 맞춤
 - 틀: u 는 앞면 바깥에서 안쪽(서), v 는 북쪽 바깥면에서 남쪽. 2층 바닥은 보도 위 3.15 m(`yro97.front_levels`), 천장은 그 위 2.5 m
 - 걷는 이의 벽: 한 벌. 계단실이 홀과 겹치지 않는 남쪽 띠라 높이로 나눌 것이 없음. 계단은 디딤판 가운데를 지나는 경사면 하나(오르는 쪽을 보게 감음: 처음에 아래를 보게 감아 첫 단에서 멈췄음)
 - 유리: 앞벽 · 북벽의 띠창 모두 연세로 위 2층 눈높이의 큐브 하나를 시선으로 읽음(`backdrop`)
 - 조명: 반구광과 대마다 등갓 밑 스폿(넓은 각, 감쇠 1: 천이 고르게 밝음). 공 · 레일만 `RoomEnvironment` 의 PMREM 을 비침으로 씀. 폰은 치는 중인 대의 스폿을 뺌
-- 쪽지: 구역 6(`main.js` `poolInside`)
+- 쪽지: 구역 6(`doors.js` `inPoolhall`)
   - 2층(쪽지 윗변이 문 앞 보도 위 3.5 m 넘음): 집 상자 전체. 홀의 벽 · 띠창 유리는 상자의 변에서 0.08 ~ 0.25 m 안쪽이라, 여백을 두면 벽에 붙인 쪽지가 「바깥」이 되어 안에서 보이지 않음(2026-12-13 고침)
   - 그 아래(계단실): 남쪽 띠만. 벽에 붙인 쪽지는 앞벽 안쪽 면(0.25 m)부터, 말뚝은 1 m 안쪽부터(거리에서 문 앞에 꽂은 말뚝은 0.2 ~ 0.9 m 안쪽에 옴)
   - 점검(헤드리스): 걸을 수 있는 자리 631곳 × 여덟 방향의 `memos.spot()` 이 모두 구역 6, 거리의 문 앞 48가지는 모두 구역 0

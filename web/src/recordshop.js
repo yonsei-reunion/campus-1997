@@ -1,5 +1,5 @@
 // 태림레코드 안 (2026-12-12): 신촌 거리(연세로) 동쪽 줄, 연세로4길 북쪽 모퉁이의 5층 집(회색 돌판 벽 위에 흰 판의
-// 기운 벽: blender/taerim97.py, 고증 4.10.8.7) 1층의 음반 가게. 따로 그린 장면(main.js enterIndoor: 「태림레코드 안으로 들어가시겠습니까?」 뒤에
+// 기운 벽: blender/taerim97.py, 고증 4.10.8.7) 1층의 음반 가게. 따로 그린 장면(indoors.js enter: 「태림레코드 안으로 들어가시겠습니까?」 뒤에
 // 불러옴; 안에 있는 동안 거리는 그리지 않음).
 //
 // 고증 4.10.8.6: 가게 안을 찍은 자료는 없다. 1996년 사진(서울연구원 52006 · 52106)은 집의 남쪽 면만 보인다.
@@ -11,8 +11,8 @@
 //
 // Coordinates (indoorkit.js Builder, a mirrored frame: k -1): u inwards from the front's outer face (eastwards), v
 // along the front from the house's north corner southwards (the shop from the stair hall's wall, a third of the way
-// along, to the corner of 연세로4길), h over the shop's floor (a step over the walk before the door: main.js
-// REC_DOOR.z). The house: campus.json town.blocks (15.35 m deep, 9.35 m along the front). The stair up to the floors
+// along, to the corner of 연세로4길), h over the shop's floor (a step over the walk before the door: doors.js
+// recordshopDoor.z). The house: campus.json town.blocks (15.35 m deep, 9.35 m along the front). The stair up to the floors
 // over the shop is at the front's north end (the roadview of 2009-03: 고증 4.10.8.7), so the shop is the two bays
 // by the corner.
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ const STOOL_H = 0.62;                // the shopkeeper's stool: its seat's top
 const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 
 export class Recordshop {
-  // door: main.js REC_DOOR ({ front: { a, t, n, len }, mx, my, z, W }); opts: { renderer, camera, player, mobile, cast,
+  // door: doors.js recordshopDoor ({ front: { a, t, n, len }, mx, my, z, W }); opts: { renderer, camera, player, mobile, cast,
   // tapes: the tapes of tapes.json, openShop(): the rack's choice (main.js) }
   constructor(door, opts) {
     this.o = opts;

@@ -1,5 +1,5 @@
-// 중앙도서관 안의 소리 (#312, 고증 3.2.3). Inside, main.js plays the campus's sound (audio.js Sound) at 12 % through its
-// master (enterIndoor: hush) and calls no Sound.update; this is the hall's own, made the same way (noise and a few
+// 중앙도서관 안의 소리 (#312, 고증 3.2.3). Inside, indoors.js plays the campus's sound (audio.js Sound) at 12 % through its
+// master (enter: hush) and calls no Sound.update; this is the hall's own, made the same way (noise and a few
 // oscillators, nothing recorded) in the game's audio context, into its own output: not through the hushed master, so
 // it carries a copy of the master's volume, high-pass and limiter (audio.js start).
 //  - your footsteps (the same foot-down test as audio.js _steps) on the stone tiles: a harder, brighter heel than

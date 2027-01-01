@@ -15,7 +15,7 @@
 // dribbling, a defender's stance and slide, the jump: blender/mocap.py HOOPS) are fetched when a game starts and are
 // not in the rig files.
 //
-// Loaded only when the game is opened (main.js loadPickup).
+// Loaded only when the game is opened (minigames.js).
 import * as THREE from 'three';
 import { nameOf, heroScale, play, locomotion } from './characters.js';
 import { BallForm, makeBall, R, SHOT, PASS } from './ballpose.js';
@@ -389,7 +389,7 @@ export class Pickup extends CourtGame {
     Object.assign(pl, { scripted: false, hideBody: false, camOverride: null });
     this.scene = null;
   }
-  // let go of the game: back to the walk (main.js onQuit)
+  // let go of the game: back to the walk (minigames.js onQuit)
   stop() {
     this.closePicker();
     if (this.state === 'off' || this.state === 'loading') return;

@@ -8,7 +8,7 @@
 // 걷기와 같은 충돌 · 땅을 쓴다(player.js Colliders · pushFromWalls · groundAt): 앞 · 뒤 두 원을 밀어내고, 두 바퀴 축의 땅으로 높이와
 // 앞뒤 기울기를 정한다. 걷는 사람은 그동안 보이지 않고 스쿠터를 따라다닌다.
 //
-// 게임을 열 때만 받는다(main.js loadScooter): 이 파일과 규칙 · 코스 · 자세 · CSS, 스쿠터 모델 둘(props/scooter_*.glb).
+// 게임을 열 때만 받는다(minigames.js): 이 파일과 규칙 · 코스 · 자세 · CSS, 스쿠터 모델 둘(props/scooter_*.glb).
 import * as THREE from 'three';
 import { nameOf, heroScale, play } from './characters.js';
 import { Sitter, ALIGHT } from './scooterpose.js';
@@ -107,7 +107,7 @@ function arrowGeometry() {
 }
 
 export class Scooter {
-  // o: main.js courtOpts 의 것 + { traffic, street(town.js: 신촌 거리 · 성산로의 차), groundAt(x, y), base(늘 있는 50 cc 모델의 scene), dress(scene): 재질을 게임의 것으로 }
+  // o: minigames.js _courtOpts 의 것 + { traffic, street(town.js: 신촌 거리 · 성산로의 차), groundAt(x, y), base(늘 있는 50 cc 모델의 scene), dress(scene): 재질을 게임의 것으로 }
   constructor(o) {
     this.o = o;
     this.state = 'off';               // off | loading | count | ride | over
@@ -769,7 +769,7 @@ export class Scooter {
       else { const again = b.classList.contains('again'); this.stop(); if (again) this.begin(); else { this.o.player.enabled = false; this.openPicker({ walking: this.walking }); } }
     });
   }
-  // walking: 산책하다가 열었나(main.js openCourt)
+  // walking: 산책하다가 열었나(minigames.js _openCourt)
   openPicker({ walking = false } = {}) {
     if (this.on || this.pickOpen) return;
     this.pickOpen = true;

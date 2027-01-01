@@ -1,5 +1,5 @@
 // 오늘의 책 안 (2026-12-11): the bookshop on 연세로13길, the ground floor's west bay of the granite-clad house 「한성」,
-// drawn as a scene of its own (main.js enterIndoor: a dynamic import after 「오늘의 책 안으로 들어가시겠습니까?」, every
+// drawn as a scene of its own (indoors.js enter: a dynamic import after 「오늘의 책 안으로 들어가시겠습니까?」, every
 // surface drawn here, its pictures on canvases; while the walker is inside nothing of the streets is updated or drawn).
 //
 // What it is built from (고증 4.10.12 「가게 안」):
@@ -24,7 +24,7 @@
 // (「지하틈새」) are left out: no source says whether they were in the shop or behind a door of their own (#279).
 //
 // Coordinates (indoorkit.js Builder): u along the front from the house's east end westwards, v inwards (south) from
-// the front's outer face, h over the shop's floor (the stone step's top, 0.12 m over the alley before the door: main.js ONUL_DOOR.z).
+// the front's outer face, h over the shop's floor (the stone step's top, 0.12 m over the alley before the door: doors.js bookshopDoor.z).
 import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
@@ -58,7 +58,7 @@ const PILE_BOOK = (() => { const r = rnd(1997), a = BOOKS.map((_, i) => i); for 
 const TABLE_REACH = 0.9;             // 「평대의 책 보기」 within this of a table
 
 export class Bookshop {
-  // door: main.js ONUL_DOOR ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast }
+  // door: doors.js bookshopDoor ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast }
   constructor(door, opts) {
     this.o = opts;
     this.door = door;
@@ -514,7 +514,7 @@ export class Bookshop {
 
   // ---------------------------------------------------------------- the alley through the glass
   // What is outside (the alley, the low houses against the rail bank across it) drawn into a cube from the alley before
-  // the shop at eye height and read through the glass by the line of sight (main.js enterIndoor: library.js backdrop).
+  // the shop at eye height and read through the glass by the line of sight (indoors.js enter: library.js backdrop).
   // Drawn again when more of the streets have come in since (the town's model comes after the title card)
   backdrop(mainScene) {
     if (!this.o.renderer) return;
@@ -631,7 +631,7 @@ export class Bookshop {
     this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
     if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
-  // where the walker is set down for a note (main.js arriveIn): the nearest clear spot of the floor
+  // where the walker is set down for a note (indoors.js _arrive): the nearest clear spot of the floor
   arrive(at) {
     for (let r = 0; r <= 3; r += 0.15) {
       const n = r ? Math.ceil(r * 14) : 1;
