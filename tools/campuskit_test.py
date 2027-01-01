@@ -1,4 +1,4 @@
-"""campuskit.py · campus_out.py 의 시험과, 두 빌드 소스에서 소리 없이 지나가는 잘못(사전의 겹친 열쇠) 찾기.
+"""campuskit.py · campus_out.py 의 시험과, 두 빌드 소스에서 소리 없이 지나가는 잘못(사전의 겹친 열쇠, 덮어쓴 이름) 찾기.
 
     .venv/bin/python tools/campuskit_test.py        (저장소 파일을 읽기만 한다)
 """
@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 import unittest
+from collections import Counter
 
 import numpy as np
 from shapely.geometry import Polygon, box
@@ -165,6 +166,29 @@ class SourceTest(unittest.TestCase):
                 if isinstance(node, ast.Dict):
                     keys = [k.value for k in node.keys if isinstance(k, ast.Constant)]
                     self.assertEqual(sorted({str(k) for k in keys if keys.count(k) > 1}), [], '%s:%d' % (name, node.lineno))
+
+
+    REBOUND = 405        # (2027-01-02) 줄였으면 이 수도 낮춘다. 올리지 않는다
+
+    def test_no_more_names_bound_again(self):
+        """build_campus.py 의 최상위에서 둘 넘는 문장이 대입하는 이름: 앞에서 쓴 이름을 뒤에서 덮어도 아무 데서도 걸리지 않으므로
+        더 늘리지 않는다. 늘었으면 새로 쓴 부분을 함수로 감싸 임시 이름을 그 안에 둔다(.claude/rules/build.md)"""
+        inner = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
+
+        def bound(node, names):
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif not isinstance(node, inner):
+                if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                    names.add(node.id)
+                for child in ast.iter_child_nodes(node):
+                    bound(child, names)
+            return names
+
+        with open(os.path.join(ROOT, 'tools/build_campus.py'), encoding='utf-8') as f:
+            count = Counter(name for node in ast.parse(f.read()).body for name in bound(node, set()))
+        again = sorted(name for name, k in count.items() if k > 1)
+        self.assertLessEqual(len(again), self.REBOUND, '다시 대입되는 이름이 늘었다: %s' % ' '.join(again))
 
 
 if __name__ == '__main__':
