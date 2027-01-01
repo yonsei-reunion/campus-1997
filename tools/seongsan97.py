@@ -385,27 +385,42 @@ def uturn(town):
 # ----------------------------------------------------------------------------- the bank north of the sidewalk, s 60 - 200
 # 2026-12-31 note 「여기 지형 어색해」 (reference/고증/4.8.7 「북쪽 비탈」): the ground's level (해발) along the road from d 11 m behind the
 # kerb on, by the leafless pair 1996 26/16 x 26/17 (3 m windows, correlation 0.7 - 0.97); the game had a hump there, 0.5 m
-# over it at s 160 and 2.1 m at s 180.  West of s 135 the game stands 0.6 m under the scans: left (the site beyond is as low)
+# over it at s 160 and 2.1 m at s 180
 BANK97 = [(135, 31.4), (140, 31.5), (150, 31.0), (160, 30.8), (170, 30.7), (180, 29.9), (190, 29.9), (200, 29.7)]
 BANK97_FAR = [(135, 31.3), (150, 31.0), (160, 30.7), (170, 30.2), (180, 29.3), (190, 29.8), (200, 29.7)]      # (from d 20)
+# its west half, s 18 - 143: the wood climbs to a works terrace (a bare track between two rows of stacked materials, d 18 to
+# TERR97_EDGE), and that drops 1.2 m to the 야구장.  TERR97: the bare track's level, the mean of December 1996 (three pairs)
+# and July 1997 (26/16 x 26/15), which read 32.25 and 32.05 m with the 야구장 itself at 31.05 and 30.85; TERR97_RISE: the
+# wood's floor, (d, the part of the way up from the road); TERR97_EDGE: the middle of the drop, (s, d).  The game had it on
+# the 야구장's level: OSM's pitch of today reaches over the track to d 12 - 20
+TERR97 = [(18, 31.5), (28, 31.8), (40, 31.95), (58, 32.0), (76, 32.1), (90, 32.2), (112, 32.2), (120, 32.1), (130, 31.85), (136, 31.6), (143, 31.2)]
+TERR97_RISE = [(5.5, 0.0), (8.0, 0.3), (10.0, 0.45), (12.0, 0.52), (14.0, 0.65), (16.0, 0.85), (18.0, 1.0)]
+TERR97_EDGE = [(28, 43.0), (34, 41.5), (40, 40.5), (46, 38.5), (52, 36.0), (70, 35.5), (76, 33.5), (88, 33.0), (100, 34.0), (112, 32.5), (118, 32.0), (124, 31.0), (136, 33.0)]
+TERR97_DROP = 7.0           # (m across: no less than a 5 m cell's diagonal, or the edge comes out in teeth.  The scans' is 4 m)
 # the wooded strip's far edge in July 1997 (d behind the kerb): the crowns' edge less their half
 WOOD97 = [(60, 15.0), (100, 14.0), (130, 13.5), (160, 14.0), (175, 11.5), (183, 9.0)]
 BANK97_OSM = [(-309.9, -391.3), (-304.0, -378.3), (-302.1, -376.8)]     # (OSM's walk up it: none in the 1996 · 1997 scans)
 
 
 def bank97_grade(Hn, X, Y, keep):
-    """right after grade(): from the sidewalk's back (as graded) up to BANK97 at d 12, eased into the ground at d 26 - 36"""
+    """right after grade(): from the sidewalk's back (as graded) up to BANK97 at d 12, eased into the ground at d 26 - 36; west
+    of s 133 - 143 up to the terrace TERR97 at d 18 and down from its edge to the ground as it is"""
     import datum
     H0 = Hn.copy()
-    box = (X > -365) & (X < -285) & (Y > -400) & (Y < -340)
+    box = (X > -450) & (X < -285) & (Y > -400) & (Y < -270)
     s, o = so(X[box], Y[box])
     d = o - kerb_n(s)
-    zt = _tab(BANK97, s) + (_tab(BANK97_FAR, s) - _tab(BANK97, s)) * _sm((d - 13.0) / 7.0) + datum.tilt(X[box], Y[box])
+    tilt = datum.tilt(X[box], Y[box])
     zk = _road_z(s)
+    back = d > WALK_N + 1.0
+    zt = _tab(BANK97, s) + (_tab(BANK97_FAR, s) - _tab(BANK97, s)) * _sm((d - 13.0) / 7.0) + tilt
     f = _sm((d - (WALK_N + 1.0)) / 6.5)
-    w = _sm((s - 133.0) / 10.0) * _sm((200.0 - s) / 8.0) * _sm((36.0 - d) / 10.0) * (d > WALK_N + 1.0)
-    w = np.where(keep[box], 0.0, w)
-    Hn[box] = Hn[box] * (1 - w) + (zk * (1 - f) + zt * f) * w
+    east = _sm((s - 133.0) / 10.0)
+    w = east * _sm((200.0 - s) / 8.0) * _sm((36.0 - d) / 10.0) * back
+    ft = _tab(TERR97_RISE, d)
+    wt = (1.0 - east) * _sm((s - 18.0) / 10.0) * (1.0 - _sm((d - _tab(TERR97_EDGE, s)) / TERR97_DROP + 0.5)) * back
+    w, wt = np.where(keep[box], 0.0, w), np.where(keep[box], 0.0, wt)
+    Hn[box] = Hn[box] * (1 - w - wt) + (zk * (1 - f) + zt * f) * w + (zk * (1 - ft) + (_tab(TERR97, s) + tilt) * ft) * wt
     m = Hn - H0
     return dict(nodes=int((np.abs(m) > 0.05).sum()), low=round(float(m.min()), 2), high=round(float(m.max()), 2))
 
