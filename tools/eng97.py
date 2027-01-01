@@ -200,12 +200,19 @@ S3_DECK_Z = 31.0                            # the tile-paved terrace (해발 at 
 S3_DECK_UV = (-76.0, -61.3)
 S3_ROOF, S3_LEVELS = 54.6, 6                # the roof's deck (해발 at (-250, -260)); the storeys from the terrace up to it
 # the retaining wall along the yard's south edge over the bench by 공학원's north hoarding: the cap's line (u, v), the
-# bench's height along u (해발 at (u, the line's v - 2); its west end a ramp up to the yard, its east end the track's own
-# height), the wall's top over the yard (the scans' cap is about level with it: a cap, the walker kept off the edge by
+# bench's height along u (해발 at (u, the line's v - 2); level to its west end, its east end the track's own height), the
+# wall's top over the yard (the scans' cap is about level with it: a cap, the walker kept off the edge by
 # walkguard97), and how far north of the line the yard's nodes may go down to the bench (the deck over them)
-STEP_LINE = [(-104.0, -82.6), (-100.0, -82.5), (-96.0, -82.1), (-93.0, -81.9), (-81.0, -81.9), (-79.5, -79.5), (-76.5, -77.9),
+# (its west end, #398: the cap bends south-west at (-284, -290.4) and runs on to the corner of the fence at the site's
+# west edge, (-292.3, -292.8): the yard 31.3 m right up to it, the bench 29.0 m under it, no ramp.  The last 2.7 m, to the
+# grid's line STEP_END_X, is the game's: the wall runs out in the bank there, S3_BANK, the scans' ground at its foot)
+STEP_LINE = [(-112.5, -88.66), (-110.1, -87.1), (-108.7, -85.75), (-107.5, -85.05), (-105.1, -83.5), (-103.8, -82.9), (-100.0, -82.5), (-96.0, -82.1), (-93.0, -81.9), (-81.0, -81.9), (-79.5, -79.5), (-76.5, -77.9),
              (-72.0, -77.7), (-66.0, -77.2), (-55.0, -76.9), (-53.5, -77.6), (-51.0, -79.0), (-46.0, -79.6)]
-BENCH_U = [(-110.0, 31.2), (-107.0, 30.2), (-104.0, 29.3), (-98.0, 28.8), (-92.0, 28.6), (-82.0, 28.5), (-70.0, 28.3),
+STEP_END_X, STEP_CORNER_X = -295.0, -292.3
+S3_BANK = (-295.0, -295.0, 30.1)            # (the bank's node of the grid: x, y, 해발)
+S3_BANK_TOP = (-300.0, -290.0, 31.4)        # (... and the yard's last one at the bank's head; the scans 31.5 - 31.6 m)
+STEP_LEAN = [(-300.0, -290.0), (-295.0, -285.0), (-290.0, -285.0)]     # (level cells by the wall's end whose normals lean to the nodes down there)
+BENCH_U = [(-113.0, 29.0), (-107.0, 29.0), (-104.0, 29.3), (-98.0, 28.8), (-92.0, 28.6), (-82.0, 28.5), (-70.0, 28.3),
            (-50.0, 28.3), (-46.0, 28.4), (-42.0, 28.9), (-38.0, 28.95)]
 STEP_TOP, STEP_DEEP = 0.15, 7.5
 WALL_RUNS.append((STEP_TOP, STEP_LINE, (0.0, -0.8)))
@@ -393,7 +400,13 @@ def upper(h0):
         u_, v_ = (float(c) for c in uv(x, y))
         w_ = float(_west(v_))
         if v_ < S3_FACE_V and S3_WEST_U - 5.0 <= u_ <= w_ + 0.6:               # (제3공학관 남쪽: s3_grade's yard and deck,
-            # its rim at the old edge too: the paved strip and the planter east of it are walked from the deck)
+            # its rim at the old edge too: the paved strip and the planter east of it are walked from the deck; past the
+            # corner at the wall's west end down to the bank's own line)
+            if x < STEP_CORNER_X and y < S3_BANK[1] + 5.0:
+                zy = float(s3_z(u_, v_))
+                zb = zy + (S3_BANK[2] - zy) * (S3_BANK[1] + 5.0 - y) / 5.0
+                k = max(0.0, (x - STEP_END_X) / (STEP_CORNER_X - STEP_END_X))
+                return zb + (zy - zb) * k + float(datum.tilt(x, y))
             return float(s3_z(u_, v_)) + float(datum.tilt(x, y))
         if u_ <= w_ + 0.05 and 21.0 <= v_ <= GAP_N and u_ > GAP_W:             # (the gap: all of it north_grade's)
             return float(north_z(u_, v_)) + float(datum.tilt(x, y))
@@ -495,7 +508,10 @@ def upper_poly():
 def step_poly():
     """the yard's side of the wall over the bench (제3공학관 남쪽), as deep as the nodes s3_grade pulls down and a cell"""
     d = STEP_DEEP + 5.5
-    return poly(STEP_LINE + [(STEP_LINE[-1][0], STEP_LINE[-1][1] + d), (STEP_LINE[0][0], STEP_LINE[0][1] + d)])
+    # (its west side on the grid's line: a cell left open there fell to the bench beside the deck's end)
+    return Polygon([xy(u, v) for u, v in STEP_LINE + [(STEP_LINE[-1][0], STEP_LINE[-1][1] + d), (-104.0, -82.6 + d)]] +
+                   [(STEP_END_X, S3_BANK[1] + 15.0), (STEP_END_X, S3_BANK[1] + 10.0), (STEP_END_X - 5.0, S3_BANK[1] + 10.0),
+                    (STEP_END_X - 5.0, S3_BANK[1] + 5.0), (STEP_END_X, S3_BANK[1] + 5.0), xy(*STEP_LINE[0])])
 
 
 def deck_side():
@@ -520,14 +536,19 @@ def deck_parts(G, gx, step):
         for i in range(max(0, int((x0 - gx[0]) // step)), min(n, int((x1 - gx[0]) // step) + 1)):
             if box(gx[i], gx[j], gx[i] + step, gx[j] + step).intersection(band).area > 0.05:
                 cells.add((j, i))
+    # (and the level cells by the wall's west end: they showed lighter than the deck beside them)
+    cells |= {(int(round((y - gx[0]) / step)), int(round((x - gx[0]) / step))) for x, y in STEP_LEAN}
     # (their neighbours wholly off the deck's side, the lane's and north of the return, count as the deck's for dwb_deck:
     # along an edge shared with a cell that is not, it takes the ground's height, here the lane's or the bank's, not
-    # the upper ground's; they get no triangles)
+    # the upper ground's; they get no triangles.  Not west of the wall's end, where the deck runs out on the ground
+    # itself: 2.5 cm over it, its skirt showed as a dark line)
     up_ = side
     for j, i in list(cells):
         for a in (-1, 0, 1):
             for b in (-1, 0, 1):
                 q = (j + a, i + b)
+                if gx[q[1]] < STEP_END_X - 0.1 and S3_BANK[1] - 5.1 < gx[q[0]] < S3_BANK[1] + 20.0:
+                    continue
                 if q not in cells and 0 <= q[0] < n and 0 <= q[1] < n and \
                         box(gx[q[1]], gx[q[0]], gx[q[1]] + step, gx[q[0]] + step).intersection(up_).area < 0.05:
                     cells.add(q)
@@ -620,7 +641,7 @@ def step_v(U):
 
 
 def bench_z(U):
-    """the bench along 공학원's north hoarding (해발) at u: its ramp up to the yard at the west end"""
+    """the bench along 공학원's north hoarding (해발) at u"""
     return np.interp(U, *zip(*BENCH_U))
 
 
@@ -637,7 +658,7 @@ def _hoard_v(U):
 def s3_region():
     """the ground s3_grade lays (the hall, the raised lawn and the landing taken out by the caller): from the hall's west
     end to the lane west of the south wing, the hall's south face down to the wall over the bench, the bench to the
-    hoarding, and west of the wall's end over the ramp"""
+    hoarding"""
     south = [(-46.0, -79.6), (-46.0, -85.4)] + [(u, float(_hoard_v(u))) for u in (-60.0, -80.0, -99.5)] + \
         [(-113.5, -86.0), (S3_WEST_U, -86.0)]       # (south of it west_ground.site_edges' band, and the yard as it is)
     return poly([(S3_WEST_U, S3_FACE_V), (-40.9, S3_FACE_V), (-40.9, -64.0), (-46.0, -64.0)] + south)
@@ -666,8 +687,16 @@ def s3_grade(Hn, X, Y, FIXED, G, hall, fill, avoid):
     under = inh & (V < S3_FACE_V + 5.5) & (U >= S3_DECK_UV[0]) & (U <= -40.9) & ~keep
     Hn[under] = (S3_DECK_Z + T)[under]
     zone = yard | bench | under
-    # the wall over the bench: the yard's nodes in a cell with a bench node, within STEP_DEEP of the line, go down
-    cell = bench[:-1, :-1] | bench[:-1, 1:] | bench[1:, :-1] | bench[1:, 1:]
+    # (the bank the wall's west end runs out in: a node of the site's west band, and the yard's at its head)
+    bank = np.zeros(zone.shape, bool)
+    for x, y, z in (S3_BANK, S3_BANK_TOP):
+        m = (np.abs(X - x) < 0.1) & (np.abs(Y - y) < 0.1)
+        Hn[m] = z + T[m]
+        bank |= m
+    # the wall over the bench: the yard's nodes in a cell with a bench node, within STEP_DEEP of the line, go down (at
+    # its west end the low nodes are the site's west band's, outside the region)
+    low = bench | (wall & (U < -102.0) & (V < sv) & (V > sv - 7.0))
+    cell = low[:-1, :-1] | low[:-1, 1:] | low[1:, :-1] | low[1:, 1:]
     touch = np.zeros(bench.shape, bool)
     touch[:-1, :-1] |= cell
     touch[:-1, 1:] |= cell
@@ -676,7 +705,7 @@ def s3_grade(Hn, X, Y, FIXED, G, hall, fill, avoid):
     pulled = yard & wall & touch & (V >= sv) & (V < sv + STEP_DEEP)
     Hn[pulled] = (bench_z(U) + T)[pulled]
     # the ring: 15 m round it, not the raised lawn, the landing, the hall, the other halls' feet or what is fixed
-    ring = binary_dilation(zone, iterations=3) & ~zone & ~keep & ~inh & ~FIXED
+    ring = binary_dilation(zone, iterations=3) & ~zone & ~keep & ~inh & ~FIXED & ~bank
     if ring.any():
         fill(ring)
     FIXED[zone] = True
