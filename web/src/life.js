@@ -7,6 +7,7 @@ import { HeadLook } from './headlook.js';
 import { crowdBag, carriesInHand } from './bags.js';
 import { kindOf, meeting, chatter, hello, excuse, lineTime } from './talk.js';
 import { tallOf } from './who.js';
+import { onceFont } from './webfont.js';
 import { oneMesh, painted, carMaterial } from './carmesh.js';
 
 // ---------------------------------------------------------------- polyline helpers (campus frame)
@@ -145,10 +146,20 @@ function title(x, text, cx, cy, size, maxW, fill = 0.9) {
 }
 
 // b: { text, sub?, marks?: ['경', '축'], band?: small print of the bottom band, color }; H: canvas height for a 2048 px wide strip (the cloth's aspect)
+const BAND_TEXT = '일시 · 장소 · 주최  연세대학교';
+const bannerText = (b) => [b.text, b.sub, b.shop, b.band || BAND_TEXT, ...(b.marks || [])].filter(Boolean).join('');
 function bannerTexture(b, H = 160) {
-  const st = BANNER_STYLE[b.color] || BANNER_STYLE.white;
   const c = document.createElement('canvas');
   c.width = 2048; c.height = H;
+  drawBanner(c, b);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function drawBanner(c, b) {
+  const st = BANNER_STYLE[b.color] || BANNER_STYLE.white;
+  const H = c.height;
   const x = c.getContext('2d');
   const W = c.width;
   const e = Math.max(4, Math.round(H * 0.035));
@@ -195,7 +206,7 @@ function bannerTexture(b, H = 160) {
   }
   if (bandH && st.bandFg) {
     // the small print of the bottom band: what can be made out on the photo (b.band), else the usual fields
-    const band = b.band || '일시 · 장소 · 주최  연세대학교';
+    const band = b.band || BAND_TEXT;
     fitFont(x, band, bandH * 0.62, W * (b.band ? 0.8 : 0.5), 8);
     x.fillStyle = st.bandFg;
     x.fillText(band, W / 2, band0 + bandH / 2 + 1);
@@ -212,10 +223,6 @@ function bannerTexture(b, H = 160) {
   const g = x.createLinearGradient(0, 0, W, 0);
   for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, `rgba(0,0,0,${i % 2 ? 0.0 : 0.06})`);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
 }
 
 // a thin rope between two points (three coords)
@@ -332,8 +339,10 @@ export function makeBanners(banners, lib) {
       if (key === c.key) continue;
       c.key = key;
       c.mat.map?.dispose();
-      c.mat.map = bannerTexture(spec, c.texH);
+      const map = c.mat.map = bannerTexture(spec, c.texH);
       c.mat.needsUpdate = true;
+      // (drawn at once; again when the letters' font files have come, unless the words have changed since)
+      onceFont('64px "Do Hyeon"', bannerText(spec), () => { if (c.mat.map === map) { drawBanner(map.image, spec); map.needsUpdate = true; } });
     }
   };
   group.userData.setSeason(lib.season);

@@ -5,6 +5,7 @@
 // them.  What they say follows the season (mid-April, late May, late September, late October 1997): the events are the ones the
 // papers of those weeks report (서울신문 1997.4.4, 5.9, 6.5, 10.11 ...), the wording is made up.
 import * as THREE from 'three';
+import { onceFont } from './webfont.js';
 
 // the white wall in the gate's frame (blender/props.py GATE_WALL): u along the gate's line from its middle, v north of
 // it, m.  Two bays: one slanting out of the outer pillar's front corner, one along the line 3.3 m in front of it
@@ -101,11 +102,23 @@ function handLine(x, rnd, text, cx, cy, size, maxW, ink) {
   return size;
 }
 
+const sheetText = (s) => [...s.lines.map((l) => l[0]), ...(s.body || []), s.sign || ''].join('');
 function sheetTexture(s, seed) {
-  const rnd = rng(seed);
-  const W = Math.round(s.w * PPM), H = Math.round(s.h * PPM);
   const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  c.width = Math.round(s.w * PPM); c.height = Math.round(s.h * PPM);
+  drawSheet(c, s, seed);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  // (drawn at once; again, the same hand, when the letters' font files have come, unless the sheet is down by then)
+  let down = false;
+  t.addEventListener('dispose', () => { down = true; });
+  onceFont('bold 64px "Do Hyeon"', sheetText(s), () => { if (!down) { drawSheet(c, s, seed); t.needsUpdate = true; } });
+  return t;
+}
+function drawSheet(c, s, seed) {
+  const rnd = rng(seed);
+  const W = c.width, H = c.height;
   const x = c.getContext('2d');
   const paper = PAPER[s.paper || 'white'];
   x.fillStyle = paper; x.fillRect(0, 0, W, H);
@@ -146,10 +159,6 @@ function sheetTexture(s, seed) {
   const g = x.createLinearGradient(0, H * 0.7, 0, H);
   g.addColorStop(0, 'rgba(60,50,40,0)'); g.addColorStop(1, 'rgba(60,50,40,0.1)');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
 }
 
 // gate: campus.statues.gate ({pos, rot, h}); groundAt(x, y): the ground's height (campus frame)
