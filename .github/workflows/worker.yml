@@ -37,6 +37,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      # (일부만 받는다: web/test 의 시험이 새로 읽는 파일은 여기에도 더한다)
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -49,6 +50,7 @@ jobs:
             web/src
             web/public/data
             web/public/sw.js
+            web/play.html
             web/test
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
