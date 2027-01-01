@@ -10,10 +10,10 @@
 // three.js 도 Web Audio 도 읽지 않는 계산이라 node 에서도 돌린다.
 
 import { mulberry32 as rng } from './prng.js';
+import { smoothstep } from './num.js';
 
 const TAU = 2 * Math.PI;
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // a biquad over x in place (the Audio EQ Cookbook's): lp · hp · bp · pk (peak, dB) · hs · ls (shelves, dB)
 function biquad(x, sr, type, f, q = 0.707, db = 0) {
@@ -141,7 +141,7 @@ function brass(sr, m, dur) {
   const V = [[-7, 1, 1], [0, 1, 1], [6, 1, 1], [-4, 0.5, 0.5], [5, 0.5, 0.5]]
     .map(([c, o, g]) => ({ k: o * 2 ** (c / 1200), g, p: r(), vp: r() * TAU, vr: 5.2 + r() * 0.6 }));
   for (let i0 = 0; i0 < n; i0 += 32) {
-    const t = i0 / sr, i1 = Math.min(n, i0 + 32), scoop = -32 * Math.exp(-t / 0.02), vd = 9 * smooth((t - 0.22) / 0.4);
+    const t = i0 / sr, i1 = Math.min(n, i0 + 32), scoop = -32 * Math.exp(-t / 0.02), vd = 9 * smoothstep((t - 0.22) / 0.4);
     for (const v of V) {
       const dt = f0 * v.k * 2 ** ((scoop + vd * Math.sin(v.vp + TAU * v.vr * t)) / 1200) / sr, g = v.g;
       let p = v.p;
@@ -328,7 +328,7 @@ export function roomIR(sr) {
     d.set(x); biquad(d, sr, 'lp', 2400, 0.7);
     for (let i = 0; i < n; i++) {
       const t = i / sr, u = Math.min(1, t / 0.7);
-      x[i] = (x[i] * (1 - u) + d[i] * u * 1.4) * exp(-6.91 * t / 1.0) * smooth((t - 0.018) / 0.03);
+      x[i] = (x[i] * (1 - u) + d[i] * u * 1.4) * exp(-6.91 * t / 1.0) * smoothstep((t - 0.018) / 0.03);
     }
     let e = 0;
     for (let i = 0; i < n; i++) e += x[i] * x[i];

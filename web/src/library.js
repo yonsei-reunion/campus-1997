@@ -34,6 +34,7 @@ import { bake } from './bakepose.js';
 import { PAGES } from './papers97.js';
 import { LibrarySound } from './libsound.js';
 import { versioned } from './util.js';
+import { smoothstep, wrapAngle } from './num.js';
 
 const L = 76.766, W = 43.28, PIER = 1.7;                 // the footprint (landmarks.py library)
 const BAY_U = (L - PIER) / 11, BAY_V = (W - PIER) / 6;   // the exterior's bays
@@ -65,7 +66,6 @@ const E_A = 23.2, V_WELL = 29.4, UP_A = [24.7, 26.55], DN_A = [26.65, U_K0], LIF
 // a lift's car behind its doorway (no photo: a guess): depth and width inside, height, the wall round the doorway
 const CAR_D = 1.5, CAR_W = 1.6, CAR_H = 2.4, CAR_T = 0.15;
 const mir = ([a, c]) => [L - c, L - a];
-const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOT = {
   FS: [IN, U_S, IN, V_C], FM: [U_S, U_N, IN, V_C], FN: [U_N, PU, IN, V_C],
   FMW: [U_S, U_W, IN, V_C], FME: [U_W, U_N, IN, V_C],
@@ -1915,19 +1915,19 @@ export class Library {
     B.leaf.visible = true;
   }
   bookStep(dt) {
-    const B = this.book, e = (x) => x * x * (3 - 2 * x);
+    const B = this.book;
     B.t += dt * (B.away ? -2.2 : 1);
     if (B.away && B.t <= 0) { this.bookAway(true); return; }
     // up from the lap in an arc, onto the desk
-    const m = e(Math.min(1, Math.max(0, B.t / 0.6)));
+    const m = smoothstep(B.t / 0.6);
     B.g.position.lerpVectors(B.from, B.to, m);
     B.g.position.y += Math.sin(m * Math.PI) * 0.12;
     // open (or shut on the way back into the bag)
-    B.hinge.rotation.z = Math.PI * (1 - e(Math.min(1, Math.max(0, (B.t - 0.8) / 0.6))));
+    B.hinge.rotation.z = Math.PI * (1 - smoothstep((B.t - 0.8) / 0.6));
     if (B.flip) {
       const f = B.flip;
       f.t += dt / 0.45;
-      const a = e(Math.min(1, f.t));
+      const a = smoothstep(f.t);
       B.leaf.rotation.z = f.dir > 0 ? Math.PI * a : Math.PI * (1 - a);
       B.leaf.position.y = BOOK_T + 0.0008 + Math.sin(a * Math.PI) * 0.01;
       if (f.t >= 1) { B.leaf.visible = false; B.flip = null; this.showSpread(f.k); }
@@ -2027,7 +2027,7 @@ export class Library {
   stepTo(player, dt, u, v, speed = 1.1) {
     const [x, y] = this.cxy(u, v), dx = x - player.pos.x, dz = -y - player.pos.z, d = Math.hypot(dx, dz), a = player.actor;
     if (d < 0.03) return true;
-    player.heading += wrapA(Math.atan2(dx, dz) - player.heading) * Math.min(1, dt * 8);
+    player.heading += wrapAngle(Math.atan2(dx, dz) - player.heading) * Math.min(1, dt * 8);
     const st = Math.min(d, speed * dt);
     player.pos.x += (dx / d) * st;
     player.pos.z += (dz / d) * st;
@@ -2038,7 +2038,7 @@ export class Library {
   }
   // round on the spot to yaw (short steps); true when there
   turnTo(player, dt, yaw) {
-    const d = wrapA(yaw - player.heading), a = player.actor;
+    const d = wrapAngle(yaw - player.heading), a = player.actor;
     player.heading += Math.abs(d) < 0.04 ? d : d * Math.min(1, dt * 5);
     a.holder.rotation.y = player.heading;
     if (Math.abs(d) < 0.04) locomotion(a, 0);

@@ -13,6 +13,7 @@
 // Campus frame: x = east, y = north; three.js: (x, h, -y).
 import * as THREE from 'three';
 import { clamp, wrapAngle } from './util.js';
+import { lerp } from './num.js';
 
 // where the point the camera circles may go: the whole detailed ground (main.js passes the near grid and its patches:
 // 신촌 로터리 to the south), not the walk's limits; the camera itself may hang past it
@@ -81,7 +82,6 @@ const GUIDE_VIEW = {
 };
 const DWELL = 9;                    // s at each place
 const smoother = (u) => u * u * u * (u * (u * 6 - 15) + 10);
-const lerp = (a, b, u) => a + (b - a) * u;
 
 export class BirdsEye {
   // onGuideTo(x, y): a promise while the halls there are still coming (chunks.ensure), or null; held(): true while

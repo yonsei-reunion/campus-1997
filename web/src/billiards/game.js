@@ -9,7 +9,8 @@ import { VARIANTS } from './variants.js';
 import { judgeFourBall, judgeThreeCushion, judgeEightBall, groupOf } from './rules.js';
 import { insideTable } from './table.js';
 import { cloneBalls } from './physics.js';
-import { createRng, shuffle } from './util.js';
+import { createRng } from './util.js';
+import { shuffle } from '../num.js';
 
 export { createRng };
 

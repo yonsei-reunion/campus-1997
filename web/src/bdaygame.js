@@ -17,6 +17,7 @@ import './bdaygame.css';
 import { Run, mountRankBox } from './rank.js';
 import { BDAY, pickHalls } from './rankrules.js';
 import { elapsed } from './clock.js';
+import { shuffle, smoothstep } from './num.js';
 
 // (rankrules.js, which the ranking's server judges by) N friends to bring within LIMIT s; one within NEAR m can be
 // asked along; HALLS: where they wait, halls round 활천대 within about 250 m (places.js startPlaces: in front of the
@@ -28,7 +29,6 @@ const GAP0 = 1.1, GAP = 0.95;     // along the trail: the first follower behind 
 const WAVE_NEAR = 4.5;              // how far you may be from one you have just asked along for them to finish waving
 const SNAP = 14;                  // further behind than this along the trail: set down on it closer up
 const SHOW = 170;                 // friends drawn within this of the camera
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // the friends: a model of the cast, a name and a look (the bag added to the model: bags.js); hints name both
 const POOL = [
@@ -42,7 +42,6 @@ const POOL = [
   { id: 'p15', name: '지혜', look: '줄무늬 티에 파란 백팩', bag: { type: 'backpack', color: '#27458c', size: 1 } },
 ];
 const HELLO = ['어, 누구 생일인데? 가자!', '생일? 당연히 가야지!', '분수에 빠뜨리러? 좋아!', '오늘이었어? 같이 가!'];
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // 민수야 / 경희야, 태호야: the call's ending by the name's last syllable
 const call = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c % 28 ? '아' : '야'); };
 
@@ -347,7 +346,7 @@ export class BdayGame {
         minS = Math.min(minS, f.s);
         const old = _w.copy(h.position);
         tr.at(f.s, _v);
-        if (f.w < 1) { f.w = Math.min(1, f.w + dt / 0.9); _v.lerpVectors(f.from, _v, ease(f.w)); }
+        if (f.w < 1) { f.w = Math.min(1, f.w + dt / 0.9); _v.lerpVectors(f.from, _v, smoothstep(f.w)); }
         h.position.copy(_v);
         const dx = h.position.x - old.x, dz = h.position.z - old.z, moved = Math.hypot(dx, dz);
         const sp = moved / Math.max(dt, 1e-4);

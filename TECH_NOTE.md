@@ -134,6 +134,8 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | `courses.js` · `timetables.js` · `cheercharts.js` · `pace.js` | three.js 없는 게임 자료(달리기 코스, 시간표와 건물 사이 길이, 응원 박자표, 걷는 빠르기). Worker 도 읽음 |
 | `rankwire.js` · `bytes.js` | 전체 순위에서 브라우저와 Worker 가 주고받는 형식(판 열쇠의 몸, 기록의 해시 사슬, 봉투 암호화, 순위표 쿼리)과 base64url · SHA-256. 두 쪽이 한 파일을 읽음 |
 | `dolt.js` | DoltHub 공개 읽기(`doltQuery`), SQL 글 값(`sqlString`), 쪽지의 색 · 「3분 전」. Worker · `tools/news_db.mjs` 도 읽음 |
+| `num.js` | 작은 셈: `clamp` · `lerp` · `wrapAngle` · `shuffle`, 부드러운 단계 셋(자르는 `smoothstep`, 자르지 않는 `smoothInside`, 구간을 받는 `smoothBetween`). three.js 없음(`npm test` 가 사본이 다시 생기는지도 봄). 판정인 `rankrules.js` 는 일부러 자기 것을 씀 |
+| `ringtexture.js` | 미니 게임의 목표 둘레에 서는 빛기둥의 그림(강의실 찾기 · 삐삐 호출 · 달리기 · 스쿠터) |
 | `prng.js` · `clock.js` | 씨앗 난수(mulberry32: 캠퍼스 배치 · 응원 소리 · 땅 무늬 · 순위의 문제 · 오늘의 시간표), 「분:초」 표시(기록 · 남은 시간 · 지난 시간) |
 
 ## 구현 방식

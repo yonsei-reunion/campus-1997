@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GAME_LIST } from './games.js';
 import { diedFrom } from './loaddiag.js';
+import { clamp, wrapAngle } from './num.js';
 
 export const $ = (s) => document.querySelector(s);
 
@@ -149,8 +150,7 @@ export const DEVTEST = /&devtest=/.test(ASKED);
 // ... and &hog=gpu | buf | cpu takes more memory step by step, to find where a phone gives up (gpulog.js hog)
 export const HOG = GPULOG ? /&hog=([^&]*)&/.exec(ASKED)?.[1] ?? '' : '';
 
-export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export { clamp, wrapAngle };   // (num.js: three.js 없는 작은 셈)
 
 // localStorage can throw (private mode, blocked site data)
 export function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }

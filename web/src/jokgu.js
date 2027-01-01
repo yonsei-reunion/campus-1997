@@ -21,6 +21,7 @@ import { G, BALL, GOAL, TOUCHES, REACH, KICK, FOOT, LEVELS, MATE, WHY, Rally, co
   taker, choose, passTo, openSpot, winnerOf, pointFor, nextServe, serveSpot, homeSpot, serveDepth } from './jokgurules.js';
 import { LEAD, AFTER, DROP, AHEAD, measure, standOf, landDrop, poseKick, poseReady, makeSoccerBall } from './jokgupose.js';
 import './jokgu.css';
+import { clamp, lerp, smoothstep, wrapAngle } from './num.js';
 
 const KEY = { in: ['Space', 'KeyJ', 'KeyX'], over: ['KeyK', 'KeyZ', 'Enter'],
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
@@ -39,10 +40,6 @@ const TURN = { move: 8, stand: 4.5, step: 1.0, kick: 9 };
 const SHIFT = 7.5;                        // 차는 동안 몸이 공 뒤 자리로 옮겨 가는 가장 큰 빠르기(m/s)
 const MY_KICK = 13;                       // 내가 차 넘기는 공의 빠르기(m/s)
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, u) => a + (b - a) * u;
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const _v = new THREE.Vector3();
 export { IDS };       // (main.js: 고르는 창에 얼굴이 있어야 하는 사람들)
@@ -325,9 +322,9 @@ export class Jokgu extends CourtGame {
     else if (m) {
       // 보낼 쪽을 보고(제 뒤로 보내는 공은 네트 쪽을 반쯤), 공이 차는 발 앞에 오게 발을 옮긴다
       const out = Math.atan2(shot.to.y - m.y, shot.to.x - m.x), net = p.team ? Math.PI : 0;
-      dir = net + clamp(wrap(out - net), -1.25, 1.25);
+      dir = net + clamp(wrapAngle(out - net), -1.25, 1.25);
       // (닿기까지 돌 수 있는 만큼만 돈다: 급한 차기는 보던 쪽에서 조금만. 전에는 0.07 s 에도 1 rad 넘게 돌았음)
-      dir = p.dir + clamp(wrap(dir - p.dir), -TURN.kick * tc, TURN.kick * tc);
+      dir = p.dir + clamp(wrapAngle(dir - p.dir), -TURN.kick * tc, TURN.kick * tc);
       const c = Math.cos(dir), s = Math.sin(dir), lat = -(-(m.x - p.x) * s + (m.y - p.y) * c);      // (+: 오른쪽)
       side = type === 'head' || lat > -0.12 ? 1 : 0;
       const sd = side ? 1 : -1;
@@ -343,7 +340,7 @@ export class Jokgu extends CourtGame {
       v0: { x: p.vx, y: p.vy }, stand: { pos: this.world(to ? to.x : p.x, to ? to.y : p.y, 0), yaw: this.yawOf(dir) },
       jump, up: tc - Math.min(0.75 * tc, 0.9 * fall), land: tc + fall, gone: false };
     // (뛰기 전에 두 발을 모으는 자리: 땅을 떠날 때 몸이 있는 곳)
-    if (jump > 0.02) { const S = p.sw, u = S.up / tc, at = this.swingAt(S, u); S.gather = { pos: this.world(at.x, at.y, 0), yaw: this.yawOf(S.dir0 + wrap(S.dir - S.dir0) * ease(u * 1.4)) }; }
+    if (jump > 0.02) { const S = p.sw, u = S.up / tc, at = this.swingAt(S, u); S.gather = { pos: this.world(at.x, at.y, 0), yaw: this.yawOf(S.dir0 + wrapAngle(S.dir - S.dir0) * smoothstep(u * 1.4)) }; }
     p.land = null;
     p.vx = p.vy = 0;
   }
@@ -468,7 +465,7 @@ export class Jokgu extends CourtGame {
       const u = clamp(S.t / S.tc, 0, 1);
       if (S.to) { const at = this.swingAt(S, u); p.vx = (at.x - p.x) / Math.max(dt, 1e-3); p.vy = (at.y - p.y) / Math.max(dt, 1e-3); p.x = at.x; p.y = at.y; }
       if (u >= 1) p.vx = p.vy = 0;
-      p.dir = S.dir0 + wrap(S.dir - S.dir0) * ease(u * 1.4);
+      p.dir = S.dir0 + wrapAngle(S.dir - S.dir0) * smoothstep(u * 1.4);
       // (머리로: 무릎을 굽혔다가 up 에 땅을 떠나 공에 닿을 때가 가장 높고, 그 뒤로는 떨어진다.
       //  전에는 닿는 때를 꼭대기로 한 포물선뿐이라 시작하는 프레임에 몸이 11 ~ 20 cm 솟았음)
       p.z = S.jump <= 0.02 || S.t < S.up ? 0 : S.t < S.tc ? S.jump * (1 - (1 - (S.t - S.up) / (S.tc - S.up)) ** 2) : Math.max(0, S.jump - 0.5 * G * (S.t - S.tc) ** 2);
@@ -510,7 +507,7 @@ export class Jokgu extends CourtGame {
     if (p === this.server && this.phase === 'ready' && sp < 0.6) { t = this.mine(p) ? Math.atan2(this.in.y * 2.6, 7) * 0.9 + (p.team ? Math.PI : 0) : p.team ? Math.PI : 0; p.quad = null; }
     else if (sp > 2.6) { t = Math.atan2(p.vy, p.vx); p.quad = 0; }
     else if (sp > 0.5) {
-      const mv = Math.atan2(p.vy, p.vx), off = (q) => Math.abs(wrap(mv + q * Math.PI / 2 - ball));
+      const mv = Math.atan2(p.vy, p.vx), off = (q) => Math.abs(wrapAngle(mv + q * Math.PI / 2 - ball));
       let q = p.quad ?? 0;
       for (const k of [0, 1, -1, 2]) if (off(k) < off(q) - 0.3) q = k;
       p.quad = q;
@@ -519,7 +516,7 @@ export class Jokgu extends CourtGame {
       t = mv + q * (Math.PI / 2 - (d ? Math.atan2(-d[1], Math.abs(d[0])) : 0));
     } else { t = ball; p.quad = null; }
     const rate = (sp > 0.5 ? TURN.move : TURN.stand) * dt;
-    p.dir += clamp(wrap(t - p.dir), -rate, rate);
+    p.dir += clamp(wrapAngle(t - p.dir), -rate, rate);
   }
   // 같은 편 둘이 겹치지 않게: 공을 맡은 쪽(과 나)은 그대로, 다른 쪽이 비킨다
   apart() {
@@ -617,7 +614,7 @@ export class Jokgu extends CourtGame {
     const J = p.joy && !(p.joy.delay > 0) && !S ? p.joy : null;
     const holds = p === this.server && this.ball.state === 'held' && this.phase === 'ready';
     // 서서 몸을 돌리는 동안은 제자리걸음(전에는 두 발이 딛은 채로 함께 돌았음)
-    const side = -p.vx * s + p.vy * c, turn = dt > 0 ? Math.abs(wrap(p.dir - (p.dirWas ?? p.dir))) / dt : 0;
+    const side = -p.vx * s + p.vy * c, turn = dt > 0 ? Math.abs(wrapAngle(p.dir - (p.dirWas ?? p.dir))) / dt : 0;
     p.dirWas = p.dir;
     p.turnT = turn > TURN.step ? 0.25 : Math.max(0, (p.turnT || 0) - dt);
     const turning = !S && !J && sp < 0.35 && p.turnT > 0;

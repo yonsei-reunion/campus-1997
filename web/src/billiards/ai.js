@@ -4,6 +4,7 @@
 
 import { simulate, DT } from './physics.js';
 import { judgeFourBall, judgeThreeCushion, judgeEightBall, legalFirst, groupOf } from './rules.js';
+import { clamp } from '../num.js';
 
 const SEARCH_DT = 1 / 400; // 후보를 훑을 때는 간격을 넓혀 빨리 돌린다 (충돌 시각은 정확히 되돌려 처리한다)
 const DEG = Math.PI / 180;
@@ -23,7 +24,6 @@ export function gaussian(rng) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** 실력만큼 흔들린 실제 샷 */
 export function perturb(shot, level, rng, maxSpeed = 8) {

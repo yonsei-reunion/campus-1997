@@ -14,6 +14,7 @@ import { classBoard, CLASS } from './rankrules.js';
 import { wayOf, breakOf, SETS, dayKey, setOf, legsOf, todaySet } from './timetables.js';
 import { lapTime, countdown } from './clock.js';
 import { recordBook, byLateThenTime, day } from './localrecords.js';
+import { ringTexture } from './ringtexture.js';
 export { wayOf, breakOf, SETS };
 
 const COUNT = 3;
@@ -36,18 +37,6 @@ const clockAt = (k, u) => {
 const hourOf = (k) => `${9 + k}:00`;
 
 // ---------------------------------------------------------------- the door's look
-function ringTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 64;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-  gr.addColorStop(0.15, 'rgba(255,255,255,0.5)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 function nameTexture(text, bg = '#c0392b') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;

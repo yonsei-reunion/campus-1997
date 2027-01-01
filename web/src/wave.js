@@ -4,8 +4,8 @@
 // Cast.load), so nothing is worked out while people wave. 고증 4.13.2
 import * as THREE from 'three';
 import { ArmPose, Hands } from './armpose.js';
+import { smoothstep } from './num.js';
 
-export const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // What an arm does, as keys: [s, [out, up, forward], share of the arm's length from shoulder to wrist, the way the
 // elbow points [out, up, forward]]. In the figure's own frame; `out` is the arm's own side
@@ -72,7 +72,7 @@ export function waveClip(root, clip, fps = 30) {
     pose.release();
     standing();
     along(keys, s, k);
-    const up = ease((s - 0.35) / 0.35) * (1 - ease((s - 1.5) / 0.35)), w = Math.min(ease(s / 0.12), ease((WAVE_T - s) / 0.12));
+    const up = smoothstep((s - 0.35) / 0.35) * (1 - smoothstep((s - 1.5) / 0.35)), w = Math.min(smoothstep(s / 0.12), smoothstep((WAVE_T - s) / 0.12));
     const to = k.d.multiplyScalar(k.l * len);
     to.x = sg * (to.x + 0.075 * up * Math.sin((s - 0.6) * SWING));
     k.p.x *= sg;

@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { MOBILE, mulberry } from './util.js';
 import { derivedCopy, patchShader, swapGlsl, upload } from './materials.js';
+import { smoothBetween } from './num.js';
 
 const BIN = 2;                         // point lookups: the lawn's triangles by squares of this size, m
 const RES = MOBILE ? 0.5 : 0.25;       // the bare-earth map's texel, m
@@ -24,7 +25,6 @@ const AROUND = {
   tree: [0.3, 0.85, 0.85], lamp: [0.15, 0.5, 0.8], shrub: [0.15, 0.5, 0.7],
 };
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // the terrain shader (terrain.js makeNearTerrain) all lawn: no asphalt, paving or dirt from the ground map, no dry lawn;
 // the dirt's share from the bare-earth map, frayed by the ground's own noise
@@ -130,7 +130,7 @@ export class Verge {
           const qx = x0 + (i + 0.5) * RES - qax, qy = y0 + (j + 0.5) * RES - qay;
           const t = l2 > 0 ? Math.min(1, Math.max(0, (qx * dx + qy * dy) / l2)) : 0;
           const d = Math.hypot(qx - dx * t, qy - dy * t);
-          const val = peak * (1 - smooth(r0, r1, d));
+          const val = peak * (1 - smoothBetween(r0, r1, d));
           const k = j * W + i;
           if (val > M[k]) M[k] = val;
         }

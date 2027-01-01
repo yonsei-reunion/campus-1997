@@ -11,6 +11,7 @@ import { R, ON, PALM, OPEN, dribblePeriod, bounceDrop } from './ballpose.js';
 import { RIM as BASKET } from './ballflight.js';
 import { DIM } from './pickuprules.js';
 import { versioned } from './util.js';
+import { clamp, lerp, smoothstep } from './num.js';
 
 export const HOOPS = { 'rig-umc': 'hoops-umc', 'rig-women': 'hoops-women' };
 // the dunk: the take-off this far before the ring (m), the wrist of an arm straight up this far over the ring at the
@@ -47,7 +48,7 @@ export function rimDip(Y, s) {
   if (!Y?.dunk) return 0;
   const D = dunkTimes(Y), tc = D.t1 - RIM.lead, A = RIM.hold * Math.PI / 180;
   if (!(D.hang > 0) || s <= tc) return 0;
-  if (s < D.t3) return A * ease((s - tc) / RIM.take);
+  if (s < D.t3) return A * smoothstep((s - tc) / RIM.take);
   return A * Math.exp(-(s - D.t3) / RIM.fade) * Math.cos(2 * Math.PI * RIM.hz * (s - D.t3));
 }
 export function dunkTimes(Y) {
@@ -55,15 +56,12 @@ export function dunkTimes(Y) {
   return { hang, t1, t2, t3, t4: t3 + DUNK.fall };
 }
 // how far the swing under the ring has gone at s (0..1; 0 without the hang)
-export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ? ease((s - D.t1) / (DUNK.grab + 0.75 * D.hang)) : 0; };
+export const dunkSwing = (Y, s) => { const D = dunkTimes(Y); return D.hang > 0 ? smoothstep((s - D.t1) / (DUNK.grab + 0.75 * D.hang)) : 0; };
 // a lay-up's take-off before the ring, its time in the air; the dunk's (with the hang)
 // (top: how far up from the way to the ring the palm of a lay-up faces at the top, rad; flick: how far over level
 // its fingers point once the ball is gone)
 export const LAY = { stop: 0.95, TJ: 0.62, top: 0.45, flick: 0.3, slip: 1.4, twist: 0.25, dunkTJ: DUNK.rel + DUNK.slam + DUNK.grab + DUNK.hang + DUNK.fall };
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, u) => a + (b - a) * u;
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -189,7 +187,7 @@ export function layZ(Y, u, dunk) {
   if (!dunk) return Y.H * Math.sin(Math.PI * u);
   const s = u * Y.TJ, D = dunkTimes(Y);
   if (s < DUNK.up) return Y.H * Math.sin(Math.PI / 2 * s / DUNK.up);
-  const low = D.hang > 0 ? DUNK.sag * ease((s - D.t1) / (D.t2 - D.t1)) + DUNK.dip * dunkSwing(Y, s) : 0;
+  const low = D.hang > 0 ? DUNK.sag * smoothstep((s - D.t1) / (D.t2 - D.t1)) + DUNK.dip * dunkSwing(Y, s) : 0;
   return s < D.t3 ? Y.H - low : (Y.H - low) * (1 - ((s - D.t3) / DUNK.fall) ** 2);
 }
 
@@ -213,7 +211,7 @@ export class ArmKeep {
       (x.fromP ||= new THREE.Vector3()).copy(x.b.position);
     }
   }
-  armWeight() { return this.fade ? ease(this.fade.elapsed / this.fade.seconds) : 1; }
+  armWeight() { return this.fade ? smoothstep(this.fade.elapsed / this.fade.seconds) : 1; }
   blendArms(dt) {
     const f = this.fade;
     if (!f) return 1;
@@ -334,7 +332,7 @@ export function poseDribble(p, X, floor, dt, sp, back = 0) {
   const period = dribblePeriod(sp), was = p.drib;
   p.drib = (p.drib + dt / period) % 1;
   const bounced = was < 0.5 && p.drib >= 0.5 && dt > 0;
-  const moving = ease(sp / 1.4), top = (0.5 + 0.06 * moving) * p.h;
+  const moving = smoothstep(sp / 1.4), top = (0.5 + 0.06 * moving) * p.h;
   const drop = bounceDrop(top - R, period / 2, p.drib), zb = top - drop;
   const cr = p.cross ? Math.sin(Math.PI * clamp(p.cross.t / p.cross.T, 0, 1)) : 0;
   const fo = 0.3 + 0.14 * Math.min(1, sp / 5) + 0.08 * cr, ball = at(X, fo, 0.27 - 0.42 * cr, 0);
@@ -344,7 +342,7 @@ export function poseDribble(p, X, floor, dt, sp, back = 0) {
   form.stance.apply({ drop: (0.05 * (1 - moving) + 0.07 * back) * enter, lean: 0.1 * enter });
   p.a.holder.updateMatrixWorld(true);
   // Follow through with the fingertips, then let the wrist come back up to receive it.
-  const follow = ease((drop - 0.10) / 0.24);
+  const follow = smoothstep((drop - 0.10) / 0.24);
   const [hd, n] = handAt(X, -0.12 - 0.5 * follow);
   const W = ball.clone().addScaledVector(n, -ON).addScaledVector(hd, -PALM);
   W.y += (drop - 0.2) * follow;
@@ -370,7 +368,7 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   if (dunk) return poseDunk(p, X, rimAt, held);
   p.form.last = null;
   const form = p.form, Y = p.lay;
-  const e = ease(clamp((p.t - Y.tg + 0.14) / 0.3, 0, 1));
+  const e = smoothstep(clamp((p.t - Y.tg + 0.14) / 0.3, 0, 1));
   form.arms.release();
   form.stance.apply();
   p.a.holder.updateMatrixWorld(true);
@@ -385,10 +383,10 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   n.addScaledVector(hd, -n.dot(hd)).normalize();
   // (once the ball is gone the wrist goes over after it: the fingers from up to forward (LAY.flick rad over level),
   //  the palm down. Left where it was, the hand stood bent back on the arm all the way down)
-  const rel = p.gone ? (Number.isFinite(p.relT) ? ease((p.t - p.relT) / 0.18) : 1) : 0;
+  const rel = p.gone ? (Number.isFinite(p.relT) ? smoothstep((p.t - p.relT) / 0.18) : 1) : 0;
   if (hit) {
     // (the side the ball does not go to, or the one asked for)
-    const aside = hit.side || (hit.dir.dot(X.r) > 0.15 ? -1 : 1), kb = ease(hit.k / BLOCK.stick);
+    const aside = hit.side || (hit.dir.dot(X.r) > 0.15 ? -1 : 1), kb = smoothstep(hit.k / BLOCK.stick);
     const ph = Math.PI / 2 + t1 + 0.25 * kb, turn = aside * LAY.slip * kb * (_v.copy(X.f).applyAxisAngle(UP, 0.1).dot(X.r) > 0 ? 1 : -1);
     // (where the hand is round the ball: `at`, the whole turn. The hand itself turns LAY.twist of it: all of it, on
     //  a forearm that stands upright, wrung the wrist thin)
@@ -401,7 +399,7 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
       p.hitW = W.clone();
     } else if (p.hitW) {
       // (the ball gone: on out to that side and down, off its way)
-      const go = ease((hit.k - BLOCK.stick) / 0.2);
+      const go = smoothstep((hit.k - BLOCK.stick) / 0.2);
       W.copy(p.hitW).addScaledVector(X.r, aside * 0.16 * go).addScaledVector(UP, -0.1 * go);
     }
   } else if (rel > 0) {
@@ -411,7 +409,7 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   }
   // (the right arm: up after the ball till the landing, then down by the side. The elbow: down by the ribs under the
   //  ball that is carried (forward and out there, the wrist folded back under the ball), forward once the arm is up)
-  const u = (p.t - Y.tg) / Y.TJ, down = ease((u - 0.68) / 0.3);
+  const u = (p.t - Y.tg) / Y.TJ, down = smoothstep((u - 0.68) / 0.3);
   W.lerp(at(X, 0.03, 0.25, 0.47 * p.h + up), down);
   form.arms.applyArm(1, W, _v.copy(X.f).multiplyScalar(lerp(-0.35, 0.8, e)).addScaledVector(X.r, lerp(0.4, 0.5, e)).addScaledVector(UP, lerp(-0.85, -0.2, e)).normalize().clone(), 1);
   // the other hand: up by the ball, guarding it; down by the side, the arm long, for the landing
@@ -423,11 +421,11 @@ export function poseLay(p, X, rimAt, dunk, held, hit = null) {
   layHand(form.hands, 0, UP.clone().multiplyScalar(0.6).addScaledVector(X.f, 0.8).normalize().lerp(side, down).normalize(), X.r.clone(), 0.8, 0.2);
   // (the fingers along the ball while it is held, a relaxed hand again once it is gone)
   // (… and the wrist the clip's own again as the arm comes down)
-  layHand(form.hands, 1, hd, n, 1 - down, lerp(OPEN, 0.2, p.gone ? (Number.isFinite(p.relT) ? ease((p.t - p.relT) / 0.25) : 1) : 0));
+  layHand(form.hands, 1, hd, n, 1 - down, lerp(OPEN, 0.2, p.gone ? (Number.isFinite(p.relT) ? smoothstep((p.t - p.relT) / 0.25) : 1) : 0));
   // the head: off the ring once the ball is there
-  headRest(p.a, 0.8 * ease((u - 0.75) / 0.25));
+  headRest(p.a, 0.8 * smoothstep((u - 0.75) / 0.25));
   // the legs: the right knee up from the take-off, down again for the landing
-  legLift(p, X, ease(u / 0.28) * (1 - ease((u - 0.62) / 0.33)));
+  legLift(p, X, smoothstep(u / 0.28) * (1 - smoothstep((u - 0.62) / 0.33)));
   if (!held) return null;
   const wr = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3());
   return wr.addScaledVector(n, ON).addScaledVector(hd, PALM);
@@ -461,12 +459,12 @@ export function poseDunk(p, X, rimAt, held) {
   const up = -(p.lift || 0);
   // how far up (0 at the waist, 1 over the head: slowing into the wind-up), how far through the swing, how far down
   // again for the landing
-  const a = ease(clamp((s + 0.14) / (DUNK.rel + 0.14), 0, 1));
+  const a = smoothstep(clamp((s + 0.14) / (DUNK.rel + 0.14), 0, 1));
   const k = p.gone && Number.isFinite(p.relT) ? clamp((p.t - p.relT) / DUNK.slam, 0, 1) : p.gone ? 1 : 0;
   const after = p.gone && Number.isFinite(p.relT) ? p.t - p.relT - DUNK.slam : p.gone ? 1 : -1;
-  const down = ease((s - D.t3) / (DUNK.fall * 0.85));
+  const down = smoothstep((s - D.t3) / (DUNK.fall * 0.85));
   // (on the ring: taking it, and holding on till he lets go)
-  const u = D.hang > 0 ? clamp(after / DUNK.grab, 0, 1) : 0, on = ease(u), grip = on * (1 - ease((s - D.t3 + 0.04) / 0.08));
+  const u = D.hang > 0 ? clamp(after / DUNK.grab, 0, 1) : 0, on = smoothstep(u), grip = on * (1 - smoothstep((s - D.t3 + 0.04) / 0.08));
   // the ball's centre: before the chest at the waist; over the head, from where the wrist of the cocked arm is (a
   // little short of straight up, and back); the way up keeps before the face
   const [c0, c1] = ballOff(DUNK.cock);
@@ -481,9 +479,9 @@ export function poseDunk(p, X, rimAt, held) {
     B = slamAt(B0, B1, k);
     // (the hand comes over the ball; once it is gone, up along the arm that hangs from the ring, or flat over it)
     // (onto the ring: the fingers down after the ball first, then up along the arm that hangs from it)
-    th = lerp(DUNK.cock, DUNK.flush, ease(k));
-    if (u > 0) th = u < 0.4 ? lerp(DUNK.flush, DUNK.snap, ease(u / 0.4)) : lerp(DUNK.snap, 1.25, ease((u - 0.4) / 0.6));
-    else if (!(D.hang > 0)) th -= 0.3 * ease(after / 0.1);
+    th = lerp(DUNK.cock, DUNK.flush, smoothstep(k));
+    if (u > 0) th = u < 0.4 ? lerp(DUNK.flush, DUNK.snap, smoothstep(u / 0.4)) : lerp(DUNK.snap, 1.25, smoothstep((u - 0.4) / 0.6));
+    else if (!(D.hang > 0)) th -= 0.3 * smoothstep(after / 0.1);
   }
   let [hd, n] = handAt(X, th);
   const W = B.clone().addScaledVector(n, -ON).addScaledVector(hd, -PALM);
@@ -504,13 +502,13 @@ export function poseDunk(p, X, rimAt, held) {
   }
   // (the elbow: back and out at the waist, out to the side over the head; behind the arm as it comes over the ring:
   // before it, the forearm lay lower over the front of the ring)
-  const pole = _v.copy(X.r).multiplyScalar(0.7).addScaledVector(X.f, lerp(lerp(-0.5, 0.45, a), -0.6, ease(k))).addScaledVector(UP, lerp(-0.6, 0.1, a)).normalize().clone();
+  const pole = _v.copy(X.r).multiplyScalar(0.7).addScaledVector(X.f, lerp(lerp(-0.5, 0.45, a), -0.6, smoothstep(k))).addScaledVector(UP, lerp(-0.6, 0.1, a)).normalize().clone();
   form.arms.applyArm(1, W, pole, 1);
   // (the fingers along the ball, shut round the ring, a relaxed hand again)
-  layHand(form.hands, 1, hd, n, 1, lerp(lerp(OPEN, 0.2, ease(after / 0.25)), 0.75, grip));
+  layHand(form.hands, 1, hd, n, 1, lerp(lerp(OPEN, 0.2, smoothstep(after / 0.25)), 0.75, grip));
   const ball = form.arms.arms[1].wrist.getWorldPosition(new THREE.Vector3()).addScaledVector(n, ON).addScaledVector(hd, PALM);
   // (a miss: it comes out of the hand, onto the back of the ring; the arm cannot follow it there over the front)
-  if (Y.miss && k > 0) ball.lerp(slamAt(B0, rimAt(-0.15, DIM.rimZ + 0.115), k), ease((k - 0.5) / 0.5));
+  if (Y.miss && k > 0) ball.lerp(slamAt(B0, rimAt(-0.15, DIM.rimZ + 0.115), k), smoothstep((k - 0.5) / 0.5));
   // the other hand: under the ball's near side as it is gathered and comes up past the chest, then the arm straight
   // out to the side, a little down and back, for balance (the hand along it, the palm down); down by the side for
   // the landing
@@ -518,7 +516,7 @@ export function poseDunk(p, X, rimAt, held) {
   // the trunk. Set by the world's axes the arm stood level with a trunk that leans away from the ball's side, and
   // its top ran on straight into the neck: no corner of a shoulder. Just short of straight: a locked elbow is a
   // doll's)
-  const arm = form.A * p.a.tall, g = ease((s + 0.02) / 0.2), G = form.arms.girdle;
+  const arm = form.A * p.a.tall, g = smoothstep((s + 0.02) / 0.2), G = form.arms.girdle;
   const nL = X.r.clone().multiplyScalar(0.8).addScaledVector(UP, 0.55).addScaledVector(X.f, 0.2).normalize();
   const hL = X.f.clone().multiplyScalar(0.8).addScaledVector(UP, 0.5);
   hL.addScaledVector(nL, -hL.dot(nL)).normalize();
@@ -535,11 +533,11 @@ export function poseDunk(p, X, rimAt, held) {
   const h0 = hL.lerp(out, g).lerp(hang[0], down).normalize(), n0 = nL.lerp(_w.copy(UP).negate(), g).lerp(hang[1], down);
   layHand(form.hands, 0, h0, n0.addScaledVector(h0, -n0.dot(h0)).normalize(), 1, lerp(OPEN, 0.15, g));
   // the head: off the ring once the ball is through it
-  headRest(p.a, 0.8 * ease(after / 0.3));
+  headRest(p.a, 0.8 * smoothstep(after / 0.3));
   // the legs: the right knee up from the take-off and down again once the ball is in; hanging, both swing through
   // under him, the knees a little bent; straight for the landing
-  legLift(p, X, ease(s / 0.22) * (1 - ease((s - D.t1 + 0.05) / 0.17)));
-  const sw = D.hang > 0 ? dunkSwing(Y, s) * (1 - ease((s - D.t3) / (DUNK.fall * 0.6))) : 0;
+  legLift(p, X, smoothstep(s / 0.22) * (1 - smoothstep((s - D.t1 + 0.05) / 0.17)));
+  const sw = D.hang > 0 ? dunkSwing(Y, s) * (1 - smoothstep((s - D.t3) / (DUNK.fall * 0.6))) : 0;
   if (sw > 1e-3) legTurn(p, X, [['R', 0.55 * sw, 0.8 * sw], ['L', 0.4 * sw, 0.5 * sw]]);
   return held ? ball : null;
 }
@@ -567,7 +565,7 @@ function armUp(form, X, p, i, sd, W, hd, n) {
 }
 // (how far a block's arms are its own, not the jump clip's: from the start of the crouch, so the clip's arms do not
 //  swing in together before the face first)
-const SWAT_IN = (p) => ease((p.t + 0.06) / 0.12);
+const SWAT_IN = (p) => smoothstep((p.t + 0.06) / 0.12);
 // (a hand down by the side `sd`: the arm hanging nearly straight, a little out and forward)
 const lowHand = (form, X, i, sd, p) => form.arms.arms[i].up.getWorldPosition(new THREE.Vector3())
   .addScaledVector(UP.clone().negate().addScaledVector(X.f, 0.25).addScaledVector(X.r, sd * 0.18).normalize(), SWAT.low * form.A * (p.a.tall || 1));
@@ -580,7 +578,7 @@ const lowHand = (form, X, i, sd, p) => form.arms.arms[i].up.getWorldPosition(new
 export function poseJump(p, X, near = null, block = null, swat = null) {
   p.form.last = null;
   const form = p.form, clip = !!p.a.actions['b-jump'];
-  const w = ease(p.t / 0.16) * (clip ? 0.85 : 1);
+  const w = smoothstep(p.t / 0.16) * (clip ? 0.85 : 1);
   form.arms.release();
   form.stance.apply(!clip && p.t < 0.1 ? { drop: 0.12 * Math.sin(Math.PI * p.t / 0.1) } : undefined);
   p.a.holder.updateMatrixWorld(true);
@@ -600,7 +598,7 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
     if (i === hand && follow) {
       // (the arm as it met the ball turned on about the shoulder, forward and down: the hand keeps to its side, the
       //  arm its length; the wrist snaps over the way it goes, the palm leading)
-      const k = swat.hit.k - BLOCK.stick, f = ease(k / SWAT.follow), g = ease((k - SWAT.follow) / SWAT.relax);
+      const k = swat.hit.k - BLOCK.stick, f = smoothstep(k / SWAT.follow), g = smoothstep((k - SWAT.follow) / SWAT.relax);
       const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), v0 = swat.W0.clone().sub(S0), L = v0.length() || 1;
       const ax = X.r.clone();
       if (v0.clone().applyAxisAngle(ax, 0.05).y > v0.y) ax.negate();
@@ -608,7 +606,7 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
       const v = v0.clone().applyAxisAngle(ax, (Math.asin(clamp(v0.y / L, -1, 1)) + SWAT.end) * f).setLength(lerp(L, Math.max(L, 1.05 * form.A * (p.a.tall || 1)), f));
       W.copy(S0).add(v).lerp(lowHand(form, X, i, sd, p), g);
       const dir = v.normalize(), fing = dir.clone().applyAxisAngle(ax, SWAT.snap * f), palm = ax.clone().cross(fing).normalize();
-      const k0 = ease(k / 0.06);
+      const k0 = smoothstep(k / 0.06);
       hd.copy(swat.hd0).lerp(fing, k0).lerp(UP.clone().negate().addScaledVector(X.f, 0.35), g).normalize();
       n.copy(swat.n0).lerp(palm, k0).lerp(X.r.clone().multiplyScalar(-sd), g).addScaledVector(hd, -n.dot(hd)).normalize();
       wi = SWAT_IN(p);
@@ -619,7 +617,7 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
     } else if (i === off) {
       // (the other arm up with it, and down by his side, a little out and forward, once the ball is on the one hand)
       armUp(form, X, p, i, sd, W, hd, n);
-      const d = ease((swat.hit?.k ?? 0) / SWAT.drop);
+      const d = smoothstep((swat.hit?.k ?? 0) / SWAT.drop);
       if (d > 0) {
         // (turned down about the shoulder, the arm out: not drawn in past the shoulder, the elbow out)
         const S0 = form.arms.arms[i].up.getWorldPosition(new THREE.Vector3()), a = W.clone().sub(S0), b = lowHand(form, X, i, sd, p).sub(S0);
@@ -648,7 +646,7 @@ export function poseJump(p, X, near = null, block = null, swat = null) {
       }
     }
     // (a block's arms let go to the body's own once he is down)
-    if (swat?.side != null) wi *= 1 - ease((p.t - 0.1 - p.jT - 0.05) / 0.35);
+    if (swat?.side != null) wi *= 1 - smoothstep((p.t - 0.1 - p.jT - 0.05) / 0.35);
     // (the elbow: out and forward; in a block mostly down and a little out, so an arm bent to a ball near the head
     //  drops its elbow under the hand, not out level with the shoulder)
     const pole = swat?.side != null ? _v.copy(X.r).multiplyScalar(sd * 0.45).addScaledVector(UP, -0.9) : _v.copy(X.r).multiplyScalar(sd * 0.8).addScaledVector(X.f, 0.4);
@@ -725,9 +723,9 @@ function shapeHand(hands, i, shape, w) {
 // opposite arm follow just after the fist. Work from the moving shoulders, even on a run.
 function posePump(p, X, t, w) {
   const { arms, hands, stance, sx } = p.form, arm = p.form.A * p.a.tall;
-  const lift = s => ease(s / 0.24) - ease((s - 0.24) / 0.15)
-    + 0.82 * (ease((s - 0.4) / 0.19) - ease((s - 0.59) / 0.14));
-  const a = lift(t), follow = lift(t - 0.035), pull = ease(t / 0.24) * (1 - follow);
+  const lift = s => smoothstep(s / 0.24) - smoothstep((s - 0.24) / 0.15)
+    + 0.82 * (smoothstep((s - 0.4) / 0.19) - smoothstep((s - 0.59) / 0.14));
+  const a = lift(t), follow = lift(t - 0.035), pull = smoothstep(t / 0.24) * (1 - follow);
   stance.apply({ drop: 0.048 * pull * w, lean: (0.12 * pull - 0.04 * follow) * w, side: -sx * 0.065 * pull * w });
   p.a.holder.updateMatrixWorld(true);
   for (const i of [0, 1]) {
@@ -757,7 +755,7 @@ function poseClap(p, X, t, w) {
   const { arms, hands, stance } = p.form, arm = p.form.A * p.a.tall;
   const beat = t < 0.39 ? 0.26 : t < 0.66 ? 0.52 : 0.8;
   const dt = t - beat;
-  const close = dt < 0 ? Math.max(0, 1 + dt / 0.12) ** 1.6 : 1 - ease((dt - 0.032) / 0.098);
+  const close = dt < 0 ? Math.max(0, 1 + dt / 0.12) ** 1.6 : 1 - smoothstep((dt - 0.032) / 0.098);
   // Keep the clip's posture and stride. Only the arms follow each clap.
   stance.apply();
   // Solve at uniform scale so the arm lengths stay constant as they turn. Restoring the
@@ -787,8 +785,8 @@ function poseClap(p, X, t, w) {
 }
 
 // Give the hands time to come up from the sides before the first pull or clap.
-export const joyWeight = (J) => ease(J.t / (J.kind === 'pump' || J.kind === 'clap' ? 0.2 : 0.15))
-  * (1 - ease((J.t - (JOY[J.kind] - 0.25)) / 0.25));
+export const joyWeight = (J) => smoothstep(J.t / (J.kind === 'pump' || J.kind === 'clap' ? 0.2 : 0.15))
+  * (1 - smoothstep((J.t - (JOY[J.kind] - 0.25)) / 0.25));
 export function poseJoy(p, X, J) {
   p.form.last = null;
   const form = p.form, w = joyWeight(J), t = J.t, k = J.kind;
@@ -809,7 +807,7 @@ export function poseJoy(p, X, J) {
   } else if (k === 'five') {
     // the right hand up to the other's, the palm towards them; then back down
     const to = J.at ? J.at.clone() : at(X, 0.35, 0.2, sh + 0.75 * arm), d = to.clone().sub(X.o).setY(0).normalize();
-    const a = ease(t / 0.3) * (1 - ease((t - 0.45) / 0.35));
+    const a = smoothstep(t / 0.3) * (1 - smoothstep((t - 0.45) / 0.35));
     const W = at(X, 0.15, 0.25, sh - 0.25).lerp(to, a);
     set(1, W, pole(1, 0.7, 0.5, -0.3), UP.clone(), d.lengthSq() > 0.5 ? d : X.f.clone(), 0.05);
   } else if (k === 'knees') {

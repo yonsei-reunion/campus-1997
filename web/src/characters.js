@@ -1284,7 +1284,7 @@ export function crowdLook(id, n) {
   }
   const tall = 1 + 0.032 * ((r() + r() + r() - 1.5) / 0.5);            // about normal, sd 3.2 %
   const build = 1 + 0.02 * (r() + r() - 1);
-  const clamp = (v) => Math.min(1.065, Math.max(0.94, v));
+  const near1 = (v) => Math.min(1.065, Math.max(0.94, v));
   const glasses = r() < (id === 'p07' ? 0.7 : 0.3);
   const blink = (n * 7 + 3) % BLINKS;                 // (no draw: the streams stay as they were)
   colors.Glasses = RIMS[r() < 0.8 ? 0 : 1];
@@ -1299,7 +1299,7 @@ export function crowdLook(id, n) {
   }
   const pr = PRINTED[id];
   const print = !!pr && mulberry(n * 7919 + 101)() < pr[1] && (!pr[2] || light(colors[pr[0]]));
-  return { colors, scale: [clamp(tall * build), clamp(tall)], glasses, blink, print };
+  return { colors, scale: [near1(tall * build), near1(tall)], glasses, blink, print };
 }
 
 // a hero's own size, [width, height] of the model's (the drivers and the crowd in the same model keep theirs):

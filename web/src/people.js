@@ -16,6 +16,7 @@ import { HERO_BAGS, crowdBag } from './bags.js';
 import { windTime } from './materials.js';
 import { isWoman, kindOf, tallOf } from './who.js';
 import './people.css';
+import { smoothstep } from './num.js';
 
 // the thirteen you can walk as first (by their names and colleges), then the others
 const IDS = [...HEROES, ...Object.keys(PEOPLE).filter((id) => !HEROES.includes(id))];
@@ -367,12 +368,12 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
     else if (kind === 'block') {
       // (a shot coming up before him: the right hand swings at it at the top of the jump, as in 농구 시합 (pickup.js
       //  poseJump), and it drops off forward)
-      const { stick, close } = HP.BLOCK, tc = 0.1 + p.jT / 2 - 0.05, k = p.t - tc, ez = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+      const { stick, close } = HP.BLOCK, tc = 0.1 + p.jT / 2 - 0.05, k = p.t - tc;
       // (before his right shoulder, out in front: where a right hand goes up to)
       const rl = pv.worldToLocal(X.o.clone().add(X.r)).sub(pv.worldToLocal(X.o.clone()));
       const L0 = new THREE.Vector3(0, p.reachW + 0.4, 0.9).addScaledVector(rl, 0.22), dl = new THREE.Vector3(0, -0.45, 1).normalize();
       let bl;
-      if (k < 0) bl = new THREE.Vector3(0, 1.9, 2.2).lerp(L0, ez(1 + k / 0.45));
+      if (k < 0) bl = new THREE.Vector3(0, 1.9, 2.2).lerp(L0, smoothstep(1 + k / 0.45));
       else if (k < stick) bl = L0.clone().addScaledVector(dl, 0.1 * (k / stick) ** 2);
       else { const f = k - stick; bl = L0.clone().addScaledVector(dl, 0.1 + 2.5 * f); bl.y = Math.max(R, bl.y - 0.5 * G * f * f); }
       b.position.copy(bl);
@@ -381,7 +382,7 @@ export function mountPeople(root, { prefix = '#', base = '' } = {}) {
       slot.swatT = p.t;
       const S = slot.swat, bw = pv.localToWorld(bl.clone());
       if (k >= 0) S.hit = { k };
-      HP.poseJump(p, X, null, k > stick && S.W0 ? null : { ball: bw, w: ez((p.t - 0.1) / 0.15), on: k > 0 ? ez(k / (close * stick)) : 0 }, S);
+      HP.poseJump(p, X, null, k > stick && S.W0 ? null : { ball: bw, w: smoothstep((p.t - 0.1) / 0.15), on: k > 0 ? smoothstep(k / (close * stick)) : 0 }, S);
     }
     else if (JOYS.has(kind)) { if (p.t < HP.JOY[kind]) HP.poseJoy(p, X, { kind, t: p.t }); else p.form.rest(); }
     else {

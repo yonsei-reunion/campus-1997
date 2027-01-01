@@ -26,6 +26,7 @@ import { safeGet, safeSet, versioned } from './util.js';
 import { POS, ROSTER, IDS, STATS, MODES, LENGTHS, LEVELS, GOALS, GAUGE, releaseName, SHOT_CLOCK, SPOTS, DIM, rankOf, draft, isThree, shotChance, tally } from './pickuprules.js';
 import * as dunkSynth from './dunksynth.js';
 import { TEAMS, TOPS, CourtSfx, CourtGame } from './courtgame.js';
+import { clamp, lerp, smoothstep, wrapAngle } from './num.js';
 
 const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'],
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
@@ -59,10 +60,6 @@ const PROTECT = { turn: 1.1, still: 0.8, fade: 1.2 };
 const PUSH = { share: 0.85, into: 0.45, time: 0.9, cover: 0.85, knock: 0.3, hold: 1.25, lane: 0.75 };
 const VIEW = { back: 6.5, up: 5.2, ly: -0.3, lz: 0.6, fov: 44, span: 8 };
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, u) => a + (b - a) * u;
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const J0 = (J) => J.delay > 0;          // (a joy still waiting to begin)
 const DUNK_SFX = ['made/0', 'made/1', 'miss/0', 'miss/1', 'let/0', 'let/1', 'land/0', 'land/1'];
@@ -601,7 +598,7 @@ export class Pickup extends CourtGame {
     const { x: hx, y: hy, z: hz } = this.passEnd(b);
     // (a lead pass: to the spot ahead, the last of the way to the hands if they are there)
     let tx = hx, ty = hy;
-    if (b.aim) { const w = Math.hypot(hx - b.aim.x, hy - b.aim.y) < 1.6 ? ease((u - 0.55) / 0.45) : 0; tx = lerp(b.aim.x, hx, w); ty = lerp(b.aim.y, hy, w); }
+    if (b.aim) { const w = Math.hypot(hx - b.aim.x, hy - b.aim.y) < 1.6 ? smoothstep((u - 0.55) / 0.45) : 0; tx = lerp(b.aim.x, hx, w); ty = lerp(b.aim.y, hy, w); }
     b.x = lerp(b.from.x, tx, u); b.y = lerp(b.from.y, ty, u);
     if (b.kind === 'bounce') {
       const k = 0.58;
@@ -1328,7 +1325,7 @@ export class Pickup extends CourtGame {
       const to = def ? (user ? b : p.want.face || b) : has ? this.rimOf(p.team) : sp > 0.7 ? null : p.want.face || b;
       if (to && (Math.abs(to.x - p.x) > 0.05 || Math.abs(to.y - p.y) > 0.05)) t = Math.atan2(to.y - p.y, to.x - p.x);
     }
-    if (t !== null) p.dir += clamp(wrap(t - p.dir), -13 * dt, 13 * dt);
+    if (t !== null) p.dir += clamp(wrapAngle(t - p.dir), -13 * dt, 13 * dt);
   }
   // nobody inside another, on the floor or in the air (a jump at a shot, a lay-up into a defender). The one going up
   // for a lay-up gives half the way (its run moved over with it), the one for a dunk none; the one dribbling into a
@@ -1628,7 +1625,7 @@ export class Pickup extends CourtGame {
     else if (receiving) {
       // (the hands up before the chest for it, turned to where it comes from: there by 0.15 s before it is)
       const e = this.passEnd(b);
-      form.pose('catch', { at: this.world(b.x, b.y, b.z), to: this.world(e.x, e.y, e.z), w: ease(Math.min((0.45 - (b.T - b.t)) / 0.3, b.t / 0.12)) });
+      form.pose('catch', { at: this.world(b.x, b.y, b.z), to: this.world(e.x, e.y, e.z), w: smoothstep(Math.min((0.45 - (b.T - b.t)) / 0.3, b.t / 0.12)) });
     }
     else if (J) {
       // (a high five: the hands meet between the two, over the taller head)
@@ -1636,7 +1633,7 @@ export class Pickup extends CourtGame {
       if (J.kind === 'five' && q) J.at = this.world((p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(p.h, q.h) + 0.3);
       poseJoy(p, this.axes(p), J);
     }
-    else if (p.freeW > 0 && form.last) form.pose('free', { w: ease(p.freeW) });
+    else if (p.freeW > 0 && form.last) form.pose('free', { w: smoothstep(p.freeW) });
     else if (def && sp < 3.3 && !A['b-guard']) this.poseGuard(p);
     else if (def && sp < 3.3 && p.up > 0.01) { form.last = null; form.arms.release(); form.stance.apply({ lean: -p.up }); }
     else posed = false;
@@ -1690,7 +1687,7 @@ export class Pickup extends CourtGame {
     const S = p.swat;
     if (S && !S.hit && (K || (!at && S.W0))) S.hit = { t0: this.tNow - (K ? K.t : BLOCK.stick) };
     if (S?.hit) S.hit.k = this.tNow - S.hit.t0;
-    const block = p.bw > 0.02 && !(S?.hit && S.hit.k > BLOCK.stick) ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? ease(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
+    const block = p.bw > 0.02 && !(S?.hit && S.hit.k > BLOCK.stick) ? { ball: this.world(b.x, b.y, b.z), w: p.bw, on: K ? smoothstep(K.t / (BLOCK.close * BLOCK.stick)) : 0 } : null;
     poseJump(p, X, !block && !S && b.state !== 'held' && Math.hypot(b.x - p.x, b.y - p.y) < 1.3 ? this.world(b.x, b.y, b.z) : null, block, S);
   }
   poseSteal(p) {

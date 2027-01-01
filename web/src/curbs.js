@@ -30,6 +30,7 @@ import * as THREE from 'three';
 import { MOBILE } from './util.js';
 import { derivedCopy, patchShader } from './materials.js';
 import { groundLipCut } from './terrain.js';
+import { smoothBetween } from './num.js';
 
 const CELL = 64;
 const FAR = MOBILE ? 80 : 140;       // reach from the camera, m
@@ -83,12 +84,11 @@ function terrainNormal(hf, x, y, out) {
   return out;
 }
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the lawn's edge across, from the kerb's lawn face: offsets o and heights z over the ground for `room` m of lawn to
 // the next kerb's face (narrow: level all the way; wide: easing down as LIP_O / LIP_Z); `pave`: the paving behind a
 // drive's kerb (PAVE_O / PAVE_Z)
 function lipProfile(room, o, z, pave) {
-  const k = pave ? smooth(3.6, 4.6, room) : smooth(1.2, 2.2, room), LO = pave ? PAVE_O : LIP_O, LZ = pave ? PAVE_Z : LIP_Z;
+  const k = pave ? smoothBetween(3.6, 4.6, room) : smoothBetween(1.2, 2.2, room), LO = pave ? PAVE_O : LIP_O, LZ = pave ? PAVE_Z : LIP_Z;
   for (let i = 0; i < 4; i++) {
     const on = (room + 0.03) * i / 3;
     o[i] = on + (LO[i] - on) * k;
@@ -187,7 +187,7 @@ export class Curbs {
         const f = Math.min(Math.max((uu - u0) / LAWN_STEP, 0), lw.length - 1), k0 = Math.min(f | 0, lw.length - 2);
         return lw.length < 2 ? lw[0] / 10 : (lw[k0] + (lw[k0 + 1] - lw[k0]) * (f - k0)) / 10;
       };
-      const full = (uu) => Math.min(ramp0 ? smooth(0, RAMP, uu - u0) : 1, ramp1 ? smooth(0, RAMP, u0 + runLen - uu) : 1);
+      const full = (uu) => Math.min(ramp0 ? smoothBetween(0, RAMP, uu - u0) : 1, ramp1 ? smoothBetween(0, RAMP, u0 + runLen - uu) : 1);
       const first = X.length;
       for (let k = 0; k < (closed ? m + 1 : m); k++) {
         const a = P[k % m], ma = miter(k % m);

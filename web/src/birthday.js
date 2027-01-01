@@ -18,11 +18,12 @@
 import * as THREE from 'three';
 import { play, locomotion, gesturing } from './characters.js';
 import { ArmPose, Stance, Hands, aimAxis, twoBone } from './armpose.js';
-import { armKey, along, ease } from './wave.js';
+import { armKey, along } from './wave.js';
 import { lineTime } from './talk.js';
 import { wrapAngle } from './util.js';
 import { tallOf } from './who.js';
 import { G } from './ballflight.js';
+import { smoothstep } from './num.js';
 
 const BDAY = 'p03', FRIEND = 'p06';   // not among the heroes, so you never meet yourself
 const SPOT_A = -105 * Math.PI / 180;              // where they stand: bearing from the basin's centre (campus, from east)
@@ -54,7 +55,7 @@ const SWING_T = 0.8, SWING_A = 0.32;              // one swing (s) and how far o
 const HEAVE_T = 0.42, HEAVE_X = 0.38, HEAVE_Y = 0.42;   // the last swing in: how long, and where they let go (in, up)
 const FLY_T = 0.8;                                // in the air (s)
 const REST = { drop: 0, lean: 0, side: 0, sway: 0, fwd: 0 };
-const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u));   // (starts and stops softer)
+const smootherstep = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u));   // (starts and stops softer)
 const height = tallOf;
 
 // The arms in the pool, as keys (wave.js armKey)
@@ -452,21 +453,21 @@ export class Birthday {
       case 'take': {
         // their arms go up in front of them and on over their head, back to the friend's hands (who reaches for
         // the wrists once they are over); you squat down to their ankles
-        this.tip = TIP * smooth((s - TIP_AT) / 0.6);
-        this.pose(this.tipped(_v), this.yaw0 + wrapAngle(tanYaw - this.yaw0) * ease(s / 0.3), this.tip, 0, 0);
-        this.armsUp = ease(s / 0.15);
-        this.legW = ease(s / 0.3);
-        this.fW = ease((s - REACH_AT - 0.45 * REACH_T) / (0.55 * REACH_T));      // (the hands closing; the arms: reachUp)
-        this.hW = ease((s - SQUAT_AT - 0.35) / 0.5);
+        this.tip = TIP * smootherstep((s - TIP_AT) / 0.6);
+        this.pose(this.tipped(_v), this.yaw0 + wrapAngle(tanYaw - this.yaw0) * smoothstep(s / 0.3), this.tip, 0, 0);
+        this.armsUp = smoothstep(s / 0.15);
+        this.legW = smoothstep(s / 0.3);
+        this.fW = smoothstep((s - REACH_AT - 0.45 * REACH_T) / (0.55 * REACH_T));      // (the hands closing; the arms: reachUp)
+        this.hW = smoothstep((s - SQUAT_AT - 0.35) / 0.5);
         if (s > TAKE_T) this.go('lift');
         break;
       }
       case 'lift': {
         // laid over backwards as you stand up with the ankles: the hips sink between the two pairs of hands, and the
         // friend steps back with the wrists
-        const u = ease(s / LIFT_T);
-        this.pose(this.tipped(_v).lerp(this.hips1, u), tanYaw, this.tip + (PITCH - this.tip) * u, 0, ease(s / (LIFT_T - 0.15)));
-        this.hold = HOLD_TAKE + (HOLD_LOW - HOLD_TAKE) * ease((s - 0.3) / 0.9);
+        const u = smoothstep(s / LIFT_T);
+        this.pose(this.tipped(_v).lerp(this.hips1, u), tanYaw, this.tip + (PITCH - this.tip) * u, 0, smoothstep(s / (LIFT_T - 0.15)));
+        this.hold = HOLD_TAKE + (HOLD_LOW - HOLD_TAKE) * smoothstep((s - 0.3) / 0.9);
         if (s > LIFT_T + 0.25) { this.go('swing'); this.counted = 0; }
         break;
       }
@@ -492,7 +493,7 @@ export class Birthday {
           const k = Math.min(1, (s - tH) / HEAVE_T), k2 = k * k, k3 = k2 * k;
           hips = this.pB.clone().multiplyScalar(2 * k3 - 3 * k2 + 1).addScaledVector(this.p0, 3 * k2 - 2 * k3)
             .addScaledVector(this.v0, (k3 - k2) * HEAVE_T);
-          roll = 0.25 * SWING_A + (-0.25 * HEAVE_X - 0.25 * SWING_A) * ease(k);
+          roll = 0.25 * SWING_A + (-0.25 * HEAVE_X - 0.25 * SWING_A) * smoothstep(k);
           this.dip = 0.1 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k);   // down into the heave, up with it
         }
         this.pose(hips, tanYaw, PITCH, roll, 1);
@@ -512,7 +513,7 @@ export class Birthday {
       case 'fly': {
         const hips = _v.copy(this.p0).addScaledVector(this.v0, s);
         hips.y -= 0.5 * G * s * s;
-        const u = ease(s / 0.7);
+        const u = smoothstep(s / 0.7);
         this.pose(hips, tanYaw + 0.35 * u, PITCH + 0.55 * u, -0.25 * HEAVE_X + 0.5 * u, 1);
         this.armsUp = 1;
         if (hips.y <= this.land.y + 0.12) {
@@ -541,14 +542,14 @@ export class Birthday {
       }
       case 'water': {
         // down onto the pool's floor, then sitting up facing the two of you
-        const sink = ease(s / 0.3), up = ease((s - 0.25) / 0.8);
+        const sink = smoothstep(s / 0.3), up = smoothstep((s - 0.25) / 0.8);
         const hips = _v.copy(this.hit).setY(this.land.y + 0.12 + (this.floorY + this.hipSit.y * 0.4 - this.land.y - 0.12) * sink);
         const out = Math.atan2(this.rad.x, this.rad.z);
         const yaw = tanYaw + 0.35 + wrapAngle(out - tanYaw - 0.35) * up;
         // (the legs go from ours to the 'sit' clip's under the splash)
         this.pose(hips, yaw, (PITCH + 0.55) * (1 - up) + 0.12 * up, 0.25 * (1 - up), 1, _w.copy(this.hipIdle).lerp(this.hipSit, Math.min(1, s / 0.25)));
-        this.legW = 1 - ease(s / 0.25);
-        this.armsUp = 1 - ease((s - WATER_DOWN[0]) / (WATER_DOWN[1] - WATER_DOWN[0]));
+        this.legW = 1 - smoothstep(s / 0.25);
+        this.armsUp = 1 - smoothstep((s - WATER_DOWN[0]) / (WATER_DOWN[1] - WATER_DOWN[0]));
         if (s > 3.4) {
           this.go('stand');
           this.armsUp = 0;
@@ -558,9 +559,9 @@ export class Birthday {
         break;
       }
       case 'stand': {
-        const u = ease(s / 0.7);
+        const u = smoothstep(s / 0.7);
         const hips = _v.copy(this.from.hips).setY(this.from.hips.y + (this.floorY + this.hipIdle.y - this.from.hips.y) * u);
-        const hip = _w.copy(this.hipSit).lerp(this.hipIdle, ease(s / 0.6));
+        const hip = _w.copy(this.hipSit).lerp(this.hipIdle, smoothstep(s / 0.6));
         this.carry(hips, this.from.yaw, 0.12 * (1 - u), 0, hip);
         if (s > 0.75) {
           this.go('wade');
@@ -584,7 +585,7 @@ export class Birthday {
       }
       case 'climb': {
         // a step up onto the wall and down onto the flagstones
-        const u = ease(s / 0.9);
+        const u = smoothstep(s / 0.9);
         b.holder.position.lerpVectors(this.climbFrom, this.climbTo, u);
         b.holder.position.y += Math.sin(Math.PI * Math.min(1, s / 0.9)) * 0.42;
         locomotion(b, 0.7);
@@ -652,7 +653,7 @@ export class Birthday {
     settle(this.fSt, !holding ? REST : st === 'lift' ? { ...REST, lean: this.leanFor(raw.f[0].p.y - f.holder.position.y) } : this.crouchTo(f, this.fR, raw.f.map((g) => g.p), st === 'take' ? this.fW : 1));
     this.fStance.apply(this.fSt);
     if (this.hero) {
-      settle(this.hSt, holding ? this.crouchTo(this.hero, this.hR, raw.h.map((g) => g.p), st === 'take' ? ease((s - SQUAT_AT) / 0.75) : 1) : REST);
+      settle(this.hSt, holding ? this.crouchTo(this.hero, this.hR, raw.h.map((g) => g.p), st === 'take' ? smoothstep((s - SQUAT_AT) / 0.75) : 1) : REST);
       this.hStance.apply(this.hSt);
     }
     if (holding) {
@@ -743,7 +744,7 @@ export class Birthday {
 
   // how far a carrier leans forward for hands at height y over their feet: a little for a carry at the waist, well
   // over for the legs of someone standing (the squat does the rest)
-  leanFor(y) { return 0.15 * ease((1.35 - y) / 0.4) + 0.6 * ease((0.9 - y) / 0.5); }
+  leanFor(y) { return 0.15 * smoothstep((1.35 - y) / 0.4) + 0.6 * smoothstep((0.9 - y) / 0.5); }
 
   // the stance (armpose.js Stance) that brings carrier a's hands to the two points T on planted feet, k of the way:
   // lean by the height, hips towards the points (forward and across), and as deep a squat as the arms still need
@@ -758,7 +759,7 @@ export class Birthday {
     const l = Math.abs(lat - sway - R.spine * Math.sin(side)) + Math.max(0, T[0].distanceTo(T[1]) / 2 - R.half);
     // the arms further out than they would hang, or they fold up; what the hips cannot make up the back does, leaning
     // away from hands that come in close (the throw)
-    const gap = (mine ? HERO_GAP : take ? 0.3 : FRIEND_GAP) + (take ? 0 : GAP_UP * ease((my - 0.85) / 0.3));
+    const gap = (mine ? HERO_GAP : take ? 0.3 : FRIEND_GAP) + (take ? 0 : GAP_UP * smoothstep((my - 0.85) / 0.3));
     const off = along - gap - out, fwd = THREE.MathUtils.clamp(off, -0.12, 0.12);
     if (off < fwd) {
       lean = Math.max(-LEAN_BACK, lean + (off - fwd) / R.spine);
@@ -885,8 +886,8 @@ export class Birthday {
       const u = (s - REACH_AT - 0.06 * i) / REACH_T;
       const sh = h.worldToLocal(pose.arms[i].up.getWorldPosition(new THREE.Vector3()));
       const to = h.worldToLocal(this.fT[i].clone()).sub(sh), loc = new THREE.Vector3(), pole = new THREE.Vector3();
-      this.swingUp(this.fArm0[i].w, to, this.fArm0[i].len, smooth(u), this.armSide(i), loc, pole);
-      pose.applyArm(i, h.localToWorld(loc.add(sh)), pole.applyQuaternion(h.quaternion), ease(u / 0.15), true);
+      this.swingUp(this.fArm0[i].w, to, this.fArm0[i].len, smootherstep(u), this.armSide(i), loc, pole);
+      pose.applyArm(i, h.localToWorld(loc.add(sh)), pole.applyQuaternion(h.quaternion), smoothstep(u / 0.15), true);
     }
   }
 
@@ -900,11 +901,11 @@ export class Birthday {
       const sh = h.worldToLocal(pose.arms[i].up.getWorldPosition(new THREE.Vector3()));
       if (st === 'take') {
         // (the second arm a little after the first)
-        this.swingUp(this.arm0[i].w, _v.copy(ARM_BACK).setX(sg * ARM_BACK.x), len, smooth((s - 0.05 * i) / RAISE_T), sg, at.v, at.p);
+        this.swingUp(this.arm0[i].w, _v.copy(ARM_BACK).setX(sg * ARM_BACK.x), len, smootherstep((s - 0.05 * i) / RAISE_T), sg, at.v, at.p);
       } else if (st === 'water') {
         // one arm a little ahead of the other, and not quite as high
-        const k = along(this.inWater[i], s - 0.08 * i * ease(s / 0.5), _at);
-        const on = ease((s - CHEER[0]) / 0.2) * (1 - ease((s - CHEER[1] + 0.3) / 0.3));
+        const k = along(this.inWater[i], s - 0.08 * i * smoothstep(s / 0.5), _at);
+        const on = smoothstep((s - CHEER[0]) / 0.2) * (1 - smoothstep((s - CHEER[1] + 0.3) / 0.3));
         const l = len * (k.l - 0.01 - on * 0.09 * (0.5 - 0.5 * Math.cos((s - CHEER[0]) * 13 + 0.5 * i)));
         at.v.copy(k.d).multiplyScalar(l);
         at.v.x += on * 0.04 * i; at.v.y -= on * 0.03 * i;
@@ -913,7 +914,7 @@ export class Birthday {
       } else {
         // (eased towards, so that nothing jumps where one part of the scene hands over to the next)
         if (held) {
-          const up = st === 'lift' ? ease(s / LIFT_T) : 1;       // up and back, then straight out
+          const up = st === 'lift' ? smoothstep(s / LIFT_T) : 1;       // up and back, then straight out
           _v.set(sg * (ARM_BACK.x + 0.12 * up), ARM_BACK.y + 0.09 * up, ARM_BACK.z + 0.37 * up);
         } else _v.set(sg * (0.24 + 0.07 * Math.sin(t * 7 + ph)), 0.46 + 0.04 * Math.sin(t * 6.3 + ph), 0.12 + 0.12 * Math.cos(t * 7 + ph));
         const k = 1 - Math.exp(-dt * 14);

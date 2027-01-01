@@ -6,6 +6,7 @@
 //    oil, asphalt patches, cracks, stains, the zebra stripes' worn paint, grime
 
 import { mulberry32 as rng } from './prng.js';
+import { lerp, smoothBetween } from './num.js';
 
 // size: along x across (m) at scale 1; cells: [x, y, w, h] of the atlas (0..1), one per variant; thin: halved on phones;
 // stretch: the scale is the length only (a zebra stripe's showing part)
@@ -40,8 +41,6 @@ function fbm(x, y, s, oct = 3) {
   for (let i = 0; i < oct; i++) { sum += amp * vnoise(x, y, s + i * 31); norm += amp; x *= 2.03; y *= 2.03; amp *= 0.5; }
   return sum / norm;
 }
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a, b, t) => a + (b - a) * t;
 const sdBox = (u, v, hx, hy) => {
   const qx = Math.abs(u) - hx, qy = Math.abs(v) - hy;
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
@@ -89,24 +88,24 @@ export function paintLit(N) {
   // colour c (blended towards t by k), coverage a, height h (m)
   const put = (idx) => {
     const c = o.c, t = o.t || c, k = o.t ? o.k : 0;
-    for (let n = 0; n < 3; n++) col[idx * 4 + n] = Math.round(mix(c[n], t[n], k) * 255);
+    for (let n = 0; n < 3; n++) col[idx * 4 + n] = Math.round(lerp(c[n], t[n], k) * 255);
     col[idx * 4 + 3] = Math.round(o.a * 255);
     orm[idx * 4] = 255;
-    orm[idx * 4 + 1] = Math.round(mix(c[3], t[3], k) * 255);
-    orm[idx * 4 + 2] = Math.round(mix(c[4], t[4], k) * 255);
+    orm[idx * 4 + 1] = Math.round(lerp(c[3], t[3], k) * 255);
+    orm[idx * 4 + 2] = Math.round(lerp(c[4], t[4], k) * 255);
     orm[idx * 4 + 3] = 255;
     hgt[idx] = o.h;
   };
   // the cast tops worn bright, the recesses rusty and dirty
   const iron = (u, v, s, raised) => {
-    if (raised > 0.5) { o.c = IRON; o.t = STEEL; o.k = sstep(0.35, 0.75, fbm(u * 9, v * 9, s, 3)) * 0.85; }
-    else { o.c = RUST; o.t = DIRT; o.k = 0.3 + 0.7 * sstep(0.3, 0.7, fbm(u * 14, v * 14, s + 7, 3)); }
+    if (raised > 0.5) { o.c = IRON; o.t = STEEL; o.k = smoothBetween(0.35, 0.75, fbm(u * 9, v * 9, s, 3)) * 0.85; }
+    else { o.c = RUST; o.t = DIRT; o.k = 0.3 + 0.7 * smoothBetween(0.3, 0.7, fbm(u * 14, v * 14, s + 7, 3)); }
   };
 
   // 1, 2: round cast-iron sewer covers (0.6 m) in their frames, sealed into the asphalt with tar
   const manhole = (cell, variant) => eachTexel(N, cell, KINDS.manhole.size, (u, v, px, idx) => {
     const r = Math.hypot(u, v), a = Math.atan2(v, u);
-    const e = (d) => sstep(px, -px, d);                    // inside a band whose signed distance is d (antialiased)
+    const e = (d) => smoothBetween(px, -px, d);                    // inside a band whose signed distance is d (antialiased)
     o.a = 1; o.h = 0; o.t = null;
     if (r > 0.335) {                                       // the tar seal round the frame, a little ragged
       o.c = TAR;
@@ -146,7 +145,7 @@ export function paintLit(N) {
 
   // 3, 4: gully grates against the kerb (0.92 x 0.37 m): a frame and cross bars over the dark drain, a mortar joint
   const drain = (cell, variant) => eachTexel(N, cell, KINDS.drain.size, (u, v, px, idx) => {
-    const d = sdBox(u, v, 0.46, 0.185), e = (x) => sstep(px, -px, x);
+    const d = sdBox(u, v, 0.46, 0.185), e = (x) => smoothBetween(px, -px, x);
     o.t = null; o.h = 0; o.a = 1;
     if (d > 0) {
       o.c = MORTAR; o.a = e(d - 0.012) * 0.85;
@@ -158,7 +157,7 @@ export function paintLit(N) {
       else {
         o.c = HOLE; o.h = -0.02;
         if (variant === 1) {                                   // silted up: earth and dead leaves in the slots
-          const m = sstep(0.45, 0.7, fbm(u * 6, v * 12, 41, 3));
+          const m = smoothBetween(0.45, 0.7, fbm(u * 6, v * 12, 41, 3));
           o.t = [0.24, 0.19, 0.13, 0.95, 0]; o.k = m; o.h = -0.02 + 0.012 * m;
         }
       }
@@ -170,13 +169,13 @@ export function paintLit(N) {
 
   // 5: a square utility lid in the sidewalk (0.54 m): concrete in an iron angle frame, two lifting holes
   eachTexel(N, KINDS.lid.cells[0], KINDS.lid.size, (u, v, px, idx) => {
-    const d = sdBox(u, v, 0.27, 0.27), e = (x) => sstep(px, -px, x);
+    const d = sdBox(u, v, 0.27, 0.27), e = (x) => smoothBetween(px, -px, x);
     o.t = null; o.h = 0; o.a = 1;
     if (d > 0) { o.c = MORTAR; o.a = e(d - 0.016) * 0.9; }
     else if (d > -0.022) { iron(u, v, 51, 1); o.k *= 0.5; o.h = 0.002; }
     else if (d > -0.026) { o.c = HOLE; o.h = -0.003; }
     else {
-      o.c = CONCRETE; o.t = [0.38, 0.37, 0.34, 0.95, 0]; o.k = sstep(0.4, 0.8, fbm(u * 8, v * 8, 57, 4)) * 0.6;
+      o.c = CONCRETE; o.t = [0.38, 0.37, 0.34, 0.95, 0]; o.k = smoothBetween(0.4, 0.8, fbm(u * 8, v * 8, 57, 4)) * 0.6;
       const rim = sdBox(u, v, 0.215, 0.215);
       o.h = rim > -0.008 && rim < 0 ? 0.0015 : 0;
       if (sdBox(Math.abs(u) - 0.16, v, 0.018, 0.008) < 0) { o.c = HOLE; o.t = null; o.h = -0.01; }
@@ -226,9 +225,9 @@ export function paintMul(N) {
       if (d0 < 1.5) {
         const wx = (fbm(u * 2.4 + n, v * 2.4, 60 + n, 2) - 0.5) * 0.45, wy = (fbm(u * 2.4, v * 2.4 + n, 70 + n, 2) - 0.5) * 0.45;
         const d = Math.hypot((u + wx) / el, v + wy) / R0;
-        if (d < 1.15) k = sstep(1.05, 0.3, d) * (0.55 + 0.45 * fbm(u * 10, v * 10, 80 + n)) + Math.exp(-(((d - 0.97) / 0.06) ** 2)) * 0.22;
+        if (d < 1.15) k = smoothBetween(1.05, 0.3, d) * (0.55 + 0.45 * fbm(u * 10, v * 10, 80 + n)) + Math.exp(-(((d - 0.97) / 0.06) ** 2)) * 0.22;
       }
-      for (const [x, y, rr] of drops) k = Math.max(k, sstep(rr, rr * 0.4, Math.hypot(u - x, v - y)) * 0.75);
+      for (const [x, y, rr] of drops) k = Math.max(k, smoothBetween(rr, rr * 0.4, Math.hypot(u - x, v - y)) * 0.75);
       if (k > 0.002) dark(idx, Math.min(1, k) * 0.95, OIL);
     });
   });
@@ -239,7 +238,7 @@ export function paintMul(N) {
       const d = sd(u, v);
       if (d > 0.08) continue;
       const dj = d + (vnoise(u * 18, v * 18, 90 + n) - 0.5) * 0.012;
-      const inside = sstep(px, -px, dj);
+      const inside = smoothBetween(px, -px, dj);
       if (inside > 0) dark(idx, inside * (0.75 + 0.5 * fbm(u * 5, v * 5, 95 + n, 2)), tint);
       const seam = Math.exp(-((dj / 0.016) ** 2));
       if (seam > 0.01) dark(idx, seam * 0.85, TARC);
@@ -276,7 +275,7 @@ export function paintMul(N) {
       const halo = wd * 4;
       eachTexel(N, cell, KINDS.crack.size, (u, v, px, idx) => {
         const d = segDist(u, v, ax, ay, bx, by);
-        const k = Math.max(sstep(wd / 2 + px / 2, wd / 2 - px / 2, d) * 0.75, Math.exp(-((d / halo) ** 2)) * 0.22);
+        const k = Math.max(smoothBetween(wd / 2 + px / 2, wd / 2 - px / 2, d) * 0.75, Math.exp(-((d / halo) ** 2)) * 0.22);
         const t = at(idx);
         if (k > acc[t]) acc[t] = k;
       }, [Math.min(ax, bx) - halo * 2, Math.max(ax, bx) + halo * 2, Math.min(ay, by) - halo * 2, Math.max(ay, by) + halo * 2]);
@@ -286,7 +285,7 @@ export function paintMul(N) {
         const a = Math.atan2(v - cy, u - cx), d = Math.hypot(u - cx, v - cy);
         const edge = rr * (0.65 + 0.5 * vnoise(a * 1.6 + s, s, 7));
         const t = at(idx);
-        acc[t] = Math.max(acc[t], sstep(edge + px, edge - px, d) * 0.5);
+        acc[t] = Math.max(acc[t], smoothBetween(edge + px, edge - px, d) * 0.5);
       }, [cx - rr * 1.3, cx + rr * 1.3, cy - rr * 1.3, cy + rr * 1.3]);
     }
     if (n === 1) {
@@ -297,9 +296,9 @@ export function paintMul(N) {
         const rr = Math.hypot(u, v), er = 0.27 + 0.1 * (vnoise(Math.atan2(v, u) * 2 + 3, 1.5, 9) - 0.5);
         let d1 = 9, d2 = 9, sh = 0;
         for (const [x, y, s] of pts) { const d = Math.hypot(u - x, v - y); if (d < d1) { d2 = d1; d1 = d; sh = s; } else if (d < d2) d2 = d; }
-        const gap = sstep(0.007 + px / 2, 0.007 - px / 2, (d2 - d1) / 2) * 0.75;
-        const k = Math.max(sstep(er + px, er - px, rr) * Math.max(gap, sh), sstep(0.009 + px / 2, 0.009 - px / 2, Math.abs(rr - er)) * 0.7,
-          sstep(er + 0.1, er, rr) * 0.2);
+        const gap = smoothBetween(0.007 + px / 2, 0.007 - px / 2, (d2 - d1) / 2) * 0.75;
+        const k = Math.max(smoothBetween(er + px, er - px, rr) * Math.max(gap, sh), smoothBetween(0.009 + px / 2, 0.009 - px / 2, Math.abs(rr - er)) * 0.7,
+          smoothBetween(er + 0.1, er, rr) * 0.2);
         const t = at(idx);
         if (k > acc[t]) acc[t] = k;
       }, [-0.4, 0.4, -0.4, 0.4]);
@@ -314,14 +313,14 @@ export function paintMul(N) {
     for (const [x, y, rr, k] of gum) {
       eachTexel(N, KINDS.stain.cells[0], KINDS.stain.size, (u, v, px, idx) => {
         const d = Math.hypot(u - x, (v - y) * 1.2) + (vnoise(u * 300, v * 300, 5) - 0.5) * 0.004;
-        if (d < rr + px) dark(idx, sstep(rr + px, rr - px, d) * k, [0.32, 0.31, 0.3]);
+        if (d < rr + px) dark(idx, smoothBetween(rr + px, rr - px, d) * k, [0.32, 0.31, 0.3]);
       }, [x - rr - 0.01, x + rr + 0.01, y - rr - 0.01, y + rr + 0.01]);
     }
   }
   eachTexel(N, KINDS.stain.cells[1], KINDS.stain.size, (u, v, px, idx) => {
     if (Math.hypot(u, v) > 0.56) return;
     const d = Math.hypot(u + (fbm(u * 3, v * 3, 483, 2) - 0.5) * 0.35, v + (fbm(u * 3, v * 3, 484, 2) - 0.5) * 0.35) / 0.36;
-    const k = sstep(1.0, 0.2, d) * 0.42 * (0.6 + 0.8 * fbm(u * 12, v * 12, 485)) + Math.exp(-(((d - 0.97) / 0.05) ** 2)) * 0.3;
+    const k = smoothBetween(1.0, 0.2, d) * 0.42 * (0.6 + 0.8 * fbm(u * 12, v * 12, 485)) + Math.exp(-(((d - 0.97) / 0.05) ** 2)) * 0.3;
     if (k > 0.002) dark(idx, k, [0.5, 0.45, 0.37]);
   });
 
@@ -330,14 +329,14 @@ export function paintMul(N) {
   [...KINDS.wear.cells, ...KINDS.wear_lt.cells].forEach((cell, n) => {
     const heavy = n < 4;
     eachTexel(N, cell, KINDS.wear.size, (u, v, px, idx) => {
-      const inside = sstep(0.018, 0.035, 0.25 - Math.abs(v)) * sstep(0.02, 0.06, 2 - Math.abs(u));
+      const inside = smoothBetween(0.018, 0.035, 0.25 - Math.abs(v)) * smoothBetween(0.02, 0.06, 2 - Math.abs(u));
       if (inside <= 0) return;
       const nz = fbm(u * 2.6, v * 7, 500 + n, 4) + 0.08 * Math.exp(-((v / 0.14) ** 2));
       const th = heavy ? 0.66 : 0.74;
-      const loss = sstep(th - 0.03, th + 0.03, nz) * inside;
+      const loss = smoothBetween(th - 0.03, th + 0.03, nz) * inside;
       const speck = 0.3 + 0.15 * vnoise(u * 160, v * 160, 520 + n);
       const scuff = 1 - inside * (heavy ? 0.14 : 0.07) * (0.6 + 0.8 * fbm(u * 6, v * 20, 530 + n, 2));
-      const k = mix(scuff, speck, loss);
+      const k = lerp(scuff, speck, loss);
       f[idx * 3] *= k; f[idx * 3 + 1] *= k; f[idx * 3 + 2] *= Math.min(1, k * 1.01);
     });
   });
@@ -346,13 +345,13 @@ export function paintMul(N) {
   eachTexel(N, KINDS.grime.cells[0], KINDS.grime.size, (u, v, px, idx) => {
     if (Math.hypot(u, v) > 1.5) return;
     const d = Math.hypot(u + (fbm(u, v, 540, 2) - 0.5) * 0.8, v + (fbm(u, v, 541, 2) - 0.5) * 0.8) / 1.25;
-    const k = sstep(1.0, 0.1, d) * 0.4 * (0.4 + 1.2 * fbm(u * 3, v * 3, 542, 4));
+    const k = smoothBetween(1.0, 0.1, d) * 0.4 * (0.4 + 1.2 * fbm(u * 3, v * 3, 542, 4));
     if (k > 0.002) dark(idx, Math.min(k, 0.5), [0.5, 0.48, 0.45]);
   });
   eachTexel(N, KINDS.grime.cells[1], KINDS.grime.size, (u, v, px, idx) => {
     const band = Math.max(Math.exp(-(((v - 0.75) / 0.17) ** 2)), Math.exp(-(((v + 0.75) / 0.17) ** 2)));
     if (band < 0.01) return;
-    const k = band * sstep(1.45, 0.9, Math.abs(u)) * 0.3 * (0.5 + fbm(u * 2, v * 8, 550, 3));
+    const k = band * smoothBetween(1.45, 0.9, Math.abs(u)) * 0.3 * (0.5 + fbm(u * 2, v * 8, 550, 3));
     if (k > 0.002) dark(idx, k, [0.5, 0.5, 0.5]);
   });
 

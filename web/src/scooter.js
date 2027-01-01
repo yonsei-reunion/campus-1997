@@ -17,6 +17,7 @@ import { loadGLB } from './world.js';
 import { lapTime } from './clock.js';
 import { clamp, safeGet, safeSet, wrapAngle } from './util.js';
 import './scooter.css';
+import { ringTexture } from './ringtexture.js';
 
 const KEY = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], gas: ['ArrowUp', 'KeyW'], brake: ['ArrowDown', 'KeyS', 'Space'] };
 const PREFS = 'y97-scooter-prefs';
@@ -77,16 +78,6 @@ class Engine {
   horn() { if (this.ctx) for (const f of [440, 554]) this.s._tone(this.s.master, { type: 'square', f, gain: 0.05, attack: 0.008, hold: 0.22, decay: 0.05 }); }
 }
 
-function ringTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 64;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.2, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 function signTexture(text) {
   const c = document.createElement('canvas'), g0 = c.getContext('2d'), font = '800 60px "Noto Sans KR", sans-serif';
   g0.font = font;
@@ -246,7 +237,7 @@ export class Scooter {
     this.arrows.renderOrder = 4;
     for (let i = 0; i < ARROWS; i++) this.arrows.setColorAt(i, GOLD);
     this.ring = new THREE.Group();
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(ZONE - 1.3, ZONE - 1.3, 2.2, 48, 1, true), new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x57d6ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(ZONE - 1.3, ZONE - 1.3, 2.2, 48, 1, true), new THREE.MeshBasicMaterial({ map: ringTexture({ foot: 0.9, knee: 0.2, mid: 0.45 }), color: 0x57d6ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
     wall.position.y = 1.05; wall.renderOrder = 5;
     const disc = new THREE.Mesh(new THREE.RingGeometry(ZONE - 1.6, ZONE - 1.3, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...flat, color: 0x57d6ff, opacity: 0.9 }));
     disc.position.y = 0.07;

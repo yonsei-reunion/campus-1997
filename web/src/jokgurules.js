@@ -8,6 +8,7 @@
 //
 // 코트 좌표(m): x 코트 길이(네트 0, 우리 팀은 x < 0, 상대는 x > 0), y 폭(+: 화면 안쪽), z 바닥 위 높이. 공의 자리는 한가운데.
 import { G } from './ballflight.js';
+import { clamp, lerp } from './num.js';
 
 export { G };
 export const BALL = 0.11;                 // 축구공의 반지름(족구 전용 공은 1997년 8월에야 나옴)
@@ -25,8 +26,6 @@ export const inside = (C, x, y) => Math.abs(x) <= C.half + C.line / 2 + TOUCH &&
 export const sideOf = (x) => (x < 0 ? 0 : 1);
 export const signOf = (team) => (team === 0 ? -1 : 1);
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, u) => a + (b - a) * u;
 // 가운데에 몰린 흔들림(-1 ~ 1 안팎)
 export const wobble = (rand) => (rand() + rand() + rand() - 1.5) / 0.9;
 

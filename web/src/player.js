@@ -76,6 +76,7 @@ const WALL_RAY_H = [0.1, 0.2, 0.42, 0.65, 1.3];
 const LOW_RAY = 0.6;
 const WALL_PAD = 0.5;     // the walls a push-out rays are found for a box this much (m) wider each way (wallsAround)
 import { WALK, RUN, TURN } from './pace.js';
+import { smoothInside } from './num.js';
 export { WALK, RUN, TURN };
 // The camera's one vertical axis, cam.lift: 0 is the usual view from behind and a little above; up to LIFT_MAX the
 // camera climbs to look down on the walker; below 0 the view looks up: by LOOK_UP the camera has sunk behind the
@@ -115,7 +116,6 @@ const VIEW_LAYER = 0;    // (the hidden body leaves the layer the view draws; sh
 const eyeHeight = (a) => eyeOf(a.id) * (a.tall || 1);
 const fpPitch = (lift) => (lift < 0 ? -lift * FP_UP : -lift * FP_DOWN);
 const fpLift = (pitch) => (pitch > 0 ? -pitch / FP_UP : -pitch / FP_DOWN);
-const smooth = (u) => u * u * (3 - 2 * u);
 
 // numeric grid-cell key (no string building in the per-frame lookups); unique for |i|, |j| < 32768
 const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
@@ -744,7 +744,7 @@ export class Player {
     else c.stale = true;                              // (the rig behind the walker is not kept up meanwhile)
     if (c.fp > 0) {
       const eye = this.eyeCamera(dt, inp, first);
-      if (c.fp < 1) { const s = smooth(c.fp); cam.position.lerp(eye, s); cam.quaternion.slerp(this._eq, s); }
+      if (c.fp < 1) { const s = smoothInside(c.fp); cam.position.lerp(eye, s); cam.quaternion.slerp(this._eq, s); }
       else { cam.position.copy(eye); cam.quaternion.copy(this._eq); }
     } else c.eyeY = null;
     this.cameraSet();

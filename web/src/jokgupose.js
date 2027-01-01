@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { twoBone, aimAxis } from './armpose.js';
 import { BALL } from './jokgurules.js';
+import { clamp, lerp, smoothstep } from './num.js';
 
 export const LEAD = 0.22;                 // 누른 뒤 발이 공에 닿기까지(박자가 딱 맞을 때)
 export const AFTER = 0.42;                // 닿은 뒤 발이 다시 땅에 서기까지
@@ -31,9 +32,6 @@ const REACH = 0.9;                        // 뜬 공에 닿을 때 다리를 편
 // (전에는 뜬 공 밑으로 0.1 s 에 1 m 를, 급한 차기의 딛는 걸음은 두 프레임에 0.3 ~ 0.6 m 를 갔음)
 const VFOOT = 10, VSTEP = 6;
 
-const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, u) => a + (b - a) * u;
 const UP = new THREE.Vector3(0, 1, 0);
 const V = () => new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _ax = V(), _K = V();
@@ -61,7 +59,7 @@ export function standOf(p, kind, z) {
 // 뛰어내린 뒤 무릎으로 받는 깊이(m): 내려선 뒤 u 초, 뛴 높이 h
 export function landDrop(h, u) {
   const k = u / 0.3;
-  return k <= 0 || k >= 1 ? 0 : clamp(0.3 * h, 0.04, 0.12) * (k < 0.3 ? ease(k / 0.3) : 1 - ease((k - 0.3) / 0.7));
+  return k <= 0 || k >= 1 ? 0 : clamp(0.3 * h, 0.04, 0.12) * (k < 0.3 ? smoothstep(k / 0.3) : 1 - smoothstep((k - 0.3) / 0.7));
 }
 
 // 앞 f · 위 u 로 선 발의 회전
@@ -114,7 +112,7 @@ function stepOf(p, S, i, at = S.stand) {
 }
 function stepAt(P, t, t0, t1) {
   // (먼 걸음은 t1 을 넘겨서도 이어 간다: 급한 차기는 닿은 뒤에 딛음)
-  const d = P.P0.distanceTo(P.P1), u = clamp((t - t0) / Math.max(0.03, t1 - t0, 1.5 * d / VSTEP), 0, 1), k = ease(u);
+  const d = P.P0.distanceTo(P.P1), u = clamp((t - t0) / Math.max(0.03, t1 - t0, 1.5 * d / VSTEP), 0, 1), k = smoothstep(u);
   const E = P.P0.clone().lerp(P.P1, k);
   E.y += (d < 0.05 ? 0 : Math.min(0.1, 0.03 + 0.2 * d)) * Math.sin(Math.PI * u);
   return { E, q: P.q0.clone().slerp(P.q1, k) };
@@ -147,17 +145,17 @@ export function poseKick(p, X, S, lift = 0) {
   const { stance } = p.form, t = S.t, tc = S.tc, sd = S.side === 1 ? 1 : -1, other = 1 - S.side;
   // (돌아오는 발은 곧바로 내려오기 시작해 천천히 선다: 전에는 든 채로 0.1 s 쯤 머물렀음)
   const back = clamp((S.end - t) / Math.max(0.05, S.end - tc - THRU), 0, 1);
-  const base = Math.max(tc * 0.5, Math.min(tc, 0.1)), rise = (T) => (t < tc + THRU ? ease(t / T) : back * back);
-  const out = ease((S.end - t) / 0.12);                 // (딛은 발을 클립에 돌려주는 끝)
+  const base = Math.max(tc * 0.5, Math.min(tc, 0.1)), rise = (T) => (t < tc + THRU ? smoothstep(t / T) : back * back);
+  const out = smoothstep((S.end - t) / 0.12);                 // (딛은 발을 클립에 돌려주는 끝)
   p.form.last = null;
   if (S.kind === 'head') {
     // 뒤로 젖혔다가 이마로 밀어냄. 뛸 때는 무릎을 굽혔다 펴며 땅을 차고, 내려서며 무릎으로 받음
-    const cock = ease(t / (tc * 0.75)), snap = ease((t - tc * 0.75) / (tc * 0.25 + 0.05)), w = t < tc + THRU ? 1 : ease(back);
+    const cock = smoothstep(t / (tc * 0.75)), snap = smoothstep((t - tc * 0.75) / (tc * 0.25 + 0.05)), w = t < tc + THRU ? 1 : smoothstep(back);
     const jump = S.jump > 0.02, feet = [0, 1].map((i) => stepOf(p, S, i, S.gather || S.stand));
-    let drop = jump ? 0.1 * Math.min(1, S.up / 0.05) * (t < S.up ? ease(t / Math.max(S.up, 0.04)) : 1 - ease((t - S.up) / 0.1)) + landDrop(S.jump, t - S.land)
+    let drop = jump ? 0.1 * Math.min(1, S.up / 0.05) * (t < S.up ? smoothstep(t / Math.max(S.up, 0.04)) : 1 - smoothstep((t - S.up) / 0.1)) + landDrop(S.jump, t - S.land)
       : 0.07 * cock * (1 - snap);
     // (뛰기 전에는 땅을 떠날 자리에 두 발을 모으고, 뛰지 않으면 두 발로 설 자리까지 가볍게 뜀)
-    const at = feet.map((P) => stepAt(P, t, 0, jump ? S.up : tc * 0.8)), hold = jump ? 1 - ease((t - S.up) / 0.08) : out;
+    const at = feet.map((P) => stepAt(P, t, 0, jump ? S.up : tc * 0.8)), hold = jump ? 1 - smoothstep((t - S.up) / 0.08) : out;
     if (hold > 0.01) drop += Math.min(jump ? 0.06 : 0.28, Math.max(reachDrop(p, 0, at[0].E, drop), reachDrop(p, 1, at[1].E, drop))) * hold;
     stance.apply({ lean: (-0.32 * cock + 0.56 * snap) * w, drop });
     p.a.holder.updateMatrixWorld(true);
@@ -196,7 +194,7 @@ export function poseKick(p, X, S, lift = 0) {
   // 버티는 발: 닿기 전에 설 자리로 한 걸음
   const st = stepAt(stepOf(p, S, other), t, 0, tc * 0.62);
   // 상체: 넘겨 찰 때는 뒤로 젖히고, 받을 때는 조금 숙이고 무릎을 굽힘
-  const hit = t < tc ? ease(t / tc) : t < tc + THRU ? 1 : ease(back);
+  const hit = t < tc ? smoothstep(t / tc) : t < tc + THRU ? 1 : smoothstep(back);
   const pose = over ? { lean: -(0.14 + 0.26 * high) * hit, side: sd * p.form.sx * 0.08 * high * hit, drop: 0.03 * hit }
     : { lean: 0.1 * hit, drop: 0.05 * hit, side: sd * p.form.sx * 0.07 * hit };
   pose.drop += reachDrop(p, other, st.E, pose.drop) * out;
@@ -207,7 +205,7 @@ export function poseKick(p, X, S, lift = 0) {
   const foot = over ? { out: 0.15 + 0.2 * high, flex: lerp(0.45, lerp(0.7, 0.05, high), path) }
     : { out: lerp(1.3, 0.35, high), flex: lerp(0.25, 0.95, high), roll: lerp(0.4, 0, high) };
   legTo(p, X, S.side, E, foot, go, go);
-  balance(p, X, S.side, (over ? 0.95 : 0.8) * (t < tc ? ease(t / (tc * 0.8)) : go));
+  balance(p, X, S.side, (over ? 0.95 : 0.8) * (t < tc ? smoothstep(t / (tc * 0.8)) : go));
 }
 // 공을 기다리는 자세(클립 'b-guard' 가 없을 때): 무릎을 조금 굽히고 앞으로 숙임. more: 더 굽힐 깊이(m)
 export const poseReady = (p, w, more = 0) => p.form.stance.apply({ drop: 0.06 * w + more, lean: 0.16 * w });

@@ -14,6 +14,7 @@ import { think, perturb, LEVELS } from './ai.js';
 import { shortGuide, longGuide } from './guide.js';
 import { legalFirst } from './rules.js';
 import './billiards.css';
+import { smoothInside, wrapAngle } from '../num.js';
 
 const MIN_SPEED = 0.15;
 const KEY_TURN = (0.5 * Math.PI) / 180;
@@ -46,8 +47,6 @@ const HINTS = {
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* (저장하지 못해도 이번 판은 된다) */ } };
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const smooth = (k) => k * k * (3 - 2 * k);
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 
 function loadSettings() {
@@ -617,7 +616,7 @@ export class Match {
     this.track?.classList.remove('pulling');
   }
   setAngle(angle) {
-    this.aim.angle = wrap(angle);
+    this.aim.angle = wrapAngle(angle);
     this.showAim();
   }
   ndc(e) {
@@ -667,7 +666,7 @@ export class Match {
         const p = this.toTable(e);
         if (p && Math.hypot(p.x - cue.x, p.y - cue.y) > R) {
           const polar = Math.atan2(p.y - cue.y, p.x - cue.x);
-          this.setAngle(this.aim.angle + wrap(polar - d.polar) * 0.5);
+          this.setAngle(this.aim.angle + wrapAngle(polar - d.polar) * 0.5);
           d.polar = polar;
         }
       }
@@ -775,20 +774,20 @@ export class Match {
       c.phase = 'turn';
       c.t = 0;
       c.from = a.angle;
-      c.to = a.angle + wrap(c.plan.shot.angle - a.angle);
+      c.to = a.angle + wrapAngle(c.plan.shot.angle - a.angle);
       this.setSpin(c.plan.shot.side, c.plan.shot.vert);
       this.updateTurn('cpuAim');
     }
     c.t += dt;
     if (c.phase === 'turn') {
-      const k = smooth(Math.min(1, c.t / 0.7));
+      const k = smoothInside(Math.min(1, c.t / 0.7));
       a.angle = c.from + (c.to - c.from) * k;
       this.view.setAim({ cue: g.cue, angle: a.angle, power: 0, side: a.side, vert: a.vert, visible: true });
       if (k >= 1) { c.phase = 'pull'; c.t = 0; }
       return;
     }
     if (c.phase === 'pull') {
-      const k = smooth(Math.min(1, c.t / 0.6));
+      const k = smoothInside(Math.min(1, c.t / 0.6));
       a.power = this.powerOf(c.plan.shot.speed) * k;
       this.updatePower();
       this.view.setAim({ cue: g.cue, angle: a.angle, power: a.power, side: a.side, vert: a.vert, visible: true });

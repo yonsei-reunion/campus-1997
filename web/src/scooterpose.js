@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { play } from './characters.js';
 import { ArmPose, Hands, twoBone, aimAxis } from './armpose.js';
 import { clamp } from './util.js';
+import { smoothBetween } from './num.js';
 
 const V = () => new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _J = V(), _K = V(), _E = V(), _v = V(), _p = V(), _t = V(), _ax = V();
@@ -22,7 +23,7 @@ const TOUCHED = ['Hips', 'Abdomen', 'Torso', 'Neck', 'Head', 'ShoulderL', 'Shoul
 // 내리는 동작의 때(s): 다 물러난 때와 끝(그 뒤는 'idle' 그대로)
 export const ALIGHT = { stepped: 2.5, end: 2.9 };
 const FEET_DOWN = [0.02, 0.35];            // 섰을 때 앞 사람의 발: 앞으로, 옆으로(m)
-const ease = (t, a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const during = (t, a, b) => smoothBetween(a, b, t);
 // 때마다의 자리 keys [[t, Vector3]]를 매끈하게 지난다(에르미트, 처음과 끝에서 멈춤)
 function track(keys, t, out) {
   const n = keys.length;
@@ -158,47 +159,47 @@ export class Sitter {
     if (t > 1) a.seated = false;
     a.mixer.update(dt);
     for (const k of this.bones) { k.q.copy(k.b.quaternion); k.p.copy(k.b.position); k.on = true; }
-    const turn = Math.atan2(Math.sin(O.yaw - O.yaw0), Math.cos(O.yaw - O.yaw0)), yaw = O.yaw0 + turn * ease(t, ...O.turn), aside = this.aside;
+    const turn = Math.atan2(Math.sin(O.yaw - O.yaw0), Math.cos(O.yaw - O.yaw0)), yaw = O.yaw0 + turn * during(t, ...O.turn), aside = this.aside;
     // 앞으로 숙였다가(어깨를 짚고 다리를 넘길 때) 편다
-    const l0 = aside ? 0.03 : LEAN[1], lean = l0 + O.bow * ease(t, 0.1, aside ? 0.6 : 0.9) - (l0 + O.bow) * (aside ? ease(t, 0.6, 1.2) : ease(t, 1.35, 2.1));
+    const l0 = aside ? 0.03 : LEAN[1], lean = l0 + O.bow * during(t, 0.1, aside ? 0.6 : 0.9) - (l0 + O.bow) * (aside ? during(t, 0.6, 1.2) : during(t, 1.35, 2.1));
     h.rotation.order = 'YXZ';
     h.rotation.set(lean, yaw, 0);
     // 골반을 정한 자리에: 클립이 어디에 두었든 그만큼 holder 를 옮긴다. 끝에는 holder 가 선 자리로
     h.position.set(0, 0, 0);
     h.updateMatrixWorld(true);
     track(O.hip, t, _p).sub(this.hips(_E));
-    h.position.copy(_p).lerp(O.spot, ease(t, 2.1, ALIGHT.stepped));
+    h.position.copy(_p).lerp(O.spot, during(t, 2.1, ALIGHT.stepped));
     h.updateMatrixWorld(true);
-    const free = 1 - ease(t, ALIGHT.stepped, ALIGHT.end);
+    const free = 1 - during(t, ALIGHT.stepped, ALIGHT.end);
     this.rq ||= new THREE.Quaternion();
     this.rq.setFromAxisAngle(up, yaw - Math.PI / 2);              // (turn 의 축: +X 가 몸의 앞)
-    if (this.head) this.turn(this.head, 0, 0, -1, -lean * 0.8 + 0.22 * ease(t, 0.3, 0.7) * (1 - ease(t, 1.3, 1.8)));      // (발밑을 봄)
+    if (this.head) this.turn(this.head, 0, 0, -1, -lean * 0.8 + 0.22 * during(t, 0.3, 0.7) * (1 - during(t, 1.3, 1.8)));      // (발밑을 봄)
     // 두 발: 공중에서는 발끝이 처지고, 땅에서는 몸이 도는 만큼만 따라 돈다
     for (let i = 0; i < 2; i++) {
       const F = O.feet[i], [a0, a1] = F.air, [s0, s1] = F.step, sd = i ? 1 : -1;
       track(F.at, t, _E);
-      const fy = F.yaw.reduce((y, [u, v, k]) => y + k * turn * ease(t, u, v), 0);
-      const toe = F.toe * ease(t, a0, a0 + 0.3 * (a1 - a0)) * (1 - ease(t, a0 + 0.65 * (a1 - a0), a1));
+      const fy = F.yaw.reduce((y, [u, v, k]) => y + k * turn * during(t, u, v), 0);
+      const toe = F.toe * during(t, a0, a0 + 0.3 * (a1 - a0)) * (1 - during(t, a0 + 0.65 * (a1 - a0), a1));
       const heel = 0.3 * Math.sin(Math.PI * clamp((t - s0) / (s1 - s0), 0, 1));
       // 무릎: 발걸이에서는 벌리고, 왼 다리를 넘길 때는 바깥 · 아래로, 서면 앞으로. 옆으로 앉았으면 두 무릎을 모아 앞으로
-      const wide = aside ? 0 : i ? 1 - ease(t, 0.3, 1.0) : 1 - ease(t, 1.3, 1.7);
-      _p.set(1, aside ? 0.3 * (1 - ease(t, 0.4, 1)) : 0.3 * wide * (i ? 1 : 1 - ease(t, 0.85, 1.1) * 2), sd * ((aside ? 0.03 : 0.12) + 0.75 * wide)).applyQuaternion(this.rq);
-      _q3.setFromAxisAngle(up.set(0, 1, 0), O.yaw0 + fy - sd * (aside ? 0.03 : 0.12) * (1 - ease(t, s0, s1))).multiply(_q.setFromAxisAngle(_v.set(1, 0, 0), toe + heel));
+      const wide = aside ? 0 : i ? 1 - during(t, 0.3, 1.0) : 1 - during(t, 1.3, 1.7);
+      _p.set(1, aside ? 0.3 * (1 - during(t, 0.4, 1)) : 0.3 * wide * (i ? 1 : 1 - during(t, 0.85, 1.1) * 2), sd * ((aside ? 0.03 : 0.12) + 0.75 * wide)).applyQuaternion(this.rq);
+      _q3.setFromAxisAngle(up.set(0, 1, 0), O.yaw0 + fy - sd * (aside ? 0.03 : 0.12) * (1 - during(t, s0, s1))).multiply(_q.setFromAxisAngle(_v.set(1, 0, 0), toe + heel));
       this.leg(i, _E, _p, _q3, free);
     }
     // 두 손: 허리에서 앞 사람의 어깨로. 왼손은 다리를 넘길 때, 오른손은 땅에 다 내려선 뒤에 놓는다
     const grips = [], D = O.driver;
     for (let i = 0; i < 2; i++) {
-      const w = 1 - ease(t, ...O.hold[i]), sd = i ? 1 : -1;
+      const w = 1 - during(t, ...O.hold[i]), sd = i ? 1 : -1;
       this.hand(i, _t);
       this.root.localToWorld(_t);
       D.arms.arms[aside ? 1 : i].up.getWorldPosition(_v);      // (옆으로 앉았으면 왼손을 앞 사람의 오른 어깨에)
       _v.y += 0.075;
       _v.addScaledVector(_E.set(-1, 0, 0).transformDirection(this.root.matrixWorld), 0.05);
-      if (!aside || !i) _t.lerp(_v, ease(t, 0, 0.4));
+      if (!aside || !i) _t.lerp(_v, during(t, 0, 0.4));
       _p.set(-0.4, -0.8, sd * 0.7).applyQuaternion(this.rq);
       this.arms.applyArm(i, _t, _p, w);
-      const e = ease(t, 0, 0.4), g = this.palm(i), G = { h: V().set(0.93, -0.3, 0), n: V().set(-0.25, -0.95, 0) };
+      const e = during(t, 0, 0.4), g = this.palm(i), G = { h: V().set(0.93, -0.3, 0), n: V().set(-0.25, -0.95, 0) };
       for (const k of ['h', 'n']) g[k].lerp(G[k].normalize().transformDirection(this.root.matrixWorld), aside && i ? 0 : e).normalize();
       grips.push({ ...g, w });
     }
@@ -258,7 +259,7 @@ export class Sitter {
       }
       _E.set(fx, fz + rest.ankle, sd * fy);
       _p.set(back ? 0.75 : 1, back ? 0.35 : 0.55, sd * (back ? 0.8 : 0.22));
-      const k = back ? 0 : ease(this.down, 0, 1);
+      const k = back ? 0 : during(this.down, 0, 1);
       if (k) _E.lerp(_v.set(FEET_DOWN[0], rest.ankle, sd * FEET_DOWN[1]), k).z += sd * 0.05 * Math.sin(Math.PI * k);      // (발판 옆으로 돌아 내려감)
       _q3.copy(this.rq).multiply(_q.setFromAxisAngle(_v.set(0, 1, 0), Math.PI / 2 - sd * (back ? 0.3 : 0.12 + 0.14 * k)));
       this.leg(i, root.localToWorld(_E), _p.applyQuaternion(this.rq), _q3);

@@ -11,12 +11,3 @@ export function createRng(seed = 1) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-/** 배열을 제자리에서 섞고 그 배열을 돌려준다 (Fisher–Yates) */
-export function shuffle(list, rng = Math.random) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}

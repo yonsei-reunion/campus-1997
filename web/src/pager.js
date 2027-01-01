@@ -14,6 +14,8 @@ import './pager.css';
 import { Run, mountRankBox } from './rank.js';
 import { PAGER, callLimit, meetLimit, pickMeet } from './rankrules.js';
 import { countdown } from './clock.js';
+import { shuffle } from './num.js';
+import { ringTexture } from './ringtexture.js';
 
 const { PAGES } = PAGER;           // (rankrules.js: the ranking's server judges by the same)
 const { NEAR, MEET_R } = PAGER;    // m from a booth's standing spot: the receiver within reach; from the meeting place: arrived
@@ -39,7 +41,6 @@ const EXCH = ['312', '313', '392', '393', '362', '363', '364', '365', '332', '33
 const { records, addRecord } = recordList({ key: 'y97-pager-records', max: 50, order: byScore });
 const fmt = countdown;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dash = (n) => `${n.slice(0, 3)}-${n.slice(3)}`;
 // 로 or 으로 after a word (a final consonant other than ㄹ takes 으로; digits by their reading)
 const ro = (w) => {
@@ -52,18 +53,6 @@ const ro = (w) => {
 const screenText = (pg) => `${dash(pg.num)}-${pg.code.code}`;
 
 // the ring at the meeting place: a light standing on the ground, fading upwards (race.js has the same)
-function ringTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 64;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-  gr.addColorStop(0.15, 'rgba(255,255,255,0.5)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export class Pager {
   // booths: campus.json's payphone props [[kind, x, y, rot]]; buildings: campus.json's (each booth is named after the

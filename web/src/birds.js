@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { patchShader, pcss, globalPatch } from './materials.js';
 import { mulberry, wrapAngle } from './util.js';
+import { smoothInside } from './num.js';
 
 // [x, y, radius, species, birds] in campus metres (open lawn or paving, clear of trees and shrubs)
 const SPOTS = [
@@ -56,7 +57,7 @@ function birdGeometry(kind) {
   };
   const quad = (a, b, c, d, col, part) => { tri(a, b, c, col, part); tri(a, c, d, col, part); };
   const mx = (v) => [-v[0], v[1], v[2]];
-  const lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  const lerp3 = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const M = kind === 'magpie';
   // body: rings of six round the long axis (+Z forward, +Y up, feet at the origin); [z, centre y, half width, half height]
   const rings = M
@@ -131,7 +132,7 @@ function birdGeometry(kind) {
     const wtri = (a, b, c, col) => tri(a[0], b[0], c[0], col, part, [a[1], b[1], c[1]]);
     if (M) {
       // black arm, white scapulars by the back, the hand white with a black tip
-      const Pw = [lerp(Wr[0], Ti[0], 0.68), lerp(Wr[1], Ti[1], 0.68)], Pm = [lerp(Mi[0], Ti[0], 0.68), lerp(Mi[1], Ti[1], 0.68)];
+      const Pw = [lerp3(Wr[0], Ti[0], 0.68), lerp3(Wr[1], Ti[1], 0.68)], Pm = [lerp3(Mi[0], Ti[0], 0.68), lerp3(Mi[1], Ti[1], 0.68)];
       wtri(L, Wr, Mi, blue);
       wtri(L, Mi, T, white);
       wtri(Wr, Pw, Pm, white);
@@ -202,8 +203,7 @@ function blobMesh(n) {
 // ---------------------------------------------------------------------------- the flock
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-const ease = (u) => u * u * (3 - 2 * u);
-const glide = (u) => 0.5 * u + 0.5 * ease(u);      // along a flight: off at half speed, landing at half speed
+const glide = (u) => 0.5 * u + 0.5 * smoothInside(u);      // along a flight: off at half speed, landing at half speed
 
 export class Birds {
   // groundAt / surfaceAt (x, y): the walked ground / the top of anything (roofs) there; colliders: player.js
@@ -523,7 +523,7 @@ export class Birds {
       } else if (b.state === 'peck') {
         b.peck += dt / 0.42;
         const p = b.peck % 1;
-        const k = p < 0.3 ? ease(p / 0.3) : p < 0.45 ? 1 : 1 - ease((p - 0.45) / 0.55);
+        const k = p < 0.3 ? smoothInside(p / 0.3) : p < 0.45 ? 1 : 1 - smoothInside((p - 0.45) / 0.55);
         pitch = K.peck * k;
         headD = 0.025 * k;
       } else {

@@ -14,6 +14,7 @@ import { raceBoard, RACE } from './rankrules.js';
 
 import { COURSES, courseOf, lineOf, lengthOf } from './courses.js';
 import { lapTime } from './clock.js';
+import { ringTexture } from './ringtexture.js';
 export { COURSES, courseOf, lengthOf };
 
 const COUNT = 3;
@@ -30,18 +31,6 @@ const fmtGap = (d) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
 
 // ---------------------------------------------------------------- the gates' look
 // a ring of light standing on the ground (fading upwards), and a number over it
-function ringTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 64;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-  gr.addColorStop(0.15, 'rgba(255,255,255,0.55)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 function flagTexture() {           // the finish: a chequered ring
   const c = document.createElement('canvas');
   c.width = 128; c.height = 64;
@@ -88,7 +77,7 @@ export class Race {
     this.state = 'off';                 // off | count | play | done
     this.group = new THREE.Group();
     this.group.name = 'race_gates';
-    this.ringTex = ringTexture();
+    this.ringTex = ringTexture({ mid: 0.55 });
     this.flagTex = flagTexture();
     this.arrowGeo = arrowGeometry();
     const mat = (opacity) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,

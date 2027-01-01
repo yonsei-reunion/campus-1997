@@ -27,6 +27,7 @@ import { BAND } from './cheersynth.js';
 import { Band } from './cheerband.js';
 import { Run, mountRankBox } from './rank.js';
 import { cheerBoard } from './rankrules.js';
+import { smoothstep } from './num.js';
 export { CHARTS, chartOf };
 
 // the four lanes, left to right: what the sign is, its keys and its colour
@@ -76,9 +77,8 @@ function drumsOf(c, notes, band) {
   return ev.sort((p, q) => p.t - q.t);
 }
 
-const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 // up in a, held h, down in r (s since the move began)
-const env = (s, a, h, r) => (s < 0 ? 0 : s < a ? smooth(s / a) : s < a + h ? 1 : s < a + h + r ? 1 - smooth((s - a - h) / r) : 0);
+const env = (s, a, h, r) => (s < 0 ? 0 : s < a ? smoothstep(s / a) : s < a + h ? 1 : s < a + h + r ? 1 - smoothstep((s - a - h) / r) : 0);
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
@@ -151,7 +151,7 @@ class Performer {
     const sj = s - L.jump;
     if (sj >= 0 && sj < 0.08) drop += 0.08 * (sj / 0.08);
     else if (sj >= 0.08 && sj < 0.52) { const u = (sj - 0.08) / 0.44; hop = 0.3 * amp * 4 * u * (1 - u); drop = 0; }
-    else if (sj >= 0.52 && sj < 0.74) drop += 0.08 * (1 - smooth((sj - 0.52) / 0.22));
+    else if (sj >= 0.52 && sj < 0.74) drop += 0.08 * (1 - smoothstep((sj - 0.52) / 0.22));
     hd.position.y = this.baseY + hop;
     this.stance.apply({ drop, side: 0.22 * lean, sway: 0.06 * lean });
     const W = Math.min(1, wc + wu + ws + wj);
