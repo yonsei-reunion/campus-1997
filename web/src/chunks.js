@@ -53,7 +53,7 @@ export class CampusChunks {
     this.clip = new THREE.Matrix4();
     this.hidden = [];
     this.parts = [];              // the meshes drawn in the place of some of them (towncover.js shows)
-    this.cover = null;            // what the town's houses hide besides (towncover.js), set by main.js on phones
+    this.cover = null;            // what the town's houses hide besides (towncover.js), set by lateparts.js on phones
     this.coverable = [];          // the scene's other big meshes to try against it (the ground's tiles, 백양로,
                                   // the banners, the town's own houses)
     this.movers = [];             // the cars that go about: { root, len }
@@ -72,7 +72,7 @@ export class CampusChunks {
     this.onDrop = null;           // (meshes) a cell taken out again (stream's `keep`): out of the walls, the shadows
     this.lean = false;            // the page's copies of what only the GPU reads let go once they are up (_lean)
     this.serial = false;          // ensure() sets its files in one after the other, not all at once (a phone's memory)
-    this.hold = null;             // a promise stream() waits for before its next cell (main.js: the town coming in)
+    this.hold = null;             // a promise stream() waits for before its next cell (lateparts.js: the town coming in)
     this.arrivals = new Set();
     this.deadline = 0;
     this.pause = () => {

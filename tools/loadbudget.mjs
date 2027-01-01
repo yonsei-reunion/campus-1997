@@ -103,7 +103,7 @@ async function run(mode) {
   const errs = [];
   let ready = Infinity, t0 = 0;
   // when each file was asked for (the page's and its workers'): a file asked before the start button was enabled is
-  // 「before」 even when a busy line serves it later, and the town and the cells main.js asks for in the very task that
+  // 「before」 even when a busy line serves it later, and the town and the cells lateparts.js asks for in the very task that
   // enables the button are 「after」
   const asked = new Map();
   const game = await openGame({

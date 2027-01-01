@@ -2138,7 +2138,7 @@ def layout(geo, town, extras, ground, taken_z):
         len(new), sum(len(v) for v in fronts.values()), n_fill, n_gone, n_moved, len(kerbs), len(lanes), len(props)))
     town['island'] = dict(c=list(ISLAND['c']), r=ISLAND['r'], bed=[[r_, k_] for r_, k_ in BED],
                           mound=[ISLAND_MOUND['h'], ISLAND_MOUND['r']])
-    # people standing about (web/src/main.js: the town's crowd) and the blue sign over 연세로 (blender/town.py)
+    # people standing about (web/src/streetlife.js: the town's crowd) and the blue sign over 연세로 (blender/town.py)
     waiting['groups'] += rot_waiting(fronts[1][-1], corner, A, waiting['singles'])
     town['waiting'] = waiting
     town['dirsign'] = rot_dirsign(ya, s_mid)

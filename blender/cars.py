@@ -714,7 +714,7 @@ FAR2_SKIP = ('plate', 'lens_clear', 'light_white', 'light_amber', 'light_red', '
 
 
 def far2(objs, voxel=0.08, tris=420):
-    """The parked cars farther than 60 m (web/src/main.js CAR_FAR2), where a car is some 30 px long on a phone: one
+    """The parked cars farther than 60 m (web/src/parked.js CAR_FAR2), where a car is some 30 px long on a phone: one
     closed shell round the whole car (body and wheels, as built: objs with their modifiers), the voxel remesh of
     `voxel` m decimated to about `tris` triangles, each face given the material of the car's face seen first looking in
     at it (or the nearest; but the small details, FAR2_SKIP). Collapsing the lofted panels themselves that far tore the body apart."""

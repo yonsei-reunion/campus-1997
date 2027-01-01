@@ -3,7 +3,7 @@
 // the receiver (E, or the button on a phone) and dial the number; the line comes through, the code's meaning is asked
 // (four choices) and the friend on the line names where to meet. Run there; the next page comes. Three pages a game.
 // Every leg's time left is the score (and the right meanings); each game is kept in this browser.
-// The booths are campus.json's 'payphone' props. The crowd's callers (main.js: in all but one booth of a bank) stay on
+// The booths are campus.json's 'payphone' props. The crowd's callers (ways.js phoneLines: in all but one booth of a bank) stay on
 // the line; the free booths may have a caller of this game's own, who hangs up soon once you wait beside them.
 // Loaded only when the game starts (minigames.js).
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ import { ringTexture } from './ringtexture.js';
 
 const { PAGES } = PAGER;           // (rankrules.js: the ranking's server judges by the same)
 const { NEAR, MEET_R } = PAGER;    // m from a booth's standing spot: the receiver within reach; from the meeting place: arrived
-const STAND = 0;                  // m from a booth's middle towards its open front: where its caller stands, inside (main.js, the crowd's)
+const STAND = 0;                  // m from a booth's middle towards its open front: where its caller stands, inside (streetlife.js, the crowd's)
 const OUT = 0.9;                  // m from a booth's middle towards its front: clear of its sides (the booth is 1.0 m deep)
 
 // the codes of the 1990s pagers (the loading card's quiz has most of them: loading.js); how: shown after the answer;

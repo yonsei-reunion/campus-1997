@@ -90,7 +90,7 @@ export function smallCopy(url) {
 document.documentElement.classList.toggle('touch', MOBILE);
 
 // A phone short of memory gets the game with smaller textures (materials.js liteMax), the halls' cells round the view
-// alone and the town once the walk is under way (main.js LITE_REACH, LITE_TOWN). An iPhone with 4 GB had its page
+// alone and the town once the walk is under way (lateparts.js LITE_REACH, LITE_TOWN). An iPhone with 4 GB had its page
 // closed by the browser at 「그림자를 드리우는 중」, twice, and then 「A problem repeatedly occurred」 (iPhone 13 on iOS 15
 // and 18, real devices, 2026-12-16; one with 6 GB loads). With all of this, and its shaders compiled a few at a time
 // (SERIAL below), an iPhone 13 loads and walks; with the full game it loads too, and its page is closed some 40 s
@@ -197,19 +197,8 @@ export function countBy(list, keyFn) {
   return out;
 }
 
-export function polylineLength(pts) {
-  let L = 0;
-  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  return L;
-}
-
-// closest point to (x, y) on the segment a-b: [qx, qy, distance]
-export function closestOnSegment(x, y, ax, ay, bx, by) {
-  const ex = bx - ax, ey = by - ay;
-  const t = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1), 0, 1);
-  const qx = ax + ex * t, qy = ay + ey * t;
-  return [qx, qy, Math.hypot(x - qx, y - qy)];
-}
+// (src/plane.js: no three.js there)
+export { polylineLength, closestOnSegment } from './plane.js';
 
 // instance matrix for an object standing at campus (x, y) on height h, turned by rot about the vertical
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();

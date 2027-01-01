@@ -96,6 +96,9 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 | 파일 | 역할 |
 |---|---|
 | `main.js` | 로딩, 렌더러 · 조명 · 장면 구성, 제목 화면 · 메뉴 · 키, 프레임 루프. 아래 네 모듈에는 `host`(장면 · 사람 · 창과 산책의 상태를 읽는 함수)를 건넴 |
+| `parked.js` | 관목 · 소품 · 세운 차를 인스턴스로 놓고(차는 먼 모델 셋까지), 걷는 사람이 비켜 가는 것(건물 외곽선 · 소품 · 차 · 나무 · 동상)을 `Colliders` 에 넣음 |
+| `ways.js` · `streetlife.js` | 사람과 차. `ways.js`: 세운 차를 피하는 걷는 줄, 벤치와 전화 줄에 누가 있나, 칸을 끼운 차의 고리 차로. 씨앗 난수를 뽑는 차례가 곧 캠퍼스의 모습. three.js 없음(`npm test`). `streetlife.js`: 그것으로 군중 · 연세로의 군중 · 가방 · 차 · 스쿠터를 장면에 넣음 |
+| `lateparts.js` | 로딩 화면 뒤에 오는 것: 건물 칸(가까운 것부터), 큰 텍스처, 동네(`campus_town.glb`), 작은 텍스처 모드에서 동네를 들이고 내기 |
 | `doors.js` · `indoors.js` | 실내. `doors.js`: 문의 자리, 쪽지가 어느 실내의 것인지(`Doors.zoneOf`), 실내 종류의 표(`INDOOR_KINDS`). three.js 없음(`npm test`). `indoors.js`: 묻기 · 들어가기 · 나오기 · 층 바꾸기 · 메뉴의 실내 단추 |
 | `minigames.js` | 미니 게임 등록부: 게임마다 코드를 받는 때와 주는 것, 시작할 때 산책을 멈추고(실내 · 하늘 시점 · 열린 창에서 나옴) 끝나면 되돌리기, 단추 · 주소(`?game=`) · 기록 한 줄. 게임을 더하는 법은 파일 머리말 |
 | `walkarea.js` · `hallwalls.js` · `plane.js` | 걷는 사람을 내려놓을 수 있는 땅(정문 밖은 열린 길만), 모델과 외곽선이 다른 건물의 걷기 벽, 평면의 셈. three.js 없음(`npm test`) |
@@ -182,7 +185,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 철도 선형과 창천동의 길 · 건물 외곽선은 `tools/fetch_gate_osm.py` 가 받은 `data/raw/osm_gate_south.json`(OSM API 의 상자 하나).
 - 동네 집 1,600여 동은 상자와 모임지붕뿐이고 아틀라스 한 장(`town_atlas.jpg`: 띠 하나가 벽 한 층, 가로로 반복)으로 그립니다. 320 m 칸마다 한 메시.
 - 철둑 비탈은 땅의 재질(`terrain_drape`)로 그리고, 둑 메시(`town_bank_*`)는 걷는 면 목록에 넣어 둑의 나무가 그 위에 섭니다.
-- 동네 GLB는 둘입니다. 둑 · 섬만 담은 `campus_town_ground.glb`(약 50 KB)는 캠퍼스와 함께 받습니다. 나머지 `campus_town.glb`(약 1.7 MB)와 그 간판 텍스처는 로딩 화면이 끝난 뒤 시작 화면에서 받아, 텍스처가 다 오고 셰이더를 컴파일한 뒤 붙입니다(`main.js` 끝, 늦은 칸과 같은 `warmup.js` `compileLate`, `__y97.townLoaded`). 화면을 찍거나 굽는 도구(`tools/snapshots.mjs`, `tools/bake_sun_shadows.mjs`)는 그것을 기다립니다.
+- 동네 GLB는 둘입니다. 둑 · 섬만 담은 `campus_town_ground.glb`(약 50 KB)는 캠퍼스와 함께 받습니다. 나머지 `campus_town.glb`(약 1.7 MB)와 그 간판 텍스처는 로딩 화면이 끝난 뒤 시작 화면에서 받아, 텍스처가 다 오고 셰이더를 컴파일한 뒤 붙입니다(`lateparts.js`, 늦은 칸과 같은 `warmup.js` `compileLate`, `__y97.townLoaded`). 화면을 찍거나 굽는 도구(`tools/snapshots.mjs`, `tools/bake_sun_shadows.mjs`)는 그것을 기다립니다.
 - 정문 밖의 차는 `car_*_far`를 한 메시로 합치고 재질 색을 정점에 적습니다. 제동등은 뒤쪽 빨간 렌즈의 색만 바꿉니다. 기본 화각에서 35 m 안에서는 번호판과 택시 지붕의 「개인」 표시를 따로 그립니다. 95 m 밖의 승용차는 삼각형 수가 적은 `car_*_far2`로 바꿉니다. 망원으로 볼 때는 화면에 보이는 크기에 따라 두 거리를 늘립니다. 바퀴는 돌지 않습니다.
 - 성산로의 차도와 남쪽 보도(x −480 ~ 340 m)도 걷는 곳입니다(`campus.json` `walk_open`). 막은 두 끝과 남쪽 보도 뒤에 있고, 북쪽 연석(캠퍼스 쪽)에는 없습니다(아래 「신촌 로터리」의 걷기).
 - 땅 지도 밖의 근경 지형은 낮은 곳을 먼 도시와 같은 회색으로 칠합니다(`terrain.js`).
@@ -203,14 +206,14 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
 - 걷기: 성산로의 차도 · 남쪽 보도, 연세로 · 로터리의 보도 · 찻길을 한 다각형(`campus.json` `walk_open`)으로 묶고 그 둘레에 얇은 충돌 상자를 둡니다(`sinchon_rotary.py`. 성산로 북쪽 연석과 그 북쪽에는 두지 않음). 성산로 북쪽 연석의 선(`campus.json` `town.limit`)보다 남쪽으로는 하늘 시점 · 지도 · 출발 목록에서 `walk_open` 안에만 내려서고, 그 밖이면 가까운 `walk_open` 이나 정문에 섭니다(`walkarea.js` `beyondGate`).
 - `town.lanes`의 `stops`는 [출발점부터의 거리, 신호 묶음, 단계]입니다. 연세로를 지나는 여섯 경로 모두 `crossing_stops`에서 건널목 세 곳의 정지선을 받습니다. 신호 주기는 `town.signals`, 신호등은 `town.heads`에 있습니다.
 - `Street`는 앞 26 m의 차와 보행자를 살피고, 굽은 길에 들어가기 전부터 속도를 낮춥니다(`Path.setLimits`). 로터리에서는 서로 다른 신호에 출발하는 두 경로가 어디까지 겹치는지 미리 구해 둡니다(`junctionClearance`). 초록불이 켜져도 앞 신호에 진입한 차가 그 구간을 벗어날 때까지 기다립니다.
-- 연세로 보도의 사람은 `town.walks` 위의 두 번째 `Crowd`(`main.js` `townCrowd`, 씨앗 11, 폰 6명). 시점이 연세로에서 200 m 안일 때만 갱신합니다.
+- 연세로 보도의 사람은 `town.walks` 위의 두 번째 `Crowd`(`streetlife.js` `townCrowd`, 씨앗 11, 폰 6명). 시점이 연세로에서 200 m 안일 때만 갱신합니다.
 - 성산로와 로터리 일대를 두 묶음으로 나눠 움직입니다. 시점이 차로를 감싼 사각형에서 400 m 넘게 벗어나면 그 묶음을 한꺼번에 멈춥니다. 차 한 대씩 멈추면 시야 밖으로 나간 차가 돌아오지 않습니다. 차는 380 m 안에서만 그립니다.
 - `node tools/look.mjs --port <포트> --run tools/check_street.mjs`로 연세로에서 6분간 차량 순환, 정지선, 앞뒤 간격, 제동등을 확인합니다. 모바일은 `--query '?touch'`, 30분은 `--seconds 1800`을 붙입니다.
 
 ### 걷기
 
-- 충돌: 건물 외곽선(`main.js`. 지붕 있는 건물 · 체육관은 모델과 같은 최소 직사각형, 광혜원은 벽만), `campus.json` `colliders`, 나무 · 관목 · 소품 · 차의 원. 메시의 벽 · 기둥 · 낮은 턱은 걷는 사람 둘레의 광선(`player.js` `pushFromWalls`).
-  - 공중전화 부스는 원이 아니라 옆 두 면과 뒷면의 얇은 벽 셋(`main.js` `BOOTH_WALLS`)이라 열린 앞으로 걸어 들어갑니다. 얇은 벽은 `addPolygon(pts, true)` 로 넣어 「건물 안」 판정(`insideBuilding`: 카메라를 당기는 데 씀)에서 뺍니다.
+- 충돌: 건물 외곽선(`parked.js`. 지붕 있는 건물 · 체육관은 모델과 같은 최소 직사각형, 광혜원은 벽만), `campus.json` `colliders`, 나무 · 관목 · 소품 · 차의 원. 메시의 벽 · 기둥 · 낮은 턱은 걷는 사람 둘레의 광선(`player.js` `pushFromWalls`).
+  - 공중전화 부스는 원이 아니라 옆 두 면과 뒷면의 얇은 벽 셋(`parked.js` `BOOTH_WALLS`)이라 열린 앞으로 걸어 들어갑니다. 얇은 벽은 `addPolygon(pts, true)` 로 넣어 「건물 안」 판정(`insideBuilding`: 카메라를 당기는 데 씀)에서 뺍니다.
   - 광선은 걷는 사람 둘레 상자(0.5 m 여유)에 면이 있는 메시에만 쏩니다(`wallsAround`: BVH 상자 질의, 그 여유 안에서는 같은 목록을 다시 씀). 상자 밖 메시의 광선은 아무것도 맞히지 않으니 결과는 반지름 안의 메시를 모두 쏠 때와 같습니다. 의료원 동쪽 주차장에서 한 프레임 2.7 ms(CPU 4배 느리게)가 거의 0이 되었습니다.
   - 원 · 다각형 충돌(`Colliders.resolve`)은 8 m 칸 격자라 충돌체 수가 늘어도 한 번에 몇 µs 입니다.
 - 한 걸음(`player.js` `walkStep`): 원 · 다각형 충돌(`col.resolve`) → 벽 메시(`pushFromWalls`) → 발 위 0.55 m 에서 아래로 걷는 면(`groundAt`, 없으면 지형) 순서. 걷는 세상의 끝이면 그 자리에 섭니다. 게임의 `update` 와 걷기 탐침(`.claude/skills/walk-probe/walk.mjs` 길마다, `scan.mjs` 구역의 0.5 m 격자에서 여덟 방향으로 떨어지는 곳 훑기)이 같은 함수를 써서, 탐침이 게임과 다른 것을 측정하지 않습니다.
@@ -358,7 +361,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 60 m 밖은 `car_<종류>_far2.glb`(`cars.far2`, 한 대 약 440 삼각형): 먼 모형 전체를 8 cm 복셀로 다시 감싼 껍데기를 420 삼각형으로 접고, 면마다 바깥에서 들여다봐 처음 만나는 차의 면의 재질을 받습니다(번호판 · 등 · 실내는 뺌). 유리 3 cm 안에 실내 색 면을 한 겹 깝니다(반투명 유리 너머로 땅이 비치지 않게). 먼 모형 자체를 접으면 판이 찢어져 이렇게 함.
   - 하늘 시점은 캠퍼스의 차를 거의 다(정문 위에서 약 1,170대) 보므로, 셋째 단계 전에는 먼 모형만 450만 삼각형이었습니다(#226: 정문 위 하늘 시점, 폰 경로 905만 → 500만).
   - 세워 둔 차 · 소품의 키트(`world.js` `InstancedKit`)는 같은 재질의 메시를 한 부품으로 합칩니다. 바퀴 넷과 몸체의 고무 · 휠 · 크롬 · 검은 테가 한 번에 그려져 한 차종이 28 ~ 29번에서 13 ~ 14번(먼 모형도).
-  - 폰에서 걸을 때는 250 m 밖의 세워 둔 차를 그리지 않습니다(`main.js` `CAR_MAX_MOBILE`). 하늘 시점은 모두 그립니다.
+  - 폰에서 걸을 때는 250 m 밖의 세워 둔 차를 그리지 않습니다(`parked.js` `CAR_MAX_MOBILE`). 하늘 시점은 모두 그립니다.
 - 달리는 차는 카메라에서 25 m 안에서만 모형 그대로(메시 28 ~ 29개, 운전자, 브레이크등, 도는 바퀴) 그립니다(`life.js` `CAR_NEAR` · `CAR_FAR`, `carLooks`). 2 m 의 여유를 두어 경계에서 깜박이지 않습니다.
   - 25 ~ 60 m 는 `car_<종류>_far`, 60 m 밖은 `_far2` 를 한 메시로 합쳐 그립니다(`carmesh.js` `oneMesh`: 재질 색을 정점 색으로, 도장만 차마다의 색). 정문 밖 성산로의 차(`town.js` `Street`)와 같은 메시 · 같은 재질이라 draw call 이 한 대에 1번입니다. 스쿠터는 제 모형을 한 메시로 합친 것 하나.
   - 합친 모형은 유리가 불투명한 짙은 회색이어서 운전자를 태우지 않습니다(스쿠터를 탄 사람은 그대로). 브레이크등은 꺼진 색입니다.
@@ -854,9 +857,9 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 현수막 글자 맞춤(`life.js` `fitFont`): 2 px씩 줄이며 측정하던 것을, 한 번 측정한 폭으로 크기를 어림한 뒤 앞뒤만 측정하게 함(고르는 크기는 같음)
   - 잔디의 빛 보정(`grass.js` `calibrate`, 첫 프레임 0.78 s)은 꺼도 시작 버튼까지의 시간이 같았음: 첫 프레임의 GPU 대기에 묻혀 있음
   - 주차 차량: 60 m 밖 far2(442삼각형) 1,224대가 그려져 54만(데스크톱). 폰은 250 m 제한으로 15만
-  - 같은 날 150 m 밖에 far3(far2 를 `hedges.js` `shrubFar2` 로 줄인 72 ~ 104삼각형, `main.js` `CAR_FAR3`)를 둠: 정문 삼각형 277만 → 238만, 하늘 시점 300만 → 249만, draw call +39
+  - 같은 날 150 m 밖에 far3(far2 를 `hedges.js` `shrubFar2` 로 줄인 72 ~ 104삼각형, `parked.js` `CAR_FAR3`)를 둠: 정문 삼각형 277만 → 238만, 하늘 시점 300만 → 249만, draw call +39
 - 같은 날 한 번 더(800 Mbps, 세 번 번갈아 측정한 평균): 시작 버튼까지 8.60 → 7.88 s, 긴 작업의 합 6.23 → 5.45 s, 가장 긴 덩이 2.48 → 1.98 s
-  - 가방 맞춤(`bags.js` `baggedGeometry`, 0.72 s): 정문에서 120 m 안의 사람만 로딩에서, 나머지는 로딩 뒤 프레임마다 4 ms씩 가까운 사람부터(`Cast.lateBags` · `wearBag`, `main.js` `wearBags`). `campusLoaded` 는 이것이 끝나야 참
+  - 가방 맞춤(`bags.js` `baggedGeometry`, 0.72 s): 정문에서 120 m 안의 사람만 로딩에서, 나머지는 로딩 뒤 프레임마다 4 ms씩 가까운 사람부터(`Cast.lateBags` · `wearBag`, `streetlife.js` `wearBags`). `campusLoaded` 는 이것이 끝나야 참
   - 차선 궤적(`Path.setTracks`, 0.29 s): 미터마다의 값을 차가 처음 닿을 때 구함. 2 m 간격의 높이(`Path.hs`)는 차선끼리 같은 점을 한 번만 구함
   - 걷기의 벽 BVH(0.13 s): 광선이 경계 구에 닿거나 밀어내기 상자가 닿을 때 지음(`player.js` `lazyBVH`). 땅 메시 셋의 BVH(0.1 s)는 `bvh.worker.js` 에서 배열 사본으로 지어 받음(`bvhInWorker`). 워커 파일 gzip 36 KB
   - 칸의 정적 메시 합치기(`world.js` `mergeStatic`, 0.4 s 가운데 복사 · 행렬 0.26 s): 원점의 메시(칸 메시 582개 중 565개)는 복사 · 단위 행렬 곱 없이 법선만 단위 길이로(`placedGeometry`)

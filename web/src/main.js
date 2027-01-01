@@ -6,33 +6,36 @@ import '@fontsource/do-hyeon/400.css';
 import './onepage.js';           // (first: the games left behind in the back button's memory go before this one asks for any)
 import * as THREE from 'three';
 import { loadEnv } from './env.js';
-import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, PROBE, uploadEarly, upgradeTextures, texturesFull } from './materials.js';
+import { MaterialLibrary, SEASONS, SEASON_ORDER, texturesReady, texCount, updatePcss, PROBE, uploadEarly, texturesFull } from './materials.js';
 import { orderDownloads, texturesFirst } from './materials.js';
 import { loading, fetchCounted } from './loading.js';
 import { tallyGpu, ev, hog } from './gpulog.js';
 import { ATMOS, globalPatch, oneProgram, setupAtmosphere, updateAtmosphere } from './materials.js';
 import { Heightfield, makeNearTerrain, makeSouthTerrain, makeFarTerrain, makeFarForest, makeSummitTower, makeCity, raiseHills, makeSky, drapeHeight, meshHeight, nearTiles, farTiles, patchTiles } from './terrain.js';
-import { loadGLB, prefetch, glbMaterials, bindMaterials, InstancedKit, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
+import { loadGLB, prefetch, glbMaterials, bindMaterials, KitCuller, Forest, holdStill, restDecoders, decodersAtOnce } from './world.js';
 import { chunkIndex, nearUrls, CampusChunks } from './chunks.js';
-import { solidMap, TownCover } from './towncover.js';
 import { Grass } from './grass.js';
-import { shrubFar2, far2Ready } from './hedges.js';
+import { far2Ready } from './hedges.js';
 import { treeMidReady } from './treemid.js';
 import { treeSeason } from './impostors.js';
 import { Fall } from './fall.js';
 import { FALL } from './litter.js';
-import { Player, Colliders, lazyBVH, bvhInWorker } from './player.js';
-import { wallOf, clearEntrances } from './hallwalls.js';
+import { Player, lazyBVH, bvhInWorker } from './player.js';
+import { clearEntrances } from './hallwalls.js';
 import { WalkArea } from './walkarea.js';
 import { Doors, INDOOR_KINDS } from './doors.js';
 import { Indoors } from './indoors.js';
+import { plantShrubs, standProps, CAR_MAX_MOBILE } from './parked.js';
+import { streetLife } from './streetlife.js';
+import { nearLine } from './ways.js';
+import { bringRest } from './lateparts.js';
 import { MiniGames } from './minigames.js';
 import { makeBoard, makeBankBoard } from './noticeboard.js';
 import { UI } from './ui.js';
 import { Post } from './post.js';
-import { Path, makeBanners, Crowd, Traffic, BoothGates, CAR_COLORS } from './life.js';
+import { makeBanners } from './life.js';
 import { makeGatePosters } from './posters.js';
-import { Cast, PEOPLE, STUDENTS, HEROES, HERO, heroScale, portraits, castFiles, askFaces, play } from './characters.js';
+import { Cast, PEOPLE, HEROES, HERO, heroScale, portraits, castFiles, askFaces, play } from './characters.js';
 import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { GlassProbe } from './glassprobe.js';
@@ -41,7 +44,6 @@ import { AutoScale, scaleRules } from './autoscale.js';
 import { Memos, siteBoards } from './memos.js';
 import { onulBoards } from './onulboards.js';
 import { WalkLabels } from './labels.js';
-import { Bubbles } from './talk.js';
 import { FountainWater } from './water/fountain.js';
 import { BrookWater } from './water/brook.js';
 import { Birthday } from './birthday.js';
@@ -54,16 +56,15 @@ import { Decals } from './decals.js';
 import { Curbs } from './curbs.js';
 import { Verge } from './verge.js';
 import { Sound, VOLUME } from './audio.js';
-import { addTown, Street } from './town.js';
-import { CAR_BODY } from './carmesh.js';
-import { compileInSlices, compileLate, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile } from './warmup.js';
+import { addTown } from './town.js';
+import { compileInSlices, compilePasses, drawInSlices, paintTurn, watchContext, parallelCompile, compileAhead } from './warmup.js';
 import { GAME_LIST, GAME_SEASON, INDOOR_LIST, LIB_FLOORS } from './games.js';
 import { DigiCam } from './digicam.js';
 import { Cassette, TapeShop } from './tapes.js';
 import { BookTable } from './books.js';
 import { pickBooks } from './books97.js';
 import { ago } from './dolt.js';
-import { $, MOBILE, LITE, SKIP, GPULOG, HOG, DEVTEST, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, mulberry, countBy, polylineLength, closestOnSegment, placeMatrix } from './util.js';
+import { $, MOBILE, LITE, SKIP, GPULOG, HOG, DEVTEST, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, countBy } from './util.js';
 
 const canvas = $('#view');
 // ./?game=<key> (src/games.js): the start card of that mini game (quick, below)
@@ -135,26 +136,7 @@ const CARS = ['sedan', 'sedan2', 'hatch', 'tico', 'taxi', 'van'];
 const PROPS = ['lamp_double', 'lamp_quad', 'lamp_arm', 'flag_white', 'planter', 'stone_marker', 'sign_board', 'scooter',
   ...CARS.flatMap((k) => [`car_${k}`, `car_${k}_far`, `car_${k}_far2`]), 'payphone', 'bench', 'recycle_bin', 'guard_booth', 'barrier_arm', 'bollard', 'bollard_stone',
   'tent_kiosk', 'notice_board', 'haetae', 'parking_booth', 'bus', 'glass_board'];
-const CAR_FAR = 20;     // parked cars farther than this from the camera: their lighter models (a fifth of the triangles)
-// ... and farther than this, their lightest (440 triangles a car against 3,950): from the bird's-eye view over the gate
-// some 1,170 cars were in view, 4.5 M triangles of the lighter models (#226)
-const CAR_FAR2 = 60;
-// ... and farther than this, the lightest made lighter still (hedges.js shrubFar2 on it: some 110 triangles): from the
-// gate 1,220 cars were drawn at their lightest, 540 k triangles (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」)
-const CAR_FAR3 = 150;
-// phones: no parked car drawn farther than this (the 1997 aerial scans put 506 on the campus; from the gate some 460
-// were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)
-const CAR_MAX_MOBILE = 250;
-// m: the halls' cells a phone short of memory sets in round the view (as far as the loading screen's own, chunks.js
-// NEAR_R), and how far from it one is kept before it is taken out again (chunks.js stream). In the middle of the
-// campus the cells within 250 m are 62 MB of vertices, within 350 m 87 MB, within 450 m 100 MB, of 141 MB in all
-const LITE_REACH = 250, LITE_KEEP = 330;
-const LITE_TOWN = 300;                  // m north of the gate: nearer than this (or south of it) such a phone takes the town in
-const LITE_TOWN_KEEP = 380;             // ... and farther than this it takes it out again
-const SHRUB_R = { topiary_cone: 0.6, azalea_red: 0.62, pine_cloud: 0.3, topiary_dome: 1.0, topiary_egg: 1.15 };   // (walls, m at scale 1; the pine: its trunk)
 const FOREST_FAR = 1500;  // the far hills' crowns farther than this: 20 faces (terrain.js makeFarForest)
-const SHRUB_FAR = 25;   // shrubs, hedges and flower beds farther than this: theirs (blender/shrubs.py far_version)
-const SHRUB_FAR2 = MOBILE ? 50 : 80;    // and farther than this: that without its sprig cards, the body simplified (hedges.js)
 // the vegetation campus.json plants: two models of each tree species, one of each shrub (and its lighter one, _far)
 const treeFile = (sp, v) => `veg/${sp}_${v}.glb`, shrubFile = (k) => `veg/${k}.glb`;
 const treeFiles = (campus) => [...new Set(campus.trees.map((t) => t[0]))].flatMap((sp) => [treeFile(sp, 0), treeFile(sp, 1)]);
@@ -462,7 +444,7 @@ async function main() {
   // the shadow cache
   const kitCull = new KitCuller();
   // (phones: what 신촌's houses hide of the campus is not drawn from its streets, once the town is in: towncover.js)
-  let townCover = null, townIn = false;
+  const late = { cover: null, town: false };        // (src/lateparts.js writes it)
   shadows.wholeSets = (on) => { kitCull.shadowPass(on); chunks.shadowPass(on); };
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
     { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [], xRng: T.north.x_rng },
@@ -599,166 +581,13 @@ async function main() {
   ]);
   await texturesReady(Object.values(kits));     // the impostors are drawn from the tree models: their leaves and bark
   const forest = new Forest(scene, renderer, lib, kits, campus.trees, groundAt, kitCull, !SKIP.has('treemid') && await treeMidReady);
-  // (and their lighter models farther than SHRUB_FAR from the camera)
-  const shrubKits = {};
   const far2 = await far2Ready;
-  for (const k in shrubCounts) {
-    for (const f of [k, k + '_far']) shrubKits[f] = new InstancedKit(shrubScenes[f], lib, shrubCounts[k], { name: f });
-    if (far2) shrubKits[k + '_far2'] = new InstancedKit(shrubFar2(shrubScenes[k + '_far']), lib, shrubCounts[k], { name: k + '_far2' });
-  }
-  const m4 = new THREE.Matrix4();
-  for (const [k, x, y, sc, rot] of campus.shrubs) {
-    placeMatrix(m4, x, groundAt(x, y) - 0.05, y, rot, sc);
-    shrubKits[k].add(m4);
-    shrubKits[k + '_far'].add(m4);
-    shrubKits[k + '_far2']?.add(m4);
-  }
-  for (const k in shrubKits) { shrubKits[k].commit(); shrubKits[k].addTo(scene); }
-  for (const k in shrubCounts) {
-    kitCull.add(shrubKits[k].parts, { far: shrubKits[k + '_far'].parts, dist: SHRUB_FAR, far2: shrubKits[k + '_far2']?.parts, dist2: SHRUB_FAR2 });
-  }
+  plantShrubs({ scene, lib, campus, kitCull, groundAt, models: shrubScenes, counts: shrubCounts, far2 });      // (src/parked.js)
 
   // ---------------------------------------------------------------- props
   await stage('가로등과 벤치를 놓는 중…', 16);
-  const colliders = new Colliders();
-  for (const b of campus.buildings) colliders.addPolygon(wallOf(b));
-  for (const poly of campus.colliders || []) colliders.addPolygon(poly);     // parts outside the OSM outlines (백주년기념관's front block)
-  const carSets = [];                // the parked cars' culling sets (KitCuller.add): their reach on phones
-  {
-    const byKind = {};
-    for (const pr of campus.props) (byKind[pr[0]] ||= []).push(pr);
-    const rnd = mulberry(5);
-    const COLLIDE = { lamp_double: 0.25, lamp_quad: 0.25, lamp_arm: 0.25, flag_white: 0.12, planter: 0.5, stone_marker: 1.0, sign_board: 0.9, guard_booth: 1.05,
-      bollard: 0.12, bollard_stone: 0.14, tent_kiosk: 1.5, notice_board: 0.7, haetae: 0.95, parking_booth: 1.3, recycle_bin: 0.7 };
-    // a phone booth's walls in its own frame [towards the front from, to; to the left from, to] (m from its middle)
-    const BOOTH_WALLS = [[-0.5, 0.5, 0.51, 0.55], [-0.5, 0.5, -0.55, -0.51], [-0.5, -0.36, -0.55, 0.55]];
-    // (the 오토바이 parked before 제1공학관: the scooter the students ride, blender/bikes.py, on its stand)
-    const BIKE_PAINT = ['#b3262b', '#e6e4dc', '#1f3f8f', '#d2a81c', '#1b1b1e', '#1f6f66', '#8e9399', '#7a1f2c'];
-    for (const [kind, list] of Object.entries(byKind)) {
-      const src = P[kind === 'motorbike' ? 'scooter' : kind];
-      if (!src) continue;
-      const kit = new InstancedKit(src.scene, lib, list.length, { colors: true });
-      if (kind === 'payphone') banksLaid();
-      for (const pr of list) {
-        const [, x, y, rot] = pr;
-        // Blender models face -Y; campus rotation is the heading in the campus frame
-        const col = kind === 'motorbike' ? new THREE.Color(BIKE_PAINT[Math.floor(rnd() * BIKE_PAINT.length)]) : null;
-        kit.add(placeMatrix(m4, x, kind === 'payphone' ? boothFloor.get(pr) : groundAt(x, y), y, rot + (kind === 'motorbike' ? 0 : Math.PI / 2)), col);
-        // a bench (1.8 m by 0.62, facing rot): three circles along its length
-        if (kind === 'bench') for (const t of [-0.55, 0, 0.55]) colliders.addCircle(x - Math.sin(rot) * t, y + Math.cos(rot) * t, 0.38);
-        // a glass notice board (3.8 m by 0.36): five along its length
-        else if (kind === 'glass_board') for (const t of [-1.6, -0.8, 0, 0.8, 1.6]) colliders.addCircle(x - Math.sin(rot) * t, y + Math.cos(rot) * t, 0.25);
-        // a phone booth (1.1 m across, 1.0 m deep: blender/props.py BOOTH_W, BOOTH_D), walked into by its open front
-        // (towards rot): its two glass sides and its back, the back as deep as the phone and its shelf stand out
-        else if (kind === 'payphone') {
-          const fx = Math.cos(rot), fy = Math.sin(rot);
-          for (const [f0, f1, s0, s1] of BOOTH_WALLS)
-            colliders.addPolygon([[f0, s0], [f1, s0], [f1, s1], [f0, s1]].map(([f, t]) => [x + fx * f - fy * t, y + fy * f + fx * t]), true);
-        }
-        // a parked scooter (blender/bikes.py: 0.94 m behind its middle to 0.82 m before it, its body 0.5 m wide; the bars
-        // and mirrors, 0.70 m, are over a walker's hips): they stand side by side, so a row of them is a wall
-        else if (kind === 'motorbike') {
-          const fx = Math.cos(rot), fy = Math.sin(rot);
-          colliders.addPolygon([[0.82, 0.25], [-0.94, 0.25], [-0.94, -0.25], [0.82, -0.25]].map(([f, t]) => [x + fx * f - fy * t, y + fy * f + fx * t]), true);
-        }
-        else colliders.addCircle(x, y, COLLIDE[kind] ?? 0.55);
-      }
-      kit.commit();
-      kit.addTo(scene);
-      const set = kitCull.add(kit.parts);
-      if (kind === 'motorbike') carSets.push(set);        // (a car's: a phone draws none past CAR_MAX_MOBILE)
-    }
-    // parked cars
-    const carKits = {};
-    const PARKED_COLORS = [...CAR_COLORS, '#8c8f94'];
-    // (campus.json names each car's model and its colour in PARKED_COLORS: tools/build_campus.py, the cars' last pass)
-    const carCount = countBy(campus.cars, (c) => c[0]);
-    // (and their lighter models, blender/build.py car_*_far and car_*_far2: farther than CAR_FAR, CAR_FAR2 from the camera)
-    const farKits = {}, far2Kits = {}, far3Kits = {};
-    for (const [k, n] of Object.entries(carCount)) {
-      carKits[k] = new InstancedKit(P['car_' + k].scene, lib, n, { colors: true });
-      farKits[k] = new InstancedKit(P[`car_${k}_far`].scene, lib, n, { colors: true });
-      far2Kits[k] = new InstancedKit(P[`car_${k}_far2`].scene, lib, n, { colors: true });
-      if (far2) far3Kits[k] = new InstancedKit(shrubFar2(P[`car_${k}_far2`].scene), lib, n, { colors: true });
-    }
-    // each car stands on its four tyres: where they meet the ground (model frame, +X forward, three -Z left) ...
-    const tyres = {};
-    const tyresOf = (k) => tyres[k] ||= (() => {
-      const sc = P['car_' + k].scene, v = new THREE.Vector3(), xs = [], zs = [];
-      sc.updateMatrixWorld(true);
-      sc.traverse((o) => { if (/^wheel_/.test(o.name)) { o.getWorldPosition(v); xs.push(v.x); zs.push(v.z); } });
-      return xs.length ? { f: Math.max(...xs), r: Math.min(...xs), l: Math.min(...zs), rt: Math.max(...zs) } : { f: 1.4, r: -1.4, l: -0.75, rt: 0.75 };
-    })();
-    // ... and leans with the slope under them (pitch about its own Z, roll about its own X), so that on a drive's
-    // slope or a kerb no tyre sinks into the ground and none hangs over it
-    const carEuler = new THREE.Euler(0, 0, 0, 'YZX'), carQ = new THREE.Quaternion(), carP = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
-    const parkedMatrix = (k, x, y, ang) => {
-      const t = tyresOf(k), c = Math.cos(ang), s = Math.sin(ang);
-      const g = (lx, lz) => groundAt(x + lx * c + lz * s, y + lx * s - lz * c);      // model (x, z) -> campus
-      const fl = g(t.f, t.l), fr = g(t.f, t.rt), rl = g(t.r, t.l), rr = g(t.r, t.rt);
-      const pitch = Math.max(-0.3, Math.min(0.3, Math.atan2((fl + fr - rl - rr) / 2, t.f - t.r)));
-      const roll = Math.max(-0.3, Math.min(0.3, Math.atan2((fl + rl - fr - rr) / 2, t.rt - t.l)));     // + : the left side up
-      const mx = (t.f + t.r) / 2, mz = (t.l + t.rt) / 2;
-      const h = (fl + fr + rl + rr) / 4 - mx * Math.tan(pitch) + mz * Math.tan(roll);     // the plane under the tyres at the origin
-      carQ.setFromEuler(carEuler.set(roll, ang, pitch));
-      return m4.compose(carP.set(x, h, -y), carQ, ONE);
-    };
-    campus.cars.forEach(([k, x, y, ang, ci]) => {
-      const col = new THREE.Color(PARKED_COLORS[ci % PARKED_COLORS.length]);
-      parkedMatrix(k, x, y, ang);
-      carKits[k].add(m4, col);
-      farKits[k].add(m4, col);
-      far2Kits[k].add(m4, col);
-      far3Kits[k]?.add(m4, col);
-      // the walker's wall: the car's body in plan. (Two circles of 1 m till 2026-12-18: between them the walker's
-      // middle came 0.3 m inside a saloon's doors, and they stood half a metre out before a 티코's bumpers.)
-      // thin: no hall's inside, so the camera behind the walker passes over it (player.js insideBuilding)
-      const [bl, bw] = CAR_BODY[k] ?? CAR_BODY.sedan, fx = Math.cos(ang) / 2, fy = Math.sin(ang) / 2;
-      colliders.addPolygon([[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([f, t]) => [x + fx * f * bl - fy * t * bw, y + fy * f * bl + fx * t * bw]), true);
-    });
-    for (const k in carKits) {
-      for (const kit of [carKits[k], farKits[k], far2Kits[k], far3Kits[k]]) { if (!kit) continue; kit.commit(); kit.addTo(scene); }
-      carSets.push(kitCull.add(carKits[k].parts, { far: farKits[k].parts, dist: CAR_FAR, far2: far2Kits[k].parts, dist2: CAR_FAR2,
-        far3: far3Kits[k]?.parts ?? null, dist3: CAR_FAR3,
-        max: MOBILE ? CAR_MAX_MOBILE : 0 }));
-    }
-  }
-  for (const t of campus.trees) colliders.addCircle(t[1], t[2], 0.35 * t[3]);
-  // clipped shrubs: round boxwood, cones, bushes and azaleas are as wide as a person; low hedges are three overlapping circles
-  for (const [k, x, y, sc, rot] of campus.shrubs) {
-    if (k === 'hedge_low') {
-      const c = Math.cos(rot), s = Math.sin(rot);
-      colliders.addCircle(x, y, 0.42 * sc);
-      colliders.addCircle(x + c * 0.55 * sc, y + s * 0.55 * sc, 0.42 * sc);
-      colliders.addCircle(x - c * 0.55 * sc, y - s * 0.55 * sc, 0.42 * sc);
-    } else colliders.addCircle(x, y, (SHRUB_R[k] ?? 0.72) * sc);
-  }
+  const { colliders, carSets } = standProps({ scene, lib, campus, kitCull, groundAt, P, far2, boothFloor, banksLaid });     // (src/parked.js)
   const S = campus.statues;
-  colliders.addCircle(S.eagle.pos[0], S.eagle.pos[1], S.eagle.r ?? 4.2);       // the eagle's round dais (its brick ring is walked on)
-  for (const [b, r] of S.eagle.groups ?? []) {   // the four groups on the dais' edge, their wedges out on the ring
-    const a = b * Math.PI / 180;
-    colliders.addCircle(S.eagle.pos[0] + r * Math.sin(a), S.eagle.pos[1] + r * Math.cos(a), 0.6);
-  }
-  colliders.addCircle(S.underwood_statue.pos[0], S.underwood_statue.pos[1], 1.64);   // the rock-faced octagon (the lawn and curb round it are walked on; blender/statues.py UW_K)
-  if (S.fountain) colliders.addCircle(S.fountain.pos[0], S.fountain.pos[1], S.fountain.rim);   // 활천 basin's stone wall
-  if (S.court) {                                                                     // the two hoops of the 대강당 court
-    const c = Math.cos(S.court.rot), s = Math.sin(S.court.rot);
-    for (const sg of [-1, 1]) {
-      // portable stands (1997 aerial scans): their frames on the paving behind the boards; else posts behind the baselines
-      const ds = S.court.goals === 'portable' ? [[S.court.base[0] + 0.6, 0.75], [S.court.base[1] - 0.6, 0.75]] : [[1.0, 0.3]];
-      for (const [o, r] of ds) {
-        const d = sg * (S.court.L / 2 + o);
-        colliders.addCircle(S.court.pos[0] + c * d, S.court.pos[1] + s * d, r);
-      }
-    }
-  }
-  if (S.jokgu) {                                                                     // the net court's two posts
-    const J = S.jokgu, y = J.W / 2 + J.post;
-    for (const sg of [-1, 1]) colliders.addCircle(J.pos[0] - Math.sin(J.rot) * sg * y, J.pos[1] + Math.cos(J.rot) * sg * y, 0.15);
-  }
-  for (const [x, y, a] of S.pitch?.goals ?? []) {                                    // 대운동장's goalposts
-    for (const sg of [-1, 1]) colliders.addCircle(x - Math.sin(a) * sg * 3.72, y + Math.cos(a) * sg * 3.72, 0.15);
-  }
   const banners = makeBanners(campus.banners, lib);
   flagWind(lib);                    // the white flag's cloth stirs in the wind too (src/flags.js)
   scene.add(banners);
@@ -779,261 +608,12 @@ async function main() {
   // after the textures (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Patched first as the cells set in later
   // are (chunks.js onPrepare: the library's materials have the atmosphere's already), so that the programs are the
   // frame's; the scene's own compile below takes them as they are
-  if (parallelCompile(renderer)) {
-    const warm0 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-    const groups = Object.values(chunks.groups);
-    for (const g of groups) sunMap.patchScene(g);
-    renderer.setRenderTarget(warm0);
-    const early = groups.map((g) => renderer.compileAsync(g, camera, scene));
-    renderer.setRenderTarget(null);
-    Promise.all(early).catch(() => {}).finally(() => warm0.dispose());
-  }
+  compileAhead(renderer, Object.values(chunks.groups), camera, scene, (g) => sunMap.patchScene(g));
 
   // ---------------------------------------------------------------- life
   await stage('학생들이 등교하는 중…', 40);
-  const R = campus.baekyangro;
-  const center = new Path(R.pts, groundAt);
-  const eWalk = R.median + R.lane + R.curb + (R.verge || 0);      // inner edge of the sidewalk
-  // The crowd keeps off the parked cars and scooters and off 성산로. A walk of today's map crosses a car park of 1997 here and
-  // there (the parked cars are the 1997 scans': tools/cars97.py), and 백양로's own line starts 9 m out on 성산로's
-  // carriageway: the people walked through thirteen parked cars, and the street's cars drove through them at the
-  // gate. Each walk is cut to its longest stretch that keeps WALK_CLEAR off every parked car's body and off the
-  // carriageway (clearWalk). A footway left shorter than the 45 m a walk has to be (one that ran along a row of
-  // cars parked by the drive at 과학관's south-east corner) gives its place in the list to the next long footway: its place, so
-  // that the people of the other walks stay on theirs.
-  const WALK_CLEAR = 0.75;          // (people keep up to 0.4 m to a side of their line, and are half a metre wide)
-  const offWalk = (() => {
-    const CELL = 8, grid = new Map(), key = (i, j) => (i + 512) * 1024 + j + 512;
-    // (each a box [length, width, x, y, heading]: the parked cars' bodies, and the scooters parked before 제1공학관)
-    const put = (bl, bw, x, y, ang) => {
-      const k = key(Math.floor(x / CELL), Math.floor(y / CELL));
-      if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push([bl, bw, x, y, ang]);
-    };
-    for (const [k, x, y, ang] of campus.cars || []) put(...(CAR_BODY[k] ?? CAR_BODY.sedan), x, y, ang);
-    for (const [k, x, y, rot] of campus.props) if (k === 'motorbike') put(1.76, 0.5, x, y, rot);
-    const road = campus.town?.road, rp = road?.pts ?? [], far = (road?.half ?? 0) + 1.0;
-    const ry1 = Math.max(-Infinity, ...rp.map((q) => q[1])) + far;       // (성산로 lies south of everything walked here)
-    return (x, y) => {
-      const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
-      for (let a = i - 1; a <= i + 1; a++) {
-        for (let b = j - 1; b <= j + 1; b++) {
-          for (const [bl, bw, cx, cy, ang] of grid.get(key(a, b)) ?? []) {
-            const dx = x - cx, dy = y - cy, co = Math.cos(ang), si = Math.sin(ang);
-            if (Math.hypot(Math.max(0, Math.abs(dx * co + dy * si) - bl / 2), Math.max(0, Math.abs(-dx * si + dy * co) - bw / 2)) < WALK_CLEAR) return true;
-          }
-        }
-      }
-      if (y < ry1) for (let q = 1; q < rp.length; q++) if (closestOnSegment(x, y, rp[q - 1][0], rp[q - 1][1], rp[q][0], rp[q][1])[2] < far) return true;
-      return false;
-    };
-  })();
-  const clearWalk = (pts) => {
-    const cum = [0];
-    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const len = cum[cum.length - 1], n = Math.max(1, Math.ceil(len / 0.25));
-    const at = (s) => {
-      let i = 1;
-      while (i < cum.length - 1 && cum[i] < s) i++;
-      const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
-      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
-    };
-    let s0 = 0, s1 = -1, from = null, cut = false;
-    for (let k = 0; k <= n; k++) {
-      const s = len * k / n;
-      if (offWalk(...at(s))) { cut = true; from = null; continue; }
-      from ??= s;
-      if (s - from > s1 - s0) { s0 = from; s1 = s; }
-    }
-    if (!cut) return pts;                       // (as it was: most of them)
-    if (s1 <= s0) return [];
-    return [at(s0), ...pts.filter((_, i) => cum[i] > s0 + 0.01 && cum[i] < s1 - 0.01), at(s1)];
-  };
-  const paths = [];
-  for (const off of [eWalk + R.walk * 0.4, eWalk + R.walk * 0.68, -(eWalk + R.walk * 0.4), -(eWalk + R.walk * 0.68)]) paths.push(new Path(clearWalk(center.offset(off)), groundAt));
-  {
-    const long = (pts) => pts.length > 1 && polylineLength(pts) > 45;
-    const walks = campus.paths.filter((p) => p.kind === 'footway' && long(p.pts) && Math.abs(p.pts[0][0]) < 260 && p.pts[0][1] > -380 && p.pts[0][1] < 420);
-    const first = 26 - paths.length, spare = walks.slice(first);
-    for (const p of walks.slice(0, first)) {
-      let pts = clearWalk(p.pts);
-      while (!long(pts) && spare.length) pts = clearWalk(spare.shift().pts);
-      if (long(pts)) paths.push(new Path(pts, groundAt));
-    }
-  }
-  // (the one in 언더우드관's garden stands on the path that runs east-south-east from the statue: (58, 200), where it
-  // was, is the round shrub inside a hedged bed)
-  // (the fourth field: the place, for what they talk about there: talk.js PLACE; the one at (-96, -400) waits at 정문)
-  const groups = [[-42.6, -37.9], [-53.6, -65.4], [3, -58], [-2, -92], [-96, -400, 'gate'], [60, 195.6], [-48.2, -25.5], [12, -30], [-20, 30], [110, 150], [-87.5, -178.6]]
-    .map(([x, y, where]) => [x, y, groundAt(x, y), where]);
-  // people on the benches (about half of them taken, one to three to a bench; a third of that on phones) and the
-  // queue at 학생회관's phone booths: one on the phone in two of the three, two more waiting behind the middle one
-  const seats = [], lines = [];
-  // the bench before 백주년기념관 seats 승민 and 서연 (the hero's own place goes to someone else, so no one sits twice)
-  const savedHero = safeGet('y97-hero');
-  const duo = ['p01', 'p11'].filter((id) => id !== savedHero);
-  for (const id of ['p09', 'p10', 'p12']) if (duo.length < 2) duo.push(id);
-  {
-    const rnd = mulberry(41);
-    const SLOTS = [[], [[0], [-0.45], [0.45]], [[-0.42, 0.42], [-0.55, 0.02], [-0.02, 0.55]], [[-0.6, 0, 0.6]]];
-    // no more than SIT_NEAR people sitting within SIT_R m of each other (a row of full benches looked staged: 상뜰
-    // before 상대신관 had eight on four benches side by side). The draws stay, so no other bench changes.
-    const SIT_NEAR = 2, SIT_R = 25, sat = [];
-    for (const [kind, x, y, rot] of campus.props) {
-      if (kind !== 'bench') continue;
-      const r = rnd(), pick = rnd(), jit = rnd();
-      let n = MOBILE ? (r < 0.82 ? 0 : r < 0.94 ? 1 : 2) : r < 0.48 ? 0 : r < 0.72 ? 1 : r < 0.92 ? 2 : 3;
-      const near = sat.reduce((s, [sx, sy, k]) => s + (Math.hypot(sx - x, sy - y) < SIT_R ? k : 0), 0);
-      if (near) n = Math.max(0, Math.min(n, SIT_NEAR - near));      // (a bench alone keeps its three)
-      if (!n) continue;
-      sat.push([x, y, n]);
-      // the bench faces (cos rot, sin rot), its length runs along (-sin rot, cos rot); the seat's top is 0.43 m up
-      const slots = SLOTS[n][Math.floor(pick * SLOTS[n].length)], h = groundAt(x, y) + 0.43;
-      const fx = Math.cos(rot), fy = Math.sin(rot);
-      seats.push(slots.map((t, k) => ({ x: x - fy * t + fx * 0.03, y: y + fx * t + fy * 0.03, h,
-        heading: Math.atan2(fx, -fy) + (((jit * 7 + k * 0.37) % 1) - 0.5) * 0.22,
-        ...(Math.hypot(x + 39.94, y + 182.8) < 1 && slots.length === 2 ? { id: duo[k] } : {}) })));
-    }
-    // (the bank by 학생회관: the first booths in the list; a booth elsewhere is left free, so nobody here changes)
-    const phones = campus.props.filter((pr) => pr[0] === 'payphone');
-    const booths = phones.filter((pr) => Math.hypot(pr[1] - phones[0][1], pr[2] - phones[0][2]) < 4);
-    booths.forEach(([, x, y, rot], i) => {
-      if (booths.length > 1 && i === booths.length - 1) return;        // (one booth free)
-      const fx = Math.cos(rot), fy = Math.sin(rot), heading = Math.atan2(-fx, fy);
-      const at = (d, side = 0) => { const px = x + fx * d - fy * side, py = y + fy * d + fx * side; return { x: px, y: py, h: groundAt(px, py), heading }; };
-      const on = { ...at(0), h: standAt(x, y), phone: true };                         // (the one in the booth: in its middle, pager.js STAND)
-      lines.push(i === Math.floor((booths.length - 1) / 2) && !MOBILE ? [on, at(1.2, 0.1), at(2.05, -0.12)] : [on]);
-    });
-  }
-  cast.lateBags = true;             // (the bags fitted further down: the near ones there, the rest after the loading)
-  const crowd = new Crowd(scene, cast, [...STUDENTS, ...STUDENTS, 'p07', 'p08', 'p14'], paths, groups, MOBILE ? 40 : 110, 3, { seats, lines });
-  for (const p of crowd.people) shadows.addDynamic(p.a.holder);
-  // small talk over their heads; what they say follows the month (crowd.season)
-  crowd.season = season;
-  crowd.bubbles = new Bubbles($('#bubbles'), camera);
-  // 연세로's two sidewalks to 신촌 로터리 (campus.json town.walks): a crowd of their own, its own random stream; six
-  // walking on a phone. The walker is pushed out of them as out of the campus's people (their movers, in frame).
-  // Updated only while the view is within reach of them (life.js Crowd: 190 m), and once more after, to take them
-  // out of the scene.
-  // 신촌 로터리 (tools/sinchon_rotary.py town.waiting): standing about in front of 홍익문고 and 그레이스백화점 and at
-  // the two bus stops, alone (looking out for someone) or in twos and threes; fewer on the phone
-  const rotWait = campus.town?.waiting;
-  const rotGroups = rotWait ? rotWait.groups.filter((g, i) => !MOBILE || i % 3 === 0).map(([x, y]) => [x, y, groundAt(x, y)]) : [];
-  const rotLines = rotWait ? rotWait.singles.filter((s, i) => !MOBILE || i % 4 === 0)
-    .map(([x, y, fx, fy]) => [{ x, y, h: groundAt(x, y), heading: Math.atan2(fx, -fy) }]) : [];
-  const townCrowd = campus.town?.walks ? new Crowd(scene, cast, [...STUDENTS, ...STUDENTS, 'p08', 'p14'],
-    campus.town.walks.map((w) => new Path(w, groundAt)), rotGroups, MOBILE ? 6 : 30, 11, { lines: rotLines }) : null;
-  let townCrowdNear = () => false;
-  if (townCrowd) {
-    for (const p of townCrowd.people) shadows.addDynamic(p.a.holder);
-    townCrowd.season = season;
-    townCrowd.bubbles = crowd.bubbles;
-    townCrowd.shown = true;
-    const pts = [...campus.town.walks.flat(), ...rotGroups, ...(rotWait?.singles ?? [])], reach = 200;
-    const x0 = Math.min(...pts.map((q) => q[0])) - reach, x1 = Math.max(...pts.map((q) => q[0])) + reach;
-    const y0 = Math.min(...pts.map((q) => q[1])) - reach, y1 = Math.max(...pts.map((q) => q[1])) + reach;
-    townCrowdNear = (f) => f.x > x0 && f.x < x1 && -f.z > y0 && -f.z < y1;
-  }
-  // The crowd's bags (bags.js, fitted to each body) were ~0.7 s of the loading screen: those within BAG_NEAR of the
-  // gate, where the walk and the title's drift begin, are fitted here; the rest after the loading, the nearest first,
-  // a few ms of each frame (wearBags, in frame). The same geometry either way (characters.js wearBag)
-  cast.lateBags = false;
-  const lateBags = [];
-  {
-    const BAG_NEAR = 120, [sx, sy] = campus.spawn.pos, q = new THREE.Vector2();
-    for (const c of [crowd, townCrowd]) {
-      for (const p of c?.people ?? []) {
-        if (!p.a.bagLate) continue;
-        const at = p.path ? p.path.at(p.s, q) : q.set(p.x, p.y), d = Math.hypot(at.x - sx, at.y - sy);
-        if (d < BAG_NEAR) cast.wearBag(p.a); else lateBags.push([d, p.a]);
-      }
-    }
-    lateBags.sort((a, b) => b[0] - a[0]);        // (popped from the end: the nearest first)
-  }
-  const wearBags = (ms) => {
-    const t0 = performance.now();
-    while (lateBags.length && performance.now() - t0 < ms) cast.wearBag(lateBags.pop()[1]);
-  };
-  const lanes = [];
-  // one lane each way on the 1997 two-lane road (right-hand traffic); both bend out 0.5 m round the guard booth's
-  // island on the centre line (tools/build_campus.py BOOTH: 1.7 m across), the mirrors 0.3 - 0.4 m clear of its kerb
-  // and inside the carriageway's
-  const bo = R.booth;
-  const roundBooth = (s) => {
-    if (!bo) return 0;
-    const a = bo.s - bo.island[3] - 1.2, b = bo.s - bo.island[2] + 1.0;         // the island, nose to tail (+ margin)
-    const t = s < a ? 1 - (a - s) / 12 : s > b ? 1 - (s - b) / 12 : 1;
-    const u = Math.min(1, Math.max(0, t));
-    return u * u * (3 - 2 * u);
-  };
-  // The cars' ways are three loops (campus.json traffic, tools/build_campus.py TRAFFIC): up 백양로's northbound lane and,
-  // at the 삼거리 before 언더우드관, right up the east fork past 용재관 and round 성암관 and 대우관 별관 to the car park
-  // behind 대우관, or off that road at the fork east of 한경길 and round its two lanes, or left up the drive past 스팀슨관 and round the island there down to the stalls beside 핀슨관; into
-  // a stall, out again after a while, and back down the roads' other side into the southbound lane.  (An alumnus
-  // remembers no cars on the drives right beside 언더우드관 and 연희관, where the 2008 roadview's car went.)  One lane
-  // for every free stall: the loop with the way into that stall and the way out backwards spliced in (life.js Traffic).
-  let westLanes = 0;
-  const groundAt0 = groundAt;
-  const bikeLanes = [];                // the loops whole, no stall: the scooters' (life.js Traffic.addBikes)
-  {
-    // the lanes share their way out and back and each loop's stretch before its stalls, point for point: the ground
-    // there asked once for the lanes' heights every 2 m (Path)
-    const memo = new Map();
-    const groundAt = (x, y) => {
-      const k = x + ',' + y;
-      let h = memo.get(k);
-      if (h === undefined) memo.set(k, h = groundAt0(x, y));
-      return h;
-    };
-    const off = R.median + R.lane * 0.5, TR = campus.traffic;
-    const north = center.offset((s) => -(off + 0.5 * roundBooth(s)));            // (a point every 3 m)
-    const south = center.offset((s) => off + 0.5 * roundBooth(s));
-    if (TR) {
-      const n = Math.ceil((TR.s_out - 0.5) / 3), vLot = TR.v_lot ?? 2.8;
-      const head = north.slice(0, n), tail = south.slice(0, n).reverse(), free = Array(n).fill(Infinity);
-      for (const L of TR.loops.slice().reverse()) {                              // (west first: one car to each of its stalls)
-        if (L.name === 'west') westLanes = L.stalls.length;
-        {
-          const lane = new Path([...head, ...L.pts, ...tail], groundAt).setLimits([...free, ...L.v, ...free]).setTracks();
-          lane.loop = true;
-          bikeLanes.push(lane);
-        }
-        for (const st of L.stalls) {
-          const k = st.a.length + st.b.length - 2;
-          const pts = [...head, ...L.pts.slice(0, st.i + 1), ...st.a.slice(1), ...st.b.slice(1), ...L.pts.slice(st.j + 1), ...tail];
-          const lim = [...free, ...L.v.slice(0, st.i + 1), ...Array(k).fill(vLot), ...L.v.slice(st.j + 1), ...free];
-          const lane = new Path(pts, groundAt).setLimits(lim).setTracks();
-          lane.loop = true;                // (its two ends side by side at the gate)
-          const k0 = n + st.i, k1 = k0 + st.a.length - 1, k2 = k1 + st.b.length - 1;
-          // the stall's turn-off, the stall (stop there for a while) and where the way out backwards ends (stop, then on)
-          lane.det = [lane.cum[k0], lane.cum[k2]];
-          lane.rev = [lane.cum[k1], lane.cum[k2]];
-          lane.stops = [{ s: lane.cum[k1], park: true }, { s: lane.cum[k2] }];
-          lane.shared = st.i === st.j;     // (the way out ends where the way in began: a car may pass the stall by)
-          lanes.push(lane);
-        }
-      }
-    } else {
-      lanes.push(new Path(north, groundAt));
-      lanes.push(new Path(south.reverse(), groundAt));
-    }
-    memo.clear();
-    for (const l of [...lanes, ...bikeLanes]) l.heightFn = groundAt0;       // (the tracks: asked as the cars go)
-  }
-  // (more of them: the loop is nearly twice the two lanes' length and slow off 백양로, which still carries a few
-  // fewer than it did)
-  const runKinds = ['sedan', 'sedan2', 'hatch', 'tico', 'taxi', 'van'];
-  const traffic = new Traffic(scene, Object.fromEntries(runKinds.map((k) => [k, P['car_' + k]])), lanes,
-    campus.traffic ? (MOBILE ? 18 : 26) : 14, cast, STUDENTS.concat(['p07', 'p08', 'p14']), 9, westLanes,
-    Object.fromEntries(runKinds.map((k) => [k, [P[`car_${k}_far`], P[`car_${k}_far2`]]])));      // (their looks from off)
-  if (P.scooter) traffic.addBikes(scene, P.scooter, bikeLanes, MOBILE ? 3 : 5, cast, ['p01', 'p02', 'p04', 'p03', 'p01', 'p09', 'p13']);
-  for (const c of traffic.cars) shadows.addDynamic(c.root, c.len / 2 + 1.5);
-  crowd.cars = traffic.cars;          // (the walkers wait for a car across their way: life.js Crowd.carAhead)
-  const walkers = crowd.people.filter((p) => p.path);        // (the cars wait for them: life.js Traffic)
-  const gates = new BoothGates(scene, P.barrier_arm, R.booth, groundAt, shadows);
-  // 성산로's cars and city buses (src/town.js); the sound hears them with 백양로's
-  const street = campus.town && townG ? new Street(scene, campus.town, P, groundAt, { shadows }) : null;
-  const heard = { cars: street ? traffic.cars.concat(street.cars) : traffic.cars };
+  const { center, eWalk, crowd, townCrowd, townCrowdNear, lateBags, wearBags, traffic, walkers, gates, street, heard } =
+    streetLife({ scene, camera, campus, cast, shadows, P, groundAt, standAt, season, town: !!townG });     // (src/streetlife.js)
 
   // ---------------------------------------------------------------- player / UI / post
   await stage('가방을 메는 중…', 36);
@@ -1753,15 +1333,7 @@ async function main() {
   // ---------------------------------------------------------------- loop
   const clock = new THREE.Clock();
   let tAcc = 0, lastPlace = 0;
-  const onRoad = (x, y) => {
-    // distance to 백양로 centre line
-    let best = 1e9;
-    for (let i = 1; i < R.pts.length; i++) {
-      const [ax, ay] = R.pts[i - 1], [bx, by] = R.pts[i];
-      best = Math.min(best, closestOnSegment(x, y, ax, ay, bx, by)[2]);
-    }
-    return best < eWalk + R.walk + 1;
-  };
+  const B = campus.baekyangro, onRoad = nearLine(B.pts, eWalk + B.walk + 1);      // (within its sidewalks)
   let viewW = 0, viewH = 0;        // 0: size once on the first frame too
   let fixedDt = 0, recording = false;  // trailer recording: the loop is stepped by hand at a fixed frame time
   const crowdView = new THREE.Frustum(), crowdViewM = new THREE.Matrix4();
@@ -1864,7 +1436,7 @@ async function main() {
     // the shadow frustum follows the view in texel-snapped steps; people and cars are redrawn into it every frame
     shadows.update(focus, bird.active ? focus.y : camera.position.y - 10, span);
     if (MOBILE) for (const s of carSets) s.m2 = bird.active ? 0 : CAR_MAX_MOBILE ** 2;   // (the tour shows them all)
-    kitCull.update(camera, !!townCover?.look(camera.position, townIn && started && !bird.active));
+    kitCull.update(camera, !!late.cover?.look(camera.position, late.town && started && !bird.active));
     chunks.updateLod(camera.position);      // (the far cells' stand-ins: farlod.js)
     updatePcss(sun, post.hq);    // contact-hardening shadows on the desktop HQ path only
     if (bird.active) {
@@ -2030,7 +1602,7 @@ async function main() {
         if (townCrowd) townCrowd.view = crowdView;
       }
     },
-    kitCull, chunks, get townCover() { return townCover; }, autoScale,
+    kitCull, chunks, get townCover() { return late.cover; }, autoScale,
     // every cell of the halls and landmarks in (src/chunks.js), the textures at full size (materials.js laterFull),
     // the late bags, the heroes' portraits and the board's photos: the tools that shoot or bake wait for it
     get campusLoaded() { return chunks.loaded && chunks.farDone && texturesFull() && !lateBags.length && portraitsIn && boardIn; } };
@@ -2086,116 +1658,10 @@ async function main() {
   board.userData.pin().then(() => { boardIn = true; });
   window.__y97.sunFull = false;
   Promise.resolve(sunMap.full()).then(() => { window.__y97.sunFull = true; });      // (the baked shadows' full map: bakedshadow.js)
-  // the rest of the halls and landmarks, the nearest to the view first (src/chunks.js); each set in once its
-  // textures are in and its shaders compiled: then the walker's walls, the sun's shadows and the atmosphere take it
-  chunks.renderer = renderer;
-  chunks.camera = camera;
-  chunks.late = true;
-  chunks.onPrepare = (g) => {
-    g.traverse((o) => { for (const m of [].concat(o.material || [])) globalPatch(m); });
-    sunMap.patchScene(g, farScenery);
-    share(g);
-  };
-  chunks.onAdd = (meshes) => {
-    for (const o of meshes) {
-      if (steppedOver(o)) continue;
-      lazyBVH(o);
-      player.walls.push(o);
-    }
-    brookWater?.adopt(meshes);
-    shadows.added(meshes);
-  };
-  // (a cell taken out again on a phone short of memory: out of the walls, the outdoor ones too while a room is entered)
-  chunks.onDrop = (meshes) => {
-    const gone = new Set(meshes);
-    for (const walls of new Set([player.walls, indoors.saved?.walls])) {
-      if (!walls) continue;
-      let n = 0;
-      for (const o of walls) if (!gone.has(o)) walls[n++] = o;
-      walls.length = n;
-    }
-    brookWater?.drop(meshes);
-    shadows.added(meshes);
-  };
-  // (a phone short of memory: the cells round the view only, chunks.js stream)
-  if (!SKIP.has('stream')) chunks.stream(() => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; }, LITE ? LITE_REACH : Infinity, LITE ? LITE_KEEP : Infinity);
-  // (a phone short of memory sets in only the cells within LITE_REACH, and takes the others' stand-ins made already)
-  if (!LITE) chunks.startFar();
-  else if (!SKIP.has('far')) chunks.liteFar(MODELS + 'far/', () => { const f = bird.active ? bird.focus : camera.position; return [f.x, -f.z]; });
-  // what never moves out of the frame's matrix update (world.js holdStill): the cells' two groups (their meshes and
-  // stand-ins stand at the origin) and the kits' parts (they move their instances, never themselves)
-  for (const g of Object.values(chunks.groups)) holdStill(g);
-  for (const st of kitCull.sets) for (const d of [st.near, st.far, st.far2, st.far3]) if (d) for (const m of d.parts) if (m.parent === scene) holdStill(m);
-  // then the big textures at full size, where the loading screen had their smaller copies (materials.js laterFull)
-  // (and the late textures: the far trees' impostors drawn again with their leaves, the shadows with them)
-  (LITE ? chunks.nearIn : chunks.allIn).then(() => (SKIP.has('late') ? null : upgradeTextures())).then(() => {
-    const shows = (root, names) => { let y = false; root.traverse((o) => { if (o.isMesh && names.has(o.material?.name)) y = true; }); return y; };
-    const late = Object.keys(forest.impostors).filter((k) => shows(forest.kits[k], lib.lateNames));
-    if (late.length) forest.renderImpostorsOf(renderer, late);
-    shadows.invalidate();
-  });
-  // the town beyond the gate: its houses, 신촌 로터리's landmarks and signs, the bridge (campus_town.glb, 1.3 MB), down
-  // while the title card is up rather than on the loading screen (2026-11-16). __y97.townLoaded: for the tools that
-  // shoot or bake (tools/snapshots.mjs, tools/bake_sun_shadows.mjs)
-  window.__y97.townLoaded = !campus.town;
-  const cellsIn2 = LITE ? chunks.nearIn : chunks.allIn;
-  // (set in once its textures are in and its shaders compiled, as a late campus cell is: set in at once, the first
-  // look south linked its seven programs in one frame, a 90 - 120 ms gap)
-  const loadTown = () => (window.__y97.townReady ??= loadGLB(MODELS + 'campus_town.glb').then(async (g) => {
-    ev('동네 받음');
-    const hold = new THREE.Group();
-    addTown(hold, g, lib, terrain.material);
-    for (const o of hold.children) sunMap.patchScene(o, farScenery);
-    share(hold);
-    await texturesReady([hold]);
-    await compileLate(renderer, hold, camera, scene);
-    const parts = [...hold.children];
-    for (const o of parts) scene.add(o);
-    festivalBanner();
-    if (MOBILE && !SKIP.has('cover')) {
-      if (!townCover) {
-        const { blocks, landmarks = [] } = campus.town;
-        kitCull.cover = chunks.cover = townCover = new TownCover(solidMap(blocks, new Set(landmarks.map((d) => d.block))));
-        townCover.whole = SKIP.has('squares');
-        chunks.movers = [...traffic.cars, ...(street?.cars ?? [])];
-      }
-      const town = [];
-      for (const o of parts) o.traverse((m) => { if (m.isMesh) town.push(m); });
-      chunks.coverable = [...terrainTiles.children, ...patchGround.flatMap((t) => t.children), ...farTerrain.children, ...roadMeshes, ...amph,
-        ...banners.children, ...posters.children, board, ...town];
-      townIn = true;
-    }
-    return parts;
-  }).catch((e) => console.warn('no campus_town.glb:', e)).finally(() => { window.__y97.townLoaded = true; }));
-  // (what comes after the loading screen is in: a page that the browser closes before this died of it, loading.js)
-  if (!campus.town) cellsIn2.then(() => loading.settled());
-  else if (!LITE) Promise.all([loadTown(), cellsIn2]).then(() => loading.settled());
-  else {
-    // A phone short of memory: the town not behind the title card (an iPhone with 4 GB had its page closed there,
-    // seconds after the loading screen, 2026-12-16) but once the walk or the flight is under way and within LITE_TOWN
-    // of the gate. Its houses come into view then, as a late cell's halls do.
-    // Taken out again past LITE_TOWN_KEEP (its 27 MB of vertices were the largest part a long tour added, and an
-    // iPhone 13's page was closed 4.5 minutes into one: TECH_NOTE.md 「4 GB 아이폰」), and in again when the view comes
-    // back (the file from the browser's cache).
-    cellsIn2.then(() => loading.settled());
-    let town = null;                       // its parts in the scene
-    setInterval(() => {
-      if (!$('#intro').hidden) return;
-      const f = bird.active ? bird.focus : camera.position, north = -f.z - campus.spawn.pos[1];
-      if (town && north > LITE_TOWN_KEEP) {
-        for (const g of town) { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
-        town = null;
-        townIn = false;
-        chunks.coverable = [];
-        window.__y97.townReady = null;
-        ev('동네 치움');
-        return;
-      }
-      // (not while the cells a walk or a flight was set down among still come in, and no cell while the town does)
-      if (town || window.__y97.townReady || north > LITE_TOWN || chunks.arrivals.size) return;
-      chunks.hold = loadTown().then((parts) => { town = parts ?? null; }).finally(() => { chunks.hold = null; });
-    }, 1000);
-  }
+  // (src/lateparts.js)
+  bringRest({ renderer, scene, camera, campus, lib, chunks, kitCull, shadows, sunMap, forest, terrain, brookWater, player, indoors, bird, traffic, street, models: MODELS, late,
+    steppedOver, farScenery, share, festivalBanner,
+    coverable: [...terrainTiles.children, ...patchGround.flatMap((t) => t.children), ...farTerrain.children, ...roadMeshes, ...amph, ...banners.children, ...posters.children, board] });
 }
 
 main().catch((e) => {

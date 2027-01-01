@@ -284,7 +284,7 @@ def build_shrubs(args):
         reset_scene()
         ob = vegetation.make_shrub(k).build()
         export([ob], f'veg/{k}.glb', k, colors=True)
-        # farther than 25 m (web/src/main.js): a third of the cards, the body collapsed to 40 %
+        # farther than 25 m (web/src/parked.js): a third of the cards, the body collapsed to 40 %
         export(shrubs.far_version(ob), f'veg/{k}_far.glb', colors=True)
 
 
@@ -304,7 +304,7 @@ def build_cars(args):
         body = sharp_body(mb, 38)
         objs = with_wheels(body, wheels)
         export(objs, f'props/car_{k}.glb', 'car_' + k)
-        # the parked cars farther than 20 m (web/src/main.js): a fifth of the triangles. The 4 cm loft stations merged
+        # the parked cars farther than 20 m (web/src/parked.js): a fifth of the triangles. The 4 cm loft stations merged
         # where the panels bend less than 10 degrees (within each material, sharp edges kept: the windows, trims and
         # lamps stay as they were), the wheels collapsed to 40 %. Alike from 20 m on; at 15 m only the rims show it
         for o in objs:

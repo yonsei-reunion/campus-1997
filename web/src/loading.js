@@ -179,7 +179,7 @@ export const loading = {
 //            sessionStorage, written at every step and taken away when the load ends, when the page leaves (a reload
 //            by hand or by the page: pagehide) and while it is out of view (a phone drops a tab left in the background)
 //            The record stays past the end of the loading screen, till what comes down after it is in (the town, the
-//            halls' other cells: main.js calls settled()): the page of an iPhone with 4 GB was closed right there.
+//            halls' other cells: lateparts.js calls settled()): the page of an iPhone with 4 GB was closed right there.
 //            From then on it is a live record (beat() below): a page closed under the game is told the same way
 //   failed   main.js gave up (loading.fail)
 const STALL_MS = 40000, CHECK_MS = 5000;

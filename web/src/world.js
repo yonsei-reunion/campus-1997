@@ -401,7 +401,7 @@ export class KitCuller {
     this.lens = '';
     this.full = true;            // every set drawn whole (until the first update)
     this.enabled = true;
-    this.cover = null;           // what the town's houses hide besides (towncover.js), set by main.js on phones
+    this.cover = null;           // what the town's houses hide besides (towncover.js), set by lateparts.js on phones
   }
 
   // parts: InstancedMeshes sharing one transform list (an InstancedKit's parts, or an impostor's mesh), the first

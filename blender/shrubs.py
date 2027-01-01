@@ -478,7 +478,7 @@ def make_shrub(kind, seed=0):
 
 
 def far_version(ob, cards_kept=3, body_ratio=0.4):
-    """The shrub seen from afar (web/src/main.js SHRUB_FAR): split by material, one card in cards_kept left and the
+    """The shrub seen from afar (web/src/parked.js SHRUB_FAR): split by material, one card in cards_kept left and the
     body (not a tier trunk) collapsed to body_ratio of its faces. Returns the objects; ob is left as it was."""
     import bpy, bmesh
     far = ob.copy()

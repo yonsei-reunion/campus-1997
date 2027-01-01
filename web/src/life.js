@@ -513,7 +513,7 @@ export class Crowd {
     this.frame = 0;
     this.season = 'summer';        // main.js keeps it on the month picked
     this.bubbles = null;           // talk.js Bubbles (main.js); without it people still stop and wave, silently
-    this.cars = null;              // life.js Traffic's cars (main.js): the walkers wait for one across their way
+    this.cars = null;              // life.js Traffic's cars (streetlife.js): the walkers wait for one across their way
     this.talks = [];               // end times of the conversations going on
     this.cues = [];                // gestures timed to the lines: { at, p }
     this.says = [];                // who speaks when: { at, until, p } (they talk with their hands meanwhile)
@@ -564,7 +564,7 @@ export class Crowd {
     }
     return out;
   }
-  // Whether a walker at (x, y) going d is about to step into a car's way (this.cars: life.js Traffic's, main.js).
+  // Whether a walker at (x, y) going d is about to step into a car's way (this.cars: life.js Traffic's, streetlife.js).
   // A car's way: the band it brakes for walkers in (1.5 m either side of its line: Traffic.update), from its tail
   // to as far ahead as it goes in the next second or so; of a car standing, its body and a step round it. The cars
   // brake for a walker ahead in that band, but one coming at a car's side walked into it, and the car then drove
@@ -937,7 +937,7 @@ export class BoothGates {
     for (const g of this.arms) {
       let open = false;
       for (const c of traffic.cars) {
-        // (the cars heading its way: both ways are one loop now, main.js)
+        // (the cars heading its way: both ways are one loop now, ways.js carLoops)
         if (Math.cos(c.root.rotation.y) * g.fx + Math.sin(c.root.rotation.y) * g.fy < 0.5) continue;
         const dx = c.root.position.x - g.a.x, dy = -c.root.position.z - g.a.y;
         const along = dx * g.fx + dy * g.fy;          // < 0 still coming
@@ -953,11 +953,11 @@ export class BoothGates {
 // ---------------------------------------------------------------- traffic
 // Cars from blender/cars.py: wheels spin with the distance travelled, brake lights come on when slowing,
 // a seated driver (Quaternius 'sit' clip) behind the wheel; they keep their distance and stop for you.
-// A lane may carry a stall (main.js: det, rev, stops): the car turns off into it, stands there a while with its driver
+// A lane may carry a stall (streetlife.js: det, rev, stops): the car turns off into it, stands there a while with its driver
 // gone, backs out and drives on.
 // A lane may carry speed limits (Path.setLimits: the drives off 백양로, their bends, the car park) and the ground
 // under its wheel tracks (Path.setTracks): the car then stands on its four tyres, nose up on a climb and leaning
-// with a cross fall, as the parked ones do (main.js parkedMatrix).
+// with a cross fall, as the parked ones do (parked.js parkedMatrix).
 // 1997 paint: lots of white, silver and dark navy, the mid-90s dark green (진녹색), a few wine / gunmetal / gold
 export const CAR_COLORS = ['#eeeeea', '#f2f1ec', '#b9bdc3', '#a9aeb5', '#1b2333', '#2a2d33', '#6e1b1f', '#244a3a', '#1d3b30', '#3a3f45', '#b59a6a', '#2c4a78'];
 // sedan 쏘나타Ⅱ type, sedan2 프린스 type, hatch 프라이드 type, tico 티코 type, van 그레이스 type (blender/cars.py)
@@ -1037,7 +1037,7 @@ function walkerGrid(grid, walkers) {
 }
 
 export class Traffic {
-  // single: the first `single` lanes take one car each (a stall a car cannot pass by: main.js)
+  // single: the first `single` lanes take one car each (a stall a car cannot pass by: ways.js carLoops)
   // lighter: { kind: [far gltf, far2 gltf] } (their looks from off: carLooks above)
   constructor(scene, carGltfs, lanes, n = 12, cast = null, driverIds = [], rndSeed = 9, single = 0, lighter = {}) {
     this.scene = scene;

@@ -51,7 +51,7 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
    ```
    - 벽 · 옹벽 · 계단에 박힌 차와 누운 차는 게임 안에서 본다(벽은 랜드마크 메시라 외곽선에 없고, 차가 서는 면은 걷는 면이다). `page.evaluate` 에서 차마다(`campus.json` `cars` 는 `[모델, x, y, 방향, 색]`):
      - 벽: `__y97.player.walls` 에 광선을 쏜다. 지붕 높이에서 바퀴 면 위 0.35 m 까지 아래로 격자로, 차 길이를 따라 높이 0.5 · 0.9 m 에서 앞뒤로. 닿으면 박힌 것이다.
-     - 기울기: 네 바퀴 자리의 `__y97.player.groundAt(x, -y, 600)` 으로 앞뒤 · 좌우 각(`web/src/main.js` `parkedMatrix` 와 같은 식). `player.hf.height` 는 데크 · 테라스 위에서 땅이 아니다.
+     - 기울기: 네 바퀴 자리의 `__y97.player.groundAt(x, -y, 600)` 으로 앞뒤 · 좌우 각(`web/src/parked.js` `parkedMatrix` 와 같은 식). `player.hf.height` 는 데크 · 테라스 위에서 땅이 아니다.
    - 주차장마다 위에서 찍어 본다: `--spec` 에 그 무리의 가운데를 겨냥한 카메라(`fov` 50, 높이는 무리 폭 / (2 tan 25°)).
    - 고치는 곳: 차의 자리는 `tools/build_campus.py`(과 스캔으로 읽은 `tools/cars97.py` · `tools/cars97_new.json`). 차를 빼도 뽑기는 그대로 두고 `'gone'` 을 붙여 마지막 패스가 빼게 한다(다른 차의 모델 · 색이 안 바뀜). 새 차는 목록 끝에. 주차선은 `campus.json` `parking` → `campus_landmarks.glb` 라 고치면 `-- landmarks` 를 다시.
    - 땅 자체가 비탈인 줄(오르막 길가)은 차가 땅과 나란히 기운 것이라 그대로 둔다. 주차면 가장자리의 지형 마디 몇 개가 높은 길 쪽에 떠 있어 코가 들린 것은 그 마디를 주차면에 맞춘다(마디를 하나씩 찍어 보고 고른다. 길의 바퀴 칸이 쓰는 마디를 건드리면 빌드 로그의 `traffic tilt` 가 늘어난다).

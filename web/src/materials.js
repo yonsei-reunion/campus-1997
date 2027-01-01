@@ -40,7 +40,7 @@ export function upload(t) {
 
 // Desktops: the big textures that have a phone's copy (tools/mobile_textures.py: the close ground and walls, the sky)
 // come as that copy first, so the loading screen waits for 6 MB of them instead of 17 MB, and the full images come
-// after it, once every cell of the halls is in (main.js upgradeTextures): each texture's image is swapped in place,
+// after it, once every cell of the halls is in (lateparts.js: upgradeTextures): each texture's image is swapped in place,
 // its tiled copies (tiled) and the packs drawn from it (packTextures) with it.
 const later = [];                       // { t, url (versioned), srgb, flipY, max, done }
 const copiesOf = new WeakMap();         // texture -> its tiled copies

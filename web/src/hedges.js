@@ -102,7 +102,7 @@ export function hedgeEdit(species) {
   };
 }
 
-// A shrub from farther still (main.js SHRUB_FAR2): its lighter model (blender/shrubs.py far_version) without the sprig
+// A shrub from farther still (parked.js SHRUB_FAR2): its lighter model (blender/shrubs.py far_version) without the sprig
 // cards and with a body of fewer faces. From the gate a phone drew some 1,500 hedge pieces and 2,000 other shrubs at
 // their _far models (400 k triangles), nearly all of them more than 50 m off, where a 0.6 m hedge is a few pixels
 // high and the cards' fringe less than one. The body's corners are welded by place first (the model splits them

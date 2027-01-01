@@ -96,7 +96,7 @@ export async function compileInSlices(renderer, root, camera, target, onSlice, {
   onSlice?.((objs.length - done) / objs.length);
 }
 
-// What is set in after the loading screen (a campus cell: chunks.js, the town: main.js), compiled before it is drawn:
+// What is set in after the loading screen (a campus cell: chunks.js, the town: lateparts.js), compiled before it is drawn:
 // with KHR_parallel_shader_compile in the background, else a few links at a time between the frames (compileInSlices),
 // not all in the frame that first shows it. `root` need not be in `scene` yet: drawn with the scene's lights and fog.
 let lateTarget = null;
@@ -112,6 +112,18 @@ export async function compileLate(renderer, root, camera, scene) {
     await c;
     ev('늦은 컴파일 끝');
   } else await compileInSlices(renderer, root, camera, warm, null, { budget: 8, scene });
+}
+
+// groups compiled in the background, where the browser does that, while the page goes on loading; prepare(group): what has
+// to be on its materials first, for the programs to be the frame's
+export function compileAhead(renderer, groups, camera, scene, prepare) {
+  if (!parallelCompile(renderer)) return;
+  const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  groups.forEach(prepare);
+  renderer.setRenderTarget(warm);
+  const early = groups.map((g) => renderer.compileAsync(g, camera, scene));
+  renderer.setRenderTarget(null);
+  Promise.all(early).catch(() => {}).finally(() => warm.dispose());
 }
 
 // The material three's shadow pass draws a mesh with (WebGLShadowMap getDepthMaterial, three r170), for its program:

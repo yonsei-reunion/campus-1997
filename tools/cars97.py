@@ -184,7 +184,7 @@ NEW_CARS = {                  # 구역 이름: [(x, y, 방향, 크기, 밝기)] 
 }
 NEW_LOTS = {}                 # 칸 이름: dict(paint, stalls=[(x, y, 방향 rad)], lines=[[x0, y0, x1, y1]])
 
-TONES = {'w': [0, 1, 2, 3], 'd': [4, 5, 9, 7, 6, 11, 8]}     # (web/src/main.js PARKED_COLORS: 흰 · 은 / 짙은 색)
+TONES = {'w': [0, 1, 2, 3], 'd': [4, 5, 9, 7, 6, 11, 8]}     # (web/src/parked.js PARKED_COLORS: 흰 · 은 / 짙은 색)
 
 # 넷째: 구역 도우미(west · nw · east · med)가 차 하나씩 읽은 새 줄(tools/cars97_new.json: 구역마다 on · pad · cars [x, y, 방향, 크기, 밝기, 표지]).
 # on 이 거짓인 구역은 넣지 않음(게임의 땅이 1997년과 달라 차가 기울거나 잔디 · 건물에 걸림: 고증 2.10 「남은 한계」), pad 면 차 밑을 아스팔트로

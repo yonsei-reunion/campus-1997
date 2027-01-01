@@ -98,7 +98,7 @@ def flag_white():
 # 40 degrees off at 112 px a metre; the December 2010 roadview of the same booth face on: 0.46 times as wide as high;
 # the 1996 - 1999 scans' box: 2.1 - 2.3 m, its top a metre square).  The parts' heights (2026-11-24) are the photo's
 # rows under the booth's top at 112 px a metre (the booth 10.5 m from the camera: tools/appen97.py); the first ones
-# were read at 97 px a metre, the foot taken to show where the hedge hides its lowest 0.45 m.  web/src/main.js walls
+# were read at 97 px a metre, the foot taken to show where the hedge hides its lowest 0.45 m.  web/src/parked.js walls
 # the walker by the same numbers (BOOTH_WALLS there).
 BOOTH_W, BOOTH_D, BOOTH_H = 1.10, 1.00, 2.40
 BOOTH_PHONE_Y = BOOTH_D / 2 - 0.07          # the phone's back on the board of the back wall (build.py hangs it there)

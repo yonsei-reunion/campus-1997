@@ -1660,7 +1660,7 @@ export const castFiles = (ids) => [...RIGS, ...ids].map((n) => PEOPLE_DIR + n + 
 const REMADE = { 'emote-yes': waveClip, 'interact-right': girdleClip };
 
 export class Cast {
-  // lateBags: make() leaves a bag's fitting for wearBag (main.js: the crowd far from the gate, after the loading screen)
+  // lateBags: make() leaves a bag's fitting for wearBag (streetlife.js: the crowd far from the gate, after the loading screen)
   constructor() { this.models = {}; this.rigs = {}; this.near = NEAR; this.nearFaces = nearFaces; this.frames = FRAMES; this.faceTest = TEST; this.lateBags = false; }      // (near, nearFaces, frames, faceTest: for looking from a console)
 
   async load(ids, onEach) {

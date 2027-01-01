@@ -250,7 +250,7 @@ export class BrookWater extends RippledWater {
     return out;
   }
 
-  // The water's meshes among those just set into the scene (main.js: the landmarks' cells as they come in): this
+  // The water's meshes among those just set into the scene (main.js, lateparts.js: the landmarks' cells as they come in): this
   // material on them, and for each vertex where it is on the brook, how fast the water runs there and how white.
   adopt(meshes) {
     for (const o of meshes) {

@@ -2747,7 +2747,7 @@ print('daewoo west drive along the wing %.2f -> %.2f m, %.1f %%; back %.2f -> %.
 # yellow edge lines and no centre line, two cars passing slowly.  The 2008 skyview has the same drive all the way.
 # (The other fork, right at the 삼거리 past 용재관 towards 노천극장, is as real, 2381332 · 2381343; the game has 용재관's
 # azalea bank over its first 30 m and unshaped ground beyond: left for later, 「남은 한계」.)
-# So: one loop for the cars (web/src/main.js joins it to 백양로's two lanes at s_out): off the northbound lane, left
+# So: one loop for the cars (web/src/ways.js carLoops joins it to 백양로's two lanes at s_out): off the northbound lane, left
 # through the kerb's gap, up the drive on its right-hand side, in by the car park's cross aisle, round the two aisles
 # and out again, down the drive on the other side and right into the southbound lane.  The drive's middle is OSM's,
 # rounded at the corners, held off the halls' walls (연희관's west wing stood 2.9 m from it) as far as the asphalt
@@ -6115,7 +6115,7 @@ _o = np.array([-20 - _q.x, 35 - _q.y]) / _q.distance(Point(-20, 35))
 P('bench', _q.x + _o[0] * 0.6, _q.y + _o[1] * 0.6, math.atan2(_o[1], _o[0]))
 # 백양로: on the sidewalk's outer edge against the planting strip, halfway between two ginkgos, the long side along the
 # road and the seat towards it, as under the cherries by the road to 핀슨관 (2003_봄_백양로끝_핀슨관길_벚나무.jpg); out
-# of the walkers' lines 0.4 and 0.68 of the way across the sidewalk (web/src/main.js).  (They stood across the
+# of the walkers' lines 0.4 and 0.68 of the way across the sidewalk (web/src/streetlife.js).  (They stood across the
 # sidewalk, one of them in its middle.)
 BENCH_DEPTH = 0.62                                   # (blender/props.py bench: its footprint, seat front to back posts)
 for (s0, side) in ((256.0, -1), (298.0, -1), (502.0, 1)):
@@ -6273,7 +6273,7 @@ LOT_C_CARS[0] = (*(_lc0 + _lcd * 0.3), LOT_C_CARS[0][2])
 for k_, (u_, v_, h_) in zip(range(_lc_nf, len(LOT_C_CARS)), LOT_C_BACK):
     LOT_C_CARS[k_] = (*(_lc0 + _lcd * u_ + _lcn * v_), _lca + h_ if h_ == 0.0 else math.atan2(-_lcn[1], -_lcn[0]))
 print('정문 동쪽 잔디 주차: photo row %.1f m, front %d cars %.1f m apart, %d behind' % (_lc_span, _lc_nf, _lc_sp, len(LOT_C) - _lc_nf))
-for k_, (x, y, a) in enumerate(LOT_C_CARS):     # the first is the photo's red car (web/src/main.js PARKED_COLORS[6])
+for k_, (x, y, a) in enumerate(LOT_C_CARS):     # the first is the photo's red car (web/src/parked.js PARKED_COLORS[6])
     if k_ == 0 or rng3.random() < 0.85:
         kind_ = rng3.choice(['sedan', 'sedan', 'hatch', 'taxi']) if k_ else 'hatch'
         cars.append([kind_, round(x, 2), round(y, 2), round(a + rng3.uniform(-.06, .06), 3),
@@ -8247,7 +8247,7 @@ for _ax, _ay, _az, _sd in ((0.82, -1.5, 1.0, 1), (-0.82, -5.5, 1.0, -1)):
                               s=round(BOOTH['s'] - _ay, 2), side=_sd))
 
 # 중앙도서관 앞: OSM's walks through the 1997 beds are the later layout (the beds are lawn now); the 1997 walks go
-# first, so that the crowd (web/src/main.js) walks the slant one
+# first, so that the crowd (web/src/ways.js crowdWalks) walks the slant one
 def lib_osm_walk(p_):
     return p_['kind'] in ('footway', 'path', 'steps', 'pedestrian') and len(p_['pts']) > 1 \
         and LIB_BEDS.buffer(1.0).contains(LineString(p_['pts']).centroid)
