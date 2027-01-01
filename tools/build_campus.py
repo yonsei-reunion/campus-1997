@@ -62,6 +62,7 @@ import libwest97
 import libnorth97
 import libbeds97
 import centsw97
+import yjramp97
 import yongjae97
 import ridge97
 import fieldhill97
@@ -12242,11 +12243,13 @@ _n1_bank, _n1_walk = seongsan97.bank97_ground()
 # 1997: tools/west_ground.py EDGE97_OSM, 고증 4.12.1)
 _n1_edge = west_ground.field_edge_ground(out['paths'])
 # (제2 · 제3공학관 사이의 낮은 정원 · 마당: tools/engyard97.py, 고증 3.8.2; '_n1q': no bare earth of the lot's edge on its lawns)
+_yjr_paint = yjramp97.paint()                # (용재관 현관 앞 비탈길: its old line's paving out, the 1997 one's in; 고증 3.13.1)
 _e9y_paint, _e3s_paint = engyard97.paint(), eng3south97.paint()     # (... and 제3공학관 남쪽의 계단 양쪽: tools/eng3south97.py, 고증 3.8.4)
 for _nm1, _gs1 in (('_n1g', _n1['lawn'] + [_n1_walk, _n1_edge['lawn']]), ('_n1a', _n1['asphalt'] + [_n1_edge['asphalt']]), ('_n1d', [_n1_bank]),
                    ('_n1p', [_n1_edge['paved']]),
                    ('_n1g', _e9y_paint['lawn'] + _e3s_paint['lawn']), ('_n1q', _e9y_paint['lawn'] + _e3s_paint['lawn']),
                    ('_n1p', _e9y_paint['paved'] + _e3s_paint['paved']),
+                   ('_n1g', _yjr_paint['lawn']), ('_n1p', _yjr_paint['paved']), ('_n1a', _yjr_paint['asphalt']),
                    ('_n1e', _n1_edge['bare'])):
     for _g1 in _gs1:
         for _q1 in getattr(_g1, 'geoms', [_g1]):
@@ -12471,6 +12474,7 @@ def curb_runs(F3):
                            [engyard97.edges(), eng3south97.edges()] +                             # (제2 · 제3공학관 사이의 낮은 정원 · 마당: the walls are the edge)
                            [bill97.WALL.buffer(0.5), bill97.STAIR_POLY.buffer(0.3)] +   # (빌링슬리관 남동 귀퉁이: the wall and the flight are the edge)
                            [appen97.EDGE_LINE.buffer(0.35)] +                # (아펜젤러관 곁 동쪽 찻길: the band west of the asphalt flush)
+                           [yjramp97.RAMP.buffer(0.6)] +                     # (용재관 현관 앞 비탈길: its own kerbs, blender/landmarks.py yj_ramp)
                            [ANNEX_PORTAL] +                                  # (상대별관 현관 앞: the planters and the upper flight are the edge)
                            [l_.buffer(0.7) for l_ in alumni97.wall_lines()] +   # (동문회관 둘레의 옹벽: the wall is the edge)
                            [LineString(xy(q) for q in w_['geometry']).buffer(WID[w_['tags']['highway']] / 2 + 1.5)
@@ -13998,6 +14002,18 @@ out['med_west']['quads'] += SANGE['quads']
 out['annex_flight'] = SANGE['flight']
 print('상대별관 앞 아랫계단 둘레:', SANGE['info'], '; deck %d triangles; the ground over it by at most %.3f m' % (
     len(_se_d['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in _se_d['v'])))
+# 용재관 현관 앞 비탈길 (tools/yjramp97.py, reference/고증/3.13.1 「진달래동산 비탈길」): the concrete slope from the level ground
+# before the porch down to the east fork, level across, in a deck over six cells of the grid (its beds' banks eased into the
+# ground as it was), the two nodes inside them and four beside the slope down under it.  After everything that read the
+# ground; with 의료원 서쪽's surfaces (terrain_drape, walked)
+YJRAMP = yjramp97.grade(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, sample, lambda H_, x_, y_: sswalk97.top(H_, NEAR_HALF, NEAR_STEP, x_, y_))
+_yr_d = dwb_deck(YJRAMP['cells'], YJRAMP['poly'], YJRAMP['h'], sub=8)
+_yr_n0 = len(out['med_west']['top']['v'])
+out['med_west']['top']['v'] += _yr_d['v']
+out['med_west']['top']['f'] += [[i_ + _yr_n0 for i_ in f_] for f_ in _yr_d['f']]
+out['yj_ramp'] = YJRAMP['ramp']
+print('용재관 현관 앞 비탈길:', YJRAMP['info'], '; deck %d triangles' % len(_yr_d['f']))
+assert YJRAMP['over'] < 0.02, YJRAMP['over']
 # (독수리상 안쪽, EAGLE97 above: the azaleas of the round beds as first laid out, r 9.5, go; the beds of 1997 are planted
 # on the same 1.1 m staggered grid with their own draws, clear of the trunks and of the groups' wedges on the diagonals)
 _n_old = len(out['shrubs'])
@@ -14510,6 +14526,7 @@ out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground
 print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
     len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
 print('학생회관 별관 · 덱 앞마당:', annexyard97.plant(out, find_at, AUD_RAMP_BAND))
+print('용재관 현관 앞 비탈길:', yjramp97.plant(out, find_at))
 # 세운 차끼리 겹친 곳 (tools/cars97.py step_apart, reference/고증/2.10): 스캔에서 읽은 자리에 게임의 차 모형을 놓으면 이웃한 두
 # 차의 모서리가 겹치는 데가 있다(2026-12-18 에 열세 쌍, 0.05 ~ 0.31 m²). 겹친 두 차만 서로 반대로 비켜 놓는다. 맨 끝에:
 # 땅 · 심기 · 차로는 옮기기 전의 자리로 이미 정해졌고, 뽑기 없음
@@ -14528,7 +14545,7 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 's3_slab', 'parking', 'stimson_front', 
                 'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'seomunway', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
-                'seongam_floor', 'alumni_flights', 'annex_flight'}
+                'seongam_floor', 'alumni_flights', 'annex_flight', 'yj_ramp'}
 outputs.json('data/campus.json', out)
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
 # (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)

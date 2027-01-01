@@ -2325,41 +2325,6 @@ def walk_mesh():
     return mb
 
 
-def step_walk(mb, width, t_end, gfn, rise=0.15, tread_min=0.32, mat='stone_step', kerb_mat='concrete', kerb=0.15):
-    """Steps that go down a bank with the ground, in a builder's local frame: from the origin (on the level ground, z 0)
-    along -y to t_end.  A riser wherever the highest ground across the walk has fallen one rise under the tread (never
-    two closer than tread_min), so that every tread sits on the bank, at most a rise over it; each tread a solid block
-    down into the ground; a low kerb either side stepping down with the treads; walked on as one ramp through the
-    nosings.  gfn: local_ground(mb)."""
-    hw = width / 2
-    g = lambda t: across(gfn, -hw - kerb, hw + kerb, -t)
-    z, t, last = 0.0, 0.0, 0.0
-    nose = [(0.0, 0.0)]                                  # (t, z) of each riser's top edge
-    while t < t_end:
-        t += 0.05
-        if g(t) <= z - rise and t - last >= tread_min:
-            nose.append((t, z))
-            z -= rise
-            last = t
-    if len(nose) < 2:
-        return 0
-    ends = [n_[0] for n_ in nose[1:]] + [t_end]
-    zs = [0.0] + [n_[1] - rise for n_ in nose[1:]]
-    for (t0, _), t1, zt in zip(nose, ends, zs):
-        if t0 == 0.0 and zt == 0.0 and t1 - t0 > 0.0:
-            t0 = max(0.0, t1 - 1.2)                      # (on the level ground: only the head tread)
-        lo = min(min(gfn(x_, -tt) for x_ in (-hw - kerb, 0.0, hw + kerb) for tt in (t0, t1)), zt) - 0.6
-        mb.box((0.0, -(t0 + t1) / 2, (zt + lo) / 2), (width, t1 - t0 + 0.02, zt - lo), mat)
-        for sg in (-1, 1):                               # the kerbs, a step down with each tread
-            mb.box((sg * (hw + kerb / 2), -(t0 + t1) / 2, (zt + 0.12 + lo) / 2), (kerb, t1 - t0 + 0.02, zt + 0.12 - lo), kerb_mat)
-    W_ = lambda lx, ly, lz: tuple(mb.xf @ Vector((lx, ly, lz)))
-    pts = nose + [(t_end, zs[-1])]
-    for (ta, za), (tb, zb) in zip(pts, pts[1:]):
-        WALK_FACES.append([W_(-hw, -ta + 0.05, za), W_(hw, -ta + 0.05, za), W_(hw, -tb - 0.05, zb), W_(-hw, -tb - 0.05, zb)])
-    print('용재관 진달래동산 계단: %d risers over %.1f m, %.2f m down' % (len(nose) - 1, t_end, -zs[-1]))
-    return len(nose) - 1
-
-
 def stair_flight(mb, x, y_face, width, zl, n=8, mat='stone_granite', landing=1.8, tread=0.36, flare=0.35,
                  cheek=0.0, cheek_mat=None, newel=False, rail=False, ground=-1.2, zbot=-0.15, gfn=None, maxrise=0.18,
                  rail_mat='metal_dark', risers=None, recess=1.2, foot_slab=True):
@@ -7737,26 +7702,7 @@ def yongjae():
     generic.parapet_and_roof(mb, world2(K), zk, st, rnd, clutter=False)
     out.append(mb)
 
-    # ------------------------------------------------------------------ the steps down the 진달래동산
-    # (tools/build_campus.py YJ_WALK: from the canopy north-north-west down the bank to the east fork; reference/고증/3.13
-    # 「진달래동산」: the walk and its steps, the ground laid on one grade along them).  One short flight at the level
-    # ground's edge (2026-11-17, before) kept its landing at the floor 0.3 - 0.6 m over the bank, its east side up to 1 m,
-    # and left the rest a paved slope of 25 - 37 %: the steps now go down with the ground all the way, a riser wherever
-    # the ground under the walk has fallen one rise, so that every tread sits on the bank
-    mb = MeshBuilder('lm_yongjae_flight')
-    du, dv = -7.0, 9.0
-    dl = math.hypot(du, dv)
-    du, dv = du / dl, dv / dl
-    wx, wy = U(-4.0, 22.8, 0)[:2]                      # (on the level ground, the walk's bend)
-    dx, dy = du * ca - dv * sa, du * sa + dv * ca      # the walk's direction (world): local -y
-    mb.xf = local_frame(wx, wy, math.atan2(dx, -dy), z0)
-    walk = next((p_['pts'] for p_ in CAMPUS.get('paths', []) if p_.get('w') == 2.6 and len(p_['pts']) == 3
-                 and math.hypot(p_['pts'][1][0] - wx, p_['pts'][1][1] - wy) < 0.3), None)
-    # (the flight stops at the east fork's kerb, 4.2 m short of where the walk's line meets the drive: the last treads lay
-    # on the asphalt of the junction, where the 1997 aerial photo, frame 26/15, has the walk run out into the open road)
-    t_end = math.hypot(walk[2][0] - wx, walk[2][1] - wy) - 0.6 - 4.2 if walk else 11.0
-    step_walk(mb, 2.6, t_end, local_ground(mb), mat='stone_step', kerb_mat='concrete')
-    out.append(mb)
+    # (the concrete slope from the level ground before the porch down to the east fork: yj_ramp)
     return out
 
 
@@ -8040,6 +7986,61 @@ def bank_flight(M, name, label):
         mb.box((cx, -(L - pw / 2), (lo + cop(L) + 0.15) / 2), (pw, pw, cop(L) + 0.15 - lo), 'stone_granite',
                mats={'top': 'stone_trim'})
     print('%s: %d risers of %.3f m, %.2f m down, %.2f m long' % (label, N, r, r * N, L))
+    return [mb]
+
+
+def yj_ramp():
+    """The concrete slope from the level ground before 용재관's porch down to the east fork (campus.json yj_ramp, tools/yjramp97.py;
+    reference/고증/3.13.1 「진달래동산 비탈길」): level across between its two edges, a low kerb either side; the joint along its middle and
+    those across it are open gaps over the deck under it (the photo of 2004 has the one along the middle).  Walked."""
+    M = CAMPUS.get('yj_ramp')
+    if not M:
+        return []
+    mb = MeshBuilder('lm_yj_ramp')
+    kw, kh = M['kerb']
+    W, E = ([Vector((p[0], p[1])) for p in M[k]] for k in ('west', 'east'))
+    N, GAP = 3, 0.008                                        # (steps in a section; half a joint's width)
+    at = lambda P, k, f: P[k].lerp(P[k + 1], f)
+    Z = lambda k, f: [a + (b - a) * f for a, b in zip(M['z'][k], M['z'][k + 1])]      # (at five points from the west edge to the east one)
+    v3 = lambda p, z: (p.x, p.y, z)
+    nk = len(W) - 1
+    rows = []                                                # (the kerbs' sections: west edge, east edge, height)
+    for k in range(nk):
+        L = (at(W, k, 0.5) + at(E, k, 0.5) - W[k] - E[k]).length
+        for q in range(N):
+            f0, f1 = q / N, (q + 1) / N
+            g0 = f0 + (GAP / L if q == 0 and k else 0.0)
+            g1 = f1 - (GAP / L if q == N - 1 and k < nk - 1 else 0.0)
+            a0, b0, a1, b1, z0, z1 = at(W, k, g0), at(E, k, g0), at(W, k, g1), at(E, k, g1), Z(k, g0), Z(k, g1)
+            m = GAP / (b0 - a0).length
+            for h, u0, u1 in ((0, 0.0, 0.25), (1, 0.25, 0.5 - m), (2, 0.5 + m, 0.75), (3, 0.75, 1.0)):
+                mb.face([v3(a0.lerp(b0, u0), z0[h]), v3(a0.lerp(b0, u1), z0[h + 1]), v3(a1.lerp(b1, u1), z1[h + 1]), v3(a1.lerp(b1, u0), z1[h])],
+                        'concrete', smooth='slab')         # (one surface either side of the middle joint)
+            a0, b0, a1, b1, z0, z1 = at(W, k, f0), at(E, k, f0), at(W, k, f1), at(E, k, f1), Z(k, f0), Z(k, f1)
+            for h in range(4):
+                u0, u1 = h / 4, (h + 1) / 4
+                WALK_FACES.append([v3(a0.lerp(b0, u0), z0[h]), v3(a0.lerp(b0, u1), z0[h + 1]),
+                                   v3(a1.lerp(b1, u1), z1[h + 1]), v3(a1.lerp(b1, u0), z1[h])])
+            rows.append((a0, b0, z0))
+    rows.append((W[-1], E[-1], M['z'][-1]))
+    for (a0, b0, za), (a1, b1, zb) in zip(rows, rows[1:]):
+        for p0, p1, sg, z0, z1 in ((a0, a1, 1.0, za[0], zb[0]), (b0, b1, -1.0, za[-1], zb[-1])):
+            d = (p1 - p0).normalized()
+            o = Vector((d.y, -d.x)) * (kw * sg)              # (out from the slope: west of the west edge, going down)
+            o = o if o.dot((a0 - b0) * sg) > 0 else -o
+            i0, i1, o0, o1 = p0, p1, p0 + o, p1 + o
+            top = [v3(i0, z0 + kh), v3(i1, z1 + kh), v3(o1, z1 + kh), v3(o0, z0 + kh)]
+            WALK_FACES.append(top if sg > 0 else top[::-1])  # (stepped over: player.js stepBehind)
+            for f_ in (top,
+                       [v3(i0, z0 - 0.1), v3(i1, z1 - 0.1), v3(i1, z1 + kh), v3(i0, z0 + kh)],
+                       [v3(o0, z0 + kh), v3(o1, z1 + kh), v3(o1, z1 - 0.45), v3(o0, z0 - 0.45)]):
+                mb.face(f_ if sg > 0 else f_[::-1], 'concrete_warm')
+    for a, b, z, back in ((W[0], E[0], M['z'][0], False), (W[-1], E[-1], M['z'][-1], True)):      # (its two ends)
+        out_ = (a - b).normalized() * kw
+        front = [(a.lerp(b, h / 4), a.lerp(b, (h + 1) / 4), z[h], z[h + 1]) for h in range(4)]
+        for p, q, zp, zq in front + [(a + out_, a, z[0] + kh, z[0] + kh), (b, b - out_, z[-1] + kh, z[-1] + kh)]:
+            f_ = [v3(p, zp - 0.3), v3(q, zq - 0.3), v3(q, zq), v3(p, zp)]
+            mb.face(f_[::-1] if back else f_, 'concrete_warm')
     return [mb]
 
 

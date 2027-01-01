@@ -248,6 +248,11 @@ def heights(c):
     if 'yj_bank_stair' in c and 'z0' in c['yj_bank_stair']:
         m = c['yj_bank_stair']                         # (용재관 앞 둑 계단: its head tread at the top end of its line)
         A(m, 'z0', *m['top'])
+    if 'yj_ramp' in c:                                 # (용재관 현관 앞 비탈길: each section's level at five points across, tools/yjramp97.py)
+        m = c['yj_ramp']
+        for k, (a, b) in enumerate(zip(m['west'], m['east'])):
+            for i, w in enumerate((0.0, 0.25, 0.5, 0.75, 1.0)):
+                A(m['z'][k], i, a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w)
     for m in c.get('alumni_flights', []):              # (동문회관 앞 비탈의 세 계단: their head treads, as yj_bank_stair)
         A(m, 'z0', *m['top'])
     if 'annex_flight' in c:                            # (상대별관 앞 아랫계단: its head at the drive, tools/sangeast97.py)
