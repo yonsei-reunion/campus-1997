@@ -7,7 +7,7 @@
   ],
   "far": "assets/textures/sun_shadow_far.webp",
   "lite": "assets/textures/sun_shadow_2k.webp",
-  "sha": "8c54c268da1269ddf9ebebb1e08d64d8450d1753"
+  "sha": "b3a4ceca6975890afb3b230ee97c5fd5b10c33ff"
  },
  "assets/hdri/env_1k_nosun.hdr": {
   "copy": "assets/hdri/env_1k_nosun.webp",
