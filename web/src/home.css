@@ -57,6 +57,12 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
 .start:hover { background: #1a4aa8; }
 .start:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b2559; }
 .start:focus-visible, .tab-list a:focus-visible, .act:focus-visible, .news-line:focus-visible, .more:focus-visible, .card-tile:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.start-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.start.about { background: #fff; color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue), 0 4px 0 #b9c6e2; }
+.start.about::after { content: none; }
+.start.about:hover { background: #eef3fc; }
+.start.about:active { box-shadow: inset 0 0 0 2px var(--blue), 0 1px 0 #b9c6e2; }
+@media (max-width: 520px) { .start-row { gap: 10px; } .start-row .start { flex: 1 1 auto; padding: 0 16px; font-size: 20px; } }
 .start-note { margin: 12px 0 0; font-size: 13px; color: var(--mute); }
 
 /* ------------------------------------------------------------ 탭 막대 (붙어 다님) */
@@ -65,7 +71,8 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
 #news, #tab-news { --ac: var(--bk-orange); --ac-ink: var(--bk-orange-ink); }
 #games, #tab-games { --ac: var(--bk-red); --ac-ink: var(--bk-red-ink); }
 #cards, #tab-cards, .card-view { --ac: var(--bk-plum); --ac-ink: var(--bk-plum-ink); }
-#about, #tab-about { --ac: var(--bk-green); --ac-ink: var(--bk-green-ink); }
+#map, #tab-map { --ac: var(--bk-blue); --ac-ink: var(--bk-blue); }
+#about { --ac: var(--bk-green); --ac-ink: var(--bk-green-ink); }
 #tapes, #tab-tapes { --ac: var(--bk-leaf); --ac-ink: var(--bk-leaf-ink); }
 .tabs-in { max-width: 960px; margin: 0 auto; padding: 0 16px; height: var(--bar); display: flex; align-items: center; gap: 12px; }
 .tab-list { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; height: 100%; align-items: stretch; }
@@ -86,7 +93,7 @@ h1 span { display: block; margin-top: 10px; font-size: .46em; letter-spacing: 0;
   .start.mini { padding: 0 14px; font-size: 15px; }
   .start.mini::after { display: none; }
   .tab-list { gap: 0; }
-  .tab-list a { padding: 0 9px; font-size: 14.5px; }
+  .tab-list a { padding: 0 6.5px; font-size: 14.5px; }
   .tab-list a[aria-selected='true'] { border-radius: 0 0 0 12px; }
 }
 
@@ -181,6 +188,31 @@ main { max-width: 960px; margin: 0 auto; padding: 30px 16px 40px; }
 .news-body figcaption { font: 400 14px/1.5 var(--title); color: var(--ink); margin: 6px 0 0; }
 .news-body figcaption::before, .features figcaption b::before { content: '↑'; margin-right: 5px; font-family: var(--font); font-weight: 700; }
 .news-foot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 16px 0 0; font-size: 14px; }
+
+/* ------------------------------------------------------------ 지도: 웹 지도처럼 넓은 판(src/maptab.js) */
+.map-box {
+  position: relative; width: min(1240px, 100vw - 32px); margin-left: 50%; transform: translateX(-50%); overflow: hidden;
+  height: clamp(420px, calc(100dvh - var(--bar) - 150px), 860px); border: 1px solid #cfd3da; border-radius: 10px; background: #dcebc9;
+  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+}
+.map-wait { position: absolute; inset: 0; display: grid; place-items: center; }
+.map-card { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); display: flex; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 16px rgba(0, 0, 0, .3); }
+.map-shot { flex: none; width: 104px; object-fit: cover; }
+.map-body { flex: 1; min-width: 0; padding: 13px 14px 14px; }
+.panel .map-body h3 { margin: 0 26px 0 0; font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.panel .map-body h3::before { content: none; }
+.map-kind { margin: 1px 0 10px; font-size: 13px; color: var(--mute); }
+.map-kind:empty { margin: 0 0 4px; }
+.map-note { margin: -4px 0 10px; font-size: 13.5px; line-height: 1.5; color: #34404f; }
+.map-body .walk { min-height: 38px; padding: 0 16px; font-size: 14.5px; }
+.map-body .act:not(.walk) { min-height: 38px; }
+.map-close { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #6a7380; font-size: 15px; }
+.map-close:hover { background: #eee; }
+@media (max-width: 620px) {
+  .map-box { width: 100vw; border-width: 1px 0; border-radius: 0; height: clamp(380px, calc(100dvh - var(--bar) - 130px), 760px); }
+  .map-card { left: 10px; right: 10px; width: auto; bottom: 10px; }
+  .map-scale:has(~ .map-card:not([hidden])) { visibility: hidden; }
+}
 
 /* ------------------------------------------------------------ 미니 게임 */
 .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px 20px; padding: 4px 8px; }

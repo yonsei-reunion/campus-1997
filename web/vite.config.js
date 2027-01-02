@@ -151,6 +151,23 @@ function memoryCards(url) {
   };
 }
 
+// 지도(src/mapview.js: 첫 페이지의 「지도」 탭과 게임의 지도)가 그리는 땅 · 길 · 건물 · 이름: 게임의 자료에서 뽑음(tools/webmap.mjs, 1초쯤)
+const WEB_MAP = 'virtual:web-map';
+function webMapModule() {
+  const at = (f) => new URL(f, import.meta.url).pathname;
+  const game = at('./public/data/campus.json'), full = at('../data/campus.json'), tex = at('./public/assets/textures');
+  return {
+    name: 'web-map',
+    resolveId(id) { return id === WEB_MAP ? `\0${WEB_MAP}` : null; },
+    async load(id) {
+      if (id !== `\0${WEB_MAP}`) return null;
+      for (const f of [game, full, `${tex}/ground_splat.png`, `${tex}/ground_splat_town.png`]) this.addWatchFile(f);
+      const { webMap } = await import('../tools/webmap.mjs'), read = (f) => JSON.parse(readFileSync(f, 'utf8'));
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(webMap(read(game), read(full), tex)))});`;
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   const hashes = command === 'serve' ? {} : assetHashes();
   const build = command === 'serve' ? 'dev' : buildId();
@@ -161,7 +178,7 @@ export default defineConfig(({ command }) => {
   };
   return {
     base: './',
-    plugins: [memoryCards(versioned), {
+    plugins: [memoryCards(versioned), webMapModule(), {
       name: 'drop-whole-halls',
       apply: 'build',
       writeBundle(out) { outDir = out.dir; },

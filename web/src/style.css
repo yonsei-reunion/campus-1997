@@ -246,11 +246,8 @@ body.film #datestamp { display: block; }
 .mapwrap { background: var(--paper); padding: 18px; border-radius: 6px; position: relative; max-width: 96vw; }
 .mapwrap h2 { margin: 0; padding-right: 90px; font-family: var(--head); font-weight: 800; letter-spacing: -.01em; color: var(--mint-ink); }
 .maphint { margin: 2px 0 8px; padding-right: 90px; font-size: 13px; color: #5c6572; }
-.maptabs { display: flex; gap: 6px; margin: 8px 0 4px; }
-.maptabs button { flex: none; border: 2px solid var(--ink); border-radius: 999px; padding: 5px 14px; background: #efe9da; color: #5c6572;
-  font: 700 14px var(--title); cursor: pointer; }
-.maptabs button[aria-selected='true'] { background: var(--ink); color: #fff; }
-#bigmap { width: min(80vh, 88vw); height: min(80vh, 88vw); display: block; cursor: pointer; border-radius: 4px; touch-action: none; }
+#mapview .map-box { width: min(1240px, 92vw); height: min(860px, calc(100vh - 130px)); border-radius: 6px; }
+.map-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #5c6572; }
 
 /* ------------------------------------------------------------ pause: the walk's menu */
 /* mini games and the notes · news on one side, the season and the screen on the other (one column on a phone); the
@@ -554,7 +551,7 @@ body.birds #stick { display: none; }
 #gl-lost button { font: inherit; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--mint); color: var(--ink); cursor: pointer; }
 
 /* phones (upright or sideways): the HUD keeps 메뉴 · 지도 · 1인칭 · 쪽지 쓰기; 쪽지 목록 and 날아가기 are in the menu.
-   The map takes the whole screen (upright like the campus, main sheet fitted to it), and the tour bar folds its
+   The map takes the whole screen, and the tour bar folds its
    settings under 「설정」 */
 @media (max-width: 640px), (max-height: 500px) {
   #hudbtns #memolistbtn, #hudbtns #birdbtn { display: none; }      /* (쪽지 쓰기 · 사진 찍기 side by side) */
@@ -563,19 +560,11 @@ body.birds #stick { display: none; }
     padding: calc(10px + var(--st)) calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl)); }
   .mapwrap h2 { font-size: 20px; padding-left: 4px; }
   .maphint { font-size: 12px; padding-left: 4px; margin-bottom: 6px; }
-  .maptabs { margin: 6px 0 2px; padding-left: 4px; }
-  .maptabs button { padding: 4px 12px; font-size: 13px; }
-  #bigmap { flex: 1 1 0; min-height: 0; width: 100%; height: auto; }
+  #mapview .map-box { flex: 1 1 0; min-height: 0; width: 100%; height: auto; }
   #mapview .close { top: calc(8px + var(--st)); right: calc(8px + var(--sr)); }
   #tourbar .tour-bar button.more { display: inline-block; }
   #tourbar:not(.tb-more) .tour-bar button.opt { display: none; }
   #tourbar.tb-more .tour-bar button.more { background: rgba(255,255,255,.3); }
-}
-
-/* (an upright phone: the map's 「안으로 들어갈 수 있는 곳」 on a line of its own) */
-@media (max-width: 640px) {
-  #mapindoor { display: block; }
-  #mapindoor .sep { display: none; }
 }
 
 /* 신촌역 안으로 (main.js askSubway): the question, and the black the way in and out goes through */

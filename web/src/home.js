@@ -1,9 +1,10 @@
-// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 미니 게임 · 실내 · 추억 카드 · 테이프 · 게임 소개를 탭으로, 게임 시작은 play.html.
-// 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다. 탭마다 주소가 있다: #notes(기본) · #news · #news/<날짜> · #games ·
-// #indoor · #cards · #cards/<id> · #tapes · #tapes/<앨범> · #about · #credits(게임 소개의 자료 출처). 탭의 내용은 그 탭을
-// 처음 열 때 받는다. 캐릭터 탭이던 #people · #people/<id> 는 people.html(캠퍼스 사람들)로 넘긴다.
+// 첫 페이지(index.html): 최근 쪽지 · 새 소식 · 지도 · 실내 · 미니 게임 · 테이프 · 추억 카드를 탭으로, 게임 소개는 「게임 시작」 옆의
+// 단추로, 게임 시작은 play.html. 빨리 열리게 3D(three)도 게임 모듈도 읽지 않는다. 판마다 주소가 있다: #notes(기본) · #news ·
+// #news/<날짜> · #map · #map/<이름이나 x,y> · #indoor · #games · #tapes · #tapes/<앨범> · #cards · #cards/<id> · #about ·
+// #credits(게임 소개의 자료 출처). 판의 내용은 그것을 처음 열 때 받는다. 캐릭터 탭이던 #people · #people/<id> 는 people.html(캠퍼스 사람들)로 넘긴다.
 //   쪽지: DoltHub notes 를 새것부터(읽기만. 붙이기 · 떼기는 게임 안에서만: src/memos.js)
 //   새 소식: DoltHub releases(src/releases.js, 쓰기는 로컬에서 tools/news_db.mjs)
+//   지도: 1997년 캠퍼스와 신촌 거리, 누른 자리에서 걷기 시작(src/maptab.js, 자료는 vite.config.js 의 virtual:web-map)
 //   추억 카드: campus.json 의 landmarks 에서 카드에 쓰는 것만 뽑은 모듈(vite.config.js 의 virtual:memory-cards)
 //   테이프: 태림레코드의 테이프(data/tapes.json)를 앨범별로 YouTube 플레이어로(src/tapetab.js)
 import '@fontsource/jua/400.css';
@@ -41,9 +42,9 @@ function copyBtn(label, url) {                 // (url: 주소, 또는 누를 �
 }
 
 // ------------------------------------------------------------------ tabs
-const TABS = ['notes', 'news', 'games', 'indoor', 'cards', 'tapes', 'about'];
+const TABS = ['notes', 'news', 'map', 'indoor', 'games', 'tapes', 'cards', 'about'];      // (about: 탭 막대가 아니라 머리의 단추)
 const loaded = new Set();
-const loaders = { notes: loadNotes, news: loadNews, games: loadGames, indoor: loadIndoor, cards: loadCards, tapes: loadTapeTab, about: loadAbout };
+const loaders = { notes: loadNotes, news: loadNews, map: loadMap, games: loadGames, indoor: loadIndoor, cards: loadCards, tapes: loadTapeTab, about: loadAbout };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [head, sub] = h.split('/');
@@ -52,13 +53,14 @@ function route() {
   for (const t of TABS) {
     $(`#${t}`).hidden = t !== tab;
     const a = $(`#tab-${t}`);
-    a.setAttribute('aria-selected', t === tab);
-    if (t === tab) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    a.setAttribute(t === 'about' ? 'aria-expanded' : 'aria-selected', t === tab);
+    if (t === tab && t !== 'about') a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   const ready = loaded.has(tab) ? Promise.resolve() : (loaded.add(tab), loaders[tab]());
   if (tab === 'news') ready.then(() => openDate(sub || null));
   if (tab === 'cards') ready.then(() => openCard(sub || null));
   else if ($('#card-view').open) $('#card-view').close();
+  if (tab === 'map') ready.then(() => mapTab?.open(sub || null));
   if (tab === 'tapes') ready.then(() => tapeTab?.open(sub || null));
   else tapeTab?.stop();
   if (head === 'credits') ready.then(() => $('#credits').scrollIntoView({ block: 'start' }));
@@ -72,7 +74,8 @@ for (const t of TABS) {
     if (location.hash !== `#${t}`) history.pushState(null, '', `#${t}`);
     route();
     const nav = $('.tabs');
-    if (scrollY > nav.offsetTop) scrollTo({ top: nav.offsetTop, behavior: 'instant' });
+    // (지도는 화면을 꽉 채워 보게, 게임 소개는 머리의 단추에서 아래로: 탭 막대가 맨 위에 오도록)
+    if (scrollY > nav.offsetTop || t === 'map' || t === 'about') scrollTo({ top: nav.offsetTop, behavior: 'instant' });
   });
 }
 
@@ -189,6 +192,13 @@ async function openDate(date) {
     }
     if (on) requestAnimationFrame(() => li.scrollIntoView({ block: 'nearest' }));
   }
+}
+
+// ------------------------------------------------------------------ 지도 (누른 자리에서 걷기 시작)
+let mapTab = null;
+async function loadMap() {
+  try { mapTab = await (await import('./maptab.js')).mountMap($('#map'), { copyBtn }); }
+  catch (e) { console.error(e); $('.map-wait').textContent = '지도를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.'; }
 }
 
 // ------------------------------------------------------------------ 미니 게임

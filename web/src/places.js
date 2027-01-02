@@ -31,6 +31,23 @@ export function hallAt(halls, x, y) {
   }
   return best;
 }
+// what a spot away from the memory spots is called (the HUD's 「지금 여기」, ui.js placeName, and the first page's map,
+// maptab.js). c: { walk_open, markers } as in campus.json
+export function groundName(c, halls, x, y, onRoad = false) {
+  if (c.walk_open && y < -470) {           // past the gate's crossing: 신촌 (연세로: no name of 1997 found) and 신촌 로터리 (its buildings' fronts)
+    let tm = null, td = 35;
+    for (const m of c.markers || []) {
+      if (m.pos[1] > -470) continue;
+      const d = Math.hypot(m.pos[0] - x, m.pos[1] - y);
+      if (d < td) { td = d; tm = m; }
+    }
+    if (tm) return tm.name === '신촌 로터리' ? tm.name : `${tm.name} 앞`;
+    return y > -925 ? '신촌' : '신촌 로터리';
+  }
+  if (onRoad) return '백양로';
+  const hall = hallAt(halls, x, y);
+  return hall ? `${hall} 앞` : '신촌 캠퍼스';
+}
 // how far x, y is from the nearest wall of the hall called name (Infinity: no such hall)
 export const hallDist = (halls, name, x, y) => Math.min(...halls.filter((h) => h.name === name).map((h) => polyDist([x, y], h.footprint)));
 // a building whose flights give on a court too narrow to stand back in (의과대학: between its two halls, a wall 6 m
@@ -45,8 +62,7 @@ export const hallDist = (halls, name, x, y) => Math.min(...halls.filter((h) => h
 // between them
 const STAND = { 의과대학: { at: [146.8, -291.9], face: [133.5, -328.0] }, 용재관: { at: [66.0, 112.0], face: [84.0, 118.0] },
   북문: { at: [25.5, 918.0], face: [15.0, 915.0] }, 무악학사: { at: [141.0, 1156.6], face: [133.5, 1176.0] } };
-// the places 350 - 600 m north of the campus map's sheet (campus.json markers): the map shows them in an inset
-// (ui.js) and the tour pins them as it does the memory spots (main.js)
+// the places 350 - 600 m north of the campus (campus.json markers): the tour pins them as it does the memory spots (main.js)
 export const NORTH = ['북문', '무악학사'];
 
 // the title card's list in areas, in the order a walk up from the gate meets them (main.js: one optgroup each, names in

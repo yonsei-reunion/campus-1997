@@ -47,7 +47,7 @@ import { WalkLabels } from './labels.js';
 import { FountainWater } from './water/fountain.js';
 import { BrookWater } from './water/brook.js';
 import { Birthday } from './birthday.js';
-import { startPlaces, NORTH, AREAS, OTHER_AREA } from './places.js';
+import { startPlaces, hallsOf, groundName, NORTH, AREAS, OTHER_AREA } from './places.js';
 import { SunMap, bakeSunMap } from './bakedshadow.js';
 import { Blobs } from './blobs.js';
 import { Birds } from './birds.js';
@@ -64,6 +64,7 @@ import { Cassette, TapeShop } from './tapes.js';
 import { BookTable } from './books.js';
 import { pickBooks } from './books97.js';
 import { ago } from './dolt.js';
+import { parseAt } from './startat.js';
 import { $, MOBILE, LITE, SKIP, GPULOG, HOG, DEVTEST, newerDeploy, safeGet, safeSet, copyButton, gameUrl, GAMES, countBy } from './util.js';
 
 const canvas = $('#view');
@@ -184,7 +185,8 @@ for (const [pick, text, copy] of [['#game-url-pick', '#shoot-url', '#shoot-copy'
   copyButton($(copy), () => gameUrl(sel.value));
 }
 // ./?memo=<id> (the first page's 「그 자리로 가기」), ./?game=<key> (its 「바로 시작」) and ./?card=<id> (a memory card's
-// 「그 자리로 가기」: the walk starts at that card's spot): a start card instead of the whole
+// 「그 자리로 가기」: the walk starts at that card's spot), ./?place=<name> and ./?at=<x>,<y>[,<yaw>] (a place, or any spot,
+// picked on the first page's map: startat.js): a start card instead of the whole
 // title card (#intro.quick, style.css): what is waiting, then who and which view, and the season unless the note (the
 // season it was put in) or the game (games.js GAME_SEASON) says it. Its button goes once the campus is in (main);
 // 「출발할 곳 · 다른 게임 고르기」 leaves it for the whole card. Either way the address loses the parameter.
@@ -194,11 +196,13 @@ const quick = (() => {
   const ik = q.get('indoor') ?? '', lf = /^library([1-6])$/.exec(ik);
   const indoor = memo === null && !game && !tour ? (lf ? ik : INDOOR_LIST.find(([k]) => k === ik)?.[0] ?? null) : null;
   const cardId = memo === null && !game && !tour && !indoor ? q.get('card') : null;
-  if (memo === null && !game && !tour && !indoor && cardId === null) return null;
+  const free = memo === null && !game && !tour && !indoor && cardId === null;
+  const placeName = free ? q.get('place') || null : null, at = free && !placeName ? parseAt(q.get('at')) : null;
+  if (free && !placeName && !at) return null;
   const intro = $('#intro'), card = $('#quick'), row = $('#quick-go-row');
   const when = $('#when-ask'), whenHTML = when.innerHTML, ask = $('#hero-ask'), askText = ask.textContent;
   const [kick, title, desc] = ['.quick-kicker', '.quick-title', '.quick-desc'].map((k) => card.querySelector(k));
-  const it = { memo, game, tour, indoor, card: cardId, place: null, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : indoor ? '들어가기' : '그 자리로 가기' };
+  const it = { memo, game, tour, indoor, card: cardId, placeName, at, place: null, note: null, season: null, ready: Promise.resolve(), label: game ? '시작하기' : tour ? '날아서 둘러보기' : indoor ? '들어가기' : placeName || at ? '여기서 걷기 시작' : '그 자리로 가기' };
   const fix = (s, why) => {
     it.season = s;
     intro.classList.add('season-fixed');
@@ -232,8 +236,8 @@ const quick = (() => {
     title.textContent = '추억 카드를 찾는 중…';
     when.innerHTML = '언제 걸어 볼까요? <small class="hint">계절 · 시점</small>';
     // (main() calls this once campus.json is in: the landmark of that id, or none)
-    it.found = (l) => {
-      it.place = l ?? null;
+    it.found = (c) => {
+      const l = it.place = c.landmarks.find((m) => m.id === cardId) ?? null;
       if (!l) {
         title.textContent = '찾는 추억 카드가 없어요';
         desc.textContent = '아래 「출발할 곳 · 다른 게임 고르기」에서 걸을 곳을 골라 보세요';
@@ -242,6 +246,24 @@ const quick = (() => {
       }
       title.textContent = l.name;
       desc.textContent = `「${l.title}」 카드가 있는 자리에서 걷기 시작해요. 도착해서 ${MOBILE ? '「추억 보기」 버튼' : 'E 키'}를 누르면 카드가 열려요.`;
+    };
+  } else if (placeName || at) {
+    kick.textContent = '지도에서 고른 곳으로';
+    title.textContent = placeName ?? '고른 자리를 찾는 중…';
+    desc.textContent = '이 자리에서 걷기 시작해요.';
+    when.innerHTML = '언제 걸어 볼까요? <small class="hint">계절 · 시점</small>';
+    it.found = (c) => {
+      if (at) {
+        const l = c.landmarks.filter((m) => m.r && Math.hypot(m.pos[0] - at.x, m.pos[1] - at.y) < m.r)
+          .sort((a, b) => Math.hypot(a.pos[0] - at.x, a.pos[1] - at.y) - Math.hypot(b.pos[0] - at.x, b.pos[1] - at.y))[0];
+        title.textContent = l ? l.name : groundName(c, hallsOf(c), at.x, at.y);
+        return;
+      }
+      const m = [...c.landmarks, ...(c.markers || [])].find((p) => p.name === placeName);
+      if (m) { it.at = { x: m.pos[0], y: m.pos[1], yaw: null }; return; }      // (where the start list has no such place)
+      title.textContent = '찾는 곳이 없어요';
+      desc.textContent = '아래 「출발할 곳 · 다른 게임 고르기」에서 걸을 곳을 골라 보세요';
+      $('#quick-go').hidden = true;
     };
   } else {
     kick.textContent = '쪽지가 붙은 곳으로';
@@ -266,7 +288,7 @@ const quick = (() => {
     card.hidden = row.hidden = true;
     when.innerHTML = whenHTML;
     ask.textContent = askText;
-    dropParam(game ? 'game' : tour ? 'tour' : indoor ? 'indoor' : cardId !== null ? 'card' : 'memo');
+    dropParam(game ? 'game' : tour ? 'tour' : indoor ? 'indoor' : cardId !== null ? 'card' : placeName ? 'place' : at ? 'at' : 'memo');
   };
   $('#quick-full').addEventListener('click', (e) => { e.currentTarget.blur(); it.leave(); $('#intro .intro-card').scrollTop = 0; });
   return it;
@@ -288,7 +310,7 @@ async function main() {
   const [campus, matDefs, skyMeta, nearData, farData, entrances, southData, northData, ridge, cells] = await Promise.all([
     json('data/campus.json').then((c) => {
       prefetch(vegFiles(c).map((f) => MODELS + f), 'low');
-      quick?.found?.(c.landmarks.find((l) => l.id === quick.card));        // (./?card=<id>: the start card names the spot)
+      quick?.found?.(c);        // (./?card=<id> · ?place · ?at: the start card names the spot)
       return c;
     }),
     json('data/materials.json'), json('data/sky.json'),
@@ -658,7 +680,7 @@ async function main() {
   const lookAnew = () => forest.update(camera.position, true);
   const post = new Post(renderer, scene, camera);
   const ui = new UI(campus, {
-    onTeleport: async (x, y, facing = null) => {         // (facing: a place of the map's inset, its walker's yaw)
+    onTeleport: async (x, y, facing = null) => {         // (facing: a place of the map, its walker's yaw)
       if (bird.active) leaveBird();
       await hallsIn(x, y);                      // (the walls, the roofs over the walk)
       const [lx, ly, yaw] = landAt(x, y);
@@ -806,21 +828,11 @@ async function main() {
   }
   heroPlace = (id) => { const i = places.findIndex((p) => p.name === HERO[id]?.place); placeEl.value = i < 0 ? '' : i; };
   heroPlace(heroId);
-  // 북문 · 무악학사 (places.js NORTH): past the map's sheet, so the map has them in an inset, and the tour pins them as
-  // it does the memory spots (seen from over the campus, not only from close by)
+  // 북문 · 무악학사 (places.js NORTH): the tour pins them as it does the memory spots (seen from over the campus, not only from close by)
   const north = NORTH.map((name) => {
     const m = (campus.markers || []).find((q) => q.name === name), p = places.find((q) => q.name === name);
     return m && p && { id: `north-${name}`, name, pos: m.pos, x: p.x, y: p.y, yaw: p.yaw };
   }).filter(Boolean);
-  ui.north = north;
-  // 신촌's places (places.js AREAS' last): pinned on the map's 신촌 sheet at their building, a press there sets the walker
-  // down where the start list does (the walk before it, facing it)
-  const townArea = AREAS[AREAS.length - 1][0];
-  ui.town = places.filter((p) => p.group === townArea).map((p) => {
-    const m = (campus.markers || []).find((q) => q.name === p.name);
-    return { id: `town-${p.name}`, name: p.name, pos: m ? m.pos : [p.x, p.y], x: p.x, y: p.y, yaw: p.yaw };
-  });
-
   // 연세로's 신촌문화축제 banner (May 1996, campus_town.glb's banner_yonseiro) comes down in September, when 연고전's
   // blue cloths hang there (life.js makeBanners, tools/yongo97.py); its two poles stay
   const festivalBanner = () => scene.traverse((o) => {
@@ -968,23 +980,19 @@ async function main() {
   const doors = new Doors(campus, (x, y) => hfNear.height(x, y));
   const bankBoard = doors.union && makeBankBoard(campus, MOBILE);
   if (bankBoard) scene.add(bankBoard);
-  // the interiors on the map, each with its picture of the 실내 list (games.js): a press there sets the walker down
-  // before the door, facing it, within reach of its prompt. 중앙도서관 · 대강당 · 학생회관 are memory spots of the campus sheet and
-  // 신촌역 is on the 신촌 sheet already (its marker is exit 2); the shops are no named buildings, so they come in here
+  // where the map sets the walker down for a name on it: an interior's at its door, within reach of its prompt (신촌역:
+  // exit 2), 정문 at the walk's own start, the others where the start list does
   {
-    const before = (m, n) => {
-      const [x, y] = colliders.resolve(m.x + n[0] * 1.1, m.y + n[1] * 1.1, 0.6);
+    const doorOf = new Map([doors.library, doors.auditorium, doors.union, doors.bookshop, doors.poolhall, doors.recordshop].filter(Boolean).map((m) => [m.name, [m, m.front.n]]));
+    const ex = doors.subway.find((m) => m.e[5] === 2);
+    if (ex) doorOf.set('신촌역 (2호선)', [ex, [Math.cos(ex.e[2]), Math.sin(ex.e[2])]]);
+    ui.spotOf = (name) => {
+      if (name === '정문') return { x: campus.spawn.pos[0], y: campus.spawn.pos[1], yaw: campus.spawn.yaw };
+      const d = doorOf.get(name);
+      if (!d) return places.find((p) => p.name === name) ?? null;
+      const [m, n] = d, [x, y] = colliders.resolve(m.x + n[0] * 1.1, m.y + n[1] * 1.1, 0.6);
       return { x, y, yaw: Math.atan2(n[0], -n[1]) };
     };
-    const icon = (kind) => INDOOR_LIST.find(([k]) => k === kind)?.[3] ?? '';
-    const shops = [doors.bookshop, doors.poolhall, doors.recordshop].filter(Boolean)
-      .map((m) => ({ id: `town-${m.kind}`, name: m.name, pos: [m.mx, m.my], indoor: icon(m.kind), ...before(m, m.front.n) }));
-    const ex = doors.subway.find((m) => m.e[5] === 2);
-    const town = ui.town.map((p) => (ex && p.name === '신촌역 (2호선)'
-      ? { ...p, indoor: icon('subway'), ...before(ex, [Math.cos(ex.e[2]), Math.sin(ex.e[2])]) } : p));
-    ui.indoor = new Map([doors.library, doors.auditorium, doors.union].filter(Boolean).map((m) => [m.name, { indoor: icon(m.kind), ...before(m, m.front.n) }]));
-    // (these first: where names crowd, theirs are the ones placed)
-    ui.town = [...shops, ...town].sort((a, b) => !!b.indoor - !!a.indoor);
   }
   // a page left open over a deploy: the code of an interior or a mini game (each named after this deploy's main script)
   // is gone from the server. Then the new deploy is loaded at that one's start card (q: indoor=… / game=…)
@@ -1016,7 +1024,7 @@ async function main() {
     if (!started || games.on() || indoors.here || indoors.busy) return;
     if (ui.mapOpen) { ui.toggleMap(false); return; }
     player.enabled = false;
-    ui.toggleMap(true, player.x, player.y);
+    ui.toggleMap(true, player.x, player.y, player.yaw);
   };
 
   // ---------------------------------------------------------------- 캠퍼스 둘러보기 (bird's-eye tour, blender-free: src/birdseye.js)
@@ -1490,7 +1498,8 @@ async function main() {
   orderDownloads(false);            // (every model is parsed by now: nothing left to put before a texture)
   // The title camera starts at the gate, the walk at the chosen hero's hall. Overlap just the
   // missing bytes with the shader links. No parsing or textures added to the loading screen.
-  const startAt = quick ? (quick.place && places.find((p) => p.memory && p.name === quick.place.name)) : places[placeEl.value];
+  const startAt = !quick ? places[placeEl.value] : quick.place ? places.find((p) => p.memory && p.name === quick.place.name)
+    : places.find((p) => p.name === quick.placeName) ?? quick.at;
   if (startAt) chunks.prefetchAt(startAt.x, startAt.y);
   await stage('필름을 끼우는 중…', 8);
   const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
@@ -1635,14 +1644,27 @@ async function main() {
       go.disabled = false;
       if (quick.memo !== null && !quick.note) return;
       if (quick.card !== null && !quick.place) return;
+      if (quick.placeName && !quick.at) return;
       if (quick.season && quick.season !== season) setSeason(quick.season);
-      const { note, game, tour, indoor, place } = quick;
+      const { note, game, tour, indoor, place, placeName, at } = quick;
+      if (at) { go.disabled = true; await hallsIn(at.x, at.y); go.disabled = false; }      // (before the card goes)
       quick.leave();
       if (note) memos.go(note);
       else if (place) {            // (a memory card's spot: the title card's 출발할 곳 picked for it; 정문 is the list's first)
         const i = places.findIndex((p) => p.memory && p.name === place.name);
         placeEl.value = i < 0 ? '' : i;
         $('#start').click();
+      }
+      else if (placeName === '정문' || places.some((p) => p.name === placeName)) {
+        const i = places.findIndex((p) => p.name === placeName);
+        placeEl.value = i < 0 ? '' : i;
+        $('#start').click();
+      }
+      else if (at) {              // (any spot of the map: out of the walls, or the walk nearest it, then facing the spot asked for)
+        const [x, y, yaw] = landAt(at.x, at.y), off = Math.hypot(at.x - x, at.y - y);
+        player.teleport(x, y, yaw ?? at.yaw ?? (off > 1.5 ? Math.atan2(-(at.x - x), at.y - y) : null));
+        lookAnew();
+        startWalk(yaw === null ? ui.placeName(x, y, onRoad(x, y)) : null);
       }
       else if (tour) $('#tour-start').click();
       else if (indoor) {

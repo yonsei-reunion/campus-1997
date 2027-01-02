@@ -23,18 +23,24 @@ npm test             # ESLint(없는 이름 · 겹친 키, npm run lint) 뒤에 
 
 | 주소 | 파일 | 내용 |
 |---|---|---|
-| `./` | `index.html` · `src/home.js` | 첫 페이지. 3D 없이 바로 열림. 탭마다 주소: `#notes`(기본) · `#news` · `#news/<날짜>` · `#games` · `#indoor` · `#cards` · `#cards/<id>` · `#tapes` · `#tapes/<앨범>` · `#about` · `#credits`. 캐릭터 탭이던 `#people/<id>` 는 `people.html#<id>` 로 넘김 |
+| `./` | `index.html` · `src/home.js` | 첫 페이지. 3D 없이 바로 열림. 탭마다 주소: `#notes`(기본) · `#news` · `#news/<날짜>` · `#map` · `#map/<이름이나 x,y>` · `#indoor` · `#games` · `#tapes` · `#tapes/<앨범>` · `#cards` · `#cards/<id>`. 게임 소개(`#about` · `#credits`)는 탭이 아니라 「게임 시작」 옆 단추. 캐릭터 탭이던 `#people/<id>` 는 `people.html#<id>` 로 넘김 |
 | `play.html` | `play.html` · `src/main.js` | 게임. 캐릭터 · 계절 · 시점 · 출발할 곳은 여기의 제목 화면에서 고름 |
 | `news.html` | `news.html` | 새 소식 날짜 목록, `?d=<날짜>` 한 날짜 |
 | `people.html` | `people.html` · `src/people.js` | 캠퍼스 사람들 |
 | `ranks.html` | `ranks.html` · `src/ranks.js` | 미니 게임 일곱 가지의 전체 순위(DoltHub `scores`, 판 이름 · 기록 모양은 `src/rankrules.js`), 게임마다 `#<key>` |
 
 - 게임이 `./` 이던 때의 주소(`?game=shoot`, `?memo=<id>`, `?view=first`, `?touch` …)는 `index.html` 머리의 짧은 스크립트가 `play.html` 로 넘김. `?memos` 는 `#notes`, `?credits` 는 `#credits` 로
-- 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`, 추억 카드 `play.html?card=<id>`
-- `?memo=<id>` · `?game=<key>` · `?card=<id>` 는 제목 화면 대신 출발 창(`#intro.quick`, `main.js` quick): 캐릭터 · 시점(· 계절)만 고르고 바로 감. 계절은 쪽지를 붙인 계절(`notes.season`, 2026-12-02 전 쪽지는 '' → 고름), 응원 연습은 9월(`src/games.js` GAME_SEASON). 미니 게임의 이름 · 설명은 `src/games.js` 한 곳
+- 첫 페이지에서 게임으로: 「게임 시작」 `play.html`, 미니 게임 `play.html?game=<key>`, 캐릭터 `play.html?hero=<id>`(제목 화면에서 고른 것처럼 저장하고 주소에서는 뺌), 쪽지 `play.html?memo=<id>`, 추억 카드 `play.html?card=<id>`, 지도 `play.html?place=<이름>` · `play.html?at=<x>,<y>[,<yaw>]`
+- `?memo=<id>` · `?game=<key>` · `?card=<id>` · `?place` · `?at` 는 제목 화면 대신 출발 창(`#intro.quick`, `main.js` quick): 캐릭터 · 시점(· 계절)만 고르고 바로 감. 계절은 쪽지를 붙인 계절(`notes.season`, 2026-12-02 전 쪽지는 '' → 고름), 응원 연습은 9월(`src/games.js` GAME_SEASON). 미니 게임의 이름 · 설명은 `src/games.js` 한 곳
 - 첫 페이지의 쪽지는 읽기만(DoltHub `notes` 를 브라우저에서 바로). 붙이기 · 떼기는 게임 안에서만
 - 새 소식 · 자료 출처 · 캠퍼스 사람들은 첫 페이지에만 둠(게임 화면에는 「홈」 링크 하나). 「자료 출처 · 고마운 분들」 글은 `src/credits.js`. 게임의 `play.html?credits` 는 `./#credits` 로 넘김
 - 추억 카드 탭은 게임의 카드(`campus.json` 의 `landmarks`)를 그 자리의 게임 화면 타일(`web/public/assets/cards/<id>.jpg`: `tools/snapshots.json` 의 `cards/<id>` 카메라, 카드를 더하면 카메라도 더함)로 보이고, 누르면 카드 한 장이 열림(`#cards/<id>`, 연도 딱지는 없음). 2 MB 인 `campus.json` 을 받지 않게 `vite.config.js` 의 `memory-cards` 가 카드에 쓰는 것만 뽑아 모듈 `virtual:memory-cards` 로 줌(탭을 처음 열 때 읽음, 사진 주소는 게임이 받는 주소 그대로). 「그 자리로 가기」 `play.html?card=<id>` 는 그 카드의 자리(출발할 곳의 ★)에서 걷기 시작
+- 지도 탭(`src/maptab.js`)과 게임의 지도(M: `src/ui.js` `toggleMap`)는 `src/mapview.js` 한 벌(2D 캔버스, 처음 열 때 받음)
+  - 자료: `tools/webmap.mjs` 가 `campus.json` 두 벌과 땅 지도(`ground_splat*.png`)에서 길 · 마당 · 숲 · 건물의 윤곽선을 뽑고, `vite.config.js` 가 모듈 `virtual:web-map` 으로 줌(만들어 둔 파일 없음, gzip 130 KB쯤). 땅이나 건물을 다시 만들면 지도도 맞음
+  - 정문 밖의 길은 걸을 수 있는 땅(`walk_open`)과 길의 가운데 선으로 그림(땅 지도가 그 남쪽을 한 갈래로 칠함). 길 이름은 1997년의 것(고증 4.10)
+  - 이름을 누르면 출발할 곳의 자리(`src/places.js`), 땅을 누르면 그 자리. 걸을 수 없는 곳은 게임과 같은 셈(`src/walkarea.js`)으로 60 m 안의 길로 옮기거나 알림
+  - 첫 페이지에서는 카드의 「여기서 걷기 시작」으로(주소는 `src/startat.js`), 게임에서는 누르면 바로 감. 추억 카드의 자리가 아닌 건물의 이름은 확대했을 때(`NAMES`) 나옴
+  - 오른쪽 위의 작은 지도(미니맵)는 `src/ui.js` `_renderMap` 의 그림 그대로
 - 테이프 탭은 태림레코드의 테이프(`data/tapes.json`)를 앨범별로 바로 들음: `src/tapetab.js`(탭을 처음 열 때 동적으로 읽음, 게임의 카세트와 같은 YouTube 플레이어 · 곡별 영상, 사지 않아도 됨). 곡의 `o` 는 여러 곡이 든 영상에서 그 곡이 시작하는 초(카세트도 그 초부터 틂). 앨범별 YouTube 재생목록은 쓰지 않음(막힌 곡의 다른 녹음 · 시작 초를 담지 못함)
 - 헤드리스(Playwright 의 Chromium · Chrome 모두)에서는 YouTube 영상을 중간부터 틀면(`startSeconds` · `seekTo`) 버퍼링에서 멈춤. 처음부터는 재생됨. 시작 초는 사용자의 Chrome 에서 확인함(2026-12-13)
 - 게임 소개 탭의 화면은 `web/public/assets/home/`. `tools/snapshots.json` 의 `game/*` 카메라가 `docs/game/` 과 함께 찍음(`/update-snapshots`)
