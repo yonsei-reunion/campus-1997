@@ -37,6 +37,7 @@ import north97
 import cars97
 import seomun
 import seomunway97
+import gulda97
 import seongsan97
 import dongmun
 import west_ground
@@ -7855,6 +7856,9 @@ print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXE
 # 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
 print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
 print('성산로 북쪽 비탈:', seongsan97.bank97_grade(Hn, X, Y, FIXED | shapely.contains_xy(GONGWON_SITE.buffer(2.0), X, Y)))
+# 성산로22길 · 철둑 밑 터널 · 연세로13길 서쪽 (tools/gulda97.py, reference/고증/3.22.2): the lane under 성산로's retaining wall down to
+# the tunnel, the lanes south of it, the made ground over 13길, on the 1996 · 1997 · 1999 scans; the rails' bank down to it
+print('성산로22길 · 터널:', gulda97.grade(Hn, X, Y, near_buildings(1.5)), 'bank sections', gulda97.resection(TOWN_SECS, TOWN_PLAN, gate_town, ssr97, ground_h))
 # 대운동장 남쪽 가의 단 (tools/west_ground.py field_edge, reference/고증/4.12.1): the drop at the field's edge, the 야구장 from its foot
 print('대운동장 남쪽 가의 단:', west_ground.field_edge(Hn, X, Y, FIXED, harmonic_fill, near_buildings(1.5)))
 # 연희동's houses (OSM's 'city' outlines in yeonhui97.REGION): their floors read the base terrain before 연희동 땅 above
@@ -11887,6 +11891,7 @@ def late_ground_paint(_alm_asph, _alm_pav, _fh_halls, _ga, _gd, _gf, _gp, _gw, _
     # 정문 밖 (tools/gate_town.py): its ground cleared of what OSM's roads and the town's houses had painted there, then
     # 성산로, the gate's mouth, 연세로 and the town's alleys (asphalt), the sidewalks (paving) and the banks' slopes (the
     # woods' floor, drawn by the bank's own mesh: blender/town.py)
+    gulda97.repaint(TOWN['paints'], gate_town.no_holes)     # (성산로22길 · 터널 둘레의 둑 · 빈터)
     _tl = {k_: Image.new('L', (SW, SH), 0) for k_ in ('clear', 'asphalt', 'pavers', 'dirt')}
     for k_, im_ in _tl.items():
         _YN[id(im_)] = '_t' + k_[0]
@@ -14334,6 +14339,19 @@ def seongsan_walk97(Hn, gx, out):
 seongsan_walk97(Hn, gx, out)
 
 
+def gulda_deck97(Hn, gx, out):
+    """성산로22길 축대 위 보도 쪽의 덱 (tools/gulda97.py): the nodes behind the retaining wall went down with the lane under it"""
+    d_ = dwb_deck(*gulda97.deck(gx, NEAR_STEP, NEAR_HALF, sample))
+    n0_ = len(out['med_west']['top']['v'])
+    out['med_west']['top']['v'] += d_['v']
+    out['med_west']['top']['f'] += [[i_ + n0_ for i_ in f_] for f_ in d_['f']]
+    print('성산로22길 축대 위: deck %d triangles; the ground over it by at most %.3f m' % (
+        len(d_['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in d_['v'])))
+
+
+gulda_deck97(Hn, gx, out)
+
+
 def ramp_decks97(Hn, _af_f, _af_o, _af_t, bline, gx, out):
     """대강당 앞 진입로 머리, 상대별관 앞 아랫계단, 용재관 현관 앞 비탈길의 덱"""
     # 대강당 앞 진입로 머리와 관목 띠 (tools/audramp97.py, reference/고증/4.5 「진입로」): the drive's upper half, its walk and
@@ -14902,6 +14920,11 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     # trees at the trees' very end, the cars of the July 1997 scan; what stood there before steps aside.  No draws but its own
     _swb = [Polygon(b_['footprint']).buffer(0) for b_ in out['buildings'] if Polygon(b_['footprint']).distance(seomunway97.lane_ls()) < 40]
     out['seomunway'], out['town']['seomunway'] = seomunway97.site(ground_tn, _swb)
+    _gd_w, _gd_g = gulda97.walls(ground_tn, seomunway97._run, seomunway97.KINDS)      # (성산로22길 · 13길 서쪽의 담 · 대문)
+    out['seomunway']['walls'] += _gd_w
+    out['seomunway']['gates'] += _gd_g
+    print('성산로22길 · 터널: walls %d, gates %d; aside: shrubs %d, props %d, trees %d' % (
+        len(_gd_w), len(_gd_g), *seomun.move_off(out['trees'], out['shrubs'], out['props'], gulda97.taken())))
     _sw_t = seomunway97.taken()
     _sw_n = seomun.move_off(out['trees'], out['shrubs'], out['props'], _sw_t)
     SMWAY_TREES = seomunway97.trees(out['trees'], unary_union(
@@ -14923,8 +14946,8 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     out['shrubs'] += seomunway97.shrubs()
     print('제2 · 제3공학관 사이의 낮은 정원 · 마당: trees moved %d, new %d, shrubs moved %d, new %d, decals out %d' % engyard97.plant(
         out['trees'], out['shrubs'], out['decals']))
-    out['cars'] += seomunway97.cars()
-    out['paths'] += seomunway97.paths()
+    out['cars'] += seomunway97.cars() + gulda97.cars()
+    out['paths'] += seomunway97.paths() + gulda97.paths()
     out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])
     print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
         len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
@@ -14962,7 +14985,7 @@ BLENDER_ONLY = {'med_west', 'eng1_yard', 's3_slab', 'parking', 'stimson_front', 
 outputs.json('data/campus.json', out)
 # and inside `town` (tools/gate_town.py): the road paint, kerbs, rail bank and zebras are made into campus_town*.glb
 # (blender/town.py); the game reads the lanes, walks, signals and the map's blocks · landmarks · island (92 KB of gzip)
-BLENDER_ONLY_TOWN = {'paint', 'kerbs', 'rail', 'zebra'}
+BLENDER_ONLY_TOWN = {'paint', 'kerbs', 'rail', 'zebra', 'gulda97'}
 
 
 def web_copy(c):

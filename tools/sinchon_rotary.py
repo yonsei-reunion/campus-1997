@@ -37,6 +37,7 @@ import ssr97
 import yro97
 import back97
 import lane12_97
+import gulda97
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SOUTH = dict(x0=-600.0, y0=-1200.0, step=5.0, nx=201, ny=81)          # x -600 .. 400, y -1200 .. -800
@@ -1182,6 +1183,9 @@ def layout(geo, town, extras, ground, taken_z):
     town['lane13'] = lane13(blocks, ground)                           # (연세로13길: 오늘의 책's alley of 1997, after all)
     bk_sites, town['back97'] = back_houses97(blocks, ground)          # (the side streets opened 2026-12-18, after all)
     bk_sites += lane12_97.place(blocks, ground, datum.up)             # (연세로12길's three houses of their own shape, last)
+    bk_sites += gulda97.place(blocks, ground, _box)                   # (성산로22길 · the tunnel · 13길's west end, after them)
+    gd_q, gd_b, gd_k = gulda97.faces(town['rail']['sections'], ground)
+    town['gulda97'] = dict(gulda97.site(), faces=gd_q, bank=gd_b, span=gd_k)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
@@ -1778,6 +1782,11 @@ def layout(geo, town, extras, ground, taken_z):
     W_parts.append(extras['ext_poly'])
     # and west of the game's end to the crossing at x -633 (tools/seomunway97.py; 고증 3.22.1): the same
     W_parts.append(extras['west_open'])
+    # 성산로22길 under 성산로's wall, the tunnel under the rails and the lanes on to 오늘의 책 (tools/gulda97.py OPEN; 2027-01-02)
+    gd_open = unary_union([Polygon(p_).buffer(0) for p_ in gulda97.OPEN])
+    gd_near = gd_open.difference(unary_union([Polygon(h_[3]).buffer(0.35, join_style=2) for h_ in gulda97.HOUSES] + [_box(b).buffer(0.4, join_style=2) for b in blocks
+                                                  if b[6] > 0 and len(b) != 14 and _box(b).intersects(gd_open.buffer(0.4))]))
+    W_parts.append(gd_near.buffer(-0.35, join_style=2).buffer(0.35, join_style=2))
     # before a rows' house that stands behind its row's front (yro97.SETBACK; 2026-12-13, 태림레코드's): from the walk in
     # to its wall, as the walk's back is the other houses' fronts
     W_parts += yro_forecourts(blocks, 0.3, 0.0, 0.0)

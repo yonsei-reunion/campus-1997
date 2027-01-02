@@ -12,6 +12,7 @@ from mathutils import Vector
 from common import MeshBuilder, CAMPUS, ground, ground_top
 import church
 import lane12
+import guldaway
 import ssnorth
 import yrofront
 
@@ -1226,6 +1227,8 @@ def back97():
     if T.get('seomunway'):                                     # (서문 밖 골목's poles and wires: tools/seomunway97.py)
         _lane_poles(mb, T['seomunway'])
         _lane_boards(mb, d.get('boards', []), 'back97_sign', 1024)
+    if T.get('gulda97'):                                       # (성산로22길 · the tunnel's south side: tools/gulda97.py)
+        _lane_poles(mb, T['gulda97'])
     return mb
 
 
@@ -1239,6 +1242,8 @@ def landmarks():
             for i in range(len(o)):
                 _quad(mb, o[i], o[(i + 1) % len(o)], d['foot'], d['base'], 'trim_black' if d['kind'] == 'kexim' else 'tile_white')
     for d in T.get('sites', []):               # (연세로's houses with a shape of their own: tools/yro97.py DOK97)
+        if d['kind'] == 'gulda97':             # (blender/guldaway.py: a baked mesh of their own)
+            continue
         dict(dok97=_dok97, champ97=_champ97, annex97=_annex97, manhwa97=_manhwa97, **lane12.DRAW)[d['kind']](mb, d)
     global _CHURCH_BANK
     _CHURCH_BANK = MeshBuilder('town_bank_church')
@@ -1706,6 +1711,7 @@ def bank():
     S = R['sections']
     B97 = {b[0]: b[1:] for b in R.get('bank97', [])}
     x0b, x1b = T['bridge']['x'][0], T['bridge']['x'][1]
+    gspan = T.get('gulda97', {}).get('span')
     mbs = []
     cum = 0.0
     CH = 60
@@ -1740,6 +1746,8 @@ def bank():
                 da, za, wa = a[i0], a[i0 + 1], a[i0 + 2]
                 db, zb, wb = b[i0], b[i0 + 1], b[i0 + 2]
                 if da < 0.05 and db < 0.05:
+                    continue
+                if gspan and gspan[0] <= k < gspan[1]:          # (round the tunnel's mouths: blender/guldaway.py)
                     continue
                 ea, eb = pa(side * a[4], ta), pb(side * b[4], tb)
                 fa, fb = pa(side * (a[4] + da), za), pb(side * (b[4] + db), zb)
@@ -2482,7 +2490,7 @@ def build():
     if not T:
         return []
     # (성산로 북쪽, 동문회관 동쪽의 집 줄: blender/ssnorth.py, baked with 연세로's fronts)
-    return houses() + [landmarks(), lane97(), lane13(), back97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)]
+    return houses() + [landmarks(), lane97(), lane13(), back97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)] + guldaway.build(T, aircon=_aircon)
 
 
 # ----------------------------------------------------------------------------- the city bus
