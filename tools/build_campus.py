@@ -34,6 +34,7 @@ import sangeast97
 import sinchon_rotary
 import muak
 import north97
+import hillside97
 import northroad97
 import cars97
 import seomun
@@ -15039,6 +15040,10 @@ def settle_cars97(out):
 
 
 settle_cars97(out)
+# 비탈에 묻힌 동네 집 (tools/hillside97.py, reference/고증/4.8.8): a roof at least a storey over the ground on its uphill side
+print('비탈의 신촌 집: raised %d (median %.2f m, most %.2f m)' % hillside97.blocks(out['town'], ground_tn))
+_hs97 = hillside97.houses(out['buildings'], ground_tn)
+print('비탈의 서문 · 북문 · 연희동 집: raised %d, most %.2f m' % (len(_hs97), max(t1_ - t0_ for _, t0_, t1_ in _hs97)))
 datum.to_sea(out, DATUM)
 # what only Blender reads (meshes and decks it builds into the GLBs, the planting's ghosts, the datum): left out of the
 # browser's copy, about 40 % of its gzip (med_west alone 0.29 MB). A key the game starts to read comes off this list;

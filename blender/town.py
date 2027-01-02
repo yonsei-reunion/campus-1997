@@ -207,6 +207,26 @@ def yro_fronts():
     return _YRO_FRONTS
 
 
+def downhill(mb, b):
+    """what shows under a house that stands up out of its slope (tools/hillside97.py raised its floor, b[5]), from the floor
+    down to its lowest corner: storeys of its own wall, a concrete footing under them"""
+    cx, cy, L, W, ang, base, _, wk = b[:8]
+    c, s = math.cos(ang), math.sin(ang)
+    q = [(cx + u * c - v * s, cy + u * s + v * c) for u, v in ((-L / 2, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2, W / 2))]
+    foot = min(ground(*p) for p in q) - 0.3
+    if wk >= YRO_WALL or base - foot < 0.05:
+        return
+    rr = random.Random('downhill:%.2f:%.2f' % (cx, cy))            # (its own: the houses after it keep their looks)
+    n = int((base - foot - 0.3) / 2.7)
+    sh = min(STOREY, (base - foot - 0.3) / n) if n else 0.0
+    z = base - n * sh
+    for i in range(4):
+        a_, b_ = q[i], q[(i + 1) % 4]
+        flat(mb, [(*a_, foot), (*b_, foot), (*b_, z), (*a_, z)], B_PLAIN, P_CONC)
+        for f in range(n):
+            wall(mb, a_, b_, z + f * sh, z + (f + 1) * sh, wk, rr)
+
+
 def houses():
     """the town's blocks, a mesh per 300 m square (so the web app can cull them)"""
     rnd = random.Random(1997)
@@ -225,6 +245,7 @@ def houses():
         key = (int(b[0] // 300), int(b[1] // 300))
         mb = cells.setdefault(key, MeshBuilder('town_houses_%d_%d' % key))
         house(mb, b, rnd)
+        downhill(mb, b)
     return list(cells.values())
 
 
