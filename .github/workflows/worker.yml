@@ -45,10 +45,14 @@ jobs:
             tools/deploy_worker.sh
             tools/worker_deps.mjs
             tools/news_rules.mjs
+            tools/webmap.mjs
+            data/campus.json
             web/package.json
             web/package-lock.json
             web/src
             web/public/data
+            web/public/assets/textures/ground_splat.png
+            web/public/assets/textures/ground_splat_town.png
             web/public/sw.js
             web/play.html
             web/test
