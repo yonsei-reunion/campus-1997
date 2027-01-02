@@ -418,7 +418,7 @@ def campus_side(q):
 
 
 # ----------------------------------------------------------------------------- the ground map
-WSPLAT = dict(x0=-680.0, y0=-240.0, x1=-560.0, y1=-60.0, res=0.5)
+WSPLAT = dict(x0=-680.0, y0=-240.0, x1=-560.0, y1=45.0, res=0.5)
 
 
 def paint():
@@ -434,14 +434,16 @@ def paint():
     return asph, dirt
 
 
-def pack(town_png, tsplat, k=4, gutter=8):
+def pack(town_png, tsplat, more, k=4, gutter=8):
     """the ground past the campus map's west edge (WSPLAT) packed under the east patch in the town's texture (tools/
-    dongmun.py pack wrote that column); returns campus.json's tsplat with `west` (its rectangle) and `west_at`"""
+    dongmun.py pack wrote that column); more: the paving of the hill north of the mouth (tools/seomunhill97.py); returns
+    campus.json's tsplat with `west` (its rectangle) and `west_at`"""
     from PIL import Image, ImageDraw
     S = WSPLAT
     W, H = int((S['x1'] - S['x0']) / S['res']), int((S['y1'] - S['y0']) / S['res'])
     asph, dirt = paint()
     ya, yd = yard()
+    ya = unary_union([ya, more])
     layers = (unary_union([asph, west97['road'], ya]), west97['walk'].difference(ya), unary_union([dirt, yd]).difference(ya))
     ims = []
     for g in layers:
@@ -470,19 +472,19 @@ def pack(town_png, tsplat, k=4, gutter=8):
 
 
 # ----------------------------------------------------------------------------- what stands along it
-def houses(ground):
+def houses(ground, rows=None, id0=HOUSE_ID0):
     """campus.json buildings: the lane's houses, their roofs at the scans' heights (home: no shop front)"""
     out = []
-    for k, (nm, zr, roof, g) in enumerate(HOUSES + SOUTH):
+    for k, (nm, zr, roof, g) in enumerate(HOUSES + SOUTH if rows is None else rows):
         poly = shapely.geometry.polygon.orient(Polygon(g).buffer(0), 1.0)
         hs = [ground(x, y) for x, y in poly.exterior.coords]
         c = poly.centroid
         # (the floor: no lower than 7 m under the eaves' three storeys on the steep side)
         top = datum.up(c.x, c.y, zr) - (1.2 if roof else 0.5)
         base = min(hs)
-        lane = k < len(HOUSES)
+        lane = rows is not None or k < len(HOUSES)
         lv = int(np.clip(round((top - max(hs)) / 3.0), 1, 4 if lane else 6)) + int(max(hs) - base > 2.4)
-        b = dict(id=HOUSE_ID0 + k, name='', style='city', levels=lv, height=round(max(top - base, 2.8), 2), base=round(base, 2), home=lane or roof is not None,
+        b = dict(id=id0 + k, name='', style='city', levels=lv, height=round(max(top - base, 2.8), 2), base=round(base, 2), home=lane or roof is not None,
                  fh=round(max(top - base, 2.8) / lv, 3), top_ground=round(max(hs), 2), footprint=[[round(x, 2), round(y, 2)] for x, y in list(poly.exterior.coords)[:-1]])
         if roof:
             b['hip'] = dict(mat='roof_tile_red' if roof == 'tile' else 'roof_metal', pitch=0.4, over=0.5)

@@ -38,6 +38,7 @@ import northroad97
 import cars97
 import seomun
 import seomunway97
+import seomunhill97
 import gulda97
 import seongsan97
 import dongmun
@@ -7855,6 +7856,8 @@ for b_ in buildings:
 # 1996 scans' heights and 성산로's two sidewalks west of the game's end, after every other block there
 print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXED & ~shapely.contains_xy(
     unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0), *[g_.buffer(6.0) for g_ in seomunway97.yard()]]), X, Y), ground_h))
+# 어귀 북쪽 언덕 (tools/seomunhill97.py, reference/고증/3.22.1 「어귀 북쪽 언덕」): its lanes, yards and terraces on the 1996 - 1999 scans
+print('서문 밖 골목 어귀 북쪽 언덕:', seomunhill97.grade(Hn, X, Y, np.zeros_like(FIXED)))
 # 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
 print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
 print('성산로 북쪽 비탈:', seongsan97.bank97_grade(Hn, X, Y, FIXED | shapely.contains_xy(GONGWON_SITE.buffer(2.0), X, Y)))
@@ -8399,7 +8402,7 @@ out = dict(
                  far=dict(half=tf['half'], step=tf['step'], n=tf['n'], file='data/terrain_far.bin')),
     splat=SPLAT,
     tsplat=sinchon_rotary.TSPLAT,
-    houses97=dict(rings=yeonhui97.HOUSES97, holes=yeonhui97.HOUSES_OUT),       # (연희동's houses of 1997, drawn as the town from the air)
+    houses97=dict(rings=yeonhui97.HOUSES97, holes=yeonhui97.HOUSES_OUT + [seomunhill97.HILL_OUT]),       # (연희동's houses of 1997, drawn as the town from the air)
     baekyangro=dict(pts=[[round(x, 2), round(y, 2)] for x, y in bys], profile_s=[round(v, 1) for v in ss[::2]],
                     profile_h=[round(float(v), 3) for v in prof[::2]], crossings=CROSS_PAINT, cross_len=CROSS_LEN,
                     cross_lens=[[c_, l_] for c_, l_ in CROSS_LENS.items() if c_ in CROSS_PAINT], bump=BUMP97,
@@ -11813,6 +11816,7 @@ def late_ground_paint(_alm_asph, _alm_pav, _fh_halls, _ga, _gd, _gf, _gp, _gw, _
     SMWAY_ASPH, SMWAY_DIRT = seomunway97.paint()   # (서문 밖 골목: wall to wall, its mouth over 성산로; the building site, 학군단's drive)
     _ypaint([SMWAY_DIRT], _gd)
     _ypaint([SMWAY_ASPH], _ga)
+    _ypaint([seomunhill97.paint()], _ga)           # (어귀 북쪽 언덕의 골목 · 마당: tools/seomunhill97.py)
     _ypaint([SEOMUN_ASPH], _ga)
     _ypaint([SEOMUN_YARD], _gd)                    # (the bare yard round the small building south of the mouth)
     _ypaint([west_ground.YARD], _gd)               # (독수리상 서쪽 마당: bare earth, the walks across it under it)
@@ -13697,6 +13701,7 @@ def sfs97_halls(buildings, out):
     SFS_HALLS = sfs97.halls(ground_tn) + sfsround97.halls(ground_out) + sfsround97.court(ground_out)     # (and round the school: tools/sfsround97.py)
     buildings += SFS_HALLS
     buildings += seomunway97.houses(ground_tn)      # (서문 밖 골목의 연희동 집: at the halls' very end)
+    buildings += seomunhill97.houses(ground_tn)     # (... and those on the hill north of its mouth)
     _sfs_all = unary_union(sfs97.outlines() + sfsround97.outlines())
     _sfs_rim = unary_union([_sfs_all.buffer(1.6), *[p_.buffer(0.5) for p_ in sfs97.lots() + sfsround97.roads()]])
     out['paths'] = sfsround97.repath(out['paths'])
@@ -14989,7 +14994,7 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     out['cars'] += seomunway97.cars() + gulda97.cars()
     out['cars'].append([*east97.SITE_CAR[:3], round(math.radians(east97.SITE_CAR[3]), 3), east97.SITE_CAR[4]])      # (새천년관 공사장)
     out['paths'] += seomunway97.paths() + gulda97.paths()
-    out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])
+    out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'], seomunhill97.paint())
     print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
         len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
     print('학생회관 별관 · 덱 앞마당:', annexyard97.plant(out, find_at, AUD_RAMP_BAND))
@@ -15002,6 +15007,18 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     _nr_new += northroad97.wood(out['trees'] + _nr_new)
     out['trees'] += _nr_new
     print('북문 길: trees off it', _nr_n, 'street trees and the wood', len(_nr_new))
+    # 서문 밖 골목 어귀 북쪽 언덕 (tools/seomunhill97.py, reference/고증/3.22.1): the walls and gates, what stood on the lanes and the
+    # houses aside, the gardens' trees and the parked cars at the lists' very ends.  No draws but its own
+    _sh_w, _sh_g = seomunhill97.walls(ground_tn)
+    out['seomunway']['walls'] += _sh_w
+    out['seomunway']['gates'] += _sh_g
+    _sh_n = seomun.move_off(out['trees'], out['shrubs'], out['props'], seomunhill97.taken())
+    _sh_t = seomunhill97.trees(out['trees'])
+    out['trees'] += _sh_t
+    out['cars'] += seomunhill97.cars()
+    out['paths'] += seomunhill97.paths()
+    print('서문 밖 골목 어귀 북쪽 언덕: walls %d, gates %d, trees %d; aside: shrubs %d, props %d, trees %d' % (
+        len(_sh_w), len(_sh_g), len(_sh_t), *_sh_n))
 
 
 
