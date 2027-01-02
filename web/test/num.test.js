@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clamp, lerp, smoothstep, smoothInside, smoothBetween, wrapAngle, shuffle } from '../src/num.js';
+import { clamp, lerp, smoothstep, smoothInside, smoothBetween, wrapAngle, shuffle, pullIn } from '../src/num.js';
 import { mulberry32 } from '../src/prng.js';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
@@ -56,4 +56,16 @@ test('dom: el 은 dom.js 에 하나만', () => {
     if (/(?:const|let)\s+\w+\s*=\s*\(tag\b|function\s+\w+\s*\(tag\b/.test(fs.readFileSync(path.join(SRC, f), 'utf8'))) bad.push(f);
   }
   assert.deepEqual(bad, []);
+});
+
+test('pullIn: 첫 프레임에 벽이 없어도 그 뒤의 벽 앞에서 멈추고, 벽이 없어지면 튀지 않고 물러남', () => {
+  const dt = 1 / 60;
+  let d = pullIn(undefined, 3.3, dt);
+  assert.equal(d, 3.3);
+  d = pullIn(pullIn(d, 3.3, dt), 0.65, dt);
+  assert.equal(d, 0.65);
+  d = pullIn(d, 3.3, dt);
+  assert.ok(d > 0.65 && d < 0.9, String(d));
+  for (let i = 0; i < 240; i++) d = pullIn(d, 3.3, dt);
+  assert.ok(d > 3.28 && d <= 3.3, String(d));
 });

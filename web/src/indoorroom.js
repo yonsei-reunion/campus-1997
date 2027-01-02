@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Colliders } from './player.js';
 import { Builder } from './indoorkit.js';
+import { pullIn } from './num.js';
 
 export const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 const UV = { o: [0, 0], d: [1, 0], n: [0, 1] };
@@ -45,7 +46,7 @@ export class Interior {
     const hit = this.camRay.intersectObjects(this.camMeshes, false)[0], want = hit ? Math.max(0.15, hit.distance - this.camGap) : len, now = performance.now();
     const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
     this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
+    this._clipL = pullIn(this._clipL, want, dt);
     if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
   // the scene's own things let go of (dispose). The people first taken out of it: their geometry and materials are the

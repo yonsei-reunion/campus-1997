@@ -13,6 +13,8 @@ export const lerp = (a, b, u) => a + (b - a) * u;
 export const smoothstep = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 export const smoothInside = (u) => u * u * (3 - 2 * u);
 export const smoothBetween = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 벽 앞의 카메라 거리: 가까워질 때는 바로, 멀어질 때는 천천히(dt 초). was 는 앞 프레임의 값, 첫 프레임에는 없음(바로 want)
+export const pullIn = (was, want, dt) => (was === undefined || want < was ? want : was + (want - was) * (1 - Math.exp(-dt * 3)));
 // 각(rad)을 −π ~ π 로
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 배열을 제자리에서 섞고 그 배열을 돌려줌 (Fisher–Yates)
