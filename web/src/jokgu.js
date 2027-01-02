@@ -23,8 +23,7 @@ import { LEAD, AFTER, DROP, AHEAD, measure, standOf, landDrop, poseKick, poseRea
 import './jokgu.css';
 import { clamp, lerp, smoothstep, wrapAngle } from './num.js';
 
-const KEY = { in: ['Space', 'KeyJ', 'KeyX'], over: ['KeyK', 'KeyZ', 'Enter'],
-  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
+const KEY = { in: ['Space', 'KeyJ', 'KeyX'], over: ['KeyK', 'KeyZ', 'Enter'] };
 const RECORDS = 'y97-jokgu-records', PREFS = 'y97-jokgu-prefs';
 // 카메라: 가까운 옆줄에서 뒤로 back, 마당 위 up (m), 보는 곳의 안쪽 ly · 높이 lz, 화각(16 : 9), 공을 따라 옆으로 가는 몫
 // (세로로 든 폰은 코트가 다 안 들어와 내 선수와 공을 따라감: tall)
@@ -726,35 +725,11 @@ export class Jokgu extends CourtGame {
   }
 
   // ---------------------------------------------------------------- 키 · 손가락
-  readInput() {
-    const I = this.in, K = this.keys, on = (list) => list.some((c) => K.has(c));
-    let x = (on(KEY.right) ? 1 : 0) - (on(KEY.left) ? 1 : 0), y = (on(KEY.up) ? 1 : 0) - (on(KEY.down) ? 1 : 0);
-    if (this.stick.id !== null) { x = this.stick.x; y = this.stick.y; }
-    const l = Math.hypot(x, y);
-    if (l > 1) { x /= l; y /= l; }
-    I.x = x; I.y = y;
-  }
   hold(what, down) {
     if (down) { this.held = what; this.in.down = what; } else if (this.held === what) { this.held = null; this.in.up = what; }
   }
   listen() {
-    const which = (c) => (KEY.in.includes(c) ? 'in' : KEY.over.includes(c) ? 'over' : null);
-    addEventListener('keydown', (e) => {
-      if (this.pickOpen) { if (e.code === 'Escape') { e.preventDefault(); this.closePicker(); } return; }
-      if (this.resultsOpen) { if (e.code === 'Escape') this.stop(); return; }
-      if (this.state !== 'play' || this.paused || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      const c = e.code;
-      if (Object.values(KEY).some((l) => l.includes(c))) e.preventDefault();
-      if (e.repeat) return;
-      this.keys.add(c);
-      const w = which(c);
-      if (w) this.hold(w, true);
-    });
-    addEventListener('keyup', (e) => {
-      if (!this.keys.delete(e.code)) return;
-      const w = which(e.code);
-      if (w && !KEY[w].some((c) => this.keys.has(c))) this.hold(w, false);
-    });
+    this.wireKeys(KEY, (what, down) => this.hold(what, down));
     addEventListener('blur', () => { this.keys.clear(); if (this.held) this.hold(this.held, false); });
     this.wireStick();
     for (const [cls, what] of [['.b-shoot', 'over'], ['.b-pass', 'in']]) {
@@ -814,25 +789,10 @@ export class Jokgu extends CourtGame {
     const rest = IDS.filter((id) => id !== this.hero).map((id) => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
     this.teams = [[this.hero, rest[0]], [rest[1], rest[2]]];
   }
-  openPicker() {
-    if (this.state !== 'off' || this.pickOpen) return;
-    const walking = this.o.hero?.();
-    if (ROSTER[walking] && walking !== this.walked) this.hero = walking;
-    else if (!ROSTER[this.hero]) this.hero = 'p04';
-    this.walked = walking;
-    this.pickOpen = true;
-    this.pickEl.querySelector('.heroes').innerHTML = IDS.map((id) => `<button type="button" data-id="${id}"><canvas width="96" height="96"></canvas><b>${nameOf(id)}</b></button>`).join('');
-    for (const id of IDS) this.drawFace(id);
+  // (창을 열 때. 고른 선수가 그대로면 지난번 편 그대로)
+  deal() {
     if (!this.teams || this.teams[0][0] !== this.hero) this.draft();
     this.drawPicker();
-    this.pickEl.hidden = false;
-    this.pickEl.querySelector('.go').focus({ preventScroll: true });
-  }
-  closePicker(keep = false) {
-    if (!this.pickOpen) return;
-    this.pickOpen = false;
-    this.pickEl.hidden = true;
-    if (!keep) this.o.onPickClosed?.();
   }
   drawPicker() {
     const P = this.pickEl, q = (s) => P.querySelector(s);

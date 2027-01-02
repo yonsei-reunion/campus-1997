@@ -4,8 +4,8 @@
 import { createMap, KINDS } from './mapview.js';
 import { INDOOR_LIST } from './games.js';
 import { placeUrl, atUrl, parseAt } from './startat.js';
+import { el } from './dom.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 export async function mountMap(root, { copyBtn }) {
   const box = root.querySelector('.map-box'), info = el('div', 'map-card');

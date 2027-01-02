@@ -1,10 +1,14 @@
-// 대강당 앞마당의 두 경기, 농구 시합(pickup.js)과 족구(jokgu.js)가 함께 쓰는 것: 두 팀의 이름 · 색과 윗옷, 소리(공 · 호루라기), 코트 좌표와 화면 글(외침 · 알림 · 도움말), 폰의 가상 스틱, 선수 고르는 창의 얼굴. 경기마다 다른 것(규칙 · 공 · 선수의
+// 대강당 앞마당의 두 경기, 농구 시합(pickup.js)과 족구(jokgu.js)가 함께 쓰는 것: 두 팀의 이름 · 색과 윗옷, 소리(공 · 호루라기), 코트 좌표와 화면 글(외침 · 알림 · 도움말), 움직이는 키와 폰의 가상 스틱, 선수 고르는 창을 여닫기와 그 얼굴. 경기마다 다른 것(규칙 · 공 · 선수의
 // 판단 · 동작 · 카메라)은 저마다의 파일에 있다. 모양은 courtgame.css (두 경기의 창 · 점수판 · 버튼)
 import * as THREE from 'three';
+import { nameOf } from './characters.js';
+import { ROSTER, IDS } from './pickuprules.js';
 import './courtgame.css';
 
 const UP = new THREE.Vector3(0, 1, 0), _w = new THREE.Vector3();
 export const TEAMS = [{ name: '청팀', vest: '#1c3f94', css: 'blue' }, { name: '백팀', vest: '#f1eee4', css: 'white' }];
+// the keys that move you (what the others do is each game's own: wireKeys)
+const MOVE = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
 // the parts of each model's top (its materials' names: blender/characters.py), worn in the team's colour
 // (`/top`: that material without the trousers of it, characters.js dressed: the professor's suit is one material)
 export const TOPS = { p01: ['LightBrown'], p02: ['Check', 'LightGreen'], p03: ['Purple'], p04: ['Purple'], p05: ['LightBrown', 'Stripe', 'Stripe2'], p06: ['Suit'],
@@ -45,7 +49,8 @@ export class CourtSfx {
   beep(hi = false) { const o = this.out; if (o) this.s._tone(o, { type: 'square', f: hi ? 1320 : 880, gain: 0.05, attack: 0.004, hold: hi ? 0.3 : 0.1, decay: 0.05 }); }
 }
 
-// F (the court's frame): o its middle on the ground, ex along it, ey across it (unit, world)
+// F (the court's frame): o its middle on the ground, ex along it, ey across it (unit, world). A game has its own begin,
+// stop, state, paused, resultsOpen, keys (a Set), in, stick, prefs, hero and elements (pickEl, touchEl, callsEl, el)
 export class CourtGame {
   constructor(o) { this.o = o; }
   // court (X along it from the south stand to the north one, Y across towards 백양로, Z up) to the world
@@ -93,6 +98,36 @@ export class CourtGame {
     m.hidden = false;
     this.hintT = performance.now() + ms;
   }
+  // the way you push: the keys, or the stick while a finger is on it
+  readInput() {
+    const I = this.in, K = this.keys, on = (list) => list.some((c) => K.has(c));
+    let x = (on(MOVE.right) ? 1 : 0) - (on(MOVE.left) ? 1 : 0), y = (on(MOVE.up) ? 1 : 0) - (on(MOVE.down) ? 1 : 0);
+    if (this.stick.id !== null) { x = this.stick.x; y = this.stick.y; }
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    I.x = x; I.y = y;
+  }
+  // keys: { what: [codes] } beside the ones that move you; press(what, down) as the first of a list goes down and the
+  // last is let go. Esc closes the picker and the results, and a field being written in keeps its keys
+  wireKeys(keys, press) {
+    const all = [...Object.values(keys), ...Object.values(MOVE)], which = (c) => Object.keys(keys).find((k) => keys[k].includes(c));
+    addEventListener('keydown', (e) => {
+      if (this.pickOpen) { if (e.code === 'Escape') { e.preventDefault(); this.closePicker(); } return; }
+      if (this.resultsOpen) { if (e.code === 'Escape') this.stop(); return; }
+      if (this.state !== 'play' || this.paused || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      const c = e.code;
+      if (all.some((l) => l.includes(c))) e.preventDefault();
+      if (e.repeat) return;
+      this.keys.add(c);
+      const w = which(c);
+      if (w) press(w, true);
+    });
+    addEventListener('keyup', (e) => {
+      if (!this.keys.delete(e.code)) return;
+      const w = which(e.code);
+      if (w && !keys[w].some((c) => this.keys.has(c))) press(w, false);
+    });
+  }
   // fingers: the left of the screen is the stick
   wireStick() {
     const pad = this.touchEl.querySelector('.pad'), knob = pad.querySelector('i'), S = this.stick;
@@ -113,6 +148,29 @@ export class CourtGame {
     const up = (e) => { if (e.pointerId !== S.id) return; S.id = null; S.x = S.y = 0; knob.hidden = true; };
     pad.addEventListener('pointerup', up);
     pad.addEventListener('pointercancel', up);
+  }
+  // the picker. Each game's own: deal() (the teams for this.hero, drawn: a new deal each time, or the last one kept) and
+  // faceNote(id) (what stands under a name)
+  openPicker() {
+    if (this.state !== 'off' || this.pickOpen) return;
+    // (the one you walk as, again when you walk as someone else since the last time: else the one picked here before)
+    const walking = this.o.hero?.();
+    if (ROSTER[walking] && walking !== this.walked) this.hero = walking;
+    else if (!ROSTER[this.hero]) this.hero = ROSTER[this.prefs.hero] ? this.prefs.hero : 'p04';   // (족구 keeps no hero in its prefs)
+    this.walked = walking;
+    this.pickOpen = true;
+    this.pickEl.querySelector('.heroes').innerHTML = IDS.map((id) => `<button type="button" data-id="${id}"><canvas width="96" height="96"></canvas><b>${nameOf(id)}</b>${this.faceNote(id)}</button>`).join('');
+    for (const id of IDS) this.drawFace(id);
+    this.deal();
+    this.pickEl.hidden = false;
+    this.pickEl.querySelector('.go').focus({ preventScroll: true });
+  }
+  faceNote() { return ''; }
+  closePicker(keep = false) {
+    if (!this.pickOpen) return;
+    this.pickOpen = false;
+    this.pickEl.hidden = true;
+    if (!keep) this.o.onPickClosed?.();
   }
   // a face of the picker, from the page's portrait of them (again when one comes in late: main.js draws those who
   // are nobody to walk as when the game is first asked for)

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { $, safeGet, safeSet, MOBILE, copyButton } from './util.js';
 import * as nav from './nav.js';
 import { doltQuery, COLORS, ago } from './dolt.js';
+import { el } from './dom.js';
 import './memos.css';
 
 export const WRITE = new URLSearchParams(location.search).get('notesapi') || 'https://y97-notes.habit-chain-worker.workers.dev';
@@ -51,7 +52,6 @@ export { COLORS, ago };
 const COLOR_NAMES = { yellow: '노랑', pink: '분홍', mint: '민트', blue: '하늘', orange: '주황' };
 const WIND = new THREE.Vector3(0.85, 0, 0.45).normalize();     // (three: blowing to the east and a little south)
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const ID = /^[0-9a-z]{4,40}$/i;          // (notes-worker: 12 hex digits)
 const COPY_FAIL = '복사하지 못했어요 · 주소창의 주소를 복사하세요';
 const base = () => location.origin + location.pathname;

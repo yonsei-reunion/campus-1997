@@ -15,9 +15,9 @@ import { releaseList, releaseOne } from './releases.js';
 import { renderItems, dateLabel, summaryList } from './notes.js';
 import { mountCredits } from './credits.js';
 import { GAME_LIST, NO_RANK, INDOOR_LIST, LIB_FLOORS } from './games.js';
+import { el } from './dom.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const abs = (rel) => new URL(rel, location.href).href;
 
 async function copyText(text) {

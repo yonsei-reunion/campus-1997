@@ -788,6 +788,7 @@ export class Scooter {
   marks() {
     for (const k of ['rider', 'friend', 'course']) this.pickEl.querySelectorAll(`button[data-${k}]`).forEach((b) => { const on = b.dataset[k] === this.sel[k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   }
+  // (courtgame.js 에도 같은 것이 있다: 코트의 경기가 아니라서 이어받지 않고, 이 몇 줄 때문에 그 파일과 css 를 받지 않는다)
   closePicker(keep = false) {
     if (!this.pickOpen) return;
     this.pickOpen = false;

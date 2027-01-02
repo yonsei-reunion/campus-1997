@@ -28,8 +28,7 @@ import * as dunkSynth from './dunksynth.js';
 import { TEAMS, TOPS, CourtSfx, CourtGame } from './courtgame.js';
 import { clamp, lerp, smoothstep, wrapAngle } from './num.js';
 
-const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'],
-  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] };
+const KEY = { shoot: ['Space', 'KeyJ', 'KeyX'], pass: ['KeyK', 'KeyZ', 'Enter'], steal: ['KeyL', 'KeyC'] };
 const RECORDS = 'y97-pickup-records', PREFS = 'y97-pickup-prefs';
 export { IDS };       // (main.js: whose portraits the picker wants)
 // the view: metres behind the near sideline and over the yard, where it looks (across the court, up), its angle (16 : 9),
@@ -1795,14 +1794,6 @@ export class Pickup extends CourtGame {
     this.gauge.style.backgroundImage = `linear-gradient(90deg, ${stops.map(([c, a, b]) => `${c} ${pc(a)} ${pc(b)}`).join(', ')})`;
   }
   // ---------------------------------------------------------------- keys, fingers
-  readInput() {
-    const I = this.in, K = this.keys, on = (list) => list.some((c) => K.has(c));
-    let x = (on(KEY.right) ? 1 : 0) - (on(KEY.left) ? 1 : 0), y = (on(KEY.up) ? 1 : 0) - (on(KEY.down) ? 1 : 0);
-    if (this.stick.id !== null) { x = this.stick.x; y = this.stick.y; }
-    const l = Math.hypot(x, y);
-    if (l > 1) { x /= l; y /= l; }
-    I.x = x; I.y = y;
-  }
   // (the pass goes as the key is let go: held a while, a lob over the defence)
   press(what, down) {
     const I = this.in;
@@ -1811,23 +1802,7 @@ export class Pickup extends CourtGame {
     else if (down) I[what] = true;
   }
   listen() {
-    const which = (c) => (KEY.shoot.includes(c) ? 'shoot' : KEY.pass.includes(c) ? 'pass' : KEY.steal.includes(c) ? 'steal' : null);
-    addEventListener('keydown', (e) => {
-      if (this.pickOpen) { if (e.code === 'Escape') { e.preventDefault(); this.closePicker(); } return; }
-      if (this.resultsOpen) { if (e.code === 'Escape') this.stop(); return; }
-      if (this.state !== 'play' || this.paused || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      const c = e.code;
-      if (Object.values(KEY).some((l) => l.includes(c))) e.preventDefault();
-      if (e.repeat) return;
-      this.keys.add(c);
-      const w = which(c);
-      if (w) this.press(w, true);
-    });
-    addEventListener('keyup', (e) => {
-      if (!this.keys.delete(e.code)) return;
-      if (which(e.code) === 'shoot' && !KEY.shoot.some((c) => this.keys.has(c))) this.press('shoot', false);
-      if (which(e.code) === 'pass' && !KEY.pass.some((c) => this.keys.has(c))) this.press('pass', false);
-    });
+    this.wireKeys(KEY, (what, down) => this.press(what, down));
     addEventListener('blur', () => { this.keys.clear(); if (this.held) this.press('shoot', false); });
     // fingers: the left of the screen is the stick, three buttons on the right
     this.wireStick();
@@ -1897,27 +1872,8 @@ export class Pickup extends CourtGame {
   }
 
   // ---------------------------------------------------------------- choosing: who, the court, how many, how long
-  openPicker() {
-    if (this.state !== 'off' || this.pickOpen) return;
-    // (the one you walk as, again when you walk as someone else since the last time: else the one picked here before)
-    const walking = this.o.hero?.();
-    if (ROSTER[walking] && walking !== this.walked) this.hero = walking;
-    else if (!ROSTER[this.hero]) this.hero = ROSTER[this.prefs.hero] ? this.prefs.hero : 'p04';
-    this.walked = walking;
-    this.pickOpen = true;
-    const H = this.pickEl.querySelector('.heroes');
-    H.innerHTML = IDS.map((id) => `<button type="button" data-id="${id}" title="${nameOf(id)}"><canvas width="96" height="96"></canvas><b>${nameOf(id)}</b><small>${ROSTER[id].pos}</small></button>`).join('');
-    for (const id of IDS) this.drawFace(id);
-    this.redraft();
-    this.pickEl.hidden = false;
-    this.pickEl.querySelector('.go').focus({ preventScroll: true });
-  }
-  closePicker(keep = false) {
-    if (!this.pickOpen) return;
-    this.pickOpen = false;
-    this.pickEl.hidden = true;
-    if (!keep) this.o.onPickClosed?.();
-  }
+  faceNote(id) { return `<small>${ROSTER[id].pos}</small>`; }
+  deal() { this.redraft(); }
   redraft() {
     this.teams = draft(this.hero, this.prefs.n);
     this.pickSel = null;

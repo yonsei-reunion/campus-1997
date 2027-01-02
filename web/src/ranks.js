@@ -11,9 +11,9 @@ import { GAME_LIST, NO_RANK } from './games.js';
 import { parseBoard, boardTitle, showValue, showDetail, TOP } from './rankrules.js';
 import { COURSES } from './courses.js';
 import { CHARTS } from './cheercharts.js';
+import { el } from './dom.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const parse = (s) => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
 // created_at(UTC) → 이 브라우저의 날짜
 const day = (s) => { const d = new Date(`${String(s || '').replace(' ', 'T')}Z`); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`; };

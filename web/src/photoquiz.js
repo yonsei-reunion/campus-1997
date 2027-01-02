@@ -13,6 +13,7 @@ import './photoquiz.css';
 import { Run, mountRankBox } from './rank.js';
 import { PHOTO, photoScore, pickPhotos } from './rankrules.js';
 import { countdown } from './clock.js';
+import { el } from './dom.js';
 
 // (rankrules.js, which the ranking's server judges by) ROUND photos a round, LIMIT s for one (then the answer is taken
 // where the walker stands), starts NEAR m from the answer, no two answers closer than SEP m; the score: POS for the
@@ -28,7 +29,6 @@ export const scoreOf = photoScore;
 // ---------------------------------------------------------------- records (this browser only)
 const { records, addRecord } = recordList({ key: 'y97-photo-records', max: 50, order: byScore });
 const mmss = countdown;
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 // the answer's mark: a column of light and an arrow on the ground the way the photo looks
 function beacon() {

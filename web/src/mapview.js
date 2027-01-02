@@ -10,6 +10,7 @@ import { closestOnSegment, pointInPoly } from './plane.js';
 import { hallsOf, groundName } from './places.js';
 import { WalkArea } from './walkarea.js';
 import { INDOOR_LIST } from './games.js';
+import { el } from './dom.js';
 
 // ------------------------------------------------------------------ 모양
 const C = {
@@ -64,7 +65,6 @@ export function unpack(a) {
   for (let i = 0, x = 0, y = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; out.push([x / 10, y / 10]); }
   return out;
 }
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 // box: 지도가 들어갈 빈 상자(.map-box). 단추 · 찾는 칸은 여기서 만든다
 //   pick(s): 고른 곳 { x, y(핀 자리), name, kind, poi, stuck(걸을 수 없음), moved(가까운 길로 옮김), spot: { x, y, yaw } }

@@ -48,3 +48,12 @@ test('num: 같은 셈을 파일마다 다시 적지 않음 (rankrules.js 는 일
   }
   assert.deepEqual(bad, []);
 });
+
+test('dom: el 은 dom.js 에 하나만', () => {
+  const bad = [];
+  for (const f of fs.readdirSync(SRC, { recursive: true })) {
+    if (!f.endsWith('.js') || f === 'dom.js') continue;
+    if (/(?:const|let)\s+\w+\s*=\s*\(tag\b|function\s+\w+\s*\(tag\b/.test(fs.readFileSync(path.join(SRC, f), 'utf8'))) bad.push(f);
+  }
+  assert.deepEqual(bad, []);
+});
