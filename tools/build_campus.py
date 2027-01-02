@@ -62,6 +62,7 @@ import jonghap97
 import libsouth97
 import libwest97
 import libnorth97
+import libband97
 import libbeds97
 import centsw97
 import yjramp97
@@ -11071,6 +11072,11 @@ def asphalt97(Hn, _fo, _fu, _fv, _ga, _gone_lawn, _gp, _l9st, _md_asph, bline, b
     # slant walk and the walk along their far side paved on to the 1997 kerb (the beds' lawn with them, LIB97_NORTH above)
     _ypaint(libnorth97.west(), _ga)
     _ypaint(libnorth97.walks(), _gp)
+    # 테라스 발치의 관목 띠 (tools/libband97.py, reference/고증/3.2.1 「발치의 관목 띠」): the lane's asphalt on to the 1997
+    # kerb and round the band's corners, the walk's paving up to the south flight's foot
+    _lbd_a, _lbd_p = libband97.paint()
+    _ypaint(_lbd_p, _gp)
+    _ypaint(_lbd_a, _ga)
     _ypaint(scinorth97.paint(), _ga)              # (과학관 북쪽 길, 연구관 서쪽 마당과 북북동쪽 길)
     # 체육관 동쪽 마당 · 남동쪽 끝 (gymnorth97.PAVE2, reference/고증/3.24): asphalt under the 1997 cars where the game had
     # lawn and walks
@@ -12949,11 +12955,12 @@ def step_aside97(_lib, _rd_old, bline, cars, out, props, shrubs, spl_aa, trees):
     # cars off the map and the crowd's walks; the round evergreens along the beds' north kerb of 1997 at the list's end
     _ln_n = libnorth97.move_off(trees, shrubs, props)
     _ln_w = libnorth97.walks_cut(out['paths'])
-    _ln_a = libnorth97.align_band(shrubs, cars)       # (the clipped mounds by the cars of the lane at the terrace's foot)
     LN97_SHRUBS = libnorth97.shrubs()
     shrubs += LN97_SHRUBS
-    print('중앙도서관 북쪽 찻길: trees moved aside %d, shrubs taken out %d, props %d, walks out %d, shrubs added %d, band mounds turned %d'
-          % (len(_ln_n[0]), _ln_n[1], _ln_n[2], _ln_w, len(LN97_SHRUBS), _ln_a), _ln_n[0])
+    print('중앙도서관 북쪽 찻길: trees moved aside %d, shrubs taken out %d, props %d, walks out %d, shrubs added %d'
+          % (len(_ln_n[0]), _ln_n[1], _ln_n[2], _ln_w, len(LN97_SHRUBS)), _ln_n[0])
+    # 테라스 발치의 관목 띠 (libband97): one row of low domes and tall cones by turns, inside the kerb, for the two rows of blocks
+    print('중앙도서관 테라스 발치의 관목 띠: blocks out %d, shrubs in %d' % libband97.plant(shrubs))
     # 한국어학당 (kli97): the same on the hall of the scans, its terrace, the walk and the car park
     _kli_n = kli97.move_off(trees, shrubs, props)
     print('한국어학당: shrubs taken out %d, props %d, trees moved aside %d' % (_kli_n[0], _kli_n[1], len(_kli_n[2])), _kli_n[2])
@@ -14678,14 +14685,7 @@ def photo_and_scan_items97(out):
     _lt['planters'] = [[_lsr, round(_lsh - 0.15, 3), a_, b_] for a_, b_ in LIB_SPLANT97]
     _lt['kerbs'] = [[round(_lsh - 0.15, 3), _lsh, a_, b_] for a_, b_ in LIB_SPLANT97]
     _lso = lambda s_, o_: [round(_lt['o'][0] + _lt['t'][0] * s_ + _lt['n'][0] * o_, 2), round(_lt['o'][1] + _lt['t'][1] * s_ + _lt['n'][1] * o_, 2)]
-    # (the band of clipped shrubs at the edge's foot opens before the flight, as the 1996 scans' tree band does: the three
-    # in the way step aside to a second row by the opening, in their places in the list)
-    _lsd = lambda q_, ax_: (q_[1] - _lt['o'][0]) * _lt[ax_][0] + (q_[2] - _lt['o'][1]) * _lt[ax_][1]
-    _lsb = [sh_ for sh_ in out['shrubs'] if sh_[0] == 'hedge_blob' and abs(_lsd(sh_, 't') + 9.9) < 0.4
-            and _ls0 - 1.0 < _lsd(sh_, 'n') < _ls1 + 1.0]
-    assert len(_lsb) == 3, _lsb
-    for sh_, (s_, o_) in zip(sorted(_lsb, key=lambda q_: q_[1]), ((-11.1, -22.0), (-11.1, -20.2), (-11.1, -13.7))):
-        sh_[1], sh_[2] = _lso(s_, o_)
+    # (the shrub band at the edge's foot opens before the flight: libband97)
     _lpm = (_lsr + _lsh - 0.15) / 2
     for a_, b_ in LIB_SPLANT97:
         for k_ in range(int((b_ - a_ - 0.4) / 1.2) + 1):

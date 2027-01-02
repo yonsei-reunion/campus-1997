@@ -96,28 +96,6 @@ def move_off(trees, shrubs_, props):
     return moved, ns - len(shrubs_), npr - len(props)
 
 
-def align_band(shrubs_, cars):
-    """정면 발치 관목 띠(o 9.8 ~ 13.4)의 다듬은 덩이 가운데 띠를 따르는 찻길에 선 차와 겹치는 것을 띠 방향으로 돌림(자리 · 목록은
-    그대로: 바깥 줄 덩이가 아무 방향으로 놓여 찻길로 0.9 m까지 나왔음). 돌려주는 것: 돌린 수"""
-    import math
-    ang = round(math.atan2(T[1], T[0]), 3)
-
-    def box(x, y, h, L, W):
-        c, s = math.cos(h), math.sin(h)
-        return Polygon([(x + c * a * L / 2 - s * b * W / 2, y + s * a * L / 2 + c * b * W / 2) for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
-
-    band = rect(-12.0, 86.0, 9.8, 13.4)
-    near = [box(c[1], c[2], c[3], 4.7, 1.8) for c in cars if band.buffer(3.0).contains(Point(c[1], c[2]))]
-    n = 0
-    for s in shrubs_:
-        if s[0] == 'hedge_blob' and band.contains(Point(s[1], s[2])):
-            b = box(s[1], s[2], s[4], 2.0 * s[3], 1.36 * s[3])
-            if any(b.intersects(q) for q in near):
-                s[4] = ang
-                n += 1
-    return n
-
-
 def walks_cut(paths):
     """지도 · 사람이 읽는 보행로에서 WALK_CUT 안의 것을 뺌. 돌려주는 것: 뺀 수"""
     n = len(paths)
