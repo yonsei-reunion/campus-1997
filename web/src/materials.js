@@ -24,7 +24,7 @@ const gpuReady = new Promise((r) => (gpuIn = r));
 export function uploadEarly(renderer) { gpu = renderer; gpuIn(renderer); transcoderEarly(); }
 // A phone short of memory (util.js LITE) lets a texture's image go once it is up on the GPU: the page kept 134 MB of
 // them there at the title card and 152 MB in a walk (headless, 2026-12-16), and an iPhone 13 has some 250 MB to spare
-// in all at that card (TECH_NOTE.md 「4 GB 아이폰」). Not all of them: a pack's sources are read again when the pack is
+// in all at that card (docs/tech/성능.md 「4 GB 아이폰」). Not all of them: a pack's sources are read again when the pack is
 // drawn, a texture with tiled copies may have one go up on its own later, and the people's textures go up once more
 // in each of the small views that draw a person with their own WebGL context (imageTexture's `keep`: the title card's
 // portraits came out dark without). 41 to 62 of 114 to 135 images go, 56 to 74 MB. A lost context cannot be filled
@@ -53,7 +53,7 @@ export function laterFull(t, url, { srgb = true, flipY = false, max = Infinity }
 // The file a texture ends with: on a phone its copy; on a desktop the full image, but of a roughness map its 512 copy
 // for good (at 1920 x 1080 nobody tells it from the full one, close up and against the sun). Not two of them, of large
 // tiles, whose detail against the sun is in that map: the asphalt's stones (7 m a tile) went dull, the scratches of the
-// worn concrete (5 m) went (TECH_NOTE.md 「성능: 데스크톱의 거칠기 맵」).
+// worn concrete (5 m) went (docs/tech/성능.md 「성능: 데스크톱의 거칠기 맵」).
 const SMALL_FOR_GOOD = /\/pbr\/(?!asphalt_02\/|concrete_floor_worn_001\/)\w+\/rough\.jpg$/;
 const lastUrl = (url, mobileMax) => (MOBILE ? phoneCopy(url, mobileMax) : (SMALL_FOR_GOOD.test(url) && smallCopy(url)) || url);
 // the file it shows first, and the one that takes its place later (null: none does)
@@ -348,12 +348,12 @@ export async function paste(t, src, x = 0, y = 0, rows = null) {
 // A phone short of memory (util.js LITE) takes a texture GPU-compressed where there is a KTX2 copy of its file
 // (tools/lite_textures.py): ETC2 or ASTC on an iPhone, a quarter to an eighth of the memory of the image (4 bytes a
 // pixel) at the same size. An iPhone 13 closed the page in a long tour with 251 MB of textures asked of the GPU, the
-// largest part of it (TECH_NOTE.md 「4 GB 아이폰」). The copy is made at the size LITE draws that texture down to, and
+// largest part of it (docs/tech/성능.md 「4 GB 아이폰」). The copy is made at the size LITE draws that texture down to, and
 // flipped and in the colour space it is asked for; asked for another way, the image comes as before. The texture
 // stays the same object (the materials, its tiled copies and the packs hold it): compressedInto makes it a compressed
 // one when the file is in.
 // The other phones take some kinds so, at the size they had the image: the leaves and green shrubs, the roughness
-// maps, the statues' ORM, the town's signs (which and why: tools/lite_textures.py PHONE, TECH_NOTE.md 「성능: 폰의 압축
+// maps, the statues' ORM, the town's signs (which and why: tools/lite_textures.py PHONE, docs/tech/성능.md 「성능: 폰의 압축
 // 텍스처」). They keep the levels in the page (upload lets go in LITE alone), so nothing is fetched twice there.
 const KTX = SKIP.has('ktx') ? {} : LITE ? __LITE_KTX__ : MOBILE ? __PHONE_KTX__ : {};
 // [the copy's URL, the image's mean colour (farlod.js texMean; not in LITE's)] or null
@@ -746,7 +746,7 @@ function foliage(m, glow = 0.09, flutter = 0.03) {
 // uBacklightIn: x share scattered on through the crown, y its falloff (m).
 const LEAF_GLOW = 0.05, LEAF_GLOW_FLAT = 0.09;
 // how dark the leaves are against a white wall, by season: [leaf cards, clipped hedges]. Between the film photos of the
-// 1990s (darker) and the digital ones of 2016 (lighter): TECH_NOTE.md 「잎과 명암의 기준」. April's new leaves stay light
+// 1990s (darker) and the digital ones of 2016 (lighter): TECH_NOTE.md 「렌더링」 (잎과 명암의 기준). April's new leaves stay light
 const LEAF_TONE = { spring: [0.9, 0.88], summer: [0.75, 0.85], september: [0.72, 0.82], autumn: [0.88, 0.88] };
 const leafTone = (c, season, hedge) => c.multiplyScalar(LEAF_TONE[season][hedge ? 1 : 0]);
 export const BACKLIGHT = { lobe: { value: new THREE.Vector4(0.3, 1.2, 4, 3) }, through: { value: new THREE.Vector2(0.8, 3) } };
@@ -1380,7 +1380,7 @@ export class MaterialLibrary {
       });
       m.normalScale.set(d.nor ?? 0.9, d.nor ?? 0.9);
       // The edits of the texture's colour: one shader for all that have any of them and for those that have none, told
-      // apart by uniforms, so they link one program (TECH_NOTE 「성능: 시작 전에 링크하는 프로그램」). Not for a family
+      // apart by uniforms, so they link one program (docs/tech/성능.md 「성능: 시작 전에 링크하는 프로그램」). Not for a family
       // (toneEdit reads the map itself), the kerbs' joints or the bark, which are programs of their own anyway
       if (LITTER_MATS.has(name)) {
         // tone a texture's detail down towards its own average colour (the 1997 roads' even asphalt)
@@ -1507,7 +1507,7 @@ export class MaterialLibrary {
 // Every program costs the loading screen its link (some 25 ms here, several times that on a phone), and many materials
 // had one of their own only for lacking something: a picture, the PCSS lookup, the baked sun shadow. What is lacking is
 // given here in a form that changes nothing (a white picture, the lookup and the shadow switched off by their
-// uniforms), so that they link the same program: TECH_NOTE 「성능: 시작 전에 링크하는 프로그램」.
+// uniforms), so that they link the same program: docs/tech/성능.md 「성능: 시작 전에 링크하는 프로그램」.
 export const WHITE_MAP = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 WHITE_MAP.colorSpace = THREE.SRGBColorSpace;
 WHITE_MAP.name = 'white';

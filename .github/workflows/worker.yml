@@ -47,6 +47,8 @@ jobs:
             tools/news_rules.mjs
             tools/webmap.mjs
             data/campus.json
+            TECH_NOTE.md
+            docs/tech
             web/package.json
             web/package-lock.json
             web/src

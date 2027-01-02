@@ -245,7 +245,7 @@ export class CampusChunks {
   // keep: a cell farther than this from the view is taken out again (_drop), and comes back when the view does. The
   // title card's camera goes up 백양로 at 3 m/s, and a walk or a flight goes anywhere: with `reach` alone the cells
   // only added up, 52 of the 77 in after 160 s of the title card, and the page of an iPhone 13 was closed there every
-  // minute or two (a real device, 2026-12-16; TECH_NOTE.md 「4 GB 아이폰」).
+  // minute or two (a real device, 2026-12-16; docs/tech/성능.md 「4 GB 아이폰」).
   async stream(focus, reach = Infinity, keep = Infinity) {
     for (;;) {
       await this.pause();

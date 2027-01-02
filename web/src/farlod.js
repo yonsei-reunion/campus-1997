@@ -1,6 +1,6 @@
 // The campus cells from far off (#248). From the gate some 70 % of the halls' and landmarks' draw calls and 1.1 M of
 // their 1.7 M triangles were cells more than 400 m away, where a window is a few pixels and a frame or a railing less
-// than one (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Each cell's file gets a stand-in for that distance:
+// than one (docs/tech/성능.md 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Each cell's file gets a stand-in for that distance:
 // its opaque meshes (some forty, one a material) as one or two of the plain-colour material (materials.js solid),
 // each corner coloured by its material's colour and the mean of its colour texture (roughness and metalness alike),
 // made lighter by meshoptimizer within ERR metres (farlod.worker.js; a cell's own `err`: the houses outside 서문,

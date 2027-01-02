@@ -470,7 +470,7 @@ function skinAO(ao) {
 
 // Phones draw the scene and one full-screen pass: no ambient occlusion (the halls carry theirs baked, the people their
 // blob shadows) and no MSAA, and the film pass writes the screen itself, tone mapping and encoding with it. Every
-// full-screen pass and every sample counts there (iPhone 13: TECH_NOTE.md 「폰의 후처리」). &skip=lean: with the
+// full-screen pass and every sample counts there (iPhone 13: docs/tech/성능.md 「폰의 후처리」). &skip=lean: with the
 // ambient occlusion and the passes apart, as before
 const LEAN = MOBILE && !SKIP.has('lean');
 

@@ -1,6 +1,6 @@
 // The render scale (the renderer's pixel ratio), stepped down where the frames come slowly and the pixels are why.
 // A laptop's built-in GPU on a high-density screen drew the walk at 13 frames a second at the usual 1.5 and at 26 at
-// 1.0 (2560 x 1440, TECH_NOTE.md 「성능: 받는 양 · 게임 중 측정 (2026-11-28)」); where the CPU is the limit, a smaller
+// 1.0 (2560 x 1440, docs/tech/성능.md 「성능: 받는 양 · 게임 중 측정 (2026-11-28)」); where the CPU is the limit, a smaller
 // picture is no faster.
 //   - frame(on) is called once per drawn frame; on: the walk or the tour is going (not the title card, not paused,
 //     not a hidden tab, not the trailer's hand-stepped frames)
@@ -8,11 +8,11 @@
 //     slow windows in a row (slower than `slow` ms a frame) step the scale down once
 //   - slow: 28 ms, under about 36 frames a second (scaleRules). A computer had 40 ms and the median until 2026-12-23: a
 //     built-in GPU that keeps to every second beat of a 60 Hz screen (33 ms) never came to it and stayed at 30 frames a
-//     second, where a smaller picture draws faster (TECH_NOTE.md 「성능: 컴퓨터의 자동 배율 기준」)
+//     second, where a smaller picture draws faster (docs/tech/성능.md 「성능: 컴퓨터의 자동 배율 기준」)
 //   - computers step 1.25, 1.0, 0.75 (0.8 until then: on that GPU 0.75 gained 8 % more and looked the same)
 //   - phones: one step, straight to 1.0. A warm Pixel 10 Pro XL gained less than the test asks from 1.25 and the step
 //     was undone; at 42 °C it walked 백양로 at 40 frames a second at 1.5 and 43 at 1.0, and the step came where it fell
-//     to 34 - 36 (28.0 -> 24.8 ms, kept). A cool one draws 60 at either and never steps (TECH_NOTE.md 「성능: 폰의 텍스처
+//     to 34 - 36 (28.0 -> 24.8 ms, kept). A cool one draws 60 at either and never steps (docs/tech/성능.md 「성능: 폰의 텍스처
 //     메모리 · 자동 배율」)
 //   - the next full window is the test: unless it is faster than before (under x GAIN), the step is undone and the
 //     scale left alone from then on (the pixels were not the limit: the CPU is, or the screen is held to 30

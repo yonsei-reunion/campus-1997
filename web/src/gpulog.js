@@ -1,5 +1,5 @@
 // What the game's WebGL context has asked the GPU for, in bytes by kind: a tally for a real phone, where the browser
-// says nothing of the GPU's memory and a page that asks for too much loses its context or is closed (TECH_NOTE.md
+// says nothing of the GPU's memory and a page that asks for too much loses its context or is closed (docs/tech/성능.md
 // 「4 GB 아이폰」). On with &gpulog in the address (util.js GPULOG), never otherwise: every bind goes through a wrapper.
 // The sizes are what was asked for (a texture's levels by its format, a buffer's bytes, a renderbuffer's samples), not
 // what the driver takes. window.__gpu: { tex, buf, rb: MB now; peak: the most at once; n: [textures, buffers] }.

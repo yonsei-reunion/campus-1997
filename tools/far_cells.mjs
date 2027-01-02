@@ -1,6 +1,6 @@
 // The campus cells' stand-ins from far off (web/src/farlod.js), made by the game itself and written out for a phone
 // short of memory (web/src/util.js LITE). Such a phone sets in only the cells within 250 m of the view, so it never
-// had them to make the stand-ins from: the halls past 250 m were not drawn (TECH_NOTE.md 「4 GB 아이폰」). Now it
+// had them to make the stand-ins from: the halls past 250 m were not drawn (docs/tech/성능.md 「4 GB 아이폰」). Now it
 // takes each cell's stand-in from here, smaller on the GPU than the 24 MB the desktop makes:
 //   position  int16 x 3 (+ pad), round the mesh's middle at one scale for all three axes (the normals stay as they are)
 //   normal    int8 x 4 · solid uint16 x 4 (colour, roughness and metalness: farlod.js) · bake uint8 x 4 (baked ones)

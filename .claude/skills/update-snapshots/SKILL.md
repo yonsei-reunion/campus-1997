@@ -22,7 +22,7 @@ README 와 문집 사이트(`../yonsei-anthology/src/content/memories.md`)의 �
 
 ## 순서
 
-1. **생성 파일이 최신인지 본다.** 건물 · 나무 · 땅을 고쳤는데 GLB 나 해 그림자를 다시 만들지 않았으면 캡처가 옛 모습이다. `TECH_NOTE.md` 「빌드」의 순서(`build_campus.py` → `blender/build.py -- landmarks` · `buildings` → `bake_sun_shadows.mjs`)대로 먼저 만든다.
+1. **생성 파일이 최신인지 본다.** 건물 · 나무 · 땅을 고쳤는데 GLB 나 해 그림자를 다시 만들지 않았으면 캡처가 옛 모습이다. `TECH_NOTE.md` 「에셋 파이프라인」의 순서(`build_campus.py` → `blender/build.py -- landmarks` · `buildings` → `bake_sun_shadows.mjs`)대로 먼저 만든다.
 2. **개발 서버를 띄운다.** 같은 작업 트리에서 다른 세션이 vite 를 띄워 두었으면 그 포트를 써도 된다. 새로 띄울 때:
    ```bash
    cd web && npx vite --port 5197 --strictPort      # 백그라운드로

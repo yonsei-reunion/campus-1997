@@ -1,4 +1,4 @@
-// What the game downloads before its start button and after it, by kind, and the town's share (TECH_NOTE 「성능: 받는
+// What the game downloads before its start button and after it, by kind, and the town's share (docs/tech/성능.md 「성능: 받는
 // 순서 · 신촌 로터리의 몫」): to see at a round's end whether the loading grew.
 //   node tools/loadbudget.mjs                        a fresh `vite build` into a temporary folder, desktop then ?touch
 //   node tools/loadbudget.mjs --dist <dir>           an existing build instead

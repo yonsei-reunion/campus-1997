@@ -7,7 +7,7 @@ offers the copy (src/util.js phoneCopy) only while that sha1 still matches: a so
 phones whole, as before.
 
 The normal and roughness maps get a second, smaller copy (<stem>_512.jpg, recorded as "<source>@512"): a phone takes
-the smallest copy there is, a desktop the 1024 one first (TECH_NOTE.md 「성능: 폰의 텍스처 메모리 · 자동 배율」). From
+the smallest copy there is, a desktop the 1024 one first (docs/tech/성능.md 「성능: 폰의 텍스처 메모리 · 자동 배율」). From
 the walk's height a phone's screen draws them at 512 or less but within a few metres, where nobody told them apart.
 
   python tools/mobile_textures.py           every copy that is missing or stale

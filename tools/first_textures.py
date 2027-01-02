@@ -1,4 +1,4 @@
-"""What the loading screen downloads in place of two big files (TECH_NOTE.md 「성능: 시작 전에 받는 해 그림자 · 환경광」).
+"""What the loading screen downloads in place of two big files (docs/tech/성능.md 「성능: 시작 전에 받는 해 그림자 · 환경광」).
 
 The baked sun map (assets/textures/sun_shadow.webp, lossless, 2.5 MB) comes after the start button; before it come
   sun_shadow_near.webp   the ground round the gate and 제1공학관 (NEAR) as it is, lossless

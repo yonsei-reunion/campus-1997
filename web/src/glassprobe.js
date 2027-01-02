@@ -4,7 +4,7 @@
 // cells that came in), one face every third frame, so that a frame draws at most one small extra view of what stands
 // within REACH m. The finished cube is then eased into the one on the glass over FADE frames: no jump from one place to
 // the next. People, cars, the grass and the walker are left out (they would stand still in the glass).
-// Measured with tools/probe_cost.mjs: TECH_NOTE.md 「유리에 비치는 둘레」.
+// Measured with tools/probe_cost.mjs: TECH_NOTE.md 「렌더링」 (유리에 비치는 둘레).
 import * as THREE from 'three';
 import { GLASS_PROBE } from './materials.js';
 import { DYNAMIC_LAYER } from './shadows.js';

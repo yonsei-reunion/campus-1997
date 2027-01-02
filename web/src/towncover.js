@@ -1,4 +1,4 @@
-// What 신촌's houses hide from a walker on its streets (TECH_NOTE.md 「신촌의 집에 가려진 캠퍼스」): the
+// What 신촌's houses hide from a walker on its streets (docs/tech/성능.md 「신촌의 집에 가려진 캠퍼스」): the
 // campus beyond the gate was drawn whole behind them, a million triangles of an iPhone's 1.3 M a frame.
 //
 // The houses are boxes (campus.json town.blocks), so a height map says where they are solid. From the camera, each of

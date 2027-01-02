@@ -12,7 +12,7 @@ push · 이슈 댓글 · 닫기 · 라벨 · DoltHub 쓰기는 하지 않는다.
 
 1. 맡는다: `.claude/skills/issue/claim.sh --here <번호>`. 이미 맡은 이슈라고 나오면 멈추고 보고한다.
 2. `gh issue view <번호> --comments` 를 다 읽는다. **「끝난 때」가 목표**이고, 댓글에는 그 뒤에 정한 것이 있다.
-3. `CLAUDE.md` 전부와, 「어디」에 적힌 파일 · 문서의 절을 읽는다. 성능이면 `TECH_NOTE.md` 의 「성능」 절들에서 이미 시험하고 버린 것을, 고증이면 `reference/고증.md` 의 목차에서 그 주제의 파일을, `build_campus.py` · `blender/` 를 고치면 `.claude/rules/build.md` 를 읽는다.
+3. `CLAUDE.md` 전부와, 「어디」에 적힌 파일 · 문서의 절을 읽는다. 성능이면 `TECH_NOTE.md` 「성능」(지금 지킬 것)과 `docs/tech/성능.md` 의 절들에서 이미 시험하고 버린 것을, 고증이면 `reference/고증.md` 의 목차에서 그 주제의 파일을, `build_campus.py` · `blender/` 를 고치면 `.claude/rules/build.md` 를 읽는다.
 4. 부른 세션이 준 스크래치 폴더에 `progress.txt` 를 두고 측정한 값 · 정한 것 · 남은 일을 계속 고쳐 쓴다.
 
 ## 하는 동안
@@ -33,7 +33,7 @@ push · 이슈 댓글 · 닫기 · 라벨 · DoltHub 쓰기는 하지 않는다.
 
 ## 커밋
 
-- 문서(`TECH_NOTE.md`, 고증 파일)를 코드와 같은 커밋에. 측정 조건과 날짜를 함께 적는다.
+- 문서(`TECH_NOTE.md` · `docs/tech/` · 고증 파일)를 코드와 같은 커밋에. 측정 조건과 날짜를 함께 적는다.
 - 자기 파일만 이름으로 `git add`. 메시지 규칙은 `CLAUDE.md` 「커밋과 이슈」: 줄마다 80자 안, 접두어 · **이슈 번호** · 서명 줄 없음. `python3 .claude/skills/shared-commit/check_msg.py origin/main..HEAD` 로 본다.
 - 끝나기 전 `git fetch -q origin && git rebase origin/main`, `git status` 가 깨끗한지 본다.
 

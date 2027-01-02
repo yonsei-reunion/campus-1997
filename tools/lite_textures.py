@@ -2,7 +2,7 @@
 of those every other phone does (the last part below).
 
 On a 4 GB iPhone the page's memory and what it asks of the GPU count against about one limit, and the textures were
-the largest part of it: 251 MB in a long tour of the small-texture mode (TECH_NOTE.md 「4 GB 아이폰」). An image texture
+the largest part of it: 251 MB in a long tour of the small-texture mode (docs/tech/성능.md 「4 GB 아이폰」). An image texture
 goes up as RGBA, 4 bytes a pixel; a KTX2 file (Basis Universal) is transcoded in the page to a format the GPU reads as
 it is: ETC2 (4 bits a pixel, 8 with alpha) or ASTC 4x4 (8 bits) on an iPhone, BC7 on a desktop. A quarter to an
 eighth of the memory, at the size the page took before.
@@ -26,7 +26,7 @@ Not the textures that stay in the page after they are up (`keep`: the people's, 
 context takes them too) nor those drawn at full size.
 
 The other phones (PHONE below: <stem>_phone.ktx2, tools/phone_ktx_sources.json, materials.js KTX) take a copy at the
-very size they had the image, of the kinds whose file does not grow much and whose look stays (TECH_NOTE.md 「성능:
+very size they had the image, of the kinds whose file does not grow much and whose look stays (docs/tech/성능.md 「성능:
 폰의 압축 텍스처」): the leaves of every season, the green shrubs, the roughness maps, the statues' ORM as ETC1S;
 signs, posters and shop fronts as UASTC (ETC1S blurs the letters, 25 dB). Not the shrubs in flower (ETC1S has
 one hue in a block of 4 x 4: red flowers among green ran together a few metres off), the statues' colour maps (green

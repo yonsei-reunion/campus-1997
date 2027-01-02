@@ -116,7 +116,7 @@ export function bringRest({ renderer, scene, camera, campus, lib, chunks, kitCul
     // seconds after the loading screen, 2026-12-16) but once the walk or the flight is under way and within LITE_TOWN
     // of the gate. Its houses come into view then, as a late cell's halls do.
     // Taken out again past LITE_TOWN_KEEP (its 27 MB of vertices were the largest part a long tour added, and an
-    // iPhone 13's page was closed 4.5 minutes into one: TECH_NOTE.md 「4 GB 아이폰」), and in again when the view comes
+    // iPhone 13's page was closed 4.5 minutes into one: docs/tech/성능.md 「4 GB 아이폰」), and in again when the view comes
     // back (the file from the browser's cache).
     cellsIn.then(() => loading.settled());
     let town = null;                       // its parts in the scene

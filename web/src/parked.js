@@ -15,7 +15,7 @@ const CAR_FAR = 20;     // parked cars farther than this from the camera: their 
 // some 1,170 cars were in view, 4.5 M triangles of the lighter models (#226)
 const CAR_FAR2 = 60;
 // ... and farther than this, the lightest made lighter still (hedges.js shrubFar2 on it: some 110 triangles): from the
-// gate 1,220 cars were drawn at their lightest, 540 k triangles (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」)
+// gate 1,220 cars were drawn at their lightest, 540 k triangles (docs/tech/성능.md 「성능: 로딩 · 게임 중 측정 (2026-11-27)」)
 const CAR_FAR3 = 150;
 // phones: no parked car drawn farther than this (the 1997 aerial scans put 506 on the campus; from the gate some 460
 // were in view, 1.6 M triangles of the lighter models, most of them behind 백양로's trees)

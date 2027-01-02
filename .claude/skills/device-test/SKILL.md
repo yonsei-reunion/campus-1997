@@ -6,8 +6,8 @@ description: 실제 기기(BrowserStack 의 실제 아이폰 · 안드로이드 
 # 실제 기기에서 확인하고 측정하기
 
 - 헤드리스(Chromium · Playwright WebKit)로는 폰의 메모리 한도와 GPU 쪽 동작이 재현되지 않는다. 2026-12-16 의 두 원인(셰이더를 한꺼번에 컴파일, 로딩 뒤에 쌓이는 칸)은 모두 실제 아이폰에서만 드러났다
-- 기록: `TECH_NOTE.md` 「4 GB 아이폰」, 이슈 #327
-- 실제 기기를 열기 전에 `node tools/device_limits.mjs --only iphone`(또는 android · windows)으로 이미 아는 한도를 먼저 본다(`TECH_NOTE.md` 「기기의 한도 시험」)
+- 기록: `docs/tech/성능.md` 「4 GB 아이폰」, 이슈 #327
+- 실제 기기를 열기 전에 `node tools/device_limits.mjs --only iphone`(또는 android · windows)으로 이미 아는 한도를 먼저 본다(`docs/tech/성능.md` 「기기의 한도 시험」)
 - 도구는 둘이다
   - `bs.mjs`(Automate, CLI): 값을 바로 읽는다. 체험분이 남아 있으면 이것
   - `live.mjs`(Live, Chrome 확장): 체험분이 떨어졌을 때(`Automate testing time expired`). 폰의 페이지가 스스로 시험하고 결과를 화면에 적는다. 끝의 「Live 로 시험하기」. 2026-12-24 에 체험분이 떨어져 사용자가 Live 로 하라고 했다
@@ -59,7 +59,7 @@ node .claude/skills/device-test/bs.mjs again --device "Samsung Galaxy S23" --os 
    - Galaxy S23 은 같은 배포판에서 7.6 ~ 9.4초, 드물게 13 ~ 14초. 전 · 후를 따로 두세 번 측정한 1초 차이로 판단하지 않는다. 가능하면 `&skip=…` 로 같은 배포판에서 켜고 끄며 번갈아 네 쌍 넘게
    - GPU 요청량의 최대: 215 ~ 268 MB. 칸이 실리고 치워지는 때에 따라 ± 25 MB 흔들린다. 그보다 작은 차이는 버퍼 크기를 계산해서 말한다
    - 초당 프레임: 한 번 안에서 26 ~ 60. 중앙값으로 비교하고 10 넘게 다를 때만 달라졌다고 본다
-6. 측정값은 그 일의 기록(`TECH_NOTE.md` 나 고증 파일)에 기기 · 날짜 · 빌드와 함께 적는다
+6. 측정값은 그 일의 기록(`docs/tech/성능.md` 나 고증 파일)에 기기 · 날짜 · 빌드와 함께 적는다
 
 ## 기기마다 다른 점
 
@@ -195,5 +195,5 @@ node .claude/skills/device-test/live.mjs s23 via:10 --tab <탭 번호>     # Liv
 
 ## 마무리
 
-- 원인과 측정값은 `TECH_NOTE.md` 「4 GB 아이폰」이나 그 일의 고증 파일에, 게임에 보이는 변화는 새 소식(`/news`)에, 이슈에는 커밋 링크와 한 줄 요약(`/close-issue`)
+- 원인과 측정값은 `docs/tech/성능.md` 「4 GB 아이폰」이나 그 일의 고증 파일에, 게임에 보이는 변화는 새 소식(`/news`)에, 이슈에는 커밋 링크와 한 줄 요약(`/close-issue`)
 - Live 를 썼으면 세션을 끝내고 탭을 닫았는지 확인한다

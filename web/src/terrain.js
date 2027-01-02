@@ -449,7 +449,7 @@ export function makeNearTerrain(hf, campus, lib) {
         vec2 wp = vec2(vWPos.x, -vWPos.z);                 // campus x=east, y=north
         // Only what covers the pixel is read: each map in its own rectangle, a ground's textures where there is any of
         // it. The ground fills half a phone's screen, and with all of them read everywhere it was most of what the
-        // frame cost there (TECH_NOTE.md 「땅이 읽는 텍스처」). Derivatives are undefined in a branch, so they are taken here
+        // frame cost there (docs/tech/성능.md 「폰의 후처리와 땅이 읽는 텍스처」). Derivatives are undefined in a branch, so they are taken here
         vec2 dwx = dFdx(wp), dwy = dFdy(wp);
         vec2 suv = vec2((wp.x - uRect.x) / (uRect.z - uRect.x), (uRect.w - wp.y) / (uRect.w - uRect.y));
         float inside = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);

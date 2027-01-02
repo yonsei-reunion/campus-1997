@@ -94,7 +94,7 @@ document.documentElement.classList.toggle('touch', MOBILE);
 // closed by the browser at 「그림자를 드리우는 중」, twice, and then 「A problem repeatedly occurred」 (iPhone 13 on iOS 15
 // and 18, real devices, 2026-12-16; one with 6 GB loads). With all of this, and its shaders compiled a few at a time
 // (SERIAL below), an iPhone 13 loads and walks; with the full game it loads too, and its page is closed some 40 s
-// later, once every hall is in (TECH_NOTE.md 「4 GB 아이폰」).
+// later, once every hall is in (docs/tech/성능.md 「4 GB 아이폰」).
 // A browser does not say how much memory an iPhone has, so:
 //   - a load of this tab that died under the page, or the game itself once it was all in (loading.js keeps the
 //     record; the browser opens the page again by itself, and this is that load): on from now, and at later visits
@@ -117,7 +117,7 @@ function liteMode() {
   return /iPhone|iPod/.test(navigator.userAgent) && [320, 375, 390, 414].includes(Math.min(screen.width, screen.height));
 }
 export const LITE = liteMode();
-// For finding on a real phone what its memory goes to (TECH_NOTE.md 「4 GB 아이폰」), not for playing: ?lite&skip=a,b
+// For finding on a real phone what its memory goes to (docs/tech/성능.md 「4 GB 아이폰」), not for playing: ?lite&skip=a,b
 // leaves out   portraits  the title card's pictures of the heroes (their own WebGL context, characters.js portraits)
 //              post       the full-screen passes (the scene drawn straight to the screen)
 //              bitmaps    a texture's image once it is on the GPU (materials.js upload; those a pack is drawn from stay)

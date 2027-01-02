@@ -632,7 +632,7 @@ async function main() {
 
   // The halls' and landmarks' shaders (most of the frame's programs) compiled in the background while the crowd and
   // the cars are made, where the browser can (KHR_parallel_shader_compile): they held the first frame some 1.8 s
-  // after the textures (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Patched first as the cells set in later
+  // after the textures (docs/tech/성능.md 「성능: 로딩 · 게임 중 측정 (2026-11-27)」). Patched first as the cells set in later
   // are (chunks.js onPrepare: the library's materials have the atmosphere's already), so that the programs are the
   // frame's; the scene's own compile below takes them as they are
   compileAhead(renderer, Object.values(chunks.groups), camera, scene, (g) => sunMap.patchScene(g));
@@ -1179,7 +1179,7 @@ async function main() {
   crowd.view = crowdView;
   if (townCrowd) townCrowd.view = crowdView;
   // the render scale, down a step where the walk's frames are slow and a smaller picture is faster (autoscale.js):
-  // computers by 1.25, 1.0, 0.75, phones once, to 1.0 (TECH_NOTE.md)
+  // computers by 1.25, 1.0, 0.75, phones once, to 1.0 (docs/tech/성능.md 「성능: 컴퓨터의 자동 배율 기준」)
   const autoScale = new AutoScale(scale0, scaleRules(MOBILE), (r) => {
     renderer.setPixelRatio(r);
     post.composer.setPixelRatio(r);

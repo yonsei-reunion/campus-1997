@@ -23,7 +23,7 @@ const KINDS = { buildings: 'campus_buildings.glb', landmarks: 'campus_landmarks.
 const BASE = /walk_stairs|walk_over|amphitheater/;
 // the small houses outside 서문 (tools/seomunway97.py: ids from 993200, the lane's 34, then those south of 성산로) in cells
 // of their own, BLOCK m: past `near` m they are drawn as the cell's stand-in, one plain mesh within `err` m
-// (web/src/farlod.js).  In the 160 m cells each of seven drew its own twenty materials (TECH_NOTE 「성능: 서문 밖의 집」)
+// (web/src/farlod.js).  In the 160 m cells each of seven drew its own twenty materials (docs/tech/성능.md 「성능: 서문 밖의 집」)
 const BLOCK = 50, HOUSES = [993200, 993400], NEAR = { near: 60, err: 0.12 }, houseCell = (names, x, z) => {
   const id = +(/bld_(\d+)/.exec(names)?.[1] ?? 0);
   return id < HOUSES[0] || id >= HOUSES[1] ? null : `${900 + Math.floor(x / BLOCK)}_${Math.floor(z / BLOCK)}`;

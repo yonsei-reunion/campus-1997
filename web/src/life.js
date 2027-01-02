@@ -364,7 +364,7 @@ export function makeBanners(banners, lib) {
 const FAR2 = 190 * 190;
 // Out of view (Crowd.view: the camera's frustum, set by main.js each frame) by more than VIEW_PAD m: hidden, the clip
 // and the bones left as they are. Every person in the scene re-posed some 60 bones a frame wherever they stood
-// (TECH_NOTE 「성능: 로딩 · 게임 중 측정 (2026-11-27)」); the pad keeps those whose shadow falls into the view.
+// (docs/tech/성능.md 「성능: 로딩 · 게임 중 측정 (2026-11-27)」); the pad keeps those whose shadow falls into the view.
 // In view, the far ones' matrices follow their clip's half rate, and the far seated ones' stand still
 const VIEW_PAD = 9;
 const _vs = new THREE.Sphere();

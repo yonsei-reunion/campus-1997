@@ -97,7 +97,7 @@ for (const page of Object.values(pages)) {
   if (bad) console.log('failed shader programs:', bad);
   // Texture units per program: WebGL 2 promises 16, and 16 is all ANGLE D3D11 (Chrome · Edge on Windows), Metal and
   // most Android GPUs give. A program over that does not link there and its meshes are not drawn (the ground went
-  // missing on Windows this way until 2026-11-11, TECH_NOTE), while this machine gives 32 and draws it. The count is
+  // missing on Windows this way until 2026-11-11, docs/tech/성능.md 「기기의 한도 시험」), while this machine gives 32 and draws it. The count is
   // of the linked program's active samplers (the compiler has dropped the unused ones), vertex and fragment together.
   const heavy = await page.evaluate(() => {
     const Y = window.__y97, R = Y.renderer, gl = R.getContext();
