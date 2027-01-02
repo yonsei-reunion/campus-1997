@@ -18,6 +18,10 @@ describe('지금 여기', () => {
       assert.notEqual(name(x, y), '서울외국인학교', `${x}, ${y}`);
     }
   });
+  test('새천년관 공사장', () => {
+    for (const [x, y] of [[398.5, 127.7], [376.6, 161], [404, 90]]) assert.equal(name(x, y), '새천년관 (공사중)', `${x}, ${y}`);
+    assert.ok(campus.markers.some((m) => m.name === '새천년관 (공사중)'));
+  });
   test('이름 있는 건물은 학교 범위에 들지 않음', () => {
     for (const h of halls) assert.notEqual(name(h.cx, h.cy), '서울외국인학교', h.name);
   });

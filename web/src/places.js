@@ -31,11 +31,16 @@ export function hallAt(halls, x, y) {
   }
   return best;
 }
-// 서울외국인학교, next to the campus on the north: its ground as named on the HUD. Today's outline (OSM way 369559507) less what
+// grounds with a name of their own on the HUD and the map: [name, outline]
+// 서울외국인학교, next to the campus on the north. Today's outline (OSM way 369559507) less what
 // holds none of the school's halls of 1997 (고증 2.8.2): the south-west corner, the arm up the north hill, the houses on the east
 const SFS = [[-206.7, 722.6], [-230.4, 684], [-228.3, 638.8], [-223.2, 622.2], [-204.4, 617.9], [-175.8, 562.5], [-171.5, 542.3],
   [-165, 520], [-155, 498], [-148, 448.6], [-70.3, 476.2], [17.8, 489.4], [14.4, 598.2], [80.4, 607], [121, 614], [121, 655],
   [113, 671], [99.1, 717.5], [79.3, 735.6], [17.8, 719.1], [-41, 728], [-83, 728], [-94.1, 716.9], [-112.8, 713.6], [-170.6, 723.6]];
+// 새천년관's building site of 1997, north of 알렌관 (tools/east97.py SITE97)
+const MILLENNIUM = [[363, 130], [366, 142], [364, 152], [366, 168], [378, 170], [385, 165], [392, 152], [398, 160], [408, 160], [412, 148], [418, 135],
+  [421, 118], [429, 112], [430, 95], [430, 75], [428, 60], [420, 54], [413, 62], [410, 70], [398, 76], [385, 79], [372, 80], [366, 84], [363, 100]];
+const GROUNDS = [['서울외국인학교', SFS], ['새천년관 (공사중)', MILLENNIUM]];
 // what a spot away from the memory spots is called (the HUD's 「지금 여기」, ui.js placeName, and the first page's map,
 // maptab.js). c: { walk_open, markers } as in campus.json
 export function groundName(c, halls, x, y, onRoad = false) {
@@ -50,7 +55,8 @@ export function groundName(c, halls, x, y, onRoad = false) {
     return y > -925 ? '신촌' : '신촌 로터리';
   }
   if (onRoad) return '백양로';
-  if (pointInPoly(x, y, SFS)) return '서울외국인학교';
+  const ground = GROUNDS.find(([, poly]) => pointInPoly(x, y, poly));
+  if (ground) return ground[0];
   const hall = hallAt(halls, x, y);
   return hall ? `${hall} 앞` : '신촌 캠퍼스';
 }
@@ -85,7 +91,7 @@ export const AREAS = [
   ['남동쪽: 세브란스 · 의료원', ['광혜원', '수경원 정자각', '제중관', '의과대학', '의료원 종합관', '의학도서관', '외래진료소',
     '임상의학연구센터', '안·이비인후과병원', '심장혈관병원', '특별병동', '재활병원', '간호학관', '간호대학', '치과대학',
     '치과대학병원', '동문회관', '행란사', '선우학사']],
-  ['동쪽: 기숙사 · 한국어학당', ['한국어학당', '알렌관', '어린이생활지도연구원', '국제학사', '미우학사', '제중학사',
+  ['동쪽: 기숙사 · 한국어학당', ['한국어학당', '알렌관', '새천년관 (공사중)', '어린이생활지도연구원', '국제학사', '미우학사', '제중학사',
     '법현학사', '대학사택', '총장공관', '동문']],
   ['북문 · 무악학사', ['북문', '무악학사', '무악학사 3 · 4학사 (공사중)', '농업개발원', '우유처리장']],
   ['캠퍼스 밖: 신촌', ['신촌 로터리', '신촌역 (2호선)', '그랜드백화점', '그레이스백화점', '금강제화', '외환은행', '홍익문고']],

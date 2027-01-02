@@ -472,14 +472,14 @@ def north_toll():
     mb.box((0, 0, (zi + 2.0 + zt) / 2), (L, W, zt - zi - 2.0), 'paint_yellow', skip=('bottom',))
     mb.box((0, 0, zt + 0.08), (L + 0.2, W + 0.2, 0.16), 'paint_yellow')
     mb.box((0, 0, zt + 0.17), (L + 0.36, W + 0.36, 0.02), 'roof_metal', skip=('bottom',))
-    # the bars: a post at each end of the box on the road side, the bar lowered across the road
-    for u in T['bars_u']:
-        zr = ground(*W_(u, -W / 2 - 0.45)) - z0
-        mb.box((u, -W / 2 - 0.45, zr + 0.45), (0.3, 0.3, 0.9), 'paint_yellow', skip=('bottom',))
+    # the bars: a post at either end of the box, one on each side of it, its bar lowered across that lane
+    for u, sd in T['bars']:
+        zr = ground(*W_(u, sd * (W / 2 + 0.45))) - z0
+        mb.box((u, sd * (W / 2 + 0.45), zr + 0.45), (0.3, 0.3, 0.9), 'paint_yellow', skip=('bottom',))
         n = 6
         for k in range(n):                                              # white with red bands
-            v0 = -W / 2 - 0.6 - k * T['bar'] / n
-            mb.box((u, v0 - T['bar'] / n / 2, zr + 0.85), (0.07, T['bar'] / n, 0.07), 'paint_white' if k % 2 == 0 else 'light_red')
+            v0 = W / 2 + 0.6 + k * T['bar'] / n
+            mb.box((u, sd * (v0 + T['bar'] / n / 2), zr + 0.85), (0.07, T['bar'] / n, 0.07), 'paint_white' if k % 2 == 0 else 'light_red')
     return [mb]
 
 

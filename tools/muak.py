@@ -34,6 +34,7 @@ from shapely.ops import unary_union, nearest_points
 import shapely
 
 import north97
+import northroad97
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 _P = json.load(open(os.path.join(ROOT, 'tools/roadview/muak/proposal_roads.json')))
@@ -540,6 +541,9 @@ def lanes97():
         if nm == 'west':
             ln = west97()
             hw = ln['hw']
+        elif nm == 'loop':                              # (the 1997 section of the loop: tools/northroad97.py)
+            ln = northroad97.loop97()
+            hw = ln['hw']
         out.append((nm, ln, hw, wk))
     return out
 
@@ -574,7 +578,10 @@ def level(Hs, line, roads):
         zs = np.interp(sx, ln['s'], z)
         a = np.abs(ox)
         hwx = np.interp(sx, ln['s'], hw) if np.ndim(hw) else np.full(ox.shape, float(hw))     # (west97(): along s)
-        core = np.where(ox > 0, wk[1] + 0.5, hwx + 1.0) if wk else hwx + 1.0
+        core = hwx + 1.0
+        if wk:
+            lo, hi = northroad97.bed(sx, np.full(sx.shape, wk[1] + 0.5), core)     # (the walk and the kerbs of 1997 below the hairpin)
+            core = np.where(ox > 0, lo, hi)
         w = np.clip(1.0 - (a - core) / 10.0, 0, 1)
         w = w * w * (3 - 2 * w)
         w *= (sx > ln['s'][0] - 2.0) & (sx < ln['s'][-1] + 2.0)

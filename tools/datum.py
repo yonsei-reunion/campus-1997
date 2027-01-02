@@ -413,6 +413,9 @@ def heights(c):
         for k in ('sheds', 'stacks', 'piles', 'heaps', 'machines', 'posts', 'rubble', 'hoard'):
             for q in J.get(k, []):
                 A(q, 2, q[0], q[1])
+    for k in ('sheds', 'truck', 'stacks', 'heaps'):     # (새천년관 공사장: tools/east97.py site)
+        for q in c.get('mill_site', {}).get(k, []):
+            A(q, 2, q[0], q[1])
     T = c.get('town')
     if T:
         b = T['banner']

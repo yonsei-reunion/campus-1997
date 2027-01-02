@@ -2116,6 +2116,19 @@
   "sat": 0.4,
   "rough": 0.78
  },
+ "asphalt_band": {
+  "_doc": "북문 갈림의 찻길을 가로지르는 어두운 띠 (1996 · 1997년 항공사진, blender/landmarks/grounds.py road_paint, 고증 3.21.2)",
+  "tex": "asphalt_02",
+  "tile": 7.0,
+  "contrast": 0.55,
+  "nor": 0.45,
+  "tint": [
+   0.62,
+   0.62,
+   0.64
+  ],
+  "rough": 0.95
+ },
  "rope_white": {
   "_doc": "청송대 못 머리 길의 밧줄 난간: 흰 말뚝 사이의 흰 밧줄 (2010년 12월 로드뷰, blender/landmarks/north.py stream)",
   "color": [

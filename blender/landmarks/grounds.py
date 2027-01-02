@@ -345,7 +345,8 @@ def road_paint():
     if not P:
         return []
     mb = MeshBuilder('lm_road_paint')
-    mats = {'white': 'paint_white', 'yellow': 'paint_yellow', 'yellow_dash': 'paint_yellow'}
+    mats = {'white': 'paint_white', 'yellow': 'paint_yellow', 'yellow_dash': 'paint_yellow',
+            'band': 'asphalt_band'}                        # (the darker strips across the lane at 북문's fork)
     for ln in P.get('lines', []):
         hw, mat, dash = ln.get('w', 0.15) / 2, mats[ln['kind']], ln['kind'].endswith('_dash')
         pts = [ln['pts'][0]]
@@ -364,6 +365,10 @@ def road_paint():
             (x0, y0), (x1, y1) = pts[max(k - 1, 0)], pts[min(k + 2, len(pts) - 1)]
             d = math.hypot(x1 - x0, y1 - y0) or 1.0
             nx, ny = -(y1 - y0) / d * hw, (x1 - x0) / d * hw
+            if ln['kind'] == 'band':                      # (wide, and across slopes: each corner on the ground)
+                C = [(xa - nx, ya - ny), (xb - nx, yb - ny), (xb + nx, yb + ny), (xa + nx, ya + ny)]
+                mb.quad(*[(x, y, ground_top(x, y) + 0.025) for x, y in C], mat)
+                continue
             mb.quad((xa - nx, ya - ny, zs[k]), (xb - nx, yb - ny, zs[k + 1]), (xb + nx, yb + ny, zs[k + 1]), (xa + nx, ya + ny, zs[k]), mat)
     for h in P.get('humps', []):
         (cx, cy), (tx, ty), half, ln_ = h['xy'], h['t'], h['half'], h.get('len', 1.8)

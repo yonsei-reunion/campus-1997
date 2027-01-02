@@ -20,7 +20,7 @@ from .central import library, union_annex, union, fountain, kwangbok, hangeul_to
 from .aud_cent import centennial, auditorium, chapel, hanok, amphitheater, aud_bank, music_stair
 from .stone_halls import (underwood, seongam, gyoyuk, stimson, appenzeller, underwood_steps, yongjae, yj_bank_stair,
                           yj_ramp, yj_bank_wall)
-from .yeonhui_daewoo import daewoo, yeonhui, daewoo_annex, jh_site
+from .yeonhui_daewoo import daewoo, yeonhui, daewoo_annex, jh_site, mill_site
 from .eng import engineering, eng_stone, gongwon_site, eng_hall
 from .med_east import med_west, alumni_flights, dongmun, kli, alumni
 from .north import seomun, seomunway, north_gate_frame, north_gate_lodge, north_toll, stream

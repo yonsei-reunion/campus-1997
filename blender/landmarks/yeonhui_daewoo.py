@@ -1683,6 +1683,88 @@ def _crawler_crane(mb, x, y, z, a):
     mb.box((tip[0], tip[1], z + 2.7), (0.4, 0.3, 0.6), 'metal_dark', rotz=a)
 
 
+def _prefab(name, cx, cy, z, L, W, ang, h, roof='roof_metal'):
+    """a site's prefab office: white panels on a blue foot band (as 공학원's), a low roof, windows along both long sides,
+    a door in the end"""
+    d = MeshBuilder(name)
+    d.xf = local_frame(cx, cy, ang, z)
+    d.box((0, 0, 0.2), (L, W, 1.0), 'paint_blue', skip=('bottom', 'top'))
+    d.box((0, 0, 0.7 + (h - 0.7) / 2), (L, W, h - 0.7), 'paint_white', skip=('bottom', 'top'))
+    d.box((0, 0, h + 0.06), (L + 0.3, W + 0.3, 0.12), roof)
+    n = max(1, int(L / 3.0))
+    for i in range(n):
+        t = ((i + 0.5) / n - 0.5) * L
+        for sg in (-1, 1):
+            d.box((t, sg * (W / 2 + 0.02), 1.55), (1.5, 0.05, 0.9), 'glass')
+    d.box((L / 2 + 0.02, 0.0, 1.0), (0.05, 0.9, 2.0), 'door_frame')
+    return d
+
+
+def _light_truck(x, y, z, a, pitch):
+    """a one-ton truck (4.8 x 1.7 m, the cab over the front wheels), its flat bed covered pale, heading along a"""
+    d = MeshBuilder('lm_mill_truck')
+    ca, sa, cp, sp = math.cos(a), math.sin(a), math.cos(pitch), math.sin(pitch)
+    P = lambda u, v, w: (x + (u * cp - w * sp) * ca - v * sa, y + (u * cp - w * sp) * sa + v * ca, z + u * sp + w * cp)
+
+    def slab(u0, u1, v, w0, w1, mat, du=0.0, top=None):        # (du: the front face leaning back by so much at its head)
+        b = [P(u0, -v, w0), P(u1, -v, w0), P(u1, v, w0), P(u0, v, w0)]
+        t = [P(u0, -v, w1), P(u1 - du, -v, w1), P(u1 - du, v, w1), P(u0, v, w1)]
+        for i in range(4):
+            j = (i + 1) % 4
+            d.quad(b[i], b[j], t[j], t[i], mat)
+        d.quad(*t, top or mat)
+        d.quad(*b[::-1], 'metal_dark')
+    slab(-2.35, 0.75, 0.42, 0.42, 0.66, 'metal_dark')                       # the frame
+    slab(-2.4, 0.72, 0.84, 0.66, 0.74, 'metal_dark')                        # the bed's floor, its boards, what lies on it
+    slab(-2.4, 0.72, 0.84, 0.74, 1.08, 'paint_blue')
+    slab(-2.32, 0.64, 0.78, 1.08, 1.3, 'paint_white')
+    slab(0.84, 2.4, 0.82, 0.42, 1.12, 'paint_blue', 0.06)                  # the cab: body, glass, roof
+    slab(0.88, 2.33, 0.79, 1.12, 1.78, 'glass_car', 0.42)
+    slab(0.88, 1.93, 0.79, 1.78, 1.86, 'paint_blue', 0.04)
+    for u in (0.92, 1.72):                                                  # (the pillars)
+        for sg in (-1, 1):
+            rod(d, P(u, sg * 0.79, 1.1), P(u, sg * 0.79, 1.8), 0.04, 'paint_blue', seg=4)
+    slab(2.38, 2.46, 0.8, 0.34, 0.56, 'metal_dark')                         # the bumper
+    for u in (-1.35, 1.65):
+        for sg in (-1, 1):
+            rod(d, P(u, sg * 0.62, 0.32), P(u, sg * 0.84, 0.32), 0.33, 'paint_black', seg=12)
+            d.face([P(u + 0.33 * math.cos(t), sg * 0.845, 0.32 + 0.33 * math.sin(t)) for t in [-sg * 2 * math.pi * k / 12 for k in range(12)]], 'metal_dark')
+    return d
+
+
+def mill_site():
+    """새천년관 공사장 north of 알렌관 as the 1997-07-28 scans have it, two months and a half after the ground was broken
+    (tools/east97.py site, campus.json `mill_site`; reference/고증/3.23 「공사장에 있던 것」): four prefab offices, a one-ton
+    truck, pale members stacked in three bundles, a heap of sand and the rubble of the house pulled down.  Its own stream;
+    here for the heaps it shares with jh_site"""
+    J = CAMPUS.get('mill_site')
+    if not J:
+        return []
+    rnd = random.Random(19970510)
+    mb = MeshBuilder('lm_mill_site')
+    out = [mb] + [_prefab('lm_mill_shed_%d' % k, *q, roof='paint_white') for k, q in enumerate(J['sheds'])]
+    out += [_light_truck(*q) for q in J['truck']]
+    for cx, cy, z, L, W, ang, h in J['stacks']:                 # three bundles across the stack, a gap between them
+        ca, sa = math.cos(ang), math.sin(ang)
+        for k in range(3):
+            u0 = (k - 1) * L / 3
+            for layer in range(3):
+                for i in range(6):
+                    u, v = u0 + (i - 2.5) * 0.2, rnd.uniform(-0.06, 0.06)
+                    mb.box((cx + u * ca - v * sa, cy + u * sa + v * ca, z + 0.1 + h * (layer + 0.5) / 3), (0.15, W, h / 3 - 0.05), 'paint_white' if (i + layer) % 3 else 'metal',
+                           rotz=ang + rnd.uniform(-0.015, 0.015))
+    for x, y, z, rx, ry, h, a, mat in J['heaps']:
+        rubble = mat == 'concrete_dark'
+        _heap(mb, rnd, x, y, z, rx, ry, h * (0.6 if rubble else 1.0), a, 'dirt' if rubble else mat, nr=3 if rubble else 4)
+        for k in range(int(9 * rx * ry) if rubble else 0):        # (broken concrete, stone, some boards)
+            t, r = rnd.uniform(0, 2 * math.pi), math.sqrt(rnd.random()) * 1.05
+            u, v, s = rx * r * math.cos(t), ry * r * math.sin(t), rnd.uniform(0.14, 0.5)
+            zz = z + h * 0.6 * max(0.0, 1 - r * r) ** 0.8 + s * 0.12
+            mb.box((x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a), zz), (s * rnd.uniform(1.0, 1.9), s, s * rnd.uniform(0.35, 0.8)),
+                   rnd.choice(['concrete', 'concrete_dark', 'concrete', 'stone_granite', 'wood_dark']), rotz=rnd.uniform(0, math.pi), skip=('bottom',))
+    return out
+
+
 def jh_site():
     """제2인문관 공사장 and 종합관's yard north of the slab as the 1997-07-28 scans have them (tools/widang97.py site,
     campus.json `jh_site`; reference/고증/3.12 「마당 위의 것」, 3.1 「북쪽 마당의 잔해」): the prefab office (white panels on a
@@ -1695,19 +1777,8 @@ def jh_site():
     rnd = random.Random(19970728)
     mb = MeshBuilder('lm_jh_site')
     extra = []
-    for k_, (cx, cy, z, L, W, ang, h) in enumerate(J['sheds']):
-        d = MeshBuilder('lm_jh_shed_%d' % k_)
-        d.xf = local_frame(cx, cy, ang, z)
-        d.box((0, 0, 0.2), (L, W, 1.0), 'paint_blue', skip=('bottom', 'top'))
-        d.box((0, 0, 0.7 + (h - 0.7) / 2), (L, W, h - 0.7), 'paint_white', skip=('bottom', 'top'))
-        d.box((0, 0, h + 0.06), (L + 0.3, W + 0.3, 0.12), 'roof_metal')
-        n = max(1, int(L / 3.0))
-        for i in range(n):
-            t = ((i + 0.5) / n - 0.5) * L
-            for sg in (-1, 1):
-                d.box((t, sg * (W / 2 + 0.02), 1.55), (1.5, 0.05, 0.9), 'glass')
-        d.box((L / 2 + 0.02, 0.0, 1.0), (0.05, 0.9, 2.0), 'door_frame')
-        extra.append(d)
+    for k_, q in enumerate(J['sheds']):
+        extra.append(_prefab('lm_jh_shed_%d' % k_, *q))
     for cx, cy, z, L, W, ang, h in J['stacks']:
         for k in range(3):
             dl, dw = rnd.uniform(-0.3, 0.3), rnd.uniform(-0.2, 0.2)

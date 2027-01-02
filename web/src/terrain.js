@@ -864,7 +864,9 @@ export function makeFarForest(hf, nearHalf, maxR = 3800, south = null, north = n
       // (drawn, not seen: the rest keep their draws).  Nor a crown that would reach the cleared ground (roads, walks,
       // halls): these low-poly domes 18 - 34 m across hung over the roads by 북문 (shrunk to fit, they still stood
       // by the road as plain domes; the patch's own trees are campus.json trees)
-      if (ringsDist(north.clear, x, y) < (sc.z > sc.x ? sc.z : sc.x)) sc.setScalar(1e-4);
+      // (hide: by the road from 북문, where the wood is trees of the list: tools/northroad97.py)
+      const reach = Math.max(sc.x, sc.z);
+      if (ringsDist(north.clear, x, y) < reach || (north.hide && ringsDist(north.hide, x, y) < reach)) sc.setScalar(1e-4);
     }
     // (a stand here and there taller and wider than its neighbours, and none on the bare rock: drawn, not seen)
     else if (sc.x > 1e-3) {

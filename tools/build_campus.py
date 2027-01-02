@@ -34,6 +34,7 @@ import sangeast97
 import sinchon_rotary
 import muak
 import north97
+import northroad97
 import cars97
 import seomun
 import seomunway97
@@ -10769,7 +10770,7 @@ def east_road97(_ap, _bk_a, _els, _gd, _gf, _gp, _rd_join, _rd_old, _yg, _yp, _y
                                                      255.0 - spl[..., 0] - spl[..., 1]))
     _YN[id(_gd)], _YN[id(_gp)] = '_gd', '_gp'       # (redrawn sharp for the game's map: splat_aa below)
     _ypaint([p_.buffer(2.0) for n_, p_ in GONE_SITES if n_] + [GONGWON_SITE.buffer(0.5), GW_YARD, widang97.WORKS,
-                                                                        east97.SITE_BARE], _gd)
+                                                                        east97.site_ground()[0], east97.site_ground()[1]], _gd)
     # (and 경영학교실단's front flight: paved to 2 m past its foot; 교육관's north flight, which comes down 8.6 m out of
     # the middle of the gable onto the yard (blender/landmarks/stone_halls.py gyoyuk_north_flight; reference/고증/3.18): paved round
     # its foot and the low wall past it)
@@ -11600,6 +11601,7 @@ def road_paint97(_els, _ga, _wls, bline, out, shrubs, trees):
             _rd_run(TR_E, TR_EN, _bars[2][0], len(TR_E) - 1, 0.0, 'white')
             RD_PAINT['lines'].append(dict(kind='white', w=0.15, pts=[[round(float(v_), 2) for v_ in q_] for q_ in (TR_E[-1], _bars[3][1])]))
     RD_PAINT['lines'] += medwest97.zebra()        # (의료원 서쪽: the three crossings of the 1997 scans)
+    RD_PAINT['lines'] += northroad97.lines()     # (고리길 · 갈림, 북문 정산소 앞뒤의 선)
     RD_PAINT['lines'] += muak.paint_lines(MUAK)   # (무악학사 길: the middle line, a stop line and a crossing of the 1996 · 1997 scans)
     print('아펜젤러관 곁 동쪽 찻길: edge line points moved onto the asphalt', appen97.pull_paint(RD_PAINT['lines']))
     out['road_paint'] = RD_PAINT
@@ -12466,6 +12468,14 @@ def lay_ground_map(out, st_xy):
                                            ndimage.gaussian_filter(_n1A['_n1e'], 1.2) * (230.0 / 255.0)),        # (as the 야구장's own)
                                 255.0 - spl_aa[..., 0] - spl_aa[..., 1])
     spl_aa *= 1.0 - _n1A['_n1q'][..., None] / 255.0
+    # 새천년관 공사장 (tools/east97.py site_ground): off the tracks the earth is rougher, with litter and weeds (a share of the
+    # woods' floor in it: web/src/terrain.js), and the grass left of the old yard
+    _ms_worn, _, _ms_grass = east97.site_ground()
+    for _nm1, _g1, _v1 in (('_msr', east97.SITE_BARE, 255), ('_msr', _ms_worn, 90), ('_msr', east97.site_ruts(), 0), ('_msg', _ms_grass, 255)):
+        for _q1 in getattr(_g1, 'geoms', [_g1]):
+            SPLAT_OPS.append(('poly', _nm1, list(_q1.exterior.coords), _v1))
+    _msA = splat_aa(['_msr', '_msg'])
+    spl_aa[..., 2] *= (1.0 - 0.16 * ndimage.gaussian_filter(_msA['_msr'], 0.9) / 255.0) * (1.0 - ndimage.gaussian_filter(_msA['_msg'], 0.8) / 255.0)
     print('성산로 북쪽 비탈의 옛 보도: walks out', seongsan97.bank97_paths(out['paths']))
     print('대운동장 남쪽 · 남동쪽 가의 지금 길: roads out · cut, decals out', west_ground.field_edge_out(out['paths'], out['decals'], _n1_edge))
     return spl_aa
@@ -12568,7 +12578,7 @@ def finish_ground_map(_troad, buildings, out, outputs, shrubs, spl_aa):
 
 
 finish_ground_map(_troad, buildings, out, outputs, shrubs, spl_aa)
-def iso_chains(F, level):
+def iso_chains(F, level, S=SPLAT):
     """Marching squares over the texel centres of F (rows from the north): the polylines where F crosses level, in
     campus metres, and whether each is closed."""
     H_, W_ = F.shape
@@ -12601,7 +12611,7 @@ def iso_chains(F, level):
         else:
             f0, f1 = F[i, j], F[i, j + 1]
             r, c = i, j + (level - f0) / (f1 - f0)
-        return SPLAT['x0'] + (c + 0.5) * SPLAT['res'], SPLAT['y1'] - (r + 0.5) * SPLAT['res']
+        return S['x0'] + (c + 0.5) * S['res'], S['y1'] - (r + 0.5) * S['res']
     seen, chains = set(), []
     for e0 in adj:
         if e0 in seen:
@@ -12670,7 +12680,8 @@ def smooth_chain(P, closed, step=0.1, sigma=0.35, corner=40.0):
 # the halls, the woods' floor, nor in the town round the campus.  [kind, x0, y0, dx1, dy1, ...]: the lawn on the left
 # going along, kind 'a' by the asphalt (drives, car parks), 'p' by the paving; x0, y0 in cm, then each next point's
 # step from the last in cm.
-def curb_runs(F3):
+def curb_runs(F3, S=SPLAT, only=None):
+    # (S: the map's frame; only: where, for a map that is not the campus's: the patch north of it)
     paved = F3[..., 0] + F3[..., 1]
     grass = np.clip(255.0 - paved - F3[..., 2], 0, 255)
     keep_out = unary_union([substring(bline, 0.0, BY_END_S - 8.0).buffer(ROAD_HALF + 0.4, cap_style='flat'), city.buffer(2.0),
@@ -12689,13 +12700,13 @@ def curb_runs(F3):
                            [LineString(xy(q) for q in w_['geometry']).buffer(WID[w_['tags']['highway']] / 2 + 1.5)
                             for w_ in ways.values() if w_.get('tags', {}).get('highway') in ('primary', 'secondary')])
     area = unary_union([Polygon(b_['footprint']).buffer(45.0) for b_ in out['buildings'] if b_['style'] != 'city'] +
-                       [bline.buffer(60.0)])                       # (the campus: not the hills' and the town's roads)
+                       [bline.buffer(60.0)]) if only is None else only                       # (the campus: not the hills' and the town's roads)
     shapely.prepare(keep_out)
     shapely.prepare(area)
 
     def at(A, P):
-        return ndimage.map_coordinates(A, [(SPLAT['y1'] - P[:, 1]) / SPLAT['res'] - 0.5,
-                                           (P[:, 0] - SPLAT['x0']) / SPLAT['res'] - 0.5], order=1, mode='nearest')
+        return ndimage.map_coordinates(A, [(S['y1'] - P[:, 1]) / S['res'] - 0.5,
+                                           (P[:, 0] - S['x0']) / S['res'] - 0.5], order=1, mode='nearest')
     runs, lawns = [], []
 
     def emit(P, lab, closed, behind, kinds, probe=3.0):
@@ -12755,7 +12766,7 @@ def curb_runs(F3):
         return P, N
 
     inside = lambda P: shapely.contains_xy(area, P[:, 0], P[:, 1]) & ~shapely.contains_xy(keep_out, P[:, 0], P[:, 1])
-    for P, closed in iso_chains(paved, 127.5):
+    for P, closed in iso_chains(paved, 127.5, S):
         if len(P) < 4:
             continue
         P, N = chain(paved, P, closed)                             # (the lawn on the left)
@@ -12783,7 +12794,7 @@ def curb_runs(F3):
     shapely.prepare(flush)
     dd_low = np.arange(0.3, CURB_LOW_DEPTH + 0.01, 0.1)
     ss_low = np.arange(0.0, CURB_LOW_SPAN + 0.01, 0.1)
-    for P, closed in iso_chains(asp, 127.5):
+    for P, closed in iso_chains(asp, 127.5, S):
         if len(P) < 4:
             continue
         P, N = chain(asp, P, closed)                               # (the asphalt on the right)
@@ -13090,10 +13101,12 @@ def muak97_planting(buildings, out, outputs, props, shrubs, trees):
         RND_GHOSTS.append({**{k_: v_ for k_, v_ in h_.items() if k_ not in ('fp_rng', 'gone97')}, 'at': i_})
         del buildings[i_]
     MUAK_HOUSES97 = [h_ for h_ in MUAK_HOUSES if not h_.get('gone97')]
+    # (drawn only: 2학사's yard and terrace, the west road and 1학사's yard, tools/north97.py; the road from 북문 on, tools/northroad97.py)
+    MUAK_MAP97 = northroad97.paint(north97.paint97(muak.ground_map(
+        MUAK, MUAK_ROADS97, [Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97])))
     _mk_gm = muak.ground_map(MUAK, MUAK_ROADS, [Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97])
     out['tsplat'] = dict(sinchon_rotary.TSPLAT, **muak.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'),
-                                                             muak.draw_map(north97.paint97(muak.ground_map(
-        MUAK, MUAK_ROADS97, [Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97])))))
+                                                             muak.draw_map(MUAK_MAP97)))
     # (2학사's yard and terrace paved, the west road round 1학사 and 1학사's yard on the 1997 frames' lines: drawn only)
     _mk_dec = []
     MUAK_N_TREES = muak.trees_n(MUAK_RNG, MUAK_ROADS, _mk_taken.difference(MUAK_RNG['ls'].buffer(6.5)).union(
@@ -13116,6 +13129,7 @@ def muak97_planting(buildings, out, outputs, props, shrubs, trees):
                              unary_union([Polygon(b_['footprint']) for b_ in MUAK_HALLS + MUAK_HALLS_LATE + MUAK_HOUSES97]).buffer(6.0)]).simplify(1.5)
     _mk_woods = _mk_gm['woods'].simplify(1.5)
     out['terrain']['north'] = dict(muak.NORTH, file='data/terrain_north.bin',
+                                   hide=northroad97.hide(),       # (no far crown by the road from 북문: the wood there is trees)
                                    clear=[[[round(x_, 1), round(y_, 1)] for x_, y_ in g_.exterior.coords]
                                           for g_ in (_mk_clear.geoms if hasattr(_mk_clear, 'geoms') else [_mk_clear]) if g_.area > 20],
                                    woods=[[[round(x_, 1), round(y_, 1)] for x_, y_ in g_.exterior.coords]
@@ -13125,10 +13139,10 @@ def muak97_planting(buildings, out, outputs, props, shrubs, trees):
         _mp = unary_union([Polygon(b_['footprint']) for b_ in _mb]).representative_point() if nm_ != '북문' else Point(15.0, 915.0)
         out['markers'].append(dict(name=nm_, pos=[round(_mp.x, 1), round(_mp.y, 1)],
                                    top=round(max(b_['base'] + b_['height'] for b_ in _mb) + (4.0 if nm_ == '무악학사' else 1.0), 1)))
-    return MUAK_HALLS, MUAK_HALLS_LATE, MUAK_HOUSES, MUAK_N_TREES, MUAK_RIDGE_TREES, MUAK_ROW_EXTRA, _mk_moved97
+    return MUAK_HALLS, MUAK_HALLS_LATE, MUAK_HOUSES, MUAK_N_TREES, MUAK_RIDGE_TREES, MUAK_ROW_EXTRA, _mk_moved97, MUAK_MAP97
 
 
-(MUAK_HALLS, MUAK_HALLS_LATE, MUAK_HOUSES, MUAK_N_TREES, MUAK_RIDGE_TREES, MUAK_ROW_EXTRA, _mk_moved97) = \
+(MUAK_HALLS, MUAK_HALLS_LATE, MUAK_HOUSES, MUAK_N_TREES, MUAK_RIDGE_TREES, MUAK_ROW_EXTRA, _mk_moved97, MUAK_MAP97) = \
     muak97_planting(buildings, out, outputs, props, shrubs, trees)
 
 
@@ -13159,6 +13173,9 @@ def late_halls97(_bp_all, buildings, out):
     # 제2인문관 공사장과 종합관 북쪽 마당에 있던 것 (tools/widang97.py site; 2026-11-17, jh): the prefab office, the stacks, the
     # heaps, the machines, the fence along 빌링슬리관's lawn, the rubble on 종합관's yard (blender/landmarks/yeonhui_daewoo.py jh_site)
     out['jh_site'] = widang97.site(lambda x_, y_: WD_PIT_TOP(x_, y_) if WD_PIT_POLY.contains(Point(x_, y_)) else ground_tn(x_, y_))
+    # 새천년관 공사장에 있던 것 (tools/east97.py site): the prefab offices, a truck, the stacks, the heaps; its name tag
+    out['mill_site'] = east97.site(ground_tn)
+    out['markers'].append(dict(name='새천년관 (공사중)', pos=[398.0, 112.0], top=round(ground_tn(398.0, 112.0) + 12.0, 1)))
     out['markers'].append(dict(name='서문', pos=[-362.0, -18.4], top=round(out['seomun']['z'] + 4.0, 1)))
     # 종합관's low east block (tools/jonghap97.py PODIUM: 1994's two storeys across the slab's east end), at the halls' end
     # (blender/build.py draws each hall's looks in its order); its door on the road east of it
@@ -13369,6 +13386,9 @@ def dongmun97_halls(buildings, out, outputs):
 
 dongmun97_halls(buildings, out, outputs)
 out['curbs'], out['curb_lawn'] = curb_runs(spl_aa)
+# ... and along the road on from y 800 to 북문 (tools/northroad97.py; reference/고증/3.21.1, 3.21.2), on the patch's own map
+for k_, v_ in zip(('curbs', 'curb_lawn'), curb_runs(muak.draw_map(MUAK_MAP97, k=8), muak.NSPLAT, northroad97.curb_area())):
+    out[k_] += v_
 
 
 def trees_aside_med97(_bh_fp, out):
@@ -13481,7 +13501,8 @@ def trees_aside_campus97(_mk_moved97, out):
     print('   under the site\'s things: shrubs -%d, props -%d, trees on them %d' % (
         _wd_n[0] - len(out['shrubs']), _wd_n[1] - len(out['props']), sum(1 for t_ in out['trees'] if in_zone(_wd_sc, t_))))
     # 새천년관 공사장 (tools/east97.py SITE97): the trees on the works yard, six into its two clumps, the rest out to its edge, in their places in the list
-    print('새천년관 공사장: trees off the yard', len(east97.site_trees_aside(out['trees'], [Polygon(b_['footprint']) for b_ in out['buildings']])))
+    print('새천년관 공사장: trees off the yard', len(east97.site_trees_aside(out['trees'], [Polygon(b_['footprint']) for b_ in out['buildings']])),
+          'off its offices and the truck', east97.site_clear(out['trees']))
     # 무악학사 · 북문 (tools/muak.py): trees the planting left where the halls moved to the 1997 photos or added stand, each in
     # its place in the list
     print('무악학사 · 북문: trees off the halls as in 1997', muak.trees_aside(out['trees'], _mk_moved97, [Polygon(b_['footprint']) for b_ in out['buildings']]))
@@ -13802,8 +13823,9 @@ def late_statues97(_lf0, _lfn, _lfu, out):
     # 1994-04-27, 조선일보 1996-04-08) and took tolls from cars through 북문 ~ 동문 (조선일보 1997-05-02); a booth stands
     # there in the roadview of 2008-08.  The look after the booth on 백양로 in autumn 1997 (자료 R bakyang.jpg).  rot: along
     # the loop there (muak.lanes 'loop'), the road on its -v side; blender/landmarks/north.py north_toll.
+    # bars: (u, side): the one on the gate's side across the outer lane, the other across the inner one (26/14 · 27/15 of July 1997)
     # Late and nothing drawn; the booth and its island a collider, the bars not (lowered, walked under)
-    NORTH_TOLL = dict(pos=[37.4, 947.0], rot=round(math.radians(-111.0), 4), size=[3.2, 1.5], height=2.4, bars_u=[-1.8, 1.8], bar=3.4)
+    NORTH_TOLL = dict(pos=[37.4, 947.0], rot=round(math.radians(-111.0), 4), size=[3.2, 1.5], height=2.4, bars=[[-1.8, 1], [1.8, -1]], bar=3.4)
     out['north_toll'] = NORTH_TOLL
     out['colliders'].append(_dz_box(NORTH_TOLL['pos'], NORTH_TOLL['rot'], 1.9, 1.05))
     # 광복관 북쪽 날개 북동 모서리 동쪽 (자료 R law.jpg, 1996년 겨울 전; camera fitted, tools/photofit/r96/law.json; reference/고증/3.9
@@ -13876,6 +13898,7 @@ def late_marks97(Hf, _alm_old, _an_old, _kli_old, _wuu, _wuv, out, tf, uwg_xy):
     out['colliders'] += west_ground.slab_guards()      # (제3공학관 서쪽 콘크리트 판의 서쪽 · 남쪽 가)
     out['colliders'] += union97.colliders()      # (학생회관: the low link to the annex, the step in the south wing's north face)
     out['colliders'] += kli97.guards()           # (한국어학당: the wall on to the yard's end, the rear flight's walls)
+    out['colliders'] += [ring_of(p_) for p_ in east97.site_boxes()]      # (새천년관 공사장)
     out['colliders'] += alumni97.guards()        # (동문회관: the walls behind the block, before the hall behind, along the east ramp)
     # 동문회관's memory spot: on the drive before the porch's flight, on its axis (alumni97 TOWER, the drive's middle), its
     # ground reaching the sidewalk below the break in the planted strip (appended here, after everything that reads the
@@ -14964,6 +14987,7 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     print('제2 · 제3공학관 사이의 낮은 정원 · 마당: trees moved %d, new %d, shrubs moved %d, new %d, decals out %d' % engyard97.plant(
         out['trees'], out['shrubs'], out['decals']))
     out['cars'] += seomunway97.cars() + gulda97.cars()
+    out['cars'].append([*east97.SITE_CAR[:3], round(math.radians(east97.SITE_CAR[3]), 3), east97.SITE_CAR[4]])      # (새천년관 공사장)
     out['paths'] += seomunway97.paths() + gulda97.paths()
     out['tsplat'] = seomunway97.pack(outputs.path('web/public/assets/textures/ground_splat_town.png'), out['tsplat'])
     print('서문 밖 골목: walls %d, gates %d, poles %d, trees %d, cars %d; aside: shrubs %d, props %d, trees %d' % (
@@ -14971,6 +14995,14 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
     print('학생회관 별관 · 덱 앞마당:', annexyard97.plant(out, find_at, AUD_RAMP_BAND))
     print('용재관 현관 앞 비탈길:', yjramp97.plant(out, find_at))
     print('서문 밖 골목 어귀:', seomunway97.late(out))
+    # 북문에서 나오는 길 (tools/northroad97.py): off the road and its walks as in 1997; the street trees in the walk, the wood in the loop,
+    # at the trees' very end
+    _nr_n = northroad97.trees_off(out['trees'])
+    _nr_new = northroad97.row()
+    _nr_new += northroad97.wood(out['trees'] + _nr_new)
+    out['trees'] += _nr_new
+    print('북문 길: trees off it', _nr_n, 'street trees and the wood', len(_nr_new))
+
 
 
 outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways)
@@ -14996,7 +15028,7 @@ datum.to_sea(out, DATUM)
 # tools that need one of these read data/campus.json
 BLENDER_ONLY = {'med_west', 'eng1_yard', 's3_slab', 'parking', 'stimson_front', 'appenzeller_front', 'road_paint', 'daewoo_back',
                 'daewoo_front', 'kb_bank', 'kli97', 'alumni97', 'aud_bank', 'yeonhui', 'rnd_ghosts', 'centennial_terrace', 'datum',
-                'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'centennial_block',
+                'dongmun', 'centennial_sw', 'eng2_plaza', 'seomun', 'underwood_steps', 'jh_site', 'mill_site', 'centennial_block',
                 'chapel97', 'library_terrace', 'music_stair', 'yj_bank_stair', 'aud_flight', 'hangeul_tower',
                 'yard_hoops', 'aud_north', 'north_toll', 'seomunway', 'yj_bank_wall', 'eng_stone', 'sang', 'gyoyuk_floor',
                 'seongam_floor', 'alumni_flights', 'annex_flight', 'yj_ramp'}

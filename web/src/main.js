@@ -469,7 +469,7 @@ async function main() {
   const late = { cover: null, town: false };        // (src/lateparts.js writes it)
   shadows.wholeSets = (on) => { kitCull.shadowPass(on); chunks.shadowPass(on); };
   const farForest = makeFarForest(hfFar, T.near.half, 3800, patches, northPatch &&
-    { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], woods: T.north.woods || [], xRng: T.north.x_rng },
+    { hf: hfNear, rect: [northPatch.x0, northPatch.y0, northPatch.x1, northPatch.y1], clear: T.north.clear || [], hide: T.north.hide || [], woods: T.north.woods || [], xRng: T.north.x_rng },
     hfFarRng);
   kitCull.add([city]);
   kitCull.add([farForest], { far: [farForest.userData.far], dist: FOREST_FAR });
@@ -621,7 +621,7 @@ async function main() {
   scene.add(board);
   const decals = new Decals(scene, campus.decals || [], walkables, hfNear, sunMap);   // manholes, oil, patches (src/decals.js)
   const drapeAt = drapeHeight(drapes);                 // the raised ground's meshes (the terraces' decks, the banks)
-  const curbs = new Curbs(scene, campus.curbs || [], hfNear, walkables.slice(1), lib,     // kerbs along the paving (src/curbs.js)
+  const curbs = new Curbs(scene, campus.curbs || [], hfNear, others, lib,     // kerbs along the paving (src/curbs.js)
     { lawn: campus.curb_lawn, ground: terrain.material, drape: drapeAt });
   await castLoaded;
 

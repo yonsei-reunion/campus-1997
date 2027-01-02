@@ -64,6 +64,28 @@ SITE97 = Polygon([(363.0, 130.0), (366.0, 142.0), (364.0, 152.0), (366.0, 164.0)
 SITE_CLUMP_XY = [(414.0, 117.0), (408.0, 92.0)]
 SITE_CLUMPS = [Point(*c).buffer(4.5) for c in SITE_CLUMP_XY]
 SITE_BARE = SITE97
+# what stood on it that day, where the two frames (27/16 from the north, 27/17 from the south) put it, within 0.3 m of each other
+# (고증 3.23 「공사장에 있던 것」); heights and faces are not seen: the offices as 공학원's, the truck and the car ordinary ones.
+# prefab offices: (middle, length, width, deg of the length, height)
+SITE_SHEDS = [((376.6, 165.2), 8.9, 3.4, -20.0, 2.6), ((371.8, 160.1), 6.5, 3.0, 72.5, 2.6), ((380.6, 157.2), 6.5, 3.1, 72.5, 2.6),
+              ((374.4, 136.2), 6.3, 3.4, -25.0, 2.6)]
+SITE_TRUCK = (372.5, 142.0, -48.0)                 # (a one-ton truck, its bed pale; middle, heading)
+SITE_CAR = ('sedan2', 377.1, 147.3, -14.0, 5)       # (a dark car)
+SITE_STACK = (377.1, 143.0, 5.3, 2.2, 72.0, 0.7)   # (pale members laid in three bundles: middle, length, width, deg, height)
+# heaps: (x, y, rx, ry, height, deg, kind): a round pale one, the broken stone of the house pulled down, its floor's rubble
+SITE_HEAPS = [(410.1, 129.6, 1.8, 1.7, 1.1, 0.0, 'pale'), (404.6, 99.2, 3.6, 2.7, 0.8, -40.0, 'rubble'), (405.8, 105.8, 4.2, 2.8, 0.35, -50.0, 'rubble')]
+# the tracks the wheels had worn: (half width, line), pale in both frames
+SITE_TRACKS = [(2.6, [(374.5, 119.5), (377.5, 116.0), (384.0, 108.0), (391.0, 95.0), (397.5, 86.5), (402.0, 82.5)]),
+               (2.2, [(402.0, 82.5), (408.0, 90.5), (412.3, 99.0), (414.5, 108.5)]),
+               (1.9, [(405.5, 92.0), (399.6, 99.0), (396.2, 106.0), (396.4, 116.3), (398.1, 125.7), (399.4, 137.7), (401.8, 146.0), (402.8, 155.0)]),
+               (0.9, [(403.0, 81.0), (411.4, 71.7), (421.0, 60.5)])]
+SITE_OPEN = [Polygon([(396.5, 140.0), (397.5, 150.0), (400.0, 157.0), (405.5, 157.5), (407.0, 149.0), (409.0, 141.0), (403.0, 137.5)]),
+             Polygon([(383.5, 139.0), (383.0, 149.0), (385.0, 154.5), (389.5, 153.0), (391.0, 145.0), (390.0, 138.0)]),
+             Polygon([(371.5, 153.0), (373.0, 162.0), (379.0, 162.0), (378.0, 150.0), (380.5, 141.0), (377.5, 139.5), (374.0, 146.0)])]
+# the grass left of the house's yard (dark and even in both frames; the lawn before the house in November 1996)
+SITE_GRASS = [Polygon([(398.8, 121.5), (399.5, 126.5), (403.5, 128.0), (409.5, 127.0), (411.3, 123.5), (409.0, 119.0), (404.0, 116.8), (400.0, 117.5)]),
+              Polygon([(399.0, 109.5), (400.0, 114.5), (403.5, 114.5), (404.0, 110.0), (401.5, 107.8)]),
+              Polygon([(410.5, 79.5), (410.5, 88.0), (415.5, 88.5), (416.5, 82.0), (414.5, 78.0)])]
 HALL_PAD = 7.1                    # a hall's feet: the nodes this close to its walls
 RING = 12.0                       # eased (harmonic) this far round WOOD and KNOLL
 GRID_X0, GRID_Y0, GRID_D = 145.0, 25.0, 5.0       # (the grid's south-west node, spacing: the game's 5 m nodes)
@@ -289,3 +311,64 @@ def site_trees_aside(trees, halls, pad=2.0):
         t[1], t[2] = round(q.x, 2), round(q.y, 2)
         spots = [s_ for s_ in spots if s_.distance(q) > 3.5]
     return moved
+
+
+def site_ground():
+    """the works yard's ground map: (worn bare, the rest of the yard, the grass left)"""
+    grass = unary_union([g.buffer(0.8).buffer(-0.8) for g in SITE_GRASS])
+    worn = unary_union([LineString(l).buffer(w) for w, l in SITE_TRACKS] + [p.buffer(1.0) for p in SITE_OPEN]).intersection(SITE_BARE).difference(grass)
+    return worn, SITE_BARE.difference(worn).difference(grass), grass
+
+
+def site_ruts():
+    """the wheels' own lines in those tracks, packed barest: two to a track, the widest with one more beside them"""
+    out = []
+    for w, l in SITE_TRACKS[:3]:
+        ls = LineString(l)
+        for o in (-1.0, 1.0) + ((2.3,) if w > 2.5 else ()):
+            out.append(ls.parallel_offset(abs(o), 'left' if o > 0 else 'right', join_style=1).buffer(0.55))
+    return unary_union(out).intersection(SITE_BARE)
+
+
+def site_boxes():
+    """the plans of what cannot be walked through: the offices, the truck, the stack, the pale heap"""
+    def box(x, y, L, W, deg):
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        return Polygon([(x + u * c - v * s, y + u * s + v * c) for u, v in ((-L / 2, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2, W / 2))])
+    x, y, a = SITE_TRUCK
+    sx, sy, L, W, b, _ = SITE_STACK
+    h = SITE_HEAPS[0]
+    return [box(*c, L_, W_, d) for c, L_, W_, d, _ in SITE_SHEDS] + [box(x, y, 4.8, 1.75, a), box(sx, sy, L, W, b), Point(h[0], h[1]).buffer(h[2] * 0.75, quad_segs=3)]
+
+
+def site(ground):
+    """campus.json `mill_site` (blender/landmarks/yeonhui_daewoo.py mill_site): the things on the yard, each [x, y, z, ...] on
+    the ground as saved (ground: working datum)"""
+    R = lambda v: round(float(v), 3)
+    box = site_boxes()
+    low = lambda p: R(min(ground(x, y) for x, y in p.exterior.coords))
+    out = dict(sheds=[[*c, low(box[k]), L, W, R(math.radians(d)), h] for k, (c, L, W, d, h) in enumerate(SITE_SHEDS)])
+    n = len(SITE_SHEDS)
+    x, y, a = SITE_TRUCK
+    a = math.radians(a)
+    ends = [ground(x + math.cos(a) * u, y + math.sin(a) * u) for u in (-1.4, 1.4)]
+    out['truck'] = [[x, y, R(sum(ends) / 2), R(a), R(math.atan2(ends[1] - ends[0], 2.8))]]
+    x, y, L, W, d, h = SITE_STACK
+    out['stacks'] = [[x, y, low(box[n + 1]), L, W, R(math.radians(d)), h]]
+    out['heaps'] = [[x, y, R(ground(x, y)), rx, ry, h, R(math.radians(d)), {'pale': 'dirt_pale', 'rubble': 'concrete_dark'}[k]]
+                    for x, y, rx, ry, h, d, k in SITE_HEAPS]
+    return out
+
+
+def site_clear(trees):
+    """the trees whose trunks stand in or against one of those things, to 1.5 m off it, in their places in the list"""
+    z = unary_union([b.buffer(1.5) for b in site_boxes()] + [Point(SITE_CAR[1], SITE_CAR[2]).buffer(3.0)])
+    n = 0
+    for t in trees:
+        p = Point(t[1], t[2])
+        if z.contains(p):
+            g = min(getattr(z, 'geoms', [z]), key=lambda q: q.distance(p)).exterior
+            q = g.interpolate(g.project(p))
+            t[1], t[2] = round(q.x, 2), round(q.y, 2)
+            n += 1
+    return n

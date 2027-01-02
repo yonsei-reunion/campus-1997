@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { MOBILE } from './util.js';
 import { derivedCopy, patchShader } from './materials.js';
-import { groundLipCut } from './terrain.js';
+import { groundLipCut, meshHeight } from './terrain.js';
 import { smoothBetween } from './num.js';
 
 const CELL = 64;
@@ -61,6 +61,7 @@ const BIN = 4;                       // lift(): the kerbs near a point, by squar
 
 // the visible terrain's height: the 5 m grid's cells split along (i+1, j)-(i, j+1) as terrain.js draws them
 function terrainHeight(hf, x, y) {
+  if (hf.patchAt(x, y)) return meshHeight(hf, x, y);          // (north of the grid: the road from 북문)
   const { half, step, n, data } = hf;
   const fx = Math.min(Math.max((x + half) / step, 0), n - 1.001), fy = Math.min(Math.max((y + half) / step, 0), n - 1.001);
   const i = fx | 0, j = fy | 0, ax = fx - i, ay = fy - j;
@@ -71,6 +72,13 @@ function terrainHeight(hf, x, y) {
 // the terrain's shading normal there (campus east, north, up; not unit): its vertices' normals (central differences,
 // close to computeVertexNormals) blended across the cell, so the lawn's edge is lit as the lawn beside it
 function terrainNormal(hf, x, y, out) {
+  if (hf.patchAt(x, y)) {
+    const s = 2.5;
+    out[0] = (hf.height(x - s, y) - hf.height(x + s, y)) / (2 * s);
+    out[1] = (hf.height(x, y - s) - hf.height(x, y + s)) / (2 * s);
+    out[2] = 1;
+    return out;
+  }
   const { half, step, n, data } = hf;
   const fx = Math.min(Math.max((x + half) / step, 1), n - 2.001), fy = Math.min(Math.max((y + half) / step, 1), n - 2.001);
   const i = fx | 0, j = fy | 0, ax = fx - i, ay = fy - j;
