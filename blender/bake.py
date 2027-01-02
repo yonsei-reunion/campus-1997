@@ -557,7 +557,7 @@ SUN_ANGLE = 1.5        # deg: the sun's disc and a little more (the soft edges o
 SUN_TOL = 0.3          # a split quad keeps the grid lines its shadow edges need, to within this
 SUN_LIFT = 0.02        # m: the rays leave this far off the face, a centimetre in from its edges
 CROWN_PASS = 0.55      # light each side of a crown lets through: about 0.3 through a whole crown, as the dappled
-                       # shade of the leaf cards on the ground (web/public/assets/textures/sun_shadow.png)
+                       # shade of the leaf cards on the ground (web/public/assets/textures/sun_shadow.webp)
 
 
 def sun_dir():

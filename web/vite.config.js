@@ -23,7 +23,7 @@ let outDir = '';
 // A content hash per file of public/data and public/assets (but the news pages' pictures), so a deploy changes the URL
 // (src/util.js versioned()) only of the files that changed, and the browser and the service worker (public/sw.js) keep
 // the rest. A .png or .jpg with a .webp beside it made for that very file (tools/webp_textures.py records its sha1:
-// the leaf atlases, the baked sun maps, the PBR maps) is served as the .webp; one rewritten since falls back to itself.
+// the leaf atlases, the PBR maps) is served as the .webp; one rewritten since falls back to itself.
 function assetHashes() {
   const pub = new URL('./public/', import.meta.url).pathname;
   let made = {};

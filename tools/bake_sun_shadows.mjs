@@ -1,61 +1,33 @@
-// Bake the campus's static sun shadow (web/src/bakedshadow.js) into web/public/assets/textures/sun_shadow.png, and
-// the height of the walked surface over the terrain it lies on (terraces, plinths, flights) into sun_ground.png.
-// sun_shadow.png holds the town south of the campus too (정문 밖, 연세로, 신촌 로터리), coarser, in slices east of the
+// Bake the campus's static sun shadow (web/src/bakedshadow.js) into web/public/assets/textures/sun_shadow.webp, and
+// the height of the walked surface over the terrain it lies on (terraces, plinths, flights) into sun_ground.webp.
+// sun_shadow.webp holds the town south of the campus too (정문 밖, 연세로, 신촌 로터리), coarser, in slices east of the
 // campus's block (bakedshadow.js TOWN_RECT, SUN_MAP_GLSL).
 // Run it after anything that casts a shadow or is walked on has changed (buildings, trees, shrubs, props, parked
 // cars, the amphitheater) or the sun:
 //   cd web && npm run dev          (any port; the page is opened in desktop mode: the bake uses the shadow map)
 //   node tools/bake_sun_shadows.mjs [port=5197]
 // Opens the game with tools/lib/game.mjs (Playwright's Chromium, one headless page at a time). Writes 8-bit grey
-// PNGs, row 0 = north.
+// values as lossless WebP (they are the source: no PNG is kept), row 0 = north.
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import zlib from 'zlib';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { openGame } from './lib/game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(here, '../web/public/assets/textures/sun_shadow.png');
-const OUT_GROUND = path.join(here, '../web/public/assets/textures/sun_ground.png');
+const OUT = path.join(here, '../web/public/assets/textures/sun_shadow.webp');
+const OUT_GROUND = path.join(here, '../web/public/assets/textures/sun_ground.webp');
 const port = process.argv[2] || '5197';
 
-// grey PNG: each row with the filter that packs it best
-function png(w, h, data) {
-  const crcT = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
-  const crc = (b) => { let c = -1; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
-  const chunk = (type, body) => {
-    const t = Buffer.from(type), len = Buffer.alloc(4), c = Buffer.alloc(4);
-    len.writeUInt32BE(body.length);
-    c.writeUInt32BE(crc(Buffer.concat([t, body])));
-    return Buffer.concat([len, t, body, c]);
-  };
-  const raw = Buffer.alloc((w + 1) * h), cand = Array.from({ length: 5 }, () => Buffer.alloc(w));
-  for (let y = 0; y < h; y++) {
-    const row = data.subarray(y * w, (y + 1) * w), up = y ? data.subarray((y - 1) * w, y * w) : new Uint8Array(w);
-    let best = 0, bestS = Infinity;
-    for (let f = 0; f < 5; f++) {
-      const o = cand[f];
-      let s = 0;
-      for (let x = 0; x < w; x++) {
-        const a = x ? row[x - 1] : 0, b = up[x], c = x ? up[x - 1] : 0;
-        let p = 0;
-        if (f === 1) p = a; else if (f === 2) p = b; else if (f === 3) p = (a + b) >> 1;
-        else if (f === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-        const v = (row[x] - p) & 255;
-        o[x] = v;
-        s += v < 128 ? v : 256 - v;
-      }
-      if (s < bestS) { bestS = s; best = f; }
-    }
-    raw[y * (w + 1)] = best;
-    cand[best].copy(raw, y * (w + 1) + 1);
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
-  ihdr[8] = 8; ihdr[9] = 0;                                    // 8 bit, greyscale
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr),
-    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+const py = path.join(here, '../.venv/bin/python'), PY = fs.existsSync(py) ? py : 'python3';
+// 8-bit grey values as a lossless WebP (tools/webp_textures.py): node has no encoder of its own
+function webp(w, h, data, out) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'y97-sun-')), raw = path.join(tmp, 'grey.raw');
+  fs.writeFileSync(raw, data);
+  const r = spawnSync(PY, [path.join(here, 'webp_textures.py'), '--grey', raw, String(w), String(h), out], { stdio: 'inherit' });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (r.status !== 0) { console.error(`${out} not written`); process.exit(1); }
 }
 
 // (the default wait of openGame includes the town and the far cells of the halls, which come after the loading screen)
@@ -74,16 +46,10 @@ const res = await game.eval(async () => {
 for (const e of game.shownErrors()) console.log('console', e);
 await game.close();
 const { w, h } = res, data = new Uint8Array(Buffer.from(res.b64, 'base64')), lift = new Uint8Array(Buffer.from(res.lift, 'base64'));
-fs.writeFileSync(OUT, png(w, h, data));
-fs.writeFileSync(OUT_GROUND, png(res.lw, res.lh, lift));
-// the copies the game downloads: lossless WebP, the same values in fewer bytes (tools/webp_textures.py; without them
-// the build serves the PNGs)
-{
-  const py = path.join(here, '../.venv/bin/python');
-  const r = spawnSync(fs.existsSync(py) ? py : 'python3', [path.join(here, 'webp_textures.py'), OUT, OUT_GROUND], { stdio: 'inherit' });
-  if (r.status !== 0) console.warn('no WebP copies of the sun maps: run python tools/webp_textures.py');
-  // (and what the loading screen takes first of it)
-  const f = spawnSync(fs.existsSync(py) ? py : 'python3', [path.join(here, 'first_textures.py')], { stdio: 'inherit' });
+webp(w, h, data, OUT);
+webp(res.lw, res.lh, lift, OUT_GROUND);
+{                                                    // (and what the loading screen takes first of it)
+  const f = spawnSync(PY, [path.join(here, 'first_textures.py')], { stdio: 'inherit' });
   if (f.status !== 0) console.warn('no first copies of the sun map: run python tools/first_textures.py');
 }
 let lit = 0, raised = 0, top = 0, full = 0;

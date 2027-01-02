@@ -15,9 +15,12 @@ its WebP falls back to the PNG by itself.
 
 The texture tools (make_textures.py, make_shrub_textures.py) call to_webp() after each save.
 The town's sign atlases (SIGNS) go as lossless WebP: 40 % fewer bytes, the same pixels.
-A data map (ground_*) must stay exact: lossy colour would change it. The baked sun maps (sun_shadow.png,
-sun_ground.png: LOSSLESS) go as lossless WebP, the same values in 10 % fewer bytes (tools/bake_sun_shadows.mjs runs
-this after a bake).
+A data map (ground_*) must stay exact: lossy colour would change it.
+
+The baked sun maps (sun_shadow.webp, sun_ground.webp) have no PNG: tools/bake_sun_shadows.mjs hands over the grey values
+and the lossless WebP is the source itself (not in the record).
+
+  python tools/webp_textures.py --grey values.raw <width> <height> out.webp
 
 The PBR maps (assets/textures/pbr/<set>/{diff,nor,rough}[_1k].jpg) get theirs the same way, served by the same
 record, but made from the Poly Haven source the JPG was made from (assets_src/textures/<set>/<map>.jpg, resized
@@ -47,7 +50,6 @@ RECORD = os.path.join(ROOT, 'tools/webp_sources.json')
 PATTERNS = ('leaf_*.png', 'litter_*.png')
 FACE_ATLAS = os.path.join(ROOT, 'web/public/assets/models/people/faces.png')
 FACES = os.path.join(ROOT, 'web/public/assets/models/people/faces/*.png')
-LOSSLESS = ('sun_shadow.png', 'sun_ground.png')
 # the town's sign atlases and shop fronts (tools/make_textures.py): lettering, so lossless (lossy colour blurs the
 # strokes' edges and halves the colour's resolution), 2.73 → 1.70 MB of what comes after the start button
 SIGNS = ('shop_display.png', 'lane97.png', 'lane13.png', 'back97.png', 'taerim97.png', 'sign_yonseiro.png', 'sign_yro97.png', 'sign_roof.png', 'sign_sinchon2.png',
@@ -91,7 +93,7 @@ def to_webp(png, rec=None):
     relief = os.path.basename(os.path.dirname(png)) == 'faces' and png.endswith('_n.png')
     base = os.path.basename(png)
     # The shared face atlas uses alpha for the whites of the eyes and lettering. Preserve RGB even at alpha zero.
-    if base in LOSSLESS + SIGNS or base.replace('_1k.png', '.png') in SIGNS or relief or os.path.abspath(png) == FACE_ATLAS:
+    if base in SIGNS or base.replace('_1k.png', '.png') in SIGNS or relief or os.path.abspath(png) == FACE_ATLAS:
         im.save(png[:-4] + '.webp', 'WEBP', lossless=True, quality=100, method=4, exact=True)
     else:
         # exact: keep the colour under transparent pixels (the atlases bleed their edge colour there for the mip maps)
@@ -165,14 +167,24 @@ def statue_webp(jpg, rec=None):
     return src_webp(jpg, Image.open(src).convert('RGB') if os.path.exists(src) else None, rec)
 
 
+def grey_webp(raw, w, h, out):
+    """w x h bytes of grey as a lossless WebP."""
+    with open(raw, 'rb') as f:
+        im = Image.frombytes('L', (w, h), f.read())
+    im.save(out, 'WEBP', lossless=True, quality=100, method=4, exact=True)
+
+
 def main(args):
+    if args[:1] == ['--grey']:
+        grey_webp(args[1], int(args[2]), int(args[3]), args[4])
+        return
     rec = _load()
     if args and not args[0].startswith('--'):
         files = [os.path.abspath(a) for a in args]
     else:
         files = sorted(glob.glob(PBR))
         if '--pbr' not in args:
-            files = (sorted(p for pat in PATTERNS + LOSSLESS + SIGNS for p in glob.glob(os.path.join(TEX, pat)))
+            files = (sorted(p for pat in PATTERNS + SIGNS for p in glob.glob(os.path.join(TEX, pat)))
                      + glob.glob(FACE_ATLAS) + sorted(glob.glob(FACES)) + sorted(glob.glob(STATUES)) + files)
         if '--all' not in args:
             stale = lambda p: rec.get(_key(p)) != 'jpg:' + _sha1(p) and (

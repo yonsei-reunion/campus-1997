@@ -47,7 +47,7 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    ```bash
    Y97_WORK_DUMP=$S/dump_after .venv/bin/python tools/build_campus.py > $S/build.log 2>&1; tail -5 $S/build.log
    ```
-   `data/campus.json` · `web/public/data/campus.json` · `terrain_*.bin` · `data/terrain_*.npy` · `ground_splat.png` 등 땅 지도 · `data/debug_map.png` 를 쓴다. 로그의 `traffic tilt` · `wheel tracks off the asphalt` 줄이 새로 늘지 않았는지 본다.
+   `data/campus.json` · `web/public/data/campus.json` · `terrain_*.bin` · `data/terrain_*.npy` · `ground_splat.png` 등 땅 지도 · `data/debug_map.png`(눈으로 보는 확인용, git 밖) 를 쓴다. 로그의 `traffic tilt` · `wheel tracks off the asphalt` 줄이 새로 늘지 않았는지 본다.
    - 파일은 끝까지 간 뒤 한꺼번에 제자리로 옮겨진다(`tools/campus_out.py`). 가운데서 멈추면 저장소의 생성 파일은 그대로다. 옮기기 전에 겹친 건물 id · 모델이 없는 나무와 관목과 차의 종류 · 짓는 함수가 없는 건물 스타일 · NaN · `BLENDER_ONLY` 의 없는 키를 찾아 모두 알리고 멈춘다.
    - `LookupError: no … within …` 은 `find_at` 이 고칠 나무를 그 자리에서 못 찾은 것이다. 앞의 심기가 달라졌거나 자리를 잘못 적었다.
 4. **심기가 흔들리지 않았는지 본다(Blender 를 돌리기 전에).**
@@ -78,12 +78,12 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    node tools/bake_sun_shadows.mjs <포트> > $S/bake.log 2>&1; tail -3 $S/bake.log
    ```
    - `Content-Length` 가 디스크의 파일과 다르면 그 vite 는 다른 트리나 옛 파일을 내보내는 것이다. rebase · checkout 뒤에는 vite 를 다시 띄운다(바뀐 파일을 index.html 로 돌려줘 `Unexpected token '<'` 로 굽기가 실패한다).
-   - `web/public/assets/textures/sun_shadow.png` · `sun_ground.png` 를 쓴다.
+   - `web/public/assets/textures/sun_shadow.webp` · `sun_ground.webp`(무손실, 이것이 원본)와 시작 전에 받는 사본 `sun_shadow_{near,far,2k}.webp` 를 쓴다.
    - 건물 · 랜드마크 GLB 가 바뀌었으면 이어서 `node tools/far_cells.mjs <포트>`: 작은 텍스처 모드(4 GB 아이폰)가 받는 칸의 먼 대역 모델(`web/public/assets/models/far/`). 두 GLB 의 sha1 이 맞지 않으면 빌드가 내보내지 않아, 그 폰에서 250 m 밖의 건물이 사라진다.
    - 끌 때는 `ss -ltnp | grep :<포트>` 에서 pid 를 읽어 `kill <pid>`. `pkill -f` · `pgrep -f … | xargs kill` 은 자기 셸까지 죽인다.
 7. **뒤 확인.**
    - 화면: `node tools/snapshots.mjs --port <포트> --spec <고친 곳의 카메라 json> --raw $S/shots --no-compose` 로 찍어 **열어 본다**. 폰 경로도 한 번: `--query '?touch'`. `failed shader programs` · `texture units` · `console errors` 가 찍히면 고친다.
-   - 해 그림자: `git diff --stat -- web/public/assets/textures/sun_shadow.png` 만으로는 모른다. 고친 곳 밖의 덩어리가 있는지 그림 차이로 본다(`scipy.ndimage.label`). 1 ~ 40 px 짜리 먼 점들은 연석 줄이 1 ~ 2 cm 옮겨 생기는 것이라 괜찮고, 캠퍼스 전체가 바뀌었으면 나무 순서가 밀린 것이다(4번으로).
+   - 해 그림자: `git diff --stat -- web/public/assets/textures/sun_shadow.webp` 만으로는 모른다. 고친 곳 밖의 덩어리가 있는지 그림 차이로 본다(`scipy.ndimage.label`). 1 ~ 40 px 짜리 먼 점들은 연석 줄이 1 ~ 2 cm 옮겨 생기는 것이라 괜찮고, 캠퍼스 전체가 바뀌었으면 나무 순서가 밀린 것이다(4번으로).
    - 걷기: 땅 · 계단 · 데크를 고쳤으면 `walk-probe` 스킬.
    - `tools/photofit/.cache/lm_verts.npz` 는 랜드마크 GLB 의 꼭짓점 사본인데 GLB 의 날짜를 보지 않는다. `-- landmarks` 를 돌렸으면 지운다(다음에 읽을 때 다시 만들어짐). 다른 에이전트가 사진 맞춤을 돌리는 중이면 지우지 말고 임시 파일에 새로 써서 `os.replace` 로 바꾼다.
    - 재질: `python3 -c "import json;a=json.load(open('blender/materials.json'));b=json.load(open('web/public/data/materials.json'));print(a==b, set(a)-set(b))"` 가 `True set()` 이어야 한다. 웹 사본에 없는 재질은 게임에서 자홍색이다. `blender/materials.json` 은 손으로 맞춘 형식이라 json.dump 로 다시 쓰지 않고 글로 덧붙인다.
@@ -91,7 +91,8 @@ description: 생성 파일(campus.json 두 벌, 지형, 땅 지도, GLB, 해 그
    - 땅 지도: `build_campus.py` 가 땅 지도(`ground_splat.png` 등 `ground_*`)를 다시 쓰면 그 KTX2 사본이 낡는다. 땅 칠 · 길 · 마당을 고친 뒤에는 `python tools/lite_textures.py` 를 돌리고 `git status` 에 `ground_*_lite.ktx2` 와 `tools/lite_sources.json` 이 함께 보이는지 본다. 빠뜨리면 4 GB 아이폰이 땅 지도를 압축 안 된 그림으로 올려 텍스처가 15 MB 는다(2026-12-20 실제 기기에서 측정: `device-test` 스킬).
    - README · 고증의 화면이 달라졌으면 `update-snapshots` 스킬.
 8. **커밋.** 생성 파일은 소스 커밋과 따로, 맨 끝에 한 번(`shared-commit` 스킬). 흔히 바뀌는 것:
-   `data/campus.json`, `data/debug_map.png`, `data/entrances_generic.json`, `data/terrain_*.npy`, `web/public/data/campus.json` · `entrances.json` · `terrain_*.bin` · `road_meta.json`, `web/public/assets/models/*.glb`(과 `props/` · `veg/`), `web/public/assets/textures/ground_*.png` · `sun_shadow.png` · `sun_ground.png`, `web/public/assets/models/far/`. `web/public/assets/models/campus/`(칸 파일)는 git 밖이다. `git status --short` 로 실제 바뀐 것만 이름으로 더한다.
+   `data/campus.json`, `data/entrances_generic.json`, `data/terrain_*.npy`, `web/public/data/campus.json` · `entrances.json` · `terrain_*.bin` · `road_meta.json`, `web/public/assets/models/*.glb`(과 `props/` · `veg/`), `web/public/assets/textures/ground_*.png` · `sun_*.webp`, `tools/first_sources.json`, `web/public/assets/models/far/`. `web/public/assets/models/campus/`(칸 파일)는 git 밖이다. `git status --short` 로 실제 바뀐 것만 이름으로 더한다.
+   - 이어서 고칠 것이 더 있으면 다 고친 뒤 한 번만 다시 만들어 커밋한다. 건물 · 랜드마크 GLB 둘(약 35 MB)과 해 그림자(약 5 MB)는 조금만 달라져도 그만큼 통째로 git 기록에 쌓이고, GitHub Actions 가 GLB 로 칸을 나누므로 커밋에서 뺄 수 없다.
 
 ## 알려진 함정
 

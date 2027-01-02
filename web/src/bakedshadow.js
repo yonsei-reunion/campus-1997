@@ -2,13 +2,13 @@
 // the gate, 정문 밖 to 신촌 로터리, coarser, in the same texture: TOWN_RECT).
 // The sun never moves, so the shadows of the buildings, the trees (their alpha-tested crowns: dappled, not solid), the
 // shrubs, the props and the parked cars on the ground are drawn once, from above (bakeSunMap below, run by
-// tools/bake_sun_shadows.mjs), into assets/textures/sun_shadow.png: 1 = sunlit, 0 = in shadow.
+// tools/bake_sun_shadows.mjs), into assets/textures/sun_shadow.webp: 1 = sunlit, 0 = in shadow.
 // Phones draw no shadow maps (main.js: the shadow pass crashes some GPU drivers), so there this is the only sun
 // shadow; on the desktop it shades what the real-time map (shadows.js) leaves out: the ground beyond its reach and
 // the shadows of the far trees, which are impostors that cast nothing.
 // "The ground" is the walked surface: the terrain and on it the terraces of 노천극장, 대우관's terrace over the 상뜰,
 // the arcade on 중앙도서관's plinth, the flights (main.js walkables). Its height over the terrain is baked with the map
-// (assets/textures/sun_ground.png), so what stands on a terrace takes the terrace's shadow as on the lawn.
+// (assets/textures/sun_ground.webp), so what stands on a terrace takes the terrace's shadow as on the lawn.
 // Higher up, the walls and roofs of the halls and landmarks carry their own sun shadow per corner (the alpha of the
 // attribute blender/bake.py writes): on phones that is their shadow there (SUN_WALL); the desktop has its map.
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ export const SUN_RECT = { x0: -440, y0: -505, x1: 560, y1: 745 };
 // they round as they did before 2026-11-15 and the baked lifts and shadows stay the same; read them less this
 export const HF_DZ = 2.0;
 export const SUN_SIZE = [3200, 4000];
-const URL = 'assets/textures/sun_shadow.png';
+const URL = 'assets/textures/sun_shadow.webp';
 // 정문 밖 south of it (창천동, 연세로, 신촌 로터리: seen from the gate and from above, not walked) in 70 cm texels, in
 // the same texture, so that no material reads one more: east of the campus's block, three slices of the town from
 // west to east one above the other, each with GUTTER texels of the town round it (the filtering reaches across a
@@ -55,7 +55,7 @@ export const SUN_MAP_GLSL = `
   }`;
 // the walked surface's height over the terrain, in texels twice as large (62 cm: 3.2 MB on the GPU, and the halls'
 // own bake has the shadows at a terrace's edge), 8-bit, LIFT_STEP m a level (0 .. 12.75 m)
-const GROUND_URL = 'assets/textures/sun_ground.png';
+const GROUND_URL = 'assets/textures/sun_ground.webp';
 const LIFT_SIZE = [SUN_SIZE[0] / 2, SUN_SIZE[1] / 2];
 const LIFT_STEP = 0.05;
 const LIFT_MAX = (255 * LIFT_STEP).toFixed(2);

@@ -13,6 +13,8 @@ trailer/*.jpg
 .claude/worktrees/
 .claude/settings.local.json
 data/raw/copernicus/
+# tools/build_campus.py 가 눈으로 보라고 그리는 지도
+data/debug_map.png
 tools/photofit/.cache/
 # tools/tapes.py · tapes_embed.mjs 가 받아 둔 곡 목록과 재생 확인 결과
 /.cache/

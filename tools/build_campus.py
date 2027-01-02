@@ -5,7 +5,7 @@ Outputs: data/campus.json                (used by Blender build + web)
          web/public/data/campus.json     (same, for the browser)
          web/public/data/terrain_near.bin / terrain_far.bin (Float32, row-major south->north)
          web/public/assets/textures/ground_splat.png, ground_dry.png, ground_leaves.png
-         data/debug_map.png              (top-down sanity check)
+         data/debug_map.png              (top-down sanity check, not in git)
 
 Local frame: x = east (m), y = north (m), origin lat 37.5640 / lon 126.9380.
 Run with the project venv:  .venv/bin/python tools/build_campus.py

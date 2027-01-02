@@ -1,6 +1,6 @@
 """What the loading screen downloads in place of two big files (TECH_NOTE.md 「성능: 시작 전에 받는 해 그림자 · 환경광」).
 
-The baked sun map (assets/textures/sun_shadow.png, lossless WebP 2.5 MB) comes after the start button; before it come
+The baked sun map (assets/textures/sun_shadow.webp, lossless, 2.5 MB) comes after the start button; before it come
   sun_shadow_near.webp   the ground round the gate and 제1공학관 (NEAR) as it is, lossless
   sun_shadow_far.webp    the whole map at a third of its size (94 cm texels), lossy
 which the game draws into one map of the full size (web/src/bakedshadow.js load), till the full one takes its place.
@@ -23,7 +23,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'web/public')
 RECORD = os.path.join(ROOT, 'tools/first_sources.json')
-SUN, ENV = 'assets/textures/sun_shadow.png', 'assets/hdri/env_1k_nosun.hdr'
+SUN, ENV = 'assets/textures/sun_shadow.webp', 'assets/hdri/env_1k_nosun.hdr'
 # campus x0, y0, x1, y1 (m); the map's north-west corner and its texels a metre: bakedshadow.js SUN_RECT, SUN_SIZE
 NEAR = (-330, -505, 130, -60)
 WEST, NORTH, PER_M = -440, 745, 3.2
@@ -48,7 +48,7 @@ def sun():
     w, h = m.size
     x0, y0, x1, y1 = NEAR
     box = [round((x0 - WEST) * PER_M), round((NORTH - y1) * PER_M), round((x1 - WEST) * PER_M), round((NORTH - y0) * PER_M)]
-    stem, s = SUN[:-4], LITE / max(w, h)
+    stem, s = os.path.splitext(SUN)[0], LITE / max(w, h)
     return {'near': _save(m.crop(box), stem + '_near.webp', lossless=True, quality=100), 'at': box[:2],
             'far': _save(m.resize((-(-w // FAR), -(-h // FAR)), Image.BOX), stem + '_far.webp', quality=90),
             'lite': _save(m.resize((round(w * s), round(h * s)), Image.BOX), stem + '_2k.webp', quality=90)}

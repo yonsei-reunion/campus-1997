@@ -784,7 +784,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - KTX2(Basis)는 재 보고 넣지 않았습니다(2026-11-19, PBR 24세트). ETC1S 는 최고 품질에서도 잔디 · 아스팔트 · 회반죽의 diff 가 PSNR 26 ~ 29 dB 로 뭉개지고 노멀은 JPG 의 1.7배, UASTC 는 JPG 의 2 ~ 3배라 받는 양이 늘어납니다. 폰은 2026-12-23 부터 잎 · 거칠기 · 간판 같은 종류만 KTX2 로 받습니다(아래 「성능: 폰의 압축 텍스처 (2026-12-23)」)
   - PBR 맵(2K와 폰용 1K)은 WebP 로 받습니다(2026-11-23). `tools/webp_textures.py` 가 JPG 를 만든 Poly Haven 원본(`assets_src/textures/`)에서, 원본에 대한 PSNR 이 JPG 이상인 가장 낮은 품질로 만들어 sha1 을 `tools/webp_sources.json` 에 적고, 빌드가 JPG 대신 내보냅니다(잎 PNG 와 같은 방식, JPG 가 바뀌면 JPG 로 되돌아감). 2K 24.0 → 16.8 MB, 1K 5.5 → 3.4 MB. JPG 를 다시 인코딩하면 같은 화질에서 줄지 않고, 원본이 없거나 JPG 가 원본에서 나오지 않은 16장(그린 나무껍질, JPG 가 이미 고운 거칠기 맵)은 JPG 그대로
   - 같은 화질의 AVIF 는 WebP 보다 6 %p 작을 뿐이라(2K −35 %, 1K −41 %) 못 푸는 브라우저의 되돌림 · 느린 풀기를 감수하지 않음
-  - 구운 해 그림자 두 장(`sun_shadow.png` · `sun_ground.png`)은 무손실 WebP(3.1 → 2.8 MB, 값은 같음). `tools/bake_sun_shadows.mjs` 가 굽고 나서 만듭니다
+  - 구운 해 그림자 두 장은 무손실 WebP 가 원본입니다(`sun_shadow.webp` · `sun_ground.webp`, `tools/bake_sun_shadows.mjs` 가 바로 씀). PNG 보다 10 % 작고 값은 같아, 2027-01-02 부터 PNG 를 저장소에 두지 않습니다
   - 40 Mbps · RTT 40 ms 의 h2 서버에서 로딩 화면이 데스크톱 약 14.0 → 13.0 s, 폰 경로 12.4 → 11.7 s
 
 ### 성능: 정문 밖 · 신촌 로터리
