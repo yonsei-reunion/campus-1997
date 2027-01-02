@@ -156,6 +156,18 @@ def footbridge_polys(fb, pad=0.0):
     return unary_union(out)
 
 
+def footbridge_feet(out=1.8, up=3.0):
+    """the ground a walker steps on to and off the south flights: as wide as each, from `up` m along it to `out` m past
+    its foot (the north ones stand on the campus's side, where no barrier runs)"""
+    g = []
+    for fb in FOOTBRIDGES:
+        for p, q in fb['flights'][2:]:
+            p, q = np.array(p, float), np.array(q, float)
+            d = (q - p) / np.linalg.norm(q - p)
+            g.append(LineString([tuple(p - d * out), tuple(p + d * up)]).buffer(FB_FLIGHT_W / 2 + 0.3, cap_style='flat'))
+    return unary_union(g)
+
+
 # ----------------------------------------------------------------------------- 철둑 (the rails' bank)
 # the wall's line (west -> east, the jog at x -155.5) and its top (해발); the bank's surface behind it under the bed's top
 WALL97 = [(-217.0, -505.4), (-155.5, -503.4), (-155.5, -499.4), (-110.0, -497.8)]
@@ -456,16 +468,14 @@ def layout(town, extra, road, sec_off, HW, MID, LANE_W, LANES, R2):
     x_last = max(q[0] for q in town['limit'])
     town['limit'] += R2([q for q in bh[::3] if q[0] > x_last + 1.0])
     extra['paths'].append(dict(kind='primary', w=24.0, pts=[[round(float(v), 1) for v in ext_xy(s, 0.0)] for s in ss[::6]]))
-    # the footbridges: their flights and landings on the walks are walls to the walker
+    # the footbridges (blender/landmarks/med_east.py footbridges): walked over since 2027-01-02, their parapets and cheeks
+    # walls by their own faces (till then each flight was a collider)
     town['footbridges'] = []
     for fb in FOOTBRIDGES:
         top = datum.up(*fb['a'], fb['top'])
         top_b = datum.up(*fb['b'], fb['top'])
         town['footbridges'].append(dict(a=list(fb['a']), b=list(fb['b']), w=fb['w'], top=[top, top_b], deep=FB_DEEP,
                                         flights=[[list(p), list(q)] for p, q in fb['flights']], fw=FB_FLIGHT_W))
-        for p, q in fb['flights']:
-            c = LineString([p, q]).buffer(FB_FLIGHT_W / 2, cap_style='flat')
-            extra['colliders'].append(R2(list(c.exterior.coords)[:-1]))
     extra['ext_poly'] = road_poly.union(walks)
     return dict(lanes_e=n_e, lanes_w=n_w, road_m2=round(road_poly.area), walk_m2=round(walks.area))
 

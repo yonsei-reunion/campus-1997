@@ -1,9 +1,9 @@
-"""의료원 and the east side: 외래진료소's west, 동문회관, 한국어학당, 동문."""
+"""의료원 and the east side: 외래진료소's west, 동문회관, 한국어학당, 동문, 성산로's footbridges."""
 import math
 from mathutils import Vector, Matrix
 from common import MeshBuilder, ground, ground_top, local_frame, poly_area, CAMPUS, DATUM
 from .kit import (bld, arch_points, edge_P, flat_wall, WALK_FACES, local_ground, across, stair_flight, bar, vestibule,
-                  shopfront, oface, wall_holes, reveal, glazing, bank_flight, _wall_run)
+                  shopfront, oface, wall_holes, reveal, glazing, bank_flight, _wall_run, OVER_FACES)
 
 
 def med_west():
@@ -156,6 +156,133 @@ def dongmun():
 
 
 # ============================================================================= 한국어학당 (언어연구교육원, 1991)
+def footbridges():
+    """육교 둘 over 성산로 (campus.json town.footbridges, tools/ssr97.py FOOTBRIDGES; the 1997 scans, 고증 4.8.4): a concrete deck
+    from sidewalk to sidewalk under a parapet, at each end a landing with a flight down each way along the sidewalk (an
+    H in plan), a pier under each landing and one mid-way.  Walked on (OVER_FACES: what stands or drives under the deck
+    keeps to the ground); the parapets and cheeks are walls by their own faces.  Each flight is closed down to the
+    ground where there is less than HEAD under it, so that nobody walks into it from below."""
+    return [_footbridge(fb, 'lm_footbridge_%d' % k) for k, fb in enumerate(CAMPUS.get('town', {}).get('footbridges', []))]
+
+
+FB_RISE, FB_PAR, FB_T, FB_HEAD = 0.165, 1.1, 0.16, 2.1      # a riser, the parapets over the deck and their thickness, HEAD
+
+
+def _footbridge(fb, name):
+    MAT = 'concrete'
+    mb = MeshBuilder(name)
+    V2 = lambda p: Vector((p[0], p[1]))
+    a, b, w, fw, deep = V2(fb['a']), V2(fb['b']), fb['w'], fb['fw'], fb['deep']
+    d = (b - a).normalized()
+    n = Vector((-d.y, d.x))
+    sea = fb['top'][0] - float(DATUM.at(a.x, a.y))
+    top = lambda p: sea + float(DATUM.at(p.x, p.y))         # (level once it is at sea level)
+    P = lambda p, z: (p.x, p.y, z)
+
+    def wall(p, q, off, zb, zt, ends=(True, True), out=None):
+        """an upright slab FB_T thick along p -> q, its middle `off` to the left of the line; zb, zt: at p and at q.
+        out 'r' / 'l': a parapet standing on a slab's edge, that face in one with the slab's side down to its underside (a
+        seam there bakes dark)"""
+        m = (q - p).normalized()
+        m = Vector((-m.y, m.x))
+        r0, r1, l0, l1 = (c + m * (off + s * FB_T / 2) for s in (-1, 1) for c in (p, q))
+        zr, zl = ([z - (deep if out == k else 0.0) for z in zb] for k in 'rl')
+        mb.face([P(r0, zr[0]), P(r1, zr[1]), P(r1, zt[1]), P(r0, zt[0])], MAT)
+        mb.face([P(l1, zl[1]), P(l0, zl[0]), P(l0, zt[0]), P(l1, zt[1])], MAT)
+        mb.face([P(r0, zt[0]), P(r1, zt[1]), P(l1, zt[1]), P(l0, zt[0])], MAT)
+        if not out:
+            mb.face([P(l0, zb[0]), P(l1, zb[1]), P(r1, zb[1]), P(r0, zb[0])], MAT)
+        if ends[0]:
+            mb.face([P(l0, zb[0]), P(r0, zb[0]), P(r0, zt[0]), P(l0, zt[0])], MAT)
+        if ends[1]:
+            mb.face([P(r1, zb[1]), P(l1, zb[1]), P(l1, zt[1]), P(r1, zt[1])], MAT)
+
+    def plate(c, side=lambda p, q: True):
+        """a slab `deep` thick under its top, c: its corners counter-clockwise; side: which of its sides are drawn"""
+        mb.face([P(p, top(p)) for p in c], MAT)
+        mb.face([P(p, top(p) - deep) for p in c[::-1]], MAT)
+        for p, q in zip(c, c[1:] + c[:1]):
+            if side(p, q):
+                mb.face([P(p, top(p) - deep), P(q, top(q) - deep), P(q, top(q)), P(p, top(p))], MAT)
+
+    def pier(c, s):
+        g = min(ground(c.x + i * s / 2, c.y + j * s / 2) for i in (-1, 1) for j in (-1, 1)) - 0.3
+        mb.box((c.x, c.y, (g + top(c) - deep) / 2), (s, s, top(c) - deep - g), MAT, rotz=math.atan2(d.y, d.x), skip=('top', 'bottom'))
+
+    heads = {0: [], 1: []}
+    for p, q in fb['flights']:
+        p, q = V2(p), V2(q)
+        heads[0 if (q - a).length < (q - b).length else 1].append((p, q))
+    near = []                                               # (at each end: where the deck's two sides meet its landing)
+    for k, e in ((0, a), (1, b)):
+        out = -d if k == 0 else d                           # (off the road)
+        (p0, q0), (p1, q1) = sorted(heads[k], key=lambda f: (f[1] - e).dot(n))
+        m = (q1 - q0).normalized()                          # (along the landing, n's way)
+        o = Vector((m.y, -m.x))
+        o = o if o.dot(out) > 0 else -o
+        half = fw / 2 + FB_T
+        ring = [q0 - o * half, q1 - o * half, q1 + o * half, q0 + o * half]
+        plate(ring if k == 0 else ring[::-1], lambda p, q: min((p - q0).dot(o), (q - q0).dot(o)) < 0)
+        h0, h1 = q0 + o * (fw + FB_T) / 2, q1 + o * (fw + FB_T) / 2
+        wall(h0, h1, 0.0, (top(h0), top(h1)), (top(h0) + FB_PAR, top(h1) + FB_PAR), ends=(False, False),
+             out='l' if o.dot(Vector((-m.y, m.x))) > 0 else 'r')
+        side = []
+        for s in (-1, 1):                                   # the deck's side run on to the landing's edge
+            c = e + n * (s * w / 2)
+            f = (q0 - o * half - c).dot(o) / d.dot(o)
+            side.append(c + d * f)
+        near.append((side, o))
+        for (p, q), c, s in (((p0, q0), side[0], 1), ((p1, q1), side[1], -1)):     # the landing's road side, head to deck
+            h = q - o * (fw + FB_T) / 2
+            t = c + o * (FB_T / 2)
+            if (t - h).dot(m) * s > 0.02:
+                wall(h, t, 0.0, (top(h), top(t)), (top(h) + FB_PAR, top(t) + FB_PAR), ends=(False, True))
+        OVER_FACES.append([P(c, top(c)) for c in (q0 - o * fw / 2, q1 - o * fw / 2, q1 + o * fw / 2, q0 + o * fw / 2)])
+        pier((q0 + q1) / 2, 0.7)
+        for p, q in heads[k]:
+            _fb_flight(mb, p, q, fw, top(q), wall, MAT)
+    (A, oa), (B, ob) = near
+    plate([A[0], B[0], B[1], A[1]], lambda p, q: False)
+    for s, i in ((1, 0), (-1, 1)):                          # its parapets, in over the landings' edges
+        p, q = A[i] + n * (s * FB_T / 2) - d * FB_T, B[i] + n * (s * FB_T / 2) + d * FB_T
+        wall(p, q, 0.0, (top(p), top(q)), (top(p) + FB_PAR, top(q) + FB_PAR), out='r' if s > 0 else 'l')
+    c = [A[0] + n * FB_T - d * 0.5, B[0] + n * FB_T + d * 0.5, B[1] - n * FB_T + d * 0.5, A[1] - n * FB_T - d * 0.5]
+    OVER_FACES.append([P(v, top(v)) for v in c])
+    pier((a + b) / 2, 0.8)
+    return mb
+
+
+def _fb_flight(mb, p, q, fw, zt, wall, MAT):
+    """a footbridge's flight from p on the sidewalk up to its head q at zt"""
+    m = (q - p).normalized()
+    nn = Vector((-m.y, m.x))
+    L = (q - p).length
+    gnd = lambda s, v: ground_top(p.x + m.x * s + nn.x * v, p.y + m.y * s + nn.y * v)
+    zg = max(gnd(0.0, v) for v in (-fw / 2, 0.0, fw / 2))
+    k = max(2, int(round((zt - zg) / FB_RISE)))
+    r, t = (zt - zg) / k, L / k
+    X = lambda s, v, z: (p.x + m.x * s + nn.x * v, p.y + m.y * s + nn.y * v, z)
+    h = fw / 2
+    for i in range(k):
+        z0, z1 = zg + r * i - (0.3 if i == 0 else 0.0), zg + r * (i + 1)
+        mb.face([X(t * i, h, z0), X(t * i, -h, z0), X(t * i, -h, z1), X(t * i, h, z1)], MAT)
+        mb.face([X(t * i, -h, z1), X(t * (i + 1), -h, z1), X(t * (i + 1), h, z1), X(t * i, h, z1)], MAT)
+    under = lambda s: zg - 0.3 + (zt - zg) * s / L          # (the slab under the steps)
+    sh = next((L * i / 60 for i in range(61) if under(L * i / 60) - min(gnd(L * i / 60, -h), gnd(L * i / 60, h)) >= FB_HEAD), L)
+    mb.face([X(sh, h, under(sh)), X(L, h, under(L)), X(L, -h, under(L)), X(sh, -h, under(sh))], MAT)
+    g0, g1 = (min(gnd(s, -h), gnd(s, h)) - 0.3 for s in (0.0, sh))
+    mb.face([X(sh, -h, g1), X(sh, h, g1), X(sh, h, under(sh)), X(sh, -h, under(sh))], MAT)      # (the closed part's back)
+    c = p + m * sh
+    up = lambda s: zg + 1.0 + (zt + FB_PAR - zg - 1.0) * s / L
+    for s in (1, -1):                                       # the cheeks: to the ground as far as it is closed
+        o = s * (h + FB_T / 2)
+        wall(p, c, o, (g0, g1), (up(0.0), up(sh)), ends=(True, True))
+        wall(c, q, o, (under(sh) - 0.1, under(L) - 0.1), (up(sh), up(L)), ends=(False, True))
+    # walked: one slope over the steps' edges from the ground a tread before the first, and the last tread on to the landing
+    OVER_FACES.append([X(-t, -h, zg), X(L - t, -h, zt), X(L - t, h, zt), X(-t, h, zg)])
+    OVER_FACES.append([X(L - t, -h, zt), X(L + 0.3, -h, zt), X(L + 0.3, h, zt), X(L - t, h, zt)])
+
+
 def kli():
     """한국어학당 (언어연구교육원 건물, 1991.4; tools/kli97.py, reference/고증/3.27).  The 1996 - 1999
     scans and the 1:5000 survey give the plan, the roofs and their heights and the ground; 이중윤 동문's photos of 2004

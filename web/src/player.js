@@ -533,7 +533,7 @@ export class Player {
   }
 
   // the walked ground under (x, z) for a foot (footplant.js): into out its height, its normal and whether it is a
-  // stair (walk_stairs: a ramp over level treads); false where none is within reach of a step
+  // stair (walk_stairs, a footbridge's walk_over: a ramp over level treads); false where none is within reach of a step
   groundHit(x, z, out) {
     this.ray.set(this._from.set(x, this.pos.y + STEP, z), this.down);
     this.ray.far = STEP + 0.6;
@@ -542,7 +542,7 @@ export class Player {
     const h = hits[0], o = h.object;
     out.y = h.point.y + (!this.lift ? 0 : o === this.walk[0] ? this.lift(x, -z) : this.deckWalk?.has(o) ? this.lift(x, -z, true) : 0);
     out.n.copy(h.face.normal).transformDirection(o.matrixWorld);
-    out.level = o.name === 'walk_stairs';
+    out.level = /^walk_(stairs|over)$/.test(o.name);
     return true;
   }
 

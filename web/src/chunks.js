@@ -64,6 +64,7 @@ export class CampusChunks {
     }
     // from the base files: the walked surfaces of the flights and the amphitheater, the raised ground's meshes
     this.stairWalk = [];
+    this.overWalk = [];           // the footbridges' (walk_over): the walker's only, nothing is set down on them
     this.amph = [];
     this.drapes = [];
     this.late = false;            // set in from now on: compiled and textured first, then onAdd
@@ -357,15 +358,17 @@ export class CampusChunks {
     bindMaterials(root, lib, false, true);
     for (const m of drapeTerrain(root, this.terrainMat)) this.drapes.push(m);
     root.updateMatrixWorld(true);
-    const amph = [], stairs = [];
+    const amph = [], stairs = [], over = [];
     root.traverse((o) => {
       if (!o.isMesh) return;
       const names = o.name + ((o.parent && o.parent.name) || '');
       if (/walk_stairs/.test(names)) stairs.push(o);
+      else if (/walk_over/.test(names)) over.push(o);
       else if (/amphitheater/.test(names)) amph.push(o);
     });
-    if (this.late && (amph.length || stairs.length)) console.warn('campus cell', f.file, 'has walked surfaces: they belong in the base file');
+    if (this.late && (amph.length || stairs.length || over.length)) console.warn('campus cell', f.file, 'has walked surfaces: they belong in the base file');
     for (const o of stairs) { o.material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); o.removeFromParent(); this.stairWalk.push(o); }
+    for (const o of over) { o.material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); o.removeFromParent(); this.overWalk.push(o); }
     for (const m of amph) {                  // (drawn as they are, not merged: walked on)
       const w = m.matrixWorld.clone();
       m.removeFromParent();

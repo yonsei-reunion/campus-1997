@@ -1959,60 +1959,6 @@ def _wall97(mb, W):
         s += W97_POST
 
 
-def footbridges():
-    """육교 (tools/ssr97.py, the 1997 scans; 고증 4.8): a concrete deck from sidewalk to sidewalk under a parapet, at each
-    end a flight down each way along the sidewalk (an H in plan) and a pier under each landing and one mid-way"""
-    mb = MeshBuilder('town_footbridges')
-    for fb in T.get('footbridges', []):
-        a, b = fb['a'], fb['b']
-        za, zb = fb['top']
-        deep, w, fw = fb['deep'], fb['w'], fb['fw']
-        _slab(mb, a, b, w, (za - deep, zb - deep), (za, zb))
-        d = Vector((b[0] - a[0], b[1] - a[1])).normalized()
-        n = Vector((-d.y, d.x))
-        for sg in (1, -1):                                   # the parapets
-            o = sg * (w / 2 - 0.08)
-            pa_, pb_ = (a[0] + n.x * o, a[1] + n.y * o), (b[0] + n.x * o, b[1] + n.y * o)
-            _slab(mb, pa_, pb_, 0.16, (za, zb), (za + 1.1, zb + 1.1))
-        tops = {}
-        for p, q in fb['flights']:
-            end = a if math.hypot(q[0] - a[0], q[1] - a[1]) < math.hypot(q[0] - b[0], q[1] - b[1]) else b
-            zt = za if end is a else zb
-            zg = ground(*p)
-            rise = zt - zg
-            if rise <= 0.3:
-                continue
-            nst = max(2, int(round(rise / 0.16)))
-            dv = Vector((q[0] - p[0], q[1] - p[1]))
-            L = dv.length
-            dn = dv.normalized()
-            for i in range(nst):                              # the steps
-                f0, f1 = i / nst, (i + 1) / nst
-                c0 = (p[0] + dn.x * L * f0, p[1] + dn.y * L * f0)
-                c1 = (p[0] + dn.x * L * f1, p[1] + dn.y * L * f1)
-                _slab(mb, c0, c1, fw, zg - 0.2 + rise * f0, zg + rise * f1, ends=True, bottom=False)
-            nn = Vector((-dn.y, dn.x))
-            for sg in (1, -1):                               # the cheeks and their parapets
-                o = sg * (fw / 2 + 0.08)
-                ca, cb = (p[0] + nn.x * o, p[1] + nn.y * o), (q[0] + nn.x * o, q[1] + nn.y * o)
-                _slab(mb, ca, cb, 0.16, (zg - 0.3, zt - 0.4), (zg + 1.0, zt + 1.1))
-            tops.setdefault(id(end), []).append((q, zt, end))
-        for lst in tops.values():                            # the landing between a deck end's two heads, its pier
-            if len(lst) < 2:
-                continue
-            (q0, zt, end), (q1, _, _) = lst[0], lst[1]
-            _slab(mb, q0, q1, fw + 0.3, zt - deep, zt)
-            c = ((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)
-            g = ground(*c)
-            mb.box((c[0], c[1], (g - 0.3 + zt - deep) / 2), (0.7, 0.7, zt - deep - g + 0.3), ATLAS)
-        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        g = ground(*m)
-        mb.box((m[0], m[1], (g - 0.3 + (za + zb) / 2 - deep) / 2), (0.8, 0.8, (za + zb) / 2 - deep - g + 0.3), ATLAS)
-    u0, vv0, u1, vv1 = cell_uv(B_PLAIN, P_CONC)
-    mb.faces = [(f[0], f[1], f[2] if f[2] is not None else [(u0, vv0), (u1, vv0), (u1, vv1), (u0, vv1)][:len(f[0])], f[3]) for f in mb.faces]
-    return mb
-
-
 def station97():
     """옛 신촌역 역사 (tools/ssr97.py ST_*, the 1997 scans; 고증 4.8.4 「옛 신촌역 역사」): the 1920 wooden station on the
     yard's south edge.  The waiting hall under a steep gable to the forecourt, its tip folded back at both ends (a half
@@ -2490,7 +2436,7 @@ def build():
     if not T:
         return []
     # (성산로 북쪽, 동문회관 동쪽의 집 줄: blender/ssnorth.py, baked with 연세로's fronts)
-    return houses() + [landmarks(), lane97(), lane13(), back97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), footbridges(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)] + guldaway.build(T, aircon=_aircon)
+    return houses() + [landmarks(), lane97(), lane13(), back97(), church_bank(), signs(), signs2(), shops(), entrances(), bridge(), poles(), road(), stops(), yard(), station97(), rot_dirsign(), rot_fence()] + bank() + [island(), yro_signs(), yro_banner(), yro_roofs(), yro_fronts()[0], ssnorth.build(T, aircon=_aircon)] + guldaway.build(T, aircon=_aircon)
 
 
 # ----------------------------------------------------------------------------- the city bus

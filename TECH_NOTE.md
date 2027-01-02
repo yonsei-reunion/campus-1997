@@ -181,6 +181,7 @@ python3 tools/snapshots_compose.py --sheet /tmp/sheet.jpg   # 사진 | 게임 �
   - 벽에는 선홈통, 땅을 따라 층지는 기단 띠, 뒷문과 환기구를, 동네 집 옥상에는 TV 안테나를 답니다(`blender/backs.py`, 고증 3.20). 건물 id로 씨앗을 준 자기 난수만 써서 `generic.py` 의 난수 순서는 그대로입니다.
   - 건물마다 현관(`porch`)이 있고 자리는 `build_campus.py` `_entry`. 1996년 졸업 앨범 사진의 현관들을 따랐습니다.
   - 계단은 걸어 오를 수 있는 보이지 않는 `walk_stairs` 메시를 따로 냅니다.
+  - 길 위를 건너는 육교의 걷는 면은 `walk_over` 메시(`kit.py` `OVER_FACES`)로 따로 냅니다. 게임은 이것을 걷는 이의 면(`player.walk`)에만 넣습니다. 위에서 땅을 찾는 `groundAt`(차로 · 가로등 · 행인)과 구운 땅 높이에 넣으면 상판 밑의 차와 소품이 상판 위로 올라섭니다.
 - 건물 · 랜드마크의 정점에는 `blender/bake.py` 가 AO, 처마 아래 비 자국, 햇빛 여부를 구워 `COLOR_0` 으로 내보냅니다. 웹은 이를 `bake` 속성으로 읽습니다.
   - AO 에는 25 m 안의 나무도 들어갑니다. 수관을 공으로 어림한 식(`_crown_shade`)이라 광선을 쏘지 않고, 벽 1,500곳에서 광선으로 구한 값과 비교하면 치우침 0.001, 표준편차 0.10 입니다.
   - 9 m 보다 짧은 유리는 안쪽 네 점에서 읽은 값 하나를 씁니다. 네 귀는 창 안쪽 구석이라 그 값으로 칠하면 창이 검게 나옵니다.
@@ -1280,7 +1281,7 @@ PC에서 30초 동안 네 번 방향을 바꿔 가며 한 번씩 더 걸었습�
 
 앞 절의 변경을 적용한 뒤 같은 조건에서 추가로 비교했습니다. 파일 크기는 응답 본문의 합계로, 1 MB는 100만 바이트입니다.
 
-- `tools/split_glb.mjs`가 게임용 파일을 나눌 때 `tools/walk_mesh.mjs`가 계단과 데크의 `walk_stairs`만 다시 압축합니다. 원본 GLB는 그대로 둡니다.
+- `tools/split_glb.mjs`가 게임용 파일을 나눌 때 `tools/walk_mesh.mjs`가 계단과 데크의 `walk_stairs`, 육교의 `walk_over`만 다시 압축합니다. 원본 GLB는 그대로 둡니다.
   - 걷기 판정은 양면을 읽습니다. 위치와 인덱스만 남기고 세 꼭짓점이 같은 삼각형을 하나로 합칩니다. 앞뒷면의 대각선이 다르면 모두 유지합니다. 같은 점이 두 번 나오는 삼각형은 뺍니다.
   - 위치를 16비트로 압축하고 다시 풀어 모든 삼각형의 좌표를 비교합니다. 하나라도 다르면 원래 데이터를 씁니다. 두 파일의 걷는 면이 122,008 → 74,446개로 줄었습니다.
   - 변경 전후 남긴 삼각형 74,446개의 중심에서 `player.groundAt`으로 구한 높이가 0.01 mm 단위까지 같았습니다. 평지와 경사로에서 고른 118개 경로를 양방향으로 4 cm씩 걸어 본 236건도 도착 여부와 높이 변화, 벽에 막힌 지점까지 같았습니다.
@@ -1725,7 +1726,7 @@ blender -b --factory-startup --python blender/build.py -- statues   # 청동 조
 - 순서가 있습니다: 일반 건물과 랜드마크는 서로의 그림자를 상대의 마지막 GLB 에서 읽어 굽습니다. 한쪽을 크게 바꿨으면 `landmarks` → `buildings` → `landmarks` 로 돕니다. 그림자를 지거나 걷는 면이 바뀌면 마지막에 `bake_sun_shadows.mjs`.
 - `bake_sun_shadows.mjs` 는 Playwright 의 Chromium 이 필요합니다(`npx playwright install chromium`).
 - GLB 의 Draco 압축은 Blender 가 아니라 `tools/draco_glb.mjs`(glTF-Transform)가 합니다. `blender/common.py` 의 `export_glb` 가 압축 없이 쓰고 이 도구를 부르니, 빌드 전에 `cd web && npm install` 이 필요합니다. 같은 양자화에서 gzip 뒤 크기가 Blender 의 것보다 약 5분의 1 작고, 양자화 비트와 그 까닭은 도구 머리말에 있습니다.
-- `campus_buildings.glb` · `campus_landmarks.glb` 는 `export_glb` 가 쓴 뒤 `tools/split_glb.mjs` 가 160 m 칸 파일로 나눕니다(`web/public/assets/models/campus/`, git 밖). `walk_stairs`만 다시 압축하고 나머지는 Draco 바이트를 그대로 옮깁니다. Vite도 띄울 때 칸이 두 GLB · `campus.json` · 분할 도구보다 오래되었으면 다시 나누니(GitHub Actions 도 이 길), 손으로 돌릴 일은 없습니다. 통 GLB 는 Blender 의 굽기 · 도구가 읽으려고 그대로 두되 배포하지 않습니다(`vite.config.js`).
+- `campus_buildings.glb` · `campus_landmarks.glb` 는 `export_glb` 가 쓴 뒤 `tools/split_glb.mjs` 가 160 m 칸 파일로 나눕니다(`web/public/assets/models/campus/`, git 밖). `walk_stairs` · `walk_over`만 다시 압축하고 나머지는 Draco 바이트를 그대로 옮깁니다. Vite도 띄울 때 칸이 두 GLB · `campus.json` · 분할 도구보다 오래되었으면 다시 나누니(GitHub Actions 도 이 길), 손으로 돌릴 일은 없습니다. 통 GLB 는 Blender 의 굽기 · 도구가 읽으려고 그대로 두되 배포하지 않습니다(`vite.config.js`).
 
 ## 소개 영상
 

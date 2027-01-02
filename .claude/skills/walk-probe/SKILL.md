@@ -6,7 +6,7 @@ description: 땅 · 계단 · 데크 · 건물 · 주차를 고친 뒤, 걷는 �
 # 걷기 충돌 · 세운 차 검사
 
 - 도구: `.claude/skills/walk-probe/walk.mjs`(걷기 탐침: 적은 길을 걸음), `.claude/skills/walk-probe/scan.mjs`(떨어지는 곳 훑기: 구역을 격자로), `.claude/skills/walk-probe/cars.py`(차 겹침), `tools/walkguard97.py`(걷기 막이), `tools/race_route.mjs --check`(달리기 코스가 끝까지 달려지는지)
-- 걷기의 실제 계산은 `web/src/player.js` `walkStep`: 원(반지름 0.32 m)을 충돌 목록에서 밀어내고(`col.resolve`), 벽 메시에서 밀어내고(`pushFromWalls`), 발 위 0.55 m 에서 아래로 쏜 광선이 걷는 면(`player.walk`: 지형 + `walk_stairs` 메시 + 데크)에 닿는 곳이 땅이다(`groundAt`). 게임의 걸음과 두 탐침이 모두 이 함수를 쓴다(탐침에서 순서를 다시 짜지 않는다)
+- 걷기의 실제 계산은 `web/src/player.js` `walkStep`: 원(반지름 0.32 m)을 충돌 목록에서 밀어내고(`col.resolve`), 벽 메시에서 밀어내고(`pushFromWalls`), 발 위 0.55 m 에서 아래로 쏜 광선이 걷는 면(`player.walk`: 지형 + `walk_stairs` · `walk_over`(육교) 메시 + 데크)에 닿는 곳이 땅이다(`groundAt`). 게임의 걸음과 두 탐침이 모두 이 함수를 쓴다(탐침에서 순서를 다시 짜지 않는다)
 - `$S`: 스크래치 폴더
 
 ## 순서

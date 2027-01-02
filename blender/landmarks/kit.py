@@ -298,6 +298,8 @@ def ivy_patch(iv, P, s0, s1, z0, z1, density, seedoff=0, holes=(), top=None, cov
 
 WALK_FACES = []       # world-space quads (4 points each): the smoothed surface of every flight, exported as the invisible
                       # 'walk_stairs' mesh the walker is raycast against (web/src/main.js)
+OVER_FACES = []       # the same of what is walked on over a road (the footbridges), a mesh 'walk_over' of its own: the walker
+                      # stands on it, but what the game sets on the ground (cars, people, lamps) stays under it
 
 
 def local_ground(mb):
@@ -375,13 +377,13 @@ def pad_walk_face(q, e=WALK_PAD):
     return out
 
 
-def walk_mesh():
-    mb = MeshBuilder('walk_stairs')
-    for q in WALK_FACES:
+def walk_mesh(name='walk_stairs', faces=WALK_FACES):
+    mb = MeshBuilder(name)
+    for q in faces:
         q = pad_walk_face(q)
         mb.face(q, 'concrete')
         mb.face(q[::-1], 'concrete')
-    WALK_FACES.clear()
+    faces.clear()
     return mb
 
 

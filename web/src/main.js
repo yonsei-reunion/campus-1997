@@ -510,7 +510,10 @@ async function main() {
   for (const m of [...roadMeshes, ...amph, ...stairWalk, ...townBanks]) walkables.push(m);
   if (terrainSouth) walkables.push(terrainSouth);
   if (terrainNorth) walkables.push(terrainNorth);
-  for (const m of walkables) if (!m.geometry.userData.lazyBVH) m.geometry.computeBoundsTree();
+  // the footbridges over 성산로 (chunks.js overWalk): walked on by the walker alone. Not among the walkables: what is set on
+  // the ground from above (the cars' lanes, lamps, the baked ground) goes on under the deck
+  const overWalk = chunks.overWalk, walkedOn = [...walkables, ...overWalk];
+  for (const m of walkedOn) if (!m.geometry.userData.lazyBVH) m.geometry.computeBoundsTree();
 
   const amphGroup = new THREE.Group();
   for (const m of amph) amphGroup.add(m);
@@ -645,8 +648,18 @@ async function main() {
   scene.add(hero.holder);
   shadows.addDynamic(hero.holder);
   await groundBVH;
-  const player = new Player(camera, canvas, colliders, walkables, hfNear, hero);
+  const player = new Player(camera, canvas, colliders, walkedOn, hfNear, hero);
   grass.lift = player.lift = (x, y, deck) => curbs.lift(x, y, deck);     // the lawn raised along the kerbs
+  // whether the walker is up on a footbridge, over whoever passes under it (they neither bump nor wait for each other)
+  const overRay = new THREE.Raycaster();
+  overRay.firstHitOnly = true;
+  const overhead = () => {
+    const p = player.pos;
+    if (!overWalk.length || p.y - hfNear.height(p.x, -p.z) < 2.5) return false;
+    overRay.set(from.set(p.x, p.y + 0.5, p.z), DOWN);
+    overRay.far = 1;
+    return overRay.intersectObjects(overWalk, false).length > 0;
+  };
   player.deckWalk = new Set(stairWalk);                // (the decks' walked faces are with the flights': on them, deck)
   grass.drape = drapeAt;                               // and the blades on the raised ground's meshes
   // (the stones, bed and water of 청송대's brook are stepped over, not walls: blender/landmarks/north.py stream. By their
@@ -1094,7 +1107,7 @@ async function main() {
     bounds: tourBounds,
     pickGround: (nx, ny) => {
       pickRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
-      const h = pickRay.intersectObjects(walkables, false)[0];
+      const h = pickRay.intersectObjects(walkedOn, false)[0];
       return h ? [h.point.x, -h.point.z] : null;
     },
     onWalkHere: (x, y, l) => {
@@ -1385,17 +1398,22 @@ async function main() {
       if (!dryRun) post.draw(tAcc);
       return;
     }
+    const above = started && overhead();
     if (started) {
-      crowd.movers(player.x, player.y, player.movers);
-      traffic.movers(player.x, player.y, player.movers);
-      street?.movers(player.x, player.y, player.movers);
-      if (townCrowd?.shown) townCrowd.movers(player.x, player.y, player.movers, true);
+      if (above) player.movers.length = 0;
+      else {
+        crowd.movers(player.x, player.y, player.movers);
+        traffic.movers(player.x, player.y, player.movers);
+        street?.movers(player.x, player.y, player.movers);
+        if (townCrowd?.shown) townCrowd.movers(player.x, player.y, player.movers, true);
+      }
       birthday?.movers(player.x, player.y, player.movers);
       games.get('shoot')?.movers(player.x, player.y, player.movers);
       digicam.update(dt);
       player.update(dt);
       digicam.afterUpdate(dt);       // (after the walker's clip: the friends in the photo, everybody's pose)
     }
+    const onGround = started && !above ? player : NOBODY;       // (who the people and the cars see in their way)
     let span = SH;
     if (bird.active) {
       bird.update(dt, player);
@@ -1419,16 +1437,16 @@ async function main() {
     fall?.update(camera);
     camera.updateMatrixWorld();         // (the crowd's view: who is out of it skips their bones, life.js VIEW_PAD)
     crowdView.setFromProjectionMatrix(crowdViewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    crowd.update(dt, tAcc, started ? player : NOBODY, focus);
+    crowd.update(dt, tAcc, onGround, focus);
     if (townCrowd && (townCrowd.shown || townCrowdNear(focus))) {
-      townCrowd.update(dt, tAcc, started ? player : NOBODY, focus);
+      townCrowd.update(dt, tAcc, onGround, focus);
       townCrowd.shown = townCrowd.people.some((p) => p.a.holder.parent);
     }
     birthday?.update(dt, tAcc, started && !bird.active, focus);
     crowd.bubbles.update(tAcc, started && !bird.active);
     birds.update(dt, tAcc, started ? player : NOBODY, crowd.people, focus);
-    traffic.update(dt, started ? player : NOBODY, focus, walkers, camera.position);
-    street?.update(dt, focus, started ? player : null, camera);
+    traffic.update(dt, onGround, focus, walkers, camera.position);
+    street?.update(dt, focus, started && !above ? player : null, camera);
     gates.update(dt, traffic);
     fountainWater?.update(dt, camera);
     brookWater?.update(dt, camera);

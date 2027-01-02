@@ -1,6 +1,6 @@
 // Splits campus_buildings.glb and campus_landmarks.glb into files of one CELL x CELL m cell each (the cell of each
 // node's centre: a hall stays whole in one file), so that the game takes in first the cells round where the walk
-// starts and the rest by distance (web/src/chunks.js). Only walk_stairs is recompressed (walk_mesh.mjs).
+// starts and the rest by distance (web/src/chunks.js). Only walk_stairs and walk_over are recompressed (walk_mesh.mjs).
 // The rest of the Draco streams are copied as they are.
 //   node tools/split_glb.mjs            (blender/common.py export_glb runs it after the two files; so does vite's
 //                                        config when the cells are older than them, as on GitHub Actions)
@@ -20,7 +20,7 @@ const MODELS = path.join(here, '../web/public/assets/models');
 const OUT = path.join(MODELS, 'campus');
 const CELL = 160, BIG = 200;
 const KINDS = { buildings: 'campus_buildings.glb', landmarks: 'campus_landmarks.glb' };
-const BASE = /walk_stairs|amphitheater/;
+const BASE = /walk_stairs|walk_over|amphitheater/;
 // the small houses outside 서문 (tools/seomunway97.py: ids from 993200, the lane's 34, then those south of 성산로) in cells
 // of their own, BLOCK m: past `near` m they are drawn as the cell's stand-in, one plain mesh within `err` m
 // (web/src/farlod.js).  In the 160 m cells each of seven drew its own twenty materials (TECH_NOTE 「성능: 서문 밖의 집」)
@@ -86,7 +86,7 @@ function split(kind, file, codec) {
   // Give the replacement its own accessors and view in case the source shares any.
   const replacements = new Map();
   for (const node of json.nodes) {
-    if (node.name !== 'walk_stairs' || node.mesh === undefined) continue;
+    if (!/^walk_(stairs|over)$/.test(node.name) || node.mesh === undefined) continue;
     const m = json.meshes[node.mesh];
     const primitives = m.primitives.map((p) => {
       const dr = p.extensions.KHR_draco_mesh_compression;

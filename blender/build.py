@@ -147,7 +147,7 @@ def build_statues(args):
 # what stands on the campus and is no hall, in the order it is built
 SITE_WORKS = ('amphitheater', 'basketball_court', 'jokgu_court', 'field_pitch', 'fountain', 'tennis', 'gongwon_site', 'seomun', 'seomunway',
               'dongmun', 'hangeul_tower', 'yard_hoops', 'north_toll', 'underwood_steps', 'aud_bank', 'med_west', 'jh_site', 'mill_site',
-              'music_stair', 'yj_bank_stair', 'alumni_flights', 'yj_bank_wall', 'yj_ramp', 'eng_stone', 'stream',
+              'music_stair', 'yj_bank_stair', 'alumni_flights', 'yj_bank_wall', 'yj_ramp', 'eng_stone', 'stream', 'footbridges',
               'parking_lines',             # (the car parks' painted bays)
               'road_paint')                # (the lines on the two drives off 백양로)
 
@@ -201,6 +201,7 @@ def build_landmarks(args):
         (r0, _), (r1, z) = S['eagle']['dais'], S['eagle']['ring']
         walk_ring(S['eagle'], r0, r1, z, 48)
     objs.append(landmarks.walk_mesh().build())
+    objs.append(landmarks.walk_mesh('walk_over', landmarks.OVER_FACES).build())
     # where the entrance flights are, so the web app keeps the apron shrubs off the steps
     gen = json.load(open(GENERIC_DOORS)) if os.path.exists(GENERIC_DOORS) else []
     save_json({'entrances': landmarks.ENTRANCES + gen}, 'web/public/data/entrances.json')

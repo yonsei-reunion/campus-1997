@@ -1779,8 +1779,11 @@ def layout(geo, town, extras, ground, taken_z):
     W_parts += [g_ for g_ in getattr(bk_open, 'geoms', [bk_open]) if g_.intersects(bk_way)]
     # 성산로 on past the game's end (ssr97.layout ext_poly, x 330 .. 621; 2026-12-05, user's request): its carriageway and
     # both walks, open along the north kerb (the campus's side) as west of x 340, walled at its east end and along the
-    # south walk's back (the footbridges' flights stay walls)
+    # south walk's back (the footbridges are walked over)
     W_parts.append(extras['ext_poly'])
+    # (and the ground at the foot of each of the footbridges' south flights, clear of the walk's back: ssr97.footbridge_feet)
+    fb_open = ssr97.footbridge_feet()
+    W_parts.append(fb_open.difference(unary_union([_box(b).buffer(0.4) for b in blocks if b[6] > 0 and _box(b).intersects(fb_open.buffer(0.4))])))
     # and west of the game's end to the crossing at x -633 (tools/seomunway97.py; 고증 3.22.1): the same
     W_parts.append(extras['west_open'])
     # 성산로22길 under 성산로's wall, the tunnel under the rails and the lanes on to 오늘의 책 (tools/gulda97.py OPEN; 2027-01-02)
