@@ -1,6 +1,6 @@
 """Motion capture on the people's rigs: takes (.bvh, .glb) retargeted to actions of the 62-bone Quaternius armature.
 
-blender/characters.py build_rig() calls build(): the clips of CLIPS replace the pack's hand-keyed ones (walk, idle,
+blender/people/rig.py build_rig() calls build(): the clips of CLIPS replace the pack's hand-keyed ones (walk, idle,
 sprint, sit) and add new ones. The takes come from tools/fetch_mocap.py (assets_src/mocap/, see its header for the
 licences). No add-on: the .bvh and .glb files are read here, with numpy.
 

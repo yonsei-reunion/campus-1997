@@ -22,7 +22,7 @@ export const PALM = 0.075;           // wrist to the middle of the palm
 // of the wrist and the knuckles' bones. R + 0.012 sank the palm 1 cm into the ball and, with the fingers bent
 // (0.2), their tips 3 - 5 cm: under the ball only the back of the hand showed, as if it lay on that
 export const ON = R + 0.018;
-// the fingers along the ball (armpose.js Hands.curl: under 0 opens the rest hand's bend, characters.py FINGER_CURL):
+// the fingers along the ball (armpose.js Hands.curl: under 0 opens the rest hand's bend, blender/people/body.py FINGER_CURL):
 // measured on a dunk, the palm's knuckle end and the fingers' middle on the ball, the tips 1 - 2 cm in it
 export const OPEN = -0.1;
 const CURL = OPEN;

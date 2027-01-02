@@ -6,7 +6,7 @@ with the root of the rim running into it, the flap before the ear's opening (tra
 (antitragus) with the notch between them, and the lobe under it all.
 
 Everything here is in the ear's own lengths: u from its front edge back, v from the lobe's foot up, both of the ear's
-length (1), and the height off the ear's plane likewise.  characters.py head_ears stands it on the head.
+length (1), and the height off the ear's plane likewise.  people/face.py head_ears stands it on the head.
 """
 import numpy as np
 
@@ -19,7 +19,7 @@ RIM = (1.6, 9.5)            # the rolled rim: from so far round the outline (in 
 RIM_FADE = (1.0, 0.5)
 JOIN = (9.2, 10.2, 13.9, 14.7, -0.040)      # the front edge, from the rim's root down past the tragus, runs into the
 #                             cheek with no edge of its own: between these places round the outline (fading in, out)
-#                             the outline lies so far under the ear's plane (characters.py head_ears lays it on the head's skin)
+#                             the outline lies so far under the ear's plane (people/face.py head_ears lays it on the head's skin)
 CENTRE = (0.235, 0.500)     # the middle the mesh's spokes run from (in the bowl)
 SPOKES = 36                 # (evenly along the outline)
 RINGS = (0.0, 0.018, 0.038, 0.066, 0.108)   # the mesh's outer rings: so far inside the outline (on the rim's edge, its
@@ -146,7 +146,7 @@ def height(U, V):
 
 
 def warp(u, v, h, shape):
-    """A person's own ear (characters.py PEOPLE `ear`): where the point (u, v, h) of the one ear stands.  `wide`: so
+    """A person's own ear (people/table.py PEOPLE `ear`): where the point (u, v, h) of the one ear stands.  `wide`: so
     much broader all the way up, and `crown` more than that over its upper half (a broad round top); `lobe`: the part
     of the lowest quarter taken off its length (a short round lobe where the one ear's is long and narrow); `relief`:
     the forms so much higher.  The ear's picture (paint) goes by (u, v) as they were."""
@@ -159,7 +159,7 @@ def warp(u, v, h, shape):
 
 
 SHADE = (0.010, 0.120, 1.0)     # how shut in the ear's hollows are (the game shades by it as by the rest of a person's
-#                                 occlusion, characters.py occlude: its rays start too far off the skin to find a
+#                                 occlusion, people/person.py occlude: its rays start too far off the skin to find a
 #                                 bowl 7 mm deep): none from this height down to all of it so much lower, eased by the
 #                                 power; and so much of it on the ear's back
 SHADE_BACK = 0.35
@@ -248,7 +248,7 @@ def mesh():
     return [tuple(float(x) for x in p) for p in pts], faces
 
 
-# The ear's shades as a picture (faces.py lays it in a corner of the atlas' blank cell, characters.py head_ears points
+# The ear's shades as a picture (faces.py lays it in a corner of the atlas' blank cell, people/face.py head_ears points
 # the ear's lateral face at it): the game's light on a person is the sun, the sky and a shade by the vertex, none of
 # which finds a bowl a centimetre across; so, as on the face, what the light does there is drawn.  Factors of the
 # skin's light:

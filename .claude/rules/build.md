@@ -47,6 +47,9 @@ paths:
   - 땅 `Hn` 은 인자로 받아 제자리에서 고친다(`Hn += …` · `Hn[…] = …`). `ground_h` · `harmonic_fill` · `jk_grade` 가 전역 `Hn` 을 읽으므로 새 배열로 바꾸지 않는다. 인자로 받지 않고 `Hn += …` 를 쓰면 지역 이름이 되어 멈춘다.
   - 아직 나누지 않은 곳: 「정문 둘레」 위의 심는 단계. 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
 - `blender/build.py` 에 새 부분을 더할 때는 `@part('이름')` 을 단 함수로 쓴다. 관목 · 차 · 소품의 새 종류는 `SHRUBS` · `CARS` · `PROPS` 에, 캠퍼스의 새 구조물은 `SITE_WORKS` 에 더한다.
+- 사람은 `blender/people/` 에 하는 일마다 파일 하나이고, 들어가는 파일은 `blender/characters.py` 다(명령은 그대로 `--python blender/characters.py -- p09`). 표 `PEOPLE` 은 `table.py` 에 있고, `tools/brow_frame.py` 가 그 글을 읽는다.
+  - 파일끼리는 한쪽으로만 부른다: `table` ← `kit` ← `body` · `face` · `legs` ← `hair` · `skirts` ← `head` ← `tops` ← `person`. 거꾸로 부르면 순환 import 로 멈추므로, 둘이 함께 쓰게 된 함수는 `kit.py` 로 옮긴다.
+  - 여러 파일이 고치는 전역(`MADE`)은 `kit.py` 에만 있다. 다른 파일에서 다시 대입하지 않고 제자리에서 고친다.
 - `blender/landmarks/` 는 구역마다 파일 하나이고, 파일끼리는 부르지 않는다. 두 파일이 함께 쓰게 된 함수는 `kit.py` 로 옮긴다.
   - 새 건물은 제 구역의 파일에 쓰고 `__init__.py` 의 import 와 `BUILDERS` 에 더한다. 건물이 아닌 것은 import 와 `SITE_WORKS` 에 더한다. `landmarks.<이름>` 으로 밖에서 읽는 이름도 `__init__.py` 에 있어야 한다(`campuskit_test.py` 가 본다).
   - `rnd` · `WALK_FACES` · `ENTRANCES` 는 `kit.py` 에 하나만 있다. 다른 파일에서 다시 대입하면 그 파일만 다른 목록을 쓰게 되고 오류는 나지 않으므로, `append` · `del …[n:]` 로 제자리에서 고친다.

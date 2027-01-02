@@ -3,7 +3,7 @@
 # s (bare skin) / c (cloth) / m (both) after it.  One line a person: ROW <id> <girths, cm>.
 #   SO_SAVE_BLEND=<dir> blender -b --factory-startup --python blender/characters.py -- p05      (keeps <dir>/p05.blend)
 #   blender -b <dir>/p05.blend --python tools/arm_profile.py 2>/dev/null | grep ^ROW
-#   (SO_NO_TAPER=1 on the build: the forearm as the pack has it, without characters.py TAPER)
+#   (SO_NO_TAPER=1 on the build: the forearm as the pack has it, without blender/people/body.py TAPER)
 import bpy, sys, math
 import numpy as np
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')

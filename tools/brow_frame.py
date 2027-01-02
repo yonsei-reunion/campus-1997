@@ -2,7 +2,7 @@
 
   python3 tools/brow_frame.py
 
-값은 blender/faces.py 의 그리는 식(eye_curves · brow_line)과 blender/characters.py PEOPLE 의 `face` 에서 바로 나온다.
+값은 blender/faces.py 의 그리는 식(eye_curves · brow_line)과 blender/people/table.py PEOPLE 의 `face` 에서 바로 나온다.
 [눈썹 몸통의 아래 끝, 윗눈꺼풀(쌍꺼풀이 있으면 그 주름)의 위 끝]. 칸의 위에서 아래로, 칸의 높이를 1로 둔 값.
 PEOPLE 의 눈 · 눈썹 값이나 faces.py 의 그 식을 고치면 다시 찍어 옮긴다.
 """
@@ -19,7 +19,7 @@ import faces  # noqa: E402
 
 def people():
     """PEOPLE's (rig, face), read without Blender."""
-    tree = ast.parse(open(os.path.join(ROOT, 'blender', 'characters.py'), encoding='utf-8').read())
+    tree = ast.parse(open(os.path.join(ROOT, 'blender', 'people', 'table.py'), encoding='utf-8').read())
     table = next(n.value for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'PEOPLE')
     out = {}
     for k, v in zip(table.keys, table.values):

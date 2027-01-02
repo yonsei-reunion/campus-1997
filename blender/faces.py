@@ -11,7 +11,7 @@ The manner: few lines, a round and friendly face (reference/고증 4.9) - an upp
 dark iris with a spot of light on the white of the eye, a brow as one stroke, a small mouth as one line whose
 corners turn up.  The eyes stand where they stand on a person and are a little larger than life.  A person's own
 look is the slant of the eyes, the weight and the angle of the brows and the corners of the mouth (the `face` of
-PEOPLE in characters.py).
+PEOPLE in people/table.py).
 
 A second, smaller atlas of the same cells (faces_rims.png) holds the glasses as drawn lines: how much of each pixel a
 rim covers.  Rims of geometry a few millimetres thin are thinner than a pixel from a few metres off and, where nothing
@@ -35,8 +35,8 @@ BLANK = GRID * GRID - 1    # the cell everything but a face points at: left whit
 PRINT = BLANK - 1          # the cell of what is printed on clothes (see PRINTS)
 MARGIN = 0.004             # nothing is drawn, and no face of the mesh is mapped, this close to a cell's edge
 RIM_CELL = 128             # pixels a cell of faces_rims.png
-RIM_T = 0.0024             # the glasses: the rims' thickness (characters.py face_glasses builds them by the same)
-RIM_DZ = -0.001            # the rims' middle under the eye line (characters.py checks it on the heads)
+RIM_T = 0.0024             # the glasses: the rims' thickness (people/head.py face_glasses builds them by the same)
+RIM_DZ = -0.001            # the rims' middle under the eye line (people/head.py checks it on the heads)
 GLASSES = {'umc': (1.36, 1.02), 'women': (1.26, .92)}     # a rim's half width and height, of the eye's half width
 
 # The features, as lengths on the face in the source's units (reference/고증 4.9 has them in the game's).
@@ -44,9 +44,9 @@ GLASSES = {'umc': (1.36, 1.02), 'women': (1.26, .92)}     # a rim's half width a
 #   속쌍꺼풀, double 쌍꺼풀); iris: radius; gap: between the inner corners; slant: the outer corner higher (of the half
 #   width); brow: height over the eye line, thickness at the head and at the tail, arch; mouth: half width, the line's
 #   thickness; mouth_dz, nose_dz: the mouth and the underside of the nose under the eye line (measured on the heads:
-#   characters.py checks them); lash: the upper lid's line at its thickest; lip: the lower lip's depth
+#   people/face.py checks them); lash: the upper lid's line at its thickest; lip: the lower lip's depth
 #   chin: the jaw's length from the nose down, scaled, and cheek: the lower face's width, scaled (the packs' faces
-#   are long, with a narrow jaw: characters.py head_clean makes them rounder)
+#   are long, with a narrow jaw: people/face.py head_clean makes them rounder)
 FACE = {
     'umc': dict(eye=(.0168, .0046), lid=dict(mono=.0068, inner=.0078, double=.0088), iris=.0064, gap=.0384, slant=.07,
                 brow=(.0246, .0056, .0026, .0028), mouth=(.0215, .0016), mouth_dz=-.0747, nose_dz=-.0521, lash=.0030,
@@ -108,10 +108,10 @@ def mouth_frame(rig, face, scale=1.0):
 
 
 # The underside of the nose, seen from the front (reference/고증 4.9.14): the mesh has it as a strip a few
-# millimetres high between the nose's foot and the round of the tip (characters.py nose_shape), with a nostril
+# millimetres high between the nose's foot and the round of the tip (people/face.py nose_shape), with a nostril
 # either side only 2 mm deep: lit from below it was one plain band.  So the nostrils are drawn: dark, each wider
 # towards the wing and higher there, the skin between them (the columella) left light; and a soft shade in the
-# groove round a wing.  NOSE_TIP, NOSE_BALL, NOSE_TILT: as characters.py has them (it takes them from here).
+# groove round a wing.  NOSE_TIP, NOSE_BALL, NOSE_TILT: as people/face.py has them (it takes them from here).
 NOSE_TIP = {'umc': 0.0165, 'women': 0.0212}       # how far the tip stands off the face (a `nose` of 1)
 NOSE_BALL = 0.0056                                # the round of the tip: its radius (a tip_round of 1)
 NOSE_TILT = (8.0, 7.0, 2.5)    # the underside's rise from the lip, degrees; so much more for a tip_up of 2; the least
@@ -124,7 +124,7 @@ NOSTRIL = dict(x=0.0056, rx=0.0033, at=0.33, rz=0.17, lean=0.30, ink=(.40, .22, 
 
 
 def nose_under(rig, face):
-    """How high over the nose's foot the middle of the tip's round stands (m), as characters.py nose_shape places it
+    """How high over the nose's foot the middle of the tip's round stands (m), as people/face.py nose_shape places it
     on a face that is flat there."""
     T = NOSE_TIP[rig] * face.get('nose', 0.92)
     R = NOSE_BALL * (0.55 + 0.45 * face.get('tip_round', 1.0))
@@ -260,7 +260,7 @@ class Canvas:
 
 def eye_curves(f, face, sx):
     """The lids of one eye (sx: +1 the person's left): the middle's x, the half width, and the upper and the lower
-    edge as z over t = -1 (the inner corner) .. 1 (the outer).  characters.py sets the glasses by the same."""
+    edge as z over t = -1 (the inner corner) .. 1 (the outer).  people/head.py sets the glasses by the same."""
     k = face.get('eye', 1.0)
     wide = face.get('eye_open', 1.0)                        # (how far the lids part, of the kind's: narrow eyes less)
     hw, lo, up = f['eye'][0] * k, f['eye'][1] * k * wide, f['lid'][face.get('lid', 'inner')] * k * wide
@@ -315,7 +315,7 @@ def brow_dense(ts):
 
 
 def draw_face(rig, face, skin, brow):
-    """A person's cell: `face` as in PEOPLE (characters.py), skin and brow colours as sRGB hex."""
+    """A person's cell: `face` as in PEOPLE (people/table.py), skin and brow colours as sRGB hex."""
     f = FACE[rig]
     cv = Canvas()
     woman = rig == 'women'
@@ -495,7 +495,7 @@ def write_png(path, rgb8):
 # ---------- what is printed on clothes ----------
 # Lettering on a chest, as the students of 1997 wore it: the university's name in an arch, and the film 건축학개론's
 # (2012) white sweatshirt with the knock-off 'GEUSS' triangle.  The prints share the cell PRINT, each a band of its
-# rows; characters.py print_map lays the front of a chest on a band, and the game draws it as it draws a face: the
+# rows; people/tops.py print_map lays the front of a chest on a band, and the game draws it as it draws a face: the
 # cloth's colour times the picture's, and where the picture's alpha is 0 the white of the eye - so ink is a tint on
 # light cloth ('geuss', 'yonsei_ink') and white letters are alpha on dark cloth ('yonsei').
 PRINTS = {'geuss': (0, 144), 'yonsei': (144, 200), 'yonsei_ink': (200, 256)}       # the rows of the cell, from the top
@@ -725,7 +725,7 @@ def skin_shade(rig, face, X, Z, px, window=False):
 # ---------- the face's relief as geometry ----------
 # Eyes and a mouth that are only drawn lie on the skull like a print: from the side the lips are a flat line, from
 # three quarters the eyes sit on the cheek's own round, and no light falls into a socket.  So the head's mesh takes
-# the larger forms of them (blender/characters.py head_face lets two finer sheets into the face, their rows along the
+# the larger forms of them (blender/people/face.py head_face lets two finer sheets into the face, their rows along the
 # lids and the lips, and moves every point of them in depth by forms() below; the drawn face is laid on from the
 # front, so nothing of it moves):
 #   - the sockets: the skin round each eye lies behind the brow, the cheek and the bridge of the nose, deepest
@@ -837,7 +837,7 @@ def forms(rig, face, X, Z):
 
 
 def sheets(rig, face, floor=None):
-    """The two sheets of the face's relief as rows [[(x, z, height), ...], ...] (as characters.py nose_shape: from
+    """The two sheets of the face's relief as rows [[(x, z, height), ...], ...] (as people/face.py nose_shape: from
     the top down, every row from the person's right to their left; the outermost rows and columns lie on the face):
     the eyes' (one sheet across both, its rows along the lids), the mouth's (its rows along the lips; floor(x): the
     height over the eye line under which the face at x turns away under the jaw: the sheet ends there)."""

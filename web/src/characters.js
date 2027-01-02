@@ -71,7 +71,7 @@ export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? '교�
 // Every part of a person (skin, clothes, hair ...) is a flat colour, so one vertex-coloured material serves
 // everyone and each person is a single SkinnedMesh: one draw call (and one in the shadow pass) instead of 6-10.
 // What a vertex is rides along as the attribute `part`: its roughness, its kind (KIND: cloth, skin, hair, or a
-// hard thing: shoes, glasses, a bag) and how shut in it is by the rest of the person (blender/characters.py
+// hard thing: shoes, glasses, a bag) and how shut in it is by the rest of the person (blender/people/person.py
 // occlude(): the hair over the brow, the chin over the throat, sleeves, hems, the legs beside each other).
 // The shader makes of the flat colours what they are (PERSON_MAT.onBeforeCompile):
 //  - the shut-in places are shaded (the sky's light and its mirror image all the way, the sun's less), skin warmly
@@ -86,7 +86,7 @@ export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? '교�
 //    sky; and its hem the strands' own ends, each somewhere within the cut's raggedness of the shell's edge (the model
 //    says how far a point is from that edge, in the attribute `leg`: a head has no trousers). Further off none of it
 //    is worked out and the hair is the flat colour with an even shine, as it was (reference/고증 4.9.2)
-//  - trousers are drawn by a leg's own coordinates (the attribute `leg`, blender/characters.py cut_trousers: which
+//  - trousers are drawn by a leg's own coordinates (the attribute `leg`, blender/people/legs.py cut_trousers: which
 //    way a point faces round the leg, and its height from the hem to the waistband): the seams down the outside and
 //    the inside, the hem, the waistband, the back pockets and the front pockets' openings; and denim its wash, worn
 //    pale on the front of the thigh, the knee and the seat and left dark inside the leg, behind the knee and at the
@@ -125,7 +125,7 @@ export const nameOf = (id) => NAMED[id]?.name ?? (kindOf(id) === 'prof' ? '교�
 // The eyes of a near face turn to the view (GAZE, gazeOf): the eye's picture is read a little to the side.
 // And a near face moves (FACE_ACT, actOf; reference/고증 4.9.9): while a line of theirs is up over their head (talk.js
 // Bubbles: speaks()) the lips part and close syllable by syllable, and they smile as they greet: the corners of the
-// mouth go up and out and the lower lids come up. The lips are points of the face's finer sheet (blender/characters.py
+// mouth go up and out and the lower lids come up. The lips are points of the face's finer sheet (blender/people/face.py
 // head_face), moved in the vertex shader by where they lie on the face's cell (the model says where its mouth is:
 // faces.py mouth_frame, the uniforms uMouth and uLip); the mouth's inside and the lids are drawn. Everybody else is
 // drawn with all of it at 0 (PERSON_MAT): one test of a uniform a vertex.
@@ -297,9 +297,9 @@ function nearMat(mesh, f) {
 // sleeve, how deep the trunk's oval is for its width (the reciprocal), a band's and a thin line's share of a check
 const CHECK = { pitch: 0.054, round: 16, sleeve: 6, deep: '0.66', band: 0.40, line: 0.07 };
 const CHECK_W = 77;                    // the attribute `leg`'s fourth byte on such cloth (trousers: 255, anything else: 0)
-const LEG_TOP = '1.25';                // (characters.py LEG_TOP)
+const LEG_TOP = '1.25';                // (blender/people/legs.py LEG_TOP)
 const FINE = !MOBILE;               // the folds of cloth and the strands of hair
-// hair from near (blender/characters.py TIP_FAR, WISP_FAR: the attribute `leg` of a head of hair is how far a point is
+// hair from near (blender/people/hair.py TIP_FAR, WISP_FAR: the attribute `leg` of a head of hair is how far a point is
 // from its strand's end, how glossy the hair is there, and how far up from the hem single strands end). near: the
 // strands and their ends come in between so many metres to a pixel; gloss: the bands of light between these
 // (sun, sky: how bright the narrow band and the broad one are, of the light that falls on the hair)
@@ -1206,7 +1206,7 @@ function mergeParts(root, sweptFringe) {
 // students in the anthology's photographs of 1997-2002 do: reference/고증 4.9), most professors, in metal rims or,
 // one in five, dark ones. Skin: the four tones evenly, and about one in fourteen each fair or tanned. The heroes, the
 // drivers and the birthday pair keep the models as they are.
-// (blender/characters.py JEANS: mid, dark 진청, light 연청, black 블랙진)
+// (blender/people/table.py JEANS: mid, dark 진청, light 연청, black 블랙진)
 const JEANS = ['#44628f', '#1e2b4a', '#8fabcc', '#26272b'];
 // how washed out a pair of trousers of this colour is: 0 not denim, 1 dark (rinsed), 2 mid, 3 pale (stone-washed);
 // black denim is washed as the mid blue is, to charcoal (the shader tells by the colour what it fades to)
@@ -1235,7 +1235,7 @@ const LOOKS = {
   'p13': { Black: ['#ecdf9e', '#f3d9de', '#6f7f5a', '#8d8f92', '#2f3a55', '#e6dcc6', '#c98a8a'], Orange: [JEANS[1], ...JEANS, '#2b2f3a', '#cdb994'] },
   'p14': { Black: ['#2f3644', '#3a3f47', '#4a4038', '#5b6470'] },
 };
-// the parts painted on an outfit (blender/characters.py `paint`): the stripes and the collar of a tee, a skirt, a
+// the parts painted on an outfit (blender/people/tops.py `paint`): the stripes and the collar of a tee, a skirt, a
 // sweatshirt's ribbing; and the tee under an open shirt. Drawn from a stream of their own, after everything else
 const LOOKS_MORE = {
   'p02': { LightGreen: ['#f1efe8', '#f1efe8', '#f1efe8', '#1f1f24', '#8d8f92'] },         // (the tee under the shirt)
@@ -1246,13 +1246,13 @@ const LOOKS_MORE = {
     Band: ['#e3c443', '#141110', '#141110', '#b3262e', '#141110', '#f1ede1'] },
   'p12': { Orange: [JEANS[3], ...JEANS, '#f0eee8', '#e3cf7a', '#2a2a2e'] },
 };
-// the bars and the heel tab of a pair of trainers (blender/characters.py trainers()), from a stream of their own
+// the bars and the heel tab of a pair of trainers (blender/people/table.py trainers()), from a stream of their own
 const TRAINERS = { 'p01': 1, 'p04': 1, 'p09': 1, 'p13': 1 };
 const BARS = ['#27345a', '#b3262e', '#2f5a45', '#1f1f24', '#8d8f92', '#1d3fa0'];
 // the sides and the back clipped so short that the skin shows (blender/characters.py `fade`, FADE): how much of it in
 // the upper and the lower band
 const FADED = { 'p03': [0.40, 0.62] };
-// stubble over skin: the hair's colour with t of the skin's, half way to grey (blender/characters.py hex_fade)
+// stubble over skin: the hair's colour with t of the skin's, half way to grey (blender/people/kit.py hex_fade)
 function fadeHex(hair, skin, t) {
   const h = parseInt(hair.slice(1), 16), s = parseInt(skin.slice(1), 16);
   const ch = [16, 8, 0].map((k) => ((h >> k) & 255) * (1 - t) + ((s >> k) & 255) * t);
@@ -1262,7 +1262,7 @@ function fadeHex(hair, skin, t) {
 // about one striped tee in three is plain: its stripes and collar in the tee's own colour
 // (and a sweatshirt's ribbing is always the sweatshirt's colour: the model's own is a shade darker)
 const PLAIN = { 'p05': ['LightBrown', ['Stripe', 'Stripe2', 'Collar'], 0.35], 'p12': ['LimeGreen', ['Rib'], 1] };
-// what is printed on a chest (blender/faces.py PRINTS, characters.py print_map): the material it lies on, how many of
+// what is printed on a chest (blender/faces.py PRINTS, blender/people/tops.py print_map): the material it lies on, how many of
 // the crowd in that model wear it, and the cloth it shows on (ink on light cloth; the jumper is always Yonsei blue).
 // The heroes wear theirs.
 const PRINTED = { 'p01': ['LightBrown', 0.2, true], 'p04': ['Purple', 0.6, false], 'p09': ['White', 0.4, true] };
@@ -1389,7 +1389,7 @@ function dressed(geo, ranges, colors, glasses, blink = 0, print = true) {
 }
 
 // ---------------------------------------------------------------- a skirt: one tube round both legs
-// A skirt (blender/characters.py skirt_tube) is one tube round both legs. It hangs on bones of its own, which no
+// A skirt (blender/people/skirts.py skirt_tube) is one tube round both legs. It hangs on bones of its own, which no
 // clip moves; every frame, before the skeleton's matrices are read, they are set from the two thighs:
 //  - Skirt.BL / BR, the back: where its thigh's bone lies, set as the thigh and turned on about the line through the
 //    hip joints, back to where the thigh further back is
@@ -1524,7 +1524,7 @@ function skirtTube(root, meshes) {
   }
 }
 
-// The shoulders' caps (blender/characters.py shoulder_caps): a person's bones CapL / CapR lie where the upper arms
+// The shoulders' caps (blender/people/body.py shoulder_caps): a person's bones CapL / CapR lie where the upper arms
 // do, on the same collar, and hold the shoulder's round between the trunk and the sleeve. No clip moves them: every
 // frame, before the skeleton's matrices are read, each is turned half as far from where it lies as its upper arm is
 // (so a point of the shoulder is never shared between two bones a right angle apart, which drew it in toward the
@@ -1597,7 +1597,7 @@ function jointCaps(root, meshes) {
 // Each person's mesh goes under a THREE.LOD with its far twin, bound to the same skeleton: three picks one per frame.
 const FAR_AT = MOBILE ? 20 : 30, FAR_GIVE = 0.08;
 const FAR_SHARE = 0.253, FAR_ERR = 0.01;        // (share of the triangles aimed at: about 3,000, as before the face's finer
-//                                                 sheets came, blender/characters.py head_face; error held to 1 % of the model's size)
+//                                                 sheets came, blender/people/face.py head_face; error held to 1 % of the model's size)
 // the model's own triangles but the glasses', simplified: { index (Uint32Array), count: the model's index length }
 function farIndexOf(geo, ranges) {
   const pos = geo.attributes.position, n = pos.count, P = new Float32Array(n * 3);
@@ -1729,7 +1729,7 @@ export class Cast {
     holder.scale.set(wide, tall, wide);
     // frustum culled by the posed bounds above (off-screen people cost nothing, in the shadow pass too)
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    // (the shoes' soles reach `lift` under the model's ground, by how high they are: blender/characters.py SOLE)
+    // (the shoes' soles reach `lift` under the model's ground, by how high they are: blender/people/legs.py SOLE)
     root.position.y = src.lift;
     holder.add(root);
     const rig = this.rigs[src.rig];
