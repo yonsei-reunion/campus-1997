@@ -11,6 +11,7 @@ import math, random
 from mathutils import Vector
 from common import MeshBuilder, CAMPUS, ground, ground_top
 import church
+import lane12
 import ssnorth
 import yrofront
 
@@ -211,6 +212,7 @@ def houses():
     cells = {}
     gone = MeshBuilder('town_gone')          # (blocks that went for 신촌 로터리's streets: b[6] = -storeys; their
     lm = {d['block'] for d in T.get('landmarks', []) + T.get('sites', []) if 'block' in d}   # random looks still drawn, so the blocks after them keep
+    lm |= {i for d in T.get('sites', []) for i in d.get('blocks', [])}
     own = yro_fronts()[1]                                   # (연세로's rows: blender/yrofront.py draws each front)
     for i, b in enumerate(T['blocks']):                    # theirs; so too the landmarks' boxes: landmarks() draws them)
         if b[6] < 0:
@@ -1237,7 +1239,7 @@ def landmarks():
             for i in range(len(o)):
                 _quad(mb, o[i], o[(i + 1) % len(o)], d['foot'], d['base'], 'trim_black' if d['kind'] == 'kexim' else 'tile_white')
     for d in T.get('sites', []):               # (연세로's houses with a shape of their own: tools/yro97.py DOK97)
-        dict(dok97=_dok97, champ97=_champ97, annex97=_annex97, manhwa97=_manhwa97)[d['kind']](mb, d)
+        dict(dok97=_dok97, champ97=_champ97, annex97=_annex97, manhwa97=_manhwa97, **lane12.DRAW)[d['kind']](mb, d)
     global _CHURCH_BANK
     _CHURCH_BANK = MeshBuilder('town_bank_church')
     for b in T['blocks']:                      # (창천교회: the block's own place and size, the looks of blender/church.py;

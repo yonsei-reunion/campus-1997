@@ -36,6 +36,7 @@ import seomunway97
 import ssr97
 import yro97
 import back97
+import lane12_97
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SOUTH = dict(x0=-600.0, y0=-1200.0, step=5.0, nx=201, ny=81)          # x -600 .. 400, y -1200 .. -800
@@ -1180,6 +1181,7 @@ def layout(geo, town, extras, ground, taken_z):
     ln_vsigns = ln_vsigns + more_vsigns
     town['lane13'] = lane13(blocks, ground)                           # (연세로13길: 오늘의 책's alley of 1997, after all)
     bk_sites, town['back97'] = back_houses97(blocks, ground)          # (the side streets opened 2026-12-18, after all)
+    bk_sites += lane12_97.place(blocks, ground, datum.up)             # (연세로12길's three houses of their own shape, last)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the
     # lot south of 홍익문고 (KUMKANG_1997, HONGIK_FLOORS, TOWER97); what stood inside their outlines goes, its draws kept
     kk_b, hk_b = fronts[-1][-1], fronts[1][-1]
