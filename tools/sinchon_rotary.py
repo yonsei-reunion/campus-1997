@@ -1184,6 +1184,7 @@ def layout(geo, town, extras, ground, taken_z):
     bk_sites, town['back97'] = back_houses97(blocks, ground)          # (the side streets opened 2026-12-18, after all)
     bk_sites += lane12_97.place(blocks, ground, datum.up)             # (연세로12길's three houses of their own shape, last)
     bk_sites += gulda97.place(blocks, ground, _box)                   # (성산로22길 · the tunnel · 13길's west end, after them)
+    bk_sites += lane12_97.place(blocks, ground, datum.up, lane12_97.LATE, lane12_97.GONE_LATE)     # (the house east of 만화공화국's)
     gd_q, gd_b, gd_k = gulda97.faces(town['rail']['sections'], ground)
     town['gulda97'] = dict(gulda97.site(), faces=gd_q, bank=gd_b, span=gd_k)
     # ---- 연세로's mouth (2026-11-16): 금강제화 and 홍익문고 as landmarks on their rows' boxes, the tower going up on the

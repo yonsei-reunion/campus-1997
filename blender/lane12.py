@@ -1,5 +1,6 @@
-"""Three houses on 연세로12길 round 만화공화국's, each of its own shape (tools/lane12_97.py; reference/고증/4.10.14.2): the
-wedge-shaped house of three storeys opposite it, the brick one with bay windows east of that, the low house west of it.
+"""Four houses on 연세로12길 round 만화공화국's, each of its own shape (tools/lane12_97.py; reference/고증/4.10.14.2): the
+wedge-shaped house of three storeys opposite it, the brick one with bay windows east of that, the low house west of it,
+the five storeys of stone against its east side.
 Called from blender/town.py landmarks() for town['sites']; nothing here draws from the town's random streams.
 
 Walls are blender/yrofront.py's faces: openings cut out of them, the glass set back, sills.  Heights in the tables are
@@ -337,4 +338,124 @@ def low(mb, d):
     h.roof(Z(d['deck']), 'concrete', t=0.18)
 
 
-DRAW = dict(wedge97=wedge, brick97=brick, low97=low)
+def _punched(mb, F, sa, sb, z0, z1, wins, sp, low=0.0):
+    """the wall F from sa to sb between z0 and z1 with windows each at its own height: (w0, w1, zs, zh, lights).  low: how
+    tall the row of small sliding lights at their foot is"""
+    s = sa
+    for w0, w1, zs, zh, lights in sorted(wins):
+        rect(mb, F, s, w0, z0, z1, sp['wall'])
+        rect(mb, F, w0, w1, z0, zs, sp['wall'])
+        rect(mb, F, w0, w1, zh, z1, sp['wall'])
+        window(mb, F, w0, w1, zs, zh, sp, lights=lights, sash=False, sill=False)
+        if low and zh - zs > 0.9:
+            rect(mb, F, w0, w1, zs + low - 0.03, zs + low + 0.03, sp['frame'], -0.095)
+            for k in range(lights):
+                c = w0 + (w1 - w0) * (k + 0.5) / lights
+                rect(mb, F, c - 0.025, c + 0.025, zs, zs + low, sp['frame'], -0.095)
+        s = w1
+    rect(mb, F, s, sb, z0, z1, sp['wall'])
+
+
+def stone(mb, d):
+    """five storeys faced with grey stone on the lane, light tiles on the other sides: a window of four lights across each
+    floor between two small ones, those of the stair half a floor lower under its head; the ground floor's walls stand
+    back from both ends, a canopy over the stair's door and the shutter beside it"""
+    h = House(mb, d)
+    Z, top = h.Z, h.top
+    hd, deck = Z(d['head_top']), Z(d['deck'])
+    sp = dict(wall='yro_granite', glass='glass', frame='frame_dark', trim='stone_trim')
+    side = dict(sp, wall='yro_tile')
+    S, E, F, W = (h.face(i) for i in range(4))
+    H = [tuple(p) for p in d['head']]
+    sh = F.L - math.dist(H[4], H[5])                         # (where the head begins on the front, where it ends on the west)
+    wh = math.dist(H[5], H[0])
+    # ---- the front, storey by storey; the head's part of it has the stair's windows across the seams of the rest
+    seams = [SHOP_H] + [Z(z) for z in d['floors']] + [top]
+    span = lambda w, z, n: (w[0], w[1], Z(z[0]), Z(z[1]), n)
+    for k in range(4):
+        wins = [span(d['wide'], d['wide_z'][k], 4), span(d['east'], d['east_z'][k], 1)]
+        _punched(mb, F, 0, sh, seams[k], seams[k + 1], wins, sp, low=0.0 if k == 0 else 0.3)
+    seams = [SHOP_H] + [Z(z - 0.4) for z in d['floors']] + [Z(36.8), hd]
+    for k in range(5):
+        _punched(mb, F, sh, F.L, seams[k], seams[k + 1], [span(d['west'], d['west_z'][k], 1)], sp, low=0.3)
+    # ---- the other sides: the stone round the corners, tiles, the fifth floor's windows repeated under it
+    t = d['stone']
+    for G, wins, n0, n1 in ((W, d['wall_w'], t, 0.0), (E, d['wall_e'], 0.0, t), (S, d['wall_s'], 0.0, 0.0)):
+        rect(mb, G, 0, n0, SHOP_H, hd if G is W else top, 'yro_granite')
+        rect(mb, G, G.L - n1, G.L, SHOP_H, top, 'yro_granite')
+        zs = [SHOP_H, Z(28.0), Z(31.0), Z(34.0), top]
+        for k in range(4):
+            dz = 3.0 * (3 - k)
+            _punched(mb, G, n0, G.L - n1, zs[k], zs[k + 1], [(a, b, Z(p - dz), Z(q - dz), n) for a, b, p, q, n in wins], side)
+    a, b, p, q = d['head_w']
+    _punched(mb, W, t, wh, top, hd, [(a, b, Z(p), Z(q), 1)], side)
+    # ---- the roof: its parapet but where the head stands, the head's own walls and rim, the tanks and the ducts
+    for G, a, b in ((S, 0, S.L), (E, 0, E.L), (F, 0, sh), (W, wh, W.L)):
+        box(mb, G, a, b, deck, top, -0.2, 0.0, 'concrete', skip=('front', 'bottom'))
+        box(mb, G, a, b, top - 0.1, top + 0.01, -0.22, 0.03, 'stone_trim', skip=())
+    _flat(mb, _inset(h.o, 0.1), h.zw + deck, 'roof_flat')
+    for i in range(6):
+        G = h.face(i, H)
+        if i < 4:
+            rect(mb, G, 0, G.L, deck, hd, 'yro_tile')
+        box(mb, G, 0, G.L, hd - 0.08, hd + 0.01, -0.16, 0.03, 'stone_trim', skip=())
+        rect(mb, Face(G.xy(G.L, -0.16), G.xy(0, -0.16), h.zw), 0, G.L, hd - 0.3, hd - 0.08, 'concrete')
+    rect(mb, h.face(3, H), 1.2, 2.05, deck + 0.05, deck + 2.0, 'door_frame', 0.02)
+    _flat(mb, _inset(H, 0.1), h.zw + hd - 0.3, 'roof_flat')
+    for x, y, r, z0, z1 in d['tanks']:
+        z0, z1 = h.zw + Z(z0), h.zw + Z(z1)
+        if z0 > h.zw + top:                                  # (on the head: up on a stand)
+            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                mb.box((x + sx * r * 0.6, y + sy * r * 0.6, (z0 + h.zw + hd - 0.3) / 2), (0.08, 0.08, z0 - h.zw - hd + 0.3), 'metal_dark', skip=('top', 'bottom'))
+        mb.cylinder((x, y), r, z0, z1 - 0.25, 'paint_yellow', seg=16, cap_top=False, cap_bot=True)
+        mb.cylinder((x, y), r, z1 - 0.25, z1, 'paint_yellow', seg=16, r1=r * 0.45)
+    (x0, x1), (y0, y1), z0, z1 = d['tank_box']
+    mb.box(((x0 + x1) / 2, (y0 + y1) / 2, h.zw + (Z(z0) + Z(z1)) / 2 - 0.15), (x1 - x0, y1 - y0, Z(z1) - Z(z0) + 0.3), 'canvas_cream', skip=('bottom',))
+    for x, y, z in d['ducts']:
+        mb.box((x, y, h.zw + (deck + Z(z)) / 2), (0.34, 0.34, Z(z) - deck), 'paint_white', skip=('bottom',))
+    # ---- the ground floor: its walls back from both ends, the floor under the first floor's ends
+    a, b = d['bays']
+    K = [S.xy(F.L - b), S.xy(S.L - a), F.xy(a), F.xy(b)]
+    for i, wins in ((0, [(2.0, 3.4, 1.1, 2.0, 2)]), (1, [(3.0, 4.2, 1.2, 2.0, 2)]), (3, [(5.0, 6.2, 1.2, 2.0, 2)])):
+        G = h.face(i, K)
+        rect(mb, G, 0, G.L, h.foot, 0, 'concrete')
+        _punched(mb, G, 0, G.L, 0, SHOP_H, wins, side)
+    for p in ([S.xy(0), K[0], K[3], F.xy(F.L)], [K[1], S.xy(S.L), F.xy(0), K[2]]):
+        _flat(mb, p, h.zw + SHOP_H, 'concrete', down=True)
+        _flat(mb, p, h.zw, 'stone_granite')
+    for G in (S, E, W):
+        rect(mb, G, 0, G.L, h.foot, 0, 'concrete')
+    step = [F.xy(0, 0.8), F.xy(0), F.xy(b), F.xy(b, 0.8)]     # (a low stone step before the shop, as far as people walk; none at the west bay)
+    _flat(mb, step[::-1], h.zw, 'stone_granite')
+    box(mb, F, 0, b, h.foot, 0.0, 0.0, 0.8, 'stone_granite', skip=('back', 'top', 'bottom'))
+    rect(mb, F, b, F.L, h.foot, 0, 'concrete')
+    rng = random.Random(199714)
+    G = F
+    rect(mb, G, a, a + 0.4, 0, SHOP_H, 'yro_granite')
+    shop(mb, G, a + 0.4, 6.9, 'yro_granite', 1, rng)
+    stair_bay(mb, G, 6.9, 8.1, 'yro_granite')
+    rect(mb, G, 8.1, 8.2, 0, SHOP_H, 'yro_granite')
+    rect(mb, G, 8.2, 9.1, 2.3, SHOP_H, 'yro_granite')
+    rect(mb, G, 9.1, b, 0, SHOP_H, 'yro_granite')
+    k = 0
+    while 0.085 * k < 2.3:                                   # (the shutter down)
+        z = 0.085 * k
+        mb.quad(G.P(8.2, z, -0.06), G.P(9.1, z, -0.06), G.P(9.1, min(z + 0.085, 2.3), -0.085), G.P(8.2, min(z + 0.085, 2.3), -0.085), 'paint_grey')
+        rect(mb, G, 8.2, 9.1, z, z + 0.014, 'metal_dark', -0.055)
+        k += 1
+    mb.quad(G.P(8.2, 0, 0), G.P(8.2, 0, -0.1), G.P(8.2, 2.3, -0.1), G.P(8.2, 2.3, 0), 'yro_granite')
+    mb.quad(G.P(9.1, 0, -0.1), G.P(9.1, 0, 0), G.P(9.1, 2.3, 0), G.P(9.1, 2.3, -0.1), 'yro_granite')
+    mb.quad(G.P(8.2, 2.3, -0.1), G.P(9.1, 2.3, -0.1), G.P(9.1, 2.3, 0), G.P(8.2, 2.3, 0), 'yro_granite')
+    # the board's place over the shop under a thin ledge, the canopy
+    s0, s1, z0, z1 = d['fascia']
+    _board(mb, F, s0, s1, Z(z0), Z(z1), 'paint_grey', d=0.24, rim='frame_dark')
+    box(mb, F, s0 - 0.05, s1, Z(z1), Z(z1) + 0.07, 0.0, 0.32, 'stone_trim')
+    s0, s1, z0, z1, out = d['canopy']
+    z0, z1 = Z(z0), Z(z1)
+    box(mb, F, s0, s1, z0, z1 - 0.1, 0.0, out, 'paint_white', skip=('back',))
+    for a0, a1, d0, d1 in ((s0, s1, out - 0.08, out), (s0, s0 + 0.08, 0.0, out - 0.08), (s1 - 0.08, s1, 0.0, out - 0.08)):
+        box(mb, F, a0, a1, z1 - 0.1, z1, d0, d1, 'paint_white', skip=('bottom',))
+    _pipe(mb, F, 10.55, SHOP_H + 0.05, Z(37.3))
+
+
+DRAW = dict(wedge97=wedge, brick97=brick, low97=low, stone97=stone)

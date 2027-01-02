@@ -122,6 +122,7 @@ HOUSES = [
     # was read as two, L2w the slanted west wall; L2w stays as a house gone, for the draws of the houses after it)
     dict(name='L2w', box=(4.8, 10, -571, -561), face='N', lv=5, top=38.9, wall=4, gone=1),
     dict(name='L2', box=(7.7, 21.05, -570.65, -560.45), face='N', lv=5, top=38.8, wall=4, tank=1, own='manhwa97'),
+    # (L3: since 2027-01-02 a house of its own shape, tools/lane12_97.py STONE97; its box stays for the draws)
     dict(name='L3', box=(22.2, 34.4, -570, -557.9), face='N', lv=5, top=37.3, wall=3, tank=1),
     dict(name='L4', box=(34.6, 43.9, -569.6, -556.2), face='N', lv=4, top=34.1, wall=4),
     dict(name='L5a', box=(44.5, 50.7, -563.4, -556.4), face='N', lv=5, top=38.2, wall=4),
@@ -186,7 +187,7 @@ OPEN = [
     [(-153.2, -884.2), (-103.0, -884.2), (-103.0, -891.0), (-153.2, -891.0)],
     # 연세로12길 from 연세로 east past the church's south wall
     [(-82.0, -546.0), (-68.0, -556.6), (-55.0, -555.6), (-30.0, -553.4), (0.0, -551.4), (20.0, -549.2), (74.0, -547.6), (74.0, -553.6),
-     (44.0, -556.0), (21.6, -557.7), (21.6, -560.4), (8.5, -560.4), (5.0, -559.0), (-30.0, -560.2), (-60.0, -562.0), (-70.0, -562.6), (-82.0, -567.0)],
+     (44.0, -556.0), (34.5, -556.2), (34.4, -558.4), (22.9, -558.8), (21.6, -559.0), (21.6, -560.4), (8.5, -560.4), (5.0, -559.0), (-30.0, -560.2), (-60.0, -562.0), (-70.0, -562.6), (-82.0, -567.0)],
     # the paved yard east of the church and the lane north of it, to the fronts of the four- and the six-storey house
     [(-4.6, -553.0), (9.0, -553.0), (5.0, -545.0), (17.4, -536.0), (17.4, -518.0), (62.0, -518.0), (62.0, -513.2), (-4.6, -513.2)],
     # the lane from 연세로12길 up to that yard between its small house and the wedge-shaped one (tools/lane12_97.py; paved

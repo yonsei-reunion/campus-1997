@@ -1,5 +1,5 @@
-"""Three houses on 연세로12길 round 만화공화국's (tools/back97.py MANHWA97), each of its own shape: the two opposite it and the
-low one west of it (reference/고증/4.10.14.2).  blender/lane12.py draws them; place() puts them among the town's blocks.
+"""Four houses on 연세로12길 round 만화공화국's (tools/back97.py MANHWA97), each of its own shape: the two opposite it, the
+low one west of it and the five-storey one against its east side (reference/고증/4.10.14.2).  blender/lane12.py draws them; place() puts them among the town's blocks.
 
 Outlines and heights: the scans of 1997-07-28 (26/16 · 27/17) with those of 1996, 1998 and 1999 (rays met, each corner
 within 0.05 - 0.45 m).  Windows: the walls' planes in the same scans, and for the two houses' south fronts, which the
@@ -7,8 +7,9 @@ scans hardly see, the Kakao roadview of 2008-11-12 (2104099 · 2104101, its came
 Everything in campus m (x east, y north), heights over the SEA; outlines counter-clockwise."""
 import math
 
-# the town's houses these stand for (gone, their draws kept): (x, y)
+# the town's houses these stand for (gone, their draws kept): (x, y); those of HOUSES, of LATE
 GONE = [(15.51, -548.99), (28.77, -546.01), (-1.3, -562.6)]
+GONE_LATE = [(28.3, -563.95)]
 
 # the wedge opposite 만화공화국: three storeys, its front on the lane, the stair's head over its west end
 WEDGE97 = dict(
@@ -48,17 +49,41 @@ LOW97 = dict(
     openings=[(0.45, 4.1), (4.5, 8.3)], band=(23.5, 24.85),      # m from the front's east end
     solids=[((-4.1, 3.3), (-566.6, -563.0)), ((-3.5, 4.9), (-563.0, -558.85))],
 )
+
+# the five-storey house east of 만화공화국's (back97's L3): windows from end to end between small ones, the stair's head over
+# its north-west corner, its first floor standing out over a bay open to the lane at either end.  m along the front from
+# its EAST end, along the other walls from the left as seen from outside
+STONE97 = dict(
+    kind='stone97', name='만화공화국 동쪽 5층집', front=(2, 3), top=38.03, deck=37.1,
+    outline=[(23.5, -568.38), (34.56, -567.72), (34.12, -558.75), (22.92, -559.16)],
+    head=[(23.24, -564.28), (26.62, -564.11), (26.56, -562.61), (25.73, -562.64), (25.67, -559.06), (22.92, -559.16)], head_top=40.15,
+    floors=[28.05, 31.05, 34.05],                           # the walls' seams between the storeys' windows
+    wide=(2.26, 8.43), wide_z=[(25.3, 27.0), (29.05, 30.25), (32.05, 33.25), (35.05, 36.2)],        # four lights each
+    east=(0.71, 1.53), east_z=[(26.1, 27.15), (29.0, 30.2), (31.95, 33.2), (34.95, 36.15)],
+    west=(9.43, 10.26), west_z=[(25.5, 26.8), (28.55, 29.85), (31.55, 32.85), (34.55, 35.85), (37.55, 38.7)],     # (the stair's)
+    bays=(1.7, 9.3),                                        # the ground floor's walls: what is beyond them is open
+    fascia=(1.5, 7.2, 24.25, 25.12), canopy=(7.28, 10.23, 24.6, 25.1, 1.28),      # z0, z1, how far out
+    # the other walls of the fifth floor, the same on the floors under it, 3 m apart: (m along, m, z0, z1, lights)
+    wall_w=[(4.25, 4.75, 35.1, 36.4, 1), (5.85, 6.35, 36.0, 36.6, 1), (7.1, 8.5, 35.3, 36.5, 2)], head_w=(4.25, 4.75, 38.1, 39.5),
+    wall_e=[(0.95, 3.25, 35.05, 36.3, 3), (4.35, 4.85, 35.8, 36.35, 1), (5.55, 7.85, 35.05, 36.3, 3)],
+    wall_s=[(3.35, 6.35, 35.1, 36.4, 4), (7.75, 9.2, 35.1, 36.4, 2)],
+    stone=0.9,                                              # the front's stone goes round the corners so far, then tiles
+    tanks=[(24.69, -561.45, 0.9, 40.4, 41.95), (29.5, -566.6, 0.9, 37.2, 38.3), (31.33, -566.65, 0.9, 37.2, 38.3)],
+    tank_box=((23.47, 25.05), (-563.85, -562.76), 40.15, 41.15), ducts=[(33.1, -567.25, 38.9), (34.25, -567.2, 39.6)],
+    solids=[((23.1, 28.5), (-568.25, -559.1)), ((28.5, 34.4), (-568.0, -558.9))],
+)
 HOUSES = [WEDGE97, BRICK97, LOW97]
+LATE = [STONE97]            # (after 성산로22길's blocks: the looks of those drawn from the town's stream stay as they were)
 
 
-def place(blocks, ground, up):
+def place(blocks, ground, up, houses=HOUSES, gone=GONE):
     """the houses as `sites` (blender/town.py landmarks()), their solids at the end of blocks: boxes for what is solid
     and high, drawn by nobody (`blocks` of the site).  up = datum.up"""
-    for x, y in GONE:
+    for x, y in gone:
         b = next(b for b in blocks if b[6] > 0 and math.hypot(b[0] - x, b[1] - y) < 0.2)
         b[6] = -b[6]
     sites = []
-    for h in HOUSES:
+    for h in houses:
         o = h['outline']
         cx, cy = (sum(p[k] for p in o) / len(o) for k in (0, 1))
         a, b = (o[i] for i in h['front'])
