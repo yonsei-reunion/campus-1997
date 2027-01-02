@@ -9,9 +9,62 @@ import { Builder } from './indoorkit.js';
 export const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 const UV = { o: [0, 0], d: [1, 0], n: [0, 1] };
 
-export class Room {
+// What every interior does the same, those with a build of their own too (library.js · auditorium.js · subway.js): its
+// frame's points and yaws, the outside drawn for its glass, the camera before the walls, its things let go of.
+// It reads f · o · scene · camRay · camMeshes (and main · backCam where there is a view out), which each makes itself
+export class Interior {
+  // campus (x, y) of a point (u, v) of the room, and back
+  cxy(u, v) { const f = this.f, w = v * (f.k ?? 1); return [f.x + u * f.c - w * f.s, f.y + u * f.s + w * f.c]; }
+  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * (f.k ?? 1)]; }
+  // the walker's yaw (player.teleport) facing along the room's (du, dv)
+  yawFor(du, dv) { const f = this.f, w = dv * (f.k ?? 1), dx = du * f.c - w * f.s, dy = du * f.s + w * f.c; return Math.atan2(dx, -dy) - Math.PI; }
+  // the outside (main) drawn into the cube from backCam, the walker left out
+  renderBack() {
+    const { renderer, player } = this.o;
+    if (!this.backCam || !this.main) return;
+    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
+    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
+    if (me) me.visible = false;
+    this.backCam.update(renderer, this.main);
+    if (me) me.visible = shown;
+    renderer.toneMapping = tm;
+    this.backN = this.mainCount();
+  }
+  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
+  // the camera behind the walker (player.js camClip): pulled in at once before a wall, let out again slowly (a wall's
+  // edge passing the line from the head made it jump in and out frame by frame). camGap: how far before the wall it stays
+  get camGap() { return 0.35; }
+  camClip(head, cam) {
+    const d = this._cd ??= new THREE.Vector3();
+    d.subVectors(cam, head);
+    const len = d.length();
+    if (len < 0.05) return;
+    d.divideScalar(len);
+    this.camRay.set(head, d);
+    this.camRay.far = len + 0.3;
+    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0], want = hit ? Math.max(0.15, hit.distance - this.camGap) : len, now = performance.now();
+    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
+    this._clipT = now;
+    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
+    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
+  }
+  // the scene's own things let go of (dispose). The people first taken out of it: their geometry and materials are the
+  // cast's, worn by those outside too, and so is the material of the sitters baked from them (bakepose.js)
+  letGo(people) {
+    for (const p of people) p.a.holder.removeFromParent();
+    this.scene.traverse((o) => {
+      o.geometry?.dispose();
+      if (!o.material || o.name.endsWith('_sitters')) return;
+      for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose();
+      o.material.dispose();
+    });
+  }
+}
+
+export class Room extends Interior {
   // name: the meshes' names start with it; f: the frame { x, y, z, c, s, k }; opts: indoors.js BUILD's
   constructor(name, f, opts) {
+    super();
     this.name = name;
     this.f = f;
     this.o = opts;
@@ -22,11 +75,8 @@ export class Room {
     this.wb = this.newBuilder();           // the faces walked on
   }
   newBuilder() { return new Builder(this.f); }
-  // campus (x, y) of a point (u, v) of the room, and back
-  cxy(u, v) { const f = this.f, w = v * (f.k ?? 1); return [f.x + u * f.c - w * f.s, f.y + u * f.s + w * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * (f.k ?? 1)]; }
-  // the walker's yaw (player.teleport) facing along the room's (du, dv); three's direction of its (du, dv, dh)
-  yawFor(du, dv) { const f = this.f, w = dv * (f.k ?? 1), dx = du * f.c - w * f.s, dy = du * f.s + w * f.c; return Math.atan2(dx, -dy) - Math.PI; }
+  get camGap() { return 0.25; }          // (the shops are small)
+  // three's direction of the room's (du, dv, dh)
   dir(du, dv, dh) { const f = this.f, w = dv * (f.k ?? 1); return [du * f.c - w * f.s, dh, -(du * f.s + w * f.c)]; }
   _out(P, want) {
     const W = P.map((p) => this.b.w(...p)), k = W[3].every((q, i) => q === W[0][i]) ? 2 : 3;      // (a triangle: its last corner the first again)
@@ -147,18 +197,6 @@ export class Room {
     const mesh = this.scene.getObjectByName(this.name + '_glass');
     if (mesh) { this.M.glassView = mat; mesh.material = mat; }
   }
-  renderBack() {
-    const { renderer, player } = this.o;
-    if (!this.backCam || !this.main) return;
-    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
-    if (me) me.visible = false;
-    this.backCam.update(renderer, this.main);
-    if (me) me.visible = shown;
-    renderer.toneMapping = tm;
-    this.backN = this.mainCount();
-  }
-  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
   // (the campus's cells still coming in: drawn again when there are more)
   backStep(dt) {
     if (!this.main || (this._chk = (this._chk ?? 0) + dt) < 1) return;
@@ -172,21 +210,6 @@ export class Room {
     const legs = ['UpperLegL', 'UpperLegR'].map((q) => a.root.getObjectByName(q)).filter(Boolean);
     const hy = legs.length ? legs.reduce((s, q) => s + q.getWorldPosition(new THREE.Vector3()).y, 0) / legs.length - a.holder.position.y : 0.29 * a.tall;
     a.holder.position.y = z + h + 0.085 - hy;
-  }
-  // the camera behind the walker (player.js camClip): pulled in at once before a wall, let out again slowly
-  camClip(head, cam) {
-    const d = this._cd ??= new THREE.Vector3();
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0], want = hit ? Math.max(0.15, hit.distance - 0.25) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
   }
   // (the people's geometry and materials are shared with the cast: only the meshes named after the room and the materials
   // of M go)

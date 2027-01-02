@@ -32,6 +32,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, canvas, rnd, tex, tiles } from './indoorkit.js';
+import { Interior } from './indoorroom.js';
 import { bake } from './bakepose.js';
 
 const WALL = 2.2;                    // the hall's side walls: their inner faces in from the footprint's sides
@@ -75,9 +76,10 @@ function pieces(a, b, gaps) {
 }
 const UV1 = [0, 0, 1, 0, 1, 1, 0, 1];
 
-export class Auditorium {
+export class Auditorium extends Interior {
   // door: doors.js auditoriumDoor ({ front: { a, t, n, len }, z, depth }); opts: { renderer, camera, player, mobile, cast }
   constructor(door, opts) {
+    super();
     this.o = opts;
     this.door = door;
     Object.assign(this, { kind: 'auditorium', title: '대강당', hush: 0.1, zone: 4, camLift: 0 });
@@ -98,11 +100,6 @@ export class Auditorium {
     this.build();
   }
 
-  // campus (x, y) of a point (u, v) of the hall, and back
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  // the walker's yaw (player.teleport) facing along the hall's (du, dv)
-  yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
   // a wall to the walker along (u0, v0) - (u1, v1), into each of the sets
   wall(cols, u0, v0, u1, v1, t = 0.1) {
     const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * t, nv = du / l * t;
@@ -755,23 +752,6 @@ export class Auditorium {
   }
   prompt() { return null; }
   action() { return false; }
-  // the camera behind the walker (player.js camClip): in front of the walls and ceilings between it and the head;
-  // pulled in at once, let out again slowly (a wall's edge passing the line made it jump in and out)
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    const want = hit ? Math.max(0.15, hit.distance - 0.35) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
-  }
 
   // ---------------------------------------------------------------- people
   // A few sit in the seats, looking at the stage: some of the game's students sat down, each frozen into a mesh (their
@@ -842,10 +822,6 @@ export class Auditorium {
   dispose() {
     const p = this.o.player;
     if (p) { p.camTop = null; p.camDistMax = null; }
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material && o.name.startsWith('auditorium_') && o.name !== 'auditorium_sitters') { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
-    });
-    for (const q of this.people) q.a.holder.parent?.remove(q.a.holder);
+    this.letGo(this.people);
   }
 }

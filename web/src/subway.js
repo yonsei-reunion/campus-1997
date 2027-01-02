@@ -28,6 +28,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Colliders } from './player.js';
 import { crowdLook, play, STUDENTS } from './characters.js';
 import { Builder, board, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
+import { Interior } from './indoorroom.js';
 
 const RISE = 0.165, TREAD = 0.30;          // the flights' steps (m)
 const FLIGHT = 20, LANDING = 1.6;          // risers of the first flight down from the street (as the street's model), the landing
@@ -250,10 +251,11 @@ export function stationPlan(entrances) {
 }
 
 // ---------------------------------------------------------------- the station
-export class Subway {
+export class Subway extends Interior {
   // entrances: campus.json town.entrances; no: the one walked down; opts: { renderer, camera, player, mobile, cast,
   // audio, season, map: { kerbs, marks } }
   constructor(entrances, no, opts) {
+    super();
     this.o = opts;
     // (indoors.js enter: what it is, its name on the HUD, the street's sound under it, the notes' zone (memos.js),
     // the view a little down at the steps ahead)
@@ -283,7 +285,8 @@ export class Subway {
 
   // the frame faces are drawn and walls set through
   at(f) { this.f = f; this.b.f = f; this.wb.f = f; }
-  // campus (x, y) of a point (u, v) of the frame
+  // campus (x, y) of a point (u, v) of the frame (a frame here may be bent along the track, and there are several: not
+  // Interior's, nor are its uv and yawFor used: yawAlong)
   cxy(u, v, f = this.f) { const p = straight(f, u, v); return f.bent ? bend(...p).slice(0, 2) : p; }
   // a wall to the walker: a thin box along (u0, v0) - (u1, v1) of the frame; into col
   wall(u0, v0, u1, v1, t = 0.1, col = this.col) {
@@ -1125,18 +1128,6 @@ export class Subway {
     else { this.ticket = 'have'; this.say?.(`1구간 보통권 한 장을 샀어요 (${this.fare}원)`, 3000); }
     return true;
   }
-  // the camera behind the walker (player.js camClip): in front of the walls and ceilings between it and the head
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const L = d.length();
-    if (L < 0.05) return;
-    d.divideScalar(L);
-    this.camRay.set(head, d);
-    this.camRay.far = L + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    if (hit) cam.copy(head).addScaledVector(d, Math.max(0.15, hit.distance - 0.35));
-  }
 
   // people waiting on both platforms (the game's students in crowd colours), standing about facing the track; a few
   // per frame (a model takes some milliseconds)
@@ -1230,13 +1221,9 @@ export class Subway {
   yawAlong(dirU, no = this.no) { const { c, s } = this.stairs(no).f; return Math.atan2(dirU * c, -dirU * s) - Math.PI; }
 
   dispose() {
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
-    });
+    this.letGo(this.people);
     this.rt?.dispose();
     try { this.rsrc?.stop(); this.rg?.disconnect(); } catch { /* gone */ }
-    for (const p of this.people) p.a.holder.parent?.remove(p.a.holder);
   }
 }
 

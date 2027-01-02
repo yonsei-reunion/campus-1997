@@ -30,6 +30,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crowdLook, locomotion, play, STUDENTS, turnStep } from './characters.js';
 import { ArmPose } from './armpose.js';
 import { Builder, canvas, FONT, rnd, tex, tiles } from './indoorkit.js';
+import { Interior } from './indoorroom.js';
 import { bake } from './bakepose.js';
 import { PAGES } from './papers97.js';
 import { LibrarySound } from './libsound.js';
@@ -270,11 +271,12 @@ function slabs(size, n, seed) {
   });
 }
 
-export class Library {
+export class Library extends Interior {
   // door: doors.js libraryDoor ({ front: { a, t, n, len }, mx, my, z }); opts: { renderer, camera, player, mobile, cast,
   // audio, season }; floor: which; where: how the walker comes ('door' the main door, 'A-up' · 'A-down' · 'A-lift' and
   // the same at B: by the stairs or a lift of that core)
   constructor(door, opts, floor = 1, where = null) {
+    super();
     this.o = opts;
     this.door = door;
     this.floor = floor;
@@ -345,12 +347,6 @@ export class Library {
     return list[s.look % list.length];
   }
 
-  // campus (x, y) of a point (u, v) of the hall
-  cxy(u, v) { const f = this.f; return [f.x + u * f.c - v * f.s, f.y + u * f.s + v * f.c]; }
-  // the hall's (u, v) of a campus point
-  uv(x, y) { const f = this.f, dx = x - f.x, dy = y - f.y; return [dx * f.c + dy * f.s, -dx * f.s + dy * f.c]; }
-  // the walker's yaw (player.teleport) facing along the hall's (du, dv)
-  yawFor(du, dv) { const dx = du * this.f.c - dv * this.f.s, dy = du * this.f.s + dv * this.f.c; return Math.atan2(dx, -dy) - Math.PI; }
   // a box of the plan (u0..u1, v0..v1) to the walker; thin: a thing in the room, not a wall (the camera's look over it)
   block(u0, u1, v0, v1, thin = false) {
     (this.occl ??= []).push([u0, u1, v0, v1, thin]);            // (shadePlan: their shade on the floor)
@@ -1029,19 +1025,6 @@ export class Library {
     const mesh = this.scene.getObjectByName('library_glass');
     if (mesh) { this.M.glassView = mat; mesh.material = mat; }
   }
-  renderBack() {
-    const { renderer, player } = this.o;
-    if (!this.backCam || !this.main) return;
-    const tm = renderer.toneMapping, me = player?.actor.holder, shown = me?.visible;
-    renderer.toneMapping = THREE.NoToneMapping;                 // (the scene's own linear light: tone-mapped once, by post)
-    if (me) me.visible = false;
-    this.backCam.update(renderer, this.main);
-    if (me) me.visible = shown;
-    renderer.toneMapping = tm;
-    this.backN = this.mainCount();
-  }
-  // (the campus's cells come into groups of the scene: its children and theirs counted)
-  mainCount() { let n = 0; for (const c of this.main.children) n += 1 + c.children.length; return n; }
 
   // the room seen once from the middle of a reading room (or the corridor), into a cube: the varnished desks and
   // chairs and the polished floor reflect it (the tubes' lines on the tops and partitions). Not on a phone: there the
@@ -2146,25 +2129,6 @@ export class Library {
     cam.lookAt(x + Math.sin(a) * Math.cos(pitch), eye + Math.sin(pitch), -y + Math.cos(a) * Math.cos(pitch));
     player.cam.set?.copy(cam.position);
   }
-  // the camera behind the walker (player.js camClip): in front of the walls and ceilings between it and the head
-  camClip(head, cam) {
-    const d = this._cd || (this._cd = new THREE.Vector3());
-    d.subVectors(cam, head);
-    const len = d.length();
-    if (len < 0.05) return;
-    d.divideScalar(len);
-    this.camRay.set(head, d);
-    this.camRay.far = len + 0.3;
-    const hit = this.camRay.intersectObjects(this.camMeshes, false)[0];
-    // pulled in at once (never behind a wall), let out again slowly: a wall's edge passing the line from the head
-    // made the camera jump in and out frame by frame
-    const want = hit ? Math.max(0.15, hit.distance - 0.35) : len, now = performance.now();
-    const dt = Math.min(0.1, (now - (this._clipT ?? now)) / 1000);
-    this._clipT = now;
-    this._clipL = want < (this._clipL ?? len) ? want : this._clipL + (want - this._clipL) * (1 - Math.exp(-dt * 3));
-    if (this._clipL < len - 0.005) cam.copy(head).addScaledVector(d, this._clipL);
-  }
-
   // ---------------------------------------------------------------- people
   // The 1997 photo: the room nearly full, a student with a backpack walking down a row. The seats taken nearest where
   // the walker comes in have a person of the game's own (moving: the sit clip, a posture of the seat's own over it --
@@ -2387,13 +2351,9 @@ export class Library {
     if (this.sitting && this.o.player) { this.o.player.scripted = false; this.o.player.hideBody = false; this.sitting = null; }
     if (this.landing?.t > 0 && this.o.player) this.release(this.o.player);     // (left mid-way out of a lift)
     this.bookAway(true);   // (left by the menu or a note while sitting)
-    this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { for (const k of ['map', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }
-    });
+    this.letGo([...this.people, ...this.walking]);
     this.rt?.dispose();
     this.backRT?.dispose();
     this.shadeTex?.dispose();
-    for (const p of [...this.people, ...this.walking]) p.a.holder.parent?.remove(p.a.holder);
   }
 }
