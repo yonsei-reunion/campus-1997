@@ -39,12 +39,13 @@ paths:
   - 심은 것 하나를 제자리에서 고치려면 `find_at(목록, x, y, 종류)`. 그 자리에 없으면 멈춘다. 목록 번호(`trees[3011]`)로 새로 적지 않는다.
   - 새로 쓰는 파일은 `outputs.path(…)` · `outputs.rgb(…)` · `outputs.json(…)` 으로 낸다(직접 `open(…, 'w')` 하지 않음). 다 만든 데이터의 검사는 `tools/campus_out.py` 의 `check` 에 더한다.
   - 두 모듈을 고치면 `.venv/bin/python tools/campuskit_test.py` 를 돌린다.
-- `build_campus.py` 의 「주차 칸」부터 끝까지는 장소나 하는 일마다 함수 하나이고, 만든 바로 뒤에 그 차례로 부른다. 주차 칸 ~ 땅 칠은 `park_lots` … `late_ground_paint`, 땅 지도는 `prune_walk_stubs` … `sfs97_halls`, 해발로는 `datum_field` … `settle_cars97` 이다. 그 아래로 최상위에는 연석(`curb_runs`)의 상수와 파일로 내보내는 문장만 남아 있다.
+- `build_campus.py` 의 「정문 둘레」부터 끝까지는 장소나 하는 일마다 함수 하나이고, 만든 바로 뒤에 그 차례로 부른다. 심기가 끝난 뒤의 땅은 `gate_ground97` … `north_patch`, 건물 목록과 평면은 `hall_list` … `road_surface`, `campus.json` 에 쓸 것과 장소마다의 마무리는 `write_out` … `eagle_side_way`, 주차 칸 ~ 땅 칠은 `park_lots` … `late_ground_paint`, 땅 지도는 `prune_walk_stubs` … `sfs97_halls`, 해발로는 `datum_field` … `settle_cars97` 이다. 최상위에는 손으로 맞추는 상수, 연석(`curb_runs`)의 상수, 파일로 내보내는 문장만 남아 있다.
   - 읽는 것은 인자로 받고, 뒤에서 읽는 것만 돌려준다. 임시 이름(`_h` · `q_`)은 함수 안에 둔다. 대문자 상수와 다른 함수는 전역 그대로 읽는다.
   - 앞의 함수가 읽는 전역(`_entry` 가 읽는 `_bp_all`)도 제자리에서 고친다(`_bp_all[:] = …`). 함수 안에서 다시 대입하면 앞의 함수는 옛 목록을 읽고, 오류는 나지 않는다.
   - 함수 안에서 `trees = […]` 처럼 다시 대입하면 밖의 목록은 그대로다. `trees[:] = …` 로 제자리에서 고치거나 돌려준다.
   - 새 단계를 더할 때도 이렇게 쓴다. 최상위에서 다시 대입되는 이름이 늘면 `campuskit_test.py` 가 실패한다.
-  - 아직 나누지 않은 곳: 「정문 둘레」 ~ 「Save」는 앞의 함수(`ground_h` · `harmonic_fill` · `jk_grade`)가 전역 `Hn` 을 읽는데 그 구간이 `Hn` 을 다시 대입하므로, 그 함수들이 `Hn` 을 인자로 받게 한 뒤에 나눈다. 심는 단계(「정문 둘레」 위)는 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
+  - 땅 `Hn` 은 인자로 받아 제자리에서 고친다(`Hn += …` · `Hn[…] = …`). `ground_h` · `harmonic_fill` · `jk_grade` 가 전역 `Hn` 을 읽으므로 새 배열로 바꾸지 않는다. 인자로 받지 않고 `Hn += …` 를 쓰면 지역 이름이 되어 멈춘다.
+  - 아직 나누지 않은 곳: 「정문 둘레」 위의 심는 단계. 전역 `rng` 의 차례가 걸려 있어 마지막에 한다.
 - `blender/build.py` 에 새 부분을 더할 때는 `@part('이름')` 을 단 함수로 쓴다. 관목 · 차 · 소품의 새 종류는 `SHRUBS` · `CARS` · `PROPS` 에, 캠퍼스의 새 구조물은 `SITE_WORKS` 에 더한다.
 - `blender/landmarks/` 는 구역마다 파일 하나이고, 파일끼리는 부르지 않는다. 두 파일이 함께 쓰게 된 함수는 `kit.py` 로 옮긴다.
   - 새 건물은 제 구역의 파일에 쓰고 `__init__.py` 의 import 와 `BUILDERS` 에 더한다. 건물이 아닌 것은 import 와 `SITE_WORKS` 에 더한다. `landmarks.<이름>` 으로 밖에서 읽는 이름도 `__init__.py` 에 있어야 한다(`campuskit_test.py` 가 본다).

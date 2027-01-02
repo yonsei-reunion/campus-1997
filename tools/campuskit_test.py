@@ -190,7 +190,7 @@ class SourceTest(unittest.TestCase):
         self.assertGreater(len(reads), 40)
         self.assertEqual(sorted(r for r in reads if r[1] not in has), [])
 
-    REBOUND = 332        # (2027-01-02) 줄였으면 이 수도 낮춘다. 올리지 않는다
+    REBOUND = 238        # (2027-01-02) 줄였으면 이 수도 낮춘다. 올리지 않는다
 
     def test_no_more_names_bound_again(self):
         """build_campus.py 의 최상위에서 둘 넘는 문장이 대입하는 이름: 앞에서 쓴 이름을 뒤에서 덮어도 아무 데서도 걸리지 않으므로
