@@ -552,13 +552,17 @@ def hip_roof(mb, cx, cy, L, W, ang, zt, mat, pitch=0.6, over=0.5, fascia='frame_
     mb.face([A, B, R2, R1], mat)
     mb.face([C, D, R1, R2], mat)
     if gable:
-        for x in (-L / 2, L / 2):                    # the gables
-            q = [P(x, -W / 2, zt), P(x, W / 2, zt), P(x, off, zr)]
+        k = max(0.05, 1 - 0.25 / (zr - zt))          # the gables, up to the undersides (a corner shut in between them and
+        for x in (-L / 2, L / 2):                    # the slopes bakes black, and the whole wall with it)
+            q = [P(x, off + (y - off) * k, zt) for y in (-W / 2, W / 2)] + [P(x, off, zt + (zr - zt) * k)]
             mb.face(q if x > 0 else q[::-1], gable)
-        mb.face([R1, R2, B, A], 'plaster_white')      # the undersides (seen under the verges and the eaves)
-        mb.face([R2, R1, D, C], 'plaster_white')
+        # the undersides (seen under the verges and the eaves), at the fascia's foot: on the slopes' own plane the white
+        # came through the roof from above
+        dn = lambda p: (p[0], p[1], p[2] - 0.25)
+        mb.face([dn(p) for p in (R1, R2, B, A)], 'plaster_white')
+        mb.face([dn(p) for p in (R2, R1, D, C)], 'plaster_white')
         for p, q in ((A, B), (C, D), (B, R2), (R2, C), (D, R1), (R1, A)):
-            mb.quad(p, q, (q[0], q[1], q[2] - 0.25), (p[0], p[1], p[2] - 0.25), fascia)
+            mb.quad(p, q, dn(q), dn(p), fascia)
         return
     mb.face([B, C, R2], mat)
     mb.face([D, A, R1], mat)
@@ -588,7 +592,10 @@ def barrel_roof(mb, cx, cy, L, W, ang, zt, rise=0.22, seg=12, xr=None, xg=None, 
         mb.quad(P(x1, y0, z0), P(x1, y1, z1), P(x0, y1, z1), P(x0, y0, z0), 'metal')
         for a_, b_ in ((x0, gs[0]), (gs[1], x1)):       # (the eaves past the gables, seen from under them)
             if b_ - a_ > 0.5:
-                mb.quad(P(a_, y0, z0), P(a_, y1, z1), P(b_, y1, z1), P(b_, y0, z0), 'concrete')
+                # (from the vault's own end down to 0.12 m under it at the gable: on its plane the concrete came through
+                # from above, and a face more would shift the baked shade's draws in every hall)
+                da, db = (0.12, 0.0) if a_ == gs[1] else (0.0, 0.12)
+                mb.quad(P(a_, y0, z0 - da), P(a_, y1, z1 - da), P(b_, y1, z1 - db), P(b_, y0, z0 - db), 'concrete')
     for x, out in ((gs[0], False), (gs[1], True)):     # arched gable ends
         for (y0, z0), (y1, z1) in zip(prof, prof[1:]):
             q = [P(x, y0, zt), P(x, y1, zt), P(x, y1, z1), P(x, y0, z0)]
