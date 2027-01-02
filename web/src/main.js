@@ -30,12 +30,14 @@ import { streetLife } from './streetlife.js';
 import { nearLine } from './ways.js';
 import { bringRest } from './lateparts.js';
 import { MiniGames } from './minigames.js';
+import { firstHero, HeroMenu, menuTabs, placePicker, viewChoice } from './heromenu.js';
+import { WalkState } from './walkstate.js';
 import { makeBoard, makeBankBoard } from './noticeboard.js';
 import { UI } from './ui.js';
 import { Post } from './post.js';
 import { makeBanners } from './life.js';
 import { makeGatePosters } from './posters.js';
-import { Cast, PEOPLE, HEROES, HERO, heroScale, portraits, castFiles, askFaces, play } from './characters.js';
+import { Cast, PEOPLE, HEROES, HERO, heroScale, castFiles, askFaces } from './characters.js';
 import { BirdsEye } from './birdseye.js';
 import { SunShadows, DYNAMIC_LAYER } from './shadows.js';
 import { GlassProbe } from './glassprobe.js';
@@ -47,7 +49,7 @@ import { WalkLabels } from './labels.js';
 import { FountainWater } from './water/fountain.js';
 import { BrookWater } from './water/brook.js';
 import { Birthday } from './birthday.js';
-import { startPlaces, hallsOf, groundName, NORTH, AREAS, OTHER_AREA } from './places.js';
+import { startPlaces, hallsOf, groundName, NORTH } from './places.js';
 import { SunMap, bakeSunMap } from './bakedshadow.js';
 import { Blobs } from './blobs.js';
 import { Birds } from './birds.js';
@@ -642,9 +644,7 @@ async function main() {
 
   // ---------------------------------------------------------------- player / UI / post
   await stage('가방을 메는 중…', 36);
-  let heroId = safeGet('y97-hero');
-  if (!HEROES.includes(heroId)) heroId = HEROES[0];
-  const hero = cast.make(heroId, undefined, null, heroScale(heroId));
+  const heroId = firstHero(), hero = cast.make(heroId, undefined, null, heroScale(heroId));
   scene.add(hero.holder);
   shadows.addDynamic(hero.holder);
   await groundBVH;
@@ -713,85 +713,8 @@ async function main() {
   let ball = null, ballLoad = null, ballMiss = false;      // (ballMiss: hoops.js not fetched, not asked again on the way past the court)
   // the interiors and the mini games (host, below)
   let indoors = null, games = null;
-  // hero picker on the title card (portraits rendered from the real models, characters.js portraits: drawn in the
-  // page's idle moments, the one picked first)
-  const pickEl = $('#hero-pick');
-  const pickHero = (id) => {
-    heroId = id;
-    safeSet('y97-hero', id);
-    pickEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
-    if (player.actor.id !== id) { const a = cast.make(id, undefined, null, heroScale(id)); scene.add(a.holder); shadows.addDynamic(a.holder); player.setActor(a); }
-    heroPlace(id);
-    $('#hero-who').textContent = `${HERO[id].name} · ${HERO[id].college}`;
-    // (the walk on: picked from the menu's 캐릭터 tab; 「승민으로」 · 「준호로」)
-    const n = HERO[id].name, j = (n.charCodeAt(n.length - 1) - 0xac00) % 28;
-    if ($('#intro').hidden) ui.toast(`${n}${j > 0 && j !== 8 ? '으로' : '로'} 걸어요`);
-  };
-  let heroPlace = () => {};          // (the places come further down: the walk starts at the hero's own college)
-  for (const id of HEROES) {
-    const b = document.createElement('button');
-    b.dataset.id = id;
-    b.title = HERO[id].college;
-    b.innerHTML = `<canvas width="150" height="190"></canvas><span><b>${HERO[id].name}</b>${HERO[id].short}</span>`;
-    b.addEventListener('click', () => pickHero(id));
-    pickEl.appendChild(b);
-  }
-  pickHero(heroId);
-  let portraitsIn = false;
-  // (util.js SKIP: a trial without them)
-  const heroPics = SKIP.has('portraits') ? Object.assign(Promise.resolve(), { hold() {}, prime: async () => {} }) : portraits(cast, [heroId, ...HEROES.filter((id) => id !== heroId)], (id, bmp) => {
-    const c = pickEl.querySelector(`button[data-id=${id}] canvas`), g = c.getContext('bitmaprenderer');
-    if (g) g.transferFromImageBitmap(bmp);
-    else { c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); }
-    games?.face(id);                  // (농구 시합's picker draws from these: one that came in after it was opened)
-  });
-  heroPics.finally(() => { portraitsIn = true; });
-  // (a phone shows the heroes in one row that scrolls sideways, style.css: the one picked in sight, the fade gone at the end)
-  const pickEnd = () => pickEl.classList.toggle('end', pickEl.scrollLeft + pickEl.clientWidth >= pickEl.scrollWidth - 2);
-  pickEl.addEventListener('scroll', pickEnd, { passive: true });
-  const onBtn = pickEl.querySelector('button.on');
-  if (onBtn && pickEl.scrollWidth > pickEl.clientWidth) pickEl.scrollLeft = onBtn.offsetLeft - pickEl.offsetLeft - 4;
-  pickEnd();
-  // 「크게 보기」: the hero picked, large (src/herozoom.js, loaded on the first press); its arrows pick the next one
-  $('#hero-zoom').disabled = false;
-  $('#hero-zoom').addEventListener('click', (e) => {
-    e.currentTarget.blur();
-    import('./herozoom.js').then(({ openHeroZoom }) => openHeroZoom({ cast, ids: HEROES, id: heroId, onPick: pickHero }));
-  });
-  // the picker (its label line too) moves to the menu's 캐릭터 tab while the walk is on, and back for the title card
-  const heroLabel = $('#hero-who').parentElement;
-  const heroTo = (inMenu) => {
-    if (inMenu) { if (pickEl.parentElement.id !== 'mpanel-hero') $('#mpanel-hero').append(heroLabel, pickEl); }
-    else if (pickEl.parentElement.id === 'mpanel-hero') { $('#quick-go-row').before(heroLabel, pickEl); pickEl.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
-  };
-  // the menu's tabs (계절 · 화면 · 캐릭터 · 미니 게임 · 실내 · 조작법): one panel at a time, 계절 · 화면 first, then the last one
-  // picked (kept in localStorage; a mini game on: its tab, for the way out of it); arrow keys between the tabs
-  const menuTabs = [...document.querySelectorAll('.menu-tabs [role=tab]')];
-  const menuKeys = menuTabs.map((t) => t.id.slice(5));
-  let menuLast = menuKeys.includes(safeGet('y97-menu-tab')) ? safeGet('y97-menu-tab') : 'view';
-  const menuPick = (key) => { menuLast = key; safeSet('y97-menu-tab', key); };
-  const menuTab = (key = null, focus = false) => {
-    key ||= menuLast;
-    for (const t of menuTabs) {
-      const on = t.id === `mtab-${key}`;
-      t.setAttribute('aria-selected', on);
-      t.tabIndex = on ? 0 : -1;
-      $(`#${t.getAttribute('aria-controls')}`).hidden = !on;
-      if (on && focus) t.focus();
-    }
-  };
-  for (const t of menuTabs) {
-    const key = t.id.slice(5);
-    t.addEventListener('click', (e) => { e.stopPropagation(); menuPick(key); menuTab(key); });
-    t.addEventListener('keydown', (e) => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!d) return;
-      e.preventDefault();
-      const next = menuTabs[(menuTabs.indexOf(t) + d + menuTabs.length) % menuTabs.length].id.slice(5);
-      menuPick(next);
-      menuTab(next, true);
-    });
-  }
+  // the hero picker and the menu's tabs (src/heromenu.js)
+  const heroes = new HeroMenu({ cast, scene, player, shadows, ui, face: (id) => games?.face(id) }, heroId), showTab = menuTabs();
   // ---------------------------------------------------------------- baked sun shadows, blob shadows
   await stage('그림자를 드리우는 중…', 42);
   const FAR_SCENERY = /^(sky|terrain_far|far_city|far_forest|ansan_tower)$/;
@@ -828,19 +751,9 @@ async function main() {
       return q && { ...p, x: q[0], y: q[1], yaw: Math.atan2(-(p.x - q[0]), p.y - q[1]), front: false };
     })
     .filter(Boolean);
-  const placeEl = $('#place-pick');
-  // one group per area (places.js AREAS), names in 가나다 order, ★ the memory spots; 정문 (value '') heads the first
-  placeEl.title = '★ 추억 카드가 있는 곳';
-  const gate = placeEl.querySelector('option[value=""]');
-  for (const area of [...AREAS.map(([a]) => a), OTHER_AREA]) {
-    const og = Object.assign(document.createElement('optgroup'), { label: area });
-    if (area === AREAS[0][0] && gate) { gate.textContent = '정문 ★'; og.appendChild(gate); }
-    places.map((p, i) => [p, i]).filter(([p]) => p.group === area).sort(([a], [b]) => a.name.localeCompare(b.name, 'ko'))
-      .forEach(([p, i]) => og.appendChild(new Option(p.memory ? `${p.name} ★` : p.name, i)));
-    if (og.children.length) placeEl.appendChild(og);
-  }
-  heroPlace = (id) => { const i = places.findIndex((p) => p.name === HERO[id]?.place); placeEl.value = i < 0 ? '' : i; };
-  heroPlace(heroId);
+  const placeEl = placePicker(places);
+  heroes.place = (id) => { const i = places.findIndex((p) => p.name === HERO[id]?.place); placeEl.value = i < 0 ? '' : i; };
+  heroes.place(heroes.id);
   // 북문 · 무악학사 (places.js NORTH): the tour pins them as it does the memory spots (seen from over the campus, not only from close by)
   const north = NORTH.map((name) => {
     const m = (campus.markers || []).find((q) => q.name === name), p = places.find((q) => q.name === name);
@@ -875,98 +788,15 @@ async function main() {
   document.querySelectorAll('[data-season]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setSeason(b.dataset.season); }));
 
   // ---------------------------------------------------------------- input / states
-  let started = false, paused = false;
-  const unpause = () => { paused = false; $('#pause').hidden = true; };
-  const resume = () => {
-    if (!started || ui.memoryOpen || ui.mapOpen) return;
-    unpause();
-    if (!bird.active) player.enabled = true;              // (the tour: the walker stays parked)
-  };
-  const pause = () => {
-    if (!started || ui.memoryOpen || ui.mapOpen) return;
-    paused = true;
-    player.enabled = false;
-    games.menu();
-    const playing = games.on();
-    $('#bird-pause').hidden = playing;
-    indoors.menu(playing);
-    // the hero: the title card's picker in the 캐릭터 tab, not while a mini game is on
-    heroTo(true);
-    pickEl.querySelectorAll('button[data-id]').forEach((b) => { b.disabled = playing; });
-    $('#hero-busy').hidden = !playing;
-    menuTab(playing ? 'games' : null);
-    $('#pause').hidden = false;
-    $('#resume').focus({ preventScroll: true });        // (keys: Enter goes on, Shift+Tab to the buttons above it)
-  };
-  const startWalk = (where = null, msg = null) => {
-    if (started) return;
-    started = true;
-    $('#intro').hidden = true;
-    $('#hud').hidden = false;
-    if (MOBILE) $('#touch').hidden = false;
-    resume();
-    const how = MOBILE ? '화면 왼쪽을 누른 채 밀어서 걸어요' : 'W A S D 로 보는 쪽 앞 · 옆 · 뒤로 걷고, 마우스를 끌거나 ← → 로 방향을 바꿔요';
-    ui.toast(msg || `${how} · ${where ? `${where}에서 출발해요` : '정문에서 백양로를 따라 걸어 보세요'}`, 5000);
-  };
-  let arriving = false;
-  $('#start').addEventListener('click', async () => {
-    if (arriving) return;
-    const p = places[placeEl.value];         // '' → 정문 (the walker stands at the spawn: at first, and after toTitle)
-    // (the halls round a place far from the gate may not be in yet: src/chunks.js)
-    const wait = chunks.ensure(...(p ? [p.x, p.y] : campus.spawn.pos));
-    if (wait) {
-      arriving = true;
-      $('#start').disabled = true;
-      ui.toast('그쪽 건물을 세우는 중이에요…', 60000);
-      await wait;
-      $('#start').disabled = false;
-      arriving = false;
-    }
-    if (p) { player.teleport(...walkOut(p.x, p.y), p.yaw); lookAnew(); }
-    ui.setStart(p && !p.memory ? p.name : null, player.x, player.y);      // (the HUD names the hall set out from)
-    startWalk(p ? (p.front ? `${p.name} 앞` : p.name) : null);
-  });
-  // the title card again without loading the page anew (the browser's back from a mini game started there, the tour's
-  // way back when it was entered from there; the walk itself has no button for it: the menu picks who, when and the
-  // game, the map where). Whatever is under way is let go of (the game, the tour, a card, a shot, the
-  // birthday scene, the keys and fingers held) and the walker stands idle at the gate as when the page came up
-  const toTitle = () => {
-    if (!started && !bird.active) return;
-    indoors.leave(true);
-    digicam.close();
-    games.stop();                        // (their onQuit go on with the walk: stopped below)
-    started = false;
-    paused = false;
-    ui.setStart(null);
-    if (ui.memoryOpen) ui.closeMemory();
-    if (ui.mapOpen) ui.toggleMap(false);
-    memos.closeAll();
-    if (bird.active) leaveBird();            // (not started: it leaves for the title card)
-    if (player.scripted) birthday?.abort();
-    ball?.drop();
-    shotBy = null;
-    touch.reset();
-    player.keys.clear();
-    player.stick.set(0, 0);
-    player.enabled = false;
-    player.speed = 0;
-    player.teleport(campus.spawn.pos[0], campus.spawn.pos[1], campus.spawn.yaw);
-    player.showBody(true);
-    play(player.actor, 'idle', { fade: 0 });
-    player.actor.mixer.update(0.3);
-    ui.setPrompt(null);
-    for (const id of ['#pause', '#hud', '#touch', '#toast']) $(id).hidden = true;
-    heroTo(false);
-    $('#intro').hidden = false;
-    games.records();
-    lookAnew();
-  };
+  const walk = new WalkState({ ui, player, campus, chunks, memos, heroes, showTab, places, placeEl, birthday, walkOut, lookAnew,
+    letGo: () => { ball?.drop(); shotBy = null; touch.reset(); }, leaveBird: () => leaveBird(),
+    get bird() { return bird; }, get indoors() { return indoors; }, get games() { return games; }, get digicam() { return digicam; } });   // (src/walkstate.js)
+  const { resume, pause, unpause, startWalk, toTitle } = walk;
   $('#resume').addEventListener('click', resume);
   const setFilm = (v) => { $('#opt-film').checked = v; post.setFilm(v); document.body.classList.toggle('film', v); bird.labels({ filmOn: v }); };
   const toggleFilm = () => setFilm(!$('#opt-film').checked);
   $('#opt-film').addEventListener('change', (e) => setFilm(e.target.checked));
   $('#opt-hq').addEventListener('change', (e) => { post.setHQ(e.target.checked); sun.shadow.mapSize.set(e.target.checked ? 4096 : 2048, e.target.checked ? 4096 : 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; shadows.invalidate(); });
-  // first person (src/player.js): V, the HUD button, the wheel or a pinch on past the closest view; remembered
   // the edge of the walked world (past the near grid and the two patches): a word on why the hill goes no further
   // (a note on 안산 at the north patch's corner: 「여기가 세상의 끝인가요!」), not more than once in 20 s
   let edgeSaid = -Infinity;
@@ -976,19 +806,7 @@ async function main() {
     edgeSaid = t;
     ui.toast('여기가 걸을 수 있는 땅의 끝이에요 · 그 너머는 멀리 보이는 풍경이에요', 3500);
   };
-  player.onView = (first) => {
-    safeSet('y97-view', first ? 'first' : 'third');
-    $('#viewbtn span').textContent = first ? '3인칭' : '1인칭';
-    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', (b.dataset.view === 'first') === first));
-    if (started) ui.toast(first ? '1인칭 시점' : '3인칭 시점');
-  };
-  // (the game's address may say which: ./?game=shoot&view=first)
-  const viewParam = new URLSearchParams(location.search).get('view');
-  player.setFpv(viewParam ? viewParam === 'first' : safeGet('y97-view') === 'first');
-  document.querySelectorAll('[data-view]').forEach((b) => {
-    b.classList.toggle('on', (b.dataset.view === 'first') === player.fpv);
-    b.addEventListener('click', (e) => { e.stopPropagation(); player.setFpv(b.dataset.view === 'first'); });
-  });
+  viewChoice({ player, ui, told: () => walk.started });
   // ---------------------------------------------------------------- 실내 (the doors: src/doors.js, in and out: src/indoors.js)
   const doors = new Doors(campus, (x, y) => hfNear.height(x, y));
   const bankBoard = doors.union && makeBankBoard(campus, MOBILE);
@@ -1034,7 +852,7 @@ async function main() {
     if (l) { player.enabled = false; ui.openMemory(l); }
   };
   const toggleMap = () => {
-    if (!started || games.on() || indoors.here || indoors.busy) return;
+    if (!walk.started || games.on() || indoors.here || indoors.busy) return;
     if (ui.mapOpen) { ui.toggleMap(false); return; }
     player.enabled = false;
     ui.toggleMap(true, player.x, player.y, player.yaw);
@@ -1077,7 +895,7 @@ async function main() {
   const host = {
     campus, doors, scene, renderer, camera, player, cast, crowd, townCrowd, traffic, street, shadows, blobs, sound, ui, memos, post, lib, chunks, birthday, places,
     mobile: MOBILE, groundAt, standAt, landAt, sharePatch, setSeason, scooterModel: P.scooter?.scene, loadBall, ball: () => ball,
-    season: () => season, hero: () => heroId, started: () => started, walking: () => started && !paused,
+    season: () => season, hero: () => heroes.id, started: () => walk.started, walking: () => walk.started && !walk.paused,
     startWalk, resume, unpause, toTitle, closeCards, hallsIn, lookAnew, reloadFresh,
     openBooks: (shared, shop) => openBookTable(shared, shop), openTapes: () => openTapeShop(),
     get touch() { return touch; }, get digicam() { return digicam; }, get indoors() { return indoors; }, get games() { return games; },
@@ -1116,7 +934,7 @@ async function main() {
       // round 용재관, the eagle's dais); 정문: the walk's own start
       const p = l && (l.id === 'gate' ? { x: campus.spawn.pos[0], y: campus.spawn.pos[1], yaw: campus.spawn.yaw } : places.find((q) => q.name === l.name));
       if (!p) [x, y] = colliders.resolve(x, y, 0.6);
-      const fromTitle = !started;
+      const fromTitle = !walk.started;
       leaveBird();
       const [lx, ly, yaw] = landAt(p ? p.x : x, p ? p.y : y);            // (신촌: on the nearest open walk)
       if (fromTitle) startWalk(ui.placeName(lx, ly, false));
@@ -1144,7 +962,7 @@ async function main() {
     player.enabled = false;
     touch.reset();
     bird.labels({ seasonLabel: SEASONS[season].short, filmOn: $('#opt-film').checked });
-    if (started) {
+    if (walk.started) {
       const d = camera.getWorldDirection(new THREE.Vector3());
       bird.enter({ x: player.x, y: player.y, yaw: Math.atan2(d.x, -d.z), player: { x: player.x, y: player.y }, guide });
     } else {
@@ -1162,7 +980,7 @@ async function main() {
     if (ui.memoryOpen) ui.closeMemory();
     bird.exit();
     forest.nearDist = 230;
-    if (started) {
+    if (walk.started) {
       // swoop back down behind the walker from where the tour camera is now
       player.cam.pos.copy(camera.position);
       player.cam.look.copy(bird.focus);
@@ -1182,7 +1000,7 @@ async function main() {
   // ---------------------------------------------------------------- 캠퍼스 쪽지 (src/memos.js)
   // N or the HUD's 「쪽지」: a note where the walker stands; E (or a tap on it) reads one; the title and settings cards'
   // 「캠퍼스 쪽지」: the list, and from it a note's place. Its cards stop the walker; the settings card stays under them
-  const memoFree = () => started && !paused && !bird.active && !games.on() && !games.busy() && !ui.memoryOpen && !ui.mapOpen && !indoors.busy;
+  const memoFree = () => walk.started && !walk.paused && !bird.active && !games.on() && !games.busy() && !ui.memoryOpen && !ui.mapOpen && !indoors.busy;
   memos.attach({
     zone: (n) => doors.zoneOf(n),
     scene, camera, player, canvas, walls: player.walls, patch: sharePatch,
@@ -1193,7 +1011,7 @@ async function main() {
     toast: (t, ms) => ui.toast(t, ms),
     canPick: memoFree,
     onOpen: () => { player.enabled = false; },
-    onClose: () => { if (!paused) resume(); },
+    onClose: () => { if (!walk.paused) resume(); },
     // walk to a note: 2.6 m before it and a little to its right (the walker's head off it in the third person),
     // facing it
     onGo: async (n) => {
@@ -1206,7 +1024,7 @@ async function main() {
       if (door) {
         if (indoors.busy) return;
         const x = n.x + fx * 1.8, y = n.y + fy * 1.8;
-        if (!started) startWalk(null, hello); else unpause();
+        if (!walk.started) startWalk(null, hello); else unpause();
         await indoors.toNote(door, n, { x, y, z: n.z, yaw: Math.atan2(-(n.x - x), n.y - y) });
         return;
       }
@@ -1215,7 +1033,7 @@ async function main() {
       await hallsIn(x, y);
       const [lx, ly] = landAt(x, y);
       const yaw = Math.atan2(-(n.x - lx), n.y - ly);
-      if (!started) startWalk(null, hello);
+      if (!walk.started) startWalk(null, hello);
       else { unpause(); ui.toast('쪽지가 붙은 곳으로 왔어요'); }
       player.teleport(lx, ly, yaw);
       player.cam.lift = 0;
@@ -1253,7 +1071,7 @@ async function main() {
   const tapeShop = new TapeShop({
     onBuy: (t) => ui.toast(`${t.artist} 「${t.album}」 테이프를 샀어요`, 2200),
     onListen: (t) => cassette.open(t),
-    onClose: () => { player.enabled = started && !paused && !indoors.busy; },
+    onClose: () => { player.enabled = walk.started && !walk.paused && !indoors.busy; },
   });
   const openTapeShop = () => {
     player.enabled = false; player.keys.clear(); touch.reset(); player.stick.set(0, 0); ui.setPrompt(null);
@@ -1265,7 +1083,7 @@ async function main() {
   const bookTable = new BookTable({
     season: () => season,
     onBuy: (b) => ui.toast(`「${b.t}」을 샀어요 · 책가방에 넣었어요`, 2200),
-    onClose: () => { player.enabled = started && !paused && !indoors.busy; },
+    onClose: () => { player.enabled = walk.started && !walk.paused && !indoors.busy; },
   });
   // (shop: 학생회관의 슬기샘에서 열면 그 이름)
   const openBookTable = (shared = null, shop = null) => {
@@ -1279,7 +1097,7 @@ async function main() {
   $('#memo-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); memos.openList(); });
   $('#bird-pause').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); enterBird(); });
   // (others' notes: the list again now and then while walking; the ones gone blow away)
-  setInterval(() => { if (started && !document.hidden && !memos.open) memos.load(); }, 300_000);
+  setInterval(() => { if (walk.started && !document.hidden && !memos.open) memos.load(); }, 300_000);
 
   addEventListener('keydown', (e) => {
     if (bird.active) {
@@ -1289,15 +1107,15 @@ async function main() {
       else if (SEASON_KEYS[e.code]) setSeason(SEASON_KEYS[e.code]);
       return;
     }
-    if (!started || memos.open || digicam.on || tapeShop.on || bookTable.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!walk.started || memos.open || digicam.on || tapeShop.on || bookTable.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (indoors.here?.keys?.(e)) return;                  // (당구를 치는 중: 그 경기의 키, src/billiards/match.js)
     const shootout = games.get('shoot');
     if (shootout?.resultsOpen) { if (e.code === 'Escape') shootout.stop(); return; }
     if (games.busy()) return;           // (their Escape: the games' own)
     // (농구 시합, 족구 and the scooter have their own keys: here only the settings card)
-    if (games.active()) { if (e.code === 'Escape') { if (paused) resume(); else pause(); } return; }
+    if (games.active()) { if (e.code === 'Escape') { if (walk.paused) resume(); else pause(); } return; }
     // (the settings card is open: Enter is its focused button's, and no card opens behind it)
-    if (paused && (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')) return;
+    if (walk.paused && (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')) return;
     if (e.code === 'KeyB' && !ui.memoryOpen) { enterBird(); return; }
     if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && shotDown(e.code)) return;
     if (e.code === 'KeyE' || e.code === 'Enter') openNearby();
@@ -1310,7 +1128,7 @@ async function main() {
     else if (e.code === 'Escape') {
       if (ui.memoryOpen) ui.closeMemory();
       else if (ui.mapOpen) ui.toggleMap(false);
-      else if (paused) resume(); else pause();
+      else if (walk.paused) resume(); else pause();
     }
   });
   addEventListener('keyup', (e) => shotUp(e.code));
@@ -1345,7 +1163,7 @@ async function main() {
   verge.attach(terrain.material);          // (after these passes: its material replays the terrain's edits)
   const cloudK = ATMOS.uCloud.value.z;
   addEventListener('keydown', (e) => {        // C: cloud shadows off / on (no option for it in the settings card)
-    if (e.code !== 'KeyC' || e.repeat || (!started && !bird.active) || indoors.here?.playing || ui.memoryOpen || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.code !== 'KeyC' || e.repeat || (!walk.started && !bird.active) || indoors.here?.playing || ui.memoryOpen || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const on = ATMOS.uCloud.value.z === 0;
     ATMOS.uCloud.value.z = on ? cloudK : 0;
     ui.toast(on ? '구름 그림자 켬' : '구름 그림자 끔');
@@ -1369,7 +1187,7 @@ async function main() {
     post.setSize(innerWidth, innerHeight);
   }, () => { if (!autoScale.said) ui.toast('화면이 느려서 해상도를 낮췄어요', 3500); autoScale.said = true; });      // (once)
   const frame = () => {
-    if (!recording) autoScale.frame((started || bird.active) && !paused && !document.hidden);
+    if (!recording) autoScale.frame((walk.started || bird.active) && !walk.paused && !document.hidden);
     if (lateBags.length) wearBags(4);
     // a window resized while the tab was in the background may never send 'resize': check every frame
     if (!recording && (innerWidth !== viewW || innerHeight !== viewH)) { viewW = innerWidth; viewH = innerHeight; dispatchEvent(new Event('resize')); }
@@ -1380,11 +1198,11 @@ async function main() {
     const indoor = indoors.here;
     if (indoor?.active) {
       glassProbe?.update(camera, dt, false);
-      if (started) {
+      if (walk.started) {
         player.update(dt);
         if (player.goal?.there) {
           player.goal = indoor.goals.shift() ?? null;
-          if (!player.goal) { player.enabled = !paused; player.cam.lift = 0; }
+          if (!player.goal) { player.enabled = !walk.paused; player.cam.lift = 0; }
         }
         indoor.update(dt, player);
         if (indoors.here && tAcc - lastPlace > 0.25) {
@@ -1398,8 +1216,8 @@ async function main() {
       if (!dryRun) post.draw(tAcc);
       return;
     }
-    const above = started && overhead();
-    if (started) {
+    const above = walk.started && overhead();
+    if (walk.started) {
       if (above) player.movers.length = 0;
       else {
         crowd.movers(player.x, player.y, player.movers);
@@ -1413,7 +1231,7 @@ async function main() {
       player.update(dt);
       digicam.afterUpdate(dt);       // (after the walker's clip: the friends in the photo, everybody's pose)
     }
-    const onGround = started && !above ? player : NOBODY;       // (who the people and the cars see in their way)
+    const onGround = walk.started && !above ? player : NOBODY;       // (who the people and the cars see in their way)
     let span = SH;
     if (bird.active) {
       bird.update(dt, player);
@@ -1423,7 +1241,7 @@ async function main() {
     }
     // what the shadows, tree LOD and crowd culling centre on: the camera, or the ground point below a bird's-eye view
     const focus = bird.active ? bird.focus : camera.position;
-    if (!started && !bird.active) {
+    if (!walk.started && !bird.active) {
       // slow cinematic drift along 백양로 behind the title card
       const s = (tAcc * 3.2) % (center.length - 60) + 20;
       const p = center.at(s), d = center.dir(s);
@@ -1442,27 +1260,27 @@ async function main() {
       townCrowd.update(dt, tAcc, onGround, focus);
       townCrowd.shown = townCrowd.people.some((p) => p.a.holder.parent);
     }
-    birthday?.update(dt, tAcc, started && !bird.active, focus);
-    crowd.bubbles.update(tAcc, started && !bird.active);
-    birds.update(dt, tAcc, started ? player : NOBODY, crowd.people, focus);
+    birthday?.update(dt, tAcc, walk.started && !bird.active, focus);
+    crowd.bubbles.update(tAcc, walk.started && !bird.active);
+    birds.update(dt, tAcc, walk.started ? player : NOBODY, crowd.people, focus);
     traffic.update(dt, onGround, focus, walkers, camera.position);
-    street?.update(dt, focus, started && !above ? player : null, camera);
+    street?.update(dt, focus, walk.started && !above ? player : null, camera);
     gates.update(dt, traffic);
     fountainWater?.update(dt, camera);
     brookWater?.update(dt, camera);
     lib.uniforms.uWindT.value = tAcc;     // the wind in the leaves, branches and banners (materials.js sway)
     if (!ballLoad && !ballMiss && S.court && (focus.x - S.court.pos[0]) ** 2 + (focus.z + S.court.pos[1]) ** 2 < 150 * 150) loadBall();
-    ball?.update(dt, tAcc, started && !bird.active);
-    games.update(dt, tAcc, paused || ui.memoryOpen || ui.mapOpen);
+    ball?.update(dt, tAcc, walk.started && !bird.active);
+    games.update(dt, tAcc, walk.paused || ui.memoryOpen || ui.mapOpen);
     blobs?.update(camera.position);
     memos.update(dt, tAcc);
-    sound.update(dt, tAcc, { player, walking: started && !bird.active, crowd, traffic: heard, birds, season });
+    sound.update(dt, tAcc, { player, walking: walk.started && !bird.active, crowd, traffic: heard, birds, season });
     decals.update(camera.position);
     curbs.update(camera.position);
     // the shadow frustum follows the view in texel-snapped steps; people and cars are redrawn into it every frame
     shadows.update(focus, bird.active ? focus.y : camera.position.y - 10, span);
     if (MOBILE) for (const s of carSets) s.m2 = bird.active ? 0 : CAR_MAX_MOBILE ** 2;   // (the tour shows them all)
-    kitCull.update(camera, !!late.cover?.look(camera.position, late.town && started && !bird.active));
+    kitCull.update(camera, !!late.cover?.look(camera.position, late.town && walk.started && !bird.active));
     chunks.updateLod(camera.position);      // (the far cells' stand-ins: farlod.js)
     updatePcss(sun, post.hq);    // contact-hardening shadows on the desktop HQ path only
     if (bird.active) {
@@ -1471,7 +1289,7 @@ async function main() {
         lastPlace = tAcc;
         ui.setPlace(`하늘에서 · ${ui.placeName(bird.cur.x, bird.cur.y, onRoad(bird.cur.x, bird.cur.y))}`);
       }
-    } else if (started) {
+    } else if (walk.started) {
       ui.drawMinimap(player.x, player.y, player.yaw);
       walkLabels.update(dt, player.x, player.y);
       if (!bird.active && tAcc - lastPlace > 0.25) {
@@ -1497,7 +1315,7 @@ async function main() {
     const shotR = digicam.want && !post.taaOn ? Math.min(devicePixelRatio, 2) : 0, r0 = renderer.getPixelRatio();
     const sizeR = (r) => { renderer.setPixelRatio(r); post.composer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
     if (shotR > r0 + 0.01) sizeR(shotR);
-    glassProbe?.update(camera, dt, post.hq && started && !bird.active && autoScale.i === 0);     // (what the near windows mirror; not where the frames come slowly)
+    glassProbe?.update(camera, dt, post.hq && walk.started && !bird.active && autoScale.i === 0);     // (what the near windows mirror; not where the frames come slowly)
     chunks.cull(camera);
     // (util.js SKIP 'post', a trial: the scene straight to the screen)
     try { if (SKIP.has('post')) { renderer.setRenderTarget(null); renderer.render(scene, camera); } else post.draw(tAcc); } finally { chunks.restore(); }
@@ -1528,7 +1346,7 @@ async function main() {
   // (a frame drawn between two slices, warmup.js paintTurn; the title card's portraits wait till the first scene, their
   // first one drawn below)
   const rest = paintTurn;
-  heroPics.hold(true);
+  heroes.pics.hold(true);
   if (parallel) {
     renderer.setRenderTarget(warm);
     const compiled = renderer.compileAsync(scene, camera);
@@ -1542,12 +1360,12 @@ async function main() {
   // the full-screen passes' programs, and the lawn's light measured (grass.js), out of the first frame too
   await compilePasses(renderer, post.composer.passes, warm, { budget: SLICE, rest });
   // (the title card's portraits in the page's idle moments while the textures come, as before)
-  heroPics.hold(false);
+  heroes.pics.hold(false);
   ev('컴파일 끝');
   progress('햇살을 고르는 중…');
   await texturesReady();
   ev('텍스처 다 옴');
-  heroPics.hold(true);
+  heroes.pics.hold(true);
   grass.calibrate();
   await rest();
   // ... and what it sends up to the GPU (the meshes' buffers, the textures they draw with) for the view it will show:
@@ -1563,13 +1381,13 @@ async function main() {
   await shadows.prime(camera, warm, rest, { budget: SLICE });
   // (the title card's portraits: their own context and the first one, which the page's first idle moment, right after
   // the first scene, would otherwise bring)
-  await heroPics.prime(rest);
+  await heroes.pics.prime(rest);
   await rest();
   progress('첫 장면을 그리는 중…', parallel ? 20 : 5);
   loading.coast(MOBILE ? 6 : 2.5);
   warm.dispose();
   renderer.setAnimationLoop(frame);
-  heroPics.hold(false);
+  heroes.pics.hold(false);
   post.setSize(innerWidth, innerHeight);          // CSS pixels: EffectComposer applies the pixel ratio itself
   // offline trailer recording (used from the browser console / automation): fixed-size frames, stepped by hand
   const record = {
@@ -1632,7 +1450,7 @@ async function main() {
     kitCull, chunks, get townCover() { return late.cover; }, autoScale,
     // every cell of the halls and landmarks in (src/chunks.js), the textures at full size (materials.js laterFull),
     // the late bags, the heroes' portraits and the board's photos: the tools that shoot or bake wait for it
-    get campusLoaded() { return chunks.loaded && chunks.farDone && texturesFull() && !lateBags.length && portraitsIn && boardIn; } };
+    get campusLoaded() { return chunks.loaded && chunks.farDone && texturesFull() && !lateBags.length && heroes.portraitsIn && boardIn; } };
   for (const k of Object.keys(INDOOR_KINDS)) Object.defineProperty(window.__y97, k, { get: () => (indoors.here?.kind === k ? indoors.here : null) });
   for (const [name, key] of Object.entries({ shootout: 'shoot', race: 'run', quiz: 'photo', pager: 'pager', cheer: 'cheer', pickup: 'pickup', jokgu: 'jokgu', scooter: 'scooter', lecture: 'class', bday: 'bday' })) {
     Object.defineProperty(window.__y97, name, { get: () => games.get(key) });
@@ -1656,7 +1474,7 @@ async function main() {
     go.textContent = quick.label;
     go.disabled = false;
     go.addEventListener('click', async () => {
-      if (started) return;
+      if (walk.started) return;
       go.disabled = true;
       await quick.ready;
       go.disabled = false;
