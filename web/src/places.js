@@ -31,6 +31,11 @@ export function hallAt(halls, x, y) {
   }
   return best;
 }
+// 서울외국인학교, next to the campus on the north: its ground as named on the HUD. Today's outline (OSM way 369559507) less what
+// holds none of the school's halls of 1997 (고증 2.8.2): the south-west corner, the arm up the north hill, the houses on the east
+const SFS = [[-206.7, 722.6], [-230.4, 684], [-228.3, 638.8], [-223.2, 622.2], [-204.4, 617.9], [-175.8, 562.5], [-171.5, 542.3],
+  [-165, 520], [-155, 498], [-148, 448.6], [-70.3, 476.2], [17.8, 489.4], [14.4, 598.2], [80.4, 607], [121, 614], [121, 655],
+  [113, 671], [99.1, 717.5], [79.3, 735.6], [17.8, 719.1], [-41, 728], [-83, 728], [-94.1, 716.9], [-112.8, 713.6], [-170.6, 723.6]];
 // what a spot away from the memory spots is called (the HUD's 「지금 여기」, ui.js placeName, and the first page's map,
 // maptab.js). c: { walk_open, markers } as in campus.json
 export function groundName(c, halls, x, y, onRoad = false) {
@@ -45,6 +50,7 @@ export function groundName(c, halls, x, y, onRoad = false) {
     return y > -925 ? '신촌' : '신촌 로터리';
   }
   if (onRoad) return '백양로';
+  if (pointInPoly(x, y, SFS)) return '서울외국인학교';
   const hall = hallAt(halls, x, y);
   return hall ? `${hall} 앞` : '신촌 캠퍼스';
 }
