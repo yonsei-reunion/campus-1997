@@ -3,7 +3,7 @@ import math, random
 from mathutils import Vector
 import common
 from common import MeshBuilder, ground, ground_drawn, local_frame, CAMPUS, DATUM
-from .kit import WALK_FACES, _wall_run
+from .kit import WALK_FACES, _wall_run, rod
 
 
 # ============================================================================= 서문
@@ -50,6 +50,75 @@ def seomun():
     return [mb] + seomun_shop(G.get('shop'))
 
 
+def _sloped_wall(mb, P, t, up, rail):
+    """a concrete wall along P ([x, y, foot, the higher ground beside it]), its top `up` over that and sloping with it; rail: a
+    green pipe rail on it"""
+    for k, ((x0, y0, f0, g0), (x1, y1, f1, g1)) in enumerate(zip(P, P[1:])):
+        L = math.dist((x0, y0), (x1, y1))
+        nx, ny = -(y1 - y0) / L * t / 2, (x1 - x0) / L * t / 2
+        z0, z1 = g0 + up, g1 + up
+        A, B, C, D = (x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)
+        mb.face([(*B, f1), (*A, f0), (*A, z0), (*B, z1)], 'concrete')
+        mb.face([(*D, f0), (*C, f1), (*C, z1), (*D, z0)], 'concrete')
+        mb.face([(*D, z0), (*C, z1), (*B, z1), (*A, z0)], 'concrete')
+        if k == 0:
+            mb.face([(*A, f0), (*D, f0), (*D, z0), (*A, z0)], 'concrete')
+        if k == len(P) - 2:
+            mb.face([(*C, f1), (*B, f1), (*B, z1), (*C, z1)], 'concrete')
+        if rail:
+            for h in (0.3, 0.6):
+                rod(mb, (x0, y0, z0 + h), (x1, y1, z1 + h), 0.025, 'metal_green', seg=4)
+            rod(mb, (x0, y0, z0), (x0, y0, z0 + 0.6), 0.025, 'metal_green', seg=4)
+
+
+def _site_storey(mb, P):
+    """July 1997's building site at the lane's foot (reference/고증/3.22.1 「어귀」): one storey of concrete over 성산로's level, its
+    top bare but for the forms along the edges and some timber, pipe scaffold on its two open sides"""
+    ring = [(p[0], p[1]) for p in P]
+    f, z = min(p[2] for p in P), P[0][3]
+    n = len(ring)
+    if sum(ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1] for i in range(n)) < 0:
+        ring = ring[::-1]
+    mb.face([(x, y, z) for x, y in ring], 'concrete')
+    for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]):
+        L, a = math.dist((x0, y0), (x1, y1)), math.atan2(y1 - y0, x1 - x0)
+        ux, uy = (x1 - x0) / L, (y1 - y0) / L                  # (outside on the right)
+        mb.face([(x0, y0, f), (x1, y1, f), (x1, y1, z), (x0, y0, z)], 'concrete')
+        q = lambda s, o: (x0 + ux * s + uy * o, y0 + uy * s - ux * o)
+        mb.box((*q(L / 2, -0.12), z + 0.35), (L, 0.06, 0.7), 'wood_bench', rotz=a)          # (the forms standing along the edge)
+        m = max(2, round(L / 1.8))
+        for o in (0.15, 0.62):
+            for k in range(m + 1):
+                rod(mb, (*q(L * k / m, o), f), (*q(L * k / m, o), z + 1.1), 0.024, 'metal_dark', seg=4)
+            h = z + 0.95
+            while h > f + 0.4:
+                rod(mb, (*q(0.0, o), h), (*q(L, o), h), 0.024, 'metal_dark', seg=4)
+                h -= 1.7
+        h = z - 0.75
+        while h > f + 1.0:                                       # (the planks they walk on)
+            mb.box((*q(L / 2, 0.38), h + 0.03), (L - 0.1, 0.4, 0.04), 'wood_bench', rotz=a)
+            h -= 1.7
+    (ax, ay), (bx, by), (dx, dy) = [(p[0], p[1]) for p in (P[0], P[1], P[3])]
+    at = lambda u, v: (ax + (bx - ax) * u + (dx - ax) * v, ay + (by - ay) * u + (dy - ay) * v)
+    a = math.atan2(dy - ay, dx - ax)
+    for k, (u, v) in enumerate(((0.1, 0.25), (0.14, 0.3), (0.2, 0.84), (0.24, 0.8), (0.28, 0.86), (0.62, 0.55))):     # (timber lying on it)
+        mb.box((*at(u, v), z + 0.12), (3.6 - 0.3 * (k % 3), 0.5, 0.2), 'wood_bench', rotz=a + 0.35 * (k % 3 - 1))
+
+
+def _site_cabin(mb, P):
+    """the site's white cabin: ribbed steel, a door and two windows to the yard"""
+    (x0, y0, f, z), (x1, y1, *_), (x2, y2, *_) = P[:3]
+    L, B, a = math.dist((x0, y0), (x1, y1)), math.dist((x1, y1), (x2, y2)), math.atan2(y1 - y0, x1 - x0)
+    cx, cy = (x0 + x2) / 2, (y0 + y2) / 2
+    mb.box((cx, cy, (f + z) / 2), (L, B, z - f), 'plaster_white', rotz=a, skip=('bottom',))
+    mb.box((cx, cy, z + 0.03), (L + 0.1, B + 0.1, 0.06), 'roof_metal', rotz=a)
+    q = lambda s, o: (cx + math.cos(a) * s - math.sin(a) * o, cy + math.sin(a) * s + math.cos(a) * o)
+    o = -B / 2 - 0.01
+    mb.box((*q(-L / 2 + 0.8, o), f + 1.25), (0.85, 0.05, 2.0), 'metal_dark', rotz=a)
+    for s in (0.2, 1.9):
+        mb.box((*q(s, o), f + 1.75), (1.1, 0.05, 0.8), 'glass_dim', rotz=a)
+
+
 def seomunway():
     """서문 밖 골목 (tools/seomunway97.py, reference/고증/3.22.1): the garden walls along the lane from 연희로10길 down to
     성산로, each lot's gate, the retaining wall over 성산로's sidewalk, the hoarding round July 1997's building site.  The
@@ -71,6 +140,12 @@ def seomunway():
                 f, z = min(f0, f1), max(g0, g1) + w['h']
                 mb.box(((x0 + x1) / 2, (y0 + y1) / 2, (f + z) / 2), (L + 0.02, 0.05, z - f), 'roof_metal', rotz=a, skip=('bottom',))
                 mb.box((x0, y0, (f + z) / 2 + 0.05), (0.07, 0.12, z - f + 0.1), 'metal_dark', rotz=a, skip=('bottom',))
+            continue
+        if w['kind'] in ('parapet', 'wedge'):
+            _sloped_wall(mb, P, 0.3, w['h'], w['kind'] == 'parapet')
+            continue
+        if w['kind'] in ('slab', 'cabin'):
+            (_site_storey if w['kind'] == 'slab' else _site_cabin)(mb, P)
             continue
         mat, cap, base = look[w['kind']]
         _wall_run(mb, P, 0.2 if w['kind'] != 'retain' else 0.3, w['h'], mat, cap, cap_t=0.07, base=base)

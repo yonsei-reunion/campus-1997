@@ -6,6 +6,7 @@
     asph, dirt = seomunway97.paint()                   # 골목 · 성산로로 나가는 어귀, 공사터
     seomunway97.houses(ground) · site(ground)          # 골목가 연희동 집, 담 · 대문 · 전봇대 · 공사장 가림막
     seomunway97.trees(...) · shrubs() · cars() · pack(...)
+    d = seomunway97.mouth_deck(Hn, X, Y, gx, step, half, sample, top)   # 어귀 위 마당의 덱(땅을 읽는 일이 다 끝난 뒤)
 
 Frame: campus metres, x east, y north.  Nothing here draws from build_campus.py's `rng`.
 
@@ -60,8 +61,24 @@ STUBS = [(2.3, 'asphalt', [(-431.5, 4.0), (-437.0, 13.5), (-443.0, 24.0), (-447.
 JUNCTION = (-431.5, 3.5, 7.0)
 # before 86 and 82 on 연희로10길 (shops on the lane in the 2010 · 2011 roadview, 고증 3.22 「서문 앞 가게」): paved, no wall
 FORE = [(-392.0, -16.5), (-369.0, -18.5), (-371.5, -27.5), (-381.0, -23.0), (-384.0, -25.5), (-391.5, -22.0)]
-# a building site at the lane's foot in July 1997 (26/16: a pit in a scaffold, sheds and stacks in it; a house in Dec. 1996)
+# a building site at the lane's foot in July 1997 (a house in Dec. 1996): its ground as the map was first drawn
 SITE97 = [(-581.5, -97.0), (-567.5, -106.5), (-581.0, -122.0), (-593.5, -111.0)]
+# What stood there (고증 3.22.1 「어귀」): a concrete storey over 성산로's level, its top at 36.0 m in July 1997, October 1998 and May
+# 1999 alike (the pairs of each year, correlation over 0.6), scaffold along its sides; the site's white cabin beside it
+SLAB97, SLAB_Z = [(-582.0, -97.2), (-567.6, -106.6), (-579.2, -122.7), (-593.8, -111.2)], 36.0
+CABIN97, CABIN_Z = ((-576.5, -124.5), (0.6, 0.8), 6.0, 2.4), 36.5
+# The lane parts in two at the mouth: a paved way runs down north-west behind 성산로's sidewalk to its level, the upper yard goes
+# on level with the lane; between them a retaining wall, from nothing at its south end to 3.5 m by the concrete (its top edge on
+# the 1996, 1997 and 1999 frames within 0.4 m)
+WEDGE = [(-579.3, -122.5), (-580.0, -126.6), (-577.5, -130.8), (-573.7, -135.2)]
+# the low way's height 해발 by s at o 18.3 and its rise across (m/m); past s 279 성산로's sidewalk's own level
+LOW_Z = [(246, 30.8), (258, 30.5), (261, 30.4), (264, 30.3), (267, 30.1), (270, 29.6), (273, 29.25), (276, 29.0), (279, 28.8)]
+LOW_K = [(252, 0.23), (258, 0.23), (261, 0.2), (264, 0.13), (267, 0.12), (270, 0.1), (276, 0.0)]
+# ... and the upper yard's: rows o, columns s
+HIGH_S, HIGH_O = (250.0, 258.0, 261.0, 264.0, 267.0, 272.0), (24.0, 27.0, 30.0, 36.0)
+HIGH_Z = [(31.2, 31.9, 32.5, 33.4, 33.7, 33.9), (31.8, 32.6, 33.2, 33.7, 33.8, 34.0), (32.2, 33.1, 33.5, 33.8, 33.9, 34.1), (32.8, 33.7, 33.9, 34.2, 34.4, 34.6)]
+LOW_BACK = 24.2                     # the paving's back edge (the fence of 1999, the fronts beyond), o
+WALL_END = 281.0                    # the low wall between the sidewalk and that way: its west end
 # (name: an OSM way, or H · W read off the scan; the roof's height 해발, a pitched roof's cover, the outline)
 HOUSES = [
     ('1353885854', 45.3, None, ((-505.3, -45.1), (-499.0, -53.5), (-490.5, -48.8), (-491.5, -45.6), (-494.3, -45.9), (-495.6, -44.0), (-499.9, -42.8), (-501.9, -44.3), (-503.8, -43.5))),
@@ -210,8 +227,105 @@ def grade(Hn, X, Y, keep, sample):
     lane_w = np.where(low & on, 0.0, lane_w)
     h = h * (1 - lane_w) + zl * lane_w
     Hn[box] = h
+    # the mouth: the way down to 성산로's level, the upper yard (its cells by the wall between them: mouth_deck below)
+    G['lane'] = Hn.copy()
+    G['road'] = (ss, np.array([float(sample(*map(float, at(q, 0.0)))) - float(datum.tilt(*map(float, at(q, 0.0)))) for q in ss]))
+    x, y = X[box], Y[box]
+    up = shapely.contains_xy(upper(), x, y)
+    lo, wl = _low(x, y)
+    hi = _high(x, y, h)
+    h = np.where(shapely.contains_xy(Polygon(SLAB97).buffer(-0.3), x, y), np.minimum(h, SLAB_Z - 0.7 + datum.tilt(x, y)), h)
+    h = np.where(kp & ~shapely.contains_xy(mouth().buffer(6.0), x, y), h, np.where(up, hi, h * (1 - wl) + lo * wl))
+    Hn[box] = h
     m = Hn - H0
     return dict(nodes=int((np.abs(m) > 0.05).sum()), low=round(float(m.min()), 2), high=round(float(m.max()), 2))
+
+
+G = {}
+
+
+def upper():
+    """the upper yard's side of the retaining wall: up to the concrete and on over the lane"""
+    a, b = WEDGE[-1], SLAB97[1]
+    tip = [tuple(map(float, at(s, float(so(*a)[1])))) for s in (252.0, 246.0)]
+    return Polygon(WEDGE + tip + [(-556.0, -140.0), (-556.0, -104.0), b, SLAB97[2]]).buffer(0)
+
+
+def _low(x, y):
+    """(the low way's height on the working datum, how far the ground there is its) by points"""
+    s, o = so(x, y)
+    walk = np.interp(s, *G['road']) + 0.12
+    z = np.maximum(_tab(LOW_Z, s), walk)
+    z = np.where(s > 279.0, walk, z) + _tab(LOW_K, s) * np.clip(o - RET_O, 0.0, 12.0)
+    back = np.where((s > 268.0) & (s < 289.5), 28.5, LOW_BACK)                      # (bare earth on to the concrete's foot)
+    w = (o > RET_O - 0.3) * (1.0 - smoothstep((o - back) / 5.0)) * smoothstep((s - 246.0) / 10.0) * smoothstep((S_END - 2.0 - s) / 14.0)
+    d = shapely.distance(LineString(SLAB97[2:]), shapely.points(x, y))             # (under the concrete by its low side)
+    w = np.where(shapely.contains_xy(Polygon(SLAB97), x, y), 1.0 - smoothstep((d - 6.0) / 3.0), w)
+    return z + datum.tilt(x, y), w
+
+
+def _high(x, y, lane):
+    """the upper yard's height, working datum; lane: the lane's level there, which it goes over into"""
+    s, o = so(x, y)
+    i = np.clip(np.interp(o, HIGH_O, range(len(HIGH_O))), 0, len(HIGH_O) - 1)
+    rows = np.stack([np.interp(s, HIGH_S, r) for r in HIGH_Z])
+    k = np.minimum(i.astype(int), len(HIGH_O) - 2)
+    z = np.take_along_axis(rows, k[None], 0)[0] * (1 - (i - k)) + np.take_along_axis(rows, k[None] + 1, 0)[0] * (i - k)
+    yard = mouth().union(Polygon(WEDGE + [(-566.0, -131.0), (-565.0, -112.0), SLAB97[1], SLAB97[2]]).buffer(0))
+    w = smoothstep((42.0 - o) / 7.0) * smoothstep((s - 246.0) / 10.0) * (1.0 - smoothstep(shapely.distance(yard, shapely.points(x, y)) / 5.0))
+    return lane + (z + datum.tilt(x, y) - lane) * w
+
+
+def mouth_deck(Hn, X, Y, gx, step, half, sample, top):
+    """Late: the grid's nodes on the upper side of every cell the retaining wall crosses go down to the low way's level; what
+    they held is a deck over their cells (build_campus.py dwb_deck).  The same for the low way behind the low wall, where it runs
+    over the sidewalk's level: no slope of the grid comes through to the kerb.  top(H, x, y): the ground as drawn.  Returns the
+    two decks' cells, outlines and heights, and a summary"""
+    G['at'] = lambda x, y: float(sample(G['lane'], half, step, x, y))
+    UP, side = upper(), LineString(SLAB97[2:0:-1])
+    line = unary_union([LineString(WEDGE), shapely.ops.substring(side, 0.0, 13.0)])
+    cell = lambda j, i: shapely.geometry.box(gx[i], gx[j], gx[i] + step, gx[j] + step)
+    near = [(j, i) for j in range(len(gx) - 1) if -145 < gx[j] < -105 for i in range(len(gx) - 1) if -600 < gx[i] < -555]
+    pull = {(j + a, i + b) for j, i in near if cell(j, i).intersects(line) for a in (0, 1) for b in (0, 1)}
+    pull = sorted(q for q in pull if UP.contains(Point(X[q], Y[q])))
+    down = []
+    for q in pull:
+        x, y = np.array([X[q]]), np.array([Y[q]])
+        z = min(float(Hn[q]), float(_low(x, y)[0][0]))
+        down.append(round(float(Hn[q]) - z, 2))
+        Hn[q] = z
+    cells = {(j + a, i + b) for j, i in pull for a in (-1, 0) for b in (-1, 0)}
+    poly = unary_union([cell(*c) for c in cells]).intersection(UP).difference(Polygon(SLAB97).buffer(-0.4))
+
+    def h(x, y):
+        return max(float(_high(np.array([x]), np.array([y]), np.array([G['at'](x, y)]))[0]), float(top(Hn, x, y)) + 0.01)
+    way, lowered = [], []
+    for j, i in near:
+        s, o = (float(v[0]) for v in so(np.array([float(gx[i])]), np.array([float(gx[j])])))
+        if 251.0 < s < 275.0 and RET_O - 0.3 < o < RET_O + 4.5:
+            z = min(float(Hn[j, i]), float(np.interp(s, *G['road'])) + 0.1 + float(datum.tilt(gx[i], gx[j])))
+            lowered.append(round(float(Hn[j, i]) - z, 2))
+            Hn[j, i] = z
+            way.append((j, i))
+    wc = {(j + a, i + b) for j, i in way for a in (-1, 0) for b in (-1, 0)}
+    behind = _band(240.0, 285.0, lambda s: s * 0 + RET_O, lambda s: s * 0 + 32.0, 1.0)
+    wp = unary_union([cell(*c) for c in wc]).intersection(behind).difference(UP)
+
+    def hw(x, y):
+        z, w = _low(np.array([x]), np.array([y]))
+        return max(G['at'](x, y) * (1 - float(w[0])) + float(z[0]) * float(w[0]), float(top(Hn, x, y)) + 0.01)
+    return dict(decks=[(cells, poly, h), (wc, wp, hw)], info='nodes down %s and %s, decks %.0f and %.0f m2' % (down, lowered, poly.area, wp.area))
+
+
+def yard():
+    """(asphalt, bare earth) of the mouth for the west patch of the ground map: the low way on to the fronts past the site, the
+    upper yard; the strip at the concrete's foot and the passage west of it"""
+    hs = unary_union([Polygon(h[3]).buffer(0) for h in HOUSES])
+    low = _band(246.0, S_END - 1.0, lambda s: np.where(s < WALL_END, RET_O + 0.15, kerb_n(s) + _tab(WALK_N, s) - 0.1), lambda s: s * 0 + LOW_BACK, 1.0)
+    up = Polygon(WEDGE + [(-568.0, -131.0), (-566.5, -121.0), (-564.5, -112.0), SLAB97[1], SLAB97[2]]).buffer(0)
+    foot = unary_union([_band(266.0, 294.0, lambda s: s * 0 + LOW_BACK - 0.5, lambda s: s * 0 + 31.0), Polygon(SLAB97).buffer(1.6)])
+    asph = unary_union([low, up]).difference(hs)
+    return asph, foot.difference(unary_union([asph, hs]))
 
 
 # ----------------------------------------------------------------------------- 성산로: gate_town.layout's end
@@ -327,7 +441,8 @@ def pack(town_png, tsplat, k=4, gutter=8):
     S = WSPLAT
     W, H = int((S['x1'] - S['x0']) / S['res']), int((S['y1'] - S['y0']) / S['res'])
     asph, dirt = paint()
-    layers = (unary_union([asph, west97['road']]), west97['walk'], dirt)
+    ya, yd = yard()
+    layers = (unary_union([asph, west97['road'], ya]), west97['walk'].difference(ya), unary_union([dirt, yd]).difference(ya))
     ims = []
     for g in layers:
         im = Image.new('L', (W * k, H * k), 0)
@@ -436,10 +551,24 @@ def site(ground, others):
                     if b - a >= 1:
                         walls.append(dict(kind=kind, h=walls[-1]['h'] if a > i else round(rd.uniform(1.55, 2.1), 2), pts=_run(P[a:b + 1], ground)))
                 i = max(j, i + 1)
-    ss = np.arange(RET_S[0], RET_S[1] + 0.1, 1.5)
-    walls.append(dict(kind='retain', h=0.55, pts=_run([tuple(map(float, at(s, RET_O))) for s in ss], ground)))
-    ring = LineString(SITE97 + SITE97[:1])
-    walls.append(dict(kind='hoard', h=2.2, pts=_run([ring.interpolate(d).coords[0] for d in np.arange(0.0, ring.length - 5.0, 2.0)], ground)))
+    # the low wall between 성산로's sidewalk and the way down behind it (its foot the sidewalk's, its top over the way's), the
+    # retaining wall under the upper yard, the concrete of July 1997's site and its cabin
+    lvl = lambda f, x, y, *a: np.asarray(f(np.array([x]), np.array([y]), *a)[0]).ravel()[0]
+    low = lambda x, y: float(lvl(_low, x, y))
+    high = lambda x, y: float(lvl(_high, x, y, np.array([G['at'](x, y)])))
+    S_ = np.linspace(RET_S[0], WALL_END, 33)
+    P = [tuple(map(float, at(s, RET_O))) for s in S_]
+    way = np.array([low(x, y) if s > 256.0 else ground(x, y) for s, (x, y) in zip(S_, P)])
+    way = np.maximum(ndimage.gaussian_filter1d(way, 2.5, mode='nearest'), [ground(x, y) - 0.2 for x, y in P])
+    walls.append(dict(kind='parapet', h=0.5, pts=[[round(x, 2), round(y, 2), round(ground(*map(float, at(s, RET_O - 1.2))) - 0.6, 2), round(float(z), 2)]
+                                                   for s, (x, y), z in zip(S_, P, way)]))
+    W = LineString(WEDGE)
+    P = [W.interpolate(d).coords[0] for d in np.linspace(0.0, W.length, 15)]
+    walls.append(dict(kind='wedge', h=0.3, pts=[[round(x, 2), round(y, 2), round(low(x, y) - 0.6, 2), round(max(high(x, y), low(x, y)), 2)] for x, y in P]))
+    walls.append(dict(kind='slab', h=0.0, pts=[[x, y, round(datum.up(x, y, 27.6), 2), round(datum.up(x, y, SLAB_Z), 2)] for x, y in SLAB97]))
+    (cx, cy), (tx, ty), L, B = CABIN97
+    walls.append(dict(kind='cabin', h=0.0, pts=[[round(cx + tx * a - ty * b, 2), round(cy + ty * a + tx * b, 2), round(high(cx, cy) - 0.2, 2), round(datum.up(cx, cy, CABIN_Z), 2)]
+                                                for a, b in ((-L / 2, -B / 2), (L / 2, -B / 2), (L / 2, B / 2), (-L / 2, B / 2))]))
     # the poles: by turns along the walls, off the houses' faces and the mouths
     L, poles = lane_ls(1), []
     for k, s in enumerate(np.arange(10.0, L.length - 12.0, 30.0)):
@@ -481,6 +610,19 @@ def cars():
     for x, y, kind, col in CARS[-2:]:                            # (by the building site's hoarding)
         out.append([kind, x, y, round(math.atan2(-15.5, -13.5) % (2 * math.pi), 3), col])
     return out
+
+
+def late(out):
+    """at the lists' very ends: what stood on the mouth's two paved levels goes (trees aside, in their places); the small tree at
+    the retaining wall's foot by the concrete (1997, grown by 1998 and 1999), the truck on the low way in July 1997 (a van: the game has no truck)"""
+    import seomun
+    a, d = yard()
+    got = seomun.move_off(out['trees'], out['shrubs'], out['props'], unary_union([a, d.difference(west97['walk'].buffer(1.0))]).buffer(-0.7))
+    out['trees'].append(['zelkova_young', -581.0, -127.6, 0.55, 2.1])
+    x, y = map(float, at(272.5, 22.3))
+    x1, y1 = map(float, at(271.5, 22.3))
+    out['cars'].append(['van', round(x, 2), round(y, 2), round(math.atan2(y1 - y, x1 - x) % (2 * math.pi), 3), 1])
+    return 'shrubs out %d, props out %d, trees aside %d' % got
 
 
 def trees(have, off):

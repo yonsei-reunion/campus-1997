@@ -7852,7 +7852,7 @@ for b_ in buildings:
 # 서문에서 성산로까지 (tools/seomunway97.py, reference/고증/3.22.1): the lane from 연희로10길's end down to 성산로 on the 1997 ·
 # 1996 scans' heights and 성산로's two sidewalks west of the game's end, after every other block there
 print('서문 밖 골목 · 성산로 서쪽:', seomunway97.grade(Hn, X, Y, FIXED & ~shapely.contains_xy(
-    unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0)]), X, Y), ground_h))
+    unary_union([seomunway97.lane_ls().buffer(9.0), seomunway97.mouth().buffer(6.0), *[g_.buffer(6.0) for g_ in seomunway97.yard()]]), X, Y), ground_h))
 # 정문 서쪽 성산로 (tools/seongsan97.py, reference/고증/4.8.7): the bed out to the 1997 kerbs, wider where the two ways part
 print('정문 서쪽 성산로:', seongsan97.grade(Hn, X, Y, FIXED, ground_h, TOWN_PLAN['road'], TOWN_PLAN['wall'], gate_town.bank_poly(TOWN_SECS)[0]))
 print('성산로 북쪽 비탈:', seongsan97.bank97_grade(Hn, X, Y, FIXED | shapely.contains_xy(GONGWON_SITE.buffer(2.0), X, Y)))
@@ -14404,6 +14404,23 @@ def ramp_decks97(Hn, _af_f, _af_o, _af_t, bline, gx, out):
 ramp_decks97(Hn, _af_f, _af_o, _af_t, bline, gx, out)
 
 
+def seomun_mouth97(Hn, gx, out):
+    """서문 밖 골목 어귀의 위 마당 (tools/seomunway97.py mouth_deck, reference/고증/3.22.1 「어귀」): decks over the cells of the
+    retaining wall between it and the way down to 성산로, and of the low wall before that way"""
+    M_ = seomunway97.mouth_deck(Hn, X, Y, gx, NEAR_STEP, NEAR_HALF, sample, lambda H_, x_, y_: sswalk97.top(H_, NEAR_HALF, NEAR_STEP, x_, y_))
+    for c_, p_, h_ in M_['decks']:
+        d_ = dwb_deck(c_, p_, h_)
+        n0_ = len(out['med_west']['top']['v'])
+        out['med_west']['top']['v'] += d_['v']
+        out['med_west']['top']['f'] += [[i_ + n0_ for i_ in f_] for f_ in d_['f']]
+        print('서문 밖 골목 어귀: deck %d triangles; the ground over it by at most %.3f m' % (
+            len(d_['f']), max(sswalk97.top(Hn, NEAR_HALF, NEAR_STEP, x_, y_) - z_ for x_, y_, z_ in d_['v'])))
+    print('서문 밖 골목 어귀:', M_['info'])
+
+
+seomun_mouth97(Hn, gx, out)
+
+
 def eagle_and_music97(Hn, _e97c, _mst_new, _yf_new, eagle_xy, out):
     """독수리상 둥근 화단의 철쭉, 용재관 둑 · 음악관 서쪽 계단의 단"""
     # (독수리상 안쪽, EAGLE97 above: the azaleas of the round beds as first laid out, r 9.5, go; the beds of 1997 are planted
@@ -14953,6 +14970,7 @@ def outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways):
         len(out['seomunway']['walls']), len(out['seomunway']['gates']), len(out['town']['seomunway']['poles']), len(SMWAY_TREES), len(seomunway97.CARS), *_sw_n))
     print('학생회관 별관 · 덱 앞마당:', annexyard97.plant(out, find_at, AUD_RAMP_BAND))
     print('용재관 현관 앞 비탈길:', yjramp97.plant(out, find_at))
+    print('서문 밖 골목 어귀:', seomunway97.late(out))
 
 
 outer_plants97(_lbs_moved, _sfr_keep, out, outputs, ways)
